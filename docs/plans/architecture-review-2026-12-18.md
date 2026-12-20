@@ -202,7 +202,11 @@ from configured roots, and are self-contained directories ready to move).
    operations (and smoke-tested through the binary);
    a plugin attempting a read outside the install root is refused by the host
    and smoke-tested through the binary, and the smoke suite rejects a package
-   declaring an incompatible plugin contract. Further rejection coverage for plugin operations remains open as
+   declaring an incompatible plugin contract. A combined third-party plugin
+   smoke fixture (`a_third_party_plugin_package_enforces_all_rejection_paths`)
+   exercises incompatible contract rejection at package load, invalid proposed
+   operations, and unauthorized file access through the binary in one package
+   lifecycle. Further rejection coverage for plugin operations remains open as
    those operations are added.
 
 ## Compiled fallback removal milestones

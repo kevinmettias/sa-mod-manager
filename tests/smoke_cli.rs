@@ -1689,3 +1689,165 @@ fn an_executable_classifier_plugin_routes_entries_through_the_binary()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_third_party_plugin_package_enforces_all_rejection_paths()
+{
+    let root = temp_root("plugin-rejection-paths");
+    let game = root.join("RejectionGame");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("RejectionSeventh.exe"), b"exe").expect("write game executable");
+    fs::write(root.join("outside.txt"), b"secret").expect("write outside file");
+    let package = root.join("packages").join("rejection-seventh");
+    fs::create_dir_all(package.join("plugins")).expect("create package folder");
+    fs::write(
+        package.join("package.toml"),
+        "id = \"rejection-seventh\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"rejection-seventh\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\"]\ndepends = []\n",
+    )
+    .expect("write package manifest");
+    fs::write(
+        package.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"RejectionSeventh.exe\"]\n",
+    )
+    .expect("write discovery spec");
+    fs::write(
+        package.join("variants.toml"),
+        "[[variant]]\nid = \"rejection-classic\"\ndisplay_name = \"Rejection Classic\"\nexecutables = [\"RejectionSeventh.exe\"]\n",
+    )
+    .expect("write variants spec");
+    fs::write(
+        package.join("game.toml"),
+        "[game]\nname = \"Rejection Seventh\"\n",
+    )
+    .expect("write game metadata");
+    fs::write(
+        package.join("placement.toml"),
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n",
+    )
+    .expect("write placement spec");
+    let validator_response = r#"{"accepted":false,"reason":"policy violation"}"#;
+    let validator_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        validator_response.replace('"', "\\\""),
+        validator_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("validator.wasm"),
+        wat::parse_str(&validator_wat).expect("compile validator plugin"),
+    )
+    .expect("write validator plugin");
+    let unsafe_wat = r#"(module
+        (import "host" "read_file" (func $read_file (param i32 i32 i32 i32) (result i32)))
+        (memory (export "memory") 1)
+        (global $next (mut i32) (i32.const 4096))
+        (func (export "alloc") (param $len i32) (result i32)
+            (local $ptr i32)
+            (local.set $ptr (global.get $next))
+            (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+            (local.get $ptr))
+        (data (i32.const 256) "../outside.txt")
+        (func (export "run") (param i32 i32) (result i64)
+            (if (i32.lt_s
+                    (call $read_file (i32.const 256) (i32.const 14) (i32.const 512) (i32.const 16))
+                    (i32.const 0))
+                (then (unreachable)))
+            (i64.const 0)))"#;
+    fs::write(
+        package.join("plugins").join("unsafe.wasm"),
+        wat::parse_str(unsafe_wat).expect("compile unsafe plugin"),
+    )
+    .expect("write unsafe plugin");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"rejection.future\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"2.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write incompatible plugin declaration");
+    let packages_arg = root.join("packages").display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let listing = run_with_env(&root, &["packages", "--json"], &env);
+    let packages_json: serde_json::Value =
+        serde_json::from_slice(&listing.stdout).expect("parse packages json");
+    let entry = packages_json
+        .as_array()
+        .and_then(|entries| {
+            entries
+                .iter()
+                .find(|entry| entry.pointer("/id").and_then(serde_json::Value::as_str) == Some("rejection-seventh"))
+        })
+        .expect("the third-party plugin package is listed");
+    assert_eq!(
+        entry.pointer("/status").and_then(serde_json::Value::as_str),
+        Some("rejected")
+    );
+    assert!(
+        entry
+            .pointer("/reason")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|reason| reason.contains("plugin") && reason.contains("2.0")),
+        "an incompatible plugin contract is rejected by package loading: {entry}"
+    );
+
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"rejection.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"rejection.unsafe\"\nmodule = \"plugins/unsafe.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n",
+    )
+    .expect("rewrite plugin declaration");
+    let payload = root.join("rejection-mod.zip");
+    write_zip(&payload, &[("Thing.asi", b"data")]);
+    let proposed = run_failing_with_env(
+        &root,
+        &[
+            "operation",
+            "propose-deploy",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let proposed_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&proposed.stdout),
+        String::from_utf8_lossy(&proposed.stderr)
+    );
+    assert!(
+        proposed_text.contains("rejection.validator")
+            && proposed_text.contains("policy violation"),
+        "a third-party plugin rejects an invalid proposed operation: {proposed_text}"
+    );
+    let imported = run_failing_with_env(
+        &root,
+        &[
+            "import",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let imported_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&imported.stdout),
+        String::from_utf8_lossy(&imported.stderr)
+    );
+    assert!(
+        imported_text.contains("execution failed") || imported_text.contains("outside"),
+        "a third-party plugin cannot read outside the install through the binary: {imported_text}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
