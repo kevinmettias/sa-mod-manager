@@ -180,8 +180,9 @@ from configured roots, and are self-contained directories ready to move).
    (`sa-mod-manager-builtin-codecs`), the CLEO bytecode dependency analysis
    crate (`sa-mod-manager-cleo-deps`), the CLEO log/config/FXT parsers
    (`sa-mod-manager-cleo-diagnostics`), the CLEO runtime detection, inventory
-   and health crate (`sa-mod-manager-cleo-runtime`), the ModLoader ini config
-   parser/renderer (`sa-mod-manager-modloader-ini`), the executable plugin
+   and health crate (`sa-mod-manager-cleo-runtime`), the ModLoader ini,
+   priority, log and sandbox-path config crate
+   (`sa-mod-manager-modloader-ini`), the executable plugin
    sandbox host (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
    strategy crate (`sa-mod-manager-game-strategies`) are extracted workspace
    crates, and the architecture test forbids them from depending on the app;

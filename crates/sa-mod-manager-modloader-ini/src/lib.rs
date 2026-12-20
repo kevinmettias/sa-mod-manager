@@ -4,6 +4,9 @@
 mod ini_reading;
 mod folder_config;
 mod priority_writer;
+mod priorities;
+mod log_summary;
+mod sandbox_paths;
 
 use std::collections::BTreeMap;
 
@@ -15,4 +18,13 @@ pub use self::folder_config::{
 pub use self::priority_writer::{
     MODLOADER_PRIORITY_MIN, MODLOADER_PRIORITY_PAIR_DIVISOR_I32,
     MODLOADER_PRIORITY_PAIR_DIVISOR_I64, render_modloader_priority_ini, spread_priority,
+};
+pub use self::priorities::{
+    MODLOADER_BUILTIN_DEFAULT_PRIORITY, ModLoaderPriorities, parse_modloader_priorities,
+    parse_modloader_priorities_for,
+};
+pub use self::log_summary::{MAX_LOG_LINES, MAX_MODLOADER_LOG_BYTES, ModLoaderLogSummary, parse_modloader_log};
+pub use self::sandbox_paths::{
+    SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_modloader_folder, is_streamed_by_name,
+    modloader_folder, modloader_folder_from_target, modloader_virtual_asset,
 };
