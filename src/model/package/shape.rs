@@ -67,11 +67,31 @@ impl PackageShape
 }
 
 const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
-const CONTENT: [&str; 24] = [
-    "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
-    "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
-    "esm", "bsa",
+const GENERIC_CONTENT_EXTENSIONS: [&str; 15] = [
+    "col", "img", "rpf", "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "wtd", "wdr",
+    "wdd", "esp", "esm", "bsa",
 ];
+
+fn content_extensions() -> BTreeSet<String>
+{
+    let mut extensions: BTreeSet<String> = GENERIC_CONTENT_EXTENSIONS
+        .iter()
+        .map(|extension| (*extension).to_string())
+        .collect();
+    for rule in crate::settings::component_rules()
+    {
+        for suffix in &rule.suffixes
+        {
+            let suffix = suffix.trim_start_matches('.').to_ascii_lowercase();
+            if let Some(extension) = suffix.rsplit('.').next().filter(|extension| !extension.is_empty())
+            {
+                extensions.insert(extension.to_string());
+            }
+        }
+    }
+    return extensions;
+}
+
 /// Classify package entries by their top-level layout. This is intentionally
 /// conservative: an unknown shape stays `Mixed` and does not gate the package.
 pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
@@ -80,6 +100,7 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
     let mut content = false;
     let mut top_level: BTreeSet<String> = BTreeSet::new();
     let mut root_asi = false;
+    let content_extensions = content_extensions();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let normalized = entry.path.replace('\\', "/");
@@ -91,8 +112,12 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
             .unwrap_or("")
             .to_ascii_lowercase();
         installer |= INSTALLER.contains(&extension.as_str());
-        content |= CONTENT.contains(&extension.as_str());
-        if !normalized.contains('/') && extension == "asi"
+        content |= content_extensions.contains(&extension);
+        if !normalized.contains('/')
+            && crate::parsing::component_rule_matches(
+                &normalized.to_ascii_lowercase(),
+                &Component::ASI,
+            )
         {
             root_asi = true;
         }

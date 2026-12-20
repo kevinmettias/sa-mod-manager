@@ -111,8 +111,9 @@ from configured roots, and are self-contained directories ready to move).
    CLEO script detection derives
    its root-folder words from the CLEO component rule instead of hardcoded
    words. COW base-folder pruning, content-viewer grouping, ASI/CLEO content
-   categorization and package-shape top-level detection likewise match
-   ModLoader/ASI/CLEO component rules from package data, and plugin-config
+   categorization and package-shape top-level/content detection likewise match
+   ModLoader/ASI/CLEO component rules from package data (content extensions
+   come from component-rule suffixes plus generic media formats), and plugin-config
    sibling/mirror detection derives plugin extensions from ASI/CLEO component
    rules and mirrored game folders from package `readme_asset_folders`;
    duplicate-plugin preflight classifies ASI/CLEO-script targets and ModLoader
