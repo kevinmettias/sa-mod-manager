@@ -26,6 +26,16 @@ fn bundled_package(
 /// Fixture values: the adapter tables under judgment are what these name.
 pub(super) const DOCUMENT_FOLDER_COUNT: usize = 2;
 
+fn package_save_spec(
+    set: &crate::capabilities::package_store::PackageSet,
+    adapter: GameAdapterId,
+) -> crate::prelude::SaveSpec
+{
+    return bundled_package(set, adapter)
+        .saves
+        .expect("bundled adapter package declares saves data");
+}
+
 #[test]
 fn asset_families_are_evidence_scoped_per_adapter()
 {
@@ -55,52 +65,62 @@ fn asset_families_are_evidence_scoped_per_adapter()
 #[test]
 fn save_and_user_data_file_names_are_adapter_specific()
 {
-    assert!(GameAdapterId::GtaSa.is_user_data_file_name("GTASAsf2.b"));
-    assert!(GameAdapterId::GtaSa.is_user_data_file_name("gta_sa.set"));
-    assert!(GameAdapterId::GtaSa.is_user_data_file_name("CINFO.BIN"));
-    assert!(GameAdapterId::GtaSa.is_user_data_file_name("stream.ini"));
-    assert!(!GameAdapterId::GtaSa.is_user_data_file_name("data/handling.cfg"));
-    assert!(GameAdapterId::SaintsRow3.is_user_data_file_name("sr3save_02.sr3s_pc"));
-    assert!(GameAdapterId::SaintsRow3.is_user_data_file_name("sr3save_02.sr3s"));
-    assert!(GameAdapterId::SaintsRow3Remastered.is_save_file_name("sr3save_02.sr3s"));
+    let set = bundled_packages();
+    let is_save = |adapter: GameAdapterId, name: &str| {
+        return package_save_spec(&set, adapter).matches_file_name(name);
+    };
+    let is_user_data = |adapter: GameAdapterId, name: &str| {
+        if is_save(adapter, name)
+        {
+            return true;
+        }
+        let package = bundled_package(&set, adapter);
+        let spec = package.compatibility.as_ref().expect("compatibility data");
+        let lower = name.to_ascii_lowercase();
+        return spec.content.user_data_suffixes.iter().any(|suffix| lower.ends_with(suffix))
+            || spec.content.user_data_names.iter().any(|known| known == &lower)
+            || spec.content.user_data_prefixes.iter().any(|prefix| lower.starts_with(prefix));
+    };
+    assert!(is_user_data(GameAdapterId::GtaSa, "GTASAsf2.b"));
+    assert!(is_user_data(GameAdapterId::GtaSa, "gta_sa.set"));
+    assert!(is_user_data(GameAdapterId::GtaSa, "CINFO.BIN"));
+    assert!(is_user_data(GameAdapterId::GtaSa, "stream.ini"));
+    assert!(!is_user_data(GameAdapterId::GtaSa, "data/handling.cfg"));
+    assert!(is_user_data(GameAdapterId::SaintsRow3, "sr3save_02.sr3s_pc"));
+    assert!(is_user_data(GameAdapterId::SaintsRow3, "sr3save_02.sr3s"));
+    assert!(is_save(GameAdapterId::SaintsRow3Remastered, "sr3save_02.sr3s"));
     // Only GTA SA has the extra profile files today.
-    assert!(!GameAdapterId::GtaV.is_user_data_file_name("cinfo.bin"));
+    assert!(!is_user_data(GameAdapterId::GtaV, "cinfo.bin"));
 }
 
 #[test]
 fn every_save_path_uses_one_classification_predicate()
 {
-    // Save scanning, snapshot selection, package content classification and
-    // copy protection all ask the adapter, which asks its scan kind. A second
-    // hand-written list in any of them drifted before (`.sr3s` was missing
-    // from package classification and copy protection).
+    let set = bundled_packages();
+    let spec_for = |adapter: GameAdapterId| return package_save_spec(&set, adapter);
     for adapter in SAMPLE_ADAPTERS
     {
-        let kind = adapter.save_scan_kind();
-        for name in [
-            "GTASAsf1.b",
-            "SGTA400",
-            "SGTA50001",
-            "slot1.bbsave",
-            "sr3save_01.sr3s_pc",
-            "sr3save_01.sr3s",
-            "notes.txt",
-        ]
-        {
-            assert_eq!(
-                adapter.is_save_file_name(name),
-                kind.matches_file_name(name),
-                "{} disagrees on {name}",
-                adapter.as_str()
-            );
-        }
+        assert!(!spec_for(adapter).matches_file_name("notes.txt"));
     }
-    assert!(GameAdapterId::SaintsRow3.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
-    assert!(GameAdapterId::SaintsRow3Remastered.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
-    assert_eq!(GameAdapterId::GtaIv.save_scan_kind().slot_for("SGTA407"), Some(7));
-    assert_eq!(GameAdapterId::GtaV.save_scan_kind().slot_for("SGTA50015"), Some(15));
-    assert_eq!(GameAdapterId::GtaSa.save_scan_kind().slot_for("GTASAsf2.b"), Some(2));
-    assert_eq!(GameAdapterId::SaintsRow3.save_scan_kind().slot_for("sr3save_01.sr3s"), None);
+    let sa = spec_for(GameAdapterId::GtaSa);
+    assert!(sa.matches_file_name("GTASAsf1.b"));
+    assert_eq!(sa.slot_for_file_name("GTASAsf2.b"), Some(2));
+    assert!(!sa.matches_file_name("SGTA400"));
+    let iv = spec_for(GameAdapterId::GtaIv);
+    assert!(iv.matches_file_name("SGTA407"));
+    assert_eq!(iv.slot_for_file_name("SGTA407"), Some(7));
+    assert!(!iv.matches_file_name("GTASAsf1.b"));
+    let v = spec_for(GameAdapterId::GtaV);
+    assert!(v.matches_file_name("SGTA50015"));
+    assert_eq!(v.slot_for_file_name("SGTA50015"), Some(15));
+    assert!(spec_for(GameAdapterId::SaintsRow2).matches_file_name("slot1.bbsave"));
+    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    {
+        let spec = spec_for(adapter);
+        assert!(spec.matches_file_name("sr3save_01.sr3s_pc"));
+        assert!(spec.matches_file_name("sr3save_01.sr3s"));
+        assert_eq!(spec.slot_for_file_name("sr3save_01.sr3s"), None);
+    }
 }
 
 /// The adapter ids the policy surface must answer for.
@@ -268,6 +288,7 @@ fn overlay_recognition_is_an_adapter_strategy()
 #[test]
 fn every_adapter_answers_the_policy_surface()
 {
+    let set = bundled_packages();
     for adapter in SAMPLE_ADAPTERS
     {
         assert!(!adapter.as_str().is_empty());
@@ -277,16 +298,14 @@ fn every_adapter_answers_the_policy_surface()
             "{} has no placement guidance",
             adapter.as_str()
         );
-        let locations = adapter.save_locations();
+        let saves = package_save_spec(&set, adapter);
         assert!(
-            !locations.documents_folders.is_empty()
-                || locations.steam_app_id.is_some()
-                || locations.local_app_data_folder.is_some(),
+            !saves.documents_folders.is_empty()
+                || saves.steam_app_id.is_some()
+                || saves.local_app_data_folder.is_some(),
             "{} declares no save location",
             adapter.as_str()
         );
-        adapter.save_snapshot_kind();
-        adapter.save_scan_kind();
     }
 }
 
@@ -1046,88 +1065,69 @@ fn unknown_folder_placement_is_an_adapter_strategy()
 #[test]
 fn saves_selection_is_authoritative()
 {
-    for adapter in SAMPLE_ADAPTERS
+    let set = bundled_packages();
+    let cases = [
+        (GameAdapterId::GtaSa, "gta-sa"),
+        (GameAdapterId::GtaIv, "gta-iv"),
+        (GameAdapterId::GtaV, "gta-v"),
+        (GameAdapterId::SaintsRow2, "saints-row-2"),
+        (GameAdapterId::SaintsRow3, "saints-row-3"),
+        (GameAdapterId::SaintsRow3Remastered, "saints-row-3-remastered"),
+    ];
+    for (adapter, expected) in cases
     {
-        let selected = adapter.strategy_selection().saves;
-        let strategy = adapter.saves_strategy();
-        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
-        assert_eq!(adapter.save_scan_kind(), strategy.save_scan_kind());
-        assert_eq!(adapter.save_snapshot_kind(), strategy.save_snapshot_kind());
-        assert_eq!(
-            adapter.save_locations().documents_folders,
-            strategy.save_locations().documents_folders
-        );
-        assert_eq!(
-            adapter.game_tree_user_data_folders(),
-            strategy.game_tree_user_data_folders()
-        );
+        let package = bundled_package(&set, adapter);
+        let metadata = package.metadata.as_ref().expect("bundled package metadata");
+        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
+        assert_eq!(strategies.saves, expected, "{}", adapter.as_str());
     }
-    for strategy in SavesStrategy::ALL
-    {
-        assert_eq!(SavesStrategy::from_id(strategy.id()), Some(strategy));
-    }
-    // Selecting another game's save strategy changes the scan and snapshot
-    // behavior, not just the reported label.
-    let gta_sa = SavesStrategy::from_id("gta-sa").expect("a registered saves strategy");
-    assert_eq!(gta_sa.save_scan_kind(), SaveScanKind::Generic);
-    let sr3 = SavesStrategy::from_id("saints-row-3").expect("a registered saves strategy");
-    assert!(sr3.save_scan_kind().matches_file_name("sr3save_01.sr3s"));
-    assert_eq!(sr3.save_snapshot_kind(), SaveSnapshotKind::SaintsRow3);
-    assert_ne!(sr3.save_snapshot_kind(), gta_sa.save_snapshot_kind());
-    assert_eq!(
-        SavesStrategy::SaintsRow2.id(),
-        "saints-row-2",
-        "Saints Row games select distinct save strategies"
-    );
 }
 
 #[test]
 fn save_locations_and_scans_are_adapter_strategies()
 {
-    let iv = GameAdapterId::GtaIv.save_locations();
+    let set = bundled_packages();
+    let spec_for = |adapter: GameAdapterId| return package_save_spec(&set, adapter);
+    let iv = spec_for(GameAdapterId::GtaIv);
     assert_eq!(iv.documents_folders.len(), DOCUMENT_FOLDER_COUNT);
+    assert!(iv
+        .documents_folders
+        .get(1)
+        .is_some_and(|folder| folder == &vec!["Rockstar Games".to_string(), "EFLC".to_string()]));
+    assert!(iv
+        .variant_documents_folders
+        .iter()
+        .any(|(variant, _)| variant == "eflc"));
+    assert!(iv.snapshot_directories.iter().any(|directory| directory == "profiles"));
+    assert!(iv.digit_prefixes.iter().any(|prefix| prefix == "sgta4"));
+    let v = spec_for(GameAdapterId::GtaV);
+    assert!(v
+        .variant_documents_folders
+        .iter()
+        .any(|(variant, _)| variant == "gtav-enhanced"));
+    assert!(!v
+        .variant_documents_folders
+        .iter()
+        .any(|(variant, _)| variant == "eflc"));
+    assert!(v.snapshot_directories.iter().any(|directory| directory == "profiles"));
+    assert!(v.digit_prefixes.iter().any(|prefix| prefix == "sgta5"));
+    let sr2 = spec_for(GameAdapterId::SaintsRow2);
     assert_eq!(
-        iv.documents_folders.get(1).copied(),
-        Some(["Rockstar Games", "EFLC"].as_slice())
+        sr2.local_app_data_folder.as_deref(),
+        Some(["THQ".to_string(), "Saints Row 2".to_string()].as_slice())
     );
-    assert!(GameAdapterId::GtaIv.is_save_folder_preferring_eflc(Some("eflc")));
-    assert!(!GameAdapterId::GtaV.is_save_folder_preferring_eflc(Some("eflc")));
-    let sr2 = GameAdapterId::SaintsRow2.save_locations();
-    assert_eq!(
-        sr2.local_app_data_folder.map(|folder| folder.join("/")),
-        Some("THQ/Saints Row 2".to_string())
-    );
-    assert_eq!(
-        GameAdapterId::GtaIv.save_scan_kind(),
-        SaveScanKind::Star("sgta4")
-    );
-    assert_eq!(
-        GameAdapterId::GtaV.save_scan_kind(),
-        SaveScanKind::Star("sgta5")
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow3Remastered.save_scan_kind(),
-        SaveScanKind::SaintsRow3
-    );
-    assert_eq!(GameAdapterId::GtaSa.save_scan_kind(), SaveScanKind::Generic);
-    assert_eq!(
-        GameAdapterId::SaintsRow2.save_snapshot_kind(),
-        SaveSnapshotKind::SaintsRow2
-    );
-    assert_eq!(
-        GameAdapterId::SaintsRow3Remastered.save_snapshot_kind(),
-        SaveSnapshotKind::SaintsRow3
-    );
-    assert_eq!(
-        GameAdapterId::GtaIv.save_snapshot_kind(),
-        SaveSnapshotKind::RockstarProfile
-    );
-    assert_eq!(
-        GameAdapterId::GtaV.save_snapshot_kind(),
-        SaveSnapshotKind::RockstarProfile
-    );
-    assert_eq!(
-        GameAdapterId::GtaSa.save_snapshot_kind(),
-        SaveSnapshotKind::Generic
-    );
+    assert!(sr2.suffixes.iter().any(|suffix| suffix == ".bbsave"));
+    assert!(sr2.snapshot_extra_files.iter().any(|file| file == "profile.dat"));
+    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    {
+        let spec = spec_for(adapter);
+        assert!(spec.suffixes.iter().any(|suffix| suffix == ".sr3s_pc"));
+        assert!(spec.suffixes.iter().any(|suffix| suffix == ".sr3s"));
+    }
+    let sa = spec_for(GameAdapterId::GtaSa);
+    assert!(sa
+        .digit_prefix_suffixes
+        .iter()
+        .any(|(prefix, suffix)| prefix == "gtasasf" && suffix == ".b"));
+    assert!(sa.snapshot_extra_files.iter().any(|file| file == "gta_sa.set"));
 }

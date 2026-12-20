@@ -1,7 +1,5 @@
 use crate::prelude::*;
 
-#[cfg(test)]
-mod package_content;
 mod install;
 mod discovery;
 mod catalog_policy;
@@ -101,10 +99,6 @@ pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
 }
 
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy};
-#[cfg(test)]
-pub(crate) use crate::game_strategies::{SaveScanKind, SaveSnapshotKind};
-#[cfg(test)]
-pub(crate) use crate::game_strategies::SavesStrategy;
 #[cfg(test)]
 pub(crate) use crate::game_strategies::PlacementStrategy;
 #[cfg(test)]

@@ -197,13 +197,11 @@ impl SaveSpec
     }
 }
 
-/// Save rules for an operation: a compiled adapter's strategy, or an external
-/// package's declared save specification.
+/// Save rules for an operation: the resolved package's declared save
+/// specification.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SaveRules
 {
-    #[cfg(test)]
-    Adapter(GameAdapterId),
     Package(SaveSpec),
 }
 
@@ -213,8 +211,6 @@ impl SaveRules
     {
         return match self
         {
-            #[cfg(test)]
-            SaveRules::Adapter(adapter) => adapter.is_save_file_name(name),
             SaveRules::Package(spec) => spec.matches_file_name(name),
         };
     }
@@ -223,8 +219,6 @@ impl SaveRules
     {
         return match self
         {
-            #[cfg(test)]
-            SaveRules::Adapter(_) => None,
             SaveRules::Package(spec) => Some(spec),
         };
     }

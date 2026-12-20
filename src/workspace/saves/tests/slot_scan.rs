@@ -1,8 +1,13 @@
 //! Tests that each game's save slots are found and other files ignored.
 
 use crate::prelude::FixtureValue;
-use super::super::slot_scan::scan_saves;
 use super::*;
+
+fn scan_for(adapter: GameAdapterId, root: &Path) -> Vec<SaveFile>
+{
+    let rules = SaveRules::Package(bundled_saves_spec(adapter));
+    return scan_saves_for_rules(root, Some(&rules)).fixture("scan");
+}
 
 #[test]
 fn scans_save_slots_and_ignores_other_files()
@@ -18,7 +23,8 @@ fn scans_save_slots_and_ignores_other_files()
     fs::write(root.join("notes.txt"), b"x")
         .expect("the test fixture is created before this assertion reads it");
 
-    let saves = scan_saves(&root).expect("scan the fixture");
+    let rules = SaveRules::Package(gta_sa_save_spec());
+    let saves = scan_saves_for_rules(&root, Some(&rules)).expect("scan the fixture");
     assert_eq!(saves.len(), 1);
     let save = saves.first().expect("one save");
     assert_eq!(save.name, "GTASAsf2.b");
@@ -40,8 +46,7 @@ fn saints_row3_remastered_saves_are_found_in_steam_remote()
     fs::write(root.join("sr3save_01.sr3s_pc"), b"two").fixture("write fixture");
     fs::write(root.join("savedir.sr3d_pc"), b"dir").fixture("write fixture");
 
-    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow3Remastered))
-        .fixture("scan");
+    let saves = scan_for(GameAdapterId::SaintsRow3Remastered, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -61,11 +66,11 @@ fn saints_row3_accepts_both_save_spellings_everywhere()
 
     for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
     {
-        let saves = scan_saves_for_adapter(&root, Some(adapter)).fixture("scan");
+        let saves = scan_for(adapter, &root);
         assert_eq!(saves.len(), SAMPLE_COUNT, "{}", adapter.as_str());
-        assert!(is_save_file_name("sr3save_01.sr3s", Some(adapter)));
-        assert!(adapter.is_save_file_name("sr3save_01.sr3s"));
-        assert!(!is_save_file_name("notes.txt", Some(adapter)));
+        let spec = bundled_saves_spec(adapter);
+        assert!(spec.matches_file_name("sr3save_01.sr3s"));
+        assert!(!spec.matches_file_name("notes.txt"));
     }
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -127,8 +132,7 @@ fn saints_row2_bbsave_saves_are_found()
     fs::write(root.join("_101.bbsave"), b"two").fixture("write fixture");
     fs::write(root.join("settings.dat"), b"settings").fixture("write fixture");
 
-    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::SaintsRow2))
-        .fixture("scan");
+    let saves = scan_for(GameAdapterId::SaintsRow2, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     assert!(saves.iter().all(|save| save.slot.is_none()));
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -148,7 +152,7 @@ fn gta_v_saves_are_found_under_profiles()
     fs::write(profiles.join("SGTA50002"), b"save-two").fixture("write fixture");
     fs::write(profiles.join("cfg.dat"), b"settings").fixture("write fixture");
 
-    let saves = scan_saves_for_adapter(&root, Some(GameAdapterId::GtaV)).fixture("scan");
+    let saves = scan_for(GameAdapterId::GtaV, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     assert_eq!(saves.first().fixture("the first save").slot, Some(1));
     fs::remove_dir_all(&root).fixture("remove fixture");

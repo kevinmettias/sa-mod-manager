@@ -4,8 +4,6 @@ use crate::prelude::{
     AppError, ErrorContext, OsStr, Path, PathBuf, SaveRules,
     collect_files_recursive, fs,
 };
-#[cfg(test)]
-use crate::prelude::GameAdapterId;
 
 /// Snapshot candidates under the loaded package's saves specification. With
 /// no rules, no files are recognised as snapshots.
@@ -16,11 +14,6 @@ pub(crate) fn snapshot_candidates_for_rules(
 {
     let Some(SaveRules::Package(spec)) = rules else
     {
-        #[cfg(test)]
-        if let Some(SaveRules::Adapter(adapter)) = rules
-        {
-            return snapshot_candidates_for_adapter(root, Some(*adapter));
-        }
         return Ok(Vec::new());
     };
     let files = if spec.recursive
@@ -80,107 +73,6 @@ pub(crate) fn snapshot_candidates_for_rules(
 }
 
 #[cfg(test)]
-pub(crate) fn snapshot_candidates_for_adapter(
-    root: &Path,
-    adapter: Option<GameAdapterId>,
-) -> Result<Vec<PathBuf>, AppError>
-{
-    let kind = adapter
-        .map(|adapter| adapter.save_snapshot_kind())
-        .unwrap_or(crate::game::SaveSnapshotKind::Generic);
-    return match kind
-    {
-        crate::game::SaveSnapshotKind::SaintsRow2 =>
-        {
-            let files = collect_files_recursive(root)?;
-            let saves = crate::game::SaveScanKind::SaintsRow2;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    saves.matches_file_name(&name) || name == "profile.dat" || name == "settings.dat"
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::SaintsRow3 =>
-        {
-            let files = collect_files_recursive(root)?;
-            let saves = crate::game::SaveScanKind::SaintsRow3;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("");
-                    saves.matches_file_name(name)
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::RockstarProfile =>
-        {
-            let files = collect_files_recursive(root)?;
-            Ok(files
-                .into_iter()
-                .filter(|path| {
-                    // Normalize separators: Windows paths use backslashes, and
-                    // the save folder is detected by its `Profiles/<id>` segment.
-                    let lower = path
-                        .to_string_lossy()
-                        .replace('\\', "/")
-                        .to_ascii_lowercase();
-                    let name = path
-                        .file_name()
-                        .and_then(OsStr::to_str)
-                        .unwrap_or("")
-                        .to_ascii_lowercase();
-                    // The Rockstar launcher's own record of its last cloud
-                    // sync is not a save: put back by a snapshot restore under
-                    // the running launcher, it made every save a conflict.
-                    (lower.contains("/profiles/") || name == "controlmap.dat")
-                        && !super::super::save_sets::is_cloud_sync_path(&name)
-                })
-                .collect())
-        }
-        crate::game::SaveSnapshotKind::Generic => snapshot_candidates(root),
-    };
-}
-
-#[cfg(test)]
-fn snapshot_candidates(root: &Path) -> Result<Vec<PathBuf>, AppError>
-{
-    let entries = fs::read_dir(root)
-        .with_context(|| format!("read save directory {}", root.display()))?;
-    let mut files = Vec::new();
-    for entry in entries
-    {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().to_string();
-        let lower = name.to_ascii_lowercase();
-        let selected = is_save_slot_name(&name)
-            || lower == "gta_sa.set"
-            || (lower.starts_with("gta_sa") && lower.ends_with(".set"))
-            || (lower.starts_with("repairgtasaveextender") && lower.ends_with(".dat"));
-        if selected && entry.metadata()?.is_file()
-        {
-            files.push(entry.path());
-        }
-    }
-    files.sort();
-    return Ok(files);
-}
-
-#[cfg(test)]
-fn is_save_slot_name(name: &str) -> bool
-{
-    return crate::game::SaveScanKind::Generic.matches_file_name(name);
-}
-
-#[cfg(test)]
 mod tests
 {
     use super::*;
@@ -198,7 +90,15 @@ mod tests
         {
             fs::write(profile.join(name), b"x").fixture("profile file");
         }
-        let names: Vec<String> = snapshot_candidates_for_adapter(&root, Some(GameAdapterId::GtaIv))
+        let spec = crate::prelude::SaveSpec {
+            digit_prefixes: vec!["sgta4".to_string()],
+            snapshot_directories: vec!["profiles".to_string()],
+            snapshot_extra_files: vec!["controlmap.dat".to_string()],
+            recursive: true,
+            ..Default::default()
+        };
+        let rules = SaveRules::Package(spec);
+        let names: Vec<String> = snapshot_candidates_for_rules(&root, Some(&rules))
             .fixture("candidates")
             .iter()
             .filter_map(|path| path.file_name().map(|name| name.to_string_lossy().to_string()))

@@ -30,8 +30,6 @@ mod prelude
     #[cfg(test)]
     pub(crate) use crate::game::GameAdapterId;
     #[cfg(test)]
-    pub(crate) use crate::workspace::scan_saves_for_adapter;
-    #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{
         cleo_script_extensions, has_cleo_plugin_extension, has_cleo_script_extension,

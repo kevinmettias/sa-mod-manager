@@ -442,8 +442,12 @@ CLEO, ModLoader or OpenIV behavior.
    aliases resolve only from loaded package `readme.toml`/`placement.toml` data.
    Compiled package-content policy tables (manual payloads, tool steps, loose
    folders/extensions, content flags, asset families and GTA V add-on guidance)
-   are retired as well; only the save/user-data file-name predicates remain
-   until the saves strategy cleanup removes them.
+   are retired as well. The compiled saves strategy (`SaveLocations`,
+   `SaveScanKind`, `SaveSnapshotKind`, `SavesStrategy`) and its save/user-data
+   predicates are retired too: save roots, slot scanning, snapshot candidates
+   and copy/classification checks read only the loaded package's `saves.toml`
+   and `compatibility.toml` specifications, and `SaveRules` carries only a
+   package spec.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

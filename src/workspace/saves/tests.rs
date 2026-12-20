@@ -22,6 +22,23 @@ const SAMPLE_THREE: usize = 3;
 /// Filesystem timestamps can be coarse; snapshots are spaced a second apart.
 const SNAPSHOT_MTIME_GAP_MS: u64 = 1100;
 
+
+pub(super) fn bundled_saves_spec(adapter: GameAdapterId) -> SaveSpec
+{
+    let roots = crate::capabilities::package_store::PackageRoots {
+        configured: Vec::new(),
+        installed: PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = crate::capabilities::package_store::load_packages(&roots)
+        .expect("load bundled packages");
+    return set
+        .resolved(adapter.as_str())
+        .expect("bundled adapter package resolves")
+        .saves
+        .expect("bundled adapter package declares saves data");
+}
+
 pub(super) fn gta_sa_save_spec() -> SaveSpec
 {
     return SaveSpec {

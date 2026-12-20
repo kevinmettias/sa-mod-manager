@@ -29,12 +29,27 @@ fn uncovered_archive_assets_become_manual_payloads()
 #[test]
 fn game_saves_are_identified_per_adapter()
 {
-    assert!(GameAdapterId::GtaSa.is_save_file_name("GTASAsf1.b"));
-    assert!(!GameAdapterId::GtaSa.is_save_file_name("scripts/GTASAsf1.cs"));
-    assert!(GameAdapterId::GtaIv.is_save_file_name("SGTA400"));
-    assert!(GameAdapterId::GtaV.is_save_file_name("SGTA50015"));
-    assert!(GameAdapterId::SaintsRow2.is_save_file_name("slot1.bbsave"));
-    assert!(GameAdapterId::SaintsRow3.is_save_file_name("sr3save_01.sr3s_pc"));
+    let roots = crate::capabilities::package_store::PackageRoots {
+        configured: Vec::new(),
+        installed: std::path::PathBuf::from("sa-mod-manager-no-installed-packages"),
+        bundled: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
+    };
+    let set = crate::capabilities::package_store::load_packages(&roots)
+        .expect("load bundled packages");
+    let spec = |id: &str| {
+        return set
+            .resolved(id)
+            .expect("bundled game package")
+            .saves
+            .expect("bundled game package declares saves");
+    };
+    let sa = spec("gta-sa");
+    assert!(sa.matches_file_name("GTASAsf1.b"));
+    assert!(!sa.matches_file_name("scripts/GTASAsf1.cs"));
+    assert!(spec("gta-iv").matches_file_name("SGTA400"));
+    assert!(spec("gta-v").matches_file_name("SGTA50015"));
+    assert!(spec("saints-row-2").matches_file_name("slot1.bbsave"));
+    assert!(spec("saints-row-3").matches_file_name("sr3save_01.sr3s_pc"));
 }
 
 #[test]

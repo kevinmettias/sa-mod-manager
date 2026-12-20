@@ -1,8 +1,6 @@
 //! Finding a game's save folder: the Documents, `LocalAppData` and Steam cloud candidates, ordered with the EFLC preference.
 
 use super::{log_warn, Path, PathBuf, AppError, SaveRules, SaveSpec, scan_saves_for_rules, DocumentHomes, env, BTreeSet, fs};
-#[cfg(test)]
-use super::{scan_saves_for_adapter, GameAdapterId};
 
 /// A game's save folders as owned data, so compiled adapters and package
 /// `saves` specifications share one candidate builder.
@@ -15,23 +13,6 @@ struct OwnedLocations
 
 impl OwnedLocations
 {
-    #[cfg(test)]
-    fn from_adapter(adapter: GameAdapterId) -> Self
-    {
-        let locations = adapter.save_locations();
-        return Self {
-            documents_folders: locations
-                .documents_folders
-                .iter()
-                .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect())
-                .collect(),
-            local_app_data_folder: locations
-                .local_app_data_folder
-                .map(|folder| folder.iter().map(|segment| (*segment).to_string()).collect()),
-            steam_app_id: locations.steam_app_id.map(str::to_string),
-        };
-    }
-
     fn from_spec(spec: &SaveSpec) -> Self
     {
         return Self {
@@ -130,56 +111,6 @@ pub(crate) fn discover_save_root_for_rules(
     ));
 }
 
-/// Whether the EFLC save folder is preferred when both exist.
-#[cfg(test)]
-#[derive(Clone, Copy)]
-pub(super) enum EflcPreference
-{
-    Prefer,
-    Ignore,
-}
-
-#[cfg(test)]
-impl EflcPreference
-{
-    pub(super) fn is_preferred(self) -> bool
-    {
-        return matches!(self, EflcPreference::Prefer);
-    }
-}
-
-#[cfg(test)]
-pub(super) fn ordered_save_candidates(adapter: Option<GameAdapterId>, eflc: EflcPreference) -> Vec<PathBuf>
-{
-    let prefer_eflc = eflc.is_preferred();
-    let mut candidates = save_root_candidates(adapter);
-    if prefer_eflc
-    {
-        candidates.sort_by_key(|path| {
-            !path
-                .to_string_lossy()
-                .to_ascii_lowercase()
-                .ends_with("eflc")
-        });
-    }
-    return candidates;
-}
-
-#[cfg(test)]
-pub(super) fn save_root_candidates(adapter: Option<GameAdapterId>) -> Vec<PathBuf>
-{
-    return save_root_candidates_from(adapter, &DocumentHomes::current());
-}
-
-#[cfg(test)]
-pub(super) fn save_root_candidates_from(adapter: Option<GameAdapterId>, homes: &DocumentHomes) -> Vec<PathBuf>
-{
-    return save_root_candidates_for_rules_from(
-        adapter.map(SaveRules::Adapter).as_ref(),
-        homes,
-    );
-}
-
 /// Candidate save folders for resolved rules. No rules means no game is
 /// resolved (or a package declares none): there are no folders to guess at,
 /// and the user supplies `save_root` explicitly.
@@ -188,13 +119,11 @@ pub(super) fn save_root_candidates_for_rules_from(
     homes: &DocumentHomes,
 ) -> Vec<PathBuf>
 {
-    let locations = match rules
+    let Some(SaveRules::Package(spec)) = rules else
     {
-        #[cfg(test)]
-        Some(SaveRules::Adapter(adapter)) => OwnedLocations::from_adapter(*adapter),
-        Some(SaveRules::Package(spec)) => OwnedLocations::from_spec(spec),
-        _ => return Vec::new(),
+        return Vec::new();
     };
+    let locations = OwnedLocations::from_spec(spec);
     return candidates_from_locations(&locations, homes);
 }
 
@@ -276,7 +205,7 @@ pub(super) fn steam_userdata_remote_candidates(app_id: &str) -> Vec<PathBuf>
     return paths;
 }
 
-fn variant_save_candidates_for_rules(
+pub(super) fn variant_save_candidates_for_rules(
     rules: Option<&SaveRules>,
     variant: Option<&str>,
     homes: &DocumentHomes,
@@ -284,11 +213,6 @@ fn variant_save_candidates_for_rules(
 {
     match rules
     {
-        #[cfg(test)]
-        Some(SaveRules::Adapter(adapter)) =>
-        {
-            return variant_save_candidates_from(Some(*adapter), variant, homes);
-        }
         Some(SaveRules::Package(spec)) =>
         {
             let Some(variant) = variant else
@@ -318,37 +242,4 @@ fn variant_save_candidates_for_rules(
         }
         None => return Vec::new(),
     }
-}
-
-/// The Documents folders that belong to `variant` alone, in each Documents
-/// home; empty for a variant with none, and for no variant.
-#[cfg(test)]
-pub(super) fn variant_save_candidates_from(
-    adapter: Option<GameAdapterId>,
-    variant: Option<&str>,
-    homes: &DocumentHomes,
-) -> Vec<PathBuf>
-{
-    let (Some(adapter), Some(variant)) = (adapter, variant) else {
-        return Vec::new();
-    };
-    let mut candidates = Vec::new();
-    for (owner, folder) in adapter.save_locations().variant_documents_folders
-    {
-        if !owner.eq_ignore_ascii_case(variant)
-        {
-            continue;
-        }
-        for home in homes.documents()
-        {
-            let candidate = folder.iter().fold(home, |path, segment| path.join(segment));
-            // Several Documents homes can name one folder (OneDrive's and the
-            // profile's own).
-            if !candidates.contains(&candidate)
-            {
-                candidates.push(candidate);
-            }
-        }
-    }
-    return candidates;
 }
