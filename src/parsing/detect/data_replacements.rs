@@ -59,10 +59,10 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
         component_paths.insert(Component::IMG_REPLACEMENT);
-        // Mod Loader's std.stream injects loose DFF/TXD from the mod folder into
-        // the correct archive automatically, so the default is the sandbox root;
-        // a `gta3.img/` subfolder is only needed to pin a specific archive.
-        let note = "Loose DFF/TXD load from the Mod Loader mod folder — std.stream routes them into the right archive; no gta3.img subfolder needed".to_string();
+        // The package loader injects loose archive replacements from a mod
+        // folder into the right archive automatically, so the default is the
+        // sandbox root; an archive-named subfolder only pins a specific archive.
+        let note = "loose archive replacement files load from the package loader folder; an archive-named subfolder is only needed to pin one archive".to_string();
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };

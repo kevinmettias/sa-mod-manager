@@ -44,10 +44,10 @@ pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<Ins
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
         component_paths.insert(Component::ASI);
-        // Mod Loader's std.asi loads .asi/.cleo/.dll (and CLEO scripts) straight
-        // from a mod folder, so an ASI can live in the game root beside a loader,
-        // or self-contained inside a modloader/<mod> sandbox.
-        let note = "ASI loads from the game root (with an ASI loader) or directly from a modloader/<mod> folder via Mod Loader's std.asi".to_string();
+        // Package loader rules load plugins straight from a mod folder too, so
+        // a plugin can live in the game root beside a loader or inside a
+        // package mod folder.
+        let note = "plugin loads from the game root (with a loader) or from the package loader folder".to_string();
         notes.insert(note);
         let source_root = component_root(path);
         let metadata = CandidateMetadata { component_paths, notes };

@@ -1,20 +1,9 @@
-//! Adapter-owned content guidance: which hazard checks apply to an install and how GTA V add-on DLC packs must be registered.
+//! Package-driven content guidance: how an add-on DLC archive names its pack folder.
 
 /// Path-part counts used to find a folder two or three levels up.
 pub(super) const TWO_PARTS: usize = 2;
 
 pub(super) const THREE_PARTS: usize = 3;
-
-pub(super) fn addon_package_reason(path: &str) -> Option<String>
-{
-    let folder = addon_package_folder(path)?;
-    return Some(format!(
-        "add-on DLC folder `{folder}`: copy it under mods/update/x64/dlcpacks/ (or insert `{folder}/dlc.rpf` with OpenIV), then add `<item>dlcpacks:/{folder}/</item>` to dlclist.xml with OpenIV"
-    ));
-}
-
-/// Where a GTA V install keeps its official DLC packs.
-pub(super) const GTA_V_OFFICIAL_PACKS: &str = "update/x64/dlcpacks";
 
 /// The dlc pack name of an add-on archive: `<name>/dlc.rpf` or
 /// `.../dlcpacks/<name>/dlc.rpf`. A generic `Files/dlc.rpf` names no pack, so

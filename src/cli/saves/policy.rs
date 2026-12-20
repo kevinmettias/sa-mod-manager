@@ -29,7 +29,7 @@ pub(in crate::cli) fn print_saves_discovery(policy: &ResolvedSavePolicy) -> Resu
     let saves = scan_saves_for_rules(&root, rules.as_ref())?;
     if saves.is_empty()
     {
-        println!("(no GTASAsf*.b saves)");
+        println!("(no matching saves)");
         return Ok(());
     }
     for save in saves

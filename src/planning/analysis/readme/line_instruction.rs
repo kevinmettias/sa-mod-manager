@@ -10,7 +10,7 @@ pub(in crate::planning::analysis) const ROOT_HINT_CONFIDENCE: f32 = 0.66;
 
 pub(in crate::planning::analysis) const WRAP_HINT_CONFIDENCE: f32 = 0.62;
 
-pub(in crate::planning::analysis) const GTA3_IMG_CONFIDENCE: f32 = 0.82;
+pub(in crate::planning::analysis) const ARCHIVE_TARGET_CONFIDENCE: f32 = 0.82;
 
 pub(in crate::planning::analysis) const MATCH_MIN_FOLDERS: usize = 2;
 
@@ -200,7 +200,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source: None,
                 target: requirement_target_from_line(&evidence_context, trimmed, inputs.game_context),
                 confidence: ConfidenceScore {
-                    value: GTA3_IMG_CONFIDENCE,
+                    value: ARCHIVE_TARGET_CONFIDENCE,
                     reasons: vec!["requirement wording".to_string()],
                 },
             },
@@ -313,7 +313,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source: None,
                 target: Some(url),
                 confidence: ConfidenceScore {
-                    value: GTA3_IMG_CONFIDENCE,
+                    value: ARCHIVE_TARGET_CONFIDENCE,
                     reasons: vec!["external download link".to_string()],
                 },
             },
@@ -407,7 +407,7 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source: None,
                 target: Some(runtime),
                 confidence: ConfidenceScore {
-                    value: GTA3_IMG_CONFIDENCE,
+                    value: ARCHIVE_TARGET_CONFIDENCE,
                     reasons: vec!["installs a runtime the package does not ship".to_string()],
                 },
             },

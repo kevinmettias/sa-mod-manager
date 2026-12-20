@@ -215,7 +215,7 @@ pub(crate) fn print_dependencies(
     }
     if statuses.is_empty()
     {
-        println!("no dependencies to check: the built-in catalog covers GTA San Andreas; list this game's in a dependency catalog (`deps --write-catalog <path>`)");
+        println!("no dependencies to check: no loaded package declares dependency checks for this game; list them in a dependency catalog (`deps --write-catalog <path>`)");
     }
     for status in statuses
     {

@@ -513,7 +513,9 @@ so another package's presence cannot reactivate fallbacks.
    component rules and loader names instead of literal CLEO/ModLoader words.
    Main-qualifier subfolder exclusions for CLEO/ModLoader words and
    install-candidate script/Mods-root notes are package-driven and
-   game-neutral too.
+   game-neutral too. Dead compiled GTA V add-on guidance helpers were removed,
+   along with remaining hardcoded game wording in dependency, save-discovery
+   and detection notes and the readme archive-target confidence name.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
    `"modloader"` path segment. Readme archive-folder targets (the
