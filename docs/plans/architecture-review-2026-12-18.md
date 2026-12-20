@@ -112,7 +112,9 @@ from configured roots, and are self-contained directories ready to move).
    packfile tool rules. OpenIV scaffold labels (`ui.openiv_target` and
    `ui.openiv_game_name`) are package metadata too: GTA IV/V declare them and
    `oiv export` refuses an unresolved root instead of writing a compiled
-   `GTAIV` target/README label. The compiled save strategy kinds and their
+   `GTAIV` target/README label. The default RPF content extension list is
+   package metadata (`ui.openiv_extensions`) as well; export requires it and
+   `is_oiv_file_content` no longer carries a compiled extension table. The compiled save strategy kinds and their
    scan/snapshot/location tables are test-only parity data excluded from
    production builds (`game_strategies::saves` is `#[cfg(test)]`). Compiled
    host implementations that consume this data remain for built-in detectors,

@@ -632,6 +632,8 @@ pub(crate) struct GameMetadataSpec
     pub(crate) openiv_target: Option<String>,
     /// Human game name in the OpenIV scaffold README (`ui.openiv_game_name`).
     pub(crate) openiv_game_name: Option<String>,
+    /// Content extensions packaged by default by an OpenIV export.
+    pub(crate) openiv_extensions: Vec<String>,
     pub(crate) doctor_profile: Option<String>,
     pub(crate) strategies: Option<StrategyIds>,
 }
@@ -1672,6 +1674,13 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.openiv_game_name = metadata.openiv_game_name.clone();
         }
+        for extension in &metadata.openiv_extensions
+        {
+            if !target.openiv_extensions.contains(extension)
+            {
+                target.openiv_extensions.push(extension.clone());
+            }
+        }
         if target.doctor_profile.is_none()
         {
             target.doctor_profile = metadata.doctor_profile.clone();
@@ -1707,6 +1716,7 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.openiv_scaffold.is_none()
                 && metadata.openiv_target.is_none()
                 && metadata.openiv_game_name.is_none()
+                && metadata.openiv_extensions.is_empty()
                 && metadata.doctor_profile.is_none()
                 && metadata.strategies.is_none()
         })
@@ -4100,6 +4110,24 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             }
             spec.openiv_game_name = Some(trimmed.to_string());
         }
+        for extension in optional_string_list(table, "openiv_extensions")?
+        {
+            let lower = extension.trim().trim_start_matches('.').to_ascii_lowercase();
+            if lower.is_empty()
+                || !lower
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+            {
+                return Err(format!(
+                    "{} field `ui.openiv_extensions` entry `{extension}` is not a file extension",
+                    path.display()
+                ));
+            }
+            if !spec.openiv_extensions.contains(&lower)
+            {
+                spec.openiv_extensions.push(lower);
+            }
+        }
         for rule in optional_string_list(table, "placement_rules")?
         {
             let trimmed = rule.trim();
@@ -4158,6 +4186,7 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.openiv_scaffold.is_none()
         && spec.openiv_target.is_none()
         && spec.openiv_game_name.is_none()
+        && spec.openiv_extensions.is_empty()
         && spec.doctor_profile.is_none()
         && spec.strategies.is_none()
     {

@@ -33,6 +33,13 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
                 .to_string(),
         ));
     };
+    let extensions = context.openiv_extensions();
+    if extensions.is_empty()
+    {
+        return Err(AppError::Usage(
+            "OpenIV export requires a loaded game package declaring `ui.openiv_extensions`".to_string(),
+        ));
+    }
     return build_oiv_package(OivBuildRequest {
         source_dir: &source_dir,
         archive: request.archive,
@@ -42,6 +49,7 @@ pub(crate) fn export_oiv(request: OivExportRequest<'_>) -> Result<PathBuf, AppEr
         all_files: request.all_files,
         target,
         game_name,
+        extensions,
     });
 }
 
@@ -74,6 +82,7 @@ pub(crate) struct OivBuildRequest<'a>
     pub(crate) all_files: bool,
     pub(crate) target: &'a str,
     pub(crate) game_name: &'a str,
+    pub(crate) extensions: &'a [String],
 }
 
 pub(crate) fn build_oiv_package(
@@ -89,6 +98,7 @@ pub(crate) fn build_oiv_package(
         all_files,
         target,
         game_name,
+        extensions,
     } = request;
     let archive_rel = validate_relative_path(archive, "archive")?;
     if !archive_rel.to_ascii_lowercase().ends_with(".rpf")
@@ -110,7 +120,7 @@ pub(crate) fn build_oiv_package(
     let mut additions: Vec<(String, String)> = Vec::new();
     for file in collect_files_recursive(source_dir)?
     {
-        if !all_files && !is_oiv_file_content(&file, includes)
+        if !all_files && !is_oiv_file_content(&file, includes, extensions)
         {
             continue;
         }

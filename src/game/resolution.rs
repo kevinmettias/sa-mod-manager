@@ -207,6 +207,16 @@ impl GameContext
             .and_then(|metadata| metadata.openiv_game_name.as_deref());
     }
 
+    /// Package-declared content extensions copied by default into an OpenIV
+    /// package scaffold.
+    pub(crate) fn openiv_extensions(&self) -> &[String]
+    {
+        return self
+            .metadata()
+            .map(|metadata| metadata.openiv_extensions.as_slice())
+            .unwrap_or(&[]);
+    }
+
     /// The package-declared doctor family for this game, when loaded.
     pub(crate) fn doctor_profile(&self) -> Option<&str>
     {

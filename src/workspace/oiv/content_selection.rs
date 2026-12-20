@@ -1,15 +1,16 @@
-//! Which source files an export packages: RPF content extensions by default, plus extensions or names the request adds.
+//! Which source files an export packages: the game package's content extensions by default, plus extensions or names the request adds.
 
 use super::{Path, OsStr};
 
-/// Content extensions packaged by default. Readmes, URLs and images are not
-/// RPF payloads and only bloat the scaffold; `--all-files` overrides this.
-pub(super) const DEFAULT_OIV_EXTENSIONS: [&str; 22] = [
-    "asi", "dll", "wdr", "wdd", "wtd", "wft", "dff", "txd", "col", "ide", "ipl",
-    "dat", "tbl", "xtbl", "gxt", "lua", "cs", "sco", "ini", "xml", "json", "wpl",
-];
-
-pub(super) fn is_oiv_file_content(file: &Path, includes: &[String]) -> bool
+/// Whether `file` is content the package's default extension list or the
+/// request's explicit includes packs into the scaffold. Readmes, URLs and
+/// images are not RPF payloads unless explicitly included; `--all-files`
+/// overrides this.
+pub(super) fn is_oiv_file_content(
+    file: &Path,
+    includes: &[String],
+    default_extensions: &[String],
+) -> bool
 {
     let name = file
         .file_name()
@@ -21,7 +22,9 @@ pub(super) fn is_oiv_file_content(file: &Path, includes: &[String]) -> bool
         .and_then(OsStr::to_str)
         .unwrap_or("")
         .to_ascii_lowercase();
-    if DEFAULT_OIV_EXTENSIONS.contains(&extension.as_str())
+    if default_extensions
+        .iter()
+        .any(|known| known.eq_ignore_ascii_case(extension.as_str()))
     {
         return true;
     }

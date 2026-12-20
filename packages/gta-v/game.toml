@@ -14,6 +14,7 @@ doctor_profile = "rage-v"
 openiv_scaffold = true
 openiv_target = "GTAIV"
 openiv_game_name = "GTA V"
+openiv_extensions = ["asi", "dll", "wdr", "wdd", "wtd", "wft", "dff", "txd", "col", "ide", "ipl", "dat", "tbl", "xtbl", "gxt", "lua", "cs", "sco", "ini", "xml", "json", "wpl"]
 placement_rules = [
     "ASI plugins and ScriptHookV loaders stay at the game root (ScriptHookV loads .asi there).",
     "ScriptHookVDotNet scripts (.net.dll) go to scripts/.",
