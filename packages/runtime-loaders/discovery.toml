@@ -6,6 +6,8 @@ loaders = [
     "vorbisFile.dll",
     "vorbisHooked.dll",
     "dinput8.dll",
+    "dinput.dll",
+    "dxwrapper.dll",
     "dsound.dll",
     "version.dll",
     "winmm.dll",

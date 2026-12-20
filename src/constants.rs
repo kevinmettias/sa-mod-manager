@@ -43,15 +43,27 @@ pub(crate) fn cleo_script_extensions() -> Vec<String>
 /// so `discs` is not a hit.
 pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
 {
-    // The extensions hold no dot, so the text after the last dot is the only
-    // candidate.
+    return has_component_extension(Component::Cleo, lower);
+}
+
+/// Whether a lowercased path ends in a package-declared CLEO plugin module
+/// extension (for example `.cleo`).
+pub(crate) fn has_cleo_plugin_extension(lower: &str) -> bool
+{
+    return has_component_extension(Component::CleoPlugin, lower);
+}
+
+fn has_component_extension(component: Component, lower: &str) -> bool
+{
+    // The suffix declarations hold a leading dot, so the text after the last
+    // dot is the only candidate.
     let Some((_, extension)) = lower.rsplit_once('.')
     else
     {
         return false;
     };
     return crate::settings::component_rules().iter().any(|rule| {
-        rule.component == Component::Cleo
+        rule.component == component
             && rule.suffixes.iter().any(|suffix| {
                 suffix
                     .strip_prefix('.')
@@ -81,6 +93,8 @@ pub(crate) fn loader_proxy_file_names() -> &'static [&'static str]
         "vorbisfile.dll",
         "vorbishooked.dll",
         "dinput8.dll",
+        "dinput.dll",
+        "dxwrapper.dll",
         "dsound.dll",
         "version.dll",
         "winmm.dll",

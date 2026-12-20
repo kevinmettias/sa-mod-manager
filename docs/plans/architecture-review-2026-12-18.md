@@ -63,7 +63,7 @@ from configured roots, and are self-contained directories ready to move).
 1. **Compiled fallback policies:** bundled packages now own discovery, variants,
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
    launch, hazards, loader/readme vocabulary, component rules (including CLEO
-   script extensions), path context
+   script and plugin extensions and ASI-loader/proxy names), path context
    hints, detection-only dependency catalog (filtered by the resolved game's
    package rather than ModLoader-runtime metadata), infrastructure checklist, loader
    markers/search folders, runtime library preflight rules, adoption inventory

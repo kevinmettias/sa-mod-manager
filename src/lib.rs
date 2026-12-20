@@ -34,7 +34,7 @@ mod prelude
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{
-        cleo_script_extensions, has_cleo_script_extension,
+        cleo_script_extensions, has_cleo_plugin_extension, has_cleo_script_extension,
     };
     pub(crate) use crate::archive_password::{
         archive_password, clear_archive_password, set_archive_password,

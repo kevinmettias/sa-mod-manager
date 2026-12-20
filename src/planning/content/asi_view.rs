@@ -43,25 +43,13 @@ pub(crate) fn asi_view<'a>(entries: &[&'a ContentEntry]) -> AsiView<'a>
     };
 }
 
-pub(super) const LOADERS: [&str; 8] = [
-    "dinput8.dll",
-    "dinput.dll",
-    "vorbisfile.dll",
-    "vorbishooked.dll",
-    "dsound.dll",
-    "d3d9.dll",
-    "ddraw.dll",
-    "dxwrapper.dll",
-];
-
-/// Known ASI loader / proxy DLL file names. These hook the game's startup to
-/// load `.asi` plugins; normally exactly one should be present.
+/// Package-declared ASI loader / proxy DLL file names. These hook the game's
+/// startup to load `.asi` plugins; normally exactly one should be present.
 pub(super) fn is_asi_loader(target: &str) -> bool
 {
     let name = target
         .rsplit('/')
         .next()
-        .unwrap_or(target)
-        .to_ascii_lowercase();
-    return LOADERS.contains(&name.as_str());
+        .unwrap_or(target);
+    return crate::constants::is_loader_proxy_file_name(name);
 }
