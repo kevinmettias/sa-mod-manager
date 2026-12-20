@@ -1,17 +1,12 @@
 //! CLEO scripts and the CLEO plugin, module, save and text folders.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root, has_cleo_script_extension, component_declared};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root, component_rule_matches, component_declared, has_cleo_script_extension};
 
 pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::CleoPlugin)
-    {
-        return None;
-    }
     let lower = detection.lower;
-    let parts = detection.parts;
-    if lower.ends_with(".cleo") || parts.contains(&"cleo_plugins")
+    if component_rule_matches(lower, &Component::CleoPlugin)
     {
         let path = detection.path;
         let size = detection.size;
@@ -36,12 +31,7 @@ pub(super) fn detect_cleo_plugin_candidate(detection: &CandidateDetection) -> Op
 
 pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::CleoModules)
-    {
-        return None;
-    }
-    let parts = detection.parts;
-    if parts.contains(&"cleo_modules")
+    if component_rule_matches(detection.lower, &Component::CleoModules)
     {
         let path = detection.path;
         let size = detection.size;
@@ -67,12 +57,7 @@ pub(super) fn detect_cleo_modules_candidate(detection: &CandidateDetection) -> O
 
 pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::CleoSaves)
-    {
-        return None;
-    }
-    let parts = detection.parts;
-    if parts.contains(&"cleo_saves")
+    if component_rule_matches(detection.lower, &Component::CleoSaves)
     {
         let path = detection.path;
         let size = detection.size;
@@ -97,13 +82,8 @@ pub(super) fn detect_cleo_saves_candidate(detection: &CandidateDetection) -> Opt
 
 pub(super) fn detect_cleo_text_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::CleoText)
-    {
-        return None;
-    }
     let lower = detection.lower;
-    let parts = detection.parts;
-    if lower.ends_with(".fxt") || parts.contains(&"cleo_text")
+    if component_rule_matches(lower, &Component::CleoText)
     {
         let notes = BTreeSet::new();
         let path = detection.path;

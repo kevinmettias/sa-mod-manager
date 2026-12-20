@@ -28,9 +28,13 @@ use self::candidate_assembly::{DetectedInstallTarget, component_root, install_ca
 /// A detection drops two wrapper path parts.
 const DETECTION_OFFSET: usize = 2;
 
+/// Whether loaded package component rules for `component` recognize `lower`.
+pub(super) fn component_rule_matches(lower: &str, component: &Component) -> bool
+{
+    return crate::parsing::component_rule_matches(lower, component);
+}
+
 /// Whether a loaded package declares recognition rules for `component`.
-/// Compiled detectors for a built-in component stay inactive when package
-/// data does not declare that component.
 pub(super) fn component_declared(component: &Component) -> bool
 {
     return crate::settings::component_rules()

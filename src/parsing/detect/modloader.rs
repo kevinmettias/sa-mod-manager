@@ -1,12 +1,12 @@
 //! ModLoader trees, at the package root or below wrapper folders, and the ModLoader runtime ASI.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET, component_declared};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET, component_rule_matches};
 
 pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_declared(&Component::ModLoader)
-        && !component_declared(&Component::ModLoaderContent)
+    if !component_rule_matches(detection.lower, &Component::ModLoader)
+        && !component_rule_matches(detection.lower, &Component::ModLoaderContent)
     {
         return None;
     }

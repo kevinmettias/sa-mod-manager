@@ -22,7 +22,7 @@ pub(crate) use archive::{
     is_package_reads_in_process, read_package_bytes_file, read_package_text_file,
     strip_os_metadata,
 };
-pub(crate) use classify::{classify_component, classify_context, classify_risk};
+pub(crate) use classify::{classify_component, classify_context, classify_risk, component_rule_matches};
 pub(crate) use config::{read_mod_config_json, read_mod_config_value, read_profile_json};
 #[cfg(test)]
 pub(crate) use detect::{detect_install_candidate, detect_install_candidate_with_rules};

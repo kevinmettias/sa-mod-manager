@@ -96,10 +96,12 @@ from configured roots, and are self-contained directories ready to move).
    archive suffixes (`wholesale_archive_suffixes`, merged from dependencies
    such as `volition-vpp`) are package compatibility data; those compiled
    detectors no longer fire when the resolved package does not declare them.
-   Compiled CLEO, ASI, script-folder and ModLoader detectors likewise stay
-   inactive unless loaded package component rules declare that component, so
-   removing the component-recognition package removes those behaviors instead
-   of leaving a compiled fallback active. Compiled host implementations that
+   Compiled CLEO plugin/module/save/text, ASI, script-folder and ModLoader
+   detectors match through loaded package component rules, so removing the
+   component-recognition package removes those behaviors instead of leaving a
+   compiled fallback active; base CLEO script detection still uses the host
+   first-folder/extension shape but stays inactive unless the package declares
+   the CLEO component. Compiled host implementations that
    consume this data remain for built-in detectors, readme language heuristics
    and doctor collectors; built-in codec implementations now live in their own
    workspace crates.

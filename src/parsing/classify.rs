@@ -9,6 +9,15 @@ pub(crate) fn classify_component(lower: &str, component_paths: &mut BTreeSet<Com
     }
 }
 
+/// Whether any loaded package component rule for `component` recognizes
+/// `lower`.
+pub(crate) fn component_rule_matches(lower: &str, component: &Component) -> bool
+{
+    return component_rules().iter().any(|rule| {
+        &rule.component == component && is_component_rule_match(lower, rule)
+    });
+}
+
 fn insert_component_for_rule(
     lower: &str,
     component_paths: &mut BTreeSet<Component>,
