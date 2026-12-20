@@ -50,6 +50,10 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         return Some(target);
     }
+    if let Some(target) = declared_readme_target_word(game_context, line)
+    {
+        return Some(target);
+    }
     if has_install_folder_name(line, game_root_aliases)
     {
         if let Some(source) = source
@@ -70,6 +74,77 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         return Some(".".to_string());
     }
     return None
+}
+
+/// A destination word the loaded package declares: a `[readme_targets]` key
+/// (resolved to its declared folder) or a `[destinations]` key used directly
+/// as a target kind. This keeps readme routing package-driven for games and
+/// custom destinations beyond the host's canonical loader words.
+fn declared_readme_target_word(
+    game_context: &crate::game::GameContext,
+    line: &str,
+) -> Option<String>
+{
+    let spec = game_context.placement_spec()?;
+    let lower = line.to_ascii_lowercase();
+    for (key, target) in &spec.readme_targets
+    {
+        if is_builtin_target_word(key.as_str())
+        {
+            continue;
+        }
+        if line_names_target_word(&lower, key.as_str())
+        {
+            return Some(target.clone());
+        }
+    }
+    for key in spec.destinations.keys()
+    {
+        if is_builtin_target_word(key.as_str())
+        {
+            continue;
+        }
+        if line_names_target_word(&lower, key.as_str())
+        {
+            return Some(key.as_str().to_string());
+        }
+    }
+    return None;
+}
+
+/// Built-in target/runtime words the host already interprets before asking
+/// package placement for custom destination words.
+fn is_builtin_target_word(key: &str) -> bool
+{
+    return matches!(
+        key,
+        "cleo"
+            | "cleo_text"
+            | "cleo_plugin"
+            | "cleo_plugins"
+            | "cleo_module"
+            | "cleo_modules"
+            | "cleo_save"
+            | "cleo_saves"
+            | "scripts"
+            | "script"
+            | "modloader"
+            | "gta3_img"
+            | "plugins"
+            | "asi"
+            | "bootstrap"
+            | "direct-managed"
+    );
+}
+
+fn line_names_target_word(line: &str, key: &str)
+-> bool
+{
+    let key = key.to_ascii_lowercase();
+    let spaced = key.replace('_', " ");
+    return [key.as_str(), spaced.as_str()]
+        .iter()
+        .any(|word| has_line_token(LineNeedle { line, needle: word }));
 }
 
 fn readme_target(game_context: &crate::game::GameContext, key: &str) -> Option<String>

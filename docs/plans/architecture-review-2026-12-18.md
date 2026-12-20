@@ -167,7 +167,10 @@ from configured roots, and are self-contained directories ready to move).
    Component recognition rules can carry an open `Component::Custom(ComponentId)`
    family from shared package `components.toml` rules, and planning targets can
    carry an open `TargetKind::Custom(DestinationId)` for package component rules
-   and open `.wrap` manifest kinds. Built-in placement/runtime decisions read
+   and open `.wrap` manifest kinds. Readme copy target words declared in a
+   package's `placement.toml` (`[readme_targets]` or `[destinations]`) resolve
+   through that package's destination map as custom kinds too (smoke-tested
+   through the external-package binary fixture). Built-in placement/runtime decisions read
    package data, while built-in detector/classification logic still produces
    the built-in `Component` and `TargetKind` vocabularies for paths no package
    rule claims.

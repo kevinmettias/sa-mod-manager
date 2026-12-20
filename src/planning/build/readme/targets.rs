@@ -27,7 +27,7 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
         // validation the caller runs refuses it.
         return ModInstallRootJson {
             source,
-            kind: readme_target_kind(&target).to_string(),
+            kind: readme_target_kind(&placement, &target).to_string(),
             target,
             enabled: true,
             optional: false,
@@ -66,14 +66,14 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
     }
     else
     {
-        readme_target_kind(target)
+        readme_target_kind(placement, target)
     };
     let target_root = if let Some(archive) = archive_target
     {
         let archive_name = archive.rsplit('/').next().unwrap_or(archive);
         target_root_for(placement, &target_kind, package_id).join(archive_name)
     }
-    else if is_canonical_readme_target(target)
+    else if is_canonical_readme_target(placement, target)
     {
         target_root_for(placement, &target_kind, package_id)
     }
@@ -92,11 +92,13 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
 }
 
 /// Target words that name a destination kind rather than a literal path, so
-/// they resolve through the adapter's placement strategy.
-pub(in crate::planning::build) fn is_canonical_readme_target(target: &str) -> bool
+/// they resolve through the placement strategy: the host's canonical words or
+/// a destination key the loaded package's placement map declares.
+pub(in crate::planning::build) fn is_canonical_readme_target(placement: &PlanPlacement, target: &str) -> bool
 {
-    return matches!(
-        normalize_path(target).to_ascii_lowercase().as_str(),
+    let normalized = normalize_path(target).to_ascii_lowercase();
+    if matches!(
+        normalized.as_str(),
         "cleo"
             | "cleo_text"
             | "cleo_plugins"
@@ -113,7 +115,11 @@ pub(in crate::planning::build) fn is_canonical_readme_target(target: &str) -> bo
             | "script"
             | "modloader"
             | "."
-    );
+    )
+    {
+        return true;
+    }
+    return placement.has_destination(&normalized);
 }
 
 pub(in crate::planning::build) fn overlay_readme_target(
@@ -164,9 +170,13 @@ pub(in crate::planning::build) struct OverlayReadmeTarget<'a>
 #[cfg(test)]
 pub(crate) const PACKAGE_GTA3_IMG_TARGET: &str = "modloader/gta3.img";
 
-pub(in crate::planning::build) fn readme_target_kind(target: &str) -> TargetKind
+pub(in crate::planning::build) fn readme_target_kind(
+    placement: &PlanPlacement,
+    target: &str,
+) -> TargetKind
 {
-    return match normalize_path(target).to_ascii_lowercase().as_str()
+    let normalized = normalize_path(target).to_ascii_lowercase();
+    return match normalized.as_str()
     {
         "cleo" => TargetKind::CLEO,
         "cleo_text" | "cleo/cleo_text" => TargetKind::CLEO_TEXT,
@@ -176,6 +186,14 @@ pub(in crate::planning::build) fn readme_target_kind(target: &str) -> TargetKind
         "scripts" | "script" => TargetKind::SCRIPTS,
         "modloader" => TargetKind::MODLOADER,
         "." => TargetKind::DIRECT_MANAGED,
-        _ => TargetKind::DIRECT_MANAGED,
+        _ =>
+        {
+            if placement.has_destination(&normalized)
+                && let Ok(id) = crate::prelude::DestinationId::parse(&normalized)
+            {
+                return TargetKind::custom(id);
+            }
+            TargetKind::DIRECT_MANAGED
+        }
     };
 }

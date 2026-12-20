@@ -43,7 +43,7 @@ pub(in crate::planning::build) fn readme_folder_roots(context: &PlanReadmeContex
         }
         roots.push(ReadmeFolderRoot {
             source,
-            kind: readme_target_kind(target),
+            kind: readme_target_kind(context.placement, target),
         });
     }
     return roots;

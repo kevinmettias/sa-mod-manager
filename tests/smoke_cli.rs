@@ -71,7 +71,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write discovery spec");
     fs::write(
         package.join("placement.toml"),
-        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"asi\" = \"plugins\"\n",
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"specialdest\" = \"readme-routed/{package}\"\n\"asi\" = \"plugins\"\n",
     )
     .expect("write placement spec");
     fs::write(
@@ -838,6 +838,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             ("Shared.sv7shared", b"shared"),
             ("SeventhProxy.dll", b"replaced"),
             ("Seventh.exe", b"replaced"),
+            (
+                "SevReadme.txt",
+                b"Manual install:\n- Copy the folder SevPayload to specialdest.\n",
+            ),
+            ("SevPayload/Sev.dat", b"sev"),
         ],
     );
     let proposed = run_failing_with_env(
@@ -875,6 +880,11 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     assert!(
         preview_text.contains("plugins") && preview_text.contains("custom"),
         "the preview shows both package-defined destinations: {preview_text}"
+    );
+    assert!(
+        preview_text.contains("SevPayload")
+            && preview_text.contains("readme-routed/seventh-mod"),
+        "a readme destination word declared by the package resolves through its destination map: {preview_text}"
     );
     run_with_env(
         &root,

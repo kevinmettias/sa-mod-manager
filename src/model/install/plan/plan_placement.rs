@@ -86,6 +86,15 @@ impl PlanPlacement
         return self.external.as_ref()?.readme_target(key);
     }
 
+    /// Whether the loaded package's placement map declares this destination key.
+    pub(crate) fn has_destination(&self, key: &str) -> bool
+    {
+        return self
+            .external
+            .as_ref()
+            .is_some_and(|map| map.has_destination(key));
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, package_id: &str) -> PathBuf
     {
         if let Some(map) = &self.external

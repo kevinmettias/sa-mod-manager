@@ -82,6 +82,16 @@ impl DestinationMap
         return super::readme_path::absolute_path_target(game_root, line, &aliases, &folders);
     }
 
+    /// Whether the package placement map declares this destination key.
+    pub(crate) fn has_destination(&self, key: &str) -> bool
+    {
+        let Ok(id) = crate::prelude::DestinationId::parse(key) else
+        {
+            return false;
+        };
+        return self.destinations.contains_key(&id);
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
     {
         let key = kind.to_string();

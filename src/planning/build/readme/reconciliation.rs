@@ -65,7 +65,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         ));
         return false;
     }
-    let target_kind = readme_target_kind(&target);
+    let target_kind = readme_target_kind(context.placement, &target);
     // An author-named folder root outranks a note about one file inside it when
     // the note moves that file to a different kind of destination (usually the
     // game root); otherwise the note adds a side copy and stands.
