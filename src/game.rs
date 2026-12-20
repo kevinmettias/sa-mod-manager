@@ -22,57 +22,6 @@ pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::unknown_folder_placement::SourceShape;
 pub(crate) use self::foreign_content::refuse_content_for_another_game;
 
-/// Test-only parity fixture for bundled package ids and display names.
-/// Production resolves open `GameId` values and reads every policy from loaded
-/// packages; no production module may reference this type.
-#[cfg(test)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub(crate) enum GameAdapterId
-{
-    GtaSa,
-    GtaIv,
-    GtaV,
-    SaintsRow2,
-    SaintsRow3,
-    SaintsRow3Remastered,
-}
-
-#[cfg(test)]
-impl GameAdapterId
-{
-    pub(crate) fn as_str(self) -> &'static str
-    {
-        return match self
-        {
-            GameAdapterId::GtaSa => "gta-sa",
-            GameAdapterId::GtaIv => "gta-iv",
-            GameAdapterId::GtaV => "gta-v",
-            GameAdapterId::SaintsRow2 => "saints-row-2",
-            GameAdapterId::SaintsRow3 => "saints-row-3",
-            GameAdapterId::SaintsRow3Remastered => "saints-row-3-remastered",
-        };
-    }
-
-    pub(crate) fn game_id(self) -> GameId
-    {
-        return GameId::parse(self.as_str()).expect("compiled adapter game id is valid");
-    }
-
-    pub(crate) fn display_name(self) -> &'static str
-    {
-        return match self
-        {
-            GameAdapterId::GtaSa => "GTA San Andreas",
-            GameAdapterId::GtaIv => "GTA IV / EFLC",
-            GameAdapterId::GtaV => "GTA V",
-            GameAdapterId::SaintsRow2 => "Saints Row 2",
-            GameAdapterId::SaintsRow3 => "Saints Row: The Third",
-            GameAdapterId::SaintsRow3Remastered => "Saints Row: The Third Remastered",
-        };
-    }
-}
-
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy};
 
 #[cfg(test)]

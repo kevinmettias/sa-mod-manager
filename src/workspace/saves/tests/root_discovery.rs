@@ -8,7 +8,7 @@ use super::*;
 #[test]
 fn save_candidates_are_deduplicated()
 {
-    let rules = SaveRules::Package(bundled_saves_spec(GameAdapterId::GtaV));
+    let rules = SaveRules::Package(bundled_saves_spec(ADAPTER_V));
     let candidates = save_root_candidates_for_rules_from(Some(&rules), &DocumentHomes::current());
     if candidates.is_empty()
     {
@@ -31,7 +31,7 @@ fn save_candidates_are_deduplicated()
 #[test]
 fn eflc_variant_prefers_the_eflc_save_folder()
 {
-    let rules = SaveRules::Package(bundled_saves_spec(GameAdapterId::GtaIv));
+    let rules = SaveRules::Package(bundled_saves_spec(ADAPTER_IV));
     let homes = DocumentHomes::current();
     let candidates = save_root_candidates_for_rules_from(Some(&rules), &homes);
     if candidates.is_empty()
@@ -64,7 +64,7 @@ fn a_documents_folder_moved_off_the_profile_is_searched_for_saves()
         user_profile: Some(profile.clone()),
         onedrive: Vec::new(),
     };
-    let rules = SaveRules::Package(bundled_saves_spec(GameAdapterId::GtaSa));
+    let rules = SaveRules::Package(bundled_saves_spec(ADAPTER_SA));
 
     let candidates = save_root_candidates_for_rules_from(Some(&rules), &homes);
 
@@ -95,7 +95,7 @@ fn gta_v_enhanced_reads_its_own_save_folder_and_the_legacy_edition_never_does()
         user_profile: None,
         onedrive: Vec::new(),
     };
-    let rules = SaveRules::Package(bundled_saves_spec(GameAdapterId::GtaV));
+    let rules = SaveRules::Package(bundled_saves_spec(ADAPTER_V));
     let enhanced = variant_save_candidates_for_rules(Some(&rules), Some("gtav-enhanced"), &homes);
     assert_eq!(enhanced, vec![PathBuf::from(r"C:\Docs").join("Rockstar Games").join("GTAV Enhanced")]);
     assert!(variant_save_candidates_for_rules(Some(&rules), Some("gtav-legacy"), &homes).is_empty());

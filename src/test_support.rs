@@ -3,6 +3,13 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
+pub(crate) const ADAPTER_SA: &str = "gta-sa";
+pub(crate) const ADAPTER_IV: &str = "gta-iv";
+pub(crate) const ADAPTER_V: &str = "gta-v";
+pub(crate) const ADAPTER_ROW_2: &str = "saints-row-2";
+pub(crate) const ADAPTER_ROW_3: &str = "saints-row-3";
+pub(crate) const ADAPTER_ROW_3_REMASTERED: &str = "saints-row-3-remastered";
+
 /// Tests wait up to five polls fifty milliseconds apart.
 const WAIT_ATTEMPTS: usize = 5;
 const WAIT_POLL_MS: u64 = 50;

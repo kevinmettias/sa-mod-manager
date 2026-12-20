@@ -26,7 +26,9 @@ mod prelude
     pub(crate) use crate::cli::usage_error;
     pub(crate) use crate::platform::process::Tool;
     #[cfg(test)]
-    pub(crate) use crate::game::GameAdapterId;
+    pub(crate) use crate::test_support::{
+        ADAPTER_IV, ADAPTER_ROW_2, ADAPTER_ROW_3, ADAPTER_ROW_3_REMASTERED, ADAPTER_SA, ADAPTER_V,
+    };
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{

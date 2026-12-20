@@ -92,8 +92,8 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
 {
     let root = temp_root("override");
     let roots = roots_under(&root);
-    let first_adapter = GameAdapterId::GtaSa.as_str();
-    let second_adapter = GameAdapterId::GtaIv.as_str();
+    let first_adapter = ADAPTER_SA;
+    let second_adapter = ADAPTER_IV;
     let compiled = |id: &str, adapter: &str| {
         manifest_text(id, adapter, HOST_CONTRACT).replace(
             "capabilities = [\"save-layout\"]",
@@ -123,14 +123,14 @@ fn package_store_lists_sorted_and_installed_overrides_bundled()
         vec![CapabilityId::parse("progress").expect("a valid capability id")]
     );
     assert_eq!(
-        set.find(&GameAdapterId::GtaSa.game_id()).map(|record| record.id.as_str()),
+        set.find(&GameId::parse(ADAPTER_SA).expect("game id")).map(|record| record.id.as_str()),
         Some("alpha")
     );
     assert_eq!(
-        set.find(&GameAdapterId::GtaIv.game_id()).map(|record| record.id.as_str()),
+        set.find(&GameId::parse(ADAPTER_IV).expect("game id")).map(|record| record.id.as_str()),
         Some("zeta")
     );
-    assert!(set.find(&GameAdapterId::GtaV.game_id()).is_none());
+    assert!(set.find(&GameId::parse(ADAPTER_V).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -139,7 +139,7 @@ fn package_store_content_identity_is_the_tree_digest_and_changes_with_content()
 {
     let root = temp_root("identity");
     let roots = roots_under(&root);
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     let manifest = manifest_text("alpha", adapter, HOST_CONTRACT);
     write_package(&roots.bundled, "alpha", &manifest);
     let directory = roots.bundled.join("alpha");
@@ -181,7 +181,7 @@ fn package_store_refuses_newer_contract_as_skew_naming_both_versions()
 {
     let root = temp_root("skew");
     let roots = roots_under(&root);
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     write_manifest_package(&roots.bundled, "newer", adapter, "1.1");
     write_manifest_package(&roots.bundled, "release", adapter, "1.0");
 
@@ -211,7 +211,7 @@ fn package_store_rejects_unknown_keys_only_under_host_contract()
 {
     let root = temp_root("contracts");
     let roots = roots_under(&root);
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     let mut strict_text = manifest_text("strict-package", adapter, HOST_CONTRACT);
     strict_text.push_str("mystery = true\n");
     write_package(&roots.bundled, "strict-package", &strict_text);
@@ -245,7 +245,7 @@ fn package_store_rejects_invalid_manifests_with_reasons()
 {
     let root = temp_root("rejections");
     let roots = roots_under(&root);
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     fs::create_dir_all(roots.bundled.join("missing-manifest")).expect("create directory");
     write_package(&roots.bundled, "invalid-toml", "not = [valid");
     write_manifest_package(&roots.bundled, "bad-contract", adapter, "banana");
@@ -293,7 +293,7 @@ fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
     assert_eq!(external.game.as_str(), "the-seventh-game");
     assert_eq!(external.is_compiled_adapter(), false, "no compiled adapter is silently borrowed");
     assert!(set.find_by_game(&external.game).is_some());
-    assert!(set.find(&GameAdapterId::GtaSa.game_id()).is_none());
+    assert!(set.find(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -1017,7 +1017,7 @@ fn package_store_returns_an_empty_set_when_roots_are_missing()
     let set = load_packages(&roots).expect("load packages");
 
     assert_eq!(set.records().len(), 0);
-    assert!(set.find(&GameAdapterId::GtaSa.game_id()).is_none());
+    assert!(set.find(&GameId::parse(ADAPTER_SA).expect("game id")).is_none());
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -1028,7 +1028,7 @@ fn package_store_configured_root_shadows_installed_and_bundled()
     let mut roots = roots_under(&root);
     let configured = root.join("configured");
     roots.configured = vec![configured.clone()];
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     write_manifest_package(&roots.bundled, "alpha", adapter, HOST_CONTRACT);
     write_manifest_package(&roots.installed, "alpha", adapter, HOST_CONTRACT);
     let configured_manifest = format!(
@@ -1052,7 +1052,7 @@ fn package_store_requires_capabilities_to_match_files_exactly()
 {
     let root = temp_root("capabilities");
     let roots = roots_under(&root);
-    let adapter = GameAdapterId::GtaSa.as_str();
+    let adapter = ADAPTER_SA;
     let missing_file = format!(
         "id = \"missing-file\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"progress\"]\n"
     );

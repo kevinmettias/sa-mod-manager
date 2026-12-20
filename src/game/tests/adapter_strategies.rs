@@ -15,11 +15,11 @@ fn bundled_packages() -> crate::capabilities::package_store::PackageSet
 
 fn bundled_package(
     set: &crate::capabilities::package_store::PackageSet,
-    adapter: GameAdapterId,
+    adapter: &str,
 ) -> crate::capabilities::package_store::LoadedPackage
 {
     return set
-        .resolved(adapter.as_str())
+        .resolved(adapter)
         .expect("bundled adapter package resolves");
 }
 
@@ -28,7 +28,7 @@ pub(super) const DOCUMENT_FOLDER_COUNT: usize = 2;
 
 fn package_save_spec(
     set: &crate::capabilities::package_store::PackageSet,
-    adapter: GameAdapterId,
+    adapter: &str,
 ) -> crate::prelude::SaveSpec
 {
     return bundled_package(set, adapter)
@@ -36,11 +36,16 @@ fn package_save_spec(
         .expect("bundled adapter package declares saves data");
 }
 
+fn game_id(adapter: &str) -> GameId
+{
+    return GameId::parse(adapter).expect("game id");
+}
+
 #[test]
 fn asset_families_are_evidence_scoped_per_adapter()
 {
     let set = bundled_packages();
-    let family = |adapter: GameAdapterId, extension: &str| -> Option<String> {
+    let family = |adapter: &str, extension: &str| -> Option<String> {
         let package = bundled_package(&set, adapter);
         let spec = package.compatibility.as_ref().expect("compatibility data");
         let lower = extension.to_ascii_lowercase();
@@ -51,25 +56,25 @@ fn asset_families_are_evidence_scoped_per_adapter()
             .find(|family| family.extensions.iter().any(|known| known == &lower))
             .map(|family| family.family.clone());
     };
-    assert_eq!(family(GameAdapterId::GtaSa, "TXD").as_deref(), Some("texture"));
-    assert_eq!(family(GameAdapterId::GtaSa, "dff").as_deref(), Some("model"));
-    assert_eq!(family(GameAdapterId::GtaIv, "wtd").as_deref(), Some("texture"));
-    assert_eq!(family(GameAdapterId::GtaIv, "wdr").as_deref(), Some("model"));
-    assert_eq!(family(GameAdapterId::GtaV, "ytd").as_deref(), Some("texture"));
-    assert_eq!(family(GameAdapterId::GtaV, "ydr").as_deref(), Some("model"));
-    assert_eq!(family(GameAdapterId::GtaSa, "ini"), None);
-    assert_eq!(family(GameAdapterId::SaintsRow2, "txd"), None);
-    assert_eq!(family(GameAdapterId::SaintsRow3, "xtbl"), None);
+    assert_eq!(family(ADAPTER_SA, "TXD").as_deref(), Some("texture"));
+    assert_eq!(family(ADAPTER_SA, "dff").as_deref(), Some("model"));
+    assert_eq!(family(ADAPTER_IV, "wtd").as_deref(), Some("texture"));
+    assert_eq!(family(ADAPTER_IV, "wdr").as_deref(), Some("model"));
+    assert_eq!(family(ADAPTER_V, "ytd").as_deref(), Some("texture"));
+    assert_eq!(family(ADAPTER_V, "ydr").as_deref(), Some("model"));
+    assert_eq!(family(ADAPTER_SA, "ini"), None);
+    assert_eq!(family(ADAPTER_ROW_2, "txd"), None);
+    assert_eq!(family(ADAPTER_ROW_3, "xtbl"), None);
 }
 
 #[test]
 fn save_and_user_data_file_names_are_adapter_specific()
 {
     let set = bundled_packages();
-    let is_save = |adapter: GameAdapterId, name: &str| {
+    let is_save = |adapter: &str, name: &str| {
         return package_save_spec(&set, adapter).matches_file_name(name);
     };
-    let is_user_data = |adapter: GameAdapterId, name: &str| {
+    let is_user_data = |adapter: &str, name: &str| {
         if is_save(adapter, name)
         {
             return true;
@@ -81,40 +86,40 @@ fn save_and_user_data_file_names_are_adapter_specific()
             || spec.content.user_data_names.iter().any(|known| known == &lower)
             || spec.content.user_data_prefixes.iter().any(|prefix| lower.starts_with(prefix));
     };
-    assert!(is_user_data(GameAdapterId::GtaSa, "GTASAsf2.b"));
-    assert!(is_user_data(GameAdapterId::GtaSa, "gta_sa.set"));
-    assert!(is_user_data(GameAdapterId::GtaSa, "CINFO.BIN"));
-    assert!(is_user_data(GameAdapterId::GtaSa, "stream.ini"));
-    assert!(!is_user_data(GameAdapterId::GtaSa, "data/handling.cfg"));
-    assert!(is_user_data(GameAdapterId::SaintsRow3, "sr3save_02.sr3s_pc"));
-    assert!(is_user_data(GameAdapterId::SaintsRow3, "sr3save_02.sr3s"));
-    assert!(is_save(GameAdapterId::SaintsRow3Remastered, "sr3save_02.sr3s"));
+    assert!(is_user_data(ADAPTER_SA, "GTASAsf2.b"));
+    assert!(is_user_data(ADAPTER_SA, "gta_sa.set"));
+    assert!(is_user_data(ADAPTER_SA, "CINFO.BIN"));
+    assert!(is_user_data(ADAPTER_SA, "stream.ini"));
+    assert!(!is_user_data(ADAPTER_SA, "data/handling.cfg"));
+    assert!(is_user_data(ADAPTER_ROW_3, "sr3save_02.sr3s_pc"));
+    assert!(is_user_data(ADAPTER_ROW_3, "sr3save_02.sr3s"));
+    assert!(is_save(ADAPTER_ROW_3_REMASTERED, "sr3save_02.sr3s"));
     // Only GTA SA has the extra profile files today.
-    assert!(!is_user_data(GameAdapterId::GtaV, "cinfo.bin"));
+    assert!(!is_user_data(ADAPTER_V, "cinfo.bin"));
 }
 
 #[test]
 fn every_save_path_uses_one_classification_predicate()
 {
     let set = bundled_packages();
-    let spec_for = |adapter: GameAdapterId| return package_save_spec(&set, adapter);
+    let spec_for = |adapter: &str| return package_save_spec(&set, adapter);
     for adapter in SAMPLE_ADAPTERS
     {
         assert!(!spec_for(adapter).matches_file_name("notes.txt"));
     }
-    let sa = spec_for(GameAdapterId::GtaSa);
+    let sa = spec_for(ADAPTER_SA);
     assert!(sa.matches_file_name("GTASAsf1.b"));
     assert_eq!(sa.slot_for_file_name("GTASAsf2.b"), Some(2));
     assert!(!sa.matches_file_name("SGTA400"));
-    let iv = spec_for(GameAdapterId::GtaIv);
+    let iv = spec_for(ADAPTER_IV);
     assert!(iv.matches_file_name("SGTA407"));
     assert_eq!(iv.slot_for_file_name("SGTA407"), Some(7));
     assert!(!iv.matches_file_name("GTASAsf1.b"));
-    let v = spec_for(GameAdapterId::GtaV);
+    let v = spec_for(ADAPTER_V);
     assert!(v.matches_file_name("SGTA50015"));
     assert_eq!(v.slot_for_file_name("SGTA50015"), Some(15));
-    assert!(spec_for(GameAdapterId::SaintsRow2).matches_file_name("slot1.bbsave"));
-    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    assert!(spec_for(ADAPTER_ROW_2).matches_file_name("slot1.bbsave"));
+    for adapter in [ADAPTER_ROW_3, ADAPTER_ROW_3_REMASTERED]
     {
         let spec = spec_for(adapter);
         assert!(spec.matches_file_name("sr3save_01.sr3s_pc"));
@@ -124,13 +129,13 @@ fn every_save_path_uses_one_classification_predicate()
 }
 
 /// The adapter ids the policy surface must answer for.
-pub(super) const SAMPLE_ADAPTERS: [GameAdapterId; 6] = [
-    GameAdapterId::GtaSa,
-    GameAdapterId::GtaIv,
-    GameAdapterId::GtaV,
-    GameAdapterId::SaintsRow2,
-    GameAdapterId::SaintsRow3,
-    GameAdapterId::SaintsRow3Remastered,
+pub(super) const SAMPLE_ADAPTERS: [&'static str; 6] = [
+    ADAPTER_SA,
+    ADAPTER_IV,
+    ADAPTER_V,
+    ADAPTER_ROW_2,
+    ADAPTER_ROW_3,
+    ADAPTER_ROW_3_REMASTERED,
 ];
 
 #[test]
@@ -138,37 +143,37 @@ fn target_placement_is_an_adapter_strategy()
 {
     let set = bundled_packages();
     let root = PathBuf::from("game");
-    let map_for = |adapter: GameAdapterId| {
+    let map_for = |adapter: &str| {
         let package = bundled_package(&set, adapter);
         let spec = package.placement.as_ref().expect("bundled placement data");
         return DestinationMap::from_spec(spec);
     };
     assert_eq!(
-        map_for(GameAdapterId::GtaIv).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_IV).target_root(&TargetKind::ASI, &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaIv).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(ADAPTER_IV).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaV).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_V).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaV).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(ADAPTER_V).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        map_for(GameAdapterId::SaintsRow3).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_ROW_3).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaSa).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_SA).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaSa).target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
+        map_for(ADAPTER_SA).target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
 }
@@ -178,19 +183,19 @@ fn placement_selection_is_authoritative()
 {
     let set = bundled_packages();
     let cases = [
-        (GameAdapterId::GtaSa, "modloader"),
-        (GameAdapterId::GtaIv, "gta-iv-loose"),
-        (GameAdapterId::GtaV, "gta-v-loose"),
-        (GameAdapterId::SaintsRow2, "saints-row-loose"),
-        (GameAdapterId::SaintsRow3, "saints-row-loose"),
-        (GameAdapterId::SaintsRow3Remastered, "saints-row-loose"),
+        (ADAPTER_SA, "modloader"),
+        (ADAPTER_IV, "gta-iv-loose"),
+        (ADAPTER_V, "gta-v-loose"),
+        (ADAPTER_ROW_2, "saints-row-loose"),
+        (ADAPTER_ROW_3, "saints-row-loose"),
+        (ADAPTER_ROW_3_REMASTERED, "saints-row-loose"),
     ];
     for (adapter, expected) in cases
     {
         let package = bundled_package(&set, adapter);
         let metadata = package.metadata.as_ref().expect("bundled package metadata");
         let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.placement, expected, "{}", adapter.as_str());
+        assert_eq!(strategies.placement, expected, "{}", adapter);
     }
 }
 
@@ -248,25 +253,25 @@ fn overlay_recognition_is_an_adapter_strategy()
 {
     let set = bundled_packages();
     let root = PathBuf::from("game");
-    let map_for = |adapter: GameAdapterId| {
+    let map_for = |adapter: &str| {
         let package = bundled_package(&set, adapter);
         let spec = package.placement.as_ref().expect("bundled placement data");
         return DestinationMap::from_spec(spec);
     };
     assert_eq!(
-        map_for(GameAdapterId::GtaV).overlay_target(&root, "update/update.rpf"),
+        map_for(ADAPTER_V).overlay_target(&root, "update/update.rpf"),
         Some(root.join("update").join("update.rpf"))
     );
     assert_eq!(
-        map_for(GameAdapterId::SaintsRow3).overlay_target(&root, "Mods/MyMod/x.xtbl"),
+        map_for(ADAPTER_ROW_3).overlay_target(&root, "Mods/MyMod/x.xtbl"),
         Some(root.join("Mods").join("MyMod").join("x.xtbl"))
     );
     assert_eq!(
-        map_for(GameAdapterId::SaintsRow3).overlay_target(&root, "optional_mod_stuff/x.xtbl"),
+        map_for(ADAPTER_ROW_3).overlay_target(&root, "optional_mod_stuff/x.xtbl"),
         None
     );
     assert_eq!(
-        map_for(GameAdapterId::GtaSa).overlay_target(&root, "update/update.rpf"),
+        map_for(ADAPTER_SA).overlay_target(&root, "update/update.rpf"),
         None
     );
 }
@@ -277,14 +282,13 @@ fn every_adapter_answers_the_policy_surface()
     let set = bundled_packages();
     for adapter in SAMPLE_ADAPTERS
     {
-        assert!(!adapter.as_str().is_empty());
-        assert!(!adapter.display_name().is_empty());
+        assert!(!adapter.is_empty());
         let package = bundled_package(&set, adapter);
         let metadata = package.metadata.as_ref().expect("bundled package metadata");
         assert!(
             !metadata.placement_rules.is_empty(),
             "{} has no placement guidance",
-            adapter.as_str()
+            adapter
         );
         let saves = package_save_spec(&set, adapter);
         assert!(
@@ -292,7 +296,7 @@ fn every_adapter_answers_the_policy_surface()
                 || saves.steam_app_id.is_some()
                 || saves.local_app_data_folder.is_some(),
             "{} declares no save location",
-            adapter.as_str()
+            adapter
         );
     }
 }
@@ -303,23 +307,23 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
     use crate::game::LoadOrderStrategy;
     let set = bundled_packages();
     let cases = [
-        (GameAdapterId::GtaSa, LoadOrderStrategy::ModLoaderPriority, "modloader-priority"),
-        (GameAdapterId::GtaIv, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
-        (GameAdapterId::GtaV, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
-        (GameAdapterId::SaintsRow2, LoadOrderStrategy::None, "none"),
-        (GameAdapterId::SaintsRow3, LoadOrderStrategy::None, "none"),
-        (GameAdapterId::SaintsRow3Remastered, LoadOrderStrategy::None, "none"),
+        (ADAPTER_SA, LoadOrderStrategy::ModLoaderPriority, "modloader-priority"),
+        (ADAPTER_IV, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
+        (ADAPTER_V, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
+        (ADAPTER_ROW_2, LoadOrderStrategy::None, "none"),
+        (ADAPTER_ROW_3, LoadOrderStrategy::None, "none"),
+        (ADAPTER_ROW_3_REMASTERED, LoadOrderStrategy::None, "none"),
     ];
     for (adapter, expected, expected_id) in cases
     {
         let package = bundled_package(&set, adapter);
         let metadata = package.metadata.as_ref().expect("bundled package metadata");
         let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.load_order, expected_id, "{}", adapter.as_str());
+        assert_eq!(strategies.load_order, expected_id, "{}", adapter);
         let spec = package.load_order.as_ref().expect("load-order data");
         let strategy = LoadOrderStrategy::from_package_strategy(&spec.strategy);
-        assert_eq!(strategy, expected, "{}", adapter.as_str());
-        assert_eq!(strategy.id(), strategies.load_order, "{}", adapter.as_str());
+        assert_eq!(strategy, expected, "{}", adapter);
+        assert_eq!(strategy.id(), strategies.load_order, "{}", adapter);
     }
 }
 
@@ -336,23 +340,23 @@ fn bundled_placement_readme_paths_resolve_from_package_data()
     let root = PathBuf::from("game");
     let cases = [
         (
-            GameAdapterId::GtaSa,
+            ADAPTER_SA,
             "GTA San Andreas\\data\\handling.cfg",
             "data/handling.cfg",
         ),
-        (GameAdapterId::GtaIv, "GTAIV\\common\\data\\handling.dat", "common/data/handling.dat"),
-        (GameAdapterId::GtaV, "GTAV\\update\\x64\\dlcpacks\\pack", "update/x64/dlcpacks/pack"),
-        (GameAdapterId::SaintsRow2, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
-        (GameAdapterId::SaintsRow3, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
+        (ADAPTER_IV, "GTAIV\\common\\data\\handling.dat", "common/data/handling.dat"),
+        (ADAPTER_V, "GTAV\\update\\x64\\dlcpacks\\pack", "update/x64/dlcpacks/pack"),
+        (ADAPTER_ROW_2, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
+        (ADAPTER_ROW_3, "mods\\MyMod\\x.xtbl", "mods/MyMod/x.xtbl"),
         (
-            GameAdapterId::SaintsRow3Remastered,
+            ADAPTER_ROW_3_REMASTERED,
             "mods\\MyMod\\x.xtbl",
             "mods/MyMod/x.xtbl",
         ),
     ];
     for (adapter, line, expected) in cases
     {
-        let package = set.resolved(adapter.as_str()).expect("bundled adapter package resolves");
+        let package = set.resolved(adapter).expect("bundled adapter package resolves");
         let placement = package
             .placement
             .as_ref()
@@ -362,7 +366,7 @@ fn bundled_placement_readme_paths_resolve_from_package_data()
             map.readme_path_target(&root, line),
             Some(root.join(expected)),
             "{} readme path for `{line}`",
-            adapter.as_str()
+            adapter
         );
     }
 }
@@ -378,14 +382,14 @@ fn bundled_adopt_data_matches_compiled_strategy()
     };
     let set = load_packages(&roots).expect("load bundled packages");
     let cases = [
-        (GameAdapterId::GtaSa, "modloader", Vec::<String>::new()),
+        (ADAPTER_SA, "modloader", Vec::<String>::new()),
         (
-            GameAdapterId::GtaIv,
+            ADAPTER_IV,
             "loose",
             vec!["plugins".to_string(), "scripts".to_string()],
         ),
         (
-            GameAdapterId::GtaV,
+            ADAPTER_V,
             "loose",
             vec![
                 "mods".to_string(),
@@ -394,10 +398,10 @@ fn bundled_adopt_data_matches_compiled_strategy()
                 "plugins".to_string(),
             ],
         ),
-        (GameAdapterId::SaintsRow2, "mods-tree", Vec::new()),
-        (GameAdapterId::SaintsRow3, "mods-tree", Vec::new()),
+        (ADAPTER_ROW_2, "mods-tree", Vec::new()),
+        (ADAPTER_ROW_3, "mods-tree", Vec::new()),
         (
-            GameAdapterId::SaintsRow3Remastered,
+            ADAPTER_ROW_3_REMASTERED,
             "mods-tree",
             Vec::new(),
         ),
@@ -409,16 +413,16 @@ fn bundled_adopt_data_matches_compiled_strategy()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
                 {
                     package.adopt.as_ref()
                 }
                 _ => None,
             })
             .expect("bundled adapter package declares adopt data");
-        assert_eq!(spec.style, style, "{} adopt style", adapter.as_str());
-        assert_eq!(spec.folders, folders, "{} adopt folders", adapter.as_str());
-        if adapter == GameAdapterId::SaintsRow2
+        assert_eq!(spec.style, style, "{} adopt style", adapter);
+        assert_eq!(spec.folders, folders, "{} adopt folders", adapter);
+        if adapter == ADAPTER_ROW_2
         {
             assert_eq!(spec.runtime_patch_names, vec!["juiced".to_string()]);
             assert_eq!(
@@ -447,7 +451,7 @@ fn bundled_readme_loader_vocabulary_comes_from_package_data()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == adapter.game_id() =>
+                    if package.is_compiled_adapter() && package.game == game_id(adapter) =>
                 {
                     Some(package)
                 }
@@ -455,7 +459,7 @@ fn bundled_readme_loader_vocabulary_comes_from_package_data()
             })
             .expect("bundled adapter package");
         let spec = package.readme.as_ref();
-        if adapter == GameAdapterId::GtaSa
+        if adapter == ADAPTER_SA
         {
             let spec = spec.expect("GTA SA package declares readme vocabulary");
             assert!(spec.loader_names.iter().any(|name| name == "modloader"));
@@ -477,7 +481,7 @@ fn bundled_readme_loader_vocabulary_comes_from_package_data()
                         && spec.loader_free_phrases.is_empty()
                 }),
                 "{} declares no loader readme vocabulary",
-                adapter.as_str()
+                adapter
             );
         }
     }
@@ -494,12 +498,12 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
     };
     let set = load_packages(&roots).expect("load bundled packages");
     for adapter in [
-        GameAdapterId::GtaSa,
-        GameAdapterId::GtaIv,
-        GameAdapterId::GtaV,
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
+        ADAPTER_SA,
+        ADAPTER_IV,
+        ADAPTER_V,
+        ADAPTER_ROW_2,
+        ADAPTER_ROW_3,
+        ADAPTER_ROW_3_REMASTERED,
     ]
     {
         let package = set
@@ -507,7 +511,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
                 {
                     Some(package)
                 }
@@ -518,12 +522,12 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .deployment
             .as_ref()
             .expect("bundled package declares deployment data");
-        assert_eq!(deployment.strategy, "copy", "{} deployment strategy", adapter.as_str());
+        assert_eq!(deployment.strategy, "copy", "{} deployment strategy", adapter);
         let conflicts = package
             .conflicts
             .as_ref()
             .expect("bundled package declares conflicts data");
-        let expected_conflict = if adapter == GameAdapterId::GtaSa
+        let expected_conflict = if adapter == ADAPTER_SA
         {
             "modloader-virtual"
         }
@@ -531,15 +535,15 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
         {
             "path"
         };
-        assert_eq!(conflicts.strategy, expected_conflict, "{} conflict strategy", adapter.as_str());
+        assert_eq!(conflicts.strategy, expected_conflict, "{} conflict strategy", adapter);
         assert_eq!(
             crate::game_strategies::has_game_resource_file_merge_with(
                 ConflictStrategy::from_id(&conflicts.strategy).expect("valid conflict strategy"),
                 "modloader/ModA/data/handling.cfg"
             ),
-            adapter == GameAdapterId::GtaSa,
+            adapter == ADAPTER_SA,
             "{} merge semantics",
-            adapter.as_str()
+            adapter
         );
     }
 }
@@ -548,7 +552,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
 fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
 {
     let set = bundled_packages();
-    let compatibility = |adapter: GameAdapterId| {
+    let compatibility = |adapter: &str| {
         return bundled_package(&set, adapter)
             .compatibility
             .expect("bundled adapter package declares compatibility data");
@@ -561,16 +565,16 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             .find(|rule| rule.extensions.iter().any(|known| known == extension))
             .map(|rule| rule.tool.clone());
     };
-    for adapter in [GameAdapterId::GtaSa, GameAdapterId::GtaIv, GameAdapterId::GtaV]
+    for adapter in [ADAPTER_SA, ADAPTER_IV, ADAPTER_V]
     {
         let spec = compatibility(adapter);
-        assert_eq!(manual_tool(&spec, "img").as_deref(), Some("OpenIV"), "{} img", adapter.as_str());
-        assert_eq!(manual_tool(&spec, "oiv").as_deref(), Some("OpenIV"), "{} oiv", adapter.as_str());
+        assert_eq!(manual_tool(&spec, "img").as_deref(), Some("OpenIV"), "{} img", adapter);
+        assert_eq!(manual_tool(&spec, "oiv").as_deref(), Some("OpenIV"), "{} oiv", adapter);
         assert_eq!(
             manual_tool(&spec, "vcdiff").as_deref(),
             Some("xdelta3-compatible patcher"),
             "{} vcdiff",
-            adapter.as_str()
+            adapter
         );
         assert!(spec
             .installer_package_extensions
@@ -581,14 +585,14 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             assert!(
                 spec.tool_step_extensions.iter().any(|known| known == extension),
                 "{} tool step .{extension}",
-                adapter.as_str()
+                adapter
             );
         }
     }
     for adapter in [
-        GameAdapterId::SaintsRow2,
-        GameAdapterId::SaintsRow3,
-        GameAdapterId::SaintsRow3Remastered,
+        ADAPTER_ROW_2,
+        ADAPTER_ROW_3,
+        ADAPTER_ROW_3_REMASTERED,
     ]
     {
         let spec = compatibility(adapter);
@@ -596,7 +600,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             manual_tool(&spec, "vcdiff").as_deref(),
             Some("xdelta3-compatible patcher"),
             "{} vcdiff",
-            adapter.as_str()
+            adapter
         );
         assert_eq!(manual_tool(&spec, "img"), None);
         assert!(!spec
@@ -607,7 +611,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
         assert!(!spec.tool_step_extensions.iter().any(|known| known == "oiv"));
     }
 
-    let sa = compatibility(GameAdapterId::GtaSa);
+    let sa = compatibility(ADAPTER_SA);
     assert_eq!(
         sa.content.modloader_overlay_folders,
         vec!["models", "data", "text", "anim", "audio"]
@@ -625,7 +629,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
     assert!(sa.content.variant_folders.is_empty());
     assert!(sa.content.loose_extensions.is_empty());
 
-    let iv = compatibility(GameAdapterId::GtaIv);
+    let iv = compatibility(ADAPTER_IV);
     assert_eq!(iv.content.loose_overlay_folder.as_deref(), Some("update"));
     assert_eq!(iv.content.loose_game_folders, vec!["pc/textures".to_string()]);
     assert!(iv.content.game_directories_below_root_only);
@@ -638,7 +642,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             .collect::<Vec<_>>()
     );
 
-    let v = compatibility(GameAdapterId::GtaV);
+    let v = compatibility(ADAPTER_V);
     assert_eq!(v.content.loose_overlay_folder.as_deref(), Some("lml"));
     assert!(v.content.loose_game_folders.is_empty());
     assert!(v.content.game_directories_below_root_only);
@@ -653,11 +657,11 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             .collect::<Vec<_>>()
     );
 
-    let sr2 = compatibility(GameAdapterId::SaintsRow2);
+    let sr2 = compatibility(ADAPTER_ROW_2);
     assert!(sr2.content.mods_folder_mod_root);
     assert!(sr2.content.loose_extensions.is_empty());
     assert!(sr2.addon_packs.is_none());
-    let sr3 = compatibility(GameAdapterId::SaintsRow3);
+    let sr3 = compatibility(ADAPTER_ROW_3);
     assert!(sr3.content.mods_folder_mod_root);
     assert_eq!(
         sr3.content.loose_extensions,
@@ -666,7 +670,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
             .map(str::to_string)
             .collect::<Vec<_>>()
     );
-    let remastered = compatibility(GameAdapterId::SaintsRow3Remastered);
+    let remastered = compatibility(ADAPTER_ROW_3_REMASTERED);
     assert!(remastered.content.mods_folder_mod_root);
     assert!(remastered.content.is_64_bit);
 
@@ -750,7 +754,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
         ("launcherpatcher.exe".to_string(), r"\rockstar games\launcher\".to_string()),
     ];
     let mut declared_games: Vec<String> = Vec::new();
-    for adapter in [GameAdapterId::GtaIv, GameAdapterId::GtaV]
+    for adapter in [ADAPTER_IV, ADAPTER_V]
     {
         let record = set
             .records()
@@ -758,7 +762,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
             .find(|record| {
                 matches!(
                     &record.outcome,
-                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id())
+                    PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter))
                 )
             })
             .expect("bundled adapter package is loaded");
@@ -772,7 +776,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
         assert!(
             spec.direct_programs.is_empty(),
             "{} game programs hand off to a launcher rather than running the game directly",
-            adapter.as_str()
+            adapter
         );
         declared_games.extend(spec.platform_launcher_games.iter().cloned());
         let declared_launchers: Vec<(String, String)> = spec
@@ -783,7 +787,7 @@ fn bundled_launch_data_covers_the_compiled_platform_launcher_tables()
         assert_eq!(
             declared_launchers, compiled_launchers,
             "{} platform launchers",
-            adapter.as_str()
+            adapter
         );
     }
     let expected_games: Vec<String> = [
@@ -822,19 +826,19 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
     ));
     fs::create_dir_all(&scratch).expect("create test root");
     let cases = [
-        (GameAdapterId::GtaSa, "gta_sa.exe", "GTA San Andreas", "gtasanandreas", "gtasa"),
-        (GameAdapterId::GtaIv, "GTAIV.exe", "GTA IV / EFLC", "gta4", "gta4"),
-        (GameAdapterId::GtaV, "GTA5.exe", "GTA V", "gta5", "gta5"),
-        (GameAdapterId::SaintsRow2, "SR2_pc.exe", "Saints Row 2", "saintsrow2", "saintsrow2"),
+        (ADAPTER_SA, "gta_sa.exe", "GTA San Andreas", "gtasanandreas", "gtasa"),
+        (ADAPTER_IV, "GTAIV.exe", "GTA IV / EFLC", "gta4", "gta4"),
+        (ADAPTER_V, "GTA5.exe", "GTA V", "gta5", "gta5"),
+        (ADAPTER_ROW_2, "SR2_pc.exe", "Saints Row 2", "saintsrow2", "saintsrow2"),
         (
-            GameAdapterId::SaintsRow3,
+            ADAPTER_ROW_3,
             "SaintsRowTheThird.exe",
             "Saints Row: The Third",
             "saintsrowthethird",
             "saintsrowthethird",
         ),
         (
-            GameAdapterId::SaintsRow3Remastered,
+            ADAPTER_ROW_3_REMASTERED,
             "SRTTR.exe",
             "Saints Row: The Third Remastered",
             "saintsrowthethirdremastered",
@@ -848,29 +852,29 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
             .iter()
             .find_map(|record| match &record.outcome
             {
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id()) =>
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == game_id(adapter)) =>
                 {
                     package.metadata.as_ref()
                 }
                 _ => None,
             })
             .expect("bundled adapter package declares game metadata");
-        assert_eq!(metadata.name.as_deref(), Some(name), "{} name", adapter.as_str());
-        assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter.as_str());
-        assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter.as_str());
+        assert_eq!(metadata.name.as_deref(), Some(name), "{} name", adapter);
+        assert_eq!(metadata.nexus.as_deref(), Some(nexus), "{} nexus domain", adapter);
+        assert_eq!(metadata.vortex.as_deref(), Some(vortex), "{} vortex bucket", adapter);
         assert_eq!(
             metadata.modloader_runtime.unwrap_or(false),
-            adapter == GameAdapterId::GtaSa,
+            adapter == ADAPTER_SA,
             "{} modloader runtime mechanics",
-            adapter.as_str()
+            adapter
         );
         assert_eq!(
             metadata.online_services,
-            Some(adapter != GameAdapterId::GtaSa),
+            Some(adapter != ADAPTER_SA),
             "{} online services",
-            adapter.as_str()
+            adapter
         );
-        let expected_offline = if adapter == GameAdapterId::GtaV
+        let expected_offline = if adapter == ADAPTER_V
         {
             vec!["-scofflineonly".to_string()]
         }
@@ -882,23 +886,23 @@ fn bundled_game_metadata_matches_the_compiled_integrations()
             metadata.offline_launch_args,
             expected_offline,
             "{} verified offline launch arguments",
-            adapter.as_str()
+            adapter
         );
 
-        let root = scratch.join(adapter.as_str());
+        let root = scratch.join(adapter);
         fs::create_dir_all(&root).expect("create game fixture");
         fs::write(root.join(exe), b"exe").expect("write executable fixture");
         assert_eq!(
             crate::workspace::default_nexus_domain(&root),
             Some(nexus.to_string()),
             "{} compiled Nexus domain",
-            adapter.as_str()
+            adapter
         );
         assert_eq!(
             crate::workspace::vortex_game_for_root(&root),
             Some(vortex.to_string()),
             "{} compiled Vortex bucket",
-            adapter.as_str()
+            adapter
         );
     }
     fs::remove_dir_all(&scratch).expect("remove test root");
@@ -914,14 +918,14 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
         bundled: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages"),
     };
     let set = load_packages(&roots).expect("load bundled packages");
-    let spec_for = |adapter: GameAdapterId| {
+    let spec_for = |adapter: &str| {
         return set
             .records()
             .iter()
             .find_map(|record| match &record.outcome
             {
                 PackageOutcome::Loaded(package)
-                    if package.is_compiled_adapter() && package.game == adapter.game_id() =>
+                    if package.is_compiled_adapter() && package.game == game_id(adapter) =>
                 {
                     package.bootstrap.clone()
                 }
@@ -929,7 +933,7 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
             })
             .expect("bundled adapter package declares bootstrap data");
     };
-    let sr2 = spec_for(GameAdapterId::SaintsRow2);
+    let sr2 = spec_for(ADAPTER_ROW_2);
     assert!(sr2
         .checks
         .iter()
@@ -942,7 +946,7 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
         .large_address_aware
         .iter()
         .any(|check| check.path == "SR2_pc.exe" && check.id == "laa"));
-    let sr3 = spec_for(GameAdapterId::SaintsRow3);
+    let sr3 = spec_for(ADAPTER_ROW_3);
     assert!(sr3
         .checks
         .iter()
@@ -952,7 +956,7 @@ fn bundled_bootstrap_data_declares_each_saints_row_layout()
         .large_address_aware
         .iter()
         .any(|check| check.path == "SaintsRowTheThird_DX11.exe"));
-    let remastered = spec_for(GameAdapterId::SaintsRow3Remastered);
+    let remastered = spec_for(ADAPTER_ROW_3_REMASTERED);
     assert!(remastered
         .checks
         .iter()
@@ -976,9 +980,9 @@ fn deployment_selection_is_authoritative()
         let package = bundled_package(&set, adapter);
         let metadata = package.metadata.as_ref().expect("bundled package metadata");
         let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.deployment, "copy", "{}", adapter.as_str());
+        assert_eq!(strategies.deployment, "copy", "{}", adapter);
         let deployment = package.deployment.as_ref().expect("deployment data");
-        assert_eq!(deployment.strategy, "copy", "{}", adapter.as_str());
+        assert_eq!(deployment.strategy, "copy", "{}", adapter);
     }
     for strategy in DeploymentStrategy::ALL
     {
@@ -994,16 +998,16 @@ fn unknown_folder_placement_is_an_adapter_strategy()
 {
     let set = bundled_packages();
     let root = PathBuf::from("game");
-    let map_for = |adapter: GameAdapterId| {
+    let map_for = |adapter: &str| {
         let package = bundled_package(&set, adapter);
         let spec = package.placement.as_ref().expect("bundled placement data");
         return DestinationMap::from_spec(spec);
     };
     let _ = root;
-    assert!(map_for(GameAdapterId::GtaV).keeps_unknown_folders());
-    assert!(map_for(GameAdapterId::GtaIv).keeps_unknown_folders());
-    assert!(!map_for(GameAdapterId::GtaSa).keeps_unknown_folders());
-    assert!(!map_for(GameAdapterId::SaintsRow2).keeps_unknown_folders());
+    assert!(map_for(ADAPTER_V).keeps_unknown_folders());
+    assert!(map_for(ADAPTER_IV).keeps_unknown_folders());
+    assert!(!map_for(ADAPTER_SA).keeps_unknown_folders());
+    assert!(!map_for(ADAPTER_ROW_2).keeps_unknown_folders());
 }
 
 #[test]
@@ -1011,19 +1015,19 @@ fn saves_selection_is_authoritative()
 {
     let set = bundled_packages();
     let cases = [
-        (GameAdapterId::GtaSa, "gta-sa"),
-        (GameAdapterId::GtaIv, "gta-iv"),
-        (GameAdapterId::GtaV, "gta-v"),
-        (GameAdapterId::SaintsRow2, "saints-row-2"),
-        (GameAdapterId::SaintsRow3, "saints-row-3"),
-        (GameAdapterId::SaintsRow3Remastered, "saints-row-3-remastered"),
+        (ADAPTER_SA, "gta-sa"),
+        (ADAPTER_IV, "gta-iv"),
+        (ADAPTER_V, "gta-v"),
+        (ADAPTER_ROW_2, "saints-row-2"),
+        (ADAPTER_ROW_3, "saints-row-3"),
+        (ADAPTER_ROW_3_REMASTERED, "saints-row-3-remastered"),
     ];
     for (adapter, expected) in cases
     {
         let package = bundled_package(&set, adapter);
         let metadata = package.metadata.as_ref().expect("bundled package metadata");
         let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.saves, expected, "{}", adapter.as_str());
+        assert_eq!(strategies.saves, expected, "{}", adapter);
     }
 }
 
@@ -1031,8 +1035,8 @@ fn saves_selection_is_authoritative()
 fn save_locations_and_scans_are_adapter_strategies()
 {
     let set = bundled_packages();
-    let spec_for = |adapter: GameAdapterId| return package_save_spec(&set, adapter);
-    let iv = spec_for(GameAdapterId::GtaIv);
+    let spec_for = |adapter: &str| return package_save_spec(&set, adapter);
+    let iv = spec_for(ADAPTER_IV);
     assert_eq!(iv.documents_folders.len(), DOCUMENT_FOLDER_COUNT);
     assert!(iv
         .documents_folders
@@ -1044,7 +1048,7 @@ fn save_locations_and_scans_are_adapter_strategies()
         .any(|(variant, _)| variant == "eflc"));
     assert!(iv.snapshot_directories.iter().any(|directory| directory == "profiles"));
     assert!(iv.digit_prefixes.iter().any(|prefix| prefix == "sgta4"));
-    let v = spec_for(GameAdapterId::GtaV);
+    let v = spec_for(ADAPTER_V);
     assert!(v
         .variant_documents_folders
         .iter()
@@ -1055,20 +1059,20 @@ fn save_locations_and_scans_are_adapter_strategies()
         .any(|(variant, _)| variant == "eflc"));
     assert!(v.snapshot_directories.iter().any(|directory| directory == "profiles"));
     assert!(v.digit_prefixes.iter().any(|prefix| prefix == "sgta5"));
-    let sr2 = spec_for(GameAdapterId::SaintsRow2);
+    let sr2 = spec_for(ADAPTER_ROW_2);
     assert_eq!(
         sr2.local_app_data_folder.as_deref(),
         Some(["THQ".to_string(), "Saints Row 2".to_string()].as_slice())
     );
     assert!(sr2.suffixes.iter().any(|suffix| suffix == ".bbsave"));
     assert!(sr2.snapshot_extra_files.iter().any(|file| file == "profile.dat"));
-    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    for adapter in [ADAPTER_ROW_3, ADAPTER_ROW_3_REMASTERED]
     {
         let spec = spec_for(adapter);
         assert!(spec.suffixes.iter().any(|suffix| suffix == ".sr3s_pc"));
         assert!(spec.suffixes.iter().any(|suffix| suffix == ".sr3s"));
     }
-    let sa = spec_for(GameAdapterId::GtaSa);
+    let sa = spec_for(ADAPTER_SA);
     assert!(sa
         .digit_prefix_suffixes
         .iter()

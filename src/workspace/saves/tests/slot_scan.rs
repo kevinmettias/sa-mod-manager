@@ -3,7 +3,7 @@
 use crate::prelude::FixtureValue;
 use super::*;
 
-fn scan_for(adapter: GameAdapterId, root: &Path) -> Vec<SaveFile>
+fn scan_for(adapter: &str, root: &Path) -> Vec<SaveFile>
 {
     let rules = SaveRules::Package(bundled_saves_spec(adapter));
     return scan_saves_for_rules(root, Some(&rules)).fixture("scan");
@@ -46,7 +46,7 @@ fn saints_row3_remastered_saves_are_found_in_steam_remote()
     fs::write(root.join("sr3save_01.sr3s_pc"), b"two").fixture("write fixture");
     fs::write(root.join("savedir.sr3d_pc"), b"dir").fixture("write fixture");
 
-    let saves = scan_for(GameAdapterId::SaintsRow3Remastered, &root);
+    let saves = scan_for(ADAPTER_ROW_3_REMASTERED, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -64,10 +64,10 @@ fn saints_row3_accepts_both_save_spellings_everywhere()
     fs::write(root.join("sr3save_01.sr3s"), b"two").fixture("write fixture");
     fs::write(root.join("notes.txt"), b"x").fixture("write fixture");
 
-    for adapter in [GameAdapterId::SaintsRow3, GameAdapterId::SaintsRow3Remastered]
+    for adapter in [ADAPTER_ROW_3, ADAPTER_ROW_3_REMASTERED]
     {
         let saves = scan_for(adapter, &root);
-        assert_eq!(saves.len(), SAMPLE_COUNT, "{}", adapter.as_str());
+        assert_eq!(saves.len(), SAMPLE_COUNT, "{}", adapter);
         let spec = bundled_saves_spec(adapter);
         assert!(spec.matches_file_name("sr3save_01.sr3s"));
         assert!(!spec.matches_file_name("notes.txt"));
@@ -132,7 +132,7 @@ fn saints_row2_bbsave_saves_are_found()
     fs::write(root.join("_101.bbsave"), b"two").fixture("write fixture");
     fs::write(root.join("settings.dat"), b"settings").fixture("write fixture");
 
-    let saves = scan_for(GameAdapterId::SaintsRow2, &root);
+    let saves = scan_for(ADAPTER_ROW_2, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     assert!(saves.iter().all(|save| save.slot.is_none()));
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -152,7 +152,7 @@ fn gta_v_saves_are_found_under_profiles()
     fs::write(profiles.join("SGTA50002"), b"save-two").fixture("write fixture");
     fs::write(profiles.join("cfg.dat"), b"settings").fixture("write fixture");
 
-    let saves = scan_for(GameAdapterId::GtaV, &root);
+    let saves = scan_for(ADAPTER_V, &root);
     assert_eq!(saves.len(), SAMPLE_COUNT);
     assert_eq!(saves.first().fixture("the first save").slot, Some(1));
     fs::remove_dir_all(&root).fixture("remove fixture");

@@ -45,7 +45,7 @@ fn saints_row2_content_hazards_are_reported()
     )
     .fixture("write fixture");
 
-    let warnings = package_warnings(crate::prelude::GameAdapterId::SaintsRow2, &root);
+    let warnings = package_warnings(crate::prelude::ADAPTER_ROW_2, &root);
     assert!(warnings.iter().any(|line| line.contains("Juiced")));
     assert!(warnings.iter().any(|line| line.contains(".vpp_pc")));
     // Nested archives (Remastered cache/, SR3 packfiles/) count too.
@@ -100,7 +100,7 @@ fn gta_v_content_hazards_are_reported()
     )
     .fixture("write fixture");
 
-    let warnings = package_warnings(crate::prelude::GameAdapterId::GtaV, &root);
+    let warnings = package_warnings(crate::prelude::ADAPTER_V, &root);
     assert!(warnings.iter().any(|line| line.contains("ASI loader")));
     assert!(warnings.iter().any(|line| line.contains("ScriptHookV.dll")));
     assert!(warnings
@@ -122,7 +122,7 @@ fn a_script_loader_the_profile_deploys_is_not_reported_missing()
         "v",
         &[("hook", "ScriptHookV.dll", "."), ("hook", "ScriptHookVDotNet.asi", "."), ("script", "My.net.dll", "scripts")],
     );
-    let warnings = package_warnings(crate::prelude::GameAdapterId::GtaV, &gta_v);
+    let warnings = package_warnings(crate::prelude::ADAPTER_V, &gta_v);
     assert!(
         !warnings.iter().any(|line| line.contains("ScriptHookV.dll is missing") || line.contains("ScriptHookVDotNet.asi is not")),
         "{warnings:?}"
@@ -133,7 +133,7 @@ fn a_script_loader_the_profile_deploys_is_not_reported_missing()
         "iv",
         &[("hook", "ScriptHook.dll", "."), ("plugin", "ScriptHookDotNet.asi", "plugins"), ("script", "My.net.dll", "scripts")],
     );
-    let warnings = package_warnings(crate::prelude::GameAdapterId::GtaIv, &gta_iv);
+    let warnings = package_warnings(crate::prelude::ADAPTER_IV, &gta_iv);
     assert!(
         !warnings.iter().any(|line| line.contains("ScriptHookDotNet.asi is not") || line.contains("ScriptHook.dll is missing")),
         "{warnings:?}"
@@ -220,7 +220,7 @@ fn gta_iv_content_hazards_are_reported()
     )
     .fixture("write fixture");
 
-    let warnings = package_warnings(crate::prelude::GameAdapterId::GtaIv, &root);
+    let warnings = package_warnings(crate::prelude::ADAPTER_IV, &root);
     assert!(warnings.iter().any(|line| line.contains("commandline.txt")));
     assert!(warnings.iter().any(|line| line.contains("GTAIV.exe")));
     assert!(warnings.iter().any(|line| line.contains("ASI loader")));
@@ -234,7 +234,7 @@ fn gta_iv_content_hazards_are_reported()
     // Two proxy loaders can double-load plugins.
     fs::write(root.join("dinput8.dll"), b"dll").fixture("write fixture");
     fs::write(root.join("dsound.dll"), b"dll").fixture("write fixture");
-    let duplicated = package_warnings(crate::prelude::GameAdapterId::GtaIv, &root);
+    let duplicated = package_warnings(crate::prelude::ADAPTER_IV, &root);
     assert!(duplicated.iter().any(|line| line.contains("load twice")));
 
     // An adopted identity root already contains update.rpf; it copies
@@ -261,7 +261,7 @@ fn gta_iv_content_hazards_are_reported()
         ),
     )
     .fixture("write fixture");
-    let adopted_warnings = package_warnings(crate::prelude::GameAdapterId::GtaIv, &root);
+    let adopted_warnings = package_warnings(crate::prelude::ADAPTER_IV, &root);
     assert!(!adopted_warnings
         .iter()
         .any(|line| line.contains("wholesale")));
@@ -313,13 +313,13 @@ fn bundled_shared_packages_contribute_hazard_rules_to_their_dependents()
     );
 }
 
-fn package_warnings(adapter: crate::prelude::GameAdapterId, root: &Path) -> Vec<String>
+fn package_warnings(adapter: &str, root: &Path) -> Vec<String>
 {
     let spec = bundled_hazards(adapter);
     return collect_spec_warnings(root, "p", &spec).fixture("warnings");
 }
 
-fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilities::package_store::HazardsSpec
+fn bundled_hazards(adapter: &str) -> crate::capabilities::package_store::HazardsSpec
 {
     use crate::capabilities::package_store::{PackageOutcome, PackageRoots, load_packages};
     let roots = PackageRoots {
@@ -334,7 +334,7 @@ fn bundled_hazards(adapter: crate::prelude::GameAdapterId) -> crate::capabilitie
         .find(|record| {
             matches!(
                 &record.outcome,
-                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == adapter.game_id())
+                PackageOutcome::Loaded(package) if (package.is_compiled_adapter() && package.game == crate::prelude::GameId::parse(adapter).expect("game id"))
             )
         })
         .expect("bundled package is loaded");
