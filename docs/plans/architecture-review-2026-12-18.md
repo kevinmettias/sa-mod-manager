@@ -92,7 +92,10 @@ from configured roots, and are self-contained directories ready to move).
    compiled or external, through its declared discovery spec; there is no
    compiled executable-marker fallback. Removing a compiled package removes
    its root recognition entirely, and a registered game id without its package
-   reports `MissingAdapter` (both smoke-tested through the binary). Content
+   reports `MissingAdapter` (both smoke-tested through the binary), and a
+   package-removal matrix smoke test removes each bundled adapter package in
+   turn and verifies discovery loses exactly that game rather than retaining
+   compiled detection. Content
    analysis risks are package-driven too: executable replacement uses the
    resolved packages' discovery executables and package `compatibility.toml`
    `[[content.risk]]` rules (shared OpenIV assembly/IMG archive and binary

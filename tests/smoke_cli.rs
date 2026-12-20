@@ -2045,3 +2045,102 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+fn copy_directory_tree(source: &std::path::Path, target: &std::path::Path)
+{
+    fs::create_dir_all(target).expect("create copied directory");
+    for entry in fs::read_dir(source).expect("list source directory")
+    {
+        let entry = entry.expect("read source entry");
+        let destination = target.join(entry.file_name());
+        if entry.file_type().expect("source entry type").is_dir()
+        {
+            copy_directory_tree(&entry.path(), &destination);
+        }
+        else
+        {
+            fs::copy(entry.path(), destination).expect("copy fixture file");
+        }
+    }
+}
+
+#[test]
+fn removing_each_bundled_adapter_package_removes_its_game_recognition()
+{
+    let cases = [
+        ("gta-sa", "gta_sa.exe", "gta-sa"),
+        ("gta-iv", "GTAIV.exe", "gta-iv"),
+        ("gta-v", "GTA5.exe", "gta-v"),
+        ("saints-row-2", "SR2_pc.exe", "saints-row-2"),
+        ("saints-row-3", "SaintsRowTheThird.exe", "saints-row-3"),
+        ("saints-row-3-remastered", "SRTTR.exe", "saints-row-3-remastered"),
+    ];
+    let root = temp_root("package-removal-matrix");
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let packages = root.join("packages");
+    copy_directory_tree(&source, &packages);
+    let games_root = root.join("games");
+    for (index, (_package, executable, _game_id)) in cases.iter().enumerate()
+    {
+        let folder = games_root.join(format!("game-{index}"));
+        fs::create_dir_all(&folder).expect("create game folder");
+        fs::write(folder.join(executable), b"exe").expect("write game executable");
+    }
+    let packages_arg = packages.display().to_string();
+    let config_arg = root.join("manager-config.json");
+    let config_arg = config_arg.display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages_arg.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config_arg.as_str()),
+    ];
+    let games_arg = games_root.display().to_string();
+    let discovered_ids = |stdout: &[u8]| {
+        let entries: Vec<serde_json::Value> =
+            serde_json::from_slice(stdout).expect("parse games json");
+        return entries
+            .into_iter()
+            .filter_map(|entry| {
+                entry
+                    .pointer("/adapter")
+                    .and_then(serde_json::Value::as_str)
+                    .or_else(|| entry.pointer("/game").and_then(serde_json::Value::as_str))
+                    .map(str::to_string)
+            })
+            .collect::<Vec<_>>();
+    };
+    let full = run_with_env(
+        &root,
+        &["games", "--roots", &games_arg, "--json"],
+        &env,
+    );
+    let full_ids = discovered_ids(&full.stdout);
+    for (_package, _executable, game_id) in cases
+    {
+        assert!(
+            full_ids.iter().any(|found| found == game_id),
+            "with every package present `{game_id}` is discovered: {full_ids:?}"
+        );
+    }
+    for (package, _executable, game_id) in cases
+    {
+        let disabled = root.join(format!("removed-{package}"));
+        fs::rename(packages.join(package), &disabled).expect("remove package from root");
+        let listing = run_with_env(
+            &root,
+            &["games", "--roots", &games_arg, "--json"],
+            &env,
+        );
+        let ids = discovered_ids(&listing.stdout);
+        assert!(
+            !ids.iter().any(|found| found == game_id),
+            "removing `{package}` removes `{game_id}` detection instead of leaving compiled fallback: {ids:?}"
+        );
+        assert_eq!(
+            ids.len().saturating_add(1),
+            full_ids.len(),
+            "removing `{package}` removes exactly its game from discovery: {ids:?}"
+        );
+        fs::rename(&disabled, packages.join(package)).expect("restore package to root");
+    }
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
