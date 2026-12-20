@@ -191,12 +191,14 @@ from configured roots, and are self-contained directories ready to move).
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. The architecture test includes the
    new builtin codec crate in the independent-crate guard. The `builtin-codecs`
-   Cargo feature makes the official codec crate optional at the manifest level:
-   `cargo check --lib --no-default-features` and
+   Cargo feature makes the official codec crate optional at the manifest level,
+   and the default `game-doctors` feature gates the compiled game-specific
+   doctor profile modules (`gta-iv`, `gta-v`, `saints-row`, ModLoader/CLEO
+   doctor collectors); `cargo check --lib --no-default-features` and
    `cargo check --bin sa-mod-manager --no-default-features` build core without
-   the game codec crates. Full dependency isolation of core from remaining
-   game adapter/doctor host code and the unconditional strategy crate remains
-   open.
+   the official codec crates or compiled game doctor collectors. Full
+   dependency isolation of core from remaining game adapter host code and the
+   unconditional strategy crate remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation

@@ -8,15 +8,23 @@ mod manager_records;
 mod game_version_compat;
 mod runtime_layer;
 mod steam_and_special_k;
+#[cfg(feature = "game-doctors")]
 mod saints_row;
+#[cfg(feature = "game-doctors")]
 mod gta_v;
+#[cfg(feature = "game-doctors")]
 mod gta_iv;
+#[cfg(feature = "game-doctors")]
 mod script_hook_log;
 mod library;
 mod active_profile;
+#[cfg(feature = "game-doctors")]
 mod gta_sa_install;
+#[cfg(feature = "game-doctors")]
 mod unmanaged_modloader_folders;
+#[cfg(feature = "game-doctors")]
 mod modloader_ini;
+#[cfg(feature = "game-doctors")]
 mod modloader_log;
 mod last_run;
 
@@ -45,11 +53,17 @@ use self::manager_records::{
     collect_local_package_findings,
 };
 use self::game_version_compat::collect_game_compat_findings;
-use self::runtime_layer::{collect_runtime_layer_findings, library_bootstrap_providers, provider_hint};
+use self::runtime_layer::collect_runtime_layer_findings;
+#[cfg(feature = "game-doctors")]
+use self::runtime_layer::{library_bootstrap_providers, provider_hint};
 use self::steam_and_special_k::collect_environment_integration_findings;
+#[cfg(feature = "game-doctors")]
 use self::saints_row::collect_saints_row_doctor;
+#[cfg(feature = "game-doctors")]
 use self::gta_v::collect_gta_v_doctor;
+#[cfg(feature = "game-doctors")]
 use self::gta_iv::collect_gta_iv_doctor;
+#[cfg(feature = "game-doctors")]
 use self::script_hook_log::collect_scripthook_log_findings;
 use self::library::collect_library_findings;
 use self::active_profile::{
@@ -58,6 +72,7 @@ use self::active_profile::{
     collect_step_choice_findings,
     collect_launch_target_findings,
 };
+#[cfg(feature = "game-doctors")]
 use self::gta_sa_install::{
     collect_baseline_findings,
     collect_dependency_findings,
@@ -65,10 +80,14 @@ use self::gta_sa_install::{
     collect_version_findings,
     collect_cleo_findings,
 };
+#[cfg(feature = "game-doctors")]
 use self::unmanaged_modloader_folders::collect_unmanaged_modloader_findings;
+#[cfg(feature = "game-doctors")]
 use self::modloader_ini::{collect_modloader_stale_findings, collect_modloader_ini_findings};
+#[cfg(feature = "game-doctors")]
 use self::modloader_log::collect_modloader_log_findings;
 pub(crate) use self::last_run::print_last_run;
+#[cfg(feature = "game-doctors")]
 use self::last_run::{collect_run_findings, MAX_LOG_TAIL_BYTES};
 
 /// How many sample items each kind of finding lists as evidence.
@@ -130,27 +149,75 @@ fn collect_adapter_doctor_report(
 ) -> Result<DoctorReport, AppError>
 {
     let context = crate::game::GameContext::resolve(game_root);
-    if let Some(install) = context.install.as_ref()
-    {
-        match context.doctor_profile()
-        {
-            Some("rage-iv") => return Ok(collect_gta_iv_doctor(game_root, install)),
-            Some("rage-v") => return Ok(collect_gta_v_doctor(game_root, install)),
-            Some(profile @ ("volition-juiced" | "volition-legacy" | "volition-remastered")) =>
-            {
-                return Ok(collect_saints_row_doctor(game_root, install, profile));
-            }
-            _ => {}
-        }
-    }
-    else if context.external_install().is_some()
+    if context.install.is_none() && context.external_install().is_some()
     {
         let spec = context
             .diagnostics_spec()
             .unwrap_or_else(|| crate::capabilities::package_store::DiagnosticsSpec::default());
         return Ok(collect_external_package_doctor(game_root, &spec));
     }
-    if context.install.is_none() || !context.has_modloader_runtime()
+    #[cfg(feature = "game-doctors")]
+    {
+        if let Some(install) = context.install.as_ref()
+        {
+            match context.doctor_profile()
+            {
+                Some("rage-iv") => return Ok(collect_gta_iv_doctor(game_root, install)),
+                Some("rage-v") => return Ok(collect_gta_v_doctor(game_root, install)),
+                Some(profile @ ("volition-juiced" | "volition-legacy" | "volition-remastered")) =>
+                {
+                    return Ok(collect_saints_row_doctor(game_root, install, profile));
+                }
+                _ => {}
+            }
+        }
+        if context.install.is_none() || !context.has_modloader_runtime()
+        {
+            let mut findings = Vec::new();
+            collect_library_findings(game_root, &mut findings);
+            collect_winner_findings(game_root, &mut findings);
+            collect_step_choice_findings(game_root, &mut findings);
+            collect_profile_source_findings(game_root, &mut findings);
+            let profile = read_active_profile(game_root);
+            return Ok(DoctorReport::new(DoctorReportSeed {
+                game_root,
+                profile,
+                activated_profile: None,
+                findings,
+                latest_journal: None,
+                last_run: None,
+            }));
+        }
+        let mut findings = Vec::new();
+        collect_infrastructure_findings(game_root, runtime_root, &mut findings);
+        collect_version_findings(runtime_root, &mut findings);
+        collect_cleo_findings(runtime_root, &mut findings);
+        collect_modloader_log_findings(runtime_root, &mut findings);
+        let activated_profile = collect_modloader_ini_findings(game_root, runtime_root, &mut findings);
+        let run = collect_run_findings(game_root, &mut findings);
+        let latest_journal = run.latest_journal;
+        let last_run = run.last_run;
+        collect_dependency_findings(runtime_root, &mut findings);
+        collect_baseline_findings(game_root, &mut findings);
+        collect_modloader_stale_findings(game_root, &mut findings);
+        collect_unmanaged_modloader_findings(game_root, runtime_root, &mut findings);
+        collect_library_findings(game_root, &mut findings);
+        collect_winner_findings(game_root, &mut findings);
+        collect_step_choice_findings(game_root, &mut findings);
+        collect_launch_target_findings(game_root, runtime_root, &mut findings);
+        collect_profile_source_findings(game_root, &mut findings);
+        collect_save_findings(game_root, &mut findings);
+        let profile = read_active_profile(game_root);
+        return Ok(DoctorReport::new(DoctorReportSeed {
+                game_root,
+                profile,
+                activated_profile,
+                findings,
+                latest_journal,
+                last_run,
+            }));
+    }
+    #[cfg(not(feature = "game-doctors"))]
     {
         let mut findings = Vec::new();
         collect_library_findings(game_root, &mut findings);
@@ -167,34 +234,6 @@ fn collect_adapter_doctor_report(
             last_run: None,
         }));
     }
-    let mut findings = Vec::new();
-    collect_infrastructure_findings(game_root, runtime_root, &mut findings);
-    collect_version_findings(runtime_root, &mut findings);
-    collect_cleo_findings(runtime_root, &mut findings);
-    collect_modloader_log_findings(runtime_root, &mut findings);
-    let activated_profile = collect_modloader_ini_findings(game_root, runtime_root, &mut findings);
-    let run = collect_run_findings(game_root, &mut findings);
-    let latest_journal = run.latest_journal;
-    let last_run = run.last_run;
-    collect_dependency_findings(runtime_root, &mut findings);
-    collect_baseline_findings(game_root, &mut findings);
-    collect_modloader_stale_findings(game_root, &mut findings);
-    collect_unmanaged_modloader_findings(game_root, runtime_root, &mut findings);
-    collect_library_findings(game_root, &mut findings);
-    collect_winner_findings(game_root, &mut findings);
-    collect_step_choice_findings(game_root, &mut findings);
-    collect_launch_target_findings(game_root, runtime_root, &mut findings);
-    collect_profile_source_findings(game_root, &mut findings);
-    collect_save_findings(game_root, &mut findings);
-    let profile = read_active_profile(game_root);
-    return Ok(DoctorReport::new(DoctorReportSeed {
-            game_root,
-            profile,
-            activated_profile,
-            findings,
-            latest_journal,
-            last_run,
-        }));
 }
 
 fn collect_external_package_doctor(

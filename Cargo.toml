@@ -21,8 +21,9 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["builtin-codecs"]
+default = ["builtin-codecs", "game-doctors"]
 builtin-codecs = ["dep:sa-mod-manager-builtin-codecs"]
+game-doctors = []
 
 [workspace.lints.clippy]
 # House style, enforced by the lint gate: functions exit with explicit
