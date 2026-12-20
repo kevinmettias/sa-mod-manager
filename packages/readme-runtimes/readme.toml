@@ -65,6 +65,7 @@ names = ["modloader"]
 target = "gta3.img"
 extensions = ["dff", "txd"]
 names = ["gta3.img", "models"]
+mention_phrases = ["gta3 img", "gta3img", "gta3 image", "img archive", "models/gta3", "models gta3"]
 
 [[source_hint]]
 target = "data"

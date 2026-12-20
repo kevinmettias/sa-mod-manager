@@ -122,7 +122,8 @@ from configured roots, and are self-contained directories ready to move).
    target-to-source inference no longer carries compiled target/extension
    tables: packages declare `[[source_hint]]` rules in `readme.toml` (shared
    rules live in the `readme-runtimes` package and merge through dependencies,
-   with shared rules used when no game package resolves). Readme CLEO and
+   with shared rules used when no game package resolves); source hints may also
+   declare target mention phrases (used for `gta3.img` aliases). Readme CLEO and
    ModLoader wording hints derive from the loaded component rules (the
    ModLoader rule declares its spaced and hyphenated readme spellings), and
    scripts/plugins folder-word mentions use the loaded package's declared

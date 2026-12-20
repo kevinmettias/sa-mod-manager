@@ -9,8 +9,8 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     game_context: &crate::game::GameContext,
 ) -> Option<String>
 {
-    if has_gta3_img_mention(line)
-        && let Some(target) = readme_target(game_context, "gta3_img")
+    if let Some(target) = readme_target(game_context, "gta3_img")
+        && readme_target_mentioned(game_context, &target, line)
     {
         // The mod's own ModLoader folder is decided by the plan, not here.
         return Some(target);
@@ -157,14 +157,26 @@ fn readme_target(game_context: &crate::game::GameContext, key: &str) -> Option<S
         .map(|(_, target)| target.clone());
 }
 
-pub(in crate::planning::analysis) fn has_gta3_img_mention(line: &str) -> bool
+/// Whether a line names a readme target through a package-declared mention
+/// phrase (for example `gta3.img` aliases in `[[source_hint]]`).
+fn readme_target_mentioned(
+    game_context: &crate::game::GameContext,
+    target: &str,
+    line: &str,
+) -> bool
 {
-    return line.contains("gta3 img")
-        || line.contains("gta3img")
-        || line.contains("gta3 image")
-        || line.contains("img archive")
-        || line.contains("models/gta3")
-        || line.contains("models gta3")
+    let Some(spec) = game_context.readme_spec() else
+    {
+        return false;
+    };
+    let target = target.to_ascii_lowercase();
+    return spec.source_hints.iter().any(|hint| {
+        (target == hint.target || target.ends_with(&format!("/{}", hint.target)))
+            && hint
+                .mention_phrases
+                .iter()
+                .any(|phrase| line.contains(phrase.as_str()))
+    });
 }
 
 pub(in crate::planning::analysis) struct GameAssetFolderMention<'a>

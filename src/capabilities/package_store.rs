@@ -834,6 +834,7 @@ pub(crate) struct SourceHintSpec
     pub(crate) extensions: Vec<String>,
     pub(crate) names: Vec<String>,
     pub(crate) mirror_folders: Vec<String>,
+    pub(crate) mention_phrases: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
@@ -3761,10 +3762,18 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
                 validate_folder_name("source hint mirror folder", &folder)?;
                 mirror_folders.push(folder.to_ascii_lowercase());
             }
-            if extensions.is_empty() && names.is_empty() && mirror_folders.is_empty()
+            let mention_phrases: Vec<String> = optional_string_list(hint, "mention_phrases")?
+                .into_iter()
+                .map(|phrase| phrase.trim().to_ascii_lowercase())
+                .filter(|phrase| !phrase.is_empty())
+                .collect();
+            if extensions.is_empty()
+                && names.is_empty()
+                && mirror_folders.is_empty()
+                && mention_phrases.is_empty()
             {
                 return Err(format!(
-                    "{} source_hint `{target}` declares no extensions, names or mirror folders",
+                    "{} source_hint `{target}` declares no extensions, names, mirror folders or mention phrases",
                     path.display()
                 ));
             }
@@ -3773,6 +3782,7 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
                 extensions,
                 names,
                 mirror_folders,
+                mention_phrases,
             });
         }
     }
