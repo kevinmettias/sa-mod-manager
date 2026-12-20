@@ -44,26 +44,31 @@ pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool
     });
 }
 
-/// The folder a script hook (and San Andreas' ASI loader) loads from, named
-/// as a folder: "your scripts folder", "folder scripts", "…/scripts". The bare
-/// word is not enough: "copy the .cs scripts into the game folder" names
-/// files, not this folder.
-pub(in crate::planning::analysis) fn has_scripts_folder_mention(line: &str) -> bool
+/// Whether a line names a destination folder as a folder: "your scripts
+/// folder", "folder scripts", "…/scripts". The bare word is not enough:
+/// "copy the .cs scripts into the game folder" names files, not this folder.
+/// The word comes from the loaded package's declared readme target.
+pub(in crate::planning::analysis) fn folder_word_mentioned(line: &str, target: &str) -> bool
 {
-    return ["scripts folder", "scripts directory", "folder scripts", "directory scripts", "/scripts"]
-        .iter()
-        .any(|phrase| line.contains(phrase));
-}
-
-/// The folder ASI loaders read plugins from (GTA IV's, and Ultimate ASI
-/// Loader in every game), named as a folder: "your plugins folder",
-/// "folder plugins", "…/plugins". A line naming CLEO's `cleo_plugins` is
-/// read as CLEO's before this is asked.
-pub(in crate::planning::analysis) fn has_plugins_folder_mention(line: &str) -> bool
-{
-    return ["plugins folder", "plugins directory", "folder plugins", "directory plugins", "/plugins"]
-        .iter()
-        .any(|phrase| line.contains(phrase));
+    let word = target
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or(target)
+        .trim()
+        .to_ascii_lowercase();
+    if word.is_empty()
+    {
+        return false;
+    }
+    return [
+        format!("{word} folder"),
+        format!("{word} directory"),
+        format!("folder {word}"),
+        format!("directory {word}"),
+        format!("/{word}"),
+    ]
+    .iter()
+    .any(|phrase| line.contains(phrase));
 }
 
 pub(in crate::planning::analysis) fn has_modloader_mention(line: &str) -> bool

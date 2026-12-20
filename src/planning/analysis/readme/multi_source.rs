@@ -1,6 +1,6 @@
 //! Sentences naming several asset folders or files at once, expanded into one instruction per source.
 
-use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, has_install_folder_name, has_cleo_mention, has_scripts_folder_mention};
+use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, has_install_folder_name, has_cleo_mention, folder_word_mentioned};
 
 /// Matching heuristics shared by the analysis parts.
 pub(in crate::planning::analysis) const MATCH_MIN_ITEMS: usize = 2;
@@ -227,8 +227,8 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     {
         return MultiFolderTarget::Named(target);
     }
-    if has_scripts_folder_mention(line)
-        && let Some(target) = readme_target("scripts")
+    if let Some(target) = readme_target("scripts")
+        && folder_word_mentioned(line, &target)
     {
         return MultiFolderTarget::Named(target);
     }

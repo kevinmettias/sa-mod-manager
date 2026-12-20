@@ -123,8 +123,10 @@ from configured roots, and are self-contained directories ready to move).
    tables: packages declare `[[source_hint]]` rules in `readme.toml` (shared
    rules live in the `readme-runtimes` package and merge through dependencies,
    with shared rules used when no game package resolves). Readme CLEO and
-   ModLoader wording hints also derive from the loaded component rules (the
-   ModLoader rule declares its spaced and hyphenated readme spellings). The root crate no
+   ModLoader wording hints derive from the loaded component rules (the
+   ModLoader rule declares its spaced and hyphenated readme spellings), and
+   scripts/plugins folder-word mentions use the loaded package's declared
+   readme target paths. The root crate no
    longer directly depends on the CLEO dependency-parser or CLEO diagnostics
    crates, which are consumed only through `sa-mod-manager-cleo-runtime`.
    Engine inspection's loader-file inventory is likewise built from the
