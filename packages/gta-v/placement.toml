@@ -1,6 +1,12 @@
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 keep_unknown_folders = true
 
+[readme_targets]
+cleo = "CLEO"
+modloader = "modloader"
+scripts = "scripts"
+plugins = "plugins"
+
 [destinations]
 "cleo" = "scripts"
 "cleo_text" = "scripts"

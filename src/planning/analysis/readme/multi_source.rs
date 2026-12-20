@@ -209,17 +209,28 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     {
         return MultiFolderTarget::KeepFolderName;
     }
+    let readme_target = |key: &str| -> Option<String> {
+        return game_context
+            .placement_spec()?
+            .readme_targets
+            .iter()
+            .find(|(declared, _)| declared.as_str() == key)
+            .map(|(_, target)| target.clone());
+    };
     if game_context.readme_loader_named(line)
+        && let Some(target) = readme_target("modloader")
     {
-        return MultiFolderTarget::Named("modloader".to_string());
+        return MultiFolderTarget::Named(target);
     }
     if has_cleo_mention(line)
+        && let Some(target) = readme_target("cleo")
     {
-        return MultiFolderTarget::Named("CLEO".to_string());
+        return MultiFolderTarget::Named(target);
     }
     if has_scripts_folder_mention(line)
+        && let Some(target) = readme_target("scripts")
     {
-        return MultiFolderTarget::Named("scripts".to_string());
+        return MultiFolderTarget::Named(target);
     }
     return MultiFolderTarget::Unknown;
 }

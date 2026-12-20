@@ -193,6 +193,7 @@ fn a_package_destination_map_places_content()
         root_aliases: vec!["Seventh Game".to_string()],
         game_directories: vec!["data".to_string(), "scripts".to_string()],
         readme_asset_folders: vec!["data".to_string(), "models".to_string()],
+        readme_targets: BTreeMap::new(),
         keep_unknown_folders: true,
         preserve_source_trees: true,
     };

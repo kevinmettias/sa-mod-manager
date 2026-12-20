@@ -248,6 +248,7 @@ pub(crate) struct DestinationMap
     root_aliases: Vec<String>,
     game_directories: Vec<String>,
     readme_asset_folders: Vec<String>,
+    readme_targets: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
     keep_unknown_folders: bool,
     preserve_source_trees: bool,
 }
@@ -262,6 +263,7 @@ impl DestinationMap
             root_aliases: spec.root_aliases.clone(),
             game_directories: spec.game_directories.clone(),
             readme_asset_folders: spec.readme_asset_folders.clone(),
+            readme_targets: spec.readme_targets.clone(),
             keep_unknown_folders: spec.keep_unknown_folders,
             preserve_source_trees: spec.preserve_source_trees,
         };
@@ -275,6 +277,12 @@ impl DestinationMap
     pub(crate) fn readme_asset_folders(&self) -> &[String]
     {
         return &self.readme_asset_folders;
+    }
+
+    pub(crate) fn readme_target(&self, key: &str) -> Option<&str>
+    {
+        let key = crate::prelude::DestinationId::parse(key).ok()?;
+        return self.readme_targets.get(&key).map(String::as_str);
     }
 
     /// Whether a package source already carries a game-tree prefix this

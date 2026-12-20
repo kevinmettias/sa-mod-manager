@@ -57,18 +57,24 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
 pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacement, package_id: &str, target: &str) -> Result<ReadmeTarget, AppError>
 {
     let game_root = placement.game_root();
-    let target_kind = readme_target_kind(target);
-    let target_root = if is_canonical_readme_target(target)
+    let archive_target = placement
+        .readme_target("gta3_img")
+        .is_some_and(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
+    let target_kind = if archive_target
     {
-        let root = target_root_for(placement, &target_kind, package_id);
-        if is_package_gta3_img_target(target)
-        {
-            root.join("gta3.img")
-        }
-        else
-        {
-            root
-        }
+        TargetKind::ModLoader
+    }
+    else
+    {
+        readme_target_kind(target)
+    };
+    let target_root = if archive_target
+    {
+        target_root_for(placement, &target_kind, package_id).join("gta3.img")
+    }
+    else if is_canonical_readme_target(target)
+    {
+        target_root_for(placement, &target_kind, package_id)
     }
     else
     {

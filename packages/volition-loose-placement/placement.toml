@@ -1,6 +1,12 @@
 # Loose game-root placement shared by Volition's open-world titles.
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 
+[readme_targets]
+cleo = "CLEO"
+modloader = "modloader"
+scripts = "scripts"
+plugins = "plugins"
+
 [destinations]
 "modloader" = "."
 "cleo" = "."

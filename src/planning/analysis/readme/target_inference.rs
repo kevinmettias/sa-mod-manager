@@ -10,21 +10,24 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
 ) -> Option<String>
 {
     if has_gta3_img_mention(line)
+        && let Some(target) = readme_target(game_context, "gta3_img")
     {
         // The mod's own ModLoader folder is decided by the plan, not here.
-        return Some(crate::planning::PACKAGE_GTA3_IMG_TARGET.to_string());
+        return Some(target);
     }
     if let Some(subfolder) = cleo_subfolder_mention(game_context, line)
     {
         return Some(subfolder);
     }
     if has_cleo_mention(line)
+        && let Some(target) = readme_target(game_context, "cleo")
     {
-        return Some("CLEO".to_string());
+        return Some(target);
     }
     if game_context.readme_loader_named(line)
+        && let Some(target) = readme_target(game_context, "modloader")
     {
-        return Some("modloader".to_string());
+        return Some(target);
     }
     let asset_folders: &[String] = game_context
         .placement_spec()
@@ -38,20 +41,27 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         }
     }
     if has_scripts_folder_mention(line)
+        && let Some(target) = readme_target(game_context, "scripts")
     {
-        return Some("scripts".to_string());
+        return Some(target);
     }
     if has_plugins_folder_mention(line)
+        && let Some(target) = readme_target(game_context, "plugins")
     {
-        return Some("plugins".to_string());
+        return Some(target);
     }
     if has_install_folder_name(line, game_root_aliases)
     {
         if let Some(source) = source
         {
             let source_name = file_name(&source.to_ascii_lowercase()).to_string();
+            let declared_target = game_context.placement_spec().is_some_and(|spec| {
+                spec.readme_targets
+                    .values()
+                    .any(|target| target.eq_ignore_ascii_case(&source_name))
+            });
             if asset_folders.contains(&source_name)
-                || source_name == "cleo"
+                || declared_target
                 || game_context.readme_loader_named(&source_name)
             {
                 return Some(source_name);
@@ -60,6 +70,16 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         return Some(".".to_string());
     }
     return None
+}
+
+fn readme_target(game_context: &crate::game::GameContext, key: &str) -> Option<String>
+{
+    return game_context
+        .placement_spec()?
+        .readme_targets
+        .iter()
+        .find(|(declared, _)| declared.as_str() == key)
+        .map(|(_, target)| target.clone());
 }
 
 pub(in crate::planning::analysis) fn has_gta3_img_mention(line: &str) -> bool

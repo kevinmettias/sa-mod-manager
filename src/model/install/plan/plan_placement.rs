@@ -81,6 +81,11 @@ impl PlanPlacement
             .unwrap_or(&[]);
     }
 
+    pub(crate) fn readme_target(&self, key: &str) -> Option<&str>
+    {
+        return self.external.as_ref()?.readme_target(key);
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, package_id: &str) -> PathBuf
     {
         if let Some(map) = &self.external

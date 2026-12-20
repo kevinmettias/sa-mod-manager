@@ -1,6 +1,13 @@
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 
+[readme_targets]
+cleo = "CLEO"
+modloader = "modloader"
+scripts = "scripts"
+plugins = "plugins"
+gta3_img = "modloader/gta3.img"
+
 [destinations]
 "modloader" = "modloader/{modloader_package}"
 "cleo" = "CLEO"
