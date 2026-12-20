@@ -15,10 +15,12 @@ pub(crate) fn is_loose_loader_data_file_with(uses_modloader_runtime: bool, path:
         || crate::constants::is_package_override_only_loader_data(&name);
 }
 
-/// Whether a target under `modloader/<folder>/` is a shared game resource the
-/// conflict strategy merges by record.
-pub(crate) fn has_game_resource_file_merge_with(
+/// Whether a target under `<runtime folder>/<mod>/` is a shared game resource
+/// the conflict strategy merges by record. The runtime folder comes from the
+/// loaded package's runtime declaration.
+pub(crate) fn has_game_resource_file_merge_in_folder(
     strategy: crate::game::ConflictStrategy,
+    runtime_folder: &str,
     target: &str,
 ) -> bool
 {
@@ -26,13 +28,19 @@ pub(crate) fn has_game_resource_file_merge_with(
     {
         return false;
     }
-    let normalized = normalize_path(target).to_ascii_lowercase();
-    let mut segments = normalized.split('/');
-    if segments.next() != Some("modloader")
+    let folder_root = normalize_path(runtime_folder)
+        .trim_matches('/')
+        .to_ascii_lowercase();
+    if folder_root.is_empty()
     {
         return false;
     }
-    let Some(folder) = segments.next() else
+    let normalized = normalize_path(target).to_ascii_lowercase();
+    let Some(rest) = normalized.strip_prefix(&format!("{folder_root}/")) else
+    {
+        return false;
+    };
+    let Some(folder) = rest.split('/').next() else
     {
         return false;
     };

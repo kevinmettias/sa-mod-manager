@@ -511,6 +511,9 @@ so another package's presence cannot reactivate fallbacks.
    compiled GTA phrase fallback is gone, copy-confidence wording checks use
    the resolved aliases, and quoted multi-source folder words read package
    component rules and loader names instead of literal CLEO/ModLoader words.
+   Conflict merge semantics read the sandbox folder from the loaded package's
+   `infrastructure.toml` ModLoader runtime entry instead of a compiled
+   `"modloader"` path segment.
    Game-panel placement
    guidance and the OpenIV-scaffold flag come from package `game.toml` `[ui]`
    metadata (`placement.rs` left the allowlist). The remaining compiled

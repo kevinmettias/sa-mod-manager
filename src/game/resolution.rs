@@ -453,8 +453,16 @@ impl GameContext
     /// game's conflict strategy merges by record.
     pub(crate) fn has_game_resource_file_merge(&self, target: &str) -> bool
     {
-        return crate::game_strategies::has_game_resource_file_merge_with(
+        let Some(runtime) = self
+            .infrastructure_spec()
+            .and_then(|spec| spec.runtimes.iter().find(|runtime| runtime.kind == "modloader"))
+        else
+        {
+            return false;
+        };
+        return crate::game_strategies::has_game_resource_file_merge_in_folder(
             self.conflict_strategy(),
+            &runtime.folder,
             target,
         );
     }

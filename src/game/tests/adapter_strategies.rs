@@ -538,8 +538,9 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
         };
         assert_eq!(conflicts.strategy, expected_conflict, "{} conflict strategy", adapter);
         assert_eq!(
-            crate::game_strategies::has_game_resource_file_merge_with(
+            crate::game_strategies::has_game_resource_file_merge_in_folder(
                 ConflictStrategy::from_id(&conflicts.strategy).expect("valid conflict strategy"),
+                "modloader",
                 "modloader/ModA/data/handling.cfg"
             ),
             adapter == ADAPTER_SA,
