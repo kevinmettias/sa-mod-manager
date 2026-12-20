@@ -1,7 +1,7 @@
 //! Finding game installs on disk from loaded package discovery and variant
 //! definitions, plus the game root a user-supplied path resolves to.
 
-use super::{log_warn, Path, GameInstall, GameAdapterId, GameVariant, StrategySelection, fs, PathBuf, safe_name};
+use super::{log_warn, Path, GameInstall, GameId, GameVariant, StrategySelection, fs, PathBuf, safe_name};
 use crate::capabilities::package_store::{LoadedPackage, PackageSet};
 
 /// Inspect one directory as a game root (or a Steam wrapper containing a nested
@@ -85,10 +85,10 @@ pub(crate) fn matching_installs_with_packages(
         {
             continue;
         };
-        let Some(adapter) = package.adapter else
+        if package.adapter.is_none()
         {
             continue;
-        };
+        }
         let Some(discovery) = package.discovery.as_ref() else
         {
             continue;
@@ -102,7 +102,7 @@ pub(crate) fn matching_installs_with_packages(
             continue;
         };
         if let Some(install) =
-            install_from_package(&resolved, adapter, &game_root, &executable, root)
+            install_from_package(&resolved, &game_root, &executable, root)
         {
             installs.push(install);
         }
@@ -112,7 +112,6 @@ pub(crate) fn matching_installs_with_packages(
 
 fn install_from_package(
     package: &LoadedPackage,
-    adapter: GameAdapterId,
     game_root: &Path,
     matched_executable: &str,
     wrapper_root: &Path,
@@ -189,7 +188,7 @@ fn install_from_package(
         .metadata
         .as_ref()
         .and_then(|metadata| metadata.name.clone())
-        .unwrap_or_else(|| adapter.display_name().to_string());
+        .unwrap_or_else(|| package.game.as_str().to_string());
     let mut evidence = vec![format!(
         "executable: {}",
         game_root.join(matched_executable).display()
@@ -199,8 +198,8 @@ fn install_from_package(
         evidence.push(format!("nested game root under {}", wrapper_root.display()));
     }
     return Some(GameInstall {
-        id: install_id(adapter, game_root),
-        adapter,
+        id: install_id(&package.game, game_root),
+        adapter: package.game.clone(),
         display_name,
         root: game_root.display().to_string(),
         variants,
@@ -265,6 +264,7 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
 {
     let packages = platform_packages()
         .unwrap_or_else(|| std::sync::Arc::new(PackageSet::default()));
+
     let mut installs = Vec::new();
     for root in roots
     {
@@ -296,7 +296,7 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
     return installs;
 }
 
-pub(super) fn install_id(adapter: GameAdapterId, root: &Path) -> String
+pub(super) fn install_id(game: &GameId, root: &Path) -> String
 {
-    return safe_name(&format!("{}-{}", adapter.as_str(), root.display()));
+    return safe_name(&format!("{}-{}", game.as_str(), root.display()));
 }

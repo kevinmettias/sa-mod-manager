@@ -1,6 +1,8 @@
 //! The discovered install model: an install, its launchable variants and the strategy ids each variant selects.
 
-use super::{Serialize, GameAdapterId};
+use super::{Serialize, GameId};
+#[cfg(test)]
+use super::GameAdapterId;
 
 /// Strategy ids selected for a variant. Ids are intentionally strings at this
 /// boundary: the registry resolves them to implementations, and profiles can
@@ -108,7 +110,8 @@ pub(crate) struct GameVariant
 pub(crate) struct GameInstall
 {
     pub(crate) id: String,
-    pub(crate) adapter: GameAdapterId,
+    /// The open game identity this install's compiled package declares.
+    pub(crate) adapter: GameId,
     pub(crate) display_name: String,
     pub(crate) root: String,
     pub(crate) variants: Vec<GameVariant>,

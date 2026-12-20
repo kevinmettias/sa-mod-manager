@@ -1,7 +1,9 @@
 // check-test-coverage: allow-untested The resolution cases are exercised together by the resolution tests through `resolve_game_at`.
 //! Resolving an install root to a game: a compiled adapter, an external package's game, an ambiguity, or nothing.
 
-use super::{GameAdapterId, GameId};
+use super::GameId;
+#[cfg(test)]
+use super::GameAdapterId;
 use crate::capabilities::package_store::{PackageOutcome, PackageSet};
 use crate::prelude::{CodecId, Path, PathBuf, Serialize, fs};
 
@@ -174,7 +176,7 @@ impl GameContext
             .get_or_init(|| {
                 self.install
                     .as_ref()
-                    .and_then(|install| load_package_for_adapter(install.adapter))
+                    .and_then(|install| load_package_for_game(&install.adapter))
             })
             .as_ref();
     }
@@ -877,6 +879,27 @@ fn external_packages_for_root(root: &Path) -> Vec<crate::capabilities::package_s
     return load_matching_external_packages(root);
 }
 
+fn load_package_for_game(
+    game: &GameId,
+) -> Option<crate::capabilities::package_store::LoadedPackage>
+{
+    let package_roots = crate::capabilities::platform_package_roots().ok()?;
+    let packages = crate::capabilities::load_packages(&package_roots).ok()?;
+    for record in packages.records()
+    {
+        let PackageOutcome::Loaded(package) = &record.outcome else
+        {
+            continue;
+        };
+        if package.adapter.is_some() && package.game == *game
+        {
+            return packages.resolved(&record.id);
+        }
+    }
+    return None;
+}
+
+#[cfg(test)]
 fn load_package_for_adapter(
     adapter: GameAdapterId,
 ) -> Option<crate::capabilities::package_store::LoadedPackage>
@@ -918,6 +941,7 @@ pub(crate) fn compatibility_spec_for_adapter(
 }
 
 /// The adopt policy a loaded package declares for a compiled adapter.
+#[cfg(test)]
 pub(crate) fn adopt_spec_for_adapter(
     adapter: GameAdapterId,
 ) -> Option<crate::capabilities::package_store::AdoptSpec>
@@ -937,6 +961,7 @@ pub(crate) fn adapter_uses_sa_compatibility_catalog(adapter: GameAdapterId) -> b
 }
 
 /// The saves policy a loaded package declares for a compiled adapter.
+#[cfg(test)]
 pub(crate) fn saves_spec_for_adapter(adapter: GameAdapterId) -> Option<crate::prelude::SaveSpec>
 {
     return load_package_for_adapter(adapter)?.saves;
@@ -965,7 +990,11 @@ pub(crate) fn game_root_is_recognized_with_packages(root: &Path, packages: &Pack
     if let Some(install) = super::discover_install_at(root)
     {
         return packages.records().iter().any(|record| {
-            matches!(&record.outcome, PackageOutcome::Loaded(package) if package.adapter == Some(install.adapter))
+            matches!(
+                &record.outcome,
+                PackageOutcome::Loaded(package)
+                    if package.adapter.is_some() && package.game == install.adapter
+            )
         });
     }
     return !external_packages_for_root(root).is_empty();

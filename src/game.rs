@@ -21,16 +21,17 @@ mod resolution;
 pub(crate) use self::install::{GameInstall, GameVariant, StrategySelection};
 pub(crate) use self::discovery::{discover_install_at, discover_installs, install_root_for};
 pub(crate) use self::resolution::{
-    ExternalInstall, ExternalVariant, GameContext, GameResolution, adopt_spec_for_adapter,
+    ExternalInstall, ExternalVariant, GameContext, GameResolution,
     discover_external_installs,
     external_bootstrap_spec_for_root, external_component_rules_for_root,
     external_diagnostics_spec_for_root, external_install_for_root,
     external_save_spec_for_root, game_root_is_recognized, game_root_is_recognized_with_packages, ensure_unambiguous_root,
-    resolve_game_at, resolve_game_id, saves_spec_for_adapter,
+    resolve_game_at, resolve_game_id,
 };
 #[cfg(test)]
 pub(crate) use self::resolution::{
-    adapter_uses_sa_compatibility_catalog, compatibility_spec_for_adapter, strategy_ids_for_adapter,
+    adapter_uses_sa_compatibility_catalog, adopt_spec_for_adapter, compatibility_spec_for_adapter,
+    saves_spec_for_adapter, strategy_ids_for_adapter,
 };
 pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 #[cfg(test)]

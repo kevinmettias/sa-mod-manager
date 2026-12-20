@@ -214,7 +214,10 @@ production and test path:
    package-lookup helpers are test-only, leaving production detection on the
    context-driven path. External codec rejection coverage now includes a
    runtime contract-mismatch unit test and a smoke run where a package module
-   returns an invalid response through the binary.
+   returns an invalid response through the binary. Discovered `GameInstall`
+   records now carry the open `GameId` as their adapter identity, and the
+   production resolution path finds packages by that open id rather than a
+   compiled adapter enum.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`
