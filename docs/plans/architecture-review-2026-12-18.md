@@ -275,7 +275,10 @@ from configured roots, and are self-contained directories ready to move).
    by the game-doctors crate), or contains their wrapper types; the
    `game-doctors` Cargo feature now binds the optional game-doctor crate, so
    `--no-default-features` excludes GTA IV/V/Saints Row/GTA SA doctor
-   inspection too.
+   inspection too. The default `special-k` feature now gates
+   `sa-mod-manager-special-k`: a generic core keeps the status type shapes and
+   reports the capability unavailable instead of compiling the Special K
+   inspection or local-wrapper crate.
    No game is in an independent repository, and the readme-analysis host code,
    built-in detector/classifier logic and package data stay in this crate.
 7. **Structural boundary enforcement:** the source scanner is test-based but
@@ -289,12 +292,13 @@ from configured roots, and are self-contained directories ready to move).
    readme heuristic, and no GTA IV save-recency tie-break), while the default
    `game-doctors` feature gates the optional game-doctor crate
    (GTA IV/V/Saints Row findings, GTA SA install checks and ModLoader doctor
-   findings) and the package/workspace wiring that feeds it; `cargo check --lib
+   findings) and the package/workspace wiring that feeds it, and the default
+   `special-k` feature makes the Special K crate optional; `cargo check --lib
    --no-default-features` and `cargo check --bin sa-mod-manager
    --no-default-features` build core without the official codec crates,
-   script-logs crate or compiled game doctor collectors. Full dependency
-   isolation of core from remaining game adapter host code and the
-   unconditional strategy crate remains open.
+   script-logs crate, compiled game doctor collectors or Special K crate.
+   Full dependency isolation of core from remaining game adapter host code and
+   the unconditional strategy crate remains open.
 8. **Minor codec/contract points:** external modules override compiled ids
    (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation

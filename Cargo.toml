@@ -30,10 +30,11 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["builtin-codecs", "game-doctors", "game-support"]
+default = ["builtin-codecs", "game-doctors", "game-support", "special-k"]
 builtin-codecs = ["dep:sa-mod-manager-builtin-codecs"]
 game-doctors = ["dep:sa-mod-manager-game-doctors"]
 game-support = ["dep:sa-mod-manager-gta-sa-readme", "dep:sa-mod-manager-gta-sa-version", "dep:sa-mod-manager-gta-iv-save"]
+special-k = ["dep:sa-mod-manager-special-k"]
 
 [workspace.lints.clippy]
 # House style, enforced by the lint gate: functions exit with explicit
@@ -88,7 +89,7 @@ sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save" }
 sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save", optional = true }
 sa-mod-manager-game-doctors = { path = "crates/sa-mod-manager-game-doctors", optional = true }
 sa-mod-manager-gta-sa-readme = { path = "crates/sa-mod-manager-gta-sa-readme", optional = true }
-sa-mod-manager-special-k = { path = "crates/sa-mod-manager-special-k" }
+sa-mod-manager-special-k = { path = "crates/sa-mod-manager-special-k", optional = true }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 
