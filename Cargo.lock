@@ -2648,6 +2648,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
+ "sa-mod-manager-gta-iv-save",
  "sa-mod-manager-gta-sa-img",
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-sa-version",
@@ -2707,6 +2708,10 @@ version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-game-strategies"
+version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-gta-iv-save"
 version = "0.1.0"
 
 [[package]]

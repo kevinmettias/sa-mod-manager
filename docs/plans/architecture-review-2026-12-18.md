@@ -423,6 +423,10 @@ CLEO, ModLoader or OpenIV behavior.
    `SaveError` conversion; the core keeps only facade exports and supplies the
    manager's default backup directory to the crate. The save-layout parity
    test stays in core and consumes the crate's public reader and fixture.
+   GTA IV save slot-name matching and in-game header recency parsing moved
+   into the independent `sa-mod-manager-gta-iv-save` crate (plus its synthetic
+   save fixture); core save-timestamp ordering keeps only the generic manifest
+   and tie-breaking logic.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

@@ -15,6 +15,7 @@ members = [
     "crates/sa-mod-manager-gta-sa-version",
     "crates/sa-mod-manager-gta-sa-img",
     "crates/sa-mod-manager-gta-sa-save",
+    "crates/sa-mod-manager-gta-iv-save",
     "crates/sa-mod-manager-game-strategies",
 ]
 resolver = "3"
@@ -81,6 +82,7 @@ sa-mod-manager-modloader-ini = { path = "crates/sa-mod-manager-modloader-ini" }
 sa-mod-manager-gta-sa-version = { path = "crates/sa-mod-manager-gta-sa-version" }
 sa-mod-manager-gta-sa-img = { path = "crates/sa-mod-manager-gta-sa-img" }
 sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save" }
+sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save" }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 

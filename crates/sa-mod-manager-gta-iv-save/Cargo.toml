@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-gta-iv-save"
+version = "0.1.0"
+edition = "2024"
+description = "GTA IV save name matching and in-game recency key parsing"
+
+[lints]
+workspace = true
