@@ -30,7 +30,6 @@ impl SanAndreasModUi
         // overrides can beat load order (or suppress every copy).
         let winners = profile_winner_map(&self.game_root(), &self.selected_profile).unwrap_or_default();
         let context = crate::game::GameContext::resolve(&self.game_root());
-        let adapter = context.adapter();
         let mut wins = 0usize;
         let mut overwritten = 0usize;
         let mut undecided = 0usize;

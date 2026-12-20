@@ -1,5 +1,6 @@
 //! Readme path strategy: turning a path a readme spells out into a game-relative destination.
 
+#[cfg(test)]
 use crate::game::GameAdapterId;
 use std::path::{Path, PathBuf};
 use super::overlay::{

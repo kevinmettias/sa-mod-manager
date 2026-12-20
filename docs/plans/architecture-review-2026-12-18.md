@@ -197,9 +197,11 @@ production and test path:
    packages, and a parity test keeps the bundled declarations aligned with the
    compiled implementations; removing a package removes its codecs, while
    package-declared external modules still override compiled ids. Priority-rule
-   applicability, asset-family lookup, and readme loader-free alternatives now
-   accept open game identity/path inputs rather than compiled adapter
-   arguments.
+   applicability, compatibility-catalog rule matching, asset-family lookup,
+   readme line/loader-free/target inference, installer-name checks and
+   option-group hints now accept open game identity/context inputs rather than
+   compiled adapter arguments, and the stale adapter locals in their callers
+   are gone.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

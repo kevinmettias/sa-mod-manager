@@ -1,6 +1,6 @@
 //! Where a line's payload words end and its stated destination begins.
 
-use super::{infer_source_from_line, GameAdapterId, has_line_token, LineNeedle, infer_target_from_line};
+use super::{infer_source_from_line, has_line_token, LineNeedle, infer_target_from_line};
 
 pub(in crate::planning::analysis) const MATCH_LAST_WORDS: usize = 2;
 
@@ -30,7 +30,6 @@ pub(in crate::planning::analysis) fn line_stated_target(
     source: Option<&str>,
     aliases: &[String],
     game_context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
     let names_destination = DESTINATION_MARKERS.iter().any(|needle| has_line_token(LineNeedle { line, needle }));
@@ -38,7 +37,7 @@ pub(in crate::planning::analysis) fn line_stated_target(
     {
         return None;
     }
-    return infer_target_from_line(line, source, aliases, game_context, adapter);
+    return infer_target_from_line(line, source, aliases, game_context);
 }
 
 /// The words of an instruction before it says where its content goes: the

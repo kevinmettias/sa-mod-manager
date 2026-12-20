@@ -1,15 +1,10 @@
 //! Names of installer packages the adapter's own tool applies (`Example.oiv`).
 
-use crate::game::{GameAdapterId, GameContext};
+use crate::game::GameContext;
 
 /// Whether a name (quoted or bare) is an installer package the game's tool
-/// applies (`Example.oiv`), using the loaded package's compatibility rules
-/// when present and the compiled adapter rule otherwise.
-pub(crate) fn is_installer_name(
-    span: &str,
-    context: &GameContext,
-    adapter: Option<GameAdapterId>,
-) -> bool
+/// applies (`Example.oiv`), using the loaded package's compatibility rules.
+pub(crate) fn is_installer_name(span: &str, context: &GameContext) -> bool
 {
     let cleaned = span.trim_matches(|character: char| {
         !character.is_alphanumeric() && character != '.' && character != '_' && character != '-'

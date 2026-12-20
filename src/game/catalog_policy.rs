@@ -1,23 +1,24 @@
 //! Which compatibility-catalog rules and loader-policy requirements apply to a game.
 
-use super::{GameInstall, GameAdapterId};
+use crate::game::GameContext;
+#[cfg(test)]
+use super::GameAdapterId;
 
-/// Whether a compatibility-catalog rule scoped to `scope` (an adapter id, or
-/// none) is about the game `install`. A scoped rule applies to that game
-/// alone; an unscoped one belongs to the SA catalog, whose rules encode SA
-/// runtime semantics, so another game never matches one by coincidence. An
-/// install the manager cannot identify (`None`) resolves no adapter, so no
-/// game-specific rule applies to it.
-pub(crate) fn is_compat_rule_applicable(install: Option<&GameInstall>, scope: Option<&str>) -> bool
+/// Whether a compatibility-catalog rule scoped to `scope` (a game id, or
+/// none) is about the resolved game. A scoped rule applies to that game alone;
+/// an unscoped one belongs to the SA catalog, whose rules encode SA runtime
+/// semantics, so another game never matches one by coincidence. A root with no
+/// resolved package matches no game-specific rule.
+pub(crate) fn is_compat_rule_applicable(context: &GameContext, scope: Option<&str>) -> bool
 {
-    let Some(adapter) = install.map(|install| install.adapter) else
+    let Some(identity) = context.game_identity() else
     {
         return false;
     };
     return match scope
     {
-        Some(scope) => scope.trim().eq_ignore_ascii_case(adapter.as_str()),
-        None => crate::game::adapter_uses_sa_compatibility_catalog(adapter),
+        Some(scope) => scope.trim().eq_ignore_ascii_case(&identity),
+        None => context.has_modloader_runtime(),
     };
 }
 

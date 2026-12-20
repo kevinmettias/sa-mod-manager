@@ -1,6 +1,6 @@
 //! Evaluates the compatibility catalog's rules against a profile's enabled mods and applies the fixes they carry.
 
-use super::{Serialize, Path, BTreeSet, has_profile_file_ignore, state_directory, collect_files_recursive, OsStr, AppError, read_profile_json, read_modloader_overrides, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write, discover_install_at, profile_ids};
+use super::{Serialize, Path, BTreeSet, has_profile_file_ignore, state_directory, collect_files_recursive, OsStr, AppError, read_profile_json, read_modloader_overrides, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write, profile_ids};
 
 mod findings;
 mod id_matching;
@@ -52,12 +52,12 @@ pub(super) fn check_profile_compat_with(
     rules: Vec<super::super::rules::CompatRule>,
 ) -> Result<Vec<CompatFinding>, AppError>
 {
-    let install = discover_install_at(game_root);
+    let context = crate::game::GameContext::resolve(game_root);
     let ids = profile_ids(game_root, profile_name)?;
     let mut findings = Vec::new();
     for rule in rules
     {
-        if !crate::game::is_compat_rule_applicable(install.as_ref(), rule.adapter.as_deref())
+        if !crate::game::is_compat_rule_applicable(&context, rule.adapter.as_deref())
             || !is_rule_match(&rule, &ids)
         {
             continue;

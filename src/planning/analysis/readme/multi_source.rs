@@ -1,6 +1,6 @@
 //! Sentences naming several asset folders or files at once, expanded into one instruction per source.
 
-use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, GameAdapterId, has_install_folder_name, has_cleo_mention, has_scripts_folder_mention};
+use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageEntry, ReadmeInstruction, has_install_verb, has_alternative_list_instruction, readme_folder, asset_folders_named_in_line, push_named_folder, quoted_source_names_in_text, push_named_file, name_words, listed_folder_source, package_sources_named_in_line, is_origin_of_named_folder, readme_local_context, ReadmeInstructionContext, copy_instruction_score, CopyInstructionScoreInput, readme_instruction, ReadmeInstructionDraft, ReadmeAction, normalize_path, file_name, has_install_folder_name, has_cleo_mention, has_scripts_folder_mention};
 
 /// Matching heuristics shared by the analysis parts.
 pub(in crate::planning::analysis) const MATCH_MIN_ITEMS: usize = 2;
@@ -101,7 +101,6 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
         &local_context,
         inputs.game_root_aliases,
         inputs.game_context,
-        inputs.adapter,
     );
     if matches!(inherited, MultiFolderTarget::Unknown)
     {
@@ -201,7 +200,6 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     line: &str,
     aliases: &[String],
     game_context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
 ) -> MultiFolderTarget
 {
     // "Extract the CLEO and modloader folders to your GTA SA folder": both

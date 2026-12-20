@@ -1,6 +1,6 @@
 //! The target kind a candidate installs as and the folder the game's adapter places it in.
 
-use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, GameAdapterId, discover_install_at, PlanPlacement};
+use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, discover_install_at, PlanPlacement};
 
 /// A game whose resolved runtime is not ModLoader places a ModLoaderContent
 /// payload as a direct game-tree copy; calling it `modloader` would claim a

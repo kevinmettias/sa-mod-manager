@@ -89,7 +89,6 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     mark_variant_option_groups(&report.entries, &mut state);
     mark_replace_only_delivery_hint(
         &report.entries,
-        adapter,
         context.compatibility(),
         &mut state,
     );

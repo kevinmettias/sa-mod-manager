@@ -78,7 +78,6 @@ pub(super) fn drop_user_data_operations(
 )
 {
     let context = crate::game::GameContext::resolve(&options.game_root);
-    let adapter = context.adapter();
     operations.retain(|operation| {
         let source = normalize_path(&operation.source_root).to_ascii_lowercase();
         let names: Vec<&str> = report

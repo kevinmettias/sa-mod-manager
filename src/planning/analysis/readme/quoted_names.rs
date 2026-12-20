@@ -1,6 +1,6 @@
 //! Quoted names in a readme line: their spans, and the package files and folders they name.
 
-use super::{PackageReport, normalize_path, file_name, GameAdapterId, is_after_destination_preposition, listed_folder_source, name_words};
+use super::{PackageReport, normalize_path, file_name, is_after_destination_preposition, listed_folder_source, name_words};
 
 /// The package file a quoted file name refers to, preferring a file that
 /// already sits under the instruction's target (the same file name can exist
@@ -44,13 +44,12 @@ pub(in crate::planning::analysis) fn quoted_file_source(report: &PackageReport, 
 pub(in crate::planning::analysis) fn installer_package_named_in_text(
     line: &str,
     context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
     return quoted_spans_in_text(line)
         .into_iter()
         .chain(line.split_whitespace().map(str::to_string))
-        .find(|span| crate::planning::readme_prose::is_installer_name(span, context, adapter));
+        .find(|span| crate::planning::readme_prose::is_installer_name(span, context));
 }
 
 pub(in crate::planning::analysis) fn quoted_spans_in_text(text: &str) -> Vec<String>

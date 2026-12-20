@@ -32,7 +32,6 @@ pub(super) fn push_online_policy_warning(
     {
         return;
     }
-    let adapter = context.adapter();
     if !context.has_online_services()
     {
         return;

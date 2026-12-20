@@ -30,7 +30,6 @@ pub(super) fn collect_online_item(
         });
         return Ok(());
     }
-    let adapter = context.adapter();
     let policy = crate::prelude::profile_online_policy(game_root, profile_name)?;
     let readiness = crate::prelude::profile_online_readiness(game_root, profile_name, policy);
     let online = online_policy_item_for_game(

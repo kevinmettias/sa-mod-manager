@@ -1,5 +1,6 @@
 //! Adapter-owned content guidance: which hazard checks apply to an install and how GTA V add-on DLC packs must be registered.
 
+#[cfg(test)]
 use super::{GameAdapterId, Path};
 
 /// Path-part counts used to find a folder two or three levels up.

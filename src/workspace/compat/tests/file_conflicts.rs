@@ -331,7 +331,6 @@ fn conflicts_group_by_adapter_asset_family()
     fs::create_dir_all(&root).expect("create fixture");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
     let context = crate::game::GameContext::resolve(&root);
-    let adapter = context.adapter();
     let groups = group_conflicts_by_asset_family(&context, &conflicts);
     assert_eq!(groups.get("texture").map(Vec::len), Some(1));
     assert_eq!(groups.get("model").map(Vec::len), Some(1));

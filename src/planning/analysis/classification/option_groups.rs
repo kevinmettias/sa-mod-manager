@@ -1,6 +1,6 @@
 //! Marks option groups: named option folders, variant and edition families, and shared payload alternatives.
 
-use super::{PackageEntry, EntryClassificationState, package_folder_paths, is_documentation_path, is_uninstall_path, detect_option_group, BTreeMap, BTreeSet, variant_family_key, is_parenthesized_name, GameAdapterId, is_conditional_folder_name, InstallCandidate, option_family_root, file_name};
+use super::{PackageEntry, EntryClassificationState, package_folder_paths, is_documentation_path, is_uninstall_path, detect_option_group, BTreeMap, BTreeSet, variant_family_key, is_parenthesized_name, is_conditional_folder_name, InstallCandidate, option_family_root, file_name};
 
 /// Alternate-name matching needs two members; a token pair comparison spans
 /// two tokens; a path has at least two parts.
@@ -112,7 +112,6 @@ pub(in crate::planning::analysis) fn mark_variant_option_groups(entries: &[Packa
 /// OpenIV-built `dlc.rpf` — conversion is not something a copy can do.
 pub(in crate::planning::analysis) fn mark_replace_only_delivery_hint(
     entries: &[PackageEntry],
-    adapter: Option<GameAdapterId>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     state: &mut EntryClassificationState,
 )

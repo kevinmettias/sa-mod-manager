@@ -97,7 +97,6 @@ pub(crate) fn explain_target_with_diff(
     let priorities = super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter = context.adapter();
     // Spelled as a game file: `./x` and `.\x` (typed in a shell at the game
     // folder) name `x`.
     let normalized = crate::reporting::normalize_game_file_path(query.trim()).to_ascii_lowercase();

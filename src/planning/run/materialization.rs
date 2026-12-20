@@ -179,12 +179,11 @@ pub(super) fn materialize_profile_for_run_inner(
     // ModLoader priorities are an SA-specific runtime mechanism; other games use
     // their own load-order/overlay strategies.
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter = context.adapter();
     if let Some(strategy) = context.deployment_strategy()
         && !strategy.supports_copy_materialization()
     {
-        let name = adapter
-            .map(|adapter| adapter.as_str().to_string())
+        let name = context
+            .game_identity()
             .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
             .unwrap_or_else(|| "game".to_string());
         return Err(AppError::Usage(format!(

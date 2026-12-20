@@ -69,7 +69,6 @@ pub(crate) fn collect_conflict_differences(
     let index = build_content_index(&mods);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
-    let adapter = context.adapter();
     let mut entries = Vec::new();
     let mut undecided = Vec::new();
     let mut conflicts = 0usize;

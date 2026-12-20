@@ -1,6 +1,6 @@
 //! Reads one readme line into an install instruction: its action, source, target and confidence.
 
-use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageReport, ReadmeInstruction, combined_readme_context, ReadmeContextParts, readme_local_context, strip_url_words, ReadmeInstructionContext, readme_folder, has_generic_install_guidance, has_runnable_installer_name, GameAdapterId, installer_package_named_in_text, review_only_instruction, has_skip_install_marker, readme_instruction, ReadmeInstructionDraft, ReadmeAction, ConfidenceScore, has_incompatibility_declaration, has_conflict_marker, paragraph_incompatibility_clause, inherited_conflict_instruction, has_load_after_marker, load_after_target_from_contexts, has_load_before_marker, load_before_target_from_contexts, has_install_verb, has_localized_conditional_offer, localized_optional_start, infer_source_from_line, line_named_source, has_optional_marker, has_requirement, has_negated_requirement, requirement_target_from_line, is_install_section_heading, asset_folders_named_in_line, quoted_folder_names_in_text, quoted_folder_source, relative_game_target, quoted_file_source, is_target_naming_folder, archive_target_path, line_stated_target, infer_target_from_line, step_folder_target, mirrored_destination_source, runtime_step_requirement, quoted_file_names_in_text, infer_source_from_target_and_contents, source_containing_named_file, is_source_of_another_option, copy_instruction_score, CopyInstructionScoreInput};
+use super::{ReadmeDocument, ReadmeLineContext, ReadmeLineInputs, PackageReport, ReadmeInstruction, combined_readme_context, ReadmeContextParts, readme_local_context, strip_url_words, ReadmeInstructionContext, readme_folder, has_generic_install_guidance, has_runnable_installer_name, installer_package_named_in_text, review_only_instruction, has_skip_install_marker, readme_instruction, ReadmeInstructionDraft, ReadmeAction, ConfidenceScore, has_incompatibility_declaration, has_conflict_marker, paragraph_incompatibility_clause, inherited_conflict_instruction, has_load_after_marker, load_after_target_from_contexts, has_load_before_marker, load_before_target_from_contexts, has_install_verb, has_localized_conditional_offer, localized_optional_start, infer_source_from_line, line_named_source, has_optional_marker, has_requirement, has_negated_requirement, requirement_target_from_line, is_install_section_heading, asset_folders_named_in_line, quoted_folder_names_in_text, quoted_folder_source, relative_game_target, quoted_file_source, is_target_naming_folder, archive_target_path, line_stated_target, infer_target_from_line, step_folder_target, mirrored_destination_source, runtime_step_requirement, quoted_file_names_in_text, infer_source_from_target_and_contents, source_containing_named_file, is_source_of_another_option, copy_instruction_score, CopyInstructionScoreInput};
 
 pub(in crate::planning::analysis) const EXPLICIT_CLEO_CONFIDENCE: f32 = 0.88;
 
@@ -74,7 +74,6 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
     if let Some(package) = installer_package_named_in_text(
         trimmed,
         inputs.game_context,
-        inputs.adapter,
     )
     {
         return Some(review_only_instruction(
@@ -349,7 +348,6 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                 source.as_deref(),
                 aliases,
                 inputs.game_context,
-                inputs.adapter,
             )
             .or_else(|| {
                 infer_target_from_line(
@@ -357,7 +355,6 @@ pub(in crate::planning::analysis) fn readme_instruction_from_line(
                     source.as_deref(),
                     aliases,
                     inputs.game_context,
-                    inputs.adapter,
                 )
             })
                 .map(|target| {

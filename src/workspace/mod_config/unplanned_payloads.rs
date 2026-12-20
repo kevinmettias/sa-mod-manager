@@ -25,7 +25,6 @@ pub(super) fn is_payload_planned(
     context: &crate::game::GameContext,
 ) -> bool
 {
-    let adapter = context.adapter();
     // Save data is never materialized by an operation (copy-time guard), so it
     // stays a manual step even when a readme root names the folder.
     if payload.tool == "game saves"

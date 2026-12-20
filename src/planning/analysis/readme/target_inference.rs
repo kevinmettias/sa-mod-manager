@@ -1,13 +1,12 @@
 //! Infers the game folder a readme line installs into, including the game asset folders it names.
 
-use super::{GameAdapterId, cleo_subfolder_mention, has_cleo_mention, has_scripts_folder_mention, has_plugins_folder_mention, has_install_folder_name, file_name, has_line_token, LineNeedle};
+use super::{cleo_subfolder_mention, has_cleo_mention, has_scripts_folder_mention, has_plugins_folder_mention, has_install_folder_name, file_name, has_line_token, LineNeedle};
 
 pub(in crate::planning::analysis) fn infer_target_from_line(
     line: &str,
     source: Option<&str>,
     game_root_aliases: &[String],
     game_context: &crate::game::GameContext,
-    adapter: Option<GameAdapterId>,
 ) -> Option<String>
 {
     if has_gta3_img_mention(line)
