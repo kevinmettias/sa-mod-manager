@@ -3,7 +3,7 @@
 //! than only inferring statically.
 
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// CLEO log lines open with `DD/MM/YYYY HH:MM:SS ` (24 bytes).
 const TIMESTAMP_FIRST_SLASH: usize = 2;
@@ -176,7 +176,7 @@ pub struct CleoConfigHighlight
 {
     pub key: String,
     pub value: String,
-    pub note: &'static str,
+    pub note: String,
 }
 
 /// A parsed `.cleo_config.ini`: the highlighted mod-management-relevant settings
@@ -189,7 +189,7 @@ pub struct CleoConfig
 
 /// Parse `.cleo_config.ini` (a plain `key = value ; comment` INI) and pull out
 /// the settings that affect how mods behave.
-pub fn parse_cleo_config(text: &str) -> CleoConfig
+pub fn parse_cleo_config(text: &str, highlights_map: &BTreeMap<String, String>) -> CleoConfig
 {
     let mut highlights = Vec::new();
     let mut key_count: usize = 0;
@@ -209,36 +209,19 @@ pub fn parse_cleo_config(text: &str) -> CleoConfig
         };
         let key = key.trim();
         key_count = key_count.saturating_add(1);
-        if let Some(note) = annotate_config_key(key)
+        if let Some(note) = highlights_map.get(key)
         {
             let value = rest.split(';').next().unwrap_or("").trim();
             highlights.push(CleoConfigHighlight {
                 key: key.to_string(),
                 value: value.to_string(),
-                note,
+                note: note.clone(),
             });
         }
     }
     return CleoConfig {
         highlights,
         key_count,
-    };
-}
-
-/// A plain-language note for the CLEO config keys that matter to mod management,
-/// or `None` for keys not worth surfacing.
-fn annotate_config_key(key: &str) -> Option<&'static str>
-{
-    return match key {
-        "PluginBlacklist" => Some("legacy CLEO4 plugins CLEO refuses to load"),
-        "DebugMode" => Some("global script debug mode (0 off / 1 on)"),
-        "MainScmLegacyMode" => Some("main.scm compat mode (0 off / 3 CLEO3 / 4 CLEO4)"),
-        "StrictValidation" => Some("opcode_bytes argument validation (0 = .cs4 behavior)"),
-        "LogDirectory" => Some("where cleo.log / cleo_script.log are written"),
-        "DebugUtils.ScriptLog.Enabled" => {
-            Some("per-script execution log (0 never / 1 on crash / 2 always)")
-        }
-        _ => None,
     };
 }
 
@@ -327,7 +310,15 @@ UnknownKey = 42
 
 [Plugins]
 StrictValidation = 0";
-        let config = parse_cleo_config(ini);
+        let highlights: BTreeMap<String, String> = [
+            ("PluginBlacklist", "legacy blacklist"),
+            ("DebugMode", "debug mode"),
+            ("StrictValidation", "strict validation"),
+        ]
+        .into_iter()
+        .map(|(key, note)| (key.to_string(), note.to_string()))
+        .collect();
+        let config = parse_cleo_config(ini, &highlights);
         assert_eq!(config.key_count, SAMPLE_KEY_COUNT);
         let keys: Vec<&str> = config.highlights.iter().map(|highlight| highlight.key.as_str()).collect();
         assert_eq!(

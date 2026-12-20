@@ -74,6 +74,7 @@ opcode_database = ".config/sa.json"
 text_folder = "cleo_text"
 saves_folder = "cleo_saves"
 log_file = "cleo.log"
+config_highlights = { PluginBlacklist = "legacy CLEO4 plugins CLEO refuses to load", DebugMode = "global script debug mode (0 off / 1 on)", MainScmLegacyMode = "main.scm compat mode (0 off / 3 CLEO3 / 4 CLEO4)", StrictValidation = "opcode_bytes argument validation (0 = .cs4 behavior)", LogDirectory = "where cleo.log / cleo_script.log are written", "DebugUtils.ScriptLog.Enabled" = "per-script execution log (0 never / 1 on crash / 2 always)" }
 bundled_plugins = [
     "SA.Audio",
     "SA.DebugUtils",

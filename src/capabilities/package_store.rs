@@ -346,6 +346,9 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) bundled_plugins: Vec<String>,
     /// Runtime log file relative to `folder`.
     pub(crate) log_file: Option<String>,
+    /// Config keys whose values the runtime viewer highlights, with
+    /// plain-language notes keyed by config key.
+    pub(crate) config_highlights: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4998,6 +5001,40 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let text_folder = optional_rel("text_folder")?;
             let saves_folder = optional_rel("saves_folder")?;
             let log_file = optional_rel("log_file")?;
+            let mut config_highlights = std::collections::BTreeMap::new();
+            if let Some(value) = table.get("config_highlights")
+            {
+                let Some(map) = value.as_table() else
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` field `config_highlights` must be a table",
+                        path.display()
+                    ));
+                };
+                for (key, value) in map
+                {
+                    let Some(note) = value.as_str() else
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` config highlight `{key}` must be a string",
+                            path.display()
+                        ));
+                    };
+                    let key = key.trim();
+                    let note = note.trim();
+                    if key.is_empty()
+                        || note.is_empty()
+                        || key.chars().any(char::is_control)
+                        || note.chars().any(char::is_control)
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` config highlight `{key}` needs a key and single-line note",
+                            path.display()
+                        ));
+                    }
+                    config_highlights.insert(key.to_string(), note.to_string());
+                }
+            }
             let mut bundled_plugins = Vec::new();
             for plugin in optional_string_list(table, "bundled_plugins")?
             {
@@ -5035,6 +5072,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 saves_folder,
                 bundled_plugins,
                 log_file,
+                config_highlights,
             });
         }
     }

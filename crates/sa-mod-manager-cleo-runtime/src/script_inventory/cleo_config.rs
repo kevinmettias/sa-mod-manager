@@ -8,7 +8,11 @@ use std::fs;
 /// config file.
 pub(super) fn print_cleo_config(layout: Option<&CleoLayout>)
 {
-    let Some(path) = layout.and_then(|layout| layout.config_file.as_deref()) else
+    let Some(layout) = layout else
+    {
+        return;
+    };
+    let Some(path) = layout.config_file.as_deref() else
     {
         return;
     };
@@ -16,7 +20,7 @@ pub(super) fn print_cleo_config(layout: Option<&CleoLayout>)
     {
         return;
     };
-    let config = parse_cleo_config(&text);
+    let config = parse_cleo_config(&text, &layout.config_highlights);
     println!("CLEO config ({} keys):", config.key_count);
     if config.highlights.is_empty()
     {

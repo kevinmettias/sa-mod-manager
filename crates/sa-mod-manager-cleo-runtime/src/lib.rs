@@ -30,6 +30,7 @@ pub struct CleoLayout
     pub blacklisted_plugins: Vec<String>,
     pub bundled_plugins: Vec<String>,
     pub script_extensions: Vec<String>,
+    pub config_highlights: BTreeMap<String, String>,
 }
 
 /// Which CLEO runtime, if any, is installed. CLEO5 renamed the plugin folder

@@ -68,6 +68,7 @@ pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         blacklisted_plugins: runtime.blacklisted_plugins.clone(),
         bundled_plugins: runtime.bundled_plugins.clone(),
         script_extensions: crate::constants::cleo_script_extensions(),
+        config_highlights: runtime.config_highlights.clone(),
     });
 }
 
