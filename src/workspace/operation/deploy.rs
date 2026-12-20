@@ -2,6 +2,56 @@
 
 use super::{Path, OptionSelection, OperationReport, AppError, read_active_profile, authorization_digest, AuthorizationTarget, OperationProposal, OperationProposalItem, unix_now, safe_name, fs, PackageOperation, OperationState, OperationSubject, OperationImport, phase_name, OperationPhaseKind, OperationOutcome, write_operation, read_operation, require_authorized_target};
 
+/// Let package-declared executable plugins validate a proposed operation
+/// before it is written for authorization.
+fn validate_proposed_operation(
+    game_root: &Path,
+    proposal: &OperationProposal,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    let proposal_value = serde_json::to_value(proposal)
+        .map_err(|err| AppError::Tool(format!("serialize operation proposal: {err}")))?;
+    for plugin in &spec.plugins
+    {
+        if !plugin.operations.iter().any(|operation| operation == "validate_proposal")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_proposal",
+            &serde_json::json!({ "proposal": proposal_value }),
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid proposal verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the proposed operation: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Propose a permanent deployment of a package. The same analyzed plan and
 /// package identity as a typed import are bound, but the package is applied to
 /// the game rather than only imported.
@@ -41,6 +91,7 @@ pub(crate) fn propose_deploy_operation(
         skipped: Vec::new(),
         items_requiring_archive: Vec::new(),
     };
+    validate_proposed_operation(game_root, &proposal)?;
     let now = unix_now();
     let id = format!("deploy-{}-{}", safe_name(&preview.package_id), now);
     let package_path = fs::canonicalize(package)

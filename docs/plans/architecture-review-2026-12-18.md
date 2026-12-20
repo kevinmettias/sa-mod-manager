@@ -74,15 +74,17 @@ from configured roots, and are self-contained directories ready to move).
 3. **Built-in codecs:** which built-ins are active is package-declared through
    `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
    implementations. The implementations themselves remain compiled Rust;
-   module-based official codecs and an external plugin contract for non-codec
-   work remain open.
+   module-based official codecs remain open.
 4. **`TargetKind` / `Component` enums:** external packages use open
    `ComponentId` rules and `DestinationMap`, and built-in placement/runtime
    decisions read package data. The built-in planning/classification enums
    remain compiled vocabulary.
-5. **General executable plugin contract:** still codec-only. Proposed-plan,
-   archive, classification/conflict and host-validated-operation plugin
-   contracts remain open.
+5. **General executable plugin contract:** packages can declare executable
+   `plugins.toml` modules and named operations beyond codecs; the sandbox
+   invokes them with generic JSON requests and `operation propose-deploy` runs
+   `validate_proposal` plugins before writing a proposal (with a rejecting
+   plugin smoke-tested through the binary). Archive/classification/conflict
+   operations and further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, but no game has moved to an independent
    repository and compiled game-specific host code is still in this crate.
@@ -91,9 +93,9 @@ from configured roots, and are self-contained directories ready to move).
    naming `GameAdapterId` in production. Crate-level dependency isolation
    remains open.
 8. **Minor codec/contract points:** external modules override compiled ids;
-   runtime contract-mismatch and invalid-response rejection are covered in unit
-   and smoke tests. Full third-party executable plugin rejection coverage awaits
-   the generalized plugin contract.
+   runtime contract-mismatch, invalid-response and rejected-operation validation
+   are covered in unit and smoke tests. Further rejection coverage for plugin
+   operations remains open as those operations are added.
 
 ## Compiled fallback removal milestones
 

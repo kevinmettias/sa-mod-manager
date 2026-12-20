@@ -401,6 +401,28 @@ pub(crate) struct CodecsSpec
     pub(crate) builtins: Vec<BuiltinCodecSpec>,
 }
 
+/// The external executable plugin contract version this host understands for
+/// operations beyond codecs.
+pub(crate) const EXTERNAL_PLUGIN_CONTRACT: &str = "1.0";
+
+/// An executable plugin module a package declares for named host operations.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct ExternalPluginSpec
+{
+    pub(crate) id: CodecId,
+    pub(crate) module: String,
+    pub(crate) contract: String,
+    pub(crate) operations: Vec<String>,
+    #[serde(skip_serializing)]
+    pub(crate) module_path: PathBuf,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub(crate) struct PluginsSpec
+{
+    pub(crate) plugins: Vec<ExternalPluginSpec>,
+}
+
 /// Ordering policy a package declares for its game's mods.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct LoadOrderSpec
@@ -664,6 +686,7 @@ pub(crate) struct LoadedPackage
     pub(crate) bootstrap: Option<BootstrapSpec>,
     pub(crate) diagnostics: Option<DiagnosticsSpec>,
     pub(crate) codecs: Option<CodecsSpec>,
+    pub(crate) plugins: Option<PluginsSpec>,
     pub(crate) load_order: Option<LoadOrderSpec>,
     pub(crate) adopt: Option<AdoptSpec>,
     pub(crate) launch: Option<LaunchSpec>,
@@ -813,6 +836,7 @@ impl PackageSet
         merge_components_dependencies(&mut resolved, &dependencies);
         merge_variants_dependencies(&mut resolved, &dependencies);
         merge_codecs_dependencies(&mut resolved, &dependencies);
+        merge_plugins_dependencies(&mut resolved, &dependencies);
         merge_scalar_policy_dependencies(&mut resolved, &dependencies);
         merge_discovery_dependencies(&mut resolved, &dependencies);
         return Some(resolved);
@@ -1628,6 +1652,28 @@ fn merge_codecs_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
         (declared || !spec.codecs.is_empty() || !spec.builtins.is_empty()).then_some(spec);
 }
 
+fn merge_plugins_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
+{
+    let declared = resolved.plugins.is_some();
+    let mut spec = resolved.plugins.take().unwrap_or_default();
+    let mut ids: BTreeSet<CodecId> = spec.plugins.iter().map(|item| item.id.clone()).collect();
+    for dependency in dependencies
+    {
+        let Some(plugins) = &dependency.plugins else
+        {
+            continue;
+        };
+        for plugin in &plugins.plugins
+        {
+            if ids.insert(plugin.id.clone())
+            {
+                spec.plugins.push(plugin.clone());
+            }
+        }
+    }
+    resolved.plugins = (declared || !spec.plugins.is_empty()).then_some(spec);
+}
+
 fn merge_discovery_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
 {
     let declared = resolved.discovery.is_some();
@@ -2327,6 +2373,14 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let plugins = if capabilities.iter().any(|capability| capability.as_str() == "plugins")
+    {
+        Some(parse_plugins_spec(&location.directory, &location.directory.join("plugins.toml"))?)
+    }
+    else
+    {
+        None
+    };
     let load_order = if capabilities.iter().any(|capability| capability.as_str() == "load-order")
     {
         Some(parse_load_order_spec(&location.directory.join("load-order.toml"))?)
@@ -2373,6 +2427,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         bootstrap,
         diagnostics,
         codecs,
+        plugins,
         load_order,
         adopt,
         launch,
@@ -4275,6 +4330,81 @@ fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String
         return Err(format!("{} declares no codecs", path.display()));
     }
     return Ok(CodecsSpec { codecs, builtins });
+}
+
+fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, String>
+{
+    let root = parse_toml_table(path)?;
+    let Some(entries) = root.get("plugin").and_then(toml::Value::as_array) else
+    {
+        return Err(format!("{} must have [[plugin]] entries", path.display()));
+    };
+    let mut plugins = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in entries
+    {
+        let Some(table) = entry.as_table() else
+        {
+            return Err(format!("{} has a plugin that is not a table", path.display()));
+        };
+        let id_text = required_text(table, "id")?;
+        let id = CodecId::parse(id_text).map_err(|reason| format!("plugin {reason}"))?;
+        if !seen.insert(id.as_str().to_string())
+        {
+            return Err(format!("plugin `{id}` is declared twice"));
+        }
+        let module = required_text(table, "module")?.replace('\\', "/");
+        validate_relative_destination("plugin", &module)?;
+        if module.trim_matches('/').is_empty() || module.trim_matches('/') == "."
+        {
+            return Err(format!("plugin `{id}` module must name a file"));
+        }
+        let module_path = directory.join(&module);
+        if !module_path.is_file()
+        {
+            return Err(format!(
+                "plugin `{id}` module `{module}` is not a file in the package"
+            ));
+        }
+        if !is_webassembly_binary(&module_path)?
+        {
+            return Err(format!(
+                "plugin `{id}` module `{module}` is not a WebAssembly 1.0 binary"
+            ));
+        }
+        let contract = required_text(table, "contract")?.to_string();
+        if contract != EXTERNAL_PLUGIN_CONTRACT
+        {
+            return Err(format!(
+                "plugin `{id}` contract `{contract}` is not supported (host contract is `{EXTERNAL_PLUGIN_CONTRACT}`)"
+            ));
+        }
+        let operations = optional_string_list(table, "operations")?;
+        if operations.is_empty()
+        {
+            return Err(format!("plugin `{id}` must declare at least one operation"));
+        }
+        for operation in &operations
+        {
+            if operation.is_empty()
+                || !operation
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
+            {
+                return Err(format!(
+                    "plugin `{id}` operation `{operation}` must be a short operation name"
+                ));
+            }
+        }
+        plugins.push(ExternalPluginSpec {
+            id,
+            module,
+            contract,
+            operations,
+            module_path,
+        });
+    }
+    return Ok(PluginsSpec { plugins });
 }
 
 fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>

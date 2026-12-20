@@ -129,6 +129,11 @@ fn sandbox_error(codec: &ExternalCodec, message: impl std::fmt::Display) -> AppE
     ));
 }
 
+fn module_error(label: &str, message: impl std::fmt::Display) -> AppError
+{
+    return AppError::Usage(format!("{label} sandbox: {message}"));
+}
+
 fn response_error(codec: &ExternalCodec, operation: &str, error: impl std::fmt::Display) -> AppError
 {
     return sandbox_error(
@@ -300,31 +305,91 @@ fn host_read_file(
 
 fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<'_>) -> Result<String, AppError>
 {
-    let host_contract = crate::capabilities::package_store::EXTERNAL_CODEC_CONTRACT;
-    if codec.contract != host_contract
+    let input = serde_json::to_string(request)
+        .map_err(|err| sandbox_error(codec, format!("cannot encode request: {err}")))?;
+    return execute_module(
+        &codec.module_path,
+        &codec.contract,
+        crate::capabilities::package_store::EXTERNAL_CODEC_CONTRACT,
+        &format!("codec `{}`", codec.codec_id),
+        install_root,
+        &input,
+    );
+}
+
+pub(crate) fn invoke_plugin(
+    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+    install_root: &Path,
+    operation: &str,
+    payload: &serde_json::Value,
+) -> Result<serde_json::Value, AppError>
+{
+    let host_contract = crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT;
+    let mut object = serde_json::Map::new();
+    object.insert("contract".to_string(), serde_json::Value::String(host_contract.to_string()));
+    object.insert(
+        "plugin_id".to_string(),
+        serde_json::Value::String(plugin.id.as_str().to_string()),
+    );
+    object.insert(
+        "operation".to_string(),
+        serde_json::Value::String(operation.to_string()),
+    );
+    if let Some(entries) = payload.as_object()
     {
-        return Err(sandbox_error(
-            codec,
+        for (key, value) in entries
+        {
+            object.insert(key.clone(), value.clone());
+        }
+    }
+    let input = serde_json::to_string(&serde_json::Value::Object(object)).map_err(|err| {
+        module_error(&format!("plugin `{}`", plugin.id), format!("cannot encode request: {err}"))
+    })?;
+    let label = format!("plugin `{}`", plugin.id);
+    let output = execute_module(
+        &plugin.module_path,
+        &plugin.contract,
+        host_contract,
+        &label,
+        install_root,
+        &input,
+    )?;
+    return serde_json::from_str(&output)
+        .map_err(|err| module_error(&label, format!("returned invalid JSON: {err}")));
+}
+
+fn execute_module(
+    module_path: &Path,
+    contract: &str,
+    expected_contract: &str,
+    label: &str,
+    install_root: &Path,
+    input: &str,
+) -> Result<String, AppError>
+{
+    if contract != expected_contract
+    {
+        return Err(module_error(
+            label,
             format!(
-                "module contract `{}` is not supported (host contract is `{host_contract}`)",
-                codec.contract
+                "module contract `{contract}` is not supported (host contract is `{expected_contract}`)"
             ),
         ));
     }
-    let metadata = fs::metadata(&codec.module_path).map_err(|err| {
-        sandbox_error(
-            codec,
-            format!("cannot read module {}: {err}", codec.module_path.display()),
+    let metadata = fs::metadata(module_path).map_err(|err| {
+        module_error(
+            label,
+            format!("cannot read module {}: {err}", module_path.display()),
         )
     })?;
     if metadata.len() > MAX_MODULE_BYTES
     {
-        return Err(sandbox_error(codec, "module file is too large"));
+        return Err(module_error(label, "module file is too large"));
     }
-    let wasm = fs::read(&codec.module_path).map_err(|err| {
-        sandbox_error(
-            codec,
-            format!("cannot read module {}: {err}", codec.module_path.display()),
+    let wasm = fs::read(module_path).map_err(|err| {
+        module_error(
+            label,
+            format!("cannot read module {}: {err}", module_path.display()),
         )
     })?;
     let mut config = Config::default();
@@ -335,7 +400,7 @@ fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<
     config.wasm_extended_const(false);
     let engine = Engine::new(&config);
     let module = Module::new(&engine, wasm.as_slice()).map_err(|err| {
-        sandbox_error(codec, format!("module failed validation: {err}"))
+        module_error(label, format!("module failed validation: {err}"))
     })?;
     let limits = StoreLimitsBuilder::new()
         .memory_size(MAX_MEMORY_BYTES)
@@ -354,79 +419,77 @@ fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<
     store.limiter(|host| &mut host.limits);
     store
         .set_fuel(SANDBOX_FUEL)
-        .map_err(|err| sandbox_error(codec, format!("cannot configure sandbox fuel: {err}")))?;
+        .map_err(|err| module_error(label, format!("cannot configure sandbox fuel: {err}")))?;
     let mut linker = Linker::new(&engine);
     linker
         .func_wrap("host", "read_file", host_read_file)
-        .map_err(|err| sandbox_error(codec, format!("cannot define host.read_file: {err}")))?;
+        .map_err(|err| module_error(label, format!("cannot define host.read_file: {err}")))?;
     let instance = linker
         .instantiate_and_start(&mut store, &module)
-        .map_err(|err| sandbox_error(codec, format!("instantiation failed: {err}")))?;
-    let input = serde_json::to_string(request)
-        .map_err(|err| sandbox_error(codec, format!("cannot encode request: {err}")))?;
+        .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
     let input_len = i32::try_from(input.len())
-        .map_err(|_| sandbox_error(codec, "request is too large"))?;
+        .map_err(|_| module_error(label, "request is too large"))?;
     let alloc: TypedFunc<i32, i32> = instance
         .get_typed_func(&store, "alloc")
-        .map_err(|err| sandbox_error(codec, format!("module has no `alloc` export: {err}")))?;
+        .map_err(|err| module_error(label, format!("module has no `alloc` export: {err}")))?;
     let memory = instance
         .get_memory(&store, "memory")
-        .ok_or_else(|| sandbox_error(codec, "module has no `memory` export"))?;
+        .ok_or_else(|| module_error(label, "module has no `memory` export"))?;
     let input_ptr = alloc
         .call(&mut store, input_len)
-        .map_err(|err| sandbox_error(codec, format!("`alloc` failed: {err}")))?;
+        .map_err(|err| module_error(label, format!("`alloc` failed: {err}")))?;
     let input_start = usize::try_from(input_ptr)
-        .map_err(|_| sandbox_error(codec, "`alloc` returned a negative pointer"))?;
+        .map_err(|_| module_error(label, "`alloc` returned a negative pointer"))?;
     let input_end = input_start
         .checked_add(input.len())
-        .ok_or_else(|| sandbox_error(codec, "`alloc` returned an overflowing pointer"))?;
+        .ok_or_else(|| module_error(label, "`alloc` returned an overflowing pointer"))?;
     if memory.data(&store).len() > MAX_MEMORY_BYTES
     {
-        return Err(sandbox_error(codec, "module memory exceeds the sandbox limit"));
+        return Err(module_error(label, "module memory exceeds the sandbox limit"));
     }
     let Some(target) = memory.data_mut(&mut store).get_mut(input_start..input_end) else
     {
-        return Err(sandbox_error(codec, "`alloc` returned a buffer outside memory"));
+        return Err(module_error(label, "`alloc` returned a buffer outside memory"));
     };
     target.copy_from_slice(input.as_bytes());
     let run: TypedFunc<(i32, i32), i64> = instance
         .get_typed_func(&store, "run")
-        .map_err(|err| sandbox_error(codec, format!("module has no `run` export: {err}")))?;
+        .map_err(|err| module_error(label, format!("module has no `run` export: {err}")))?;
     let packed = run
         .call(&mut store, (input_ptr, input_len))
-        .map_err(|err| sandbox_error(codec, format!("execution failed: {err}")))?;
+        .map_err(|err| module_error(label, format!("execution failed: {err}")))?;
     let packed_u64 = u64::from_ne_bytes(packed.to_ne_bytes());
     let packed_bytes = packed_u64.to_be_bytes();
     let (ptr_bytes, len_bytes) = packed_bytes.split_at(4);
     let ptr_value = u32::from_be_bytes(
         ptr_bytes
             .try_into()
-            .map_err(|_| sandbox_error(codec, "`run` returned an invalid result pointer"))?,
+            .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?,
     );
     let len_value = u32::from_be_bytes(
         len_bytes
             .try_into()
-            .map_err(|_| sandbox_error(codec, "`run` returned an invalid result length"))?,
+            .map_err(|_| module_error(label, "`run` returned an invalid result length"))?,
     );
     let output_start = usize::try_from(ptr_value)
-        .map_err(|_| sandbox_error(codec, "`run` returned an invalid result pointer"))?;
+        .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?;
     let output_len = usize::try_from(len_value)
-        .map_err(|_| sandbox_error(codec, "`run` returned an invalid result length"))?;
+        .map_err(|_| module_error(label, "`run` returned an invalid result length"))?;
     if output_len > MAX_MEMORY_BYTES
     {
-        return Err(sandbox_error(codec, "`run` returned an oversized result"));
+        return Err(module_error(label, "`run` returned an oversized result"));
     }
     let output_end = output_start
         .checked_add(output_len)
-        .ok_or_else(|| sandbox_error(codec, "`run` returned an overflowing result"))?;
+        .ok_or_else(|| module_error(label, "`run` returned an overflowing result"))?;
     let output = {
         let Some(slice) = memory.data(&store).get(output_start..output_end) else
         {
-            return Err(sandbox_error(codec, "`run` returned a result outside memory"));
+            return Err(module_error(label, "`run` returned a result outside memory"));
         };
         slice.to_vec()
     };
-    return String::from_utf8(output).map_err(|_| sandbox_error(codec, "`run` returned non-UTF-8 JSON"));
+    return String::from_utf8(output).map_err(|_| module_error(label, "`run` returned non-UTF-8 JSON"));
 }
 
 fn base_request<'a>(codec: &'a ExternalCodec, operation: &'a str) -> SandboxRequest<'a>

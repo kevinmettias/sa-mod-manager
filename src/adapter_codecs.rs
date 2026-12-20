@@ -781,6 +781,16 @@ impl CodecSet
     }
 
     /// Declare a codec a loaded package ships as a sandboxed module.
+    pub(crate) fn invoke_plugin(
+        plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+        install_root: &Path,
+        operation: &str,
+        payload: &serde_json::Value,
+    ) -> Result<serde_json::Value, AppError>
+    {
+        return sandbox::invoke_plugin(plugin, install_root, operation, payload);
+    }
+
     pub(crate) fn declare_external(
         &self,
         spec: &crate::capabilities::package_store::ExternalCodecSpec,
@@ -1031,6 +1041,35 @@ mod tests
             error.to_string().contains("not supported") && error.to_string().contains("2.0"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn a_package_declared_plugin_operation_runs_in_the_sandbox()
+    {
+        let module_path = sandbox_fixture(
+            "plugin",
+            &decode_wat(r#"{"accepted":true,"reason":"ok"}"#),
+        );
+        let root = module_path.parent().expect("fixture root").to_path_buf();
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: CodecId::parse("seventh.validator").expect("valid plugin id"),
+            module: "plugins/validator.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["validate_proposal".to_string()],
+            module_path,
+        };
+        let response = CodecSet::invoke_plugin(
+            &plugin,
+            &root,
+            "validate_proposal",
+            &serde_json::json!({ "proposal": { "plan_digest": "abc" } }),
+        )
+        .expect("plugin executes in the sandbox");
+        assert_eq!(
+            response.get("accepted").and_then(serde_json::Value::as_bool),
+            Some(true)
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 
     #[test]

@@ -56,7 +56,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write shared hazard rules");
     fs::write(
         package.join("package.toml"),
-        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"save-layout\", \"diagnostics\", \"codecs\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared >= 0.1.0\"]\n",
+        "id = \"seventh-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-seventh-game\"\ncapabilities = [\"game\", \"readme\", \"compatibility\", \"hazards\", \"deployment\", \"conflicts\", \"launch\", \"discovery\", \"placement\", \"components\", \"variants\", \"bootstrap\", \"saves\", \"save-layout\", \"diagnostics\", \"codecs\", \"plugins\", \"load-order\", \"adopt\"]\ndepends = [\"seventh-shared >= 0.1.0\"]\n",
     )
     .expect("write package manifest");
     fs::write(
@@ -221,6 +221,33 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "[[format]]\nid = \"invalid\"\nmatch = { name_glob = \"invalid_*.sv7\" }\ndecode = \"seventh.invalid\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
     )
     .expect("write invalid save-layout spec");
+    fs::create_dir_all(package.join("plugins")).expect("create plugin folder");
+    let plugin_response = r#"{"accepted":false,"reason":"policy violation"}"#;
+    let plugin_wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        plugin_response.replace('"', "\\\""),
+        plugin_response.len()
+    );
+    fs::write(
+        package.join("plugins").join("validator.wasm"),
+        wat::parse_str(&plugin_wat).expect("compile plugin module"),
+    )
+    .expect("write plugin module");
+    fs::write(
+        package.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write plugin spec");
     fs::write(package.join("load-order.toml"), "[load_order]\nstrategy = \"alphabetical\"\n")
         .expect("write load-order spec");
     fs::write(
@@ -711,6 +738,27 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
             ("SeventhProxy.dll", b"replaced"),
             ("Seventh.exe", b"replaced"),
         ],
+    );
+    let proposed = run_failing_with_env(
+        &root,
+        &[
+            "operation",
+            "propose-deploy",
+            &payload.display().to_string(),
+            "--game",
+            &game.display().to_string(),
+        ],
+        &env,
+    );
+    let proposed_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&proposed.stdout),
+        String::from_utf8_lossy(&proposed.stderr)
+    );
+    assert!(
+        proposed_text.contains("seventh.validator")
+            && proposed_text.contains("policy violation"),
+        "a package plugin rejects an invalid proposed operation: {proposed_text}"
     );
     let preview = run_with_env(
         &root,

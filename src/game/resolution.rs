@@ -368,6 +368,21 @@ impl GameContext
         return names;
     }
 
+    /// Executable plugin modules the loaded package declares.
+    pub(crate) fn plugins_spec(
+        &self,
+    ) -> Option<&crate::capabilities::package_store::PluginsSpec>
+    {
+        if self.install.is_some()
+        {
+            return self.compiled_package()?.plugins.as_ref();
+        }
+        return self
+            .external_packages
+            .iter()
+            .find_map(|package| package.plugins.as_ref());
+    }
+
     /// Placement data the loaded package declares, for the compiled adapter's
     /// package or a matching external package.
     pub(crate) fn placement_spec(

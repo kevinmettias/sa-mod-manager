@@ -654,6 +654,39 @@ fn package_store_validates_external_codec_declarations()
 }
 
 #[test]
+fn package_store_parses_declared_plugin_modules()
+{
+    let root = temp_root("plugins");
+    let roots = roots_under(&root);
+    write_package(
+        &roots.bundled,
+        "validator",
+        &format!(
+            "id = \"validator\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"validator\"\ncapabilities = [\"plugins\"]\n"
+        ),
+    );
+    let plugin_dir = roots.bundled.join("validator").join("plugins");
+    fs::create_dir_all(&plugin_dir).expect("create plugin directory");
+    fs::write(plugin_dir.join("validator.wasm"), b"\0asm\x01\0\0\0").expect("write plugin module");
+    fs::write(
+        roots.bundled.join("validator").join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write plugin manifest");
+    let set = load_packages(&roots).expect("load packages");
+    let plugins = loaded_record(&set, "validator")
+        .plugins
+        .as_ref()
+        .expect("a plugins spec");
+    let plugin = plugins.plugins.first().expect("a plugin");
+    assert_eq!(plugin.id.as_str(), "seventh.validator");
+    assert_eq!(plugin.contract, EXTERNAL_PLUGIN_CONTRACT);
+    assert_eq!(plugin.operations, vec!["validate_proposal".to_string()]);
+    assert!(plugin.module_path.is_file());
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
 fn bundled_repository_packages_load_with_their_adopt_policy()
 {
     let scratch = temp_root("bundled");
