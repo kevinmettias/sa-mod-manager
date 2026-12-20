@@ -171,7 +171,11 @@ impl GameContext
     {
         return self
             .compiled_package
-            .get_or_init(|| self.adapter().and_then(load_package_for_adapter))
+            .get_or_init(|| {
+                self.install
+                    .as_ref()
+                    .and_then(|install| load_package_for_adapter(install.adapter))
+            })
             .as_ref();
     }
 
@@ -650,11 +654,6 @@ impl GameContext
     pub(crate) fn has_compiled_adapter(&self) -> bool
     {
         return self.install.is_some();
-    }
-
-    pub(crate) fn adapter(&self) -> Option<GameAdapterId>
-    {
-        return self.install.as_ref().map(|install| install.adapter);
     }
 
     /// The external-package install at this context's root, when no compiled

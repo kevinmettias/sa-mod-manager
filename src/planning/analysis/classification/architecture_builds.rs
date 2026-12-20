@@ -1,13 +1,12 @@
 //! Installs the build the game's executable runs when builds for each architecture are offered side by side.
 
-use super::{GameAdapterId, EntryClassificationState};
+use super::EntryClassificationState;
 
 /// Of builds offered side by side for each architecture (`x86/` beside
 /// `x64/`), only the one the game's executable runs is no choice: it installs,
 /// and the other stays offered. Whatever rule made them choices (variant names,
 /// shared file names), installing neither left the mod installing nothing.
 pub(in crate::planning::analysis) fn release_own_architecture_build(
-    _adapter: Option<GameAdapterId>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     state: &mut EntryClassificationState,
 )

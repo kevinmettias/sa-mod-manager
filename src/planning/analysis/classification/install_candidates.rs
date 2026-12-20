@@ -1,7 +1,7 @@
 //! Classifies one package entry into an install candidate, with the script and mod roots it belongs to.
 use crate::prelude::TargetStrategy;
 
-use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, GameAdapterId, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate_with_context};
+use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate_with_context};
 
 pub(in crate::planning::analysis) const MIN_PATH_PARTS: usize = 2;
 
@@ -9,7 +9,6 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     entry: &PackageEntry,
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
-    adapter: Option<GameAdapterId>,
     package_components: &[crate::capabilities::package_store::PackageComponentRule],
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
@@ -32,7 +31,6 @@ pub(in crate::planning::analysis) fn classify_package_entry(
         CandidateView {
             entry,
             path: &path,
-            adapter,
             compatibility,
             uses_modloader_runtime,
         },
@@ -42,12 +40,11 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     );
 }
 
-/// One entry being classified, with the adapter context.
+/// One entry being classified, with the resolved package content context.
 pub(in crate::planning::analysis) struct CandidateView<'a>
 {
     pub(in crate::planning::analysis) entry: &'a PackageEntry,
     pub(in crate::planning::analysis) path: &'a str,
-    pub(in crate::planning::analysis) adapter: Option<GameAdapterId>,
     pub(in crate::planning::analysis) compatibility: Option<&'a crate::capabilities::package_store::CompatibilitySpec>,
     pub(in crate::planning::analysis) uses_modloader_runtime: bool,
 }
@@ -62,7 +59,6 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     let CandidateView {
         entry,
         path,
-        adapter,
         compatibility,
         uses_modloader_runtime,
     } = candidate;
@@ -140,7 +136,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     }
 
     if let Some(candidate) =
-        detect_install_candidate_with_context(path, entry.size, adapter, compatibility, uses_modloader_runtime)
+        detect_install_candidate_with_context(path, entry.size, compatibility, uses_modloader_runtime)
     {
         merge_install_candidate(roots, candidate);
         return;

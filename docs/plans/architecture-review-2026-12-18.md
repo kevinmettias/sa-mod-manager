@@ -206,7 +206,11 @@ production and test path:
    `has_compiled_adapter` instead of exposing the adapter enum. A smoke test
    registers a compiled-adapter install from a package, removes that package,
    and proves the real binary reports a missing adapter for the registered
-   instance instead of falling back to compiled behavior.
+   instance instead of falling back to compiled behavior. Detection/classification
+   candidate views no longer carry adapter values, and `GameContext` no longer
+   exposes an `adapter()` accessor; callers that need the compiled install's
+   identity read it from the resolved install only where the save-set label
+   still records it.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

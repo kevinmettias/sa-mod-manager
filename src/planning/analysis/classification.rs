@@ -42,7 +42,6 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     let mut state = EntryClassificationState::default();
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.
-    let adapter = context.adapter();
     let uses_modloader_runtime = context.has_modloader_runtime();
     let package_components = context.component_rules();
 
@@ -66,7 +65,6 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             entry,
             &mut roots,
             &mut state,
-            adapter,
             &package_components,
             context.compatibility(),
             uses_modloader_runtime,
@@ -107,7 +105,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     mark_edition_option_families(&report.entries, &variant_refs, &mut state);
     mark_shared_payload_options(&roots, &variant_refs, &mut state);
     mark_identical_payload_siblings(&report.entries, uses_modloader_runtime, &mut state);
-    release_own_architecture_build(adapter, context.compatibility(), &mut state);
+    release_own_architecture_build(context.compatibility(), &mut state);
     let preset_choices = crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
     state.option_roots.extend(preset_choices);
 

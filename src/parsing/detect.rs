@@ -58,7 +58,6 @@ pub(crate) fn detect_install_candidate_with_rules(
     return detect_install_candidate_with_context(
         path,
         size,
-        adapter,
         compatibility,
         uses_modloader_runtime,
     );
@@ -67,7 +66,6 @@ pub(crate) fn detect_install_candidate_with_rules(
 pub(crate) fn detect_install_candidate_with_context(
     path: &str,
     size: u64,
-    _adapter: Option<GameAdapterId>,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
 ) -> Option<InstallCandidate>
