@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-script-logs"
+version = "0.1.0"
+edition = "2024"
+description = "Summaries of script-loader log files: line counts, byte counts and error evidence"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
