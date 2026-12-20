@@ -212,9 +212,10 @@ from configured roots, and are self-contained directories ready to move).
    CLEO dependency/runtime crates; core supplies package-resolved runtime log
    names, provider hints, adopted runtime-patch names, baseline/dependency/
    infrastructure data, decoded ini/log text and file-reading/PE helpers and
-   maps its plain findings into the report), and the GTA SA readme
-   compatibility parser
-   (`sa-mod-manager-gta-sa-readme`) are extracted workspace crates, and the
+   maps its plain findings into the report), the GTA SA readme compatibility
+   parser (`sa-mod-manager-gta-sa-readme`), and the Special K status/log
+   inspection plus local GTA SA wrapper configuration
+   (`sa-mod-manager-special-k`) are extracted workspace crates, and the
    architecture test forbids them from depending on the app. Core no longer
    depends directly on the game codec crates, the script-logs crate (consumed
    by the game-doctors crate), or contains their wrapper types; the

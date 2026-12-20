@@ -2657,6 +2657,7 @@ dependencies = [
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
+ "sa-mod-manager-special-k",
  "serde",
  "serde_json",
  "sha2",
@@ -2794,6 +2795,13 @@ dependencies = [
 
 [[package]]
 name = "sa-mod-manager-script-logs"
+version = "0.1.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "sa-mod-manager-special-k"
 version = "0.1.0"
 dependencies = [
  "serde",

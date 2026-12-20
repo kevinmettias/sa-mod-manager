@@ -10,15 +10,7 @@ use self::tuned_config::{SPECIAL_K_SA_INI, ConfigPolicy, utf16le_with_bom};
 #[cfg(test)]
 use self::tuned_config::{UTF16_CODE_UNIT_BYTES, UTF16_LE_BOM};
 
-/// The proxy name Special K's local install uses for a DirectX 9 game.
-const LOCAL_PROXY: &str = "d3d9.dll";
-/// The per-DLL configuration Special K reads for a local install. It is named
-/// after the proxy DLL, not `SpecialK.ini` (which belongs to the global mode).
-const LOCAL_CONFIG: &str = "d3d9.ini";
-/// The manifest owner marker for both files.
-const LOCAL_OWNER: &str = "special-k-local";
-/// The 32-bit Special K payload; GTA San Andreas is a 32-bit game.
-const SPECIAL_K_32: &str = "SpecialK32.dll";
+use sa_mod_manager_special_k::{LOCAL_CONFIG, LOCAL_OWNER, LOCAL_PROXY, SPECIAL_K_32};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SpecialKLocalStatus

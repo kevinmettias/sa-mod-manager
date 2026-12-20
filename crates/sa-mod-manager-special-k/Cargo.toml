@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-special-k"
+version = "0.1.0"
+edition = "2024"
+description = "Read-only Special K status, profile logs and the local GTA SA wrapper configuration"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
