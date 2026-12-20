@@ -1,6 +1,6 @@
 //! The installed `.cleo` plugin modules: where they sit, which CLEO5 blacklists, and which bundled CLEO5 plugins are present.
 
-use super::{Path, PathBuf, blacklisted_plugin_paths, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower};
+use super::{Path, PathBuf, blacklisted_plugin_paths, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, cleo_layout};
 
 /// Warn about installed `.cleo` plugins that CLEO5 blacklists — the superseded
 /// legacy CLEO4 modules, plus any names in the config's `PluginBlacklist`. These
@@ -25,7 +25,11 @@ pub(in crate::workspace::game) fn print_cleo_blacklisted_plugins(game_root: &Pat
 pub(in crate::workspace::game) fn print_cleo_plugins(game_root: &Path, cleo_plugins: &[PathBuf])
 {
     println!("CLEO plugins   : {}", cleo_plugins.len());
-    let cleo_plugins_dir = game_root.join("CLEO").join("cleo_plugins");
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return;
+    };
+    let cleo_plugins_dir = layout.plugins;
     for path in cleo_plugins
     {
         println!("  {}", path.display());

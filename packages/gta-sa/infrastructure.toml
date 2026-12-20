@@ -69,3 +69,7 @@ blacklisted_plugins = [
     "inifiles.cleo",
     "intoperations.cleo",
 ]
+config_file = ".cleo_config.ini"
+opcode_database = ".config/sa.json"
+text_folder = "cleo_text"
+saves_folder = "cleo_saves"

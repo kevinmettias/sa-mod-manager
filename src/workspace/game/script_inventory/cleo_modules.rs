@@ -1,6 +1,6 @@
 //! The `CLEO/cleo_modules/` script modules and their SRTTR header check.
 
-use super::{Path, list_matching, has_extension_equal_to, fs};
+use super::{Path, list_matching, has_extension_equal_to, fs, cleo_layout};
 
 /// SRTTR data files open with this five-byte signature.
 pub(in crate::workspace::game) const SRTTR_MAGIC: [u8; 5] = [0xFF, 0x7F, 0xFE, 0x00, 0x00];
@@ -12,7 +12,11 @@ pub(in crate::workspace::game) const SRTTR_MAGIC_BYTES: usize = 5;
 /// are validated against their header magic.
 pub(in crate::workspace::game) fn print_cleo_modules(game_root: &Path)
 {
-    let dir = game_root.join("CLEO").join("cleo_modules");
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return;
+    };
+    let dir = layout.modules;
     if !dir.is_dir()
     {
         return;

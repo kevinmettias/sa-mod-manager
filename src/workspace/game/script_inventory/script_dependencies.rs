@@ -1,7 +1,7 @@
 //! Per-script plugin dependencies, read by disassembling each script against the `sa.json` opcode database.
 
 use super::super::super::cleo_deps::{analyze_script, load_opcode_db};
-use super::{Path, PathBuf, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, fs};
+use super::{Path, PathBuf, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, fs, cleo_layout};
 
 /// Per-script plugin dependency analysis: disassemble each CLEO script and, using
 /// the game's `sa.json` opcode_bytes database, report which bundled plugins it needs and
@@ -14,10 +14,16 @@ pub(in crate::workspace::game) fn print_cleo_script_dependencies(game_root: &Pat
     {
         return;
     }
-    let sa_json = game_root.join("CLEO").join(".config").join("sa.json");
+    let Some(sa_json) = cleo_layout(game_root).and_then(|layout| layout.opcode_database) else {
+        println!(
+            "CLEO script dependencies: skipped (package runtime does not declare an opcode_bytes database)"
+        );
+        return;
+    };
     let Some(db) = load_opcode_db(&sa_json) else {
         println!(
-            "CLEO script dependencies: skipped (opcode_bytes database CLEO/.config/sa.json not found or unreadable)"
+            "CLEO script dependencies: skipped (opcode_bytes database {} not found or unreadable)",
+            sa_json.display()
         );
         return;
     };
@@ -47,7 +53,7 @@ pub(in crate::workspace::game) fn print_cleo_script_dependencies(game_root: &Pat
         }
         if !reported
         {
-            println!("CLEO script dependencies (via CLEO/.config/sa.json):");
+            println!("CLEO script dependencies (via {}):", sa_json.display());
             reported = true;
         }
         print_one_script_dependencies(script, &deps, &missing);

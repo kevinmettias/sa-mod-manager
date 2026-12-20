@@ -1,6 +1,7 @@
 //! The ASI and CLEO inventory `inspect-game` prints for a GTA SA folder.
 
 use super::{PathBuf, Path, collect_files_recursive, cleo_script_extensions, has_extension_equal_to, blacklisted_plugin_paths, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, list_matching, fs, collect_text_key_conflicts, AppError, collect_cleo_scripts, collect_cleo_plugins};
+use super::cleo_runtime::{cleo_layout, CleoLayout};
 
 mod root_asi_files;
 mod cleo_scripts;

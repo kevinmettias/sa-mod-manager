@@ -29,18 +29,22 @@ impl fmt::Display for CleoRuntime
     }
 }
 
-struct CleoLayout
+pub(super) struct CleoLayout
 {
-    folder: PathBuf,
-    plugins: PathBuf,
-    modules: PathBuf,
-    asi_names: Vec<String>,
+    pub(super) folder: PathBuf,
+    pub(super) plugins: PathBuf,
+    pub(super) modules: PathBuf,
+    pub(super) text: Option<PathBuf>,
+    pub(super) saves: Option<PathBuf>,
+    pub(super) config_file: Option<PathBuf>,
+    pub(super) opcode_database: Option<PathBuf>,
+    pub(super) asi_names: Vec<String>,
     cleo5_markers: Vec<String>,
     cleo5_plugin_prefix: Option<String>,
     cleo5_plugin_extension: Option<String>,
 }
 
-fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
+pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let spec = context.infrastructure_spec()?;
@@ -60,10 +64,24 @@ fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
     {
         return None;
     };
+    let folder_target = |key: &str, relative: Option<&str>| -> Option<PathBuf> {
+        if let Some(value) = destination(key)
+        {
+            return Some(game_root.join(value));
+        }
+        return relative.map(|relative| folder.join(relative));
+    };
     let plugins = destination("cleo_plugins")
         .map_or_else(|| folder.join(plugins_folder), |value| game_root.join(value));
     let modules = destination("cleo_modules")
         .map_or_else(|| folder.join(modules_folder), |value| game_root.join(value));
+    let text = folder_target("cleo_text", runtime.text_folder.as_deref());
+    let saves = folder_target("cleo_saves", runtime.saves_folder.as_deref());
+    let config_file = runtime.config_file.as_deref().map(|file| folder.join(file));
+    let opcode_database = runtime
+        .opcode_database
+        .as_deref()
+        .map(|file| folder.join(file));
     let mut asi_names = vec![runtime.asi.clone()];
     let lower = runtime.asi.to_ascii_lowercase();
     if !asi_names.contains(&lower)
@@ -74,6 +92,10 @@ fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         folder,
         plugins,
         modules,
+        text,
+        saves,
+        config_file,
+        opcode_database,
         asi_names,
         cleo5_markers: runtime.cleo5_markers.clone(),
         cleo5_plugin_prefix: runtime.cleo5_plugin_prefix.clone(),

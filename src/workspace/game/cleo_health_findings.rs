@@ -2,7 +2,7 @@
 
 use super::super::cleo_deps::{analyze_script, load_opcode_db};
 use crate::workspace::cleo_diagnostics::{parse_text_keys, plugin_blacklist};
-use super::{Path, collect_cleo_plugins, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, collect_cleo_scripts, fs, PathBuf, list_matching, has_extension_equal_to, BTreeMap};
+use super::{Path, collect_cleo_plugins, detect_cleo_runtime, CleoRuntime, BTreeSet, plugin_stem_lower, collect_cleo_scripts, fs, PathBuf, list_matching, has_extension_equal_to, BTreeMap, cleo_runtime::cleo_layout};
 
 /// A GXT text key defined by more than one `.fxt` file (last loaded wins).
 #[derive(Clone)]
@@ -66,7 +66,9 @@ pub(super) fn collect_script_issues(game_root: &Path) -> Vec<CleoScriptIssue>
     {
         return Vec::new();
     }
-    let sa_json = game_root.join("CLEO").join(".config").join("sa.json");
+    let Some(sa_json) = cleo_layout(game_root).and_then(|layout| layout.opcode_database) else {
+        return Vec::new();
+    };
     let Some(db) = load_opcode_db(&sa_json) else {
         return Vec::new();
     };
@@ -114,7 +116,8 @@ pub(super) fn collect_script_issues(game_root: &Path) -> Vec<CleoScriptIssue>
 /// and the config viewer.
 pub(super) fn read_cleo_config_text(game_root: &Path) -> Option<String>
 {
-    return fs::read_to_string(game_root.join("CLEO").join(".cleo_config.ini")).ok();
+    let config_file = cleo_layout(game_root)?.config_file?;
+    return fs::read_to_string(config_file).ok();
 }
 
 /// The installed `.cleo` plugins CLEO5 blacklists — superseded legacy CLEO4
@@ -144,7 +147,9 @@ pub(super) fn blacklisted_plugin_paths(game_root: &Path, cleo_plugins: &[PathBuf
 /// GXT keys defined by more than one `.fxt` file in `cleo_text/`.
 pub(super) fn collect_text_key_conflicts(game_root: &Path) -> Vec<TextKeyConflict>
 {
-    let text_dir = game_root.join("CLEO").join("cleo_text");
+    let Some(text_dir) = cleo_layout(game_root).and_then(|layout| layout.text) else {
+        return Vec::new();
+    };
     let files = list_matching(&text_dir, |path| has_extension_equal_to(path, "fxt")).unwrap_or_default();
     let mut by_key: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for file in &files

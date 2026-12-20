@@ -1,25 +1,32 @@
 //! The CLEO scripts in `CLEO/`: their compatibility mode, and scripts stranded in subfolders CLEO never scans.
 
-use super::{Path, collect_files_recursive, PathBuf, cleo_script_extensions, has_extension_equal_to};
+use super::{Path, collect_files_recursive, PathBuf, cleo_script_extensions, has_extension_equal_to, cleo_layout, BTreeSet, CleoLayout};
 
 /// Warn about `.cs`/`.cs4`/`.cs3` scripts sitting in an arbitrary subfolder of
-/// `CLEO/`. CLEO scans only the CLEO root non-recursively, so such scripts never
-/// load — a common packaging mistake. Scripts under the known module/config
-/// folders are intentional and excluded.
+/// the CLEO folder. CLEO scans only the CLEO root non-recursively, so such
+/// scripts never load — a common packaging mistake. Scripts under the
+/// package-declared module/plugin/text/save/config folders are intentional and
+/// excluded.
 pub(in crate::workspace::game) fn print_cleo_subfolder_scripts(game_root: &Path)
 {
-    let cleo_dir = game_root.join("CLEO");
-    let Ok(all) = collect_files_recursive(&cleo_dir) else {
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return;
+    };
+    let cleo_dir = &layout.folder;
+    let Ok(all) = collect_files_recursive(cleo_dir) else
+    {
         return;
     };
     let extensions = cleo_script_extensions();
+    let known = non_script_subdirs(&layout);
     let stray: Vec<PathBuf> = all
         .into_iter()
         .filter(|path| {
             extensions
                 .iter()
                 .any(|ext| has_extension_equal_to(path, ext))
-                && is_script_in_stray_subfolder(&cleo_dir, path)
+                && is_script_in_stray_subfolder(cleo_dir, path, &known)
         })
         .collect();
     if stray.is_empty()
@@ -36,9 +43,36 @@ pub(in crate::workspace::game) fn print_cleo_subfolder_scripts(game_root: &Path)
     }
 }
 
+fn relative_subdir(cleo_dir: &Path, path: &Path) -> Option<String> {
+    let relative = path.strip_prefix(cleo_dir).ok()?;
+    let first = relative.components().next()?;
+    return Some(first.as_os_str().to_string_lossy().to_ascii_lowercase());
+}
+
+fn non_script_subdirs(layout: &CleoLayout) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for folder in [
+        Some(layout.plugins.as_path()),
+        Some(layout.modules.as_path()),
+        layout.text.as_deref(),
+        layout.saves.as_deref(),
+        layout.opcode_database.as_deref(),
+        layout.config_file.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        if let Some(name) = relative_subdir(&layout.folder, folder)
+        {
+            names.insert(name);
+        }
+    }
+    return names;
+}
+
 /// True when `path` is a `.cs*` file below `cleo_dir` whose first path segment
 /// under CLEO is a real (non-module, non-config) subfolder.
-pub(in crate::workspace::game) fn is_script_in_stray_subfolder(cleo_dir: &Path, path: &Path) -> bool
+fn is_script_in_stray_subfolder(cleo_dir: &Path, path: &Path, known: &BTreeSet<String>) -> bool
 {
     let Ok(relative) = path.strip_prefix(cleo_dir) else {
         return false;
@@ -54,18 +88,8 @@ pub(in crate::workspace::game) fn is_script_in_stray_subfolder(cleo_dir: &Path, 
         return false;
     }
     let first = first.as_os_str().to_string_lossy().to_ascii_lowercase();
-    return !CLEO_NON_SCRIPT_SUBDIRS.contains(&first.as_str());
+    return !known.contains(&first);
 }
-
-/// The folders directly under `CLEO/` that legitimately hold `.cs*` files which
-/// are not top-level scripts (modules, or the CLEO config folder).
-pub(in crate::workspace::game) const CLEO_NON_SCRIPT_SUBDIRS: [&str; 5] = [
-    "cleo_modules",
-    "cleo_plugins",
-    "cleo_text",
-    "cleo_saves",
-    ".config",
-];
 
 pub(in crate::workspace::game) fn print_cleo_scripts(cleo_scripts: &[PathBuf])
 {

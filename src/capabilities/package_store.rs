@@ -332,6 +332,16 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) cleo5_plugin_extension: Option<String>,
     /// Legacy plugin file names the runtime refuses to load.
     pub(crate) blacklisted_plugins: Vec<String>,
+    /// Config file relative to `folder` (for example `.cleo_config.ini`).
+    pub(crate) config_file: Option<String>,
+    /// Opcode database relative to `folder` (for example `.config/sa.json`).
+    pub(crate) opcode_database: Option<String>,
+    /// Text-key folder relative to `folder` when no placement destination
+    /// overrides it.
+    pub(crate) text_folder: Option<String>,
+    /// Runtime save-data folder relative to `folder` when no placement
+    /// destination overrides it.
+    pub(crate) saves_folder: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4979,6 +4989,10 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                     blacklisted_plugins.push(lower);
                 }
             }
+            let config_file = optional_rel("config_file")?;
+            let opcode_database = optional_rel("opcode_database")?;
+            let text_folder = optional_rel("text_folder")?;
+            let saves_folder = optional_rel("saves_folder")?;
             runtimes.push(InfrastructureRuntimeSpec {
                 name,
                 asi,
@@ -4990,6 +5004,10 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 cleo5_plugin_prefix,
                 cleo5_plugin_extension,
                 blacklisted_plugins,
+                config_file,
+                opcode_database,
+                text_folder,
+                saves_folder,
             });
         }
     }
