@@ -511,6 +511,9 @@ so another package's presence cannot reactivate fallbacks.
    compiled GTA phrase fallback is gone, copy-confidence wording checks use
    the resolved aliases, and quoted multi-source folder words read package
    component rules and loader names instead of literal CLEO/ModLoader words.
+   Main-qualifier subfolder exclusions for CLEO/ModLoader words and
+   install-candidate script/Mods-root notes are package-driven and
+   game-neutral too.
    Conflict merge semantics read the sandbox folder from the loaded package's
    `infrastructure.toml` ModLoader runtime entry instead of a compiled
    `"modloader"` path segment. Readme archive-folder targets (the
