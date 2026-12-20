@@ -319,7 +319,8 @@ from configured roots, and are self-contained directories ready to move).
    declaring an incompatible plugin contract. A combined third-party plugin
    smoke fixture (`a_third_party_plugin_package_enforces_all_rejection_paths`)
    exercises incompatible contract rejection at package load, invalid proposed
-   operations, and unauthorized file access through the binary in one package
+   operations, unauthorized file access through the binary, and rejection of a
+   proposed deployment plan (with no run journal written) in one package
    lifecycle. Further rejection coverage for plugin operations remains open as
    those operations are added.
 

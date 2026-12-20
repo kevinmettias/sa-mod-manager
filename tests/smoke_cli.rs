@@ -1911,7 +1911,7 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
 
     fs::write(
         package.join("plugins.toml"),
-        "[[plugin]]\nid = \"rejection.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"rejection.unsafe\"\nmodule = \"plugins/unsafe.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n",
+        "[[plugin]]\nid = \"rejection.validator\"\nmodule = \"plugins/validator.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\", \"validate_deployment_plan\"]\n\n[[plugin]]\nid = \"rejection.unsafe\"\nmodule = \"plugins/unsafe.wasm\"\ncontract = \"1.0\"\noperations = [\"transform_archive_entry\"]\n",
     )
     .expect("rewrite plugin declaration");
     let payload = root.join("rejection-mod.zip");
@@ -1955,6 +1955,36 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
     assert!(
         imported_text.contains("execution failed") || imported_text.contains("outside"),
         "a third-party plugin cannot read outside the install through the binary: {imported_text}"
+    );
+    run_with_env(
+        &root,
+        &["init", "--game", &game.display().to_string()],
+        &env,
+    );
+    let planned = run_failing_with_env(
+        &root,
+        &["prepare-run", "default", "--game", &game.display().to_string()],
+        &env,
+    );
+    let planned_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&planned.stdout),
+        String::from_utf8_lossy(&planned.stderr)
+    );
+    assert!(
+        planned_text.contains("rejection.validator")
+            && planned_text.contains("policy violation"),
+        "a third-party plugin rejects an invalid proposed deployment plan through the binary: {planned_text}"
+    );
+    let journals = game.join(".sa-mod-manager").join("journals");
+    assert!(
+        !journals.exists()
+            || fs::read_dir(&journals)
+                .expect("read journals")
+                .filter_map(|entry| entry.ok())
+                .next()
+                .is_none(),
+        "a rejected deployment plan writes no run journal"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
