@@ -158,15 +158,23 @@ pub(crate) fn launch_profile_via_vfs(
         copy_file_atomic(Path::new(&file.source), &destination)?;
     }
 
-    let executable = vfs_launch_executable(
-        game_root,
-        profile_name,
-        crate::settings::selected_variant(),
-    )?;
+    let selected_variant = crate::settings::selected_variant();
+    let variant = launch_variant(game_root, profile_name, selected_variant)?;
+    let launcher = profile_launch_executable(game_root, profile_name)
+        .ok()
+        .flatten();
+    let executable = vfs_launch_executable(game_root, profile_name, selected_variant)?;
     let (mut arguments, environment) = profile_launch_settings(game_root, profile_name)?;
     let policy = profile_online_policy(game_root, profile_name)?;
     let online_launch_gate_value_3 = online_launch_gate(game_root, profile_name, policy);
     arguments.extend(online_launch_gate_value_3?);
+    crate::game_launch::validate_launch(
+        game_root,
+        &executable,
+        variant.as_deref(),
+        launcher.as_deref(),
+        &arguments,
+    )?;
     let arguments = provider_arguments(&arguments);
     let mut notes = super::super::vfs_plan::settings_a_mount_leaves_out(game_root, profile_name);
     if !environment.is_empty()

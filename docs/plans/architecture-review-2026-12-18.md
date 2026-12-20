@@ -334,11 +334,12 @@ from configured roots, and are self-contained directories ready to move).
    operations, unauthorized file access through the binary, rejection of a
    proposed deployment plan (with no run journal written), and refusal of a
    launch plugin module that lacks the runtime contract exports in one package
-   lifecycle. The managed `prepare-run --launch` path now runs the same
-   package-declared `validate_launch` plugin validation as the other launch
-   paths, so third-party launch validation cannot be bypassed by choosing a
-   managed run. Further rejection coverage for plugin operations remains open
-   as those operations are added.
+   lifecycle. The managed `prepare-run --launch` path and the VFS provider
+   launch path now run the same package-declared `validate_launch` plugin
+   validation as the direct/environment launch paths, so third-party launch
+   validation cannot be bypassed by choosing a managed run or VFS mounts.
+   Further rejection coverage for plugin operations remains open as those
+   operations are added.
 
 ## Compiled fallback removal milestones
 
