@@ -123,10 +123,11 @@ from configured roots, and are self-contained directories ready to move).
    production builds (`game_strategies::saves` is `#[cfg(test)]`), and the
    legacy GTA SA bootstrap executable/essentials collectors are `#[cfg(test)]`
    parity data only. Compiled
-   host implementations that consume this data remain for built-in detectors,
-   readme language heuristics and some doctor collectors (GTA IV, GTA V and
-   Saints Row doctor findings now come from the independent
-   `sa-mod-manager-game-doctors` crate); built-in codec implementations live in
+   host implementations that consume this data remain for built-in detectors
+   and some doctor collectors (GTA IV, GTA V and Saints Row doctor findings
+   now come from the independent `sa-mod-manager-game-doctors` crate); the
+   GTA SA readme compatibility statement parser lives in the independent
+   `sa-mod-manager-gta-sa-readme` crate; built-in codec implementations live in
    their own workspace crates.
 2. **`GameAdapterId` in the core:** it has been removed entirely; production
    code and tests use open game ids and fixture constants, installs and
@@ -207,7 +208,8 @@ from configured roots, and are self-contained directories ready to move).
    findings crate (`sa-mod-manager-game-doctors`, covering GTA IV, GTA V and
    Saints Row; core supplies package-resolved runtime log names, provider
    hints, adopted runtime-patch names and file-reading/PE helpers and maps its
-   plain findings into the report) are extracted workspace crates, and the
+   plain findings into the report), and the GTA SA readme compatibility parser
+   (`sa-mod-manager-gta-sa-readme`) are extracted workspace crates, and the
    architecture test forbids them from depending on the app. Core no longer
    depends directly on the game codec crates, the script-logs crate (consumed
    by the game-doctors crate), or contains their wrapper types; the

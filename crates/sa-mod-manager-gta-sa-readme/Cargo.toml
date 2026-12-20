@@ -1,0 +1,10 @@
+[package]
+name = "sa-mod-manager-gta-sa-readme"
+version = "0.1.0"
+edition = "2024"
+description = "Reads GTA San Andreas version compatibility statements from mod readme prose"
+
+[lints]
+workspace = true
+
+[dependencies]
