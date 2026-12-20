@@ -49,7 +49,7 @@ pub(super) fn push_missing_runtime_warnings(
         let needing: Vec<&str> = deployed
             .iter()
             .filter(|(entry, config)| {
-                runtime_needed(&runtime.kind, config, &entry.root_overrides)
+                runtime_needed(runtime, config, &entry.root_overrides)
             })
             .map(|(entry, _)| entry.id.as_str())
             .collect();
@@ -76,15 +76,15 @@ pub(super) fn push_missing_runtime_warnings(
 }
 
 fn runtime_needed(
-    kind: &str,
+    runtime: &crate::capabilities::package_store::InfrastructureRuntimeSpec,
     config: &ModConfigJson,
     overrides: &BTreeMap<String, ProfileRootOverride>,
 ) -> bool
 {
-    return match kind
+    return match runtime.kind.as_str()
     {
         "modloader" => is_modloader_mod(config, overrides),
-        "cleo" => is_cleo_mod(config, overrides),
+        "cleo" => is_cleo_mod(config, overrides, &runtime.folder),
         _ => false,
     };
 }
@@ -119,7 +119,7 @@ pub(super) fn push_missing_asi_loader_warning(
     {
         let needed = deployed
             .iter()
-            .any(|(entry, config)| runtime_needed(&runtime.kind, config, &entry.root_overrides));
+            .any(|(entry, config)| runtime_needed(runtime, config, &entry.root_overrides));
         if needed
         {
             needing.push(runtime.name.clone());
@@ -203,12 +203,19 @@ pub(super) fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<Stri
     return !crate::planning::modloader_folders_of(config, overrides).is_empty();
 }
 
-pub(super) fn is_cleo_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
+pub(super) fn is_cleo_mod(
+    config: &ModConfigJson,
+    overrides: &BTreeMap<String, ProfileRootOverride>,
+    folder: &str,
+) -> bool
 {
     return crate::planning::effective_install_roots(&config.install_roots, overrides)
         .iter()
         .any(|root| {
             let target = normalize_path(&root.target);
-            return target.split('/').next().is_some_and(|first| first.eq_ignore_ascii_case("cleo"));
+            return target
+                .split('/')
+                .next()
+                .is_some_and(|first| first.eq_ignore_ascii_case(folder));
         });
 }
