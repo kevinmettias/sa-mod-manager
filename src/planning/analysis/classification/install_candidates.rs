@@ -10,6 +10,8 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     roots: &mut BTreeMap<String, InstallCandidate>,
     state: &mut EntryClassificationState,
     package_components: &[crate::capabilities::package_store::PackageComponentRule],
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &std::path::Path,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
     uses_modloader_runtime: bool,
 )
@@ -27,6 +29,26 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
     classify_risk(&lower, &mut state.risks);
+    if let Some(component) = classify_with_plugins(plugins, game_root, &path, entry.size, entry.is_dir)
+    {
+        let mut notes = BTreeSet::new();
+        notes.insert("package-defined executable plugin component".to_string());
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root: path.clone(),
+                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
+                target: TargetStrategy::PackageComponent,
+                package_component: Some(component),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths: BTreeSet::new(),
+                notes,
+                file_paths: vec![path.clone()],
+            },
+        );
+        return;
+    }
     classify_install_candidate(
         CandidateView {
             entry,
@@ -38,6 +60,64 @@ pub(in crate::planning::analysis) fn classify_package_entry(
         state,
         package_components,
     );
+}
+
+fn classify_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &std::path::Path,
+    path: &str,
+    size: u64,
+    is_dir: bool,
+) -> Option<crate::prelude::ComponentId>
+{
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "classify_entry")
+        {
+            continue;
+        }
+        let payload = serde_json::json!({
+            "path": path,
+            "size": size,
+            "is_dir": is_dir,
+        });
+        let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "classify_entry",
+            &payload,
+        )
+        {
+            Ok(response) => response,
+            Err(error) =>
+            {
+                crate::logging::log_warn!(
+                    "classification plugin `{}` failed: {error}",
+                    plugin.id
+                );
+                continue;
+            }
+        };
+        let Some(component) = response.get("component").and_then(serde_json::Value::as_str) else
+        {
+            continue;
+        };
+        match crate::prelude::ComponentId::parse(component)
+        {
+            Ok(id) => return Some(id),
+            Err(error) =>
+            {
+                crate::logging::log_warn!(
+                    "classification plugin `{}` returned invalid component `{component}`: {error}",
+                    plugin.id
+                );
+            }
+        }
+    }
+    return None;
 }
 
 /// One entry being classified, with the resolved package content context.
@@ -214,4 +294,54 @@ pub(in crate::planning::analysis) fn merge_install_candidate(
             existing.file_paths.extend(candidate.file_paths.iter().cloned());
         })
         .or_insert(candidate);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn an_executable_classifier_plugin_claims_a_package_entry()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-classifier-plugin-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let response = r#"{"component":"seventh-mod"}"#;
+        let escaped = response.replace('"', "\\\"");
+        let wasm_text = format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("classifier.wasm");
+        std::fs::write(
+            &module_path,
+            wat::parse_str(&wasm_text).expect("compile plugin module"),
+        )
+        .expect("write plugin module");
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: crate::prelude::CodecId::parse("seventh.classifier").expect("plugin id"),
+            module: "plugins/classifier.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["classify_entry".to_string()],
+            module_path,
+        };
+        let component =
+            classify_with_plugins(&[plugin], &root, "Pack/Thing.sev", 5, false)
+                .expect("the plugin classifies the entry");
+        assert_eq!(component.as_str(), "seventh-mod");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
 }

@@ -83,8 +83,11 @@ from configured roots, and are self-contained directories ready to move).
    `plugins.toml` modules and named operations beyond codecs; the sandbox
    invokes them with generic JSON requests and `operation propose-deploy` runs
    `validate_proposal` plugins before writing a proposal (with a rejecting
-   plugin smoke-tested through the binary). Archive/classification/conflict
-   operations and further host-validated operations remain open.
+   plugin smoke-tested through the binary). Classification also invokes
+   package-declared `classify_entry` plugins before built-in detection, routing
+   the returned open `ComponentId` through the package destination map.
+   Archive/conflict operations and further host-validated operations remain
+   open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, but no game has moved to an independent
    repository and compiled game-specific host code is still in this crate.

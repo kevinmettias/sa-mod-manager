@@ -44,6 +44,10 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
     // Mods/ trees for Saints Row.
     let uses_modloader_runtime = context.has_modloader_runtime();
     let package_components = context.component_rules();
+    let plugins = context
+        .plugins_spec()
+        .map(|spec| spec.plugins.as_slice())
+        .unwrap_or(&[]);
 
     let mut probes_left = if is_package_reads_in_process(&report.package)
     {
@@ -66,6 +70,8 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             &mut roots,
             &mut state,
             &package_components,
+            plugins,
+            &context.root,
             context.compatibility(),
             uses_modloader_runtime,
         );
