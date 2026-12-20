@@ -75,3 +75,25 @@ fn a_launch_plugin_can_reject_a_launch()
     );
     fs::remove_dir_all(&root).expect("remove fixture root");
 }
+
+#[test]
+fn a_launch_plugin_returning_an_invalid_verdict_is_refused()
+{
+    let (root, plugin) = launch_plugin_fixture("invalid", r#"{"accepted":"yes"}"#);
+    let executable = root.join("Game.exe");
+    let error = validate_launch_with_plugins(
+        &[plugin],
+        &root,
+        &executable,
+        None,
+        None,
+        &[],
+    )
+    .expect_err("a malformed verdict is refused");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.launch") && message.contains("invalid launch verdict"),
+        "{message}"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture root");
+}

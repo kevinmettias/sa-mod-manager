@@ -328,6 +328,26 @@ mod plugin_tests
     }
 
     #[test]
+    fn a_restore_plugin_returning_an_invalid_verdict_is_refused()
+    {
+        let (root, plugin) = restore_plugin("invalid", r#"{"accepted":"yes"}"#);
+        let error = validate_save_restore_with_plugins(
+            &[plugin],
+            &root,
+            &sample_snapshot(),
+            &root.join("saves"),
+            false,
+        )
+        .expect_err("a malformed verdict is refused");
+        let message = error.to_string();
+        assert!(
+            message.contains("seventh.restore") && message.contains("invalid restore verdict"),
+            "{message}"
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn a_restore_plugin_can_reject_a_snapshot_restore()
     {
         let (root, plugin) = restore_plugin("reject", r#"{"accepted":false,"reason":"keep live saves"}"#);
