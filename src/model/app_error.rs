@@ -86,6 +86,26 @@ impl From<io::Error> for AppError
     }
 }
 
+impl From<sa_mod_manager_gta_sa_img::ImgError> for AppError
+{
+    fn from(value: sa_mod_manager_gta_sa_img::ImgError) -> Self
+    {
+        return match value
+        {
+            sa_mod_manager_gta_sa_img::ImgError::Io(err) => AppError::Io(err),
+            sa_mod_manager_gta_sa_img::ImgError::Tool(message) => AppError::Tool(message),
+            sa_mod_manager_gta_sa_img::ImgError::Usage(message) => AppError::Usage(message),
+            sa_mod_manager_gta_sa_img::ImgError::Context { message, source } =>
+            {
+                AppError::Context {
+                    message,
+                    source: Box::new((*source).into()),
+                }
+            }
+        };
+    }
+}
+
 /// Attach operation context to a fallible result, chaining the original error
 /// as the source. Works for any error convertible into [`AppError`], including
 /// `io::Error` and `AppError` itself.

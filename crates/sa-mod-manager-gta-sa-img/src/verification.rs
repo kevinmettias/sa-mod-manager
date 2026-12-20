@@ -5,28 +5,28 @@ use super::{Serialize, Path, AppError, read_directory_lenient};
 /// Structural verification of a VER2 archive: bounds, names, duplicate names
 /// and overlapping data ranges.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgVerification
+pub struct ImgVerification
 {
-    pub(crate) file: String,
-    pub(crate) file_bytes: u64,
-    pub(crate) entries: usize,
-    pub(crate) valid: bool,
+    pub file: String,
+    pub file_bytes: u64,
+    pub entries: usize,
+    pub valid: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) out_of_bounds: Vec<String>,
+    pub out_of_bounds: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) empty_names: Vec<usize>,
+    pub empty_names: Vec<usize>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) duplicate_names: Vec<String>,
+    pub duplicate_names: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) overlaps: Vec<String>,
+    pub overlaps: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) notes: Vec<String>,
+    pub notes: Vec<String>,
 }
 
 /// Verify every structural invariant the manager relies on before it will
 /// transform an archive. Unlike a transformation, this reports all problems
 /// rather than refusing at the first one.
-pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
+pub fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
 {
     let (file_bytes, entries) = read_directory_lenient(path)?;
     let mut out_of_bounds = Vec::new();

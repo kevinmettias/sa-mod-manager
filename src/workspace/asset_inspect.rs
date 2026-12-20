@@ -1,39 +1,57 @@
-//! Inspection and derived transformations of GTA SA IMG archives (`VER2`).
+//! Compatibility facade for the extracted GTA SA IMG archive crate.
 //!
-//! The archive begins with the ASCII magic `VER2`, an entry count, then one
-//! 32-byte directory entry per file: sector offset, streaming sectors, archive
-//! sectors and a 24-byte name. Data is addressed in 2048-byte sectors.
-//!
-//! Transformations write a *derived* archive and never the source: entries are
-//! re-addressed into a freshly laid-out data area, untouched data is copied
-//! verbatim, the replacement payload is padded to whole sectors, and the result
-//! is reopened and checked (directory, bounds, target bytes) before it is
-//! reported.
+//! The archive inspection, verification and derived transformation
+//! implementation lives in `sa-mod-manager-gta-sa-img`; this module maps its
+//! error type onto the manager's `AppError` so callers keep one error surface.
+
 use crate::prelude::*;
 
-mod layout;
-mod listing;
-mod directory;
-mod derived_output;
-mod entry_range;
-mod replacement;
-mod removal;
-mod extraction;
-mod verification;
-
-use self::layout::{
-    COPY_BUFFER_BYTES, ENTRY_ARCHIVE_AT, ENTRY_BYTES, ENTRY_NAME_AT, ENTRY_STREAMING_AT,
-    HEADER_BYTES, MAX_ENTRIES, NAME_BYTES, SECTOR_BYTES, U32_BYTES, VER2_MAGIC, padded_name,
-    u16_le, u32_le,
+pub(crate) use sa_mod_manager_gta_sa_img::{
+    ImgEntry, ImgEntryReport, ImgInfo, ImgRemoveReport, ImgTransformReport, ImgVerification,
 };
-pub(crate) use self::listing::inspect_img_archive;
-use self::directory::{DirectoryEntry, find_entry, read_directory, read_directory_lenient};
-use self::derived_output::{copy_range, new_output_path, temporary_sibling};
-use self::entry_range::{entry_range_sha256, read_entry_bytes};
-pub(crate) use self::replacement::replace_img_entry;
-pub(crate) use self::removal::remove_img_entry;
-pub(crate) use self::extraction::extract_img_entry;
-pub(crate) use self::verification::verify_img_archive;
 
-#[cfg(test)]
-mod tests;
+pub(crate) fn inspect_img_archive(
+    path: &Path,
+    limit: usize,
+    filter: Option<&str>,
+) -> Result<ImgInfo, AppError>
+{
+    return sa_mod_manager_gta_sa_img::inspect_img_archive(path, limit, filter)
+        .map_err(AppError::from);
+}
+
+pub(crate) fn extract_img_entry(
+    source: &Path,
+    entry_name: &str,
+    output: &Path,
+) -> Result<ImgEntryReport, AppError>
+{
+    return sa_mod_manager_gta_sa_img::extract_img_entry(source, entry_name, output)
+        .map_err(AppError::from);
+}
+
+pub(crate) fn replace_img_entry(
+    source: &Path,
+    entry_name: &str,
+    payload: &Path,
+    output: &Path,
+) -> Result<ImgTransformReport, AppError>
+{
+    return sa_mod_manager_gta_sa_img::replace_img_entry(source, entry_name, payload, output)
+        .map_err(AppError::from);
+}
+
+pub(crate) fn remove_img_entry(
+    source: &Path,
+    entry_name: &str,
+    output: &Path,
+) -> Result<ImgRemoveReport, AppError>
+{
+    return sa_mod_manager_gta_sa_img::remove_img_entry(source, entry_name, output)
+        .map_err(AppError::from);
+}
+
+pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
+{
+    return sa_mod_manager_gta_sa_img::verify_img_archive(path).map_err(AppError::from);
+}

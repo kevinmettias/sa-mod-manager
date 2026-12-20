@@ -1,6 +1,6 @@
 //! Adding or replacing one entry in a derived archive, with independent verification of the result.
 
-use super::super::content_identity::sha256_bytes;
+use super::sha256_bytes;
 use std::io::{BufWriter, Write};
 use super::{Serialize, AppError, NAME_BYTES, Path, read_directory, find_entry, ErrorContext, fs, SECTOR_BYTES, new_output_path, sha256_file, temporary_sibling, HEADER_BYTES, ENTRY_BYTES, U32_BYTES, ENTRY_STREAMING_AT, ENTRY_ARCHIVE_AT, ENTRY_NAME_AT, VER2_MAGIC, copy_range, read_entry_bytes, entry_range_sha256};
 use super::layout::directory_padding;
@@ -36,25 +36,25 @@ pub(super) fn validate_new_name(name: &str) -> Result<(), AppError>
 
 /// What an IMG transformation changed, with identities for both sides.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgTransformReport
+pub struct ImgTransformReport
 {
-    pub(crate) source: String,
-    pub(crate) output: String,
-    pub(crate) source_sha256: String,
-    pub(crate) output_sha256: String,
-    pub(crate) entry: String,
-    pub(crate) replaced: bool,
-    pub(crate) entries: u32,
-    pub(crate) payload_bytes: u64,
-    pub(crate) payload_sha256: String,
-    pub(crate) sectors: u16,
+    pub source: String,
+    pub output: String,
+    pub source_sha256: String,
+    pub output_sha256: String,
+    pub entry: String,
+    pub replaced: bool,
+    pub entries: u32,
+    pub payload_bytes: u64,
+    pub payload_sha256: String,
+    pub sectors: u16,
 }
 
 /// Add or replace one entry in a derived `VER2` archive. `payload` is copied
 /// from the caller's file and padded to whole sectors. The source archive is
 /// never written, and every untouched entry is hashed before and after the
 /// transform to prove it was preserved.
-pub(crate) fn replace_img_entry(
+pub fn replace_img_entry(
     source: &Path,
     entry_name: &str,
     payload: &Path,

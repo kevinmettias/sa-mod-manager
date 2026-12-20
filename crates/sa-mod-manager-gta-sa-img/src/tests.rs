@@ -1,5 +1,35 @@
 use super::*;
 
+/// Unwrap a fixture value or fail the test with the fixture context.
+trait FixtureValue<Unwrapped>
+{
+    fn fixture(self, what: &str) -> Unwrapped;
+}
+
+impl<Unwrapped, Failure: std::fmt::Debug> FixtureValue<Unwrapped> for Result<Unwrapped, Failure>
+{
+    fn fixture(self, what: &str) -> Unwrapped
+    {
+        return match self
+        {
+            Ok(value) => value,
+            Err(err) => panic!("{what}: {err:?}"),
+        };
+    }
+}
+
+impl<Unwrapped> FixtureValue<Unwrapped> for Option<Unwrapped>
+{
+    fn fixture(self, what: &str) -> Unwrapped
+    {
+        return match self
+        {
+            Some(value) => value,
+            None => panic!("{what}"),
+        };
+    }
+}
+
 /// Fixture values: the archive under judgment is what these name.
 const SAMPLE_ENTRY_COUNT: u32 = 2;
 const SECOND_SECTOR: u32 = 2;

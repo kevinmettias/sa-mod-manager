@@ -6,19 +6,19 @@ use super::layout::directory_padding;
 
 /// What an IMG removal changed, with identities for both sides.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgRemoveReport
+pub struct ImgRemoveReport
 {
-    pub(crate) source: String,
-    pub(crate) output: String,
-    pub(crate) source_sha256: String,
-    pub(crate) output_sha256: String,
-    pub(crate) entry: String,
-    pub(crate) entries: u32,
+    pub source: String,
+    pub output: String,
+    pub source_sha256: String,
+    pub output_sha256: String,
+    pub entry: String,
+    pub entries: u32,
 }
 
 /// Remove one entry into a derived archive. Every remaining entry is copied and
 /// independently compared with its source range; the source is never written.
-pub(crate) fn remove_img_entry(
+pub fn remove_img_entry(
     source: &Path,
     entry_name: &str,
     output: &Path,

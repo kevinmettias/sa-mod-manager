@@ -4,37 +4,37 @@ use std::io::{Read, Seek, SeekFrom};
 use super::{Serialize, Path, AppError, ErrorContext, fs, HEADER_BYTES, U32_BYTES, VER2_MAGIC, u32_le, MAX_ENTRIES, ENTRY_BYTES, u16_le, ENTRY_STREAMING_AT, ENTRY_ARCHIVE_AT, padded_name, ENTRY_NAME_AT, NAME_BYTES, SECTOR_BYTES};
 
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgEntry
+pub struct ImgEntry
 {
-    pub(crate) name: String,
-    pub(crate) offset_sectors: u32,
-    pub(crate) streaming_sectors: u16,
-    pub(crate) archive_sectors: u16,
-    pub(crate) bytes: u64,
+    pub name: String,
+    pub offset_sectors: u32,
+    pub streaming_sectors: u16,
+    pub archive_sectors: u16,
+    pub bytes: u64,
     /// The entry's data lies outside the archive file (corrupt directory).
-    pub(crate) out_of_bounds: bool,
+    pub out_of_bounds: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgInfo
+pub struct ImgInfo
 {
-    pub(crate) file: String,
-    pub(crate) file_bytes: u64,
-    pub(crate) entries: u32,
-    pub(crate) total_entry_bytes: u64,
-    pub(crate) out_of_bounds: u32,
+    pub file: String,
+    pub file_bytes: u64,
+    pub entries: u32,
+    pub total_entry_bytes: u64,
+    pub out_of_bounds: u32,
     /// Entries matching the filter (all entries when no filter is set).
-    pub(crate) matched: usize,
+    pub matched: usize,
     /// The entries returned by the limit/filter, not necessarily all of them.
-    pub(crate) listed: usize,
+    pub listed: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) filter: Option<String>,
-    pub(crate) sample: Vec<ImgEntry>,
+    pub filter: Option<String>,
+    pub sample: Vec<ImgEntry>,
 }
 
 /// Inspect a `VER2` IMG. `limit` bounds the returned sample; `filter` matches
 /// names case-insensitively.
-pub(crate) fn inspect_img_archive(
+pub fn inspect_img_archive(
     path: &Path,
     limit: usize,
     filter: Option<&str>,

@@ -5,18 +5,18 @@ use super::{Serialize, Path, AppError, read_directory, find_entry, new_output_pa
 
 /// Extracted entry identity and bytes.
 #[derive(Clone, Debug, Serialize)]
-pub(crate) struct ImgEntryReport
+pub struct ImgEntryReport
 {
-    pub(crate) source: String,
-    pub(crate) output: String,
-    pub(crate) entry: String,
-    pub(crate) bytes: u64,
-    pub(crate) sha256: String,
+    pub source: String,
+    pub output: String,
+    pub entry: String,
+    pub bytes: u64,
+    pub sha256: String,
 }
 
 /// Extract one entry to a derived file. The archive's sector padding is
 /// preserved because `VER2` does not record an unpadded length.
-pub(crate) fn extract_img_entry(
+pub fn extract_img_entry(
     source: &Path,
     entry_name: &str,
     output: &Path,
