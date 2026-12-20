@@ -183,7 +183,9 @@ from configured roots, and are self-contained directories ready to move).
    and open `.wrap` manifest kinds. Readme copy target words declared in a
    package's `placement.toml` (`[readme_targets]` or `[destinations]`) resolve
    through that package's destination map as custom kinds too (smoke-tested
-   through the external-package binary fixture). Built-in placement/runtime decisions read
+   through the external-package binary fixture); even canonical readme target
+   words become destination kinds only when the loaded package declares that
+   destination key. Built-in placement/runtime decisions read
    package data, including `game_directories` for built-in game-tree detection;
    built-in detector/classification logic still produces the built-in
    `Component` and `TargetKind` vocabularies for paths no package rule claims

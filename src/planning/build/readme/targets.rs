@@ -91,35 +91,32 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
     }));
 }
 
-/// Target words that name a destination kind rather than a literal path, so
-/// they resolve through the placement strategy: the host's canonical words or
-/// a destination key the loaded package's placement map declares.
-pub(in crate::planning::build) fn is_canonical_readme_target(placement: &PlanPlacement, target: &str) -> bool
+/// A readme target word normalized to the destination key a package's
+/// placement map would declare. Canonical spelling aliases are protocol-level
+/// names; whether the key is a destination comes only from package data.
+fn readme_target_key(target: &str) -> String
 {
     let normalized = normalize_path(target).to_ascii_lowercase();
-    if matches!(
-        normalized.as_str(),
-        "cleo"
-            | "cleo_text"
-            | "cleo_plugins"
-            | "cleo_plugin"
-            | "cleo_modules"
-            | "cleo_module"
-            | "cleo_saves"
-            | "cleo_save"
-            | "cleo/cleo_text"
-            | "cleo/cleo_plugins"
-            | "cleo/cleo_modules"
-            | "cleo/cleo_saves"
-            | "scripts"
-            | "script"
-            | "modloader"
-            | "."
-    )
+    return match normalized.as_str()
     {
-        return true;
-    }
-    return placement.has_destination(&normalized);
+        "cleo_plugin" => "cleo_plugins".to_string(),
+        "cleo_module" => "cleo_modules".to_string(),
+        "cleo_save" => "cleo_saves".to_string(),
+        "cleo/cleo_text" => "cleo_text".to_string(),
+        "cleo/cleo_plugins" => "cleo_plugins".to_string(),
+        "cleo/cleo_modules" => "cleo_modules".to_string(),
+        "cleo/cleo_saves" => "cleo_saves".to_string(),
+        "script" => "scripts".to_string(),
+        "." => "direct-managed".to_string(),
+        _ => normalized,
+    };
+}
+
+/// Target words that name a destination kind rather than a literal path, so
+/// they resolve through the loaded package's placement map.
+pub(in crate::planning::build) fn is_canonical_readme_target(placement: &PlanPlacement, target: &str) -> bool
+{
+    return placement.has_destination(&readme_target_key(target));
 }
 
 pub(in crate::planning::build) fn overlay_readme_target(
@@ -175,25 +172,11 @@ pub(in crate::planning::build) fn readme_target_kind(
     target: &str,
 ) -> TargetKind
 {
-    let normalized = normalize_path(target).to_ascii_lowercase();
-    return match normalized.as_str()
+    let key = readme_target_key(target);
+    if placement.has_destination(&key)
+        && let Ok(id) = crate::prelude::DestinationId::parse(&key)
     {
-        "cleo" => TargetKind::CLEO,
-        "cleo_text" | "cleo/cleo_text" => TargetKind::CLEO_TEXT,
-        "cleo_plugins" | "cleo_plugin" | "cleo/cleo_plugins" => TargetKind::CLEO_PLUGIN,
-        "cleo_modules" | "cleo_module" | "cleo/cleo_modules" => TargetKind::CLEO_MODULES,
-        "cleo_saves" | "cleo_save" | "cleo/cleo_saves" => TargetKind::CLEO_SAVES,
-        "scripts" | "script" => TargetKind::SCRIPTS,
-        "modloader" => TargetKind::MODLOADER,
-        "." => TargetKind::DIRECT_MANAGED,
-        _ =>
-        {
-            if placement.has_destination(&normalized)
-                && let Ok(id) = crate::prelude::DestinationId::parse(&normalized)
-            {
-                return TargetKind::custom(id);
-            }
-            TargetKind::DIRECT_MANAGED
-        }
-    };
+        return TargetKind::custom(id);
+    }
+    return TargetKind::DIRECT_MANAGED;
 }
