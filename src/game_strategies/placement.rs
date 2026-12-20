@@ -179,25 +179,43 @@ impl GameAdapterId
 #[cfg(test)]
 pub(super) fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
 {
-    return match kind
+    if kind == &TargetKind::MODLOADER
     {
-        TargetKind::ModLoader => game_root
+        return game_root
             .join("modloader")
-            .join(crate::settings::modloader_folder_name(package_id)),
-        TargetKind::Cleo => game_root.join("CLEO"),
-        TargetKind::CleoText => game_root.join("CLEO").join("cleo_text"),
-        TargetKind::CleoPlugin => game_root.join("CLEO").join("cleo_plugins"),
-        TargetKind::CleoModules => game_root.join("CLEO").join("cleo_modules"),
-        TargetKind::CleoSaves => game_root.join("CLEO").join("cleo_saves"),
-        TargetKind::Asi => game_root.to_path_buf(),
-        // SA's ASI loaders read plugins from `scripts/` as well as beside the
-        // executable; a readme that names the scripts folder means that one.
-        TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap | TargetKind::DirectManaged | TargetKind::Custom(_) =>
-        {
-            game_root.to_path_buf()
-        }
-    };
+            .join(crate::settings::modloader_folder_name(package_id));
+    }
+    if kind == &TargetKind::CLEO
+    {
+        return game_root.join("CLEO");
+    }
+    if kind == &TargetKind::CLEO_TEXT
+    {
+        return game_root.join("CLEO").join("cleo_text");
+    }
+    if kind == &TargetKind::CLEO_PLUGIN
+    {
+        return game_root.join("CLEO").join("cleo_plugins");
+    }
+    if kind == &TargetKind::CLEO_MODULES
+    {
+        return game_root.join("CLEO").join("cleo_modules");
+    }
+    if kind == &TargetKind::CLEO_SAVES
+    {
+        return game_root.join("CLEO").join("cleo_saves");
+    }
+    if kind == &TargetKind::ASI
+    {
+        return game_root.to_path_buf();
+    }
+    // SA's ASI loaders read plugins from `scripts/` as well as beside the
+    // executable; a readme that names the scripts folder means that one.
+    if kind == &TargetKind::SCRIPTS
+    {
+        return game_root.join("scripts");
+    }
+    return game_root.to_path_buf();
 }
 
 /// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in
@@ -206,16 +224,21 @@ pub(super) fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id
 #[cfg(test)]
 pub(super) fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 {
-    return match kind
+    if kind == &TargetKind::MODLOADER
+        || kind == &TargetKind::ASI
+        || kind == &TargetKind::CLEO_PLUGIN
+        || kind == &TargetKind::CLEO_MODULES
     {
-        TargetKind::ModLoader | TargetKind::Asi | TargetKind::CleoPlugin | TargetKind::CleoModules =>
-        {
-            game_root.join("plugins")
-        }
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
-        TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap | TargetKind::DirectManaged | TargetKind::Custom(_) => game_root.to_path_buf(),
-    };
+        return game_root.join("plugins");
+    }
+    if kind == &TargetKind::CLEO
+        || kind == &TargetKind::CLEO_TEXT
+        || kind == &TargetKind::CLEO_SAVES
+        || kind == &TargetKind::SCRIPTS
+    {
+        return game_root.join("scripts");
+    }
+    return game_root.to_path_buf();
 }
 
 /// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
@@ -224,20 +247,14 @@ pub(super) fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 #[cfg(test)]
 pub(super) fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 {
-    return match kind
+    if kind == &TargetKind::CLEO
+        || kind == &TargetKind::CLEO_TEXT
+        || kind == &TargetKind::CLEO_SAVES
+        || kind == &TargetKind::SCRIPTS
     {
-        TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves | TargetKind::Scripts =>
-        {
-            game_root.join("scripts")
-        }
-        TargetKind::ModLoader
-        | TargetKind::CleoPlugin
-        | TargetKind::CleoModules
-        | TargetKind::Asi
-        | TargetKind::Bootstrap
-        | TargetKind::DirectManaged
-        | TargetKind::Custom(_) => game_root.to_path_buf(),
-    };
+        return game_root.join("scripts");
+    }
+    return game_root.to_path_buf();
 }
 
 /// Package-defined placement for a game with no compiled adapter: a

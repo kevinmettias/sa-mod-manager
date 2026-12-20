@@ -237,7 +237,7 @@ pub(super) fn manifest_install_root_from_json(root: WrapInstallRootFile) -> Mani
     return ManifestInstallRoot {
         source: normalize_path(&root.source),
         target: normalize_path(&root.target),
-        kind: target_kind_from_manifest(&root.kind).unwrap_or(TargetKind::ModLoader),
+        kind: target_kind_from_manifest(&root.kind).unwrap_or(TargetKind::MODLOADER),
         optional: root.optional,
         enabled: root.enabled,
         notes: root.notes,
@@ -249,20 +249,20 @@ pub(super) fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
     let lower = kind.to_ascii_lowercase();
     return match lower.as_str()
     {
-        "modloader" => Some(TargetKind::ModLoader),
-        "cleo" => Some(TargetKind::Cleo),
-        "cleo_text" => Some(TargetKind::CleoText),
-        "cleo_plugins" | "cleo_plugin" => Some(TargetKind::CleoPlugin),
-        "cleo_modules" | "cleo_module" => Some(TargetKind::CleoModules),
-        "cleo_saves" | "cleo_save" => Some(TargetKind::CleoSaves),
-        "asi" | "plugin" => Some(TargetKind::Asi),
-        "scripts" | "script" => Some(TargetKind::Scripts),
-        "bootstrap" | "runtime" => Some(TargetKind::Bootstrap),
+        "modloader" => Some(TargetKind::MODLOADER),
+        "cleo" => Some(TargetKind::CLEO),
+        "cleo_text" => Some(TargetKind::CLEO_TEXT),
+        "cleo_plugins" | "cleo_plugin" => Some(TargetKind::CLEO_PLUGIN),
+        "cleo_modules" | "cleo_module" => Some(TargetKind::CLEO_MODULES),
+        "cleo_saves" | "cleo_save" => Some(TargetKind::CLEO_SAVES),
+        "asi" | "plugin" => Some(TargetKind::ASI),
+        "scripts" | "script" => Some(TargetKind::SCRIPTS),
+        "bootstrap" | "runtime" => Some(TargetKind::BOOTSTRAP),
         "direct" | "directmanaged" | "direct_managed" | "direct-managed" => {
-            Some(TargetKind::DirectManaged)
+            Some(TargetKind::DIRECT_MANAGED)
         }
         _ => crate::prelude::DestinationId::parse(&lower)
             .ok()
-            .map(TargetKind::Custom),
+            .map(TargetKind::custom),
     };
 }

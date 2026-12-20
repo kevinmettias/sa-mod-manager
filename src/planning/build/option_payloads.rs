@@ -23,7 +23,7 @@ pub(super) fn decomposed_destination(
     if is_runtime_layer_file(Path::new(child))
     {
         return DecomposedDestination {
-            kind: TargetKind::Bootstrap,
+            kind: TargetKind::BOOTSTRAP,
             target: context.options.game_root.clone(),
         };
     }
@@ -71,7 +71,7 @@ pub(super) fn decomposed_destination(
         .map_or_default(|rest| rest.join("/"));
     let loader = target_root_for(
         context.placement,
-        &TargetKind::ModLoader,
+        &TargetKind::MODLOADER,
         context.package_id,
     );
     let target = if rest.is_empty() {
@@ -79,7 +79,7 @@ pub(super) fn decomposed_destination(
     } else {
         loader.join(rest)
     };
-    let kind = honest_target_kind(TargetKind::ModLoader, context.placement);
+    let kind = honest_target_kind(TargetKind::MODLOADER, context.placement);
     return DecomposedDestination { kind, target };
 }
 

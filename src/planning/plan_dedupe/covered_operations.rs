@@ -26,7 +26,7 @@ pub(crate) fn collapse_covered_operations(
     let placements: Vec<Option<BTreeMap<String, String>>> = operations
         .iter()
         .map(|operation| {
-            if matches!(operation.target_kind, TargetKind::Bootstrap)
+            if operation.target_kind == TargetKind::BOOTSTRAP
             {
                 return None;
             }

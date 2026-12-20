@@ -84,7 +84,7 @@ fn a_vulkan_runtime_beside_a_d3d9_proxy_is_a_bootstrap_step()
         .iter()
         .find(|operation| operation.source_root == "vulkan.dll")
         .fixture("the runtime has an install operation");
-    assert_eq!(vulkan.target_kind, crate::prelude::TargetKind::Bootstrap);
+    assert_eq!(vulkan.target_kind, crate::prelude::TargetKind::BOOTSTRAP);
     assert_eq!(vulkan.target_root, root);
     remove_directory_if_exists(&root)
         .fixture("the test fixture is created before this assertion reads it");
@@ -119,7 +119,7 @@ fn xlive_and_dxgi_proxies_are_bootstrap_steps()
             .iter()
             .find(|operation| operation.source_root.eq_ignore_ascii_case(proxy))
             .fixture("the proxy has an install operation");
-        assert_eq!(operation.target_kind, crate::prelude::TargetKind::Bootstrap, "{proxy}");
+        assert_eq!(operation.target_kind, crate::prelude::TargetKind::BOOTSTRAP, "{proxy}");
         remove_directory_if_exists(&root).fixture("remove fixture");
     }
 }

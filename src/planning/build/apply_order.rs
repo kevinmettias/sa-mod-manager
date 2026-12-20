@@ -34,18 +34,42 @@ pub(crate) fn sort_operations_for_apply(plan: &mut InstallPlan)
 
 pub(super) fn target_order(kind: &TargetKind) -> u8
 {
-    return match kind
+    if kind == &TargetKind::BOOTSTRAP
     {
-        TargetKind::Bootstrap => 0,
-        TargetKind::ModLoader => 1,
-        // CLEO scripts, then their modules/plugins/text/saves on top, before ASI.
-        TargetKind::Cleo => TARGET_ORDER_CLEO,
-        TargetKind::CleoModules => TARGET_ORDER_CLEO_MODULES,
-        TargetKind::CleoPlugin => TARGET_ORDER_CLEO_PLUGIN,
-        TargetKind::CleoText => TARGET_ORDER_CLEO_TEXT,
-        TargetKind::CleoSaves => TARGET_ORDER_CLEO_SAVES,
-        TargetKind::Scripts => TARGET_ORDER_SCRIPTS,
-        TargetKind::Asi => TARGET_ORDER_ASI,
-        TargetKind::DirectManaged | TargetKind::Custom(_) => TARGET_ORDER_DIRECT_MANAGED,
-    };
+        return 0;
+    }
+    if kind == &TargetKind::MODLOADER
+    {
+        return 1;
+    }
+    // CLEO scripts, then their modules/plugins/text/saves on top, before ASI.
+    if kind == &TargetKind::CLEO
+    {
+        return TARGET_ORDER_CLEO;
+    }
+    if kind == &TargetKind::CLEO_MODULES
+    {
+        return TARGET_ORDER_CLEO_MODULES;
+    }
+    if kind == &TargetKind::CLEO_PLUGIN
+    {
+        return TARGET_ORDER_CLEO_PLUGIN;
+    }
+    if kind == &TargetKind::CLEO_TEXT
+    {
+        return TARGET_ORDER_CLEO_TEXT;
+    }
+    if kind == &TargetKind::CLEO_SAVES
+    {
+        return TARGET_ORDER_CLEO_SAVES;
+    }
+    if kind == &TargetKind::SCRIPTS
+    {
+        return TARGET_ORDER_SCRIPTS;
+    }
+    if kind == &TargetKind::ASI
+    {
+        return TARGET_ORDER_ASI;
+    }
+    return TARGET_ORDER_DIRECT_MANAGED;
 }

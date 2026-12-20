@@ -272,7 +272,7 @@ pub(crate) fn reshade_shader_operations(
         }
         operations.push(InstallOperation {
             source_root: source.clone(),
-            target_kind: TargetKind::DirectManaged,
+            target_kind: TargetKind::DIRECT_MANAGED,
             target_root,
             file_count,
             total_bytes,

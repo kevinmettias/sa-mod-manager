@@ -99,31 +99,31 @@ fn target_placement_is_an_adapter_strategy()
 {
     let root = PathBuf::from("game");
     assert_eq!(
-        GameAdapterId::GtaIv.target_root(&TargetKind::Asi, &root, "pkg"),
+        GameAdapterId::GtaIv.target_root(&TargetKind::ASI, &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        GameAdapterId::GtaIv.target_root(&TargetKind::Scripts, &root, "pkg"),
+        GameAdapterId::GtaIv.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        GameAdapterId::GtaV.target_root(&TargetKind::Asi, &root, "pkg"),
+        GameAdapterId::GtaV.target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaV.target_root(&TargetKind::Scripts, &root, "pkg"),
+        GameAdapterId::GtaV.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        GameAdapterId::SaintsRow3.target_root(&TargetKind::Asi, &root, "pkg"),
+        GameAdapterId::SaintsRow3.target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaSa.target_root(&TargetKind::Asi, &root, "pkg"),
+        GameAdapterId::GtaSa.target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaSa.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
+        GameAdapterId::GtaSa.target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
 }
@@ -139,11 +139,11 @@ fn placement_selection_is_authoritative()
         let strategy = adapter.placement_strategy();
         assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
         for kind in [
-            TargetKind::Asi,
-            TargetKind::Cleo,
-            TargetKind::CleoPlugin,
-            TargetKind::Scripts,
-            TargetKind::ModLoader,
+            TargetKind::ASI,
+            TargetKind::CLEO,
+            TargetKind::CLEO_PLUGIN,
+            TargetKind::SCRIPTS,
+            TargetKind::MODLOADER,
         ]
         {
             assert_eq!(
@@ -160,7 +160,7 @@ fn placement_selection_is_authoritative()
     changed.placement = PlacementStrategy::ModLoader.id().to_string();
     let resolved = PlacementStrategy::from_id(&changed.placement).expect("a registered placement strategy");
     assert_eq!(
-        resolved.target_root(&TargetKind::CleoPlugin, &root, "pkg"),
+        resolved.target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
     assert_eq!(
@@ -200,15 +200,15 @@ fn a_package_destination_map_places_content()
     let map = DestinationMap::from_spec(&spec);
     let root = PathBuf::from("game");
     assert_eq!(
-        map.target_root(&TargetKind::DirectManaged, &root, "pkg"),
+        map.target_root(&TargetKind::DIRECT_MANAGED, &root, "pkg"),
         root.join("mods").join("pkg")
     );
     assert_eq!(
-        map.target_root(&TargetKind::Asi, &root, "pkg"),
+        map.target_root(&TargetKind::ASI, &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        map.target_root(&TargetKind::Scripts, &root, "pkg"),
+        map.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root,
         "an unmapped kind installs at the game root"
     );
@@ -1304,16 +1304,16 @@ fn bundled_placement_data_matches_the_compiled_strategy()
             .expect("bundled adapter package declares placement data");
         let map = DestinationMap::from_spec(placement);
         for kind in [
-            TargetKind::ModLoader,
-            TargetKind::Cleo,
-            TargetKind::CleoText,
-            TargetKind::CleoPlugin,
-            TargetKind::CleoModules,
-            TargetKind::CleoSaves,
-            TargetKind::Asi,
-            TargetKind::Scripts,
-            TargetKind::Bootstrap,
-            TargetKind::DirectManaged,
+            TargetKind::MODLOADER,
+            TargetKind::CLEO,
+            TargetKind::CLEO_TEXT,
+            TargetKind::CLEO_PLUGIN,
+            TargetKind::CLEO_MODULES,
+            TargetKind::CLEO_SAVES,
+            TargetKind::ASI,
+            TargetKind::SCRIPTS,
+            TargetKind::BOOTSTRAP,
+            TargetKind::DIRECT_MANAGED,
         ]
         {
             assert_eq!(

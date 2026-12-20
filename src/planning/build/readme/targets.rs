@@ -62,7 +62,7 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
         .filter(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
     let target_kind = if archive_target.is_some()
     {
-        TargetKind::ModLoader
+        TargetKind::MODLOADER
     }
     else
     {
@@ -127,7 +127,7 @@ pub(in crate::planning::build) fn overlay_readme_target(
         target_kind,
         target_root,
     } = request;
-    if target_kind != TargetKind::DirectManaged || !placement.is_modloader_overlay_target(target)
+    if target_kind != TargetKind::DIRECT_MANAGED || !placement.is_modloader_overlay_target(target)
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     }
@@ -135,8 +135,8 @@ pub(in crate::planning::build) fn overlay_readme_target(
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     };
-    let loader = target_root_for(placement, &TargetKind::ModLoader, package_id);
-    return ReadmeTarget { kind: TargetKind::ModLoader, root: loader.join(relative) };
+    let loader = target_root_for(placement, &TargetKind::MODLOADER, package_id);
+    return ReadmeTarget { kind: TargetKind::MODLOADER, root: loader.join(relative) };
 }
 
 pub(in crate::planning::build) struct ReadmeTarget
@@ -168,14 +168,14 @@ pub(in crate::planning::build) fn readme_target_kind(target: &str) -> TargetKind
 {
     return match normalize_path(target).to_ascii_lowercase().as_str()
     {
-        "cleo" => TargetKind::Cleo,
-        "cleo_text" | "cleo/cleo_text" => TargetKind::CleoText,
-        "cleo_plugins" | "cleo_plugin" | "cleo/cleo_plugins" => TargetKind::CleoPlugin,
-        "cleo_modules" | "cleo_module" | "cleo/cleo_modules" => TargetKind::CleoModules,
-        "cleo_saves" | "cleo_save" | "cleo/cleo_saves" => TargetKind::CleoSaves,
-        "scripts" | "script" => TargetKind::Scripts,
-        "modloader" => TargetKind::ModLoader,
-        "." => TargetKind::DirectManaged,
-        _ => TargetKind::DirectManaged,
+        "cleo" => TargetKind::CLEO,
+        "cleo_text" | "cleo/cleo_text" => TargetKind::CLEO_TEXT,
+        "cleo_plugins" | "cleo_plugin" | "cleo/cleo_plugins" => TargetKind::CLEO_PLUGIN,
+        "cleo_modules" | "cleo_module" | "cleo/cleo_modules" => TargetKind::CLEO_MODULES,
+        "cleo_saves" | "cleo_save" | "cleo/cleo_saves" => TargetKind::CLEO_SAVES,
+        "scripts" | "script" => TargetKind::SCRIPTS,
+        "modloader" => TargetKind::MODLOADER,
+        "." => TargetKind::DIRECT_MANAGED,
+        _ => TargetKind::DIRECT_MANAGED,
     };
 }

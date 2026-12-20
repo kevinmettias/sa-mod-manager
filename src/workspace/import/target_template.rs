@@ -4,20 +4,36 @@ use super::TargetKind;
 
 pub(crate) fn target_template(kind: &TargetKind, package_id: &str) -> String
 {
-    return match kind {
-        TargetKind::ModLoader => {
-            format!(
-                "modloader/{}",
-                crate::settings::modloader_folder_name(package_id)
-            )
-        }
-        TargetKind::Cleo => "CLEO".to_string(),
-        TargetKind::CleoText => "CLEO/cleo_text".to_string(),
-        TargetKind::CleoPlugin => "CLEO/cleo_plugins".to_string(),
-        TargetKind::CleoModules => "CLEO/cleo_modules".to_string(),
-        TargetKind::CleoSaves => "CLEO/cleo_saves".to_string(),
-        TargetKind::Asi | TargetKind::Bootstrap => ".".to_string(),
-        TargetKind::Scripts => "scripts".to_string(),
-        TargetKind::DirectManaged | TargetKind::Custom(_) => ".".to_string(),
-    };
+    if kind == &TargetKind::MODLOADER
+    {
+        return format!(
+            "modloader/{}",
+            crate::settings::modloader_folder_name(package_id)
+        );
+    }
+    if kind == &TargetKind::CLEO
+    {
+        return "CLEO".to_string();
+    }
+    if kind == &TargetKind::CLEO_TEXT
+    {
+        return "CLEO/cleo_text".to_string();
+    }
+    if kind == &TargetKind::CLEO_PLUGIN
+    {
+        return "CLEO/cleo_plugins".to_string();
+    }
+    if kind == &TargetKind::CLEO_MODULES
+    {
+        return "CLEO/cleo_modules".to_string();
+    }
+    if kind == &TargetKind::CLEO_SAVES
+    {
+        return "CLEO/cleo_saves".to_string();
+    }
+    if kind == &TargetKind::SCRIPTS
+    {
+        return "scripts".to_string();
+    }
+    return ".".to_string();
 }

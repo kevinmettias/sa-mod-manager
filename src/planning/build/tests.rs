@@ -29,12 +29,12 @@ fn modloader_kind_follows_the_resolved_runtime()
     fs::write(sa_root.join("gta_sa.exe"), b"exe").expect("write SA executable");
     let sa_placement = PlanPlacement::resolve(&sa_root);
     assert_eq!(
-        honest_target_kind(TargetKind::ModLoader, &sa_placement),
-        TargetKind::ModLoader
+        honest_target_kind(TargetKind::MODLOADER, &sa_placement),
+        TargetKind::MODLOADER
     );
     assert_eq!(
-        honest_target_kind(TargetKind::Asi, &sa_placement),
-        TargetKind::Asi
+        honest_target_kind(TargetKind::ASI, &sa_placement),
+        TargetKind::ASI
     );
     fs::remove_dir_all(&sa_root).expect("remove SA kind fixture");
     let iv_root = env::temp_dir().join(format!(
@@ -45,12 +45,12 @@ fn modloader_kind_follows_the_resolved_runtime()
     fs::write(iv_root.join("GTAIV.exe"), b"exe").expect("write GTA IV executable");
     let iv_placement = PlanPlacement::resolve(&iv_root);
     assert_eq!(
-        honest_target_kind(TargetKind::ModLoader, &iv_placement),
-        TargetKind::DirectManaged
+        honest_target_kind(TargetKind::MODLOADER, &iv_placement),
+        TargetKind::DIRECT_MANAGED
     );
     assert_eq!(
-        honest_target_kind(TargetKind::Asi, &iv_placement),
-        TargetKind::Asi
+        honest_target_kind(TargetKind::ASI, &iv_placement),
+        TargetKind::ASI
     );
     fs::remove_dir_all(&iv_root).expect("remove GTA IV kind fixture");
 }
@@ -90,7 +90,7 @@ fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
     let small: BTreeSet<String> = ["MixSets.ini".to_string()].into();
     let large: BTreeSet<String> =
         ["MixSets.asi".to_string(), "MixSets.ini".to_string()].into();
-    let tree = operation_error(TargetKind::ModLoader, "/game/modloader/100_pkg", SAMPLE_COUNT);
+    let tree = operation_error(TargetKind::MODLOADER, "/game/modloader/100_pkg", SAMPLE_COUNT);
     assert!(
         is_option_overlay(&small, &tree, &large),
         "a one-file settings variant overlays the tree that ships the same file name"
@@ -99,7 +99,7 @@ fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
         !is_option_overlay(&large, &tree, &large),
         "equal file sets are alternatives, not an overlay of one another"
     );
-    let direct = operation_error(TargetKind::DirectManaged, "/game", SAMPLE_COUNT);
+    let direct = operation_error(TargetKind::DIRECT_MANAGED, "/game", SAMPLE_COUNT);
     assert!(
         !is_option_overlay(&small, &direct, &large),
         "only a ModLoader tree owns the overlay destination"
@@ -115,7 +115,7 @@ fn a_package_component_keeps_its_open_target_kind()
         Some(crate::prelude::ComponentId::parse("seventh-route").expect("component id"));
     assert_eq!(
         target_kind(&candidate),
-        TargetKind::Custom(
+        TargetKind::custom(
             crate::prelude::DestinationId::parse("seventh-route").expect("destination id")
         )
     );
@@ -188,10 +188,10 @@ fn gta_iv_targets_route_plugins_scripts_and_overlays()
     let game = root.clone();
     let placement = PlanPlacement::resolve(&game);
 
-    assert_eq!(target_root_for(&placement, &TargetKind::Asi, "pkg"), game.join("plugins"));
-    assert_eq!(target_root_for(&placement, &TargetKind::Cleo, "pkg"), game.join("scripts"));
-    assert_eq!(target_root_for(&placement, &TargetKind::Scripts, "pkg"), game.join("scripts"));
-    assert_eq!(target_root_for(&placement, &TargetKind::Bootstrap, "pkg"), game);
+    assert_eq!(target_root_for(&placement, &TargetKind::ASI, "pkg"), game.join("plugins"));
+    assert_eq!(target_root_for(&placement, &TargetKind::CLEO, "pkg"), game.join("scripts"));
+    assert_eq!(target_root_for(&placement, &TargetKind::SCRIPTS, "pkg"), game.join("scripts"));
+    assert_eq!(target_root_for(&placement, &TargetKind::BOOTSTRAP, "pkg"), game);
     assert_eq!(
         GameAdapterId::GtaIv.overlay_target(&game, "update/pc"),
         Some(game.join("update").join("pc"))
@@ -281,16 +281,16 @@ fn dedupe_operations_collapses_identical_roots_but_keeps_distinct_targets()
 {
     let game = Path::new("/game");
     let mut operations = vec![
-        test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
-        test_operation("modloader", game.join("modloader"), TargetKind::ModLoader),
-        test_operation("CLEO", game.join("CLEO"), TargetKind::Cleo),
+        test_operation("modloader", game.join("modloader"), TargetKind::MODLOADER),
+        test_operation("modloader", game.join("modloader"), TargetKind::MODLOADER),
+        test_operation("CLEO", game.join("CLEO"), TargetKind::CLEO),
     ];
     dedupe_operations(&mut operations);
     let [first, second] = operations.as_slice() else {
         panic!("expected two operations after deduplication, got {}", operations.len());
     };
     assert_eq!(first.source_root, "modloader");
-    assert_eq!(second.target_kind, TargetKind::Cleo);
+    assert_eq!(second.target_kind, TargetKind::CLEO);
 }
 
 fn test_operation(source: &str, target: PathBuf, kind: TargetKind) -> InstallOperation
@@ -321,14 +321,14 @@ fn payloads_with_runtime_files_are_bootstrap_roots()
 {
     let mut loader = candidate_with(Component::Asi);
     loader.file_paths = vec!["bin/dinput8.dll".to_string()];
-    assert_eq!(target_kind(&loader), TargetKind::Bootstrap);
+    assert_eq!(target_kind(&loader), TargetKind::BOOTSTRAP);
 
     let mut executable = candidate_with(Component::Asi);
     executable.file_paths = vec!["GTA5.exe".to_string()];
-    assert_eq!(target_kind(&executable), TargetKind::Bootstrap);
+    assert_eq!(target_kind(&executable), TargetKind::BOOTSTRAP);
 
     let ordinary = candidate_with(Component::Asi);
-    assert_eq!(target_kind(&ordinary), TargetKind::Asi);
+    assert_eq!(target_kind(&ordinary), TargetKind::ASI);
 }
 
 #[test]

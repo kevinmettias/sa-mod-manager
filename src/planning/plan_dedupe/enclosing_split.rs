@@ -26,7 +26,7 @@ pub(crate) fn split_enclosing_operations(
     let placements: Vec<Option<BTreeMap<String, String>>> = operations
         .iter()
         .map(|operation| {
-            return (!matches!(operation.target_kind, TargetKind::Bootstrap))
+            return (operation.target_kind != TargetKind::BOOTSTRAP)
                 .then(|| operation_placements(operation, report));
         })
         .collect();

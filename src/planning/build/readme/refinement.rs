@@ -140,7 +140,7 @@ pub(in crate::planning::build) fn is_loaded_by_name_where_it_lies(
     }
     return check.refined.iter().all(|index| {
         return operations.get(*index).is_some_and(|coarse| {
-            return coarse.target_kind == TargetKind::ModLoader && check.target_root.starts_with(&coarse.target_root);
+            return coarse.target_kind == TargetKind::MODLOADER && check.target_root.starts_with(&coarse.target_root);
         });
     });
 }

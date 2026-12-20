@@ -246,7 +246,7 @@ fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
         .iter()
         .find(|operation| operation.source_root.ends_with("ScriptHookV.dll"))
         .expect("the readme's DLL is planned");
-    assert_ne!(hook.target_kind, crate::prelude::TargetKind::Bootstrap);
+    assert_ne!(hook.target_kind, crate::prelude::TargetKind::BOOTSTRAP);
     assert_eq!(hook.target_root, game);
     let loader = plan
         .operations
@@ -262,7 +262,7 @@ fn a_refined_root_keeps_its_runtime_file_visible_for_bootstrap()
                     .collect::<Vec<_>>()
             )
         });
-    assert_eq!(loader.target_kind, crate::prelude::TargetKind::Bootstrap);
+    assert_eq!(loader.target_kind, crate::prelude::TargetKind::BOOTSTRAP);
     assert_eq!(loader.target_root, game);
     assert!(
         plan.operations

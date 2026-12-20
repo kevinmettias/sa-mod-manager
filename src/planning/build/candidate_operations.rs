@@ -205,7 +205,7 @@ pub(super) fn push_plan_operation(
         };
         adapter_overlay_target(context.placement, overlay_source)
             .or_else(|| {
-                if target_kind == TargetKind::ModLoader
+                if target_kind == TargetKind::MODLOADER
                 {
                     adapter_unknown_folder_target(context.placement, &source, candidate)
                 }

@@ -157,7 +157,7 @@ pub(super) fn is_option_overlay(
     {
         return false;
     }
-    if large.target_kind != TargetKind::ModLoader
+    if large.target_kind != TargetKind::MODLOADER
     {
         return false;
     }
@@ -176,7 +176,7 @@ pub(super) fn overlay_child_folder(
     large_paths: &BTreeSet<String>,
 ) -> Option<String>
 {
-    if small_paths.is_empty() || large.target_kind != TargetKind::ModLoader
+    if small_paths.is_empty() || large.target_kind != TargetKind::MODLOADER
     {
         return None;
     }

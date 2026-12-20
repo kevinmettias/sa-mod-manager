@@ -131,7 +131,7 @@ fn apply_install_operation(
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
 {
-    if matches!(operation.target_kind, TargetKind::Bootstrap)
+    if operation.target_kind == TargetKind::BOOTSTRAP
     {
         writeln!(
             context.journal,

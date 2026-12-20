@@ -62,7 +62,7 @@ pub(super) fn push_manifest_operation(
     // A wrap records the mod's ModLoader folder by the exporting game's id;
     // imported, the mod owns the folder its own id names, or two mods of
     // different ids would share one.
-    let target_rel = if root.kind == TargetKind::ModLoader
+    let target_rel = if root.kind == TargetKind::MODLOADER
     {
         own_modloader_folder(&target_rel, context.package_id)
     }

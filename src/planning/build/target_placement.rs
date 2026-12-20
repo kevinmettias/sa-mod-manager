@@ -7,9 +7,9 @@ use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_pa
 /// runtime the game does not declare.
 pub(super) fn honest_target_kind(kind: TargetKind, placement: &PlanPlacement) -> TargetKind
 {
-    if kind == TargetKind::ModLoader && !placement.has_modloader_runtime()
+    if kind == TargetKind::MODLOADER && !placement.has_modloader_runtime()
     {
-        return TargetKind::DirectManaged;
+        return TargetKind::DIRECT_MANAGED;
     }
     return kind;
 }
@@ -19,50 +19,50 @@ pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
     if let Some(component) = &candidate.package_component
         && let Ok(id) = crate::prelude::DestinationId::parse(component.as_str())
     {
-        return TargetKind::Custom(id);
+        return TargetKind::custom(id);
     }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if candidate.component_paths.contains(&Component::ModLoader)
         || candidate.target.is_game_root()
         || is_bootstrap_payload_candidate(candidate)
     {
-        TargetKind::Bootstrap
+        TargetKind::BOOTSTRAP
     }
     else if candidate.component_paths.contains(&Component::CleoPlugin)
     {
-        TargetKind::CleoPlugin
+        TargetKind::CLEO_PLUGIN
     }
     else if candidate.component_paths.contains(&Component::CleoModules)
     {
-        TargetKind::CleoModules
+        TargetKind::CLEO_MODULES
     }
     else if candidate.component_paths.contains(&Component::CleoSaves)
     {
-        TargetKind::CleoSaves
+        TargetKind::CLEO_SAVES
     }
     else if candidate.component_paths.contains(&Component::CleoText)
     {
-        TargetKind::CleoText
+        TargetKind::CLEO_TEXT
     }
     else if candidate.component_paths.contains(&Component::Cleo)
     {
-        TargetKind::Cleo
+        TargetKind::CLEO
     }
     else if candidate.component_paths.contains(&Component::Scripts)
     {
-        TargetKind::Scripts
+        TargetKind::SCRIPTS
     }
     else if candidate.component_paths.contains(&Component::Asi)
     {
-        TargetKind::Asi
+        TargetKind::ASI
     } else if candidate.component_paths.contains(&Component::ModLoaderContent)
         || candidate.target.mentions_modloader()
     {
-        TargetKind::ModLoader
+        TargetKind::MODLOADER
     }
     else
     {
-        TargetKind::DirectManaged
+        TargetKind::DIRECT_MANAGED
     };
 }
 

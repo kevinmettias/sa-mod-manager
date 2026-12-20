@@ -91,7 +91,7 @@ fn gta_iv_update_overlay_archives_install_instead_of_waiting_for_openiv()
         target_of("update/GTAIV.EFLC.FusionFix"),
         Some((
             update.join("GTAIV.EFLC.FusionFix"),
-            crate::prelude::TargetKind::DirectManaged
+            crate::prelude::TargetKind::DIRECT_MANAGED
         )),
         "Fusion Fix's archives land in its update/ folder: {sources:?}"
     );
@@ -99,7 +99,7 @@ fn gta_iv_update_overlay_archives_install_instead_of_waiting_for_openiv()
         target_of("update/pc/textures"),
         Some((
             update.join("pc").join("textures"),
-            crate::prelude::TargetKind::DirectManaged
+            crate::prelude::TargetKind::DIRECT_MANAGED
         )),
         "a loose texture keeps its update/pc/textures path"
     );

@@ -423,6 +423,11 @@ CLEO, ModLoader or OpenIV behavior.
    `SaveError` conversion; the core keeps only facade exports and supplies the
    manager's default backup directory to the crate. The save-layout parity
    test stays in core and consumes the crate's public reader and fixture.
+   `TargetKind` is no longer a closed enum: it is an open keyed type
+   (`Cow<'static, str>`) with built-in keys as associated constants and
+   `custom`/manifest keys accepted anywhere a destination is read, formatted or
+   ordered. Built-in planning logic compares keys against those constants
+   rather than matching exhaustive variants.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

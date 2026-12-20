@@ -201,7 +201,7 @@ fn an_authors_named_folder_root_outranks_per_file_notes()
         panic!("the author's folder is one root, not one root per file: {operations:?}");
     };
     assert_eq!(operation.source_root, "SkyGfx");
-    assert_eq!(operation.target_kind, TargetKind::ModLoader);
+    assert_eq!(operation.target_kind, TargetKind::MODLOADER);
     assert_eq!(
         operation.target_root.parent(),
         Some(root.join("modloader").as_path())

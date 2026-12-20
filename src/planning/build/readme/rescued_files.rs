@@ -84,7 +84,7 @@ pub(in crate::planning::build) fn runtime_files_left_by_refinement(
             let stats = context.index.stats(&path);
             rescued.push(InstallOperation {
                 source_root: path,
-                target_kind: TargetKind::Bootstrap,
+                target_kind: TargetKind::BOOTSTRAP,
                 target_root: context.options.game_root.clone(),
                 file_count: stats.file_count,
                 total_bytes: stats.total_bytes,
@@ -161,7 +161,7 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
         // Only a loader sandbox mirrors unmentioned game directories; a
         // loose-placement tree may be archive content that belongs to an
         // external tool step.
-        if coarse.target_kind != TargetKind::ModLoader
+        if coarse.target_kind != TargetKind::MODLOADER
         {
             continue;
         }

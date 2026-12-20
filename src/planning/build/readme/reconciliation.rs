@@ -98,7 +98,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
     // author's "into modloader" names that layer, not a package sandbox, so
     // the sentence confirms the bootstrap root instead of re-homing it.
     let (target_kind, target_root) = match collections.operations.iter().find(|operation| {
-        operation.target_kind == TargetKind::Bootstrap
+        operation.target_kind == TargetKind::BOOTSTRAP
             && is_same_source_root(&operation.source_root, &source)
     }) {
         Some(runtime) => (runtime.target_kind.clone(), runtime.target_root.clone()),

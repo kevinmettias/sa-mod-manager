@@ -142,7 +142,7 @@ fn test_operation(source: &str, target: PathBuf) -> InstallOperation
 {
     return InstallOperation {
         source_root: source.to_string(),
-        target_kind: TargetKind::DirectManaged,
+        target_kind: TargetKind::DIRECT_MANAGED,
         target_root: target,
         file_count: 1,
         total_bytes: 1,
