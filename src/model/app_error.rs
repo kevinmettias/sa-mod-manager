@@ -106,6 +106,7 @@ impl From<sa_mod_manager_gta_sa_save::SaveError> for AppError
     }
 }
 
+#[cfg(feature = "game-support")]
 impl From<sa_mod_manager_gta_sa_img::ImgError> for AppError
 {
     fn from(value: sa_mod_manager_gta_sa_img::ImgError) -> Self
