@@ -121,14 +121,16 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         wat::parse_str(&codec_wat).expect("compile codec module"),
     )
     .expect("write codec module");
+    // Use a bundled compiled builtin id so the binary proves a package-declared
+    // external module overrides the compiled implementation.
     fs::write(
         package.join("codecs.toml"),
-        "[[codec]]\nid = \"seventh.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
+        "[[codec]]\nid = \"gta-v.save\"\nmodule = \"codecs/seventh-save.wasm\"\ncontract = \"1.0\"\n",
     )
     .expect("write codecs spec");
     fs::write(
         package.join("save-layout.toml"),
-        "[[format]]\nid = \"seventh-save\"\nmatch = { name_glob = \"seventh_*.sv7\" }\ndecode = \"seventh.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
+        "[[format]]\nid = \"seventh-save\"\nmatch = { name_glob = \"seventh_*.sv7\" }\ndecode = \"gta-v.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"body.magic\"\nat = 0x0\ntype = \"ascii\"\nlength = 5\n",
     )
     .expect("write save-layout spec");
     let unsafe_package = packages.join("seventh-unsafe");

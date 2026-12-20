@@ -106,7 +106,8 @@ from configured roots, and are self-contained directories ready to move).
    now enforces production code after `#[cfg(test)]` items and forbids even
    naming `GameAdapterId` in production. Crate-level dependency isolation
    remains open.
-8. **Minor codec/contract points:** external modules override compiled ids;
+8. **Minor codec/contract points:** external modules override compiled ids
+   (unit-tested and smoke-tested through the binary using a bundled builtin id);
    runtime contract-mismatch, invalid-response and rejected-operation validation
    are covered in unit and smoke tests; plugin declarations reject unsupported
    contracts and plugin execution rejects incompatible contracts before running;
