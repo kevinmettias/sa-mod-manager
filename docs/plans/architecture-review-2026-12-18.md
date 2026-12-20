@@ -76,10 +76,10 @@ from configured roots, and are self-contained directories ready to move).
    compiled or external, through its declared discovery spec; there is no
    compiled executable-marker fallback. Removing a compiled package removes
    its root recognition entirely, and a registered game id without its package
-   reports `MissingAdapter` (both smoke-tested through the binary). The remaining compiled
-   pieces are host implementations that consume this data (codecs, doctor
-   collectors, target-kind processing), not policy fallbacks used when a
-   package omits data.
+   reports `MissingAdapter` (both smoke-tested through the binary). Compiled
+   host implementations that consume this data remain for built-in detectors,
+   readme language heuristics and doctor collectors; built-in codec
+   implementations now live in their own workspace crates.
 2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
    Production code has zero references to the type; installs and packages carry
    the open `GameId`, and package loading asks `is_compiled_adapter_game`.
