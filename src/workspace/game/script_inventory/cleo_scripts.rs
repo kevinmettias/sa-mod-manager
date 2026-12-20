@@ -1,6 +1,6 @@
 //! The CLEO scripts in `CLEO/`: their compatibility mode, and scripts stranded in subfolders CLEO never scans.
 
-use super::{Path, collect_files_recursive, PathBuf, CLEO_SCRIPT_EXTENSIONS, has_extension_equal_to};
+use super::{Path, collect_files_recursive, PathBuf, cleo_script_extensions, has_extension_equal_to};
 
 /// Warn about `.cs`/`.cs4`/`.cs3` scripts sitting in an arbitrary subfolder of
 /// `CLEO/`. CLEO scans only the CLEO root non-recursively, so such scripts never
@@ -12,10 +12,11 @@ pub(in crate::workspace::game) fn print_cleo_subfolder_scripts(game_root: &Path)
     let Ok(all) = collect_files_recursive(&cleo_dir) else {
         return;
     };
+    let extensions = cleo_script_extensions();
     let stray: Vec<PathBuf> = all
         .into_iter()
         .filter(|path| {
-            CLEO_SCRIPT_EXTENSIONS
+            extensions
                 .iter()
                 .any(|ext| has_extension_equal_to(path, ext))
                 && is_script_in_stray_subfolder(&cleo_dir, path)

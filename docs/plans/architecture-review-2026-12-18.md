@@ -62,7 +62,8 @@ from configured roots, and are self-contained directories ready to move).
 
 1. **Compiled fallback policies:** bundled packages now own discovery, variants,
    strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
-   launch, hazards, loader/readme vocabulary, component rules, path context
+   launch, hazards, loader/readme vocabulary, component rules (including CLEO
+   script extensions), path context
    hints, detection-only dependency catalog, infrastructure checklist, loader
    markers/search folders, runtime library preflight rules, adoption inventory
    paths/folders/runtime files, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and

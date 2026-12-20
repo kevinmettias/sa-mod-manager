@@ -1,13 +1,14 @@
 //! Finding the installed CLEO scripts and plugin modules in a game folder.
 
-use super::{Path, PathBuf, list_matching, CLEO_SCRIPT_EXTENSIONS, has_extension_equal_to};
+use super::{Path, PathBuf, list_matching, cleo_script_extensions, has_extension_equal_to};
 
 /// CLEO scripts live directly in `CLEO/`: `.cs` (CLEO5) and the `.cs4`/`.cs3`
 /// compatibility-mode scripts, per the shared extension list.
 pub(super) fn collect_cleo_scripts(game_root: &Path) -> Vec<PathBuf>
 {
+    let extensions = cleo_script_extensions();
     return list_matching(&game_root.join("CLEO"), |path| {
-        CLEO_SCRIPT_EXTENSIONS
+        extensions
             .iter()
             .any(|ext| has_extension_equal_to(path, ext))
     })

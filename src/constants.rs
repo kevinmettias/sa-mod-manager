@@ -6,16 +6,41 @@ fn string_list(items: &[&str]) -> Vec<String>
     return items.iter().map(|item| item.to_string()).collect();
 }
 
-/// CLEO script extensions (no leading dot), the single source of truth shared by
-/// detection, classification, the runtime inventory, and the content viewer so
-/// they can never drift apart. These are the only script extensions the CLEO5
-/// engine recognizes: `.cs` (CLEO5), `.cs4` (CLEO4 compatibility mode), `.cs3`
-/// (CLEO3 compatibility mode). There is no `.cs5`. Plugin modules (`.cleo`) and
-/// text (`.fxt`) are deliberately not here — they are their own subsystems.
+/// The compiled parity table of CLEO script extensions, kept only for the
+/// bundled `component-recognition` package test oracle.
+#[cfg(test)]
 pub(crate) const CLEO_SCRIPT_EXTENSIONS: [&str; 3] = ["cs", "cs4", "cs3"];
 
-/// Whether a lowercased path ends in a CLEO script extension (with its dot), e.g.
-/// `speedo.cs4`. Matches only a real extension boundary, so `discs` is not a hit.
+/// CLEO script extensions (no leading dot) declared by loaded packages'
+/// component rules for the `cleo` component.
+pub(crate) fn cleo_script_extensions() -> Vec<String>
+{
+    let mut extensions = Vec::new();
+    for rule in crate::settings::component_rules()
+    {
+        if rule.component != Component::Cleo
+        {
+            continue;
+        }
+        for suffix in &rule.suffixes
+        {
+            if let Some(extension) = suffix.strip_prefix('.')
+            {
+                let lower = extension.to_ascii_lowercase();
+                if !lower.is_empty() && !extensions.contains(&lower)
+                {
+                    extensions.push(lower);
+                }
+            }
+        }
+    }
+    extensions.sort();
+    return extensions;
+}
+
+/// Whether a lowercased path ends in a package-declared CLEO script extension
+/// (with its dot), e.g. `speedo.cs4`. Matches only a real extension boundary,
+/// so `discs` is not a hit.
 pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
 {
     // The extensions hold no dot, so the text after the last dot is the only
@@ -25,11 +50,18 @@ pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
     {
         return false;
     };
-    return CLEO_SCRIPT_EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext));
+    return crate::settings::component_rules().iter().any(|rule| {
+        rule.component == Component::Cleo
+            && rule.suffixes.iter().any(|suffix| {
+                suffix
+                    .strip_prefix('.')
+                    .is_some_and(|declared| declared.eq_ignore_ascii_case(extension))
+            })
+    });
 }
 
-/// The CLEO script extensions as dotted suffixes (`.cs`, `.cs4`, …), for building
-/// classification rules that match on suffix string_list.
+/// The compiled CLEO script suffixes, kept only for the parity oracle rules.
+#[cfg(test)]
 pub(crate) fn cleo_script_suffixes() -> Vec<String>
 {
     return CLEO_SCRIPT_EXTENSIONS
