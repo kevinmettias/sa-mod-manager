@@ -2644,6 +2644,7 @@ dependencies = [
  "sa-mod-manager-builtin-codecs",
  "sa-mod-manager-cleo-deps",
  "sa-mod-manager-cleo-diagnostics",
+ "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
@@ -2679,6 +2680,14 @@ dependencies = [
 [[package]]
 name = "sa-mod-manager-cleo-diagnostics"
 version = "0.1.0"
+
+[[package]]
+name = "sa-mod-manager-cleo-runtime"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-cleo-deps",
+ "sa-mod-manager-cleo-diagnostics",
+]
 
 [[package]]
 name = "sa-mod-manager-content-identity"

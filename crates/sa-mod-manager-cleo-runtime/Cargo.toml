@@ -1,0 +1,12 @@
+[package]
+name = "sa-mod-manager-cleo-runtime"
+version = "0.1.0"
+edition = "2024"
+description = "CLEO runtime layout detection, script/plugin inventory and health findings"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-cleo-deps = { path = "../sa-mod-manager-cleo-deps" }
+sa-mod-manager-cleo-diagnostics = { path = "../sa-mod-manager-cleo-diagnostics" }
