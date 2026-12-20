@@ -89,10 +89,16 @@ from configured roots, and are self-contained directories ready to move).
    `[[content.risk]]` rules (shared OpenIV assembly/IMG archive and binary
    patch rules, GTA SA mission script rule), while only the generic
    installer/script-extension check remains host-owned and loader/proxy names
-   read package discovery data. Compiled host implementations that consume
-   this data remain for built-in detectors, readme language heuristics and
-   doctor collectors; built-in codec implementations now live in their own
-   workspace crates.
+   read package discovery data. Detection conventions for plugin config names
+   (`plugin_config_names`), main-script replacements
+   (`script_replacement_suffixes`), image-replacement folder and suffixes
+   (`image_replacement_folder`/`image_replacement_suffixes`) and wholesale
+   archive suffixes (`wholesale_archive_suffixes`, merged from dependencies
+   such as `volition-vpp`) are package compatibility data; those compiled
+   detectors no longer fire when the resolved package does not declare them.
+   Compiled host implementations that consume this data remain for built-in
+   detectors, readme language heuristics and doctor collectors; built-in codec
+   implementations now live in their own workspace crates.
 2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
    Production code has zero references to the type; installs and packages carry
    the open `GameId`, and whether a package drives a compiled host adapter is

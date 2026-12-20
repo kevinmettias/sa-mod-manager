@@ -92,8 +92,9 @@ pub(super) fn detect_scripts_candidate(detection: &CandidateDetection) -> Option
 
 pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    let compatibility = detection.compatibility?;
     let lower = detection.lower;
-    if lower.ends_with(".ini") && is_plugin_config_candidate(lower)
+    if lower.ends_with(".ini") && is_plugin_config_candidate(lower, compatibility)
     {
         let path = detection.path;
         let size = detection.size;
@@ -116,13 +117,14 @@ pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> 
     return None;
 }
 
-pub(super) fn is_plugin_config_candidate(lower: &str) -> bool
+pub(super) fn is_plugin_config_candidate(
+    lower: &str,
+    compatibility: &crate::capabilities::package_store::CompatibilitySpec,
+) -> bool
 {
-    return lower.contains("streaming")
-        || lower.contains("skygfx")
-        || lower.contains("mixsets")
-        || lower.contains("silentpatch")
-        || lower.contains("crashinfo")
-        || lower.contains("limit")
-        || lower.contains("ola");
+    return compatibility
+        .content
+        .plugin_config_names
+        .iter()
+        .any(|name| lower.contains(name.as_str()));
 }

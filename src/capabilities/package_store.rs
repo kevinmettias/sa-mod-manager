@@ -690,6 +690,16 @@ pub(crate) struct ContentRulesSpec
     pub(crate) baseline_folders: std::collections::BTreeMap<String, Vec<String>>,
     /// Package-declared content risk rules applied during package analysis.
     pub(crate) risk_rules: Vec<RiskRuleSpec>,
+    /// Lowercased file-name fragments that identify a plugin config file.
+    pub(crate) plugin_config_names: Vec<String>,
+    /// Lowercased path suffixes that identify a main-script replacement.
+    pub(crate) script_replacement_suffixes: Vec<String>,
+    /// Lowercased game-relative archive folder holding model replacements.
+    pub(crate) image_replacement_folder: Option<String>,
+    /// Lowercased file suffixes (with leading dot) holding model replacements.
+    pub(crate) image_replacement_suffixes: Vec<String>,
+    /// Lowercased suffixes of wholesale archive files a package replaces.
+    pub(crate) wholesale_archive_suffixes: Vec<String>,
 }
 
 /// Content compatibility and manual-step rules a package declares in
@@ -1415,6 +1425,39 @@ impl PackageSet
                         spec.content.risk_rules.push(rule);
                     }
                 }
+                for value in dependency_spec.content.plugin_config_names
+                {
+                    if !spec.content.plugin_config_names.contains(&value)
+                    {
+                        spec.content.plugin_config_names.push(value);
+                    }
+                }
+                for value in dependency_spec.content.script_replacement_suffixes
+                {
+                    if !spec.content.script_replacement_suffixes.contains(&value)
+                    {
+                        spec.content.script_replacement_suffixes.push(value);
+                    }
+                }
+                for value in dependency_spec.content.image_replacement_suffixes
+                {
+                    if !spec.content.image_replacement_suffixes.contains(&value)
+                    {
+                        spec.content.image_replacement_suffixes.push(value);
+                    }
+                }
+                for value in dependency_spec.content.wholesale_archive_suffixes
+                {
+                    if !spec.content.wholesale_archive_suffixes.contains(&value)
+                    {
+                        spec.content.wholesale_archive_suffixes.push(value);
+                    }
+                }
+                if spec.content.image_replacement_folder.is_none()
+                {
+                    spec.content.image_replacement_folder =
+                        dependency_spec.content.image_replacement_folder;
+                }
             }
             visiting.remove(&dependency);
         }
@@ -1424,6 +1467,11 @@ impl PackageSet
             && spec.tool_step_extensions.is_empty()
             && spec.content.asset_families.is_empty()
             && spec.content.risk_rules.is_empty()
+            && spec.content.plugin_config_names.is_empty()
+            && spec.content.script_replacement_suffixes.is_empty()
+            && spec.content.image_replacement_suffixes.is_empty()
+            && spec.content.wholesale_archive_suffixes.is_empty()
+            && spec.content.image_replacement_folder.is_none()
             && spec.compatibility_rules.is_empty()
         {
             return None;
@@ -2861,6 +2909,31 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     });
 }
 
+fn optional_content_patterns(
+    table: &toml::Table,
+    path: &Path,
+    key: &str,
+) -> Result<Vec<String>, String>
+{
+    let mut patterns = Vec::new();
+    for value in optional_string_list(table, key)?
+    {
+        let lower = value.trim().to_ascii_lowercase();
+        if lower.is_empty() || lower.contains('/') || lower.contains('\\')
+        {
+            return Err(format!(
+                "{} content `{key}` entry `{value}` must be a file name or suffix",
+                path.display()
+            ));
+        }
+        if !patterns.contains(&lower)
+        {
+            patterns.push(lower);
+        }
+    }
+    return Ok(patterns);
+}
+
 fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
 {
     let root = parse_toml_table(path)?;
@@ -3268,6 +3341,40 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
                 });
             }
         }
+        let plugin_config_names = optional_content_patterns(table, path, "plugin_config_names")?;
+        let script_replacement_suffixes =
+            optional_content_patterns(table, path, "script_replacement_suffixes")?;
+        let image_replacement_suffixes =
+            optional_content_patterns(table, path, "image_replacement_suffixes")?;
+        let wholesale_archive_suffixes =
+            optional_content_patterns(table, path, "wholesale_archive_suffixes")?;
+        let image_replacement_folder = match table.get("image_replacement_folder")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(folder) = value.as_str() else
+                {
+                    return Err(format!(
+                        "{} field `content.image_replacement_folder` must be a string",
+                        path.display()
+                    ));
+                };
+                let trimmed = folder.replace('\\', "/");
+                let trimmed = trimmed.trim_matches('/').to_ascii_lowercase();
+                if trimmed.is_empty()
+                    || trimmed
+                        .split('/')
+                        .any(|part| part.is_empty() || part == ".." || part == ".")
+                {
+                    return Err(format!(
+                        "{} content image_replacement_folder `{folder}` must be a relative folder",
+                        path.display()
+                    ));
+                }
+                Some(trimmed)
+            }
+        };
         ContentRulesSpec {
             loose_overlay_folder,
             loose_game_folders,
@@ -3288,6 +3395,11 @@ fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
             override_only_loader_data,
             baseline_folders,
             risk_rules,
+            plugin_config_names,
+            script_replacement_suffixes,
+            image_replacement_folder,
+            image_replacement_suffixes,
+            wholesale_archive_suffixes,
         }
     }
     else

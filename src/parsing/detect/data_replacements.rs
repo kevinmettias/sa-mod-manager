@@ -8,7 +8,12 @@ use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component
 /// containing folder is kept, so `packfiles/pc/x.vpp_pc` stays there.
 pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !detection.lower.ends_with(".vpp_pc")
+    let compatibility = detection.compatibility?;
+    if !compatibility
+        .content
+        .wholesale_archive_suffixes
+        .iter()
+        .any(|suffix| detection.lower.ends_with(suffix.as_str()))
     {
         return None;
     }
@@ -35,9 +40,19 @@ pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> O
 
 pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    let compatibility = detection.compatibility?;
     let lower = detection.lower;
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if lower.contains("gta3.img/") || lower.ends_with(".dff") || lower.ends_with(".txd")
+    let folder_match = compatibility
+        .content
+        .image_replacement_folder
+        .as_deref()
+        .is_some_and(|folder| lower.contains(format!("{folder}/").as_str()));
+    let suffix_match = compatibility
+        .content
+        .image_replacement_suffixes
+        .iter()
+        .any(|suffix| lower.ends_with(suffix.as_str()));
+    if folder_match || suffix_match
     {
         let path = detection.path;
         let size = detection.size;
@@ -93,8 +108,13 @@ pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Op
 
 pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    let compatibility = detection.compatibility?;
     let lower = detection.lower;
-    if lower.ends_with(".scm") || lower.ends_with("script.img")
+    if compatibility
+        .content
+        .script_replacement_suffixes
+        .iter()
+        .any(|suffix| lower.ends_with(suffix.as_str()))
     {
         let path = detection.path;
         let size = detection.size;

@@ -1,0 +1,3 @@
+# Content rules shared by games whose VPP packfiles are replaced wholesale.
+[content]
+wholesale_archive_suffixes = [".vpp_pc"]

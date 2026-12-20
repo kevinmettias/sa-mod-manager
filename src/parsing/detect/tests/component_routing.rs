@@ -263,6 +263,70 @@ fn loader_proxy_dll_at_the_package_root_is_a_bootstrap_candidate()
     );
 }
 
+#[test]
+fn detection_conventions_come_from_package_content_rules()
+{
+    use crate::capabilities::package_store::CompatibilitySpec;
+    let empty = CompatibilitySpec::default();
+    for path in ["streaming.ini", "main.scm", "infernus.dff", "anims.vpp_pc"]
+    {
+        assert!(
+            detect_install_candidate_with_rules(path, SAMPLE_FILE_BYTES, None, Some(&empty)).is_none(),
+            "{path} is not detected without package content rules"
+        );
+    }
+    let mut compatibility = CompatibilitySpec::default();
+    compatibility
+        .content
+        .plugin_config_names
+        .push("streaming".to_string());
+    compatibility
+        .content
+        .script_replacement_suffixes
+        .push(".scm".to_string());
+    compatibility.content.image_replacement_folder = Some("gta3.img".to_string());
+    compatibility
+        .content
+        .image_replacement_suffixes
+        .push(".dff".to_string());
+    compatibility
+        .content
+        .wholesale_archive_suffixes
+        .push(".vpp_pc".to_string());
+    let config = detect_install_candidate_with_rules(
+        "streaming.ini",
+        SAMPLE_FILE_BYTES,
+        None,
+        Some(&compatibility),
+    )
+    .expect("package config rule detects the ini file");
+    assert_eq!(config.target, TargetStrategy::SameAsPlugin);
+    let script = detect_install_candidate_with_rules(
+        "main.scm",
+        SAMPLE_FILE_BYTES,
+        None,
+        Some(&compatibility),
+    )
+    .expect("package script rule detects the script");
+    assert_eq!(script.target, TargetStrategy::ModLoaderDataScript);
+    let image = detect_install_candidate_with_rules(
+        "models/gta3.img/infernus.dff",
+        SAMPLE_FILE_BYTES,
+        None,
+        Some(&compatibility),
+    )
+    .expect("package image rules detect the model");
+    assert_eq!(image.target, TargetStrategy::ModLoader);
+    let archive = detect_install_candidate_with_rules(
+        "anims.vpp_pc",
+        SAMPLE_FILE_BYTES,
+        None,
+        Some(&compatibility),
+    )
+    .expect("package archive rules detect the archive");
+    assert_eq!(archive.target, TargetStrategy::ArchiveFile);
+}
+
 fn component_paths(path: &str) -> BTreeSet<Component>
 {
     return detect_install_candidate(path, SAMPLE_FILE_BYTES, None)

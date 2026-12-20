@@ -33,6 +33,10 @@ mergeable_files = [
     "default.dat",
 ]
 override_only_loader_data = ["timecyc.dat", "popcycle.dat"]
+plugin_config_names = ["streaming", "skygfx", "mixsets", "silentpatch", "crashinfo", "limit", "ola"]
+script_replacement_suffixes = [".scm", "script.img"]
+image_replacement_folder = "gta3.img"
+image_replacement_suffixes = [".dff", ".txd"]
 
 [[content.risk]]
 id = "mission-script"
