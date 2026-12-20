@@ -10,13 +10,16 @@ use super::script_inventory::{
 fn cleo_runtime_detects_version_from_layout()
 {
     let none = temporary_directory("runtime-none");
+    fs::write(none.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     assert_eq!(detect_cleo_runtime(&none), CleoRuntime::Absent);
 
     let four = temporary_directory("runtime-4");
+    fs::write(four.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     fs::create_dir_all(four.join("CLEO").join("cleo_modules")).expect("the test fixture is created before this assertion reads it");
     assert_eq!(detect_cleo_runtime(&four), CleoRuntime::Cleo4);
 
     let five = temporary_directory("runtime-5");
+    fs::write(five.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     fs::create_dir_all(five.join("CLEO")).expect("the test fixture is created before this assertion reads it");
     fs::write(five.join("CLEO").join(".cleo_config.ini"), "").expect("the test fixture is created before this assertion reads it");
     assert_eq!(detect_cleo_runtime(&five), CleoRuntime::Cleo5);
@@ -34,6 +37,7 @@ fn a_left_over_cleo_plugins_folder_does_not_make_cleo_4_look_like_cleo_5()
     // then read as CLEO 5, so later plugins kept going where CLEO 4 never
     // loads them. CLEO 5 ships its bundled `SA.*.cleo` plugins there.
     let game = temporary_directory("runtime-left-over-plugins");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     fs::write(game.join("CLEO.asi"), b"cleo4").expect("the test fixture is created before this assertion reads it");
     let plugins = game.join("CLEO").join("cleo_plugins");
     fs::create_dir_all(&plugins).expect("the test fixture is created before this assertion reads it");
