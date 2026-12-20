@@ -1,3 +1,5 @@
+game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
+
 [destinations]
 "modloader" = "modloader/{modloader_package}"
 "cleo" = "CLEO"

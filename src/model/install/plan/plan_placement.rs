@@ -61,6 +61,16 @@ impl PlanPlacement
         return &self.game_root;
     }
 
+    /// Game-folder names the loaded package declares for readme placement.
+    pub(crate) fn game_directories(&self) -> &[String]
+    {
+        return self
+            .external
+            .as_ref()
+            .map(|map| map.game_directories())
+            .unwrap_or(&[]);
+    }
+
     pub(crate) fn target_root(&self, kind: &TargetKind, package_id: &str) -> PathBuf
     {
         if let Some(map) = &self.external

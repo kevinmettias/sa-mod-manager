@@ -191,7 +191,11 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
                 continue;
             };
             let is_root_file = relative == top;
-            let is_game_directory = is_game_directory_name(top);
+            let is_game_directory = context
+                .placement
+                .game_directories()
+                .iter()
+                .any(|directory| directory.eq_ignore_ascii_case(top));
             let named_by_readme = is_path_under_folder(&path, readme_source);
             let keep_top = is_game_directory && !named_by_readme && !is_root_file;
             if !keep_top
@@ -246,12 +250,3 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
     return created;
 }
 
-pub(in crate::planning::build) const GAME_DIRECTORIES: [&str; 8] =
-    ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"];
-
-pub(in crate::planning::build) fn is_game_directory_name(name: &str) -> bool
-{
-    return GAME_DIRECTORIES
-        .iter()
-        .any(|directory| directory.eq_ignore_ascii_case(name));
-}

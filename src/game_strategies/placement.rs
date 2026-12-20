@@ -246,6 +246,7 @@ pub(crate) struct DestinationMap
     destinations: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
     overlay_folders: Vec<String>,
     root_aliases: Vec<String>,
+    game_directories: Vec<String>,
     keep_unknown_folders: bool,
     preserve_source_trees: bool,
 }
@@ -258,9 +259,15 @@ impl DestinationMap
             destinations: spec.destinations.clone(),
             overlay_folders: spec.overlay_folders.clone(),
             root_aliases: spec.root_aliases.clone(),
+            game_directories: spec.game_directories.clone(),
             keep_unknown_folders: spec.keep_unknown_folders,
             preserve_source_trees: spec.preserve_source_trees,
         };
+    }
+
+    pub(crate) fn game_directories(&self) -> &[String]
+    {
+        return &self.game_directories;
     }
 
     /// Whether a package source already carries a game-tree prefix this

@@ -163,6 +163,9 @@ pub(crate) struct PlacementSpec
     pub(crate) overlay_folders: Vec<String>,
     /// Wrapper folder names that name the game itself and are stripped.
     pub(crate) root_aliases: Vec<String>,
+    /// Game-folder names readme placement treats as game directories beside
+    /// the readme's named folders.
+    pub(crate) game_directories: Vec<String>,
     /// Whether an unrecognized top-level payload folder keeps its own name
     /// under the game root instead of flattening into it.
     pub(crate) keep_unknown_folders: bool,
@@ -1152,6 +1155,11 @@ impl PackageSet
             .as_ref()
             .map(|spec| spec.root_aliases.clone())
             .unwrap_or_default();
+        let mut game_directories = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.game_directories.clone())
+            .unwrap_or_default();
         let mut keep_unknown_folders = package
             .placement
             .as_ref()
@@ -1186,12 +1194,24 @@ impl PackageSet
                         root_aliases.push(alias);
                     }
                 }
+                for folder in dependency_placement.game_directories
+                {
+                    if !game_directories.contains(&folder)
+                    {
+                        game_directories.push(folder);
+                    }
+                }
                 keep_unknown_folders |= dependency_placement.keep_unknown_folders;
                 preserve_source_trees &= dependency_placement.preserve_source_trees;
             }
             visiting.remove(&dependency);
         }
-        if !declared && destinations.is_empty() && overlay_folders.is_empty() && root_aliases.is_empty() && !keep_unknown_folders
+        if !declared
+            && destinations.is_empty()
+            && overlay_folders.is_empty()
+            && root_aliases.is_empty()
+            && game_directories.is_empty()
+            && !keep_unknown_folders
         {
             return None;
         }
@@ -1199,6 +1219,7 @@ impl PackageSet
             destinations,
             overlay_folders,
             root_aliases,
+            game_directories,
             keep_unknown_folders,
             preserve_source_trees,
         });
@@ -3678,10 +3699,16 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
             .as_bool()
             .ok_or_else(|| "field `keep_unknown_folders` must be a boolean".to_string())?,
     };
+    let game_directories = optional_string_list(&root, "game_directories")?;
+    for folder in &game_directories
+    {
+        validate_folder_name("game directory", folder)?;
+    }
     return Ok(PlacementSpec {
         destinations: map,
         overlay_folders,
         root_aliases,
+        game_directories,
         keep_unknown_folders,
         preserve_source_trees,
     });
