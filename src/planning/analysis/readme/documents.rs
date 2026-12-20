@@ -107,11 +107,15 @@ pub(in crate::planning::analysis) fn is_change_log_document(path: &str) -> bool
 pub(in crate::planning::analysis) fn add_readme_context_hints(text: &str, hints: &mut BTreeSet<String>)
 {
     let lower = text.to_ascii_lowercase();
-    if lower.contains("cleo")
+    if crate::constants::cleo_component_words()
+        .iter()
+        .any(|word| lower.contains(word))
     {
         hints.insert("readme mentions CLEO install requirements".to_string());
     }
-    if lower.contains("modloader") || lower.contains("mod loader")
+    if crate::constants::modloader_component_words()
+        .iter()
+        .any(|word| lower.contains(word))
     {
         hints.insert("readme mentions Mod Loader install support".to_string());
     }

@@ -1,7 +1,7 @@
 # Shared content recognition rules for the host's built-in component families.
 [[component]]
 id = "modloader"
-contains = ["modloader"]
+contains = ["modloader", "mod loader", "mod-loader"]
 
 [[component]]
 id = "cleo-plugin"

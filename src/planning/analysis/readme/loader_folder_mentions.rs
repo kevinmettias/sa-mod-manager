@@ -35,10 +35,13 @@ pub(in crate::planning::analysis) fn cleo_subfolder_mention(
 
 pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool
 {
-    return has_line_token(LineNeedle { line, needle: "cleo" })
-        || line.contains("cleo folder")
-        || line.contains("cleo directory")
-        || line.contains("cleo dir")
+    let words = crate::constants::cleo_component_words();
+    return words.iter().any(|word| {
+        has_line_token(LineNeedle { line, needle: word })
+            || line.contains(&format!("{word} folder"))
+            || line.contains(&format!("{word} directory"))
+            || line.contains(&format!("{word} dir"))
+    });
 }
 
 /// The folder a script hook (and San Andreas' ASI loader) loads from, named
@@ -65,5 +68,6 @@ pub(in crate::planning::analysis) fn has_plugins_folder_mention(line: &str) -> b
 
 pub(in crate::planning::analysis) fn has_modloader_mention(line: &str) -> bool
 {
-    return line.contains("modloader") || line.contains("mod loader") || line.contains("mod-loader");
+    let words = crate::constants::modloader_component_words();
+    return words.iter().any(|word| line.contains(word));
 }
