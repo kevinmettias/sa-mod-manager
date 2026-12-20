@@ -313,6 +313,12 @@ pub(crate) fn preflight_profile_verified(
             outcome
                 .warnings
                 .extend(super::super::compat::file_conflict_warnings(&report.conflicts));
+            outcome
+                .warnings
+                .extend(super::super::compat::conflict_plugin_warnings(
+                    game_root,
+                    &report.conflicts,
+                ));
             for shadowed in &report.shadowed
             {
                 outcome.warnings.push(format!(

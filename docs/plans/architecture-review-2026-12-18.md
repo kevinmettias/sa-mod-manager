@@ -86,8 +86,8 @@ from configured roots, and are self-contained directories ready to move).
    plugin smoke-tested through the binary). Classification also invokes
    package-declared `classify_entry` plugins before built-in detection, routing
    the returned open `ComponentId` through the package destination map.
-   Archive/conflict operations and further host-validated operations remain
-   open.
+   `analyze_conflict` plugins contribute validated warnings to preflight.
+   Archive operations and further host-validated operations remain open.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, but no game has moved to an independent
    repository and compiled game-specific host code is still in this crate.

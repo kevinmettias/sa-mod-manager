@@ -161,6 +161,76 @@ pub(crate) fn collect_profile_conflict_report(
 
 /// Preflight warnings for shared files: what a run would overwrite, and what it
 /// can never copy because it is runtime or save data the user installs by hand.
+/// Warnings reported by package-declared `analyze_conflict` executable plugins.
+pub(crate) fn conflict_plugin_warnings(
+    game_root: &Path,
+    conflicts: &[ProfileConflict],
+) -> Vec<String>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Vec::new();
+    };
+    return conflict_plugin_warnings_with(&spec.plugins, game_root, conflicts);
+}
+
+fn conflict_plugin_warnings_with(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    conflicts: &[ProfileConflict],
+) -> Vec<String>
+{
+    let Ok(conflicts_value) = serde_json::to_value(conflicts) else
+    {
+        return Vec::new();
+    };
+    let mut warnings = Vec::new();
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "analyze_conflict")
+        {
+            continue;
+        }
+        let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "analyze_conflict",
+            &serde_json::json!({ "conflicts": conflicts_value }),
+        )
+        {
+            Ok(response) => response,
+            Err(error) =>
+            {
+                crate::logging::log_warn!(
+                    "conflict analysis plugin `{}` failed: {error}",
+                    plugin.id
+                );
+                continue;
+            }
+        };
+        let Some(entries) = response.get("warnings").and_then(serde_json::Value::as_array) else
+        {
+            crate::logging::log_warn!(
+                "conflict analysis plugin `{}` returned no warnings list",
+                plugin.id
+            );
+            continue;
+        };
+        for entry in entries
+        {
+            if let Some(text) = entry.as_str()
+            {
+                warnings.push(text.to_string());
+            }
+        }
+    }
+    return warnings;
+}
+
 pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<String>
 {
     let mut warnings = Vec::new();
@@ -202,4 +272,61 @@ pub(crate) fn file_conflict_warnings(conflicts: &[ProfileConflict]) -> Vec<Strin
         ));
     }
     return warnings;
+}
+
+#[cfg(test)]
+mod plugin_tests
+{
+    use super::*;
+
+    #[test]
+    fn a_package_conflict_plugin_contributes_preflight_warnings()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-conflict-plugin-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let response = r#"{"warnings":["plugin conflict warning"]}"#;
+        let escaped = response.replace('"', "\\\"");
+        let wasm_text = format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("conflicts.wasm");
+        std::fs::write(
+            &module_path,
+            wat::parse_str(&wasm_text).expect("compile plugin module"),
+        )
+        .expect("write plugin module");
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: crate::prelude::CodecId::parse("seventh.conflicts").expect("plugin id"),
+            module: "plugins/conflicts.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["analyze_conflict".to_string()],
+            module_path,
+        };
+        let conflict = ProfileConflict {
+            target: "shared/file.txt".to_string(),
+            providers: vec!["a".to_string(), "b".to_string()],
+            winner: "a".to_string(),
+            winner_override: None,
+            protected: None,
+            documentation: false,
+            mergeable: false,
+        };
+        let warnings = conflict_plugin_warnings_with(&[plugin], &root, &[conflict]);
+        assert_eq!(warnings, vec!["plugin conflict warning".to_string()]);
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
 }
