@@ -349,6 +349,10 @@ pub(crate) struct InfrastructureRuntimeSpec
     /// Config keys whose values the runtime viewer highlights, with
     /// plain-language notes keyed by config key.
     pub(crate) config_highlights: std::collections::BTreeMap<String, String>,
+    /// Script extension → runtime label for inventory output.
+    pub(crate) script_version_labels: std::collections::BTreeMap<String, String>,
+    /// Label used for a script extension without a specific version label.
+    pub(crate) script_version_default: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -5035,6 +5039,62 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                     config_highlights.insert(key.to_string(), note.to_string());
                 }
             }
+            let mut script_version_labels = std::collections::BTreeMap::new();
+            if let Some(value) = table.get("script_version_labels")
+            {
+                let Some(map) = value.as_table() else
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` field `script_version_labels` must be a table",
+                        path.display()
+                    ));
+                };
+                for (extension, value) in map
+                {
+                    let Some(label) = value.as_str() else
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` script version label `{extension}` must be a string",
+                            path.display()
+                        ));
+                    };
+                    let extension = extension.trim().trim_start_matches('.').to_ascii_lowercase();
+                    let label = label.trim();
+                    if extension.is_empty()
+                        || label.is_empty()
+                        || label.chars().any(char::is_control)
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` script version label `{extension}` needs an extension and single-line label",
+                            path.display()
+                        ));
+                    }
+                    script_version_labels.insert(extension, label.to_string());
+                }
+            }
+            let script_version_default = match table.get("script_version_default")
+            {
+                None => None,
+                Some(value) =>
+                {
+                    let Some(text) = value.as_str() else
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` field `script_version_default` must be a string",
+                            path.display()
+                        ));
+                    };
+                    let trimmed = text.trim();
+                    if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+                    {
+                        return Err(format!(
+                            "{} runtime `{name}` field `script_version_default` must be a single line",
+                            path.display()
+                        ));
+                    }
+                    Some(trimmed.to_string())
+                }
+            };
             let mut bundled_plugins = Vec::new();
             for plugin in optional_string_list(table, "bundled_plugins")?
             {
@@ -5073,6 +5133,8 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 bundled_plugins,
                 log_file,
                 config_highlights,
+                script_version_labels,
+                script_version_default,
             });
         }
     }

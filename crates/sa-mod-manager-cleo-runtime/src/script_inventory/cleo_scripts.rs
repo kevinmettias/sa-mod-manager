@@ -94,16 +94,19 @@ fn is_script_in_stray_subfolder(cleo_dir: &Path, path: &Path, known: &BTreeSet<S
     return !known.contains(&first);
 }
 
-pub(super) fn print_cleo_scripts(cleo_scripts: &[PathBuf])
+pub(super) fn print_cleo_scripts(layout: Option<&CleoLayout>, cleo_scripts: &[PathBuf])
 {
     println!("CLEO scripts   : {}", cleo_scripts.len());
     for path in cleo_scripts
     {
-        println!("  {} [{}]", path.display(), cleo_script_version(path));
+        let label = cleo_script_version(path, layout).unwrap_or("unknown");
+        println!("  {} [{label}]", path.display());
     }
     let compat = cleo_scripts
         .iter()
-        .filter(|path| cleo_script_version(path).contains("compat"))
+        .filter(|path| {
+            cleo_script_version(path, layout).is_some_and(|label| label.contains("compat"))
+        })
         .count();
     if compat > 0
     {
@@ -113,19 +116,17 @@ pub(super) fn print_cleo_scripts(cleo_scripts: &[PathBuf])
     }
 }
 
-/// The CLEO version a script's extension targets: `.cs` runs as CLEO5,
-/// `.cs4`/`.cs3` run in CLEO4/CLEO3 compatibility mode.
-pub fn cleo_script_version(path: &Path) -> &'static str
+/// The runtime label the package declares for a script's extension.
+pub fn cleo_script_version<'a>(path: &Path, layout: Option<&'a CleoLayout>) -> Option<&'a str>
 {
-    return match path
+    let layout = layout?;
+    let extension = path
         .extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| ext.to_ascii_lowercase())
-        .as_deref()
+        .map(str::to_ascii_lowercase)?;
+    if let Some(label) = layout.script_version_labels.get(extension.as_str())
     {
-        Some("cs") => "CLEO5",
-        Some("cs4") => "CLEO4 compat",
-        Some("cs3") => "CLEO3 compat",
-        _ => "CLEO",
-    };
+        return Some(label.as_str());
+    }
+    return layout.script_version_default.as_deref();
 }

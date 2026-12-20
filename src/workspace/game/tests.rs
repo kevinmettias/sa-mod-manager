@@ -54,15 +54,22 @@ fn a_left_over_cleo_plugins_folder_does_not_make_cleo_4_look_like_cleo_5()
 #[test]
 fn cleo_script_version_maps_extension_to_runtime()
 {
-    assert_eq!(cleo_script_version(Path::new("a/speedo.cs")), "CLEO5");
+    let game = temporary_directory("script-version");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
+    let layout = super::cleo_runtime::cleo_layout(&game);
     assert_eq!(
-        cleo_script_version(Path::new("a/legacy.cs4")),
-        "CLEO4 compat"
+        cleo_script_version(Path::new("a/speedo.cs"), layout.as_ref()),
+        Some("CLEO5")
     );
     assert_eq!(
-        cleo_script_version(Path::new("a/older.cs3")),
-        "CLEO3 compat"
+        cleo_script_version(Path::new("a/legacy.cs4"), layout.as_ref()),
+        Some("CLEO4 compat")
     );
+    assert_eq!(
+        cleo_script_version(Path::new("a/older.cs3"), layout.as_ref()),
+        Some("CLEO3 compat")
+    );
+    fs::remove_dir_all(&game).expect("the test fixture is created before this assertion reads it");
 }
 
 #[test]

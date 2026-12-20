@@ -39,7 +39,7 @@ pub fn print_game_script_inventory(game_root: &Path, layout: Option<&CleoLayout>
 
     println!();
     print_root_asi_files(asi_files);
-    print_cleo_scripts(&cleo_scripts);
+    print_cleo_scripts(layout, &cleo_scripts);
     print_cleo_subfolder_scripts(layout);
     print_cleo_plugins(layout, &cleo_plugins);
     print_cleo_blacklisted_plugins(layout, &cleo_plugins);
