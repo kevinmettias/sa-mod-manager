@@ -1,6 +1,7 @@
 [adopt]
 style = "loose"
 folders = ["mods", "scripts", "lml", "plugins"]
+warnings = ["update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."]
 
 [[adopt.bootstrap]]
 label = "GTA5.exe"

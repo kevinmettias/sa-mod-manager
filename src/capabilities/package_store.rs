@@ -548,6 +548,8 @@ pub(crate) struct AdoptSpec
     pub(crate) direct_paths: Vec<String>,
     /// Folder whose game-tree file list adoption counts (for example `CLEO`).
     pub(crate) counted_folder: Option<String>,
+    /// Package-specific warnings reported by loose-folder adoption.
+    pub(crate) warnings: Vec<String>,
 }
 
 /// A store launcher program a launch hands off to, identified by its program
@@ -1786,6 +1788,13 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
         {
             spec.counted_folder = adopt.counted_folder.clone();
         }
+        for warning in &adopt.warnings
+        {
+            if !spec.warnings.contains(warning)
+            {
+                spec.warnings.push(warning.clone());
+            }
+        }
     }
     resolved.adopt = (declared
         || !spec.style.is_empty()
@@ -1797,7 +1806,8 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
         || !spec.bootstrap_folders.is_empty()
         || !spec.runtime_files.is_empty()
         || !spec.direct_paths.is_empty()
-        || spec.counted_folder.is_some())
+        || spec.counted_folder.is_some()
+        || !spec.warnings.is_empty())
     .then_some(spec);
 }
 
@@ -4988,6 +4998,11 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
             Some(folder)
         }
     };
+    let warnings: Vec<String> = optional_string_list(table, "warnings")?
+        .into_iter()
+        .map(|warning| warning.trim().to_string())
+        .filter(|warning| !warning.is_empty())
+        .collect();
     if style == "loose" && folders.is_empty() && bootstrap.is_empty()
     {
         return Err("loose adopt capability must declare `folders` or `bootstrap`".to_string());
@@ -5003,6 +5018,7 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
         runtime_files,
         direct_paths,
         counted_folder,
+        warnings,
     });
 }
 

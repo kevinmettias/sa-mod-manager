@@ -1,6 +1,7 @@
 [adopt]
 style = "loose"
 folders = ["plugins", "scripts"]
+warnings = ["update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."]
 
 [[adopt.bootstrap]]
 label = "GTAIV.exe"

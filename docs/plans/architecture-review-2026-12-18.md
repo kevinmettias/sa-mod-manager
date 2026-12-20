@@ -71,7 +71,7 @@ from configured roots, and are self-contained directories ready to move).
    markers/search folders, runtime library preflight rules (including target
    folder matching from the package runtime entry, package loader markers in the
    missing-loader warning), adoption inventory
-   paths/folders/runtime files, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
+   paths/folders/runtime files/warnings, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
    loader search folders for online-safety checks, runtime loader names and
    doctor profiles. Root resolution matches every loaded package,
    compiled or external, through its declared discovery spec; there is no

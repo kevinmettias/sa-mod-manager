@@ -23,7 +23,7 @@ pub(super) fn collect_spec_adopt(
     spec: Option<&crate::capabilities::package_store::AdoptSpec>,
 ) -> AdoptReport
 {
-    let (folders, bootstrap_items) = match spec
+    let (folders, bootstrap_items, package_warnings) = match spec
     {
         Some(spec) =>
         {
@@ -32,14 +32,15 @@ pub(super) fn collect_spec_adopt(
                 .iter()
                 .map(|item| (item.label.clone(), item.path.clone()))
                 .collect();
-            (spec.folders.clone(), items)
+            (spec.folders.clone(), items, spec.warnings.clone())
         }
-        None => (Vec::new(), Vec::new()),
+        None => (Vec::new(), Vec::new(), Vec::new()),
     };
     return collect_adopt_folders(
         game_root,
         &folders,
         &bootstrap_items,
+        &package_warnings,
         label,
         variant_count,
     );
@@ -49,6 +50,7 @@ fn collect_adopt_folders(
     game_root: &Path,
     folders: &[String],
     bootstrap_items: &[(String, String)],
+    package_warnings: &[String],
     label: &str,
     variant_count: usize,
 ) -> AdoptReport
@@ -98,6 +100,12 @@ fn collect_adopt_folders(
         }
     }
     root_asis.sort();
+    let mut warnings = vec![
+        format!("adapter: {label}"),
+        format!("variants: {variant_count}"),
+        "Adopted folders are referenced in place; nothing is copied.".to_string(),
+    ];
+    warnings.extend(package_warnings.iter().cloned());
     return AdoptReport {
         version: 1,
         game_root: game_root.display().to_string(),
@@ -107,12 +115,6 @@ fn collect_adopt_folders(
         root_asis,
         cleo_files: 0,
         direct_changes: Vec::new(),
-        warnings: vec![
-            format!("adapter: {label}"),
-            format!("variants: {variant_count}"),
-            "Adopted folders are referenced in place; nothing is copied.".to_string(),
-            "update/ content (RPFs, DLC packs) is not adopted; apply archive edits with OpenIV."
-                .to_string(),
-        ],
+        warnings,
     };
 }
