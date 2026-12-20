@@ -80,9 +80,10 @@ from configured roots, and are self-contained directories ready to move).
 2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
    Production code has zero references to the type; installs and packages carry
    the open `GameId`, and package loading asks `is_compiled_adapter_game`.
-   Compiled placement/overlay/readme-path strategy tables (including the
-   per-game placement strategy enum) are likewise `#[cfg(test)]` parity data;
-   production placement goes through package `DestinationMap` data, and a game
+   Compiled placement/overlay/readme-path strategy tables, the per-game
+   placement strategy enum and the compiled save-strategy table are likewise
+   `#[cfg(test)]` parity data; production placement and saves go through
+   package data, and a game
    without a `load-order.toml` gets the neutral no-policy ordering rather than
    the historical compiled San Andreas fallback.
 3. **Built-in codecs:** which built-ins are active is package-declared through

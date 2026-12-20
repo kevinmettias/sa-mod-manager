@@ -95,6 +95,7 @@ pub(crate) enum SaveSnapshotKind
 /// The save strategy a variant's `StrategySelection.saves` id names. Save
 /// locations, scanning, snapshots and in-tree user data all resolve through
 /// this enum, so the strategy reported for a variant is the one that runs.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SavesStrategy
 {
@@ -106,6 +107,7 @@ pub(crate) enum SavesStrategy
     SaintsRow3Remastered,
 }
 
+#[cfg(test)]
 impl SavesStrategy
 {
     pub(crate) const ALL: [SavesStrategy; 6] = [
@@ -260,6 +262,7 @@ impl SavesStrategy
 
 /// Where San Andreas keeps the player's data inside the game tree: CLEO's
 /// per-save-slot script state.
+#[cfg(test)]
 pub(super) const SA_GAME_TREE_USER_DATA: [&str; 1] = ["CLEO/cleo_saves"];
 
 #[cfg(test)]
