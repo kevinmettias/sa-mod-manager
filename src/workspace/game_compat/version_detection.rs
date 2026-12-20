@@ -1,6 +1,6 @@
 //! Detects the installed game version from the install's adapter, executable and Steam manifest.
 
-use super::{Path, fs, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion};
+use super::{Path, fs, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion, sa_variant};
 
 pub(super) fn exe_fingerprint(path: &Path) -> Option<String>
 {
@@ -126,48 +126,4 @@ pub(crate) fn detect_game_version_info(
         info.evidence.push(format!("executable version: {version}"));
     }
     return Ok(info);
-}
-
-pub(super) struct SaVariant
-{
-    pub(super) id: &'static str,
-    pub(super) numeric: Option<&'static str>,
-    pub(super) display: String,
-}
-
-pub(super) fn sa_variant(version: GameVersion) -> SaVariant
-{
-    return match version
-    {
-        GameVersion::Us10 => SaVariant {
-            id: "sa-1.0-us",
-            numeric: Some("1.0"),
-            display: "1.0 US".to_string(),
-        },
-        GameVersion::Eu10 => SaVariant {
-            id: "sa-1.0-eu",
-            numeric: Some("1.0"),
-            display: "1.0 EU".to_string(),
-        },
-        GameVersion::Eu11 => SaVariant {
-            id: "sa-1.01-eu",
-            numeric: Some("1.01"),
-            display: "1.01 EU".to_string(),
-        },
-        GameVersion::Steam => SaVariant {
-            id: "sa-steam",
-            numeric: Some("3.0"),
-            display: "steam (older, CLEO-compatible)".to_string(),
-        },
-        GameVersion::Unrecognized => SaVariant {
-            id: "sa-unknown",
-            numeric: None,
-            display: "unrecognized".to_string(),
-        },
-        GameVersion::Unreadable => SaVariant {
-            id: "sa-unknown",
-            numeric: None,
-            display: "unreadable".to_string(),
-        },
-    };
 }

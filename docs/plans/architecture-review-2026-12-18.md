@@ -219,7 +219,8 @@ from configured roots, and are self-contained directories ready to move).
    priority, log, managed-profile/stale-section pruning, folder-ordering and
    sandbox-path config crate
    (`sa-mod-manager-modloader-ini`), the GTA SA executable version detector
-   (`sa-mod-manager-gta-sa-version`), the shared safe-name helpers in
+   and executable-version-to-variant mapping (`sa-mod-manager-gta-sa-version`),
+   the shared safe-name helpers in
    `sa-mod-manager-content-identity`, the executable plugin
    sandbox host (`sa-mod-manager-plugin-host`), the conflict/deployment/launch/load-order
    strategy crate (`sa-mod-manager-game-strategies`), and the game doctor

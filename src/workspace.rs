@@ -206,7 +206,7 @@ pub(crate) use game_compat::{
     evaluate_all_game_compat, evaluate_mod_game_compat, read_game_version_info,
     refresh_game_version,
 };
-pub(crate) use game_version::{GameVersion, detect_game_version};
+pub(crate) use game_version::{GameVersion, detect_game_version, sa_variant};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, GcReport, run_gc, run_gc_with};
 pub(crate) use infrastructure::{
     infrastructure_provider_files, infrastructure_requirement, inspect_infrastructure,

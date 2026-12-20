@@ -75,6 +75,52 @@ impl GameVersion
     }
 }
 
+/// The install variant a detected GTA SA executable version selects.
+pub struct SaVariant
+{
+    pub id: &'static str,
+    pub numeric: Option<&'static str>,
+    pub display: String,
+}
+
+/// Map a detected executable version to its canonical GTA SA install variant.
+pub fn sa_variant(version: GameVersion) -> SaVariant
+{
+    return match version
+    {
+        GameVersion::Us10 => SaVariant {
+            id: "sa-1.0-us",
+            numeric: Some("1.0"),
+            display: "1.0 US".to_string(),
+        },
+        GameVersion::Eu10 => SaVariant {
+            id: "sa-1.0-eu",
+            numeric: Some("1.0"),
+            display: "1.0 EU".to_string(),
+        },
+        GameVersion::Eu11 => SaVariant {
+            id: "sa-1.01-eu",
+            numeric: Some("1.01"),
+            display: "1.01 EU".to_string(),
+        },
+        GameVersion::Steam => SaVariant {
+            id: "sa-steam",
+            numeric: Some("3.0"),
+            display: "steam (older, CLEO-compatible)".to_string(),
+        },
+        GameVersion::Unrecognized => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unrecognized".to_string(),
+        },
+        GameVersion::Unreadable => SaVariant {
+            id: "sa-unknown",
+            numeric: None,
+            display: "unreadable".to_string(),
+        },
+    };
+}
+
 /// Detect the version of a GTA SA executable file.
 pub fn detect_game_version(exe_path: &Path) -> GameVersion
 {

@@ -290,7 +290,7 @@ mod prelude
         LibraryRetention, ModRemoval, plan_mod_removal, remove_mod, export_wrap,
         GameCompatEvaluation, GameCompatStatus, GameVersion, apply_readme_compat_heuristic,
         detect_cleo_runtime,
-        detect_game_version, ensure_state, evaluate_all_game_compat,
+        detect_game_version, sa_variant, ensure_state, evaluate_all_game_compat,
         evaluate_mod_game_compat, hash_tree, read_game_version_info,
         refresh_game_version,
         ImportRequest, OptionSelection, RootRefresh,
