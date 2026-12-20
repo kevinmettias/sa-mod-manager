@@ -58,9 +58,8 @@ pub(crate) fn resolve_save_policy(
     let context = crate::game::GameContext::resolve(game_root);
     let install = &context.install;
     let adapter = context
-        .install
-        .as_ref()
-        .and_then(|install| crate::game::adapter_for_game_id(&install.adapter));
+        .game_identity()
+        .and_then(|identity| crate::prelude::GameId::parse(&identity).ok());
     let package_saves = context.save_spec();
     let package_rules = package_saves.clone().map(SaveRules::Package);
     // An EFLC-bound profile prefers the standalone EFLC save folder. With no

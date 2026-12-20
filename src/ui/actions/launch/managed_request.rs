@@ -56,7 +56,7 @@ impl SanAndreasModUi
                         .to_string(),
                 )
             })?;
-        let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
+        let adapter = policy.adapter.as_ref().map(|adapter| adapter.as_str().to_string());
         return Ok((vec![("saves".to_string(), root)], adapter));
     }
 }

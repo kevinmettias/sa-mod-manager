@@ -217,7 +217,9 @@ production and test path:
    returns an invalid response through the binary. Discovered `GameInstall`
    records now carry the open `GameId` as their adapter identity, and the
    production resolution path finds packages by that open id rather than a
-   compiled adapter enum.
+   compiled adapter enum. Resolved save policies likewise carry the open
+   `GameId` (compiled or external package) as their label instead of a compiled
+   adapter.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

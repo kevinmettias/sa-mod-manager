@@ -17,7 +17,7 @@ pub(in crate::cli) fn save_roots_for_command(
         .map(safe_name)
         .unwrap_or_else(|| read_active_profile(game_root));
     let policy = resolve_save_policy(game_root, &profile_name, &SavePolicyOverrides::default());
-    let adapter = policy.adapter.map(|adapter| adapter.as_str().to_string());
+    let adapter = policy.adapter.as_ref().map(|adapter| adapter.as_str().to_string());
     if !save_roots.is_empty()
     {
         // Roots are positional; labels are stable and only used for evidence.

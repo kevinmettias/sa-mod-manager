@@ -234,7 +234,7 @@ impl SaveRules
 #[derive(Clone, Debug)]
 pub(crate) struct ResolvedSavePolicy
 {
-    pub(crate) adapter: Option<GameAdapterId>,
+    pub(crate) adapter: Option<GameId>,
     pub(crate) package_saves: Option<SaveSpec>,
     pub(crate) mode: SaveBackupMode,
     pub(crate) save_root: Option<PathBuf>,
