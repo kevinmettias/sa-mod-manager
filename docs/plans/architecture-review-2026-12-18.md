@@ -354,8 +354,11 @@ refuses the compiled GTA SA IMG archive codec because no loaded package
 declares `compiled_img_archive = true`. Compiled GTA IV save recency parsing
 is likewise enabled only by `compiled_save_recency = true` (declared by the
 bundled `gta-iv` manifest), so without it save times keep their recorded order
-and no GTA IV save headers are decoded. All three compiled fallbacks are
-enabled by package data rather than implicitly, and removing the package
+and no GTA IV save headers are decoded. The compiled Special K local-wrapper
+support is likewise enabled only by `compiled_special_k_local = true` (declared
+by the bundled `gta-sa` manifest); without it install/remove/status/launch
+restore report the missing package capability. All four compiled fallbacks
+are enabled by package data rather than implicitly, and removing the package
 leaves only the missing-capability or neutral behavior. A selective-removal
 smoke test keeps the other bundled packages loaded while removing `gta-sa`
 and proves save and IMG archive inspection still refuse the compiled codecs,

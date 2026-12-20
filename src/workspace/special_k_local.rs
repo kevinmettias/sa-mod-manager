@@ -118,6 +118,17 @@ mod enabled
         return AppError::Usage(error.to_string());
     }
 
+    fn ensure_special_k_local() -> Result<(), AppError>
+    {
+        if !crate::capabilities::compiled_special_k_local_declared()
+        {
+            return Err(AppError::Usage(
+                "no loaded package enables the compiled Special K local wrapper".to_string(),
+            ));
+        }
+        return Ok(());
+    }
+
     /// Turn the local wrapper on for a profile: install the proxy and config,
     /// then remember the choice so a rebuild or launch reinstalls it.
     pub(crate) fn install_special_k_local(
@@ -126,6 +137,7 @@ mod enabled
         special_k_root: Option<&Path>,
     ) -> Result<SpecialKLocalStatus, AppError>
     {
+        ensure_special_k_local()?;
         return sa_mod_manager_special_k::install_special_k_local(
             &CoreHost,
             game_root,
@@ -141,6 +153,7 @@ mod enabled
         profile_name: &str,
     ) -> Result<SpecialKLocalStatus, AppError>
     {
+        ensure_special_k_local()?;
         return sa_mod_manager_special_k::remove_special_k_local(
             &CoreHost,
             game_root,
@@ -156,6 +169,7 @@ mod enabled
         special_k_root: Option<&Path>,
     ) -> Result<SpecialKLocalStatus, AppError>
     {
+        ensure_special_k_local()?;
         return sa_mod_manager_special_k::special_k_local_status(
             &CoreHost,
             game_root,
@@ -173,6 +187,7 @@ mod enabled
         profile_name: &str,
     ) -> Result<(), AppError>
     {
+        ensure_special_k_local()?;
         return sa_mod_manager_special_k::ensure_for_launch(&CoreHost, game_root, profile_name)
             .map_err(map_error);
     }

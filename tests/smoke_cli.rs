@@ -2179,6 +2179,21 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             .contains("no loaded package enables the compiled GTA SA IMG archive codec"),
         "package-less asset inspection reports the missing package capability: {inspected_archive_text}"
     );
+    let special_k_local = run_failing_with_env(
+        &root,
+        &["sk", "local", "status", "--game", &game.display().to_string()],
+        &env,
+    );
+    let special_k_local_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&special_k_local.stdout),
+        String::from_utf8_lossy(&special_k_local.stderr)
+    );
+    assert!(
+        special_k_local_text
+            .contains("no loaded package enables the compiled Special K local wrapper"),
+        "package-less Special K local status reports the missing package capability: {special_k_local_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

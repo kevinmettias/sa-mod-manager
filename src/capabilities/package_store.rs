@@ -9,7 +9,7 @@ pub(crate) const HOST_CONTRACT: &str = "1.0-draft";
 
 const PACKAGE_MANIFEST_NAME: &str = "package.toml";
 
-const KNOWN_ENVELOPE_KEYS: [&str; 10] = [
+const KNOWN_ENVELOPE_KEYS: [&str; 11] = [
     "id",
     "version",
     "contract",
@@ -20,6 +20,7 @@ const KNOWN_ENVELOPE_KEYS: [&str; 10] = [
     "compiled_save_codec",
     "compiled_img_archive",
     "compiled_save_recency",
+    "compiled_special_k_local",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -909,6 +910,8 @@ pub(crate) struct LoadedPackage
     pub(crate) compiled_img_archive: bool,
     /// Whether this package enables compiled save recency tie-break parsing.
     pub(crate) compiled_save_recency: bool,
+    /// Whether this package enables the compiled Special K local wrapper.
+    pub(crate) compiled_special_k_local: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
@@ -2355,6 +2358,7 @@ struct CompiledFallbackFlags
     save_codec: bool,
     img_archive: bool,
     save_recency: bool,
+    special_k_local: bool,
 }
 
 /// Declared compiled fallback flags for the current package roots, cached by
@@ -2404,6 +2408,7 @@ fn compiled_fallback_flags() -> CompiledFallbackFlags
             flags.save_codec = flags.save_codec || package.compiled_save_codec;
             flags.img_archive = flags.img_archive || package.compiled_img_archive;
             flags.save_recency = flags.save_recency || package.compiled_save_recency;
+            flags.special_k_local = flags.special_k_local || package.compiled_special_k_local;
         }
     }
     *guard = Some((signature, flags));
@@ -2427,6 +2432,12 @@ pub(crate) fn compiled_img_archive_declared() -> bool
 pub(crate) fn compiled_save_recency_declared() -> bool
 {
     return compiled_fallback_flags().save_recency;
+}
+
+/// Whether any loaded package enables the compiled Special K local wrapper.
+pub(crate) fn compiled_special_k_local_declared() -> bool
+{
+    return compiled_fallback_flags().special_k_local;
 }
 
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
@@ -2897,6 +2908,18 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
             flag
         }
     };
+    let compiled_special_k_local = match table.get("compiled_special_k_local")
+    {
+        None => false,
+        Some(value) =>
+        {
+            let Some(flag) = value.as_bool() else
+            {
+                return Err("field `compiled_special_k_local` must be a boolean".to_string());
+            };
+            flag
+        }
+    };
         let capability_texts = string_list(table, "capabilities")?;
     let mut capabilities = Vec::with_capacity(capability_texts.len());
     for capability in &capability_texts
@@ -3122,6 +3145,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         compiled_save_codec,
         compiled_img_archive,
         compiled_save_recency,
+        compiled_special_k_local,
         capabilities,
         metadata,
         readme,
