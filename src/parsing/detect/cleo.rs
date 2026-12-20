@@ -112,7 +112,11 @@ pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<In
     }
     let lower = detection.lower;
     let parts = detection.parts;
-    if parts.first() == Some(&"cleo") || has_cleo_script_extension(lower)
+    let root_words = cleo_root_words();
+    let in_cleo_root = parts
+        .first()
+        .is_some_and(|part| root_words.iter().any(|word| word.as_str() == *part));
+    if in_cleo_root || has_cleo_script_extension(lower)
     {
         let notes = BTreeSet::new();
         let path = detection.path;
@@ -131,4 +135,25 @@ pub(super) fn detect_cleo_candidate(detection: &CandidateDetection) -> Option<In
         ));
     }
     return None;
+}
+
+fn cleo_root_words() -> Vec<String>
+{
+    let mut words = Vec::new();
+    for rule in crate::settings::component_rules()
+    {
+        if rule.component != Component::CLEO
+        {
+            continue;
+        }
+        for contained in &rule.contains
+        {
+            let word = contained.trim_matches('/').to_ascii_lowercase();
+            if !word.is_empty() && !word.contains('/') && !words.contains(&word)
+            {
+                words.push(word);
+            }
+        }
+    }
+    return words;
 }
