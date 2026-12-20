@@ -86,6 +86,7 @@ pub(crate) fn propose_update_operation(
         skipped: plan.skipped.clone(),
         items_requiring_archive: items_requiring_archive.clone(),
     };
+    super::validate_proposed_operation(game_root, &proposal)?;
     let now = unix_now();
     let id = format!(
         "update-{}-{}",

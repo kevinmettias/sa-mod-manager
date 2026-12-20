@@ -109,6 +109,7 @@ pub(crate) fn propose_rollback_operation(
             .collect(),
         items_requiring_archive: Vec::new(),
     };
+    super::validate_proposed_operation(game_root, &proposal)?;
     let now = unix_now();
     let id = format!("rollback-{}-{}", safe_name(batch_id), now);
     let mut operation = PackageOperation {

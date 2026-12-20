@@ -84,9 +84,9 @@ from configured roots, and are self-contained directories ready to move).
    package rule claims.
 5. **General executable plugin contract:** packages can declare executable
    `plugins.toml` modules and named operations beyond codecs; the sandbox
-   invokes them with generic JSON requests and `operation propose-deploy` runs
-   `validate_proposal` plugins before writing a proposal (with a rejecting
-   plugin smoke-tested through the binary). Classification also invokes
+   invokes them with generic JSON requests and every `operation propose-*`
+   command runs `validate_proposal` plugins before writing a proposal (with a
+   rejecting plugin smoke-tested through the binary). Classification also invokes
    package-declared `classify_entry` plugins before built-in detection, routing
    the returned open `ComponentId` through the package destination map.
    `analyze_conflict` plugins contribute validated warnings to preflight.

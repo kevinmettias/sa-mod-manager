@@ -42,6 +42,7 @@ pub(crate) fn propose_import_operation(
         skipped: Vec::new(),
         items_requiring_archive: Vec::new(),
     };
+    super::validate_proposed_operation(game_root, &proposal)?;
     let now = unix_now();
     let id = format!("import-{}-{}", safe_name(&preview.package_id), now);
     let package_path = fs::canonicalize(package)
