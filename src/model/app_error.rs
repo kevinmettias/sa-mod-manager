@@ -86,6 +86,7 @@ impl From<io::Error> for AppError
     }
 }
 
+#[cfg(feature = "gta-sa-save")]
 impl From<sa_mod_manager_gta_sa_save::SaveError> for AppError
 {
     fn from(value: sa_mod_manager_gta_sa_save::SaveError) -> Self

@@ -30,10 +30,11 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["builtin-codecs", "cleo-runtime", "game-doctors", "game-strategies", "game-support", "modloader-ini", "special-k"]
+default = ["builtin-codecs", "cleo-runtime", "game-doctors", "game-strategies", "game-support", "gta-sa-save", "modloader-ini", "special-k"]
 builtin-codecs = ["dep:sa-mod-manager-builtin-codecs"]
 cleo-runtime = ["dep:sa-mod-manager-cleo-runtime"]
 game-strategies = ["dep:sa-mod-manager-game-strategies"]
+gta-sa-save = ["dep:sa-mod-manager-gta-sa-save"]
 modloader-ini = ["dep:sa-mod-manager-modloader-ini"]
 game-doctors = ["dep:sa-mod-manager-game-doctors"]
 game-support = ["dep:sa-mod-manager-gta-sa-img", "dep:sa-mod-manager-gta-sa-readme", "dep:sa-mod-manager-gta-sa-version", "dep:sa-mod-manager-gta-iv-save"]
@@ -88,7 +89,7 @@ sa-mod-manager-cleo-runtime = { path = "crates/sa-mod-manager-cleo-runtime", opt
 sa-mod-manager-modloader-ini = { path = "crates/sa-mod-manager-modloader-ini", optional = true }
 sa-mod-manager-gta-sa-version = { path = "crates/sa-mod-manager-gta-sa-version", optional = true }
 sa-mod-manager-gta-sa-img = { path = "crates/sa-mod-manager-gta-sa-img", optional = true }
-sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save" }
+sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save", optional = true }
 sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save", optional = true }
 sa-mod-manager-game-doctors = { path = "crates/sa-mod-manager-game-doctors", optional = true }
 sa-mod-manager-gta-sa-readme = { path = "crates/sa-mod-manager-gta-sa-readme", optional = true }
