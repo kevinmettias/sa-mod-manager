@@ -163,6 +163,30 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         return;
     }
 
+    let lower_for_components = path.to_ascii_lowercase();
+    if let Some(rule) = package_components
+        .iter()
+        .find(|rule| rule.matches(&lower_for_components))
+    {
+        let mut notes = BTreeSet::new();
+        notes.insert("package-defined content component".to_string());
+        merge_install_candidate(
+            roots,
+            InstallCandidate {
+                source_root: path.to_string(),
+                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
+                target: TargetStrategy::PackageComponent,
+                package_component: Some(rule.id.clone()),
+                file_count: 1,
+                total_bytes: entry.size,
+                component_paths: BTreeSet::new(),
+                notes,
+                file_paths: vec![path.to_string()],
+            },
+        );
+        return;
+    }
+
     let gta_scripts = compatibility
         .is_some_and(|compatibility| compatibility.content.scripts_folder_root);
     // One scripts root, regardless of file type, so the whole folder lands in
@@ -221,28 +245,6 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         merge_install_candidate(roots, candidate);
         return;
     }
-    let lower_for_components = path.to_ascii_lowercase();
-    if let Some(rule) = package_components
-        .iter()
-        .find(|rule| rule.matches(&lower_for_components))
-    {
-        let mut notes = BTreeSet::new();
-        notes.insert("package-defined content component".to_string());
-        merge_install_candidate(
-            roots,
-            InstallCandidate {
-                source_root: path.to_string(),
-                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
-                target: TargetStrategy::PackageComponent,
-                package_component: Some(rule.id.clone()),
-                file_count: 1,
-                total_bytes: entry.size,
-                component_paths: BTreeSet::new(),
-                notes,
-                file_paths: vec![path.to_string()],
-            },
-        );
-    }
 }
 
 /// `[<wrapper>/]scripts` for a path inside a GTA IV/V `scripts/` folder, in
@@ -300,6 +302,39 @@ pub(in crate::planning::analysis) fn merge_install_candidate(
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn package_component_rules_take_precedence_over_compiled_detection()
+    {
+        let rule = crate::capabilities::package_store::PackageComponentRule {
+            id: crate::prelude::ComponentId::parse("seventh-asi-route").expect("component id"),
+            contains: Vec::new(),
+            prefixes: Vec::new(),
+            suffixes: vec![".asi".to_string()],
+        };
+        let mut roots = BTreeMap::new();
+        let mut state = EntryClassificationState::default();
+        classify_package_entry(
+            &PackageEntry {
+                path: "Thing.asi".to_string(),
+                size: 5,
+                is_dir: false,
+            },
+            &mut roots,
+            &mut state,
+            &[rule],
+            &[],
+            std::path::Path::new("."),
+            None,
+            false,
+        );
+        let candidate = roots.values().next().expect("a classified candidate");
+        assert_eq!(candidate.target_strategy, TargetStrategy::PackageComponent.label());
+        assert_eq!(
+            candidate.package_component.as_ref().map(|id| id.as_str()),
+            Some("seventh-asi-route")
+        );
+    }
 
     #[test]
     fn an_executable_classifier_plugin_claims_a_package_entry()

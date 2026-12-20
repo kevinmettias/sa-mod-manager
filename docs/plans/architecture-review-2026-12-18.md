@@ -75,10 +75,13 @@ from configured roots, and are self-contained directories ready to move).
    `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
    implementations. The implementations themselves remain compiled Rust;
    module-based official codecs remain open.
-4. **`TargetKind` / `Component` enums:** external packages use open
-   `ComponentId` rules and `DestinationMap`, and built-in placement/runtime
-   decisions read package data. The built-in planning/classification enums
-   remain compiled vocabulary.
+4. **`TargetKind` / `Component` enums:** package component rules are matched
+   before compiled detection, so a package can claim any path (including ones
+   built-in detectors recognise) with an open `ComponentId` and route it
+   through `DestinationMap`; executable classifier plugins run even earlier.
+   Built-in placement/runtime decisions read package data, but the built-in
+   planning/classification enums remain compiled vocabulary for paths no
+   package rule claims.
 5. **General executable plugin contract:** packages can declare executable
    `plugins.toml` modules and named operations beyond codecs; the sandbox
    invokes them with generic JSON requests and `operation propose-deploy` runs
