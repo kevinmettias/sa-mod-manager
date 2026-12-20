@@ -2280,6 +2280,20 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             .contains("no loaded package enables the compiled Special K local wrapper"),
         "package-less Special K local status reports the missing package capability: {special_k_local_text}"
     );
+    let modloader_prune = run_failing_with_env(
+        &root,
+        &["modloader", "prune", "--dry-run", "--game", &game.display().to_string()],
+        &env,
+    );
+    let modloader_prune_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&modloader_prune.stdout),
+        String::from_utf8_lossy(&modloader_prune.stderr)
+    );
+    assert!(
+        modloader_prune_text.contains("ModLoader runtime is not declared by the loaded game package"),
+        "package-less ModLoader config operations report the missing package runtime: {modloader_prune_text}"
+    );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

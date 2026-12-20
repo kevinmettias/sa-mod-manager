@@ -403,7 +403,8 @@ phrase stays unresolved instead of gaining a target. The same package-less
 fixture also proves
 bootstrap verification reports no checks, doctor reports no findings,
 preflight reports no blockers, init rejects the folder by naming the missing
-game package, save inspection refuses the compiled GTA SA save codec because
+game package, ModLoader config operations refuse without a package runtime,
+save inspection refuses the compiled GTA SA save codec because
 no loaded package declares `compiled_save_codec = true`, and asset inspection
 refuses the compiled GTA SA IMG archive codec because no loaded package
 declares `compiled_img_archive = true`. Compiled GTA IV save recency parsing

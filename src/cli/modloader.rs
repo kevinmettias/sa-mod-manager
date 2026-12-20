@@ -33,6 +33,14 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
             "unknown modloader subcommand `{subcommand}`; expected prune"
         )));
     }
+    let Some(ini) =
+        crate::workspace::modloader_layout(&game_root).and_then(|layout| layout.config_file)
+    else
+    {
+        return Err(AppError::Usage(
+            "ModLoader runtime is not declared by the loaded game package".to_string(),
+        ));
+    };
     // Held before modloader.ini is read, so a run cannot deploy its own copy
     // between this read and the rewrite; a dry run writes nothing.
     let run_lock = if dry_run
@@ -66,14 +74,6 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let content = prune
         .rendered
         .ok_or_else(|| AppError::Tool("prune produced no content".to_string()))?;
-    let Some(ini) =
-        crate::workspace::modloader_layout(&game_root).and_then(|layout| layout.config_file)
-    else
-    {
-        return Err(AppError::Usage(
-            "ModLoader runtime is not declared by the loaded game package".to_string(),
-        ));
-    };
     let journal = rewrite_game_file_journaled(
         &run_lock,
         GameFileRewrite {
