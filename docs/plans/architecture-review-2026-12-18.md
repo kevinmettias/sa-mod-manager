@@ -75,8 +75,8 @@ from configured roots, and are self-contained directories ready to move).
    missing-loader warning), adoption inventory
    paths/folders/runtime files/warnings, package baseline folder/extension rules,
    package bootstrap executable names, CLEO runtime folder/ASI/subfolder layout,
-   CLEO5 marker files and bundled-plugin prefix/extension from infrastructure
-   and placement data
+   CLEO5 marker files, bundled-plugin prefix/extension and legacy plugin
+   blacklist from infrastructure and placement data
    for baseline, doctor version and startup checks, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
    loader search folders for online-safety checks, readme target words,
    asset-folder names, game-directory names, package-layout insight rules and

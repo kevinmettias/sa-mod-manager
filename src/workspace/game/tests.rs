@@ -87,6 +87,8 @@ fn collect_cleo_diagnostics_finds_blacklist_and_text_key_conflicts()
     let base = temporary_directory("diag");
     let game = base.join("game");
     let cleo = game.join("CLEO");
+    fs::create_dir_all(&game).expect("the test fixture is created before this assertion reads it");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     fs::create_dir_all(cleo.join("cleo_plugins")).expect("the test fixture is created before this assertion reads it");
     fs::create_dir_all(cleo.join("cleo_text")).expect("the test fixture is created before this assertion reads it");
     fs::write(cleo.join(".cleo_config.ini"), "").expect("the test fixture is created before this assertion reads it"); // marks CLEO5

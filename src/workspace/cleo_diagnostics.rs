@@ -14,23 +14,16 @@ const TIMESTAMP_BYTES: usize = 24;
 
 // --- legacy plugin blacklist ---------------------------------------------
 
-/// CLEO5's built-in blacklist of legacy CLEO4 plugin files (lowercased). CLEO5
-/// refuses to load these because the bundled `SA.*` plugins supersede them; it
-/// ships them as the default `PluginBlacklist` in `.cleo_config.ini`.
-pub(crate) const DEFAULT_LEGACY_PLUGIN_BLACKLIST: [&str; 4] = [
-    "filesystemoperations.cleo",
-    "gxthook.cleo",
-    "inifiles.cleo",
-    "intoperations.cleo",
-];
-
-/// The effective plugin blacklist (lowercased filenames): the built-in legacy
-/// set plus any names listed in the config's `PluginBlacklist` key.
-pub(crate) fn plugin_blacklist(config_text: Option<&str>) -> BTreeSet<String>
+/// The effective plugin blacklist (lowercased filenames): the package-declared
+/// legacy set plus any names listed in the config's `PluginBlacklist` key.
+pub(crate) fn plugin_blacklist(
+    config_text: Option<&str>,
+    package_blacklist: &[String],
+) -> BTreeSet<String>
 {
-    let mut set: BTreeSet<String> = DEFAULT_LEGACY_PLUGIN_BLACKLIST
+    let mut set: BTreeSet<String> = package_blacklist
         .iter()
-        .map(|name| name.to_string())
+        .map(|name| name.to_ascii_lowercase())
         .collect();
     let Some(text) = config_text else {
         return set;
@@ -291,17 +284,23 @@ mod tests
     }
 
     #[test]
-    fn plugin_blacklist_combines_defaults_with_config()
+    fn plugin_blacklist_combines_package_defaults_with_config()
     {
-        let base = plugin_blacklist(None);
+        let package = [
+            "filesystemoperations.cleo".to_string(),
+            "gxthook.cleo".to_string(),
+            "inifiles.cleo".to_string(),
+            "intoperations.cleo".to_string(),
+        ];
+        let base = plugin_blacklist(None, &package);
         assert!(base.contains("inifiles.cleo"));
-        assert_eq!(base.len(), DEFAULT_LEGACY_PLUGIN_BLACKLIST.len());
+        assert_eq!(base.len(), package.len());
 
         let ini = "PluginBlacklist = Custom.cleo, Another.CLEO ; note";
-        let extended = plugin_blacklist(Some(ini));
+        let extended = plugin_blacklist(Some(ini), &package);
         assert!(extended.contains("custom.cleo"));
         assert!(extended.contains("another.cleo"));
-        assert!(extended.contains("inifiles.cleo")); // defaults still present
+        assert!(extended.contains("inifiles.cleo")); // package defaults still present
     }
 
     #[test]

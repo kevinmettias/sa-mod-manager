@@ -63,3 +63,9 @@ modules_folder = "cleo_modules"
 cleo5_markers = [".cleo_config.ini", ".config/sa.json"]
 cleo5_plugin_prefix = "sa."
 cleo5_plugin_extension = "cleo"
+blacklisted_plugins = [
+    "filesystemoperations.cleo",
+    "gxthook.cleo",
+    "inifiles.cleo",
+    "intoperations.cleo",
+]

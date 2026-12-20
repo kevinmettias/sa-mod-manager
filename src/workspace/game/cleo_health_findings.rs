@@ -122,7 +122,13 @@ pub(super) fn read_cleo_config_text(game_root: &Path) -> Option<String>
 pub(super) fn blacklisted_plugin_paths(game_root: &Path, cleo_plugins: &[PathBuf]) -> Vec<PathBuf>
 {
     let config = read_cleo_config_text(game_root);
-    let blacklist = plugin_blacklist(config.as_deref());
+    let context = crate::game::GameContext::resolve(game_root);
+    let package_blacklist: Vec<String> = context
+        .infrastructure_spec()
+        .and_then(|spec| spec.runtimes.iter().find(|runtime| runtime.kind == "cleo"))
+        .map(|runtime| runtime.blacklisted_plugins.clone())
+        .unwrap_or_default();
+    let blacklist = plugin_blacklist(config.as_deref(), &package_blacklist);
     return cleo_plugins
         .iter()
         .filter(|path| {

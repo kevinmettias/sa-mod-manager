@@ -330,6 +330,8 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) cleo5_plugin_prefix: Option<String>,
     /// Bundled CLEO5 plugin file extension (without dot).
     pub(crate) cleo5_plugin_extension: Option<String>,
+    /// Legacy plugin file names the runtime refuses to load.
+    pub(crate) blacklisted_plugins: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4961,6 +4963,22 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                     path.display()
                 ));
             }
+            let mut blacklisted_plugins = Vec::new();
+            for plugin in optional_string_list(table, "blacklisted_plugins")?
+            {
+                let lower = plugin.trim().to_ascii_lowercase();
+                if lower.is_empty() || lower.contains('/') || lower.contains('\\')
+                {
+                    return Err(format!(
+                        "{} runtime `{name}` blacklisted_plugins entry `{plugin}` must be a file name",
+                        path.display()
+                    ));
+                }
+                if !blacklisted_plugins.contains(&lower)
+                {
+                    blacklisted_plugins.push(lower);
+                }
+            }
             runtimes.push(InfrastructureRuntimeSpec {
                 name,
                 asi,
@@ -4971,6 +4989,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 cleo5_markers,
                 cleo5_plugin_prefix,
                 cleo5_plugin_extension,
+                blacklisted_plugins,
             });
         }
     }
