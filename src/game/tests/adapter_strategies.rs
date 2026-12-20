@@ -136,33 +136,39 @@ pub(super) const SAMPLE_ADAPTERS: [GameAdapterId; 6] = [
 #[test]
 fn target_placement_is_an_adapter_strategy()
 {
+    let set = bundled_packages();
     let root = PathBuf::from("game");
+    let map_for = |adapter: GameAdapterId| {
+        let package = bundled_package(&set, adapter);
+        let spec = package.placement.as_ref().expect("bundled placement data");
+        return DestinationMap::from_spec(spec);
+    };
     assert_eq!(
-        GameAdapterId::GtaIv.target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(GameAdapterId::GtaIv).target_root(&TargetKind::ASI, &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        GameAdapterId::GtaIv.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(GameAdapterId::GtaIv).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        GameAdapterId::GtaV.target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(GameAdapterId::GtaV).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaV.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(GameAdapterId::GtaV).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        GameAdapterId::SaintsRow3.target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(GameAdapterId::SaintsRow3).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaSa.target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(GameAdapterId::GtaSa).target_root(&TargetKind::ASI, &root, "pkg"),
         root
     );
     assert_eq!(
-        GameAdapterId::GtaSa.target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
+        map_for(GameAdapterId::GtaSa).target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
 }
@@ -170,47 +176,21 @@ fn target_placement_is_an_adapter_strategy()
 #[test]
 fn placement_selection_is_authoritative()
 {
-    let root = PathBuf::from("game");
-    // Reporting and execution resolve the same selected id for every adapter.
-    for adapter in SAMPLE_ADAPTERS
+    let set = bundled_packages();
+    let cases = [
+        (GameAdapterId::GtaSa, "modloader"),
+        (GameAdapterId::GtaIv, "gta-iv-loose"),
+        (GameAdapterId::GtaV, "gta-v-loose"),
+        (GameAdapterId::SaintsRow2, "saints-row-loose"),
+        (GameAdapterId::SaintsRow3, "saints-row-loose"),
+        (GameAdapterId::SaintsRow3Remastered, "saints-row-loose"),
+    ];
+    for (adapter, expected) in cases
     {
-        let selected = adapter.strategy_selection().placement;
-        let strategy = adapter.placement_strategy();
-        assert_eq!(strategy.id(), selected, "{}", adapter.as_str());
-        for kind in [
-            TargetKind::ASI,
-            TargetKind::CLEO,
-            TargetKind::CLEO_PLUGIN,
-            TargetKind::SCRIPTS,
-            TargetKind::MODLOADER,
-        ]
-        {
-            assert_eq!(
-                adapter.target_root(&kind, &root, "pkg"),
-                strategy.target_root(&kind, &root, "pkg"),
-                "{} places a target as its selected strategy does",
-                adapter.as_str()
-            );
-        }
-    }
-    // Changing the selected id changes execution: GTA IV selecting `modloader`
-    // routes CLEO plug-ins as the ModLoader placement strategy does.
-    let mut changed = GameAdapterId::GtaIv.strategy_selection();
-    changed.placement = PlacementStrategy::ModLoader.id().to_string();
-    let resolved = PlacementStrategy::from_id(&changed.placement).expect("a registered placement strategy");
-    assert_eq!(
-        resolved.target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
-        root.join("CLEO").join("cleo_plugins")
-    );
-    assert_eq!(
-        resolved.overlay_target(&root, "update/update.rpf"),
-        None,
-        "and the overlay follows the selected strategy too"
-    );
-    // Every registered strategy round-trips through its id.
-    for strategy in PlacementStrategy::ALL
-    {
-        assert_eq!(PlacementStrategy::from_id(strategy.id()), Some(strategy));
+        let package = bundled_package(&set, adapter);
+        let metadata = package.metadata.as_ref().expect("bundled package metadata");
+        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
+        assert_eq!(strategies.placement, expected, "{}", adapter.as_str());
     }
 }
 
@@ -266,21 +246,27 @@ fn a_package_destination_map_places_content()
 #[test]
 fn overlay_recognition_is_an_adapter_strategy()
 {
+    let set = bundled_packages();
     let root = PathBuf::from("game");
+    let map_for = |adapter: GameAdapterId| {
+        let package = bundled_package(&set, adapter);
+        let spec = package.placement.as_ref().expect("bundled placement data");
+        return DestinationMap::from_spec(spec);
+    };
     assert_eq!(
-        GameAdapterId::GtaV.overlay_target(&root, "update/update.rpf"),
+        map_for(GameAdapterId::GtaV).overlay_target(&root, "update/update.rpf"),
         Some(root.join("update").join("update.rpf"))
     );
     assert_eq!(
-        GameAdapterId::SaintsRow3.overlay_target(&root, "Mods/MyMod/x.xtbl"),
+        map_for(GameAdapterId::SaintsRow3).overlay_target(&root, "Mods/MyMod/x.xtbl"),
         Some(root.join("Mods").join("MyMod").join("x.xtbl"))
     );
     assert_eq!(
-        GameAdapterId::SaintsRow3.overlay_target(&root, "optional_mod_stuff/x.xtbl"),
+        map_for(GameAdapterId::SaintsRow3).overlay_target(&root, "optional_mod_stuff/x.xtbl"),
         None
     );
     assert_eq!(
-        GameAdapterId::GtaSa.overlay_target(&root, "update/update.rpf"),
+        map_for(GameAdapterId::GtaSa).overlay_target(&root, "update/update.rpf"),
         None
     );
 }
@@ -293,8 +279,10 @@ fn every_adapter_answers_the_policy_surface()
     {
         assert!(!adapter.as_str().is_empty());
         assert!(!adapter.display_name().is_empty());
+        let package = bundled_package(&set, adapter);
+        let metadata = package.metadata.as_ref().expect("bundled package metadata");
         assert!(
-            !adapter.placement_rules().is_empty(),
+            !metadata.placement_rules.is_empty(),
             "{} has no placement guidance",
             adapter.as_str()
         );
@@ -597,7 +585,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
                 ConflictStrategy::from_id(&conflicts.strategy).expect("valid conflict strategy"),
                 "modloader/ModA/data/handling.cfg"
             ),
-            adapter.has_game_resource_file_merge("modloader/ModA/data/handling.cfg"),
+            adapter == GameAdapterId::GtaSa,
             "{} merge semantics",
             adapter.as_str()
         );
@@ -1039,27 +1027,18 @@ fn catalog_and_patcher_rules_are_adapter_strategies()
 #[test]
 fn unknown_folder_placement_is_an_adapter_strategy()
 {
+    let set = bundled_packages();
     let root = PathBuf::from("game");
-    assert_eq!(
-        GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", SourceShape::Folder),
-        Some(root.join("menyooStuff"))
-    );
-    assert_eq!(
-        GameAdapterId::GtaIv.unknown_folder_target(&root, "Some Mod/Main", SourceShape::Folder),
-        Some(root.join("Some Mod/Main"))
-    );
-    assert_eq!(
-        GameAdapterId::GtaSa.unknown_folder_target(&root, "menyooStuff", SourceShape::Folder),
-        None
-    );
-    assert_eq!(
-        GameAdapterId::GtaV.unknown_folder_target(&root, "menyooStuff", SourceShape::File),
-        None
-    );
-    assert_eq!(
-        GameAdapterId::GtaV.unknown_folder_target(&root, ".", SourceShape::Folder),
-        None
-    );
+    let map_for = |adapter: GameAdapterId| {
+        let package = bundled_package(&set, adapter);
+        let spec = package.placement.as_ref().expect("bundled placement data");
+        return DestinationMap::from_spec(spec);
+    };
+    let _ = root;
+    assert!(map_for(GameAdapterId::GtaV).keeps_unknown_folders());
+    assert!(map_for(GameAdapterId::GtaIv).keeps_unknown_folders());
+    assert!(!map_for(GameAdapterId::GtaSa).keeps_unknown_folders());
+    assert!(!map_for(GameAdapterId::SaintsRow2).keeps_unknown_folders());
 }
 
 #[test]

@@ -447,7 +447,11 @@ CLEO, ModLoader or OpenIV behavior.
    predicates are retired too: save roots, slot scanning, snapshot candidates
    and copy/classification checks read only the loaded package's `saves.toml`
    and `compatibility.toml` specifications, and `SaveRules` carries only a
-   package spec.
+   package spec. The compiled placement strategy table (`PlacementStrategy`,
+   per-adapter target roots/overlay recognition, placement guidance, OpenIV
+   scaffold flags and unknown-folder routing) and the compiled merge-semantics
+   adapter method are retired too: `DestinationMap` reads package placement
+   data directly and tests exercise it against bundled package maps.
    `TargetKind` is no longer a closed enum: it is an open keyed type
    (`Cow<'static, str>`) with built-in keys as associated constants and
    `custom`/manifest keys accepted anywhere a destination is read, formatted or

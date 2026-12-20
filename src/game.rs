@@ -99,10 +99,6 @@ pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
 }
 
 pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy};
-#[cfg(test)]
-pub(crate) use crate::game_strategies::PlacementStrategy;
-#[cfg(test)]
-pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 
 #[cfg(test)]
 mod tests;

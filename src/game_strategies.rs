@@ -23,8 +23,6 @@ pub(crate) use self::merge_semantics::has_game_resource_file_merge_with;
 pub(crate) use self::merge_semantics::is_loose_loader_data_file_with;
 pub(crate) use self::load_order::LoadOrderStrategy;
 pub(crate) use self::placement::DestinationMap;
-#[cfg(test)]
-pub(crate) use self::placement::{PlacementStrategy, destination_map_for_root, platform_destination_map_for_root};
 
 #[cfg(test)]
 mod strategy_boundary_tests;

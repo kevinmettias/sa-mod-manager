@@ -1,23 +1,6 @@
 //! Merge semantics: which game-resource files an adapter's loader merges by record or reads by name from a mod folder.
 
-#[cfg(test)]
-use crate::game::GameAdapterId;
 use crate::prelude::normalize_path;
-
-#[cfg(test)]
-impl GameAdapterId
-{
-    /// Whether this adapter's runtime merges a shared game-resource file by
-    /// record instead of letting one copy win. San Andreas is the only in-scope
-    /// game with ModLoader's std.data mergers, and they apply only inside the
-    /// `modloader/<folder>/` sandbox; a loose-placement adapter copies one
-    /// winner per target, so a shared `.ide` or `handling.cfg` there is an
-    /// override, not a merge.
-    pub(crate) fn has_game_resource_file_merge(self, target: &str) -> bool
-    {
-        return has_game_resource_file_merge_with(self.conflict_strategy(), target);
-    }
-}
 
 /// Whether a game with ModLoader-style runtime mechanics reads this data file
 /// by name from a mod folder; package metadata selects the runtime.
