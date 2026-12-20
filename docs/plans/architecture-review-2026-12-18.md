@@ -394,7 +394,9 @@ production and test path. A package-removal smoke gate
 (`removing_all_packages_leaves_no_compiled_gta_behavior`) runs the binary
 against empty package roots and proves discovery, component/risk analysis,
 placement planning and manual-payload classification expose no compiled GTA,
-CLEO, ModLoader or OpenIV behavior; the same package-less fixture also proves
+CLEO, ModLoader or OpenIV behavior; a readme line naming the old GTA SA root
+phrase stays unresolved instead of gaining a target. The same package-less
+fixture also proves
 bootstrap verification reports no checks, doctor reports no findings,
 preflight reports no blockers, init rejects the folder by naming the missing
 game package, save inspection refuses the compiled GTA SA save codec because

@@ -2065,6 +2065,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             ("speedo.cs", b"cs"),
             ("handling.cfg", b"cfg"),
             ("main.scm", b"scm"),
+            ("README.txt", b"copy the plugin folder to the folder where gta sa exe is"),
         ],
     );
     let packages_arg = packages.display().to_string();
@@ -2116,6 +2117,11 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
             && analyzed_text.contains("install candidates:\n  none detected")
             && analyzed_text.contains("risks:\n  none"),
         "no compiled component/risk classification remains: {analyzed_text}"
+    );
+    assert!(
+        analyzed_text.contains("target not found")
+            && !analyzed_text.contains("readme instructions:\n  none"),
+        "the package-less readme line stays unresolved instead of matching compiled GTA root phrases: {analyzed_text}"
     );
     assert!(
         analyzed_text.contains("manual placement")
