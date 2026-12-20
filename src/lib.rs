@@ -29,6 +29,8 @@ mod prelude
     pub(crate) use crate::constants::builtin_component_rules;
     #[cfg(test)]
     pub(crate) use crate::workspace::scan_saves_for_adapter;
+    #[cfg(test)]
+    pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{
         CLEO_SCRIPT_EXTENSIONS, builtin_context_rules, has_cleo_script_extension,
     };
@@ -70,7 +72,7 @@ mod prelude
     };
     pub(crate) use crate::parsing::{
         backup_relative_for_destination, classify_component, classify_context, classify_risk,
-        collect_files_following_links, collect_files_recursive, copy_tree_contents, detect_install_candidate, detect_install_candidate_with_context, detect_install_candidate_with_rules, detect_option_group,
+        collect_files_following_links, collect_files_recursive, copy_tree_contents, detect_install_candidate_with_context, detect_option_group,
         ensure_destination_allowed, ensure_no_reparse_points, find_reparse_points,
         is_conditional_folder_name,
         extract_archive_entry_to_file, extract_archive_to_directory,

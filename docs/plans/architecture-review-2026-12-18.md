@@ -210,7 +210,9 @@ production and test path:
    candidate views no longer carry adapter values, and `GameContext` no longer
    exposes an `adapter()` accessor; callers that need the compiled install's
    identity read it from the resolved install only where the save-set label
-   still records it.
+   still records it. The adapter-taking detection entry points and their
+   package-lookup helpers are test-only, leaving production detection on the
+   context-driven path.
 3. **Stage 2 — policy fallbacks:** remove compiled placement, conflict,
    deployment, load-order, hazard, bootstrap and diagnostic fallbacks.
 4. **Stage 3 — compiled adapter and codec cleanup:** delete `GameAdapterId`

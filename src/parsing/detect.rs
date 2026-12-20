@@ -28,6 +28,7 @@ use self::candidate_assembly::{DetectedInstallTarget, component_root, install_ca
 /// A detection drops two wrapper path parts.
 const DETECTION_OFFSET: usize = 2;
 
+#[cfg(test)]
 pub(crate) fn detect_install_candidate(
     path: &str,
     size: u64,
@@ -37,6 +38,7 @@ pub(crate) fn detect_install_candidate(
     return detect_install_candidate_with_rules(path, size, adapter, None);
 }
 
+#[cfg(test)]
 pub(crate) fn detect_install_candidate_with_rules(
     path: &str,
     size: u64,

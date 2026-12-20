@@ -1,7 +1,7 @@
 //! Classifies package entries into install candidates, option groups and plugin-config placements.
 
 use crate::prelude::{
-    BTreeMap, BTreeSet, Component, EntryClassificationState, GameAdapterId, InstallCandidate, PackageEntry,
+    BTreeMap, BTreeSet, Component, EntryClassificationState, InstallCandidate, PackageEntry,
     PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_context,
     detect_option_group, file_name, has_cleo_script_extension, is_conditional_folder_name,
     is_documentation_path, is_legal_document_name, is_package_reads_in_process, is_parenthesized_name, is_readme_name,

@@ -59,6 +59,7 @@ impl StrategySelection
     /// The strategy ids the loaded package selects for this adapter's
     /// variants. With no package loaded, every id is empty rather than a
     /// compiled fallback.
+    #[cfg(test)]
     pub(crate) fn for_adapter(adapter: GameAdapterId) -> Self
     {
         let Some(ids) = crate::game::strategy_ids_for_adapter(adapter) else

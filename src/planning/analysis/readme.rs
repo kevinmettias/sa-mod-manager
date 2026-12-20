@@ -1,7 +1,7 @@
 //! Reads a package's readmes into documents, install instructions, install options and insights.
 
 use crate::prelude::{
-    AppError, BTreeMap, BTreeSet, Component, GameAdapterId, GameInstall, InstallCandidate, ManualPayload, PackageEntry,
+    AppError, BTreeMap, BTreeSet, Component, InstallCandidate, ManualPayload, PackageEntry,
     PackageReport, Path, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,
     compact_name, discover_install_at, document_text, file_name, file_stem, has_conflict_marker, is_change_log_name,
     is_documentation_path, is_drive_segment, is_path_under_folder, is_uninstall_path, name_words, normalize_path,

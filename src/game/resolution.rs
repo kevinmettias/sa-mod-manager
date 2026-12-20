@@ -899,6 +899,7 @@ fn load_package_for_adapter(
 
 /// Strategy implementation ids the loaded package selects for a compiled
 /// adapter.
+#[cfg(test)]
 pub(crate) fn strategy_ids_for_adapter(
     adapter: GameAdapterId,
 ) -> Option<crate::capabilities::package_store::StrategyIds>
@@ -908,6 +909,7 @@ pub(crate) fn strategy_ids_for_adapter(
 
 /// The compatibility/content rules a loaded package declares for a compiled
 /// adapter.
+#[cfg(test)]
 pub(crate) fn compatibility_spec_for_adapter(
     adapter: GameAdapterId,
 ) -> Option<crate::capabilities::package_store::CompatibilitySpec>
@@ -925,6 +927,7 @@ pub(crate) fn adopt_spec_for_adapter(
 
 /// Whether the package for a compiled adapter declares the SA compatibility
 /// catalog's runtime mechanics.
+#[cfg(test)]
 pub(crate) fn adapter_uses_sa_compatibility_catalog(adapter: GameAdapterId) -> bool
 {
     return load_package_for_adapter(adapter)
