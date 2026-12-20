@@ -75,7 +75,7 @@ from configured roots, and are self-contained directories ready to move).
    missing-loader warning), adoption inventory
    paths/folders/runtime files/warnings, package baseline folder/extension rules,
    package bootstrap executable names, CLEO runtime folder/ASI/subfolder layout
-   (plugins, modules, text, saves, config file and opcode database), CLEO5
+   (plugins, modules, text, saves, config file, opcode database and log file), CLEO5
    marker files, bundled-plugin prefix/extension, bundled plugin checklist and
    legacy plugin blacklist from infrastructure and placement data
    for baseline, doctor version and startup checks, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and

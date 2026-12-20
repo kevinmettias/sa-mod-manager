@@ -38,6 +38,7 @@ pub(super) struct CleoLayout
     pub(super) saves: Option<PathBuf>,
     pub(super) config_file: Option<PathBuf>,
     pub(super) opcode_database: Option<PathBuf>,
+    pub(super) log: Option<PathBuf>,
     pub(super) bundled_plugins: Vec<String>,
     pub(super) asi_names: Vec<String>,
     cleo5_markers: Vec<String>,
@@ -83,6 +84,7 @@ pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         .opcode_database
         .as_deref()
         .map(|file| folder.join(file));
+    let log = runtime.log_file.as_deref().map(|file| folder.join(file));
     let mut asi_names = vec![runtime.asi.clone()];
     let lower = runtime.asi.to_ascii_lowercase();
     if !asi_names.contains(&lower)
@@ -97,6 +99,7 @@ pub(super) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         saves,
         config_file,
         opcode_database,
+        log,
         bundled_plugins: runtime.bundled_plugins.clone(),
         asi_names,
         cleo5_markers: runtime.cleo5_markers.clone(),

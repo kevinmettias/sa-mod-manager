@@ -73,6 +73,7 @@ config_file = ".cleo_config.ini"
 opcode_database = ".config/sa.json"
 text_folder = "cleo_text"
 saves_folder = "cleo_saves"
+log_file = "cleo.log"
 bundled_plugins = [
     "SA.Audio",
     "SA.DebugUtils",

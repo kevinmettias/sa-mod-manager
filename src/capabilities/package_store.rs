@@ -344,6 +344,8 @@ pub(crate) struct InfrastructureRuntimeSpec
     pub(crate) saves_folder: Option<String>,
     /// Plugin names the runtime ships, listed by the inventory checklist.
     pub(crate) bundled_plugins: Vec<String>,
+    /// Runtime log file relative to `folder`.
+    pub(crate) log_file: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -4995,6 +4997,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let opcode_database = optional_rel("opcode_database")?;
             let text_folder = optional_rel("text_folder")?;
             let saves_folder = optional_rel("saves_folder")?;
+            let log_file = optional_rel("log_file")?;
             let mut bundled_plugins = Vec::new();
             for plugin in optional_string_list(table, "bundled_plugins")?
             {
@@ -5031,6 +5034,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 text_folder,
                 saves_folder,
                 bundled_plugins,
+                log_file,
             });
         }
     }
