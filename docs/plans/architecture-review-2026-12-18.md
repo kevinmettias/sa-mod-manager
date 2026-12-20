@@ -351,9 +351,12 @@ preflight reports no blockers, init rejects the folder by naming the missing
 game package, save inspection refuses the compiled GTA SA save codec because
 no loaded package declares `compiled_save_codec = true`, and asset inspection
 refuses the compiled GTA SA IMG archive codec because no loaded package
-declares `compiled_img_archive = true`. Both compiled fallbacks are now enabled
-by package data rather than implicitly: the bundled `gta-sa` manifest opts in,
-and removing the package leaves only the missing-capability error.
+declares `compiled_img_archive = true`. Compiled GTA IV save recency parsing
+is likewise enabled only by `compiled_save_recency = true` (declared by the
+bundled `gta-iv` manifest), so without it save times keep their recorded order
+and no GTA IV save headers are decoded. All three compiled fallbacks are
+enabled by package data rather than implicitly, and removing the package
+leaves only the missing-capability or neutral behavior.
 
 1. **Stage 0 — package availability:** embed or stage the bundled packages for
    every executable/test entry point, then add a strict test asserting a

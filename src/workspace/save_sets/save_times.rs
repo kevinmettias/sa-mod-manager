@@ -14,17 +14,37 @@
 use super::{Path, PathBuf, SaveFileManifest, BTreeMap, AppError, ErrorContext, Duration, UNIX_EPOCH, fs};
 
 #[cfg(feature = "game-support")]
-use sa_mod_manager_gta_iv_save::{SaveRecencyKey, is_save_name, recency_key};
+use sa_mod_manager_gta_iv_save::SaveRecencyKey;
 #[cfg(all(test, feature = "game-support"))]
 pub(crate) use sa_mod_manager_gta_iv_save::sample_save_bytes as sample_gta_iv_save_bytes;
 
 #[cfg(not(feature = "game-support"))]
 type SaveRecencyKey = (u64, u64);
 
+#[cfg(feature = "game-support")]
+fn is_save_name(name: &str) -> bool
+{
+    if !crate::capabilities::compiled_save_recency_declared()
+    {
+        return false;
+    }
+    return sa_mod_manager_gta_iv_save::is_save_name(name);
+}
+
 #[cfg(not(feature = "game-support"))]
 fn is_save_name(_name: &str) -> bool
 {
     return false;
+}
+
+#[cfg(feature = "game-support")]
+fn recency_key(path: &Path, name: &str) -> Option<SaveRecencyKey>
+{
+    if !crate::capabilities::compiled_save_recency_declared()
+    {
+        return None;
+    }
+    return sa_mod_manager_gta_iv_save::recency_key(path, name);
 }
 
 #[cfg(not(feature = "game-support"))]
