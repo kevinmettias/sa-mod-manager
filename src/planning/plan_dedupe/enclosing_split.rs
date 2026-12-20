@@ -147,7 +147,7 @@ fn split_folder(
         }
         parts.push(InstallOperation {
             source_root: child,
-            target_kind: operation.target_kind,
+            target_kind: operation.target_kind.clone(),
             target_root: target,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),

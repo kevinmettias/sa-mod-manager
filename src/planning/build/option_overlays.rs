@@ -79,7 +79,7 @@ pub(super) fn retarget_option_overlays(operations: &mut [InstallOperation], repo
         let Some(tree) = operations.get(large) else {
             continue;
         };
-        let target_kind = tree.target_kind;
+        let target_kind = tree.target_kind.clone();
         let note = format!(
             "overlay of `{}`: the same file names land in its ModLoader folder",
             tree.source_root

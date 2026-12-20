@@ -193,8 +193,10 @@ pub(super) fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id
         // SA's ASI loaders read plugins from `scripts/` as well as beside the
         // executable; a readme that names the scripts folder means that one.
         TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap => game_root.to_path_buf(),
-        TargetKind::DirectManaged => game_root.to_path_buf(),
+        TargetKind::Bootstrap | TargetKind::DirectManaged | TargetKind::Custom(_) =>
+        {
+            game_root.to_path_buf()
+        }
     };
 }
 
@@ -212,7 +214,7 @@ pub(super) fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
         }
         TargetKind::Cleo | TargetKind::CleoText | TargetKind::CleoSaves => game_root.join("scripts"),
         TargetKind::Scripts => game_root.join("scripts"),
-        TargetKind::Bootstrap | TargetKind::DirectManaged => game_root.to_path_buf(),
+        TargetKind::Bootstrap | TargetKind::DirectManaged | TargetKind::Custom(_) => game_root.to_path_buf(),
     };
 }
 
@@ -233,7 +235,8 @@ pub(super) fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
         | TargetKind::CleoModules
         | TargetKind::Asi
         | TargetKind::Bootstrap
-        | TargetKind::DirectManaged => game_root.to_path_buf(),
+        | TargetKind::DirectManaged
+        | TargetKind::Custom(_) => game_root.to_path_buf(),
     };
 }
 

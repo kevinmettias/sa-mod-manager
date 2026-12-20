@@ -246,7 +246,8 @@ pub(super) fn manifest_install_root_from_json(root: WrapInstallRootFile) -> Mani
 
 pub(super) fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
 {
-    return match kind.to_ascii_lowercase().as_str()
+    let lower = kind.to_ascii_lowercase();
+    return match lower.as_str()
     {
         "modloader" => Some(TargetKind::ModLoader),
         "cleo" => Some(TargetKind::Cleo),
@@ -260,6 +261,8 @@ pub(super) fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
         "direct" | "directmanaged" | "direct_managed" | "direct-managed" => {
             Some(TargetKind::DirectManaged)
         }
-        _ => None,
+        _ => crate::prelude::DestinationId::parse(&lower)
+            .ok()
+            .map(TargetKind::Custom),
     };
 }

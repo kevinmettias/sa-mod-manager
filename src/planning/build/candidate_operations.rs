@@ -136,7 +136,7 @@ pub(super) fn push_split_operations(
         notes.push(format!("split install of {source}: {file}"));
         context.operations.push(InstallOperation {
             source_root: file,
-            target_kind,
+            target_kind: target_kind.clone(),
             target_root: target_root.clone(),
             file_count: stats.file_count,
             total_bytes: stats.total_bytes,
@@ -274,7 +274,7 @@ pub(super) fn push_plan_operation(
                     child: &child,
                     source: &source,
                 },
-                target_kind,
+                target_kind.clone(),
                 &target_root,
                 context,
             );

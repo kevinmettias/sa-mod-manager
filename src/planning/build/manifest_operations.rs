@@ -74,7 +74,7 @@ pub(super) fn push_manifest_operation(
     let target_root = options.game_root.join(target_rel);
     collections.operations.push(InstallOperation {
         source_root: source,
-        target_kind: root.kind,
+        target_kind: root.kind.clone(),
         target_root,
         file_count: stats.file_count,
         total_bytes: stats.total_bytes,

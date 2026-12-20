@@ -46,6 +46,6 @@ pub(super) fn target_order(kind: &TargetKind) -> u8
         TargetKind::CleoSaves => TARGET_ORDER_CLEO_SAVES,
         TargetKind::Scripts => TARGET_ORDER_SCRIPTS,
         TargetKind::Asi => TARGET_ORDER_ASI,
-        TargetKind::DirectManaged => TARGET_ORDER_DIRECT_MANAGED,
+        TargetKind::DirectManaged | TargetKind::Custom(_) => TARGET_ORDER_DIRECT_MANAGED,
     };
 }

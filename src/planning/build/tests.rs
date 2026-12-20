@@ -106,6 +106,21 @@ fn an_option_variant_is_retargeted_onto_the_modloader_tree_it_variants()
     );
 }
 
+#[test]
+fn a_package_component_keeps_its_open_target_kind()
+{
+    let mut candidate = candidate_with(Component::Asi);
+    candidate.component_paths.clear();
+    candidate.package_component =
+        Some(crate::prelude::ComponentId::parse("seventh-route").expect("component id"));
+    assert_eq!(
+        target_kind(&candidate),
+        TargetKind::Custom(
+            crate::prelude::DestinationId::parse("seventh-route").expect("destination id")
+        )
+    );
+}
+
 fn operation_error(kind: TargetKind, target: &str, files: usize) -> InstallOperation
 {
     return InstallOperation {

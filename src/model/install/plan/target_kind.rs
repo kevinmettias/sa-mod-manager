@@ -1,8 +1,11 @@
 use crate::prelude::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum TargetKind
 {
+    /// A package-defined open destination key from placement data or a wrap
+    /// manifest.
+    Custom(DestinationId),
     ModLoader,
     /// CLEO scripts (`.cs`/`.cs4`/`.cs3`) that live directly in `CLEO/`.
     Cleo,
@@ -38,6 +41,7 @@ impl fmt::Display for TargetKind
             TargetKind::Scripts => write!(f, "scripts"),
             TargetKind::Bootstrap => write!(f, "bootstrap"),
             TargetKind::DirectManaged => write!(f, "direct-managed"),
+            TargetKind::Custom(id) => write!(f, "{id}"),
         };
     }
 }

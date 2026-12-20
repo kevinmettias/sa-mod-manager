@@ -79,7 +79,7 @@ fn gta_iv_update_overlay_archives_install_instead_of_waiting_for_openiv()
             .operations
             .iter()
             .find(|operation| operation.source_root == source)
-            .map(|operation| (operation.target_root.clone(), operation.target_kind));
+            .map(|operation| (operation.target_root.clone(), operation.target_kind.clone()));
     };
     let sources: Vec<&str> = plan
         .operations

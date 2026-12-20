@@ -99,10 +99,12 @@ from configured roots, and are self-contained directories ready to move).
    before compiled detection, so a package can claim any path (including ones
    built-in detectors recognise) with an open `ComponentId` and route it
    through `DestinationMap`; executable classifier plugins run even earlier.
-   Component recognition rules can now carry an open `Component::Custom(ComponentId)`
-   family from shared package `components.toml` rules. Built-in placement/runtime
-   decisions read package data, but the remaining built-in `Component` variants
-   and `TargetKind` planning enum remain compiled vocabulary for paths no package
+   Component recognition rules can carry an open `Component::Custom(ComponentId)`
+   family from shared package `components.toml` rules, and planning targets can
+   carry an open `TargetKind::Custom(DestinationId)` for package component rules
+   and open `.wrap` manifest kinds. Built-in placement/runtime decisions read
+   package data, while built-in detector/classification logic still produces
+   the built-in `Component` and `TargetKind` vocabularies for paths no package
    rule claims.
 5. **General executable plugin contract:** packages can declare executable
    `plugins.toml` modules and named operations beyond codecs; the sandbox

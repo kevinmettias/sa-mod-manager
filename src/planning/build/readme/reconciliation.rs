@@ -101,7 +101,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         operation.target_kind == TargetKind::Bootstrap
             && is_same_source_root(&operation.source_root, &source)
     }) {
-        Some(runtime) => (runtime.target_kind, runtime.target_root.clone()),
+        Some(runtime) => (runtime.target_kind.clone(), runtime.target_root.clone()),
         None => (target_kind, target_root),
     };
     let stats = context.index.stats(&source);
@@ -352,7 +352,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
                 context,
                 &source,
                 PlannedTarget {
-                    kind: target_kind,
+                    kind: target_kind.clone(),
                     root: &target_root,
                 },
             );

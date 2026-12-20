@@ -44,7 +44,7 @@ pub(in crate::planning::build) fn plugin_configs_left_by_refinement(
         let stats = context.index.stats(&path);
         configs.push(InstallOperation {
             source_root: path,
-            target_kind: target.kind,
+            target_kind: target.kind.clone(),
             target_root: target.root.to_path_buf(),
             file_count: stats.file_count,
             total_bytes: stats.total_bytes,
@@ -133,7 +133,7 @@ pub(in crate::planning::build) fn residual_readme_operations(
         let stats = context.index.stats(&path);
         rescued.push(InstallOperation {
             source_root: path,
-            target_kind: request.target_kind,
+            target_kind: request.target_kind.clone(),
             target_root: request.target_root.to_path_buf(),
             file_count: stats.file_count,
             total_bytes: stats.total_bytes,
@@ -236,7 +236,7 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
             }
             created.push(InstallOperation {
                 source_root: source,
-                target_kind: coarse.target_kind,
+                target_kind: coarse.target_kind.clone(),
                 target_root: coarse.target_root.join(&top),
                 file_count: stats.file_count,
                 total_bytes: stats.total_bytes,

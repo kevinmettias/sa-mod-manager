@@ -16,6 +16,11 @@ pub(super) fn honest_target_kind(kind: TargetKind, placement: &PlanPlacement) ->
 
 pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
 {
+    if let Some(component) = &candidate.package_component
+        && let Ok(id) = crate::prelude::DestinationId::parse(component.as_str())
+    {
+        return TargetKind::Custom(id);
+    }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if candidate.component_paths.contains(&Component::ModLoader)
         || candidate.target.is_game_root()
