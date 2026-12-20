@@ -723,6 +723,18 @@ pub(crate) struct RuntimeStepSpec
     pub(crate) files: Vec<String>,
 }
 
+/// One recognized package layout a package declares in `readme.toml`.
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+pub(crate) struct LayoutRuleSpec
+{
+    pub(crate) id: String,
+    pub(crate) all_components: Vec<String>,
+    pub(crate) any_components: Vec<String>,
+    pub(crate) path_folders: Vec<String>,
+    pub(crate) trigger: Option<String>,
+    pub(crate) text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
 pub(crate) struct ReadmeSpec
 {
@@ -730,6 +742,7 @@ pub(crate) struct ReadmeSpec
     pub(crate) loader_veto_phrases: Vec<String>,
     pub(crate) loader_free_phrases: Vec<String>,
     pub(crate) runtime_steps: Vec<RuntimeStepSpec>,
+    pub(crate) layouts: Vec<LayoutRuleSpec>,
 }
 
 /// One content hazard detector a package declares for its game in
@@ -1592,12 +1605,20 @@ fn merge_readme_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loade
                 spec.runtime_steps.push(step.clone());
             }
         }
+        for layout in &readme.layouts
+        {
+            if !spec.layouts.contains(layout)
+            {
+                spec.layouts.push(layout.clone());
+            }
+        }
     }
     resolved.readme = (declared
         || !spec.loader_names.is_empty()
         || !spec.loader_veto_phrases.is_empty()
         || !spec.loader_free_phrases.is_empty()
-        || !spec.runtime_steps.is_empty())
+        || !spec.runtime_steps.is_empty()
+        || !spec.layouts.is_empty())
     .then_some(spec);
 }
 
@@ -3214,13 +3235,95 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
             runtime_steps.push(RuntimeStepSpec { label, names, files });
         }
     }
+    let mut layouts = Vec::new();
+    if let Some(entries) = root.get("layout")
+    {
+        let Some(entries) = entries.as_array() else
+        {
+            return Err(format!("{} field `layout` must be an array of tables", path.display()));
+        };
+        for entry in entries
+        {
+            let Some(rule) = entry.as_table() else
+            {
+                return Err(format!("{} layout entries must be tables", path.display()));
+            };
+            let id = required_text(rule, "id")?.trim().to_string();
+            if id.is_empty()
+                || !id
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
+            {
+                return Err(format!("{} layout id `{id}` is not a short identifier", path.display()));
+            }
+            let all_components = optional_string_list(rule, "all_components")?;
+            let any_components = optional_string_list(rule, "any_components")?;
+            for component in all_components.iter().chain(any_components.iter())
+            {
+                if ComponentId::parse(component).is_err()
+                {
+                    return Err(format!(
+                        "{} layout `{id}` component `{component}` is not a component id",
+                        path.display()
+                    ));
+                }
+            }
+            let mut path_folders = Vec::new();
+            for folder in optional_string_list(rule, "path_folders")?
+            {
+                validate_folder_name("layout path folder", &folder)?;
+                path_folders.push(folder.to_ascii_lowercase());
+            }
+            let trigger = match rule.get("trigger")
+            {
+                None => None,
+                Some(value) =>
+                {
+                    let Some(trigger) = value.as_str() else
+                    {
+                        return Err(format!("{} layout `{id}` trigger must be a string", path.display()));
+                    };
+                    if !matches!(trigger, "streaming_nodes" | "player_img")
+                    {
+                        return Err(format!(
+                            "{} layout `{id}` trigger `{trigger}` must be `streaming_nodes` or `player_img`",
+                            path.display()
+                        ));
+                    }
+                    Some(trigger.to_string())
+                }
+            };
+            let text = required_text(rule, "text")?.trim().to_string();
+            if text.is_empty()
+            {
+                return Err(format!("{} layout `{id}` text must not be empty", path.display()));
+            }
+            let has_selector = !all_components.is_empty()
+                || !any_components.is_empty()
+                || !path_folders.is_empty()
+                || trigger.is_some();
+            if !has_selector
+            {
+                return Err(format!("{} layout `{id}` declares no selector", path.display()));
+            }
+            layouts.push(LayoutRuleSpec {
+                id,
+                all_components,
+                any_components,
+                path_folders,
+                trigger,
+                text,
+            });
+        }
+    }
     if loader_names.is_empty()
         && loader_veto_phrases.is_empty()
         && loader_free_phrases.is_empty()
         && runtime_steps.is_empty()
+        && layouts.is_empty()
     {
         return Err(format!(
-            "{} readme capability declares no loader vocabulary or runtime steps",
+            "{} readme capability declares no loader vocabulary, runtime steps or layouts",
             path.display()
         ));
     }
@@ -3229,6 +3332,7 @@ fn parse_readme_spec(path: &Path) -> Result<ReadmeSpec, String>
         loader_veto_phrases,
         loader_free_phrases,
         runtime_steps,
+        layouts,
     });
 }
 

@@ -8,13 +8,20 @@ pub(in crate::planning::analysis) const BASIC_COPY_PROPOSAL_CONFIDENCE: f32 = 0.
 
 pub(in crate::planning::analysis) const STRONG_COPY_PROPOSAL_CONFIDENCE: f32 = 0.90;
 
-pub(in crate::planning::analysis) fn collect_readme_insights(report: &mut PackageReport)
+pub(in crate::planning::analysis) fn collect_readme_insights(
+    report: &mut PackageReport,
+    game_context: &crate::game::GameContext,
+)
 {
     let mut insights = Vec::new();
     add_instruction_insights(report, &mut insights);
     add_option_set_insights(report, &mut insights);
     add_readme_choice_insights(report, &mut insights);
-    add_layout_insights(report, &mut insights);
+    let layout_rules = game_context
+        .readme_spec()
+        .map(|spec| spec.layouts.as_slice())
+        .unwrap_or(&[]);
+    add_layout_insights(report, layout_rules, &mut insights);
     add_rule_pack_insights(report, &mut insights);
     add_dry_run_insights(report, &mut insights);
     add_override_insights(report, &mut insights);

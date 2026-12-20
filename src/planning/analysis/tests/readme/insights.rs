@@ -64,3 +64,30 @@ fn readme_tables_describing_payload_choices_become_insights()
     remove_directory_if_exists(&root)
         .fixture("the test fixture is created before this assertion reads it");
 }
+
+#[test]
+fn package_layout_rules_produce_layout_insights()
+{
+    let root = test_root("readme_layout_package");
+    fs::write(root.join("gta_sa.exe"), b"exe")
+        .fixture("the test fixture is created before this assertion reads it");
+    let package = root.join("layout.zip");
+    write_zip_package(
+        &package,
+        &[
+            ("Pack/readme.txt", "Copy the files into the game folder.\n"),
+            ("Pack/data/handling.cfg", "x"),
+        ],
+    );
+    let report = analyze_package(&package, &root)
+        .fixture("the test fixture is created before this assertion reads it");
+    assert!(
+        report
+            .readme_insights
+            .iter()
+            .any(|insight| insight.rule_id == "layout.template" && insight.detail.contains("root mirror")),
+        "package-declared layout rules produce layout insights"
+    );
+    remove_directory_if_exists(&root)
+        .fixture("the test fixture is created before this assertion reads it");
+}

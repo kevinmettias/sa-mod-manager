@@ -103,7 +103,7 @@ pub(crate) fn analyze_package_with_options(
     report.manual_payloads.extend(synthesize_unrecognized_payloads_value);
     attach_readme_payload_evidence(&mut report);
     mark_manual_payload_choice_groups(&mut report);
-    collect_readme_insights(&mut report);
+    collect_readme_insights(&mut report, &context);
     if options.deep
     {
         collect_nested_archive_inspections(&mut report)?;

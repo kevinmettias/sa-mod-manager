@@ -40,6 +40,47 @@ free_phrases = [
     "без модлоадер",
 ]
 
+[[layout]]
+id = "modloader-mirror"
+all_components = ["modloader-content"]
+any_components = ["data", "models", "text", "anim", "audio"]
+text = "modloader mirror: package has game-folder structure suitable for modloader"
+
+[[layout]]
+id = "cleo-package"
+any_components = ["cleo", "cleo-text", "cleo-plugin"]
+text = "CLEO package: .cs/.cs4/.cs3 → CLEO/, .cleo plugins → CLEO/cleo_plugins/, .fxt → CLEO/cleo_text/"
+
+[[layout]]
+id = "asi-root"
+any_components = ["asi"]
+text = "ASI root package: .asi/.dll/.ini payload likely belongs in the game root or ASI-supported modloader folder"
+
+[[layout]]
+id = "gta3-img"
+any_components = ["img-replacement"]
+text = "gta3.img payload: loose .dff/.txd/.col files should be isolated under modloader/<mod>/gta3.img"
+
+[[layout]]
+id = "language-text"
+any_components = ["text"]
+text = "language/text package: .gxt or text assets map to the text folder"
+
+[[layout]]
+id = "root-mirror"
+path_folders = ["data", "models", "text", "anim", "audio"]
+text = "root mirror: archive contains direct game-folder names"
+
+[[layout]]
+id = "streaming-nodes"
+trigger = "streaming_nodes"
+text = "streaming nodes: nodesN.dat load only inside an *.img folder — place under modloader/<mod>/gta3.img/"
+
+[[layout]]
+id = "clothing"
+trigger = "player_img"
+text = "clothing: new clothes must sit in a folder named player.img — modloader/<mod>/player.img/"
+
 [[runtime_step]]
 label = "GTA SA 1.0 executable"
 names = ["1 0 exe", "original exe", "hoodlum exe", "us 1 0"]
