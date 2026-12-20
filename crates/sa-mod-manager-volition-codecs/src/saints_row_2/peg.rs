@@ -1,9 +1,9 @@
 //! `.peg_pc` texture reading for the pause-map image.
 
-use crate::capabilities::world_map::MapImage;
+use crate::MapImage;
 use crate::prelude::*;
 use super::vpp::read_effective_file;
-use crate::adapter_codecs::volition_texture::{GekvFormat, GekvOffsets, decode_gekv_pixels, read_gekv_header};
+use crate::volition_texture::{GekvFormat, GekvOffsets, decode_gekv_pixels, read_gekv_header};
 
 
 pub(super) fn map_image(install_root: &Path, name: &str) -> Result<Option<MapImage>, AppError>

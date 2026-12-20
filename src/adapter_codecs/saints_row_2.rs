@@ -1,31 +1,32 @@
 #![cfg_attr(not(test), allow(dead_code))]
-//! Saints Row 2 codecs: `.vpp_pc` packfiles, `.cts` navpoints and `.peg_pc`
-//! textures read from the install's effective files.
-
-mod cts;
-mod peg;
-mod vpp;
-#[cfg(test)]
-mod tests;
+//! Saints Row 2 codecs wrapper around the Volition codec crate.
 
 use crate::capabilities::world_map::MapImage;
 use crate::prelude::{AppError, Path};
 
+#[cfg(test)]
+mod vpp
+{
+    pub(super) use sa_mod_manager_volition_codecs::saints_row_2::vpp::effective_file_source;
+}
+
 pub(crate) struct SaintsRow2Codecs
 {
-    _private: (),
+    inner: sa_mod_manager_volition_codecs::saints_row_2::SaintsRow2Codecs,
 }
 
 impl SaintsRow2Codecs
 {
     pub(crate) fn new() -> Self
     {
-        return Self { _private: () };
+        return Self {
+            inner: sa_mod_manager_volition_codecs::saints_row_2::SaintsRow2Codecs::new(),
+        };
     }
 
     pub(crate) fn knows_item_codec(&self, codec_id: &str) -> bool
     {
-        return codec_id == "saints-row-2.cts-navpoints";
+        return self.inner.knows_item_codec(codec_id);
     }
 
     pub(crate) fn item_names(
@@ -36,17 +37,10 @@ impl SaintsRow2Codecs
         prefix: &str,
     ) -> Result<Option<Vec<(String, String)>>, AppError>
     {
-        if codec_id != "saints-row-2.cts-navpoints"
-        {
-            return Ok(None);
-        }
-        let navpoints = cts::read_navpoints(install_root, file, prefix)?;
-        return Ok(Some(
-            navpoints
-                .into_iter()
-                .map(|navpoint| (navpoint.name.clone(), navpoint.name))
-                .collect(),
-        ));
+        return self
+            .inner
+            .item_names(codec_id, install_root, file, prefix)
+            .map_err(|err| AppError::Usage(err.to_string()));
     }
 
     pub(crate) fn marker_positions(
@@ -55,12 +49,10 @@ impl SaintsRow2Codecs
         install_root: &Path,
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>
     {
-        if codec_id != "saints-row-2.cds-positions"
-        {
-            return Ok(None);
-        }
-        let navpoints = cts::read_navpoints(install_root, cts::CD_FILE, cts::CD_PREFIX)?;
-        return Ok(Some(navpoints.into_iter().map(|navpoint| navpoint.position).collect()));
+        return self
+            .inner
+            .marker_positions(codec_id, install_root)
+            .map_err(|err| AppError::Usage(err.to_string()));
     }
 
     pub(crate) fn map_image(
@@ -69,13 +61,17 @@ impl SaintsRow2Codecs
         name: Option<&str>,
     ) -> Result<Option<MapImage>, AppError>
     {
-        let Some(name) = name else
-        {
-            return Err(AppError::Usage(
-                "image codec `saints-row-2.peg-pc` needs a `name` in world-map.toml".to_string(),
-            ));
-        };
-        return peg::map_image(install_root, name);
+        return self
+            .inner
+            .map_image(install_root, name)
+            .map(|image| {
+                image.map(|image| MapImage {
+                    width: image.width,
+                    height: image.height,
+                    rgba: image.rgba,
+                })
+            })
+            .map_err(|err| AppError::Usage(err.to_string()));
     }
 
     pub(crate) fn file_source_identity(
@@ -84,14 +80,10 @@ impl SaintsRow2Codecs
         file: &str,
     ) -> Result<String, AppError>
     {
-        let Some(bytes) = vpp::read_effective_file(install_root, file)? else
-        {
-            return Err(AppError::Usage(format!(
-                "effective file `{file}` was not found in Mods or .vpp_pc archives under {}",
-                install_root.display()
-            )));
-        };
-        return Ok(sa_mod_manager_content_identity::sha256_bytes(&bytes));
+        return self
+            .inner
+            .file_source_identity(install_root, file)
+            .map_err(|err| AppError::Usage(err.to_string()));
     }
 
     pub(crate) fn texture_source_identity(
@@ -100,12 +92,12 @@ impl SaintsRow2Codecs
         name: Option<&str>,
     ) -> Result<String, AppError>
     {
-        let Some(name) = name else
-        {
-            return Err(AppError::Usage(
-                "image codec `saints-row-2.peg-pc` needs a `name` in world-map.toml".to_string(),
-            ));
-        };
-        return peg::texture_source_identity(install_root, name);
+        return self
+            .inner
+            .texture_source_identity(install_root, name)
+            .map_err(|err| AppError::Usage(err.to_string()));
     }
 }
+
+#[cfg(test)]
+mod tests;

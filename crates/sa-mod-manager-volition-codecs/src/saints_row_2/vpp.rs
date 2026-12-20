@@ -51,7 +51,7 @@ pub(super) fn read_effective_file(
 }
 
 /// Describe where one effective file is read from, for diagnostics.
-pub(super) fn effective_file_source(
+pub fn effective_file_source(
     install_root: &Path,
     file_name: &str,
 ) -> Result<Option<String>, AppError>

@@ -1,8 +1,8 @@
 //! SR3 pause-map texture reading from the interface VPP v6 archive.
 
-use crate::capabilities::world_map::MapImage;
+use crate::MapImage;
 use crate::prelude::*;
-use crate::adapter_codecs::volition_texture::{GekvFormat, GekvOffsets, decode_gekv_pixels, read_gekv_header};
+use crate::volition_texture::{GekvFormat, GekvOffsets, decode_gekv_pixels, read_gekv_header};
 use super::vpp;
 
 const INTERFACE_ARCHIVE: &str = "interface.vpp_pc";

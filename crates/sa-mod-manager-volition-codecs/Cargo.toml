@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-volition-codecs"
+version = "0.1.0"
+edition = "2024"
+description = "Volition codecs: Saints Row 2/3 VPP_PC packfiles, CTS navpoints and GEKV DXT1 textures"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }

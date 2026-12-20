@@ -1,25 +1,25 @@
 //! Shared Volition texture helpers: GEKV headers and DXT1 decoding.
 
-use crate::capabilities::world_map::MapImage;
+use crate::MapImage;
 use crate::prelude::*;
 
 /// Byte offsets of the dimensions and pixel format in a GEKV header variant.
-pub(crate) struct GekvOffsets
+pub struct GekvOffsets
 {
-    pub(crate) width: usize,
-    pub(crate) height: usize,
-    pub(crate) format: usize,
+    pub width: usize,
+    pub height: usize,
+    pub format: usize,
 }
 
-pub(crate) struct GekvFormat
+pub struct GekvFormat
 {
-    pub(crate) version: u32,
-    pub(crate) minimum_header_size: usize,
-    pub(crate) offsets: GekvOffsets,
+    pub version: u32,
+    pub minimum_header_size: usize,
+    pub offsets: GekvOffsets,
 }
 
 /// Validate a GEKV header and return the decoded dimensions and pixel format.
-pub(crate) fn read_gekv_header(
+pub fn read_gekv_header(
     header: &[u8],
     label: &str,
     format: &GekvFormat,
@@ -63,7 +63,7 @@ pub(crate) fn read_gekv_header(
     return Ok((width, height));
 }
 
-pub(crate) fn decode_gekv_pixels(
+pub fn decode_gekv_pixels(
     pixels: &[u8],
     width: u16,
     height: u16,
@@ -79,7 +79,7 @@ pub(crate) fn decode_gekv_pixels(
 
 const DXT1_FORMAT: u16 = 400;
 
-pub(crate) fn decode_dxt1(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>, AppError>
+pub fn decode_dxt1(data: &[u8], width: u32, height: u32) -> Result<Vec<u8>, AppError>
 {
     let width_usize = usize::try_from(width)
         .map_err(|_| AppError::Usage("DXT1 width too large".to_string()))?;
@@ -274,7 +274,7 @@ fn mix_rgb(left: [u8; 3], right: [u8; 3], weights: [u32; 3]) -> [u8; 3]
 }
 
 
-pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
+pub fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let end = offset.checked_add(4)?;
     let slice = bytes.get(offset..end)?;
@@ -282,7 +282,7 @@ pub(crate) fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
     return Some(u32::from_le_bytes(array));
 }
 
-pub(crate) fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
+pub fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 {
     let end = offset.checked_add(2)?;
     let slice = bytes.get(offset..end)?;

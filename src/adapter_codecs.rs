@@ -5,7 +5,6 @@
 
 pub(crate) mod gta_sa;
 mod sandbox;
-pub(crate) mod volition_texture;
 pub(crate) mod gta_v;
 pub(crate) mod saints_row_2;
 pub(crate) mod saints_row_3;
