@@ -1,0 +1,10 @@
+[package]
+name = "sa-mod-manager-gta-sa-version"
+version = "0.1.0"
+edition = "2024"
+description = "GTA San Andreas executable version detection matching CLEO's PE signature checks"
+
+[lints]
+workspace = true
+
+[dependencies]

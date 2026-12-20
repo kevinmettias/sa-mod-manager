@@ -192,7 +192,8 @@ from configured roots, and are self-contained directories ready to move).
    (`sa-mod-manager-cleo-diagnostics`), the CLEO runtime detection, inventory
    and health crate (`sa-mod-manager-cleo-runtime`), the ModLoader ini,
    priority, log, managed-profile, folder-ordering and sandbox-path config crate
-   (`sa-mod-manager-modloader-ini`), the shared safe-name helpers in
+   (`sa-mod-manager-modloader-ini`), the GTA SA executable version detector
+   (`sa-mod-manager-gta-sa-version`), the shared safe-name helpers in
    `sa-mod-manager-content-identity`, the executable plugin
    sandbox host (`sa-mod-manager-plugin-host`), and the conflict/deployment/launch/load-order
    strategy crate (`sa-mod-manager-game-strategies`) are extracted workspace

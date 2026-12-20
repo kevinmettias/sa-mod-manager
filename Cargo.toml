@@ -12,6 +12,7 @@ members = [
     "crates/sa-mod-manager-cleo-diagnostics",
     "crates/sa-mod-manager-cleo-runtime",
     "crates/sa-mod-manager-modloader-ini",
+    "crates/sa-mod-manager-gta-sa-version",
     "crates/sa-mod-manager-game-strategies",
 ]
 resolver = "3"
@@ -75,6 +76,7 @@ sa-mod-manager-cleo-deps = { path = "crates/sa-mod-manager-cleo-deps" }
 sa-mod-manager-cleo-diagnostics = { path = "crates/sa-mod-manager-cleo-diagnostics" }
 sa-mod-manager-cleo-runtime = { path = "crates/sa-mod-manager-cleo-runtime" }
 sa-mod-manager-modloader-ini = { path = "crates/sa-mod-manager-modloader-ini" }
+sa-mod-manager-gta-sa-version = { path = "crates/sa-mod-manager-gta-sa-version" }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
 sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies" }
 

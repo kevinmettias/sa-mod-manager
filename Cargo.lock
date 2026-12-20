@@ -2648,6 +2648,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-strategies",
+ "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
@@ -2713,6 +2714,10 @@ dependencies = [
  "image",
  "sa-mod-manager-content-identity",
 ]
+
+[[package]]
+name = "sa-mod-manager-gta-sa-version"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-gta-v-codec"
