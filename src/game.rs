@@ -125,7 +125,10 @@ pub(crate) fn adapter_for_game_id(game: &GameId) -> Option<GameAdapterId>
     return GameAdapterId::from_key(game.as_str());
 }
 
-pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, PlacementStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
+pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy, SaveScanKind, SaveSnapshotKind, SavesStrategy};
+#[cfg(test)]
+pub(crate) use crate::game_strategies::PlacementStrategy;
+#[cfg(test)]
 pub(crate) use crate::game_strategies::platform_destination_map_for_root;
 
 #[cfg(test)]

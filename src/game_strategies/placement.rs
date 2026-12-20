@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 /// The placement strategy a variant's `StrategySelection.placement` id names.
 /// Execution dispatches on this enum, never on the adapter identity, so the
 /// strategy reported in `games` is the strategy that runs.
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PlacementStrategy
 {
@@ -17,6 +18,7 @@ pub(crate) enum PlacementStrategy
     SaintsRowLoose,
 }
 
+#[cfg(test)]
 impl PlacementStrategy
 {
     pub(crate) const ALL: [PlacementStrategy; 4] = [
@@ -174,6 +176,7 @@ impl GameAdapterId
     }
 }
 
+#[cfg(test)]
 pub(super) fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
 {
     return match kind
@@ -198,6 +201,7 @@ pub(super) fn gta_sa_target_root(kind: &TargetKind, game_root: &Path, package_id
 /// GTA IV placement: ASI/plug-ins live in `plugins/`, script mods in
 /// `scripts/`, and proxy DLLs stay at the game root. There is no Mod Loader
 /// equivalent.
+#[cfg(test)]
 pub(super) fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 {
     return match kind
@@ -215,6 +219,7 @@ pub(super) fn gta_iv_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 /// GTA V placement: ASI/plugins load from the game root (ScriptHookV), .NET
 /// scripts load from `scripts/`, and packages that already carry a game tree
 /// keep it.
+#[cfg(test)]
 pub(super) fn gta_v_target_root(kind: &TargetKind, game_root: &Path) -> PathBuf
 {
     return match kind

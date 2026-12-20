@@ -21,6 +21,7 @@ impl GameAdapterId
 /// `cache/` tree keeps that tree; `Mods/<mod>` is how SR2's Juiced patch
 /// discovers its mods, and Remastered keeps its `.vpp_pc` archives in `cache/`.
 /// The tree may sit under a release wrapper folder, as GTA IV and V trees do.
+#[cfg(test)]
 pub(super) fn saints_row_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     return nested_overlay_target(game_root, source, &[], &SAINTS_ROW_OVERLAY_FOLDERS);
@@ -29,11 +30,14 @@ pub(super) fn saints_row_overlay_target(game_root: &Path, source: &str) -> Optio
 /// A package that already carries a GTA V tree (`update/`, `common/`, `mods/`,
 /// `lml/`, ...) keeps the whole overlay-relative prefix, whether the tree sits
 /// at the archive root or under an author/locale wrapper folder.
+#[cfg(test)]
 pub(super) const GTA_V_OVERLAY_FOLDERS: [&str; 9] =
     ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"];
 
+#[cfg(test)]
 pub(super) const GTA_V_ROOT_ALIASES: [&str; 4] = ["gtav", "gta v", "gta 5", "grand theft auto v"];
 
+#[cfg(test)]
 pub(super) fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     return nested_overlay_target(
@@ -53,12 +57,15 @@ pub(super) fn gta_v_overlay_target(game_root: &Path, source: &str) -> Option<Pat
 /// means `pc`, and `EFLC/TBoGT/common` means `TBoGT/common`. Wrapper prefixes
 /// before either kind of folder (`Some Mod/Main Files/common`) do not matter;
 /// the tree is found at any depth.
+#[cfg(test)]
 pub(super) const GTA_IV_OVERLAY_FOLDERS: [&str; 8] = [
     "update", "common", "pc", "plugins", "scripts", "platform", "TLAD", "TBoGT",
 ];
 
+#[cfg(test)]
 pub(super) const GTA_IV_ROOT_ALIASES: [&str; 4] = ["gtaiv", "iv", "eflc", "gta 4"];
 
+#[cfg(test)]
 pub(super) fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<PathBuf>
 {
     return nested_overlay_target(
@@ -69,11 +76,14 @@ pub(super) fn gta_iv_overlay_target(game_root: &Path, source: &str) -> Option<Pa
     );
 }
 
+#[cfg(test)]
 pub(super) const SA_OVERLAY_FOLDERS: [&str; 7] =
     ["modloader", "cleo", "data", "models", "text", "anim", "audio"];
 
+#[cfg(test)]
 pub(super) const SA_ROOT_ALIASES: [&str; 3] = ["gta san andreas", "gta sa", "san andreas"];
 
+#[cfg(test)]
 pub(super) const SAINTS_ROW_OVERLAY_FOLDERS: [&str; 3] = ["mods", "packfiles", "cache"];
 
 /// Find the first path segment that names an overlay folder or a root alias.

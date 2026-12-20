@@ -3,6 +3,7 @@
 #[cfg(test)]
 use crate::game::GameAdapterId;
 use std::path::{Path, PathBuf};
+#[cfg(test)]
 use super::overlay::{
     GTA_IV_OVERLAY_FOLDERS, GTA_IV_ROOT_ALIASES, GTA_V_OVERLAY_FOLDERS, GTA_V_ROOT_ALIASES,
     SA_OVERLAY_FOLDERS, SA_ROOT_ALIASES, SAINTS_ROW_OVERLAY_FOLDERS,
