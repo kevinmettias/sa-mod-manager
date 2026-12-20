@@ -1,4 +1,6 @@
 [adopt]
+mods_folders = ["Mods", "mods"]
+warnings = ["Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."]
 style = "mods-tree"
 runtime_patch_names = ["juiced"]
 runtime_patch_prefixes = ["juiced - ", "juiced-"]

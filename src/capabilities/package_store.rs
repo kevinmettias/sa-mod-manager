@@ -573,6 +573,8 @@ pub(crate) struct AdoptSpec
     /// `mods-tree` (a `Mods/` folder tree plus runtime patch content).
     pub(crate) style: String,
     pub(crate) folders: Vec<String>,
+    /// Root folder names for a `mods-tree` layout (for example `Mods`, `mods`).
+    pub(crate) mods_folders: Vec<String>,
     pub(crate) bootstrap: Vec<AdoptBootstrapItem>,
     /// Folder names that are a runtime patch's own core content rather than
     /// user mods.
@@ -1879,6 +1881,13 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
                 spec.folders.push(folder.clone());
             }
         }
+        for folder in &adopt.mods_folders
+        {
+            if !spec.mods_folders.contains(folder)
+            {
+                spec.mods_folders.push(folder.clone());
+            }
+        }
         for item in &adopt.bootstrap
         {
             if !spec.bootstrap.iter().any(|known| known.path == item.path)
@@ -1943,6 +1952,7 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
     resolved.adopt = (declared
         || !spec.style.is_empty()
         || !spec.folders.is_empty()
+        || !spec.mods_folders.is_empty()
         || !spec.bootstrap.is_empty()
         || !spec.runtime_patch_names.is_empty()
         || !spec.runtime_patch_prefixes.is_empty()
@@ -5544,6 +5554,22 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
             return Err(format!("adopt folder `{folder}` must be a relative game folder"));
         }
     }
+    let mods_folders: Vec<String> = optional_string_list(table, "mods_folders")?
+        .into_iter()
+        .map(|folder| folder.trim_matches('/').to_string())
+        .filter(|folder| !folder.is_empty())
+        .collect();
+    for folder in &mods_folders
+    {
+        let trimmed = folder.trim_matches('/');
+        if trimmed.is_empty()
+            || trimmed == "."
+            || trimmed.split('/').any(|part| part.is_empty() || part == "..")
+            || folder.contains('\\')
+        {
+            return Err(format!("adopt mods_folders entry `{folder}` must be a relative game folder"));
+        }
+    }
     let mut bootstrap = Vec::new();
     if let Some(entries) = table.get("bootstrap")
     {
@@ -5632,6 +5658,7 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
     return Ok(AdoptSpec {
         style,
         folders,
+        mods_folders,
         bootstrap,
         runtime_patch_names,
         runtime_patch_prefixes,

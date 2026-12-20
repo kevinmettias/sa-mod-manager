@@ -13,7 +13,9 @@ pub(super) fn collect_mods_tree_adopt(
 {
     let mut candidates = Vec::new();
     let known_ids = manager_mod_ids(game_root);
-    let mods_root = ["Mods", "mods"]
+    let mods_root = spec
+        .map(|spec| spec.mods_folders.as_slice())
+        .unwrap_or(&[])
         .iter()
         .map(|name| game_root.join(name))
         .find(|path| path.is_dir());
@@ -21,7 +23,7 @@ pub(super) fn collect_mods_tree_adopt(
         .as_ref()
         .and_then(|path| path.file_name())
         .map(|name| name.to_string_lossy().to_string())
-        .unwrap_or_else(|| "Mods".to_string());
+        .unwrap_or_default();
     let mut juiced_core: Vec<String> = Vec::new();
     if let Some(mods_root) = mods_root
         && let Ok(entries) = fs::read_dir(&mods_root)
@@ -93,19 +95,20 @@ pub(super) fn collect_mods_tree_adopt(
     }
     for folder in &juiced_core
     {
-        bootstrap.push(format!("Juiced core mod: {folder}"));
+        bootstrap.push(format!("Runtime patch core: {folder}"));
     }
     let mut warnings = vec![
         format!("adapter: {label}"),
         "Adopted mod folders are referenced in place; nothing is copied.".to_string(),
-        "Loose root files and .vpp_pc archive edits are not adopted; use the game's own tools."
-            .to_string(),
     ];
+    if let Some(spec) = spec
+    {
+        warnings.extend(spec.warnings.iter().cloned());
+    }
     if candidates.is_empty() && !juiced_core.is_empty()
     {
         warnings.push(
-            "Only Juiced core content was found under Mods/; there is nothing to adopt."
-                .to_string(),
+            format!("Only runtime patch content was found under {prefix}/; there is nothing to adopt."),
         );
     }
     return AdoptReport {
