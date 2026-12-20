@@ -58,6 +58,43 @@ Remaining for a full acceptance match: moving adapter packages into
 independent repositories (P5 — packages already follow MM-D18 boundaries, load
 from configured roots, and are self-contained directories ready to move).
 
+## Current state against the later review gaps
+
+1. **Compiled fallback policies:** bundled packages now own discovery, variants,
+   strategies, placement, compatibility, saves, bootstrap, diagnostics, adopt,
+   launch, hazards, loader/readme vocabulary, component rules, runtime loader
+   names and doctor profiles. Removing a compiled package reports
+   `MissingAdapter` (smoke-tested through the binary). The remaining compiled
+   pieces are host implementations that consume this data (codecs, doctor
+   collectors, target-kind processing), not policy fallbacks used when a
+   package omits data.
+2. **`GameAdapterId` in the core:** it is now `#[cfg(test)]` parity data only.
+   Production code has zero references to the type; installs and packages carry
+   the open `GameId`, and package loading asks `is_compiled_adapter_game`.
+3. **Built-in codecs:** which built-ins are active is package-declared through
+   `codecs.toml` (`[[builtin]]`), with a parity test against the compiled
+   implementations. The implementations themselves remain compiled Rust;
+   module-based official codecs and an external plugin contract for non-codec
+   work remain open.
+4. **`TargetKind` / `Component` enums:** external packages use open
+   `ComponentId` rules and `DestinationMap`, and built-in placement/runtime
+   decisions read package data. The built-in planning/classification enums
+   remain compiled vocabulary.
+5. **General executable plugin contract:** still codec-only. Proposed-plan,
+   archive, classification/conflict and host-validated-operation plugin
+   contracts remain open.
+6. **Repository/plugin extraction:** packages are self-contained directories
+   loadable from configured roots, but no game has moved to an independent
+   repository and compiled game-specific host code is still in this crate.
+7. **Structural boundary enforcement:** the source scanner is test-based but
+   now enforces production code after `#[cfg(test)]` items and forbids even
+   naming `GameAdapterId` in production. Crate-level dependency isolation
+   remains open.
+8. **Minor codec/contract points:** external modules override compiled ids;
+   runtime contract-mismatch and invalid-response rejection are covered in unit
+   and smoke tests. Full third-party executable plugin rejection coverage awaits
+   the generalized plugin contract.
+
 ## Compiled fallback removal milestones
 
 Compiled fallbacks remain deliberately during migration so the host still runs
