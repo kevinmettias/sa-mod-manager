@@ -75,8 +75,9 @@ from configured roots, and are self-contained directories ready to move).
    paths/folders/runtime files/warnings, package baseline folder/extension rules,
    package bootstrap executable names
    for baseline, doctor version and startup checks, readme runtime-step vocabulary (shared `readme-runtimes` package), package script hooks and
-   loader search folders for online-safety checks, runtime loader names and
-   doctor profiles. Root resolution matches every loaded package,
+   loader search folders for online-safety checks, readme target words,
+   asset-folder names, game-directory names, package-layout insight rules and
+   requirement targets, runtime loader names and doctor profiles. Root resolution matches every loaded package,
    compiled or external, through its declared discovery spec; there is no
    compiled executable-marker fallback. Removing a compiled package removes
    its root recognition entirely, and a registered game id without its package
