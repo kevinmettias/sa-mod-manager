@@ -62,6 +62,28 @@ fn has_component_extension(component: Component, lower: &str) -> bool
     });
 }
 
+/// Whether text mentions a suffix a loaded package's component rule declares
+/// (for example `.asi` from the ASI or `.fxt` from the CLEO-text rule).
+pub(crate) fn component_suffix_mentioned(lower: &str, component: &Component) -> bool
+{
+    for rule in crate::settings::component_rules()
+    {
+        if &rule.component != component
+        {
+            continue;
+        }
+        for suffix in &rule.suffixes
+        {
+            let suffix = suffix.to_ascii_lowercase();
+            if !suffix.is_empty() && lower.contains(suffix.as_str())
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 /// Folder-name words loaded packages' component rules declare for ModLoader
 /// content, lowercased and stripped of path separators.
 pub(crate) fn modloader_component_words() -> Vec<String>

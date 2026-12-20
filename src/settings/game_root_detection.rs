@@ -42,8 +42,8 @@ pub(super) fn detect_game_root() -> Option<PathBuf>
     return starts.iter().find_map(|start| game_root_at_or_above(start));
 }
 
-/// Nearest ancestor of `start` (inclusive) that holds a GTA San Andreas
-/// executable, or `None` if none of them do.
+/// Nearest ancestor of `start` (inclusive) that holds a game executable a
+/// loaded package recognizes, or `None` if none of them do.
 pub(super) fn game_root_at_or_above(start: &Path) -> Option<PathBuf>
 {
     let mut dir = Some(start);

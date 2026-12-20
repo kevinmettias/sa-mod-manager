@@ -127,7 +127,9 @@ from configured roots, and are self-contained directories ready to move).
    ModLoader wording hints derive from the loaded component rules (the
    ModLoader rule declares its spaced and hyphenated readme spellings), and
    scripts/plugins folder-word mentions use the loaded package's declared
-   readme target paths. The root crate no
+   readme target paths, and the ASI readme hint matches package-declared
+   component suffixes. The install guard reports missing package recognition
+   rather than listing compiled game names. The root crate no
    longer directly depends on the CLEO dependency-parser or CLEO diagnostics
    crates, which are consumed only through `sa-mod-manager-cleo-runtime`.
    Engine inspection's loader-file inventory is likewise built from the

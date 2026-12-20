@@ -4,10 +4,9 @@ use super::{Path, AppError};
 
 /// Guard destructive/state-creating operations against a wrong `game_root`.
 ///
-/// Refuses to scaffold manager state or copy files into a directory that does
-/// not look like a GTA San Andreas install (no `gta_sa.exe`/`gta-sa.exe`), so a
-/// mistyped `--game <path>` or UI game-folder field cannot write into an
-/// unrelated directory.
+/// Refuses to scaffold manager state or copy files into a directory no loaded
+/// package recognizes as a game install, so a mistyped `--game <path>` or UI
+/// game-folder field cannot write into an unrelated directory.
 pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
 {
     if crate::game::game_root_is_recognized(game_root)
@@ -15,7 +14,7 @@ pub(crate) fn ensure_gta_install(game_root: &Path) -> Result<(), AppError>
         return Ok(());
     }
     return Err(AppError::Usage(format!(
-        "`{}` does not look like a supported game install (no GTA SA, GTA IV/EFLC, GTA V or Saints Row executable); point --game or the game folder at the real install",
+        "`{}` does not look like a supported game install (no loaded package recognizes a declared game executable); point --game or the game folder at the real install and install or configure its game package",
         game_root.display()
     )));
 }

@@ -119,7 +119,11 @@ pub(in crate::planning::analysis) fn add_readme_context_hints(text: &str, hints:
     {
         hints.insert("readme mentions Mod Loader install support".to_string());
     }
-    if lower.contains("asi loader") || lower.contains(".asi")
+    if lower.contains("asi loader")
+        || crate::constants::component_suffix_mentioned(
+            &lower,
+            &crate::prelude::Component::ASI,
+        )
     {
         hints.insert("readme mentions ASI/plugin install requirements".to_string());
     }

@@ -1,4 +1,4 @@
-//! Which executable a launch runs: an explicit launcher, the selected variant's executable, or the GTA SA fallback names.
+//! Which executable a launch runs: an explicit launcher or the selected package variant's executable.
 
 use super::{Path, PathBuf, AppError, GameVariant};
 
