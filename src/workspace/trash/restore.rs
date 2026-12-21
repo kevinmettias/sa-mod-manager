@@ -17,6 +17,12 @@ pub(crate) fn restore_trash(
     let manifest: TrashManifest = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid trash manifest: {err}")))?;
     preflight_trash_restore(game_root, &batch, &manifest, force)?;
+    let originals: Vec<String> = manifest
+        .entries
+        .iter()
+        .map(|entry| entry.original.clone())
+        .collect();
+    validate_trash_restore(game_root, batch_name, force, &originals)?;
     let mut restored = 0usize;
     for entry in &manifest.entries
     {
@@ -47,6 +53,87 @@ pub(crate) fn restore_trash(
     fs::remove_dir_all(&batch)
         .with_context(|| format!("remove restored trash batch {}", batch.display()))?;
     return Ok(restored);
+}
+
+/// Let package-declared executable plugins validate restoring a trash batch
+/// before any trashed file is moved back or replaced.
+fn validate_trash_restore(
+    game_root: &Path,
+    batch_name: &str,
+    force: ForceMode,
+    originals: &[String],
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_trash_restore_with_plugins(
+        &spec.plugins,
+        game_root,
+        batch_name,
+        force,
+        originals,
+    );
+}
+
+pub(super) fn validate_trash_restore_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    batch_name: &str,
+    force: ForceMode,
+    originals: &[String],
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_trash_restore"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "batch": batch_name,
+        "force": force.is_forced(),
+        "entries": originals,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_trash_restore")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_trash_restore",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid trash restore verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the trash restore: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
 }
 
 pub(super) fn preflight_trash_restore(
