@@ -293,10 +293,12 @@ from configured roots, and are self-contained directories ready to move).
    rejecting and a malformed verdict are unit-tested, and rejection through
    the binary is smoke-tested with a third-party package plugin).
    `propose-*` operations additionally run `validate_proposal` plugins before
-   writing a proposal, and `remove_mod` runs `validate_mod_removal` plugins
-   before touching profiles or folders (accept, reject and malformed verdicts
-   unit-tested). Further host-validated operations remain open as new mutation
-   paths are added.
+   writing a proposal, `remove_mod` runs `validate_mod_removal` plugins before
+   touching profiles or folders, and explicit `rollback` / `cleanup-run`
+   commands run `validate_rollback` plugins before restoring or removing any
+   destination file (accept, reject and malformed verdicts unit-tested for
+   both). Further host-validated operations remain open as new mutation paths
+   are added.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,

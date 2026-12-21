@@ -117,6 +117,7 @@ mod prelude
         winner_claims, is_winner_pattern_match,
         read_run_outcome_for_journal, recover_interrupted_install, rollback_journal,
         rollback_journal_with_options, sort_operations_for_apply, txid_from_journal,
+        validate_rollback_plugins,
         write_run_outcome, RollbackOptions, RunLock, acquire_run_lock,
         materialize_profile_for_run_preflighted_with_force,
         apply_line_patches, diff_presets, inspect_preset, key_value_of_line, mix_preset_plan,

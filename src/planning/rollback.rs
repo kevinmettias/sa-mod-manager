@@ -82,6 +82,87 @@ pub(crate) enum ChangedFiles
     KeepInTrash,
 }
 
+/// Let package-declared executable plugins validate an explicit rollback or
+/// cleanup before any destination file is restored or removed.
+pub(crate) fn validate_rollback_plugins(
+    game_root: &Path,
+    journal_path: &Path,
+    cleanup: bool,
+    keep_modloader_ini: bool,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_rollback_with_plugins(
+        &spec.plugins,
+        game_root,
+        journal_path,
+        cleanup,
+        keep_modloader_ini,
+    );
+}
+
+fn validate_rollback_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    journal_path: &Path,
+    cleanup: bool,
+    keep_modloader_ini: bool,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_rollback"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "journal": journal_path.display().to_string(),
+        "cleanup": cleanup,
+        "keep_modloader_ini": keep_modloader_ini,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_rollback")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_rollback",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid rollback verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the rollback: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 pub(crate) fn rollback_journal(journal_path: &Path, game_root: &Path) -> Result<(), AppError>
 {
     return rollback_journal_with_options(journal_path, game_root, RollbackOptions::default());

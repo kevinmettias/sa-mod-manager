@@ -82,3 +82,71 @@ fn remove_directory_if_exists(path: &Path) -> Result<(), AppError>
     }
     return Ok(());
 }
+
+fn rollback_plugin_fixture(
+    game_root: &Path,
+    name: &str,
+    response: &str,
+) -> crate::capabilities::package_store::ExternalPluginSpec
+{
+    let plugins = game_root.join("plugins");
+    fs::create_dir_all(&plugins).fixture("create plugin fixture folder");
+    let module_path = plugins.join(format!("{name}.wasm"));
+    let escaped = response
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    let wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{escaped}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.len()
+    );
+    fs::write(&module_path, wat::parse_str(&wat).expect("compile rollback plugin"))
+        .fixture("write rollback plugin");
+    return crate::capabilities::package_store::ExternalPluginSpec {
+        id: crate::prelude::CodecId::parse("seventh.rollback").expect("valid plugin id"),
+        module: format!("{name}.wasm"),
+        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        operations: vec!["validate_rollback".to_string()],
+        module_path,
+    };
+}
+
+#[test]
+fn a_rollback_plugin_can_accept_or_reject_a_rollback()
+{
+    let root = test_root("rollback_plugin");
+    let journal = root.join(".sa-mod-manager").join("journals").join("run-1.journal");
+    let accept = rollback_plugin_fixture(&root, "accept", r#"{"accepted":true}"#);
+    super::validate_rollback_with_plugins(&[accept], &root, &journal, false, false)
+        .fixture("accept rollback");
+    let reject = rollback_plugin_fixture(
+        &root,
+        "reject",
+        r#"{"accepted":false,"reason":"rollback policy violation"}"#,
+    );
+    let error = super::validate_rollback_with_plugins(&[reject], &root, &journal, true, true)
+        .expect_err("a rejecting plugin refuses the rollback");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.rollback") && message.contains("rollback policy violation"),
+        "{message}"
+    );
+    let invalid = rollback_plugin_fixture(&root, "invalid", r#"{"accepted":"yes"}"#);
+    let error = super::validate_rollback_with_plugins(&[invalid], &root, &journal, false, false)
+        .expect_err("a malformed verdict is refused");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.rollback") && message.contains("invalid rollback verdict"),
+        "{message}"
+    );
+    remove_directory_if_exists(&root).fixture("remove fixture");
+}

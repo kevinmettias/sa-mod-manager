@@ -1,6 +1,6 @@
 //! `plan-run`, `prepare-run`, `cleanup-run`, `rollback` and `recover`: a managed run from plan to cleanup.
 
-use crate::prelude::{acquire_run_lock, AppError, collect_run_plan_with_identity, DEFAULT_GC_KEEP, DryRun, human_bytes, log_info, log_warn, observe_saves_for_journal, online_launch_gate, PathBuf, PlanDetail, prepare_run, PrepareRunOptions, PrepareRunReport, profile_online_policy, read_active_profile, recover_interrupted_install, recover_save_sessions, resolve_save_policy, rollback_journal, rollback_journal_with_options, RollbackOptions, run_gc, safe_name, SaveBackupMode, SavePolicyOverrides};
+use crate::prelude::{acquire_run_lock, AppError, collect_run_plan_with_identity, DEFAULT_GC_KEEP, DryRun, human_bytes, log_info, log_warn, observe_saves_for_journal, online_launch_gate, PathBuf, PlanDetail, prepare_run, PrepareRunOptions, PrepareRunReport, profile_online_policy, read_active_profile, recover_interrupted_install, recover_save_sessions, resolve_save_policy, rollback_journal, rollback_journal_with_options, RollbackOptions, run_gc, safe_name, SaveBackupMode, SavePolicyOverrides, validate_rollback_plugins};
 use super::{default_game_root_path, GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, extract_flag_value_from_arguments, parse_game_root_from_arguments, ReportFormat, CliArguments, game_root_from_cli_arguments, optional_game_root_from_raw_arguments};
 
 pub(super) const OVERWRITE_LIST_LIMIT: usize = 20;
@@ -272,6 +272,7 @@ pub(super) fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(
     // Hold the run lock through cleanup so a concurrent prepare-run cannot start
     // while files/journal entries are being removed.
     let _run_lock = acquire_run_lock(&game_root)?;
+    validate_rollback_plugins(&game_root, &journal_path, true, keep_modloader_ini)?;
     if let Err(err) = observe_saves_for_journal(&game_root, &journal_path)
     {
         log_warn!("could not record save provenance (continuing): {err}");
@@ -356,5 +357,6 @@ pub(super) fn rollback_from_arguments(arguments: Vec<String>, label: &str) -> Re
     // Like `cleanup-run`: a live run or a prepare owns the game folder until
     // it releases the run lock.
     let _run_lock = acquire_run_lock(&game_root)?;
+    validate_rollback_plugins(&game_root, &journal_path, false, false)?;
     return rollback_journal(&journal_path, &game_root);
 }
