@@ -2,7 +2,7 @@ use crate::prelude::FixtureValue;
 use super::*;
 use std::env;
 use std::fs;
-use super::text_report::special_k_status_line;
+use sa_mod_manager_special_k::{injected_log, special_k_status_line};
 
 /// Fixture values: the special-K report under judgment is what this names.
 #[cfg(test)]
@@ -141,7 +141,7 @@ fn a_failed_launch_names_special_k_only_when_it_injected_into_the_session()
         .duration_since(std::time::UNIX_EPOCH)
         .fixture("the clock")
         .as_secs();
-    let injected = super::session_injection::injected_log;
+    let injected = injected_log;
 
     assert!(injected(&special_k, &instances, launched).is_none(), "no log: Special K did not run");
     fs::write(logs.join("SpecialK.log"), "init").fixture("Special K's log of the session");

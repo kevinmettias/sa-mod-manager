@@ -229,19 +229,5 @@ pub(crate) fn special_k_session_note(game_root: &Path, launched_unix: u64) -> Op
         });
 }
 
-/// Preserves the module path the classification test names.
-#[cfg(all(test, feature = "special-k"))]
-mod text_report
-{
-    pub(crate) use sa_mod_manager_special_k::special_k_status_line;
-}
-
-/// Preserves the module path the session-injection test names.
-#[cfg(all(test, feature = "special-k"))]
-mod session_injection
-{
-    pub(crate) use sa_mod_manager_special_k::injected_log;
-}
-
 #[cfg(test)]
 mod tests;
