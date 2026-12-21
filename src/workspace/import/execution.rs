@@ -10,6 +10,91 @@ pub(super) enum CaptureMode
     AlreadyCaptured,
 }
 
+/// Let package-declared executable plugins validate an import before staging,
+/// swapping or writing any library or mod configuration.
+fn validate_import(
+    game_root: &Path,
+    package: &Path,
+    as_id: Option<&str>,
+    include_all_options: bool,
+    refresh_roots: bool,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_import_with_plugins(
+        &spec.plugins,
+        game_root,
+        package,
+        as_id,
+        include_all_options,
+        refresh_roots,
+    );
+}
+
+pub(super) fn validate_import_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    package: &Path,
+    as_id: Option<&str>,
+    include_all_options: bool,
+    refresh_roots: bool,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_import"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "package": package.display().to_string(),
+        "as_id": as_id,
+        "include_all_options": include_all_options,
+        "refresh_roots": refresh_roots,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_import")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_import",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid import verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the import: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 pub(super) fn import_package_with_options_as_inner(
     request: ImportRequest<'_>,
     capture_pre_import: CaptureMode,
@@ -32,6 +117,13 @@ pub(super) fn import_package_with_options_as_inner(
     // updates it, rather than adding a second copy under today's reading.
     let earlier_id = earlier_reading_id(&options.game_root, package);
     let as_id = as_id.or(earlier_id.as_deref());
+    validate_import(
+        &options.game_root,
+        package,
+        as_id,
+        include_all_options,
+        refresh_roots,
+    )?;
     ensure_state(&options.game_root)?;
     let option_selection = if include_all_options
     {
