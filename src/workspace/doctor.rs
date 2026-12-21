@@ -58,7 +58,7 @@ use self::manager_records::{
 #[cfg(feature = "game-doctors")]
 use self::game_version_compat::collect_game_compat_findings;
 use self::runtime_layer::collect_runtime_layer_findings;
-#[cfg(feature = "game-doctors")]
+#[cfg(any(feature = "game-doctors", test))]
 use self::runtime_layer::{library_bootstrap_providers, provider_hint};
 #[cfg(feature = "game-doctors")]
 use self::steam_and_special_k::collect_environment_integration_findings;
@@ -84,7 +84,7 @@ use self::modloader_ini::{collect_modloader_stale_findings, collect_modloader_in
 #[cfg(feature = "game-doctors")]
 use self::modloader_log::collect_modloader_log_findings;
 pub(crate) use self::last_run::print_last_run;
-#[cfg(feature = "game-doctors")]
+#[cfg(any(feature = "game-doctors", test))]
 use self::last_run::{collect_run_findings, MAX_LOG_TAIL_BYTES};
 
 /// How many sample items each kind of finding lists as evidence.

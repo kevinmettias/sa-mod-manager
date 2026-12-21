@@ -360,8 +360,8 @@ from configured roots, and are self-contained directories ready to move).
    refuses the script inventory; the default `modloader-ini` feature makes the
    ModLoader INI parser/renderer crate optional — without it the generic core
    keeps empty parser/stub renderers and no stale-profile pruning; `cargo check
-   --lib --no-default-features` and `cargo check --bin sa-mod-manager
-   --no-default-features` build core without the official codec crates,
+   --no-default-features --all-targets` builds the core library, binary and
+   feature-gated tests without the official codec crates,
    script-logs crate, compiled game doctor collectors, Special K crate, CLEO
    runtime crate, ModLoader INI crate or strategy-identifier crate (the
    default `game-strategies` feature makes that crate optional, with core

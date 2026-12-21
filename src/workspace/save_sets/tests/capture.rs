@@ -107,6 +107,7 @@ fn supports_multiple_roots()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+#[cfg(feature = "gta-sa-save")]
 #[test]
 fn captures_semantic_metadata_from_a_valid_save()
 {

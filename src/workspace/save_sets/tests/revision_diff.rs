@@ -11,6 +11,7 @@ pub(super) const NEW_MONEY: i32 = 200;
 
 pub(super) const NEW_MISSIONS: u32 = 6;
 
+#[cfg(feature = "gta-sa-save")]
 #[test]
 fn diff_reports_semantic_save_progress()
 {

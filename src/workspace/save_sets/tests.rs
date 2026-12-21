@@ -12,6 +12,7 @@ mod revision_labels;
 mod branching;
 mod profile_binding;
 mod revision_diff;
+#[cfg(feature = "game-support")]
 mod save_times;
 
 use self::fixtures::SAMPLE_FILE_COUNT;

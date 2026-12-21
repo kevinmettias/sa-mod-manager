@@ -71,5 +71,5 @@ fn print_interrupted_install_notice(game_root: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "cleo-runtime"))]
 mod tests;

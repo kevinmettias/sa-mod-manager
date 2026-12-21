@@ -126,6 +126,7 @@ fn a_session_coordinates_multiple_save_roots()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+#[cfg(feature = "gta-sa-save")]
 #[test]
 fn session_diff_reports_semantic_progress()
 {
@@ -504,6 +505,7 @@ fn a_launcher_rewriting_a_profile_file_does_not_make_the_old_saves_the_line()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+#[cfg(feature = "game-support")]
 #[test]
 fn ending_a_kept_session_restores_the_newest_save_after_a_cloud_sync_tie()
 {

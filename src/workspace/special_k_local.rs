@@ -266,5 +266,5 @@ pub(crate) use self::unavailable::{
     remove_special_k_local, special_k_local_status,
 };
 
-#[cfg(test)]
+#[cfg(all(test, feature = "special-k"))]
 mod tests;

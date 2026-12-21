@@ -229,5 +229,5 @@ pub(crate) fn special_k_session_note(game_root: &Path, launched_unix: u64) -> Op
         });
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "special-k"))]
 mod tests;
