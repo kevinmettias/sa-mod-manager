@@ -35,6 +35,90 @@ pub(crate) struct UpdateApplyRequest<'a>
     pub(crate) progress: Option<&'a dyn Fn(UpdateApplyProgress)>,
 }
 
+/// Let package-declared executable plugins validate an update batch before
+/// any snapshot, batch record or imported source is written.
+fn validate_update_apply(
+    game_root: &Path,
+    plan: &super::plan_record::UpdatePlan,
+    redeploy: bool,
+    archives: &BTreeMap<String, PathBuf>,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_update_apply_with_plugins(
+        &spec.plugins,
+        game_root,
+        plan,
+        redeploy,
+        archives,
+    );
+}
+
+pub(super) fn validate_update_apply_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    plan: &super::plan_record::UpdatePlan,
+    redeploy: bool,
+    archives: &BTreeMap<String, PathBuf>,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_update_apply"))
+    {
+        return Ok(());
+    }
+    let plan_value = serde_json::to_value(plan)
+        .map_err(|err| AppError::Tool(format!("serialize update plan: {err}")))?;
+    let archive_ids: Vec<String> = archives.keys().cloned().collect();
+    let payload = serde_json::json!({
+        "plan": plan_value,
+        "redeploy": redeploy,
+        "archives": archive_ids,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_update_apply")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_update_apply",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid update apply verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the update apply: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 pub(crate) fn apply_update_plan(
     request: UpdateApplyRequest<'_>,
 ) -> Result<UpdateApplyReport, AppError>
@@ -50,8 +134,9 @@ pub(crate) fn apply_update_plan(
     // Importing replacements mutates library sources while a deployment may be
     // reading them; hold the same run lock as a deployment/import.
     let run_lock = acquire_run_lock(game_root)?;
-    before_game_state_write(game_root, "update-apply", StateWriteKind::Destructive)?;
     let plan = read_plan(game_root, plan_id)?;
+    validate_update_apply(game_root, &plan, redeploy, archives)?;
+    before_game_state_write(game_root, "update-apply", StateWriteKind::Destructive)?;
     let mut batch = UpdateBatch {
         version: 1,
         batch_id: claim_record_id(&batches_root(game_root), "update-batch")?,
