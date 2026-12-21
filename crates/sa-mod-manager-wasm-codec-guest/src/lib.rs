@@ -460,6 +460,217 @@ fn knows_saints_row_2_cds(codec_id: &str) -> bool
     return codec_id == "saints-row-2.cds-positions";
 }
 
+fn knows_saints_row_2_peg(codec_id: &str) -> bool
+{
+    return codec_id == "saints-row-2.peg-pc";
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
+{
+    let end = offset.checked_add(2)?;
+    let slice = bytes.get(offset..end)?;
+    let array: [u8; 2] = slice.try_into().ok()?;
+    return Some(u16::from_le_bytes(array));
+}
+
+fn encode_hex(bytes: &[u8]) -> String
+{
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut text = String::with_capacity(bytes.len().saturating_mul(2));
+    for byte in bytes
+    {
+        let high = usize::from(byte >> 4);
+        let low = usize::from(byte & 0x0f);
+        if let (Some(&high_char), Some(&low_char)) = (DIGITS.get(high), DIGITS.get(low))
+        {
+            text.push(char::from(high_char));
+            text.push(char::from(low_char));
+        }
+    }
+    return text;
+}
+
+fn decode_rgb565_color(color: u16) -> [u8; 3]
+{
+    let red5 = (color >> 11) & 0x1f;
+    let green6 = (color >> 5) & 0x3f;
+    let blue5 = color & 0x1f;
+    let convert = |component: u16, bits: u32| -> u8
+    {
+        let max = 1u32.checked_shl(bits).unwrap_or(1).saturating_sub(1);
+        let round = max.checked_shr(1).unwrap_or(0);
+        let rounded = u32::from(component).saturating_mul(255).saturating_add(round);
+        return u8::try_from(rounded.checked_div(max).unwrap_or(0)).unwrap_or(0);
+    };
+    return [convert(red5, 5), convert(green6, 6), convert(blue5, 5)];
+}
+
+fn mix_rgb(left: [u8; 3], right: [u8; 3], weights: [u32; 3]) -> [u8; 3]
+{
+    let left_weight = weights.first().copied().unwrap_or(0);
+    let right_weight = weights.get(1).copied().unwrap_or(0);
+    let scale = weights.get(2).copied().unwrap_or(1);
+    let mix = |a: u8, b: u8| -> u8
+    {
+        let value = u32::from(a)
+            .saturating_mul(left_weight)
+            .saturating_add(u32::from(b).saturating_mul(right_weight))
+            .checked_div(scale)
+            .unwrap_or(0);
+        return u8::try_from(value).unwrap_or(0);
+    };
+    let (Some(&left_red), Some(&right_red), Some(&left_green), Some(&right_green), Some(&left_blue), Some(&right_blue)) = (
+        left.first(),
+        right.first(),
+        left.get(1),
+        right.get(1),
+        left.get(2),
+        right.get(2),
+    ) else
+    {
+        return [0; 3];
+    };
+    return [
+        mix(left_red, right_red),
+        mix(left_green, right_green),
+        mix(left_blue, right_blue),
+    ];
+}
+
+fn dxt1_palette(block: &[u8]) -> [[u8; 4]; 4]
+{
+    let color0 = read_u16(block, 0).unwrap_or(0);
+    let color1 = read_u16(block, 2).unwrap_or(0);
+    let rgb0 = decode_rgb565_color(color0);
+    let rgb1 = decode_rgb565_color(color1);
+    let mut palette = [[0u8; 4]; 4];
+    if let Some(entry) = palette.get_mut(0)
+    {
+        *entry = [rgb0[0], rgb0[1], rgb0[2], 255];
+    }
+    if let Some(entry) = palette.get_mut(1)
+    {
+        *entry = [rgb1[0], rgb1[1], rgb1[2], 255];
+    }
+    let (color2, color3, alpha3) = if color0 > color1
+    {
+        (mix_rgb(rgb0, rgb1, [2, 1, 3]), mix_rgb(rgb0, rgb1, [1, 2, 3]), 255u8)
+    }
+    else
+    {
+        (mix_rgb(rgb0, rgb1, [1, 1, 2]), [0u8, 0, 0], 0u8)
+    };
+    if let Some(entry) = palette.get_mut(2)
+    {
+        *entry = [color2[0], color2[1], color2[2], 255];
+    }
+    if let Some(entry) = palette.get_mut(3)
+    {
+        *entry = [color3[0], color3[1], color3[2], alpha3];
+    }
+    return palette;
+}
+
+fn decode_dxt1(data: &[u8], width: u32, height: u32) -> Option<Vec<u8>>
+{
+    let width = usize::try_from(width).ok()?;
+    let height = usize::try_from(height).ok()?;
+    let pixels = width.checked_mul(height)?.checked_mul(4)?;
+    let blocks_x = width.checked_add(3)?.checked_div(4)?;
+    let blocks_y = height.checked_add(3)?.checked_div(4)?;
+    let blocks = blocks_x.checked_mul(blocks_y)?.checked_mul(8)?;
+    let source = data.get(..blocks)?;
+    let mut rgba = vec![0u8; pixels];
+    let mut block_index = 0usize;
+    for block_row in 0..blocks_y
+    {
+        for block_col in 0..blocks_x
+        {
+            let start = block_index.checked_mul(8)?;
+            let block = source.get(start..start.checked_add(8)?)?;
+            let palette = dxt1_palette(block);
+            let indices = block.get(4..8).and_then(|slice| <[u8; 4]>::try_from(slice).ok())?;
+            let index_bits = u32::from_le_bytes(indices);
+            let origin_x = block_col.checked_mul(4)?;
+            let origin_y = block_row.checked_mul(4)?;
+            for row in 0..4usize
+            {
+                let y = origin_y.checked_add(row)?;
+                let Some(y) = (y < height).then_some(y) else
+                {
+                    continue;
+                };
+                for column in 0..4usize
+                {
+                    let x = origin_x.checked_add(column)?;
+                    let Some(x) = (x < width).then_some(x) else
+                    {
+                        continue;
+                    };
+                    let shift = column.saturating_mul(2);
+                    let selector = index_bits
+                        .checked_shr(u32::try_from(shift).ok()?)
+                        .unwrap_or(0)
+                        & 3;
+                    let color = palette.get(usize::try_from(selector).ok()?)?;
+                    let pixel = y.checked_mul(width)?.checked_add(x)?.checked_mul(4)?;
+                    let slot = rgba.get_mut(pixel..pixel.checked_add(4)?)?;
+                    slot.copy_from_slice(color);
+                }
+            }
+            block_index = block_index.checked_add(1)?;
+        }
+    }
+    return Some(rgba);
+}
+
+fn decode_saints_row_2_peg(name: &str) -> Option<(u32, u32, Vec<u8>)>
+{
+    let header_name = format!("{name}.peg_pc");
+    let data_name = format!("{name}.g_peg_pc");
+    let header = read_effective_file(&header_name)?;
+    let pixels = read_effective_file(&data_name)?;
+    decode_volition_texture(
+        &header,
+        &pixels,
+        10,
+        0x5e,
+        [0x1c, 0x1e, 0x20],
+    )
+}
+
+fn decode_volition_texture(
+    header: &[u8],
+    pixels: &[u8],
+    version: u32,
+    minimum_header_size: usize,
+    offsets: [usize; 3],
+) -> Option<(u32, u32, Vec<u8>)>
+{
+    if header.get(..4) != Some(b"GEKV".as_slice())
+    {
+        return None;
+    }
+    if read_u32(header, 4)? != version
+    {
+        return None;
+    }
+    let header_size = usize::try_from(read_u32(header, 8)?).ok()?;
+    if header_size < minimum_header_size
+    {
+        return None;
+    }
+    let [width_offset, height_offset, format_offset] = offsets;
+    let width = u32::from(read_u16(header, width_offset)?);
+    let height = u32::from(read_u16(header, height_offset)?);
+    if read_u16(header, format_offset)? != 400
+    {
+        return None;
+    }
+    let rgba = decode_dxt1(pixels, width, height)?;
+    return Some((width, height, rgba));
+}
+
 #[allow(clippy::arithmetic_side_effects, unsafe_code)]
 fn encode_response(response: &Value) -> i64
 {
@@ -514,6 +725,39 @@ fn handle(request: &Value) -> Value
                 .map(|navpoint| json!(navpoint.position))
                 .collect();
                 json!({ "positions": positions })
+            }
+            _ => abort(),
+        };
+    }
+    if knows_saints_row_2_peg(codec_id)
+    {
+        let name = request
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| abort());
+        return match operation
+        {
+            "source_identity" =>
+            {
+                let header_name = format!("{name}.peg_pc");
+                let data_name = format!("{name}.g_peg_pc");
+                let header = read_effective_file(&header_name).unwrap_or_else(|| abort());
+                let data = read_effective_file(&data_name).unwrap_or_else(|| abort());
+                let mut combined = header;
+                combined.extend_from_slice(&data);
+                json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&combined) })
+            }
+            "map_image" =>
+            {
+                let (width, height, rgba) = decode_saints_row_2_peg(name)
+                    .unwrap_or_else(|| abort());
+                json!({
+                    "image": {
+                        "width": width,
+                        "height": height,
+                        "rgba_hex": encode_hex(&rgba),
+                    }
+                })
             }
             _ => abort(),
         };

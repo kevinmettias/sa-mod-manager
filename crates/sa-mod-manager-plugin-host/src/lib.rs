@@ -109,7 +109,7 @@ const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 /// Host stack given to one sandboxed module execution. Rust guests compiled to
 /// WebAssembly can call deeply through JSON/formatting helpers; wasmi executes
 /// those calls on the host stack.
-const WASM_SANDBOX_STACK_BYTES: usize = 32 * 1024 * 1024;
+const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
 /// Fuel granted to one module invocation.
 const SANDBOX_FUEL: u64 = 200_000_000;
 

@@ -105,11 +105,16 @@ const SAINTS_ROW_2_CDS: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_CTS_WASM }),
 };
 
+/// The official Saints Row 2 PEG texture codec compiled to a sandboxed
+/// WebAssembly module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const SAINTS_ROW_2_PEG_WASM: &[u8] =
+    include_bytes!("../modules/saints-row-2.peg.wasm");
+
 const SAINTS_ROW_2_PEG: BuiltinImplementation = BuiltinImplementation {
     name: "saints-row-2.peg-pc",
     family: false,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MapImage],
-    factory: || Box::new(SaintsRow2Peg),
+    factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_PEG_WASM }),
 };
 
 const SAINTS_ROW_3_VBM: BuiltinImplementation = BuiltinImplementation {
@@ -290,6 +295,83 @@ mod tests
 {
     use super::*;
 
+    fn pack_vpp(entries: &[(&str, &[u8])]) -> Vec<u8>
+    {
+        let align_up = |value: usize, alignment: usize| -> usize
+        {
+            let mask = alignment.saturating_sub(1);
+            return value
+                .saturating_add(mask)
+                .checked_div(alignment)
+                .unwrap_or(0)
+                .saturating_mul(alignment);
+        };
+        let mut names = Vec::new();
+        let mut extensions = Vec::new();
+        let mut records = Vec::new();
+        for (full_name, data) in entries
+        {
+            let (name, extension) = match full_name.rsplit_once('.')
+            {
+                Some((name, extension)) => (name, extension),
+                None => (*full_name, ""),
+            };
+            let name_offset = u32::try_from(names.len()).unwrap_or(0);
+            names.extend_from_slice(name.as_bytes());
+            names.push(0);
+            let extension_offset = u32::try_from(extensions.len()).unwrap_or(0);
+            extensions.extend_from_slice(extension.as_bytes());
+            extensions.push(0);
+            records.push((name_offset, extension_offset, *data));
+        }
+        let offsets_len = records.len().saturating_mul(28);
+        let names_offset = align_up(0x800usize.saturating_add(offsets_len), 0x800);
+        let extensions_offset = align_up(names_offset.saturating_add(names.len()), 0x800);
+        let data_offset = align_up(extensions_offset.saturating_add(extensions.len()), 0x800);
+        let mut bodies = Vec::new();
+        let mut body_offsets = Vec::new();
+        for (_, _, data) in &records
+        {
+            let aligned = align_up(bodies.len(), 16);
+            bodies.resize(aligned, 0);
+            body_offsets.push(u32::try_from(bodies.len()).unwrap_or(0));
+            bodies.extend_from_slice(data);
+        }
+        let file_len = data_offset.saturating_add(bodies.len());
+        let mut out = vec![0u8; file_len];
+        out[..4].copy_from_slice(&0x5189_0ACEu32.to_le_bytes());
+        out[4..8].copy_from_slice(&4u32.to_le_bytes());
+        out[0x154..0x158]
+            .copy_from_slice(&u32::try_from(records.len()).unwrap_or(0).to_le_bytes());
+        out[0x15c..0x160]
+            .copy_from_slice(&u32::try_from(offsets_len).unwrap_or(0).to_le_bytes());
+        out[0x160..0x164]
+            .copy_from_slice(&u32::try_from(names.len()).unwrap_or(0).to_le_bytes());
+        out[0x164..0x168]
+            .copy_from_slice(&u32::try_from(extensions.len()).unwrap_or(0).to_le_bytes());
+        out[0x16c..0x170].copy_from_slice(&u32::MAX.to_le_bytes());
+        for (index, (name_offset, extension_offset, data)) in records.iter().enumerate()
+        {
+            let row = 0x800usize.saturating_add(index.saturating_mul(28));
+            let body_offset = body_offsets.get(index).copied().unwrap_or(0);
+            out[row..row.saturating_add(4)].copy_from_slice(&name_offset.to_le_bytes());
+            out[row.saturating_add(4)..row.saturating_add(8)]
+                .copy_from_slice(&extension_offset.to_le_bytes());
+            out[row.saturating_add(12)..row.saturating_add(16)]
+                .copy_from_slice(&body_offset.to_le_bytes());
+            out[row.saturating_add(16)..row.saturating_add(20)].copy_from_slice(
+                &u32::try_from(data.len()).unwrap_or(0).to_le_bytes(),
+            );
+            out[row.saturating_add(20)..row.saturating_add(24)]
+                .copy_from_slice(&u32::MAX.to_le_bytes());
+        }
+        out[names_offset..names_offset.saturating_add(names.len())].copy_from_slice(&names);
+        out[extensions_offset..extensions_offset.saturating_add(extensions.len())]
+            .copy_from_slice(&extensions);
+        out[data_offset..data_offset.saturating_add(bodies.len())].copy_from_slice(&bodies);
+        return out;
+    }
+
     #[test]
     fn the_positions_codec_wasm_module_answers_source_identity()
     {
@@ -398,6 +480,123 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
     }
 
     #[test]
+    fn the_saints_row_2_peg_codec_runs_as_a_sandboxed_wasm_module()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-sr2-peg-{}-{nanos}",
+            std::process::id()
+        ));
+        let mods = root.join("Mods");
+        std::fs::create_dir_all(&mods).expect("create fixture folder");
+        let mut header = vec![0u8; 0x5e];
+        header[..4].copy_from_slice(b"GEKV");
+        header[4..8].copy_from_slice(&10u32.to_le_bytes());
+        header[8..12].copy_from_slice(&0x5eu32.to_le_bytes());
+        header[0x1c..0x1e].copy_from_slice(&2u16.to_le_bytes());
+        header[0x1e..0x20].copy_from_slice(&2u16.to_le_bytes());
+        header[0x20..0x22].copy_from_slice(&400u16.to_le_bytes());
+        let mut pixels = vec![0u8; 8];
+        pixels[..2].copy_from_slice(&0xf800u16.to_le_bytes());
+        std::fs::write(mods.join("ui_map_world_city.peg_pc"), &header)
+            .expect("write header");
+        std::fs::write(mods.join("ui_map_world_city.g_peg_pc"), &pixels)
+            .expect("write pixels");
+        let plugin = WasmCodecPlugin {
+            bytes: SAINTS_ROW_2_PEG_WASM,
+        };
+        let image = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.peg-pc",
+                    "operation": "map_image",
+                    "name": "ui_map_world_city",
+                }),
+                &root,
+            )
+            .expect("embedded wasm PEG module runs");
+        assert_eq!(
+            image.get("image").and_then(|image| image.get("width")),
+            Some(&json!(2))
+        );
+        assert_eq!(
+            image.get("image").and_then(|image| image.get("rgba_hex")),
+            Some(&json!("ff0000ffff0000ffff0000ffff0000ff"))
+        );
+        let identity = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.peg-pc",
+                    "operation": "source_identity",
+                    "name": "ui_map_world_city",
+                }),
+                &root,
+            )
+            .expect("embedded wasm PEG identity runs");
+        assert!(identity.get("identity").and_then(Value::as_str).is_some());
+        let missing = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.peg-pc",
+                    "operation": "map_image",
+                }),
+                &root,
+            )
+            .expect_err("missing name is refused");
+        assert!(missing.to_string().contains("sandbox"), "{missing}");
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
+
+        let vpp_root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-sr2-peg-vpp-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&vpp_root).expect("create vpp fixture folder");
+        std::fs::write(
+            vpp_root.join("pegs.vpp_pc"),
+            pack_vpp(&[("ui_map_world_city.peg_pc", &header)]),
+        )
+        .expect("write header archive");
+        std::fs::write(
+            vpp_root.join("chunks4.vpp_pc"),
+            pack_vpp(&[("ui_map_world_city.g_peg_pc", &pixels)]),
+        )
+        .expect("write pixel archive");
+        let image = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.peg-pc",
+                    "operation": "map_image",
+                    "name": "ui_map_world_city",
+                }),
+                &vpp_root,
+            )
+            .expect("embedded wasm PEG module reads archives");
+        assert_eq!(
+            image.get("image").and_then(|image| image.get("rgba_hex")),
+            Some(&json!("ff0000ffff0000ffff0000ffff0000ff"))
+        );
+        let identity = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.peg-pc",
+                    "operation": "source_identity",
+                    "name": "ui_map_world_city",
+                }),
+                &vpp_root,
+            )
+            .expect("embedded wasm PEG identity reads archives");
+        assert!(identity.get("identity").and_then(Value::as_str).is_some());
+        std::fs::remove_dir_all(&vpp_root).expect("remove vpp fixture folder");
+    }
+
+    #[test]
     fn the_saints_row_2_codecs_read_a_vpp_pc_archive()
     {
         let nanos = std::time::SystemTime::now()
@@ -463,44 +662,6 @@ impl NativePlugin for GtaVSave
                     .decrypt_save(install_root, &bytes)
                     .map_err(|error| codec_error(error.to_string()))?;
                 Ok(json!({ "bytes_hex": encode_hex(&plain) }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
-    }
-}
-
-struct SaintsRow2Peg;
-
-impl NativePlugin for SaintsRow2Peg
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let name = optional_str(request, codec_id, "name")?;
-        let codecs = sa_mod_manager_volition_codecs::saints_row_2::SaintsRow2Codecs::new();
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let identity = codecs
-                    .texture_source_identity(install_root, name)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            "map_image" =>
-            {
-                let image = codecs
-                    .map_image(install_root, name)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                let image = image.map(|image| {
-                    json!({
-                        "width": image.width,
-                        "height": image.height,
-                        "rgba_hex": encode_hex(&image.rgba),
-                    })
-                });
-                Ok(json!({ "image": image }))
             }
             _ => Err(operation_error(codec_id, operation)),
         };

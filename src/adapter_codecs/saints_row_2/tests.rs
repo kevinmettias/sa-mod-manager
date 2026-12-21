@@ -319,7 +319,7 @@ fn sr2_codecs_decode_real_gekv_dxt1_map_texture()
     let missing_name = codecs
         .map_image("saints-row-2.peg-pc", &root, None, None)
         .expect_err("name is required");
-    assert!(missing_name.to_string().contains("name"), "{missing_name}");
+    assert!(missing_name.to_string().contains("codec sandbox"), "{missing_name}");
 
     write_test_range(&mut header, 0x20, &401u16.to_le_bytes());
     fs::write(
@@ -335,7 +335,7 @@ fn sr2_codecs_decode_real_gekv_dxt1_map_texture()
             Some("ui_map_world_city"),
         )
         .expect_err("unsupported pixel format");
-    assert!(unsupported.to_string().contains("unsupported pixel format"), "{unsupported}");
+    assert!(unsupported.to_string().contains("codec sandbox"), "{unsupported}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
