@@ -36,7 +36,8 @@ priority list and what remains.
   repository rather than separate repositories.
 - **Boundary enforcement:** compile-time feature boundaries plus architecture
   tests enforce optional `dep:` bindings and forbid non-generic unconditional
-  workspace dependencies.
+  workspace dependencies; CI checks `cargo check --locked --no-default-features
+  --all-targets` so the generic core and feature-gated tests cannot regress.
 - **Contract/rejection coverage:** combined third-party plugin smoke fixture
   covers incompatible contract at load, invalid proposal/plan verdicts,
   unauthorized file access, runtime contract-export incompatibility and launch
