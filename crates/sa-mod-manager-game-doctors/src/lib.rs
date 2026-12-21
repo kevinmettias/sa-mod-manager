@@ -5,6 +5,7 @@
 //! plain findings the manager appends to its report.
 
 mod dump_timestamp;
+mod environment_integration;
 mod files;
 mod finding;
 mod gta_iv;
@@ -19,6 +20,10 @@ mod unmanaged_modloader;
 
 use std::path::Path;
 
+pub use self::environment_integration::{
+    STEAM_STATE_UPDATE_REQUIRED, SpecialKInstanceInput, SteamIntegrationInput,
+    special_k_integration_findings, steam_integration_findings,
+};
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::gta_iv::collect_gta_iv_findings;
 pub use self::gta_sa::{
