@@ -297,8 +297,9 @@ from configured roots, and are self-contained directories ready to move).
    writing a proposal, `remove_mod` runs `validate_mod_removal` plugins before
    touching profiles or folders, explicit `rollback` / `cleanup-run` commands
    run `validate_rollback` plugins before restoring or removing any destination
-   file, `bootstrap-uninstall` runs `validate_bootstrap_uninstall` plugins
-   before changing game-folder files, `adopt apply` runs `validate_adopt`
+   file, `bootstrap-install` / `bootstrap-uninstall` run
+   `validate_bootstrap_install` / `validate_bootstrap_uninstall` plugins before
+   changing game-folder files, `adopt apply` runs `validate_adopt`
    plugins before writing local packages or profiles, and update batches run
    `validate_update_apply` plugins before snapshots, batch records or imported
    sources are written (accept, reject and malformed verdicts unit-tested for

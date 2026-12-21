@@ -135,3 +135,81 @@ fn a_bootstrap_uninstall_plugin_can_accept_or_reject_an_uninstall()
     );
     fs::remove_dir_all(&fixture.root).fixture("remove fixture");
 }
+
+fn install_plugin_fixture(
+    game_root: &Path,
+    name: &str,
+    response: &str,
+) -> crate::capabilities::package_store::ExternalPluginSpec
+{
+    let plugins = game_root.join("plugins");
+    fs::create_dir_all(&plugins).fixture("create plugin fixture folder");
+    let module_path = plugins.join(format!("{name}.wasm"));
+    let escaped = response
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    let wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{escaped}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.len()
+    );
+    fs::write(&module_path, wat::parse_str(&wat).expect("compile install plugin"))
+        .fixture("write install plugin");
+    return crate::capabilities::package_store::ExternalPluginSpec {
+        id: crate::prelude::CodecId::parse("seventh.install").expect("valid plugin id"),
+        module: format!("{name}.wasm"),
+        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        operations: vec!["validate_bootstrap_install".to_string()],
+        module_path,
+    };
+}
+
+#[test]
+fn a_bootstrap_install_plugin_can_accept_or_reject_an_install()
+{
+    let fixture = test_fixture("install_plugin");
+    let accept = install_plugin_fixture(&fixture.root, "accept", r#"{"accepted":true}"#);
+    super::install::validate_bootstrap_install_with_plugins(&[accept], &fixture.root, "m", &[])
+        .fixture("accept install");
+    let reject = install_plugin_fixture(
+        &fixture.root,
+        "reject",
+        r#"{"accepted":false,"reason":"install policy violation"}"#,
+    );
+    let error = super::install::validate_bootstrap_install_with_plugins(
+        &[reject],
+        &fixture.root,
+        "m",
+        &[],
+    )
+    .expect_err("a rejecting plugin refuses the install");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.install") && message.contains("install policy violation"),
+        "{message}"
+    );
+    let invalid = install_plugin_fixture(&fixture.root, "invalid", r#"{"accepted":"yes"}"#);
+    let error = super::install::validate_bootstrap_install_with_plugins(
+        &[invalid],
+        &fixture.root,
+        "m",
+        &[],
+    )
+    .expect_err("a malformed verdict is refused");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.install")
+            && message.contains("invalid bootstrap install verdict"),
+        "{message}"
+    );
+    fs::remove_dir_all(&fixture.root).fixture("remove fixture");
+}

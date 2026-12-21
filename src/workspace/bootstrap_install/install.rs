@@ -15,6 +15,87 @@ use crate::prelude::sha256_file;
 use crate::prelude::state_directory;
 use super::{BootstrapInstallReport, recorded_destination_owners, normalized_path, display_destination, write_manifest, BootstrapManifest, UndoAction, BootstrapInstallAction, BootstrapManifestFile, state_relative, undo_actions};
 
+/// Let package-declared executable plugins validate a bootstrap install before
+/// any manifest, backup or game-folder file is written.
+fn validate_bootstrap_install(
+    game_root: &Path,
+    mod_id: &str,
+    files: &[(String, String)],
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_bootstrap_install_with_plugins(&spec.plugins, game_root, mod_id, files);
+}
+
+pub(super) fn validate_bootstrap_install_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    mod_id: &str,
+    files: &[(String, String)],
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_bootstrap_install"))
+    {
+        return Ok(());
+    }
+    let planned: Vec<serde_json::Value> = files
+        .iter()
+        .map(|(source, destination)| {
+            serde_json::json!({
+                "source": source,
+                "destination": destination,
+            })
+        })
+        .collect();
+    let payload = serde_json::json!({
+        "mod_id": mod_id,
+        "files": planned,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_bootstrap_install")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_bootstrap_install",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid bootstrap install verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the bootstrap install: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Install one mod's bootstrap roots as a persistent, reversible runtime layer.
 /// The command owns only what it writes: existing destinations are backed up,
 /// the game executable is never touched, and uninstall restores or removes the
@@ -100,6 +181,16 @@ pub(crate) fn install_bootstrap(
     let planned_backups = planned_backup_paths(&state, &id, &planned);
     if !dry_run
     {
+        let planned_files: Vec<(String, String)> = planned
+            .iter()
+            .map(|file| {
+                (
+                    file.source.display().to_string(),
+                    file.destination.display().to_string(),
+                )
+            })
+            .collect();
+        validate_bootstrap_install(game_root, &id, &planned_files)?;
         // Record every destination and the bytes it will hold *before* the
         // first mutation. A crash then leaves an in-progress manifest that
         // `bootstrap-uninstall` can use to restore the originals; without it a
