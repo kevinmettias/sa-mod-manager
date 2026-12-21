@@ -33,14 +33,17 @@ pub(in crate::planning::analysis) fn apply_readme_placement_vetoes(report: &mut 
         .any(|candidate| candidate.source_root == ".");
     for mut candidate in candidates
     {
-        if !candidate.target.mentions_modloader()
+        if !crate::parsing::target_routes_through_loader(&candidate.target)
         {
             kept.push(candidate);
             continue;
         }
-        candidate.target = TargetStrategy::ReadmeVeto;
+        candidate.target = TargetStrategy::README_VETO;
         candidate.target_strategy = candidate.target.label().to_string();
-        candidate.component_paths.remove(&Component::MODLOADER_CONTENT);
+        if let Some(loader_content) = crate::parsing::component_for_role("loader-content")
+        {
+            candidate.component_paths.remove(&loader_content);
+        }
         if has_whole_package_root && candidate.source_root != "."
         {
             // The whole-package root mirrored into the game tree already

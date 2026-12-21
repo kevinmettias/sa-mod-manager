@@ -314,18 +314,12 @@ impl GameContext
         return names;
     }
 
-    /// Strategy implementation ids the loaded package selects.
-    pub(crate) fn strategy_ids(
-        &self,
-    ) -> Option<&crate::capabilities::package_store::StrategyIds>
-    {
-        return self.metadata()?.strategies.as_ref();
-    }
-
-    /// Launch strategy named by the loaded package.
+    /// Launch strategy resolved from the loaded package's `launch.toml`, the
+    /// same policy file launch execution reads.
     pub(crate) fn launch_strategy(&self) -> Option<crate::game::LaunchStrategy>
     {
-        return crate::game::LaunchStrategy::from_id(&self.strategy_ids()?.launch);
+        let spec = self.launch_spec()?;
+        return crate::game::LaunchStrategy::from_id(spec.strategy.as_deref()?);
     }
 
     /// Loader file names the resolved packages declare in `discovery.toml`.
@@ -1171,6 +1165,7 @@ pub(crate) struct ExternalVariant
     pub(crate) display_name: String,
     pub(crate) executables: Vec<String>,
     pub(crate) episodes: Vec<String>,
+    pub(crate) strategies: super::StrategySelection,
 }
 
 /// An install recognized from a loaded external package's discovery spec.
@@ -1196,6 +1191,7 @@ fn external_display_name(package: &crate::capabilities::package_store::LoadedPac
 
 fn external_variants(package: &crate::capabilities::package_store::LoadedPackage, executable: &str) -> Vec<ExternalVariant>
 {
+    let strategies = super::StrategySelection::for_package(package);
     if let Some(spec) = &package.variants
     {
         return spec
@@ -1206,6 +1202,7 @@ fn external_variants(package: &crate::capabilities::package_store::LoadedPackage
                 display_name: variant.display_name.clone(),
                 executables: variant.executables.clone(),
                 episodes: variant.episodes.clone(),
+                strategies: strategies.clone(),
             })
             .collect();
     }
@@ -1214,6 +1211,7 @@ fn external_variants(package: &crate::capabilities::package_store::LoadedPackage
         display_name: package.game.as_str().to_string(),
         executables: vec![executable.to_string()],
         episodes: Vec::new(),
+        strategies,
     }];
 }
 

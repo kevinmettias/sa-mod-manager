@@ -15,7 +15,8 @@ fn a_confirmed_manual_source_reports_an_update()
     assert_eq!(report.items.len(), 1);
     let item = report.items.first().fixture("the checked mod");
     assert_eq!(item.status, "update-available");
-    assert_eq!(item.relation, "newer");
+    assert_eq!(item.relation, VersionRelation::Newer);
+    assert!(item.update_available());
     assert_eq!(item.scheme, "numeric");
     assert!(state_directory(&root)
         .join("update")
@@ -98,7 +99,8 @@ fn versionless_mods_are_needs_version_not_an_update()
     let report = check_updates(&root).fixture("check");
     let item = report.items.first().fixture("the checked mod");
     assert_eq!(item.status, "needs-version");
-    assert_eq!(item.relation, "unknown");
+    assert_eq!(item.relation, VersionRelation::Unknown);
+    assert!(!item.update_available());
     std::fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

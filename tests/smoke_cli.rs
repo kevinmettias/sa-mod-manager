@@ -71,7 +71,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write discovery spec");
     fs::write(
         package.join("placement.toml"),
-        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"specialdest\" = \"readme-routed/{package}\"\n\"asi\" = \"plugins\"\n",
+        "strategy = \"seventh-loose\"\n[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"specialdest\" = \"readme-routed/{package}\"\n\"asi\" = \"plugins\"\n",
     )
     .expect("write placement spec");
     fs::write(
@@ -86,12 +86,12 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write variants spec");
     fs::write(
         package.join("bootstrap.toml"),
-        "[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n",
+        "strategy = \"seventh-bootstrap\"\n[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n",
     )
     .expect("write bootstrap spec");
     fs::write(
         package.join("saves.toml"),
-        "[saves]\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"seventh_old.sv7\"]\nsnapshot_exclude_patterns = [\"seventh_bak*\"]\n",
+        "[saves]\nstrategy = \"seventh-saves\"\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"seventh_old.sv7\"]\nsnapshot_exclude_patterns = [\"seventh_bak*\"]\n",
     )
     .expect("write saves spec");
     fs::write(
@@ -364,7 +364,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write conflicts policy");
     fs::write(
         package.join("launch.toml"),
-        "[launch]\ndirect_programs = [\"Seventh.exe\"]\n",
+        "[launch]\nstrategy = \"exe\"\ndirect_programs = [\"Seventh.exe\"]\n",
     )
     .expect("write launch policy");
     fs::write(game.join("Seventh.log"), "loader: failed to load plugin\n").expect("write log fixture");
@@ -405,6 +405,22 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         external.pointer("/variants/0/executables/0").and_then(serde_json::Value::as_str),
         Some("Seventh.exe")
     );
+    for (field, expected) in [
+        ("/variants/0/strategies/placement", "seventh-loose"),
+        ("/variants/0/strategies/deployment", "copy"),
+        ("/variants/0/strategies/load_order", "asi-alpha"),
+        ("/variants/0/strategies/conflict", "path"),
+        ("/variants/0/strategies/launch", "exe"),
+        ("/variants/0/strategies/saves", "seventh-saves"),
+        ("/variants/0/strategies/bootstrap", "seventh-bootstrap"),
+    ]
+    {
+        assert_eq!(
+            external.pointer(field).and_then(serde_json::Value::as_str),
+            Some(expected),
+            "the external package reports the strategy its policy file executes: {field} in {external}"
+        );
+    }
     let packages_output = run_with_env(&root, &["packages", "--json"], &env);
     let packages_listing: serde_json::Value =
         serde_json::from_slice(&packages_output.stdout).expect("parse packages json");
@@ -1809,9 +1825,14 @@ fn a_third_party_plugin_package_enforces_all_rejection_paths()
     fs::create_dir_all(package.join("plugins")).expect("create package folder");
     fs::write(
         package.join("package.toml"),
-        "id = \"rejection-seventh\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"rejection-seventh\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\"]\ndepends = []\n",
+        "id = \"rejection-seventh\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"rejection-seventh\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"launch\", \"plugins\"]\ndepends = []\n",
     )
     .expect("write package manifest");
+    fs::write(
+        package.join("launch.toml"),
+        "[launch]\nstrategy = \"exe\"\ndirect_programs = [\"RejectionSeventh.exe\"]\n",
+    )
+    .expect("write launch policy");
     fs::write(
         package.join("discovery.toml"),
         "[discovery]\nexecutables = [\"RejectionSeventh.exe\"]\n",

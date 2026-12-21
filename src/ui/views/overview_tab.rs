@@ -226,9 +226,11 @@ pub(super) fn has_cleanable_pending_run(ui_state: &SanAndreasModUi) -> bool
 
 pub(super) fn is_game_executable_present(ui_state: &SanAndreasModUi) -> bool
 {
-    return ui_state.state.infrastructure.iter().any(|item| {
-        item.present && (item.label == "Steam executable" || item.label == "Classic executable")
-    });
+    return ui_state
+        .state
+        .infrastructure
+        .iter()
+        .any(|item| item.present && item.is_game_executable);
 }
 
 #[derive(Clone, Copy)]

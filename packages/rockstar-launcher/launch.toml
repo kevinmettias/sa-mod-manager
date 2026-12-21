@@ -1,5 +1,6 @@
 # Store launcher handoff shared by games started through the Rockstar Games Launcher.
 [launch]
+strategy = "exe"
 
 [[launch.platform_launcher]]
 program = "launcher.exe"

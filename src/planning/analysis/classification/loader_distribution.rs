@@ -1,5 +1,5 @@
 //! Recognizes a package that ships the Mod Loader runtime itself: a runtime distribution, not a mod.
-use crate::prelude::TargetStrategy;
+use crate::prelude::{CandidateRootKey, TargetStrategy};
 
 use super::{BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, BTreeSet, Component};
 use crate::workspace::ModloaderLayout;
@@ -10,7 +10,7 @@ use crate::workspace::ModloaderLayout;
 /// game's package-declared runtime folder. A package sandbox would put them
 /// where the loader never looks.
 pub(in crate::planning::analysis) fn mark_loader_distribution(
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     entries: &[PackageEntry],
     layout: Option<&ModloaderLayout>,
 )
@@ -73,16 +73,21 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         "Mod Loader's own global tree; the loader reads it from `{}`",
         layout.folder_relative
     );
+    let mut component_paths = BTreeSet::new();
+    if let Some(component) = crate::parsing::component_for_role("loader")
+    {
+        component_paths.insert(component);
+    }
     merge_install_candidate(
         roots,
         InstallCandidate {
             source_root: normalize_path(&layout.folder_relative),
-            target_strategy: TargetStrategy::LoaderRoot.label().to_string(),
-            target: TargetStrategy::LoaderRoot,
+            target_strategy: TargetStrategy::LOADER_ROOT.label().to_string(),
+            target: TargetStrategy::LOADER_ROOT,
             package_component: None,
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
-            component_paths: BTreeSet::from([Component::MODLOADER]),
+            component_paths,
             notes: BTreeSet::from([note]),
             file_paths: files.iter().map(|entry| normalize_path(&entry.path)).collect(),
         },

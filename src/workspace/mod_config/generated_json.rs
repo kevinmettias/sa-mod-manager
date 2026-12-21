@@ -258,7 +258,7 @@ pub(super) fn install_root_target(plan: &InstallPlan, op: &InstallOperation) -> 
     return match op.target_root.strip_prefix(&plan.game_root) {
         Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
         Ok(relative) => normalize_path(&relative.display().to_string()),
-        Err(_) => target_template(&op.target_kind, &plan.package_id),
+        Err(_) => target_template(&op.target_kind, &plan.package_id, &plan.game_root),
     };
 }
 

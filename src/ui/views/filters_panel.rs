@@ -325,6 +325,19 @@ pub(super) fn game_external_summary(ui: &mut egui::Ui, install: &crate::game::Ex
     for variant in &install.variants
     {
         ui.weak(format!("{} ({})", variant.display_name, variant.id));
+        ui.weak(format!(
+            "placement {} · deployment {} · load order {} · conflict {}",
+            variant.strategies.placement,
+            variant.strategies.deployment,
+            variant.strategies.load_order,
+            variant.strategies.conflict
+        ));
+        ui.weak(format!(
+            "launch {} · saves {} · bootstrap {}",
+            variant.strategies.launch,
+            variant.strategies.saves,
+            variant.strategies.bootstrap
+        ));
     }
 }
 

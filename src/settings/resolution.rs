@@ -36,6 +36,12 @@ pub(super) fn component_rules_from_packages(
                 contains: rule.contains.clone(),
                 prefixes: rule.prefixes.clone(),
                 suffixes: rule.suffixes.clone(),
+                strategy: rule.strategy.clone(),
+                route: rule.route,
+                top_root: rule.top_root,
+                root_only: rule.root_only,
+                role: rule.role.clone(),
+                note: rule.note.clone(),
             });
         }
     }

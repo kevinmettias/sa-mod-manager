@@ -1,6 +1,6 @@
 //! Operations for the analyzer's install candidates: whole roots, or file by file when one folder holds several kinds.
 
-use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, honest_target_kind, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_modloader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild, package_component_target_root};
+use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_modloader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild, package_component_target_root};
 use crate::prelude::{PlanPlacement, TargetStrategy};
 
 pub(super) fn add_candidate_operations(
@@ -35,7 +35,7 @@ pub(super) fn add_candidate_operations(
         kinds_by_source
             .entry(source)
             .or_default()
-            .insert(target_kind(candidate));
+            .insert(target_kind(candidate, placement));
     }
     for candidate in &report.install_candidates
     {
@@ -108,10 +108,9 @@ pub(super) fn push_split_operations(
     // one inside an unselected option is skipped, the rest install. Judging
     // the source dropped every file of it as soon as it held an option.
     let option_groups = &context.report.option_groups;
-    let target_kind = target_kind(candidate);
+    let target_kind = target_kind(candidate, context.placement);
     let target_root = adapter_overlay_target(context.placement, source)
         .unwrap_or_else(|| target_root_for(context.placement, &target_kind, context.package_id));
-    let target_kind = honest_target_kind(target_kind, context.placement);
     for file in &candidate.file_paths
     {
         let file = normalize_path(file);
@@ -162,7 +161,7 @@ pub(super) fn push_plan_operation(
     {
         return;
     }
-    let target_kind = target_kind(candidate);
+    let target_kind = target_kind(candidate, context.placement);
     let target_root = if let Some(component) = &candidate.package_component
         && let Some(root) = package_component_target_root(
             context.placement,
@@ -172,7 +171,7 @@ pub(super) fn push_plan_operation(
     {
         root
     }
-    else if candidate.target == TargetStrategy::LoaderRoot
+    else if candidate.target == TargetStrategy::LOADER_ROOT
     {
         // The loader distribution's own tree installs into the game's loader
         // folder; sandboxing it would hide its plugins from the loader.
@@ -182,7 +181,7 @@ pub(super) fn push_plan_operation(
         };
         layout.folder
     }
-    else if candidate.target == TargetStrategy::EngineFolder
+    else if candidate.target == TargetStrategy::ENGINE_FOLDER
     {
         // ENB's engine folder keeps its name beside the game executable.
         context.options.game_root.join(file_name(&source))
@@ -205,7 +204,7 @@ pub(super) fn push_plan_operation(
         };
         adapter_overlay_target(context.placement, overlay_source)
             .or_else(|| {
-                if target_kind == TargetKind::MODLOADER
+                if context.placement.requires_runtime(&target_kind)
                 {
                     adapter_unknown_folder_target(context.placement, &source, candidate)
                 }
@@ -222,7 +221,6 @@ pub(super) fn push_plan_operation(
                 )
             })
     };
-    let target_kind = honest_target_kind(target_kind, context.placement);
     let option_groups = &context.report.option_groups;
     let inside_option = is_source_inside_option(option_groups, &source);
     if inside_option && !is_option_selected(&context.options.includes, &source, option_groups)

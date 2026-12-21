@@ -1,6 +1,6 @@
 //! Selected option variants routed onto the `modloader` tree they overlay, and every overlay copied after the tree it overlays.
 
-use super::{InstallOperation, BTreeSet, is_same_target_root, PackageReport, SourceStatsIndex, PathBuf, normalize_path, TargetKind};
+use super::{InstallOperation, BTreeSet, is_same_target_root, PackageReport, PlanPlacement, SourceStatsIndex, PathBuf, normalize_path, TargetKind};
 
 /// Within one destination, a smaller operation is an overlay (a settings
 /// variant beside the full tree) and must copy after the larger one so its
@@ -48,7 +48,11 @@ pub(super) fn order_overlay_operations(operations: &mut [InstallOperation])
 
 /// Route a selected option variant to the destination of the tree it variants.
 /// The operation keeps its notes and file stats; only the landing place changes.
-pub(super) fn retarget_option_overlays(operations: &mut [InstallOperation], report: &PackageReport)
+pub(super) fn retarget_option_overlays(
+    operations: &mut [InstallOperation],
+    report: &PackageReport,
+    placement: &PlanPlacement,
+)
 {
     let index = SourceStatsIndex::new(report);
     let paths: Vec<BTreeSet<String>> = operations
@@ -66,7 +70,7 @@ pub(super) fn retarget_option_overlays(operations: &mut [InstallOperation], repo
         {
             continue;
         }
-        let Some((large, target)) = overlay_destination(small, operations, &paths, report) else {
+        let Some((large, target)) = overlay_destination(small, operations, &paths, report, placement) else {
             continue;
         };
         if target != operation.target_root
@@ -112,8 +116,12 @@ pub(super) fn overlay_destination(
     operations: &[InstallOperation],
     paths: &[BTreeSet<String>],
     report: &PackageReport,
+    placement: &PlanPlacement,
 ) -> Option<(usize, PathBuf)>
 {
+    let loader_kind = placement
+        .loader_destination_kind()
+        .unwrap_or(TargetKind::DIRECT_MANAGED);
     let option = operations.get(small)?;
     let option_paths = paths.get(small)?;
     for (large, (tree, tree_paths)) in operations.iter().zip(paths).enumerate()
@@ -123,7 +131,8 @@ pub(super) fn overlay_destination(
             continue;
         }
         let same_target = option.target_root == tree.target_root;
-        let overlay = !same_target && is_option_overlay(option_paths, tree, tree_paths);
+        let overlay = !same_target
+            && is_option_overlay(option_paths, tree, tree_paths, &loader_kind);
         if overlay
         {
             return Some((large, tree.target_root.clone()));
@@ -133,7 +142,8 @@ pub(super) fn overlay_destination(
         // `modloader/Pack` installs its contents (`car.txd`). Landing beside
         // the file it replaces, the option's copy would leave ModLoader two of
         // it in one mod folder.
-        if let Some(child) = overlay_child_folder(option_paths, tree, tree_paths)
+        if let Some(child) =
+            overlay_child_folder(option_paths, tree, tree_paths, &loader_kind)
         {
             let spelled = packaged_child_name(report, &tree.source_root, &child);
             return Some((large, tree.target_root.join(spelled)));
@@ -151,13 +161,14 @@ pub(super) fn is_option_overlay(
     small_paths: &BTreeSet<String>,
     large: &InstallOperation,
     large_paths: &BTreeSet<String>,
+    loader_kind: &TargetKind,
 ) -> bool
 {
     if small_paths.is_empty()
     {
         return false;
     }
-    if large.target_kind != TargetKind::MODLOADER
+    if large.target_kind != *loader_kind
     {
         return false;
     }
@@ -174,9 +185,10 @@ pub(super) fn overlay_child_folder(
     small_paths: &BTreeSet<String>,
     large: &InstallOperation,
     large_paths: &BTreeSet<String>,
+    loader_kind: &TargetKind,
 ) -> Option<String>
 {
-    if small_paths.is_empty() || large.target_kind != TargetKind::MODLOADER
+    if small_paths.is_empty() || large.target_kind != *loader_kind
     {
         return None;
     }

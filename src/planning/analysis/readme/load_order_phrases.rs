@@ -107,8 +107,8 @@ pub(in crate::planning::analysis) fn order_target_from_line(line: &str, markers:
             "them",
         ];
         if generic.contains(&lower.as_str())
-            || crate::constants::is_modloader_folder_word(&lower)
-            || crate::constants::is_cleo_folder_word(&lower)
+            || crate::constants::is_loader_folder_word(&lower)
+            || crate::constants::is_script_folder_word(&lower)
         {
             continue;
         }

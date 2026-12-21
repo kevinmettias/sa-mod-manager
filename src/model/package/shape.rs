@@ -114,9 +114,9 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
         installer |= INSTALLER.contains(&extension.as_str());
         content |= content_extensions.contains(&extension);
         if !normalized.contains('/')
-            && crate::parsing::component_rule_matches(
+            && crate::parsing::component_rule_matches_role(
                 &normalized.to_ascii_lowercase(),
-                &Component::ASI,
+                "plugin",
             )
         {
             root_asi = true;
@@ -128,13 +128,13 @@ pub(crate) fn classify_package_shape(entries: &[PackageEntry]) -> PackageShape
     }
     if top_level
         .iter()
-        .any(|folder| crate::constants::is_modloader_folder_word(folder))
+        .any(|folder| crate::constants::is_loader_folder_word(folder))
     {
         return PackageShape::ModLoaderArchiveRoot;
     }
     if top_level
         .iter()
-        .any(|folder| crate::constants::is_cleo_folder_word(folder))
+        .any(|folder| crate::constants::is_script_folder_word(folder))
     {
         return PackageShape::CleoPackage;
     }

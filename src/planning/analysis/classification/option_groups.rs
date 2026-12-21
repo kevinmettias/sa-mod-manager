@@ -1,6 +1,7 @@
 //! Marks option groups: named option folders, variant and edition families, and shared payload alternatives.
 
 use super::{PackageEntry, EntryClassificationState, package_folder_paths, is_documentation_path, is_uninstall_path, detect_option_group, BTreeMap, BTreeSet, variant_family_key, is_parenthesized_name, is_conditional_folder_name, InstallCandidate, option_family_root, file_name};
+use crate::prelude::CandidateRootKey;
 
 /// Alternate-name matching needs two members; a token pair comparison spans
 /// two tokens; a path has at least two parts.
@@ -230,7 +231,7 @@ pub(in crate::planning::analysis) fn is_option_like_segment(segment: &str) -> bo
 /// cumulative parts of one install, never a choice.
 
 pub(in crate::planning::analysis) fn mark_shared_payload_options(
-    roots: &BTreeMap<String, InstallCandidate>,
+    roots: &BTreeMap<CandidateRootKey, InstallCandidate>,
     variant_tokens: &[&str],
     state: &mut EntryClassificationState,
 )

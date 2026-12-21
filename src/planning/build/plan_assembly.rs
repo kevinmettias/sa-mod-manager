@@ -1,6 +1,6 @@
 //! The finished plan assembled from its collected operations: user data dropped, duplicates collapsed, overlays routed and options listed.
 
-use super::{PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, is_readme_name};
+use super::{PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, PlanPlacement, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, is_readme_name};
 
 pub(super) fn build_plan_warnings(report: &PackageReport) -> Vec<String>
 {
@@ -43,7 +43,8 @@ pub(super) fn make_install_plan(
     crate::planning::plan_dedupe::collapse_covered_operations(&mut operations, report);
     crate::planning::plan_dedupe::split_enclosing_operations(&mut operations, report);
     dedupe_operations(&mut operations);
-    retarget_option_overlays(&mut operations, report);
+    let placement = PlanPlacement::resolve(&options.game_root);
+    retarget_option_overlays(&mut operations, report, &placement);
     warnings.extend(
         crate::planning::plan_dedupe::selected_option_collisions(&operations, report)
             .iter()

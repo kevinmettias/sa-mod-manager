@@ -34,7 +34,7 @@ pub(super) fn detect_loose_content_candidate(detection: &CandidateDetection) -> 
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: TargetStrategy::LooseContent,
+            target: TargetStrategy::LOOSE_CONTENT,
         },
         detection.size,
         metadata,
@@ -104,7 +104,7 @@ pub(super) fn detect_loose_overlay_candidate(detection: &CandidateDetection) -> 
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: TargetStrategy::LooseOverlay,
+            target: TargetStrategy::LOOSE_OVERLAY,
         },
         detection.size,
         metadata,

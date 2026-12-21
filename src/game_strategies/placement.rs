@@ -108,6 +108,34 @@ impl DestinationMap
             .unwrap_or_else(|| game_root.to_path_buf());
     }
 
+    /// The package-relative destination template for a target kind, with
+    /// `{package}` and `{modloader_package}` resolved for `package_id`.
+    pub(crate) fn destination_template(&self, kind: &TargetKind, package_id: &str) -> Option<String>
+    {
+        let destination = self
+            .destinations
+            .get(&crate::prelude::DestinationId::parse(kind.key()).ok()?)?;
+        let resolved = if destination.contains("{modloader_package}")
+        {
+            destination
+                .replace("{package}", package_id)
+                .replace(
+                    "{modloader_package}",
+                    &crate::settings::modloader_folder_name(package_id),
+                )
+        }
+        else
+        {
+            destination.replace("{package}", package_id)
+        };
+        let trimmed = resolved.trim_matches('/');
+        return Some(if trimmed.is_empty() || trimmed == "." {
+            ".".to_string()
+        } else {
+            trimmed.to_string()
+        });
+    }
+
     /// The destination for one placement key (a target kind name or a package
     /// component id), when the map declares it. `None` lets the caller fall
     /// back to the general target kind.

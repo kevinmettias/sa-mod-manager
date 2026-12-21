@@ -1,6 +1,6 @@
 //! The CLEO viewer's model: plugins, scripts paired with their companion files, and loose files.
 
-use super::{ContentEntry, BTreeMap, BTreeSet, has_cleo_plugin_extension, has_cleo_script_extension};
+use super::{ContentEntry, BTreeMap, BTreeSet, has_script_plugin_extension, has_script_extension};
 
 /// A CLEO script (.cs/.cs4/.cleo …) paired with the companion files that ship
 /// alongside it (its `.ini`, `.fxt`, data files sharing the same name), so the
@@ -87,14 +87,14 @@ pub(crate) fn cleo_view<'a>(entries: &[&'a ContentEntry]) -> CleoView<'a>
 /// A CLEO5 plugin module (`.cleo`), loaded from `cleo/cleo_plugins/`.
 pub(super) fn is_cleo_plugin(target: &str) -> bool
 {
-    return has_cleo_plugin_extension(&target.to_ascii_lowercase());
+    return has_script_plugin_extension(&target.to_ascii_lowercase());
 }
 
 /// A CLEO script: `.cs` (CLEO5), `.cs4` (CLEO4 compat), `.cs3` (CLEO3 compat).
 /// Uses the shared extension list so this never drifts from detection.
 pub(super) fn is_cleo_script(target: &str) -> bool
 {
-    return has_cleo_script_extension(&target.to_ascii_lowercase());
+    return has_script_extension(&target.to_ascii_lowercase());
 }
 
 /// A target's directory and file stem (name without its final extension), used

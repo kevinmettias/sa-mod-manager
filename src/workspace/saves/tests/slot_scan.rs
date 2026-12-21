@@ -91,6 +91,7 @@ fn package_save_rules_scan_matching_files()
     fs::write(root.join("notes.txt"), b"x").fixture("write fixture");
 
     let spec = SaveSpec {
+        strategy: None,
         documents_folders: Vec::new(),
         variant_documents_folders: Vec::new(),
         local_app_data_folder: None,

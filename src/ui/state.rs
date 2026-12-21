@@ -133,6 +133,7 @@ fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
             path: game_root.join(&item.relative),
             label: item.label,
             present: item.present,
+            is_game_executable: item.is_game_executable,
         })
         .collect();
 }

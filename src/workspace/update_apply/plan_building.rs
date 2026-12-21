@@ -108,7 +108,7 @@ pub(crate) fn build_update_plan(
     let mut available: BTreeMap<String, UpdateCheckItem> = BTreeMap::new();
     for item in report.items
     {
-        if item.status == "update-available"
+        if item.update_available()
         {
             available.insert(item.mod_id.clone(), item);
         }

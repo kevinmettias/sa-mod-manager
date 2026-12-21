@@ -11,6 +11,10 @@ pub(crate) struct PlanPlacement
     external: Option<DestinationMap>,
     compatibility: Option<crate::capabilities::package_store::CompatibilitySpec>,
     modloader_runtime: bool,
+    runtime_providers: Vec<String>,
+    runtime_requirements: BTreeMap<DestinationId, String>,
+    loader_destination: Option<DestinationId>,
+    apply_order: Vec<DestinationId>,
 }
 
 impl PlanPlacement
@@ -24,11 +28,30 @@ impl PlanPlacement
             .placement_spec()
             .map(DestinationMap::from_spec);
         let compatibility = context.compatibility().cloned();
+        let runtime_providers = context
+            .placement_spec()
+            .map(|spec| spec.runtime_providers.clone())
+            .unwrap_or_default();
+        let runtime_requirements = context
+            .placement_spec()
+            .map(|spec| spec.runtime_requirements.clone())
+            .unwrap_or_default();
+        let loader_destination = context
+            .placement_spec()
+            .and_then(|spec| spec.loader_destination.clone());
+        let apply_order = context
+            .placement_spec()
+            .map(|spec| spec.apply_order.clone())
+            .unwrap_or_default();
         return Self {
             game_root: game_root.to_path_buf(),
             external,
             compatibility,
             modloader_runtime: context.has_modloader_runtime(),
+            runtime_providers,
+            runtime_requirements,
+            loader_destination,
+            apply_order,
         };
     }
 
@@ -111,6 +134,81 @@ impl PlanPlacement
             return map.target_root(kind, &self.game_root, package_id);
         }
         return self.game_root.to_path_buf();
+    }
+
+    /// The destination kind of the package's loader tree, when declared.
+    pub(crate) fn loader_destination_kind(&self) -> Option<TargetKind>
+    {
+        return self.loader_destination.clone().map(TargetKind::custom);
+    }
+
+    /// Whether `kind` is the package's declared loader destination.
+    pub(crate) fn is_loader_destination(&self, kind: &TargetKind) -> bool
+    {
+        return self
+            .loader_destination
+            .as_ref()
+            .is_some_and(|destination| destination.as_str() == kind.key());
+    }
+
+    /// The package-declared apply rank for a destination kind. Bootstrap
+    /// still applies first; undeclared kinds sort after declared ones.
+    pub(crate) fn target_order(&self, kind: &TargetKind) -> usize
+    {
+        if let Some(index) = self
+            .apply_order
+            .iter()
+            .position(|destination| destination.as_str() == kind.key())
+        {
+            return index;
+        }
+        if kind == &TargetKind::BOOTSTRAP
+        {
+            return 0;
+        }
+        return self.apply_order.len().saturating_add(1);
+    }
+
+    /// The package-relative target template for a kind, used when a plan root
+    /// lies outside the game root.
+    pub(crate) fn destination_template(&self, kind: &TargetKind, package_id: &str) -> String
+    {
+        if let Some(map) = &self.external
+            && let Some(template) = map.destination_template(kind, package_id)
+        {
+            return template;
+        }
+        return ".".to_string();
+    }
+
+    /// Whether this destination kind is gated by a runtime requirement the
+    /// package declares (regardless of whether it is currently provided).
+    pub(crate) fn requires_runtime(&self, kind: &TargetKind) -> bool
+    {
+        return DestinationId::parse(kind.key())
+            .ok()
+            .is_some_and(|id| self.runtime_requirements.contains_key(&id));
+    }
+
+    /// Resolve a destination kind against the package's runtime policy: a
+    /// destination that requires a runtime this package does not provide falls
+    /// back to the direct-managed destination, so a package never claims a
+    /// runtime the game does not have.
+    pub(crate) fn resolve_target_kind(&self, kind: TargetKind) -> TargetKind
+    {
+        let Some(destination) = DestinationId::parse(kind.key()).ok() else
+        {
+            return kind;
+        };
+        let Some(required) = self.runtime_requirements.get(&destination) else
+        {
+            return kind;
+        };
+        if self.runtime_providers.iter().any(|provider| provider == required)
+        {
+            return kind;
+        }
+        return TargetKind::DIRECT_MANAGED;
     }
 
     pub(crate) fn overlay_target(&self, source: &str) -> Option<PathBuf>

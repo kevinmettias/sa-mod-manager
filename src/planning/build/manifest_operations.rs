@@ -1,13 +1,15 @@
 //! Operations for a wrap's recorded install roots, re-homed under the importing mod's own `modloader` folder.
 
-use super::{SourceStatsIndex, CommandOptions, PackageReport, PlanBuildCollections, ManifestInstallRoot, normalize_path, path_from_package_root, is_excluded_path, is_option_selected, TargetKind, InstallOperation, Path, PathBuf};
+use super::{SourceStatsIndex, CommandOptions, PackageReport, PlanBuildCollections, ManifestInstallRoot, normalize_path, path_from_package_root, is_excluded_path, is_option_selected, PlanPlacement, InstallOperation, Path, PathBuf};
 
 /// What turning a wrap's recorded roots into operations needs: the package's
-/// file sizes, the install, and the id the import gives the mod.
+/// file sizes, the install, the resolved placement, and the id the import
+/// gives the mod.
 pub(super) struct ManifestPlanContext<'a>
 {
     pub(super) index: &'a SourceStatsIndex,
     pub(super) options: &'a CommandOptions,
+    pub(super) placement: &'a PlanPlacement,
     pub(super) package_id: &'a str,
 }
 
@@ -62,7 +64,7 @@ pub(super) fn push_manifest_operation(
     // A wrap records the mod's ModLoader folder by the exporting game's id;
     // imported, the mod owns the folder its own id names, or two mods of
     // different ids would share one.
-    let target_rel = if root.kind == TargetKind::MODLOADER
+    let target_rel = if context.placement.is_loader_destination(&root.kind)
     {
         own_modloader_folder(&target_rel, context.package_id)
     }
@@ -97,7 +99,7 @@ pub(super) fn own_modloader_folder(target: &Path, package_id: &str) -> PathBuf
     {
         return target.to_path_buf();
     };
-    if !has_folder || !crate::constants::is_modloader_folder_word(&first)
+    if !has_folder || !crate::constants::is_loader_folder_word(&first)
     {
         return target.to_path_buf();
     }

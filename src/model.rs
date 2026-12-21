@@ -36,7 +36,7 @@ pub(crate) use profile::{
     ProfileOrderRule, ProfileRootOverride, profile_display, profile_label,
 };
 pub(crate) use rules::{
-    CandidateDetection, CandidateMetadata, Component, ComponentRule, ContextRule, InstallCandidate,
+    CandidateDetection, CandidateMetadata, CandidateRootKey, Component, ComponentRule, ContextRule, InstallCandidate,
     TargetStrategy,
 };
 pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRules, SaveSpec};

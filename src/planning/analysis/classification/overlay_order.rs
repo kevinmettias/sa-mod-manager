@@ -14,7 +14,8 @@ pub(in crate::planning::analysis) fn order_overlay_candidates(candidates: &mut [
     {
         for other in candidates.iter().skip(index.saturating_add(1))
         {
-            if candidate.target_strategy != other.target_strategy
+            if candidate.target != other.target
+                || candidate.package_component != other.package_component
             {
                 continue;
             }
@@ -67,4 +68,64 @@ pub(in crate::planning::analysis) fn relative_to_source(path: &str, source: &str
         .strip_prefix(&(source.clone() + "/"))
         .unwrap_or(&path);
     return relative.to_ascii_lowercase();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::TargetStrategy;
+
+    fn candidate(source_root: &str, target: TargetStrategy, label: &str, files: &[&str]) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: source_root.to_string(),
+            target_strategy: label.to_string(),
+            target,
+            package_component: None,
+            file_count: files.len(),
+            total_bytes: files.len() as u64,
+            component_paths: std::collections::BTreeSet::new(),
+            notes: std::collections::BTreeSet::new(),
+            file_paths: files.iter().map(|file| file.to_string()).collect(),
+        };
+    }
+
+    #[test]
+    fn overlay_ordering_uses_typed_destination_not_report_label()
+    {
+        let mut same_destination = vec![
+            candidate("Pack", TargetStrategy::MODS_FOLDER, "overlay label", &["Pack/shared.txd"]),
+            candidate(
+                "Base",
+                TargetStrategy::MODS_FOLDER,
+                "base label",
+                &["Base/shared.txd", "Base/other.txd"],
+            ),
+        ];
+        order_overlay_candidates(&mut same_destination);
+        let sources: Vec<&str> = same_destination.iter().map(|item| item.source_root.as_str()).collect();
+        assert_eq!(
+            sources,
+            vec!["Base", "Pack"],
+            "the smaller overlapping candidate is an overlay when typed destinations match, despite differing labels"
+        );
+
+        let mut different_destination = vec![
+            candidate("Pack", TargetStrategy::ARCHIVE_FILE, "same label", &["Pack/shared.txd"]),
+            candidate(
+                "Base",
+                TargetStrategy::LOOSE_CONTENT,
+                "same label",
+                &["Base/shared.txd", "Base/other.txd"],
+            ),
+        ];
+        order_overlay_candidates(&mut different_destination);
+        let sources: Vec<&str> = different_destination.iter().map(|item| item.source_root.as_str()).collect();
+        assert_eq!(
+            sources,
+            vec!["Pack", "Base"],
+            "candidates with different typed destinations are not reordered even when labels match"
+        );
+    }
 }

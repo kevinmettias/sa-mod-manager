@@ -1,6 +1,7 @@
 //! Splits a translation container into one choice per language folder.
 
 use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, normalize_path, is_translation_folder_name, BTreeSet, is_path_under_source};
+use crate::prelude::CandidateRootKey;
 
 pub(in crate::planning::analysis) const MATCH_MIN_CHILDREN: usize = 2;
 
@@ -11,11 +12,11 @@ pub(in crate::planning::analysis) const MATCH_MIN_CHILDREN: usize = 2;
 /// its own files directly into the target.
 pub(in crate::planning::analysis) fn split_translation_container_candidates(
     entries: &[PackageEntry],
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     state: &mut EntryClassificationState,
 )
 {
-    let container_keys: Vec<String> = roots
+    let container_keys: Vec<CandidateRootKey> = roots
         .iter()
         .filter(|(_, candidate)| {
             normalize_path(&candidate.source_root)
@@ -64,11 +65,15 @@ pub(in crate::planning::analysis) fn split_translation_container_candidates(
             let mut notes = candidate.notes.clone();
             notes.insert(format!("language folder of {container}"));
             roots.insert(
-                child.clone(),
+                CandidateRootKey::for_source(
+                    child.clone(),
+                    candidate.target.clone(),
+                    candidate.package_component.clone(),
+                ),
                 InstallCandidate {
                     source_root: child.clone(),
                     target_strategy: candidate.target_strategy.clone(),
-                    target: candidate.target,
+                    target: candidate.target.clone(),
                     package_component: candidate.package_component.clone(),
                     file_count,
                     total_bytes,

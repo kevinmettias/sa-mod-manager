@@ -148,8 +148,8 @@ pub(in crate::planning::analysis) fn has_main_qualifier_folder_mention(line: &st
             }
             names_subfolder = names_subfolder
                 || subfolder_words.contains(qualifier)
-                || crate::constants::is_cleo_folder_word(qualifier)
-                || crate::constants::is_modloader_folder_word(qualifier);
+                || crate::constants::is_script_folder_word(qualifier)
+                || crate::constants::is_loader_folder_word(qualifier);
         }
         if names_folder && !names_subfolder
         {

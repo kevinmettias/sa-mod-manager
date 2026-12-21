@@ -94,11 +94,11 @@ pub(super) fn plugin_load_location(
 ) -> Option<PluginLocation>
 {
     let lower = target.to_ascii_lowercase();
-    let folders = if crate::parsing::component_rule_matches(&lower, &crate::prelude::Component::ASI)
+    let folders = if crate::parsing::component_rule_matches_role(&lower, "plugin")
     {
         asi_folders
     }
-    else if crate::constants::has_cleo_script_extension(&lower)
+    else if crate::constants::has_script_extension(&lower)
     {
         cs_folders
     }
@@ -110,7 +110,7 @@ pub(super) fn plugin_load_location(
     let folder_lower = folder.to_ascii_lowercase();
     let loader_folder = folders.iter().any(|candidate| candidate == folder || candidate == &folder_lower);
     let in_modloader = folder.split('/').next().is_some_and(
-        crate::constants::is_modloader_folder_word,
+        crate::constants::is_loader_folder_word,
     ) && folder.contains('/');
     return (loader_folder || in_modloader).then(|| PluginLocation {
         loader_folders: folders.to_vec(),

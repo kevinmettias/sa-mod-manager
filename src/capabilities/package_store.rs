@@ -164,6 +164,9 @@ impl DiscoverySpec
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlacementSpec
 {
+    /// Strategy id this placement policy executes as (declared in
+    /// `placement.toml`); reporting reads this same field.
+    pub(crate) strategy: Option<String>,
     pub(crate) destinations: std::collections::BTreeMap<DestinationId, String>,
     /// Folder prefixes a package source may already carry as a game-tree path
     /// (`update/`, `common/`, ...); the tree is kept from that segment onward.
@@ -191,6 +194,19 @@ pub(crate) struct PlacementSpec
     /// (`update/...`, `Mods/...`) keeps that tree. False for a ModLoader game
     /// whose game-tree names are readme vocabulary rather than overlay roots.
     pub(crate) preserve_source_trees: bool,
+    /// Runtime capabilities this package provides (for example a mod loader);
+    /// destinations may require one through `runtime_requirements`.
+    pub(crate) runtime_providers: Vec<String>,
+    /// Destination key -> runtime capability it requires. A destination whose
+    /// required runtime this package does not provide falls back to the
+    /// package's direct-managed destination instead of claiming a runtime the
+    /// game does not have.
+    pub(crate) runtime_requirements: BTreeMap<DestinationId, String>,
+    /// Destination key of the package's loader tree (for readme overlay
+    /// placement), when the package declares one.
+    pub(crate) loader_destination: Option<DestinationId>,
+    /// Order in which destination kinds apply, lowest first.
+    pub(crate) apply_order: Vec<DestinationId>,
 }
 
 /// One package-defined content component: a recognition rule for a game's own
@@ -203,6 +219,24 @@ pub(crate) struct PackageComponentRule
     pub(crate) contains: Vec<String>,
     pub(crate) prefixes: Vec<String>,
     pub(crate) suffixes: Vec<String>,
+    /// Package-selected placement route for this component (open id + report
+    /// label); `None` means the rule only classifies content.
+    #[serde(skip_serializing)]
+    pub(crate) strategy: Option<TargetStrategy>,
+    /// Whether the generic route detector creates a candidate for this rule.
+    pub(crate) route: bool,
+    /// Whether the candidate's source root is the top-level folder.
+    pub(crate) top_root: bool,
+    /// Whether route detection only accepts `contains` matches in the first
+    /// path segment (a root folder), while classification may still match
+    /// anywhere.
+    pub(crate) root_only: bool,
+    /// Engine-neutral semantic role this component plays in package policy
+    /// (for example `plugin`, `script`, `loader`, `loader-content`). The host
+    /// queries rules by role instead of naming a component family.
+    pub(crate) role: Option<String>,
+    /// Optional package-authored report note for the detected candidate.
+    pub(crate) note: Option<String>,
 }
 
 impl PackageComponentRule
@@ -457,6 +491,9 @@ pub(crate) struct BootstrapExecutableSpec
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct BootstrapSpec
 {
+    /// Strategy id this bootstrap policy executes as (declared in
+    /// `bootstrap.toml`); reporting reads this same field.
+    pub(crate) strategy: Option<String>,
     pub(crate) executables: Vec<BootstrapExecutableSpec>,
     pub(crate) checks: Vec<BootstrapCheckSpec>,
     pub(crate) large_address_aware: Vec<BootstrapLaaSpec>,
@@ -623,6 +660,9 @@ pub(crate) struct PlatformLauncherSpec
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct LaunchSpec
 {
+    /// Strategy id this launch policy executes as (declared in `launch.toml`);
+    /// reporting and launch resolution read this same field.
+    pub(crate) strategy: Option<String>,
     pub(crate) direct_programs: Vec<String>,
     pub(crate) platform_launcher_games: Vec<String>,
     pub(crate) platform_launchers: Vec<PlatformLauncherSpec>,
@@ -648,20 +688,6 @@ pub(crate) struct GameMetadataSpec
     /// Content extensions packaged by default by an OpenIV export.
     pub(crate) openiv_extensions: Vec<String>,
     pub(crate) doctor_profile: Option<String>,
-    pub(crate) strategies: Option<StrategyIds>,
-}
-
-/// Strategy implementation ids a package selects for its game's variants.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub(crate) struct StrategyIds
-{
-    pub(crate) placement: String,
-    pub(crate) deployment: String,
-    pub(crate) load_order: String,
-    pub(crate) conflict: String,
-    pub(crate) launch: String,
-    pub(crate) saves: String,
-    pub(crate) bootstrap: String,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -922,6 +948,9 @@ pub(crate) struct LoadedPackage
     /// Whether this package enables the compiled game-version detector.
     pub(crate) compiled_version_detector: bool,
     pub(crate) capabilities: Vec<CapabilityId>,
+    /// Package-defined capability files the host validates but leaves opaque
+    /// for plugins and tools: capability id -> file name in the package folder.
+    pub(crate) extension_capabilities: BTreeMap<CapabilityId, String>,
     pub(crate) metadata: Option<GameMetadataSpec>,
     pub(crate) readme: Option<ReadmeSpec>,
     pub(crate) compatibility: Option<CompatibilitySpec>,
@@ -1164,6 +1193,10 @@ impl PackageSet
             }
             if let Some(dependency_saves) = self.effective_saves(&dependency, visiting)
             {
+                if spec.strategy.is_none()
+                {
+                    spec.strategy = dependency_saves.strategy.clone();
+                }
                 for folder in dependency_saves.documents_folders
                 {
                     if !spec.documents_folders.contains(&folder)
@@ -1293,6 +1326,10 @@ impl PackageSet
             return None;
         };
         let declared = package.placement.is_some();
+        let mut strategy = package
+            .placement
+            .as_ref()
+            .and_then(|spec| spec.strategy.clone());
         let mut destinations = package
             .placement
             .as_ref()
@@ -1341,6 +1378,25 @@ impl PackageSet
             .placement
             .as_ref()
             .is_none_or(|spec| spec.preserve_source_trees);
+        let mut runtime_providers = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.runtime_providers.clone())
+            .unwrap_or_default();
+        let mut runtime_requirements = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.runtime_requirements.clone())
+            .unwrap_or_default();
+        let mut loader_destination = package
+            .placement
+            .as_ref()
+            .and_then(|spec| spec.loader_destination.clone());
+        let mut apply_order = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.apply_order.clone())
+            .unwrap_or_default();
         for dependency in dependency_ids(&package.depends)
         {
             if !visiting.insert(dependency.clone())
@@ -1349,6 +1405,10 @@ impl PackageSet
             }
             if let Some(dependency_placement) = self.effective_placement(&dependency, visiting)
             {
+                if strategy.is_none()
+                {
+                    strategy = dependency_placement.strategy.clone();
+                }
                 for (destination, target) in dependency_placement.destinations
                 {
                     destinations.entry(destination).or_insert(target);
@@ -1401,6 +1461,25 @@ impl PackageSet
                 }
                 keep_unknown_folders |= dependency_placement.keep_unknown_folders;
                 preserve_source_trees &= dependency_placement.preserve_source_trees;
+                for provider in dependency_placement.runtime_providers
+                {
+                    if !runtime_providers.contains(&provider)
+                    {
+                        runtime_providers.push(provider);
+                    }
+                }
+                for (destination, requirement) in dependency_placement.runtime_requirements
+                {
+                    runtime_requirements.entry(destination).or_insert(requirement);
+                }
+                if loader_destination.is_none()
+                {
+                    loader_destination = dependency_placement.loader_destination;
+                }
+                if apply_order.is_empty() && !dependency_placement.apply_order.is_empty()
+                {
+                    apply_order = dependency_placement.apply_order;
+                }
             }
             visiting.remove(&dependency);
         }
@@ -1418,6 +1497,7 @@ impl PackageSet
             return None;
         }
         return Some(PlacementSpec {
+            strategy,
             destinations,
             overlay_folders,
             root_aliases,
@@ -1428,6 +1508,10 @@ impl PackageSet
             readme_archive_targets,
             keep_unknown_folders,
             preserve_source_trees,
+            runtime_providers,
+            runtime_requirements,
+            loader_destination,
+            apply_order,
         });
     }
 
@@ -1604,6 +1688,10 @@ impl PackageSet
             }
             if let Some(dependency_launch) = self.effective_launch(&dependency, visiting)
             {
+                if launch.strategy.is_none()
+                {
+                    launch.strategy = dependency_launch.strategy.clone();
+                }
                 for program in dependency_launch.direct_programs
                 {
                     if !launch.direct_programs.contains(&program)
@@ -1751,10 +1839,6 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
         {
             target.doctor_profile = metadata.doctor_profile.clone();
         }
-        if target.strategies.is_none()
-        {
-            target.strategies = metadata.strategies.clone();
-        }
         for argument in &metadata.offline_launch_args
         {
             if !target.offline_launch_args.contains(argument)
@@ -1784,7 +1868,6 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.openiv_game_name.is_none()
                 && metadata.openiv_extensions.is_empty()
                 && metadata.doctor_profile.is_none()
-                && metadata.strategies.is_none()
         })
     {
         resolved.metadata = None;
@@ -1872,6 +1955,10 @@ fn merge_bootstrap_dependencies(resolved: &mut LoadedPackage, dependencies: &[Lo
         {
             continue;
         };
+        if spec.strategy.is_none()
+        {
+            spec.strategy = bootstrap.strategy.clone();
+        }
         for executable in &bootstrap.executables
         {
             if executable_ids.insert(executable.id.clone())
@@ -2909,7 +2996,8 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         capabilities.push(CapabilityId::parse(capability)?);
     }
-    capability_files::validate_capability_files(&location.directory, &capabilities)?;
+    let extension_capabilities =
+        capability_files::validate_capability_files(&location.directory, &capabilities)?;
     let metadata = if capabilities.iter().any(|capability| capability.as_str() == "game")
     {
         Some(parse_game_metadata_spec(&location.directory.join("game.toml"))?)
@@ -3132,6 +3220,7 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         compiled_readme_heuristic,
         compiled_version_detector,
         capabilities,
+        extension_capabilities,
         metadata,
         readme,
         compatibility,
@@ -4412,21 +4501,12 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             spec.doctor_profile = Some(trimmed.to_string());
         }
     }
-    if let Some(strategies) = root.get("strategies")
+    if root.contains_key("strategies")
     {
-        let Some(table) = strategies.as_table() else
-        {
-            return Err(format!("{} field `strategies` must be a table", path.display()));
-        };
-        spec.strategies = Some(StrategyIds {
-            placement: required_text(table, "placement")?.to_string(),
-            deployment: required_text(table, "deployment")?.to_string(),
-            load_order: required_text(table, "load_order")?.to_string(),
-            conflict: required_text(table, "conflict")?.to_string(),
-            launch: required_text(table, "launch")?.to_string(),
-            saves: required_text(table, "saves")?.to_string(),
-            bootstrap: required_text(table, "bootstrap")?.to_string(),
-        });
+        return Err(format!(
+            "{} field `strategies` is not supported: declare each strategy id in the policy file that executes it (placement.toml, deployment.toml, load-order.toml, conflicts.toml, launch.toml, saves.toml, bootstrap.toml)",
+            path.display()
+        ));
     }
     if spec.name.is_none()
         && spec.nexus.is_none()
@@ -4440,7 +4520,6 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.openiv_game_name.is_none()
         && spec.openiv_extensions.is_empty()
         && spec.doctor_profile.is_none()
-        && spec.strategies.is_none()
     {
         return Err(format!(
             "{} declares no game metadata, integrations, runtime or online policy",
@@ -4510,6 +4589,83 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
     {
         return Err(format!("{} must have a [destinations] table", path.display()));
     };
+    let strategy = parse_optional_strategy_id(&root, "placement")?;
+    let runtime_providers = optional_string_list(&root, "runtime_providers")?;
+    for provider in &runtime_providers
+    {
+        if provider.is_empty()
+            || provider.len() > 64
+            || !provider
+                .chars()
+                .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+        {
+            return Err(format!(
+                "runtime provider `{provider}` must be a lowercase identifier"
+            ));
+        }
+    }
+    let loader_destination = match root.get("loader_destination")
+    {
+        None => None,
+        Some(value) =>
+        {
+            let Some(text) = value.as_str() else
+            {
+                return Err(format!(
+                    "{} field `loader_destination` must be a string",
+                    path.display()
+                ));
+            };
+            Some(
+                DestinationId::parse(text)
+                    .map_err(|reason| format!("loader destination: {reason}"))?,
+            )
+        }
+    };
+    let mut apply_order = Vec::new();
+    for entry in optional_string_list(&root, "apply_order")?
+    {
+        let id = DestinationId::parse(&entry)
+            .map_err(|reason| format!("apply order destination: {reason}"))?;
+        if apply_order.contains(&id)
+        {
+            return Err(format!("apply order lists `{entry}` twice"));
+        }
+        apply_order.push(id);
+    }
+    let mut runtime_requirements = BTreeMap::new();
+    if let Some(value) = root.get("runtime_requirements")
+    {
+        let Some(table) = value.as_table() else
+        {
+            return Err(format!(
+                "{} field `runtime_requirements` must be a table",
+                path.display()
+            ));
+        };
+        for (destination, requirement) in table
+        {
+            let destination_id = DestinationId::parse(destination)
+                .map_err(|reason| format!("runtime requirement destination: {reason}"))?;
+            let Some(requirement) = requirement.as_str() else
+            {
+                return Err(format!(
+                    "runtime requirement for `{destination}` must be a string"
+                ));
+            };
+            if requirement.is_empty()
+                || requirement.len() > 64
+                || !requirement
+                    .chars()
+                    .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+            {
+                return Err(format!(
+                    "runtime requirement `{requirement}` for `{destination}` must be a lowercase identifier"
+                ));
+            }
+            runtime_requirements.insert(destination_id, requirement.to_string());
+        }
+    }
     let mut map = std::collections::BTreeMap::new();
     for (kind, value) in destinations
     {
@@ -4612,6 +4768,7 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         *key = normalized;
     }
     return Ok(PlacementSpec {
+        strategy,
         destinations: map,
         overlay_folders,
         root_aliases,
@@ -4622,6 +4779,10 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         readme_archive_targets,
         keep_unknown_folders,
         preserve_source_trees,
+        runtime_providers,
+        runtime_requirements,
+        loader_destination,
+        apply_order,
     });
 }
 
@@ -4675,6 +4836,7 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
     {
         return Err(format!("{} must have a [saves] table", path.display()));
     };
+    let strategy = parse_optional_strategy_id(table, "saves")?;
     let documents_folders = if table.contains_key("documents_folders")
     {
         parse_folder_list(table, "documents_folders")?
@@ -4848,6 +5010,7 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
                 .ok_or_else(|| "field `recursive` must be a boolean".to_string())
         })?;
     return Ok(SaveSpec {
+        strategy,
         documents_folders,
         variant_documents_folders,
         local_app_data_folder,
@@ -4984,15 +5147,132 @@ fn parse_components_spec(path: &Path) -> Result<ComponentsSpec, String>
         let contains = optional_string_list(table, "contains")?;
         let prefixes = optional_string_list(table, "prefixes")?;
         let suffixes = optional_string_list(table, "suffixes")?;
-        if contains.is_empty() && prefixes.is_empty() && suffixes.is_empty()
+        let role = match table.get("role")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!("component `{id}` field `role` must be a string"));
+                };
+                let trimmed = text.trim().to_ascii_lowercase();
+                if trimmed.is_empty()
+                    || trimmed.len() > 64
+                    || !trimmed
+                        .chars()
+                        .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+                {
+                    return Err(format!(
+                        "component `{id}` field `role` value `{text}` must be a lowercase identifier"
+                    ));
+                }
+                Some(trimmed)
+            }
+        };
+        if contains.is_empty() && prefixes.is_empty() && suffixes.is_empty() && role.is_none()
         {
             return Err(format!("component `{id}` has no matching rule"));
         }
+        let strategy = match table.get("strategy")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!("component `{id}` field `strategy` must be a string"));
+                };
+                let destination = DestinationId::parse(text)
+                    .map_err(|reason| format!("component `{id}` strategy: {reason}"))?;
+                let label = match table.get("label")
+                {
+                    None => destination.as_str().to_string(),
+                    Some(label) =>
+                    {
+                        let Some(label) = label.as_str() else
+                        {
+                            return Err(format!(
+                                "component `{id}` field `label` must be a string"
+                            ));
+                        };
+                        let trimmed = label.trim();
+                        if trimmed.is_empty() || trimmed.chars().any(char::is_control)
+                        {
+                            return Err(format!(
+                                "component `{id}` field `label` must be a non-empty single line"
+                            ));
+                        }
+                        trimmed.to_string()
+                    }
+                };
+                Some(TargetStrategy::component(destination, label))
+            }
+        };
+        let route = match table.get("route")
+        {
+            None => strategy.is_some(),
+            Some(value) =>
+            {
+                let Some(enabled) = value.as_bool() else
+                {
+                    return Err(format!("component `{id}` field `route` must be a boolean"));
+                };
+                enabled
+            }
+        };
+        if route && strategy.is_none()
+        {
+            return Err(format!(
+                "component `{id}` declares `route = true` without a `strategy`"
+            ));
+        }
+        let top_root = match table.get("source_root").and_then(toml::Value::as_str)
+        {
+            None | Some("parent") => false,
+            Some("top") => true,
+            Some(other) =>
+            {
+                return Err(format!(
+                    "component `{id}` field `source_root` must be `parent` or `top`, got `{other}`"
+                ));
+            }
+        };
+        let root_only = match table.get("root_only")
+        {
+            None => false,
+            Some(value) =>
+            {
+                let Some(enabled) = value.as_bool() else
+                {
+                    return Err(format!("component `{id}` field `root_only` must be a boolean"));
+                };
+                enabled
+            }
+        };
+        let note = match table.get("note")
+        {
+            None => None,
+            Some(value) =>
+            {
+                let Some(text) = value.as_str() else
+                {
+                    return Err(format!("component `{id}` field `note` must be a string"));
+                };
+                Some(text.to_string())
+            }
+        };
         rules.push(PackageComponentRule {
             id,
             contains: contains.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
             prefixes: prefixes.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
             suffixes: suffixes.into_iter().map(|value| value.to_ascii_lowercase()).collect(),
+            strategy,
+            route,
+            top_root,
+            root_only,
+            role,
+            note,
         });
     }
     if rules.is_empty()
@@ -5633,6 +5913,7 @@ fn validate_variant_path(what: &str, path: &str) -> Result<(), String>
 fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
 {
     let root = parse_toml_table(path)?;
+    let strategy = parse_optional_strategy_id(&root, "bootstrap")?;
     let checks = parse_checks_table(&root, path)?;
     let executables = match root.get("executable").and_then(toml::Value::as_array)
     {
@@ -5744,6 +6025,7 @@ fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
         None => Vec::new(),
     };
     return Ok(BootstrapSpec {
+        strategy,
         executables,
         checks,
         large_address_aware,
@@ -5760,6 +6042,36 @@ fn parse_toml_table(path: &Path) -> Result<toml::Table, String>
         return Err(format!("{} is not a TOML table", path.display()));
     };
     return Ok(root);
+}
+
+/// A strategy id declared by the capability policy file that executes it. The
+/// same field is reported as the resolved `StrategySelection`, so reporting
+/// cannot diverge from execution.
+fn parse_optional_strategy_id(
+    table: &toml::Table,
+    section: &str,
+) -> Result<Option<String>, String>
+{
+    let Some(value) = table.get("strategy") else
+    {
+        return Ok(None);
+    };
+    let Some(text) = value.as_str() else
+    {
+        return Err(format!("field `{section}.strategy` must be a string"));
+    };
+    let trimmed = text.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 64
+        || !trimmed
+            .chars()
+            .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+    {
+        return Err(format!(
+            "field `{section}.strategy` value `{text}` must be a lowercase identifier"
+        ));
+    }
+    return Ok(Some(trimmed.to_string()));
 }
 
 /// The eight-byte header `\0asm` + version 1 every WebAssembly 1.0 module
@@ -5792,6 +6104,14 @@ fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
     {
         return Err(format!("{} must have a [launch] table", path.display()));
     };
+    let strategy = Some(
+        parse_optional_strategy_id(table, "launch")?.unwrap_or_else(|| "exe".to_string()),
+    );
+    if let Some(value) = strategy.as_deref()
+        && value != "exe"
+    {
+        return Err(format!("launch strategy `{value}` must be `exe`"));
+    }
     let direct_programs = optional_string_list(table, "direct_programs")?;
     for program in &direct_programs
     {
@@ -5837,6 +6157,7 @@ fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
         );
     }
     return Ok(LaunchSpec {
+        strategy,
         direct_programs,
         platform_launcher_games,
         platform_launchers,

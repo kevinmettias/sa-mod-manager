@@ -2,21 +2,16 @@ use crate::prelude::*;
 
 mod plugins;
 mod modloader;
-mod cleo;
+mod routed_components;
 mod data_replacements;
 mod loose_overrides;
 mod game_directories;
 mod option_groups;
 mod candidate_assembly;
 
-use self::plugins::{
-    detect_asi_candidate, detect_loader_proxy_candidate, detect_plugin_config_candidate, detect_scripts_candidate,
-};
+use self::plugins::{detect_loader_proxy_candidate, detect_plugin_config_candidate};
 use self::modloader::detect_modloader_candidate;
-use self::cleo::{
-    detect_cleo_candidate, detect_cleo_modules_candidate, detect_cleo_plugin_candidate, detect_cleo_saves_candidate,
-    detect_cleo_text_candidate,
-};
+use self::routed_components::detect_routed_component_candidate;
 use self::data_replacements::{
     detect_archive_file_candidate, detect_img_candidate, detect_loader_data_candidate, detect_script_candidate,
 };
@@ -134,13 +129,7 @@ pub(crate) fn detect_install_candidate_with_context(
     // route to loader content below.
     let mut candidate = detect_loader_proxy_candidate(&detection)
         .or_else(|| detect_modloader_candidate(&detection))
-        .or_else(|| detect_cleo_plugin_candidate(&detection))
-        .or_else(|| detect_cleo_modules_candidate(&detection))
-        .or_else(|| detect_cleo_saves_candidate(&detection))
-        .or_else(|| detect_cleo_text_candidate(&detection))
-        .or_else(|| detect_cleo_candidate(&detection))
-        .or_else(|| detect_asi_candidate(&detection))
-        .or_else(|| detect_scripts_candidate(&detection))
+        .or_else(|| detect_routed_component_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))
         .or_else(|| detect_loose_content_candidate(&detection))

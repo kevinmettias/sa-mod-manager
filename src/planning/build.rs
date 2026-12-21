@@ -26,7 +26,7 @@ use self::selection::{
     warn_unmatched_includes,
 };
 use self::target_placement::{
-    adapter_overlay_target, adapter_unknown_folder_target, honest_target_kind,
+    adapter_overlay_target, adapter_unknown_folder_target,
     package_component_target_root, target_kind, target_root_for,
 };
 pub(crate) use self::apply_order::sort_operations_for_apply;
@@ -109,6 +109,7 @@ fn build_install_plan_with_thresholds(
         let manifest = ManifestPlanContext {
             index: &index,
             options,
+            placement: &placement,
             package_id: &package_id,
         };
         add_manifest_operations(report, &manifest, &mut collections);

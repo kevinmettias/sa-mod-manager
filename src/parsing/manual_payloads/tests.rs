@@ -383,7 +383,7 @@ fn candidate_shape(path: &str) -> InstallCandidate
     return InstallCandidate {
         source_root: path.to_string(),
         target_strategy: "game root".to_string(),
-        target: TargetStrategy::GameRoot,
+        target: TargetStrategy::GAME_ROOT,
         package_component: None,
         file_count: 1,
         total_bytes: 1,

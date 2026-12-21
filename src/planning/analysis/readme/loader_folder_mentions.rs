@@ -35,7 +35,7 @@ pub(in crate::planning::analysis) fn cleo_subfolder_mention(
 
 pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool
 {
-    let words = crate::constants::cleo_component_words();
+    let words = crate::constants::script_component_words();
     return words.iter().any(|word| {
         has_line_token(LineNeedle { line, needle: word })
             || line.contains(&format!("{word} folder"))
@@ -73,6 +73,6 @@ pub(in crate::planning::analysis) fn folder_word_mentioned(line: &str, target: &
 
 pub(in crate::planning::analysis) fn has_modloader_mention(line: &str) -> bool
 {
-    let words = crate::constants::modloader_component_words();
+    let words = crate::constants::loader_component_words();
     return words.iter().any(|word| line.contains(word));
 }

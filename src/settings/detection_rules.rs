@@ -37,6 +37,12 @@ pub(super) fn component_rule_from_file(rule: ComponentRuleFile) -> Option<Compon
         contains: rule.contains,
         prefixes: rule.prefixes,
         suffixes: rule.suffixes,
+        strategy: None,
+        route: false,
+        top_root: false,
+        root_only: false,
+        role: None,
+        note: None,
     });
 }
 

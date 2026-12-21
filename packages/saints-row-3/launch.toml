@@ -1,2 +1,3 @@
 [launch]
+strategy = "exe"
 direct_programs = ["sr3_pc.exe", "saintsrowthethird.exe", "saintsrowthethird_dx11.exe", "srttr.exe"]

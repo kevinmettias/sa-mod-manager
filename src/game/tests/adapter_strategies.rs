@@ -41,6 +41,11 @@ fn game_id(adapter: &str) -> GameId
     return GameId::parse(adapter).expect("game id");
 }
 
+fn kind(key: &str) -> TargetKind
+{
+    return TargetKind::custom(DestinationId::parse(key).expect("destination id"));
+}
+
 #[test]
 fn asset_families_are_evidence_scoped_per_adapter()
 {
@@ -149,31 +154,31 @@ fn target_placement_is_an_adapter_strategy()
         return DestinationMap::from_spec(spec);
     };
     assert_eq!(
-        map_for(ADAPTER_IV).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_IV).target_root(&kind("asi"), &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        map_for(ADAPTER_IV).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(ADAPTER_IV).target_root(&kind("scripts"), &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        map_for(ADAPTER_V).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_V).target_root(&kind("asi"), &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(ADAPTER_V).target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map_for(ADAPTER_V).target_root(&kind("scripts"), &root, "pkg"),
         root.join("scripts")
     );
     assert_eq!(
-        map_for(ADAPTER_ROW_3).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_ROW_3).target_root(&kind("asi"), &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(ADAPTER_SA).target_root(&TargetKind::ASI, &root, "pkg"),
+        map_for(ADAPTER_SA).target_root(&kind("asi"), &root, "pkg"),
         root
     );
     assert_eq!(
-        map_for(ADAPTER_SA).target_root(&TargetKind::CLEO_PLUGIN, &root, "pkg"),
+        map_for(ADAPTER_SA).target_root(&kind("cleo_plugins"), &root, "pkg"),
         root.join("CLEO").join("cleo_plugins")
     );
 }
@@ -193,9 +198,18 @@ fn placement_selection_is_authoritative()
     for (adapter, expected) in cases
     {
         let package = bundled_package(&set, adapter);
-        let metadata = package.metadata.as_ref().expect("bundled package metadata");
-        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.placement, expected, "{}", adapter);
+        let placement = package
+            .placement
+            .as_ref()
+            .expect("bundled package declares placement data");
+        assert_eq!(
+            placement.strategy.as_deref(),
+            Some(expected),
+            "{} placement policy owns its strategy id",
+            adapter
+        );
+        let selection = crate::game::StrategySelection::for_package(&package);
+        assert_eq!(selection.placement, expected, "{}", adapter);
     }
 }
 
@@ -203,6 +217,7 @@ fn placement_selection_is_authoritative()
 fn a_package_destination_map_places_content()
 {
     let spec = crate::capabilities::package_store::PlacementSpec {
+        strategy: Some("seventh-loose".to_string()),
         destinations: BTreeMap::from([
             (
                 DestinationId::parse("direct-managed").expect("valid destination id"),
@@ -222,6 +237,10 @@ fn a_package_destination_map_places_content()
         readme_archive_targets: Vec::new(),
         keep_unknown_folders: true,
         preserve_source_trees: true,
+        runtime_providers: Vec::new(),
+        runtime_requirements: BTreeMap::new(),
+        loader_destination: None,
+        apply_order: Vec::new(),
     };
     let map = DestinationMap::from_spec(&spec);
     let root = PathBuf::from("game");
@@ -230,11 +249,11 @@ fn a_package_destination_map_places_content()
         root.join("mods").join("pkg")
     );
     assert_eq!(
-        map.target_root(&TargetKind::ASI, &root, "pkg"),
+        map.target_root(&kind("asi"), &root, "pkg"),
         root.join("plugins")
     );
     assert_eq!(
-        map.target_root(&TargetKind::SCRIPTS, &root, "pkg"),
+        map.target_root(&kind("scripts"), &root, "pkg"),
         root,
         "an unmapped kind installs at the game root"
     );
@@ -319,13 +338,12 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
     for (adapter, expected, expected_id) in cases
     {
         let package = bundled_package(&set, adapter);
-        let metadata = package.metadata.as_ref().expect("bundled package metadata");
-        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.load_order, expected_id, "{}", adapter);
         let spec = package.load_order.as_ref().expect("load-order data");
         let strategy = LoadOrderStrategy::from_package_strategy(&spec.strategy);
         assert_eq!(strategy, expected, "{}", adapter);
-        assert_eq!(strategy.id(), strategies.load_order, "{}", adapter);
+        let selection = crate::game::StrategySelection::for_package(&package);
+        assert_eq!(selection.load_order, expected_id, "{}", adapter);
+        assert_eq!(strategy.id(), selection.load_order, "{}", adapter);
     }
 }
 
@@ -981,11 +999,10 @@ fn deployment_selection_is_authoritative()
     for adapter in SAMPLE_ADAPTERS
     {
         let package = bundled_package(&set, adapter);
-        let metadata = package.metadata.as_ref().expect("bundled package metadata");
-        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.deployment, "copy", "{}", adapter);
         let deployment = package.deployment.as_ref().expect("deployment data");
         assert_eq!(deployment.strategy, "copy", "{}", adapter);
+        let selection = crate::game::StrategySelection::for_package(&package);
+        assert_eq!(selection.deployment, deployment.strategy, "{}", adapter);
     }
     for strategy in DeploymentStrategy::ALL
     {
@@ -1028,10 +1045,91 @@ fn saves_selection_is_authoritative()
     for (adapter, expected) in cases
     {
         let package = bundled_package(&set, adapter);
-        let metadata = package.metadata.as_ref().expect("bundled package metadata");
-        let strategies = metadata.strategies.as_ref().expect("bundled package strategies");
-        assert_eq!(strategies.saves, expected, "{}", adapter);
+        let saves = package.saves.as_ref().expect("bundled package declares saves data");
+        assert_eq!(saves.strategy.as_deref(), Some(expected), "{}", adapter);
+        let selection = crate::game::StrategySelection::for_package(&package);
+        assert_eq!(selection.saves, expected, "{}", adapter);
     }
+}
+
+#[test]
+fn strategy_selection_reports_the_policies_execution_reads()
+{
+    let set = bundled_packages();
+    for adapter in SAMPLE_ADAPTERS
+    {
+        let package = bundled_package(&set, adapter);
+        let selection = crate::game::StrategySelection::for_package(&package);
+        let placement = package.placement.as_ref().expect("bundled placement data");
+        assert_eq!(
+            selection.placement,
+            placement.strategy.clone().expect("bundled placement strategy id"),
+            "{} placement",
+            adapter
+        );
+        let deployment = package.deployment.as_ref().expect("bundled deployment data");
+        assert_eq!(
+            selection.deployment,
+            DeploymentStrategy::from_id(&deployment.strategy)
+                .expect("valid deployment strategy")
+                .id(),
+            "{} deployment",
+            adapter
+        );
+        let conflicts = package.conflicts.as_ref().expect("bundled conflicts data");
+        assert_eq!(
+            selection.conflict,
+            ConflictStrategy::from_id(&conflicts.strategy)
+                .expect("valid conflict strategy")
+                .id(),
+            "{} conflict",
+            adapter
+        );
+        let load_order = package.load_order.as_ref().expect("bundled load-order data");
+        assert_eq!(
+            selection.load_order,
+            LoadOrderStrategy::from_package_strategy(&load_order.strategy).id(),
+            "{} load order",
+            adapter
+        );
+        let launch = package.launch.as_ref().expect("bundled launch data");
+        assert_eq!(
+            selection.launch,
+            LaunchStrategy::from_id(launch.strategy.as_deref().expect("launch strategy id"))
+                .expect("valid launch strategy")
+                .id(),
+            "{} launch",
+            adapter
+        );
+        let saves = package.saves.as_ref().expect("bundled saves data");
+        assert_eq!(selection.saves, saves.strategy.clone().expect("saves strategy id"), "{} saves", adapter);
+        let bootstrap = package.bootstrap.as_ref().expect("bundled bootstrap data");
+        assert_eq!(
+            selection.bootstrap,
+            bootstrap.strategy.clone().expect("bootstrap strategy id"),
+            "{} bootstrap",
+            adapter
+        );
+    }
+
+    // Changing the policy file that executes a strategy changes both the
+    // typed strategy execution uses and the reported selection; there is no
+    // separate declared id that can drift from execution.
+    let mut package = bundled_package(&set, ADAPTER_IV);
+    package.conflicts.as_mut().expect("conflicts data").strategy = "modloader-virtual".to_string();
+    package.load_order.as_mut().expect("load-order data").strategy = "profile".to_string();
+    let selection = crate::game::StrategySelection::for_package(&package);
+    let conflict = ConflictStrategy::from_id(&package.conflicts.as_ref().expect("conflicts").strategy)
+        .expect("valid conflict strategy");
+    let load_order = LoadOrderStrategy::from_package_strategy(
+        &package.load_order.as_ref().expect("load order").strategy,
+    );
+    assert_eq!(selection.conflict, conflict.id());
+    assert_eq!(selection.conflict, "modloader-virtual");
+    assert!(conflict.merges_game_resources());
+    assert_eq!(selection.load_order, load_order.id());
+    assert_eq!(selection.load_order, "modloader-priority");
+    assert_eq!(load_order, LoadOrderStrategy::ModLoaderPriority);
 }
 
 #[test]

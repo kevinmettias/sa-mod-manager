@@ -298,6 +298,46 @@ fn package_store_loads_an_external_game_package_without_a_compiled_adapter()
 }
 
 #[test]
+fn package_store_rejects_legacy_strategies_metadata_in_game_toml()
+{
+    let root = temp_root("legacy-strategies");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("legacy-strategies");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"legacy-strategies\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"legacy-game\"\ncapabilities = [\"game\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("game.toml"),
+        "[game]\nname = \"Legacy Game\"\n\n[strategies]\nplacement = \"modloader\"\ndeployment = \"copy\"\nload_order = \"none\"\nconflict = \"path\"\nlaunch = \"exe\"\nsaves = \"legacy\"\nbootstrap = \"legacy\"\n",
+    )
+    .expect("write game metadata");
+
+    let set = load_packages(&roots).expect("load packages");
+    let record = set
+        .records()
+        .iter()
+        .find(|record| record.id == "legacy-strategies")
+        .expect("legacy record exists");
+    match &record.outcome
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(
+                reason.contains("strategies") && reason.contains("placement.toml"),
+                "rejection names the strategy policy files: {reason}"
+            );
+        }
+        other => panic!("expected legacy strategies metadata to be rejected, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
 fn package_store_validates_discovery_spec_names()
 {
     let root = temp_root("discovery-names");
@@ -1069,20 +1109,69 @@ fn package_store_requires_capabilities_to_match_files_exactly()
         "id = \"unknown\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
     );
     write_package(&roots.bundled, "unknown", &unknown);
+    let extension = format!(
+        "id = \"extension\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\", \"telemetry\"]\n"
+    );
+    write_package(&roots.bundled, "extension", &extension);
+    fs::write(
+        roots.bundled.join("extension").join("radar.toml"),
+        "range = 512\n",
+    )
+    .expect("write extension toml capability");
+    fs::write(
+        roots.bundled.join("extension").join("telemetry.json"),
+        "{\"enabled\": true}\n",
+    )
+    .expect("write extension json capability");
+    let broken = format!(
+        "id = \"broken\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = [\"radar\"]\n"
+    );
+    write_package(&roots.bundled, "broken", &broken);
+    fs::write(roots.bundled.join("broken").join("radar.toml"), "not = [valid")
+        .expect("write invalid extension capability");
+    let unowned_manifest = format!(
+        "id = \"unowned\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{adapter}\"\ncapabilities = []\n"
+    );
+    write_package(&roots.bundled, "unowned", &unowned_manifest);
+    fs::write(roots.bundled.join("unowned").join("stray.toml"), "value = 1\n")
+        .expect("write unowned capability file");
 
     let set = load_packages(&roots).expect("load packages");
     let mut reasons = BTreeMap::new();
     for record in set.records()
     {
+        if record.id == "extension"
+        {
+            continue;
+        }
         let PackageOutcome::Rejected { reason } = &record.outcome else
         {
             panic!("{} should be rejected", record.id);
         };
         reasons.insert(record.id.clone(), reason.clone());
     }
+    let loaded = loaded_record(&set, "extension");
+    assert!(loaded.capabilities.iter().any(|capability| capability.as_str() == "radar"));
+    assert!(loaded.capabilities.iter().any(|capability| capability.as_str() == "telemetry"));
+    assert_eq!(
+        loaded
+            .extension_capabilities
+            .get(&CapabilityId::parse("radar").expect("capability id"))
+            .map(String::as_str),
+        Some("radar.toml")
+    );
+    assert_eq!(
+        loaded
+            .extension_capabilities
+            .get(&CapabilityId::parse("telemetry").expect("capability id"))
+            .map(String::as_str),
+        Some("telemetry.json")
+    );
     assert!(reasons.get("missing-file").expect("reason").contains("has no `progress.toml`"));
     assert!(reasons.get("extra").expect("reason").contains("not listed"));
-    assert!(reasons.get("unknown").expect("reason").contains("unknown capability"));
+    assert!(reasons.get("unknown").expect("reason").contains("radar.toml"));
+    assert!(reasons.get("broken").expect("reason").contains("not valid TOML"));
+    assert!(reasons.get("unowned").expect("reason").contains("stray.toml"));
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

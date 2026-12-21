@@ -1,6 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::TargetStrategy;
 use crate::prelude::BTreeMap;
+use crate::prelude::CandidateRootKey;
 use crate::prelude::BTreeSet;
 use crate::prelude::InstallCandidate;
 use crate::prelude::InstallOperation;
@@ -39,7 +40,7 @@ pub(crate) fn is_graphics_overlay_file(name: &str) -> bool
 /// (the returned folders), never copied over each other.
 pub(crate) fn mark_graphics_overlay_root_files(
     entries: &[PackageEntry],
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
 ) -> BTreeSet<String>
 {
     // First, so the shaders inside the folder are covered by it and not
@@ -74,22 +75,20 @@ pub(crate) fn mark_graphics_overlay_root_files(
         {
             continue;
         }
-        roots.insert(
-            source.clone(),
-            InstallCandidate {
-                source_root: source,
-                target_strategy: TargetStrategy::EngineRoot.label().to_string(),
-                target: TargetStrategy::EngineRoot,
-                package_component: None,
-                file_count: 1,
-                total_bytes: entry.size,
-                component_paths: BTreeSet::new(),
-                notes: BTreeSet::from([
-                    "ENB/ReShade engine payload; sits beside the game executable".to_string(),
-                ]),
-                file_paths: vec![entry.path.clone()],
-            },
-        );
+        let candidate = InstallCandidate {
+            source_root: source,
+            target_strategy: TargetStrategy::ENGINE_ROOT.label().to_string(),
+            target: TargetStrategy::ENGINE_ROOT,
+            package_component: None,
+            file_count: 1,
+            total_bytes: entry.size,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::from([
+                "ENB/ReShade engine payload; sits beside the game executable".to_string(),
+            ]),
+            file_paths: vec![entry.path.clone()],
+        };
+        roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
     }
     return mark_overlay_preset_folders(entries, &counts, roots);
 }
@@ -98,7 +97,7 @@ pub(crate) fn mark_graphics_overlay_root_files(
 /// beside the game executable. A package's one such folder installs there
 /// whole, by name; several are variant presets the option system chooses
 /// between, as duplicated root files are.
-fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, InstallCandidate>)
+fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>)
 {
     let folders: BTreeSet<String> = entries
         .iter()
@@ -114,20 +113,18 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, 
         .iter()
         .filter(|entry| !entry.is_dir && normalize_path(&entry.path).to_ascii_lowercase().starts_with(&prefix))
         .collect();
-    roots.insert(
-        folder.clone(),
-        InstallCandidate {
-            source_root: folder,
-            target_strategy: TargetStrategy::EngineFolder.label().to_string(),
-            target: TargetStrategy::EngineFolder,
-            package_component: None,
-            file_count: files.len(),
-            total_bytes: files.iter().map(|entry| entry.size).sum(),
-            component_paths: BTreeSet::new(),
-            notes: BTreeSet::from(["ENB engine folder; kept as enbseries/ beside the game executable".to_string()]),
-            file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
-        },
-    );
+    let candidate = InstallCandidate {
+        source_root: folder,
+        target_strategy: TargetStrategy::ENGINE_FOLDER.label().to_string(),
+        target: TargetStrategy::ENGINE_FOLDER,
+        package_component: None,
+        file_count: files.len(),
+        total_bytes: files.iter().map(|entry| entry.size).sum(),
+        component_paths: BTreeSet::new(),
+        notes: BTreeSet::from(["ENB engine folder; kept as enbseries/ beside the game executable".to_string()]),
+        file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
+    };
+    roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
 }
 
 /// Several presets in one package (`Preset Day/`, `Preset Night/`) carry the
@@ -139,7 +136,7 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<String, 
 fn mark_overlay_preset_folders(
     entries: &[PackageEntry],
     counts: &BTreeMap<String, usize>,
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
 ) -> BTreeSet<String>
 {
     let folders: BTreeSet<String> = entries
@@ -166,20 +163,18 @@ fn mark_overlay_preset_folders(
             .iter()
             .filter(|entry| !entry.is_dir && normalize_path(&entry.path).to_ascii_lowercase().starts_with(&prefix))
             .collect();
-        roots.insert(
-            folder.clone(),
-            InstallCandidate {
-                source_root: folder.clone(),
-                target_strategy: TargetStrategy::EngineRoot.label().to_string(),
-                target: TargetStrategy::EngineRoot,
-                package_component: None,
-                file_count: files.len(),
-                total_bytes: files.iter().map(|entry| entry.size).sum(),
-                component_paths: BTreeSet::new(),
-                notes: BTreeSet::from(["ENB/ReShade preset; installs beside the game executable".to_string()]),
-                file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
-            },
-        );
+        let candidate = InstallCandidate {
+            source_root: folder.clone(),
+            target_strategy: TargetStrategy::ENGINE_ROOT.label().to_string(),
+            target: TargetStrategy::ENGINE_ROOT,
+            package_component: None,
+            file_count: files.len(),
+            total_bytes: files.iter().map(|entry| entry.size).sum(),
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::from(["ENB/ReShade preset; installs beside the game executable".to_string()]),
+            file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
+        };
+        roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
     }
     return folders;
 }

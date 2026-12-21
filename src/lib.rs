@@ -32,7 +32,7 @@ mod prelude
     #[cfg(test)]
     pub(crate) use crate::parsing::{detect_install_candidate, detect_install_candidate_with_rules};
     pub(crate) use crate::constants::{
-        cleo_script_extensions, has_cleo_plugin_extension, has_cleo_script_extension,
+        script_extensions, has_script_plugin_extension, has_script_extension,
     };
     pub(crate) use crate::archive_password::{
         archive_password, clear_archive_password, set_archive_password,
@@ -54,7 +54,7 @@ mod prelude
         CommandOptions, CompletedPlanParts, Component, ComponentRule, ContextRule,
         CopyJournalContext, DisplayThumbnail, Activation, DryRun, ForceMode, HashDepth, RootShape, EffectiveDisplay, EntryClassificationState,
         ErrorContext, InstallApplyState,
-        InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson, PlanPlacement, TargetStrategy,
+        CandidateRootKey, InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson, PlanPlacement, TargetStrategy,
         ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, profile_label,
         repair_mojibake, summarize_text,
         DeclaredDependency, ManualPayload, ModInstallRootJson, NestedArchiveInfo, PackageEntry,

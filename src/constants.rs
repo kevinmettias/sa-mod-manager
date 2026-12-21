@@ -3,12 +3,12 @@ use crate::prelude::*;
 
 /// CLEO script extensions (no leading dot) declared by loaded packages'
 /// component rules for the `cleo` component.
-pub(crate) fn cleo_script_extensions() -> Vec<String>
+pub(crate) fn script_extensions() -> Vec<String>
 {
     let mut extensions = Vec::new();
     for rule in crate::settings::component_rules()
     {
-        if rule.component != Component::CLEO
+        if rule.role.as_deref() != Some("script")
         {
             continue;
         }
@@ -31,19 +31,19 @@ pub(crate) fn cleo_script_extensions() -> Vec<String>
 /// Whether a lowercased path ends in a package-declared CLEO script extension
 /// (with its dot), e.g. `speedo.cs4`. Matches only a real extension boundary,
 /// so `discs` is not a hit.
-pub(crate) fn has_cleo_script_extension(lower: &str) -> bool
+pub(crate) fn has_script_extension(lower: &str) -> bool
 {
-    return has_component_extension(Component::CLEO, lower);
+    return has_component_role_extension("script", lower);
 }
 
 /// Whether a lowercased path ends in a package-declared CLEO plugin module
 /// extension (for example `.cleo`).
-pub(crate) fn has_cleo_plugin_extension(lower: &str) -> bool
+pub(crate) fn has_script_plugin_extension(lower: &str) -> bool
 {
-    return has_component_extension(Component::CLEO_PLUGIN, lower);
+    return has_component_role_extension("script-plugin", lower);
 }
 
-fn has_component_extension(component: Component, lower: &str) -> bool
+fn has_component_role_extension(role: &str, lower: &str) -> bool
 {
     // The suffix declarations hold a leading dot, so the text after the last
     // dot is the only candidate.
@@ -53,7 +53,7 @@ fn has_component_extension(component: Component, lower: &str) -> bool
         return false;
     };
     return crate::settings::component_rules().iter().any(|rule| {
-        rule.component == component
+        rule.role.as_deref() == Some(role)
             && rule.suffixes.iter().any(|suffix| {
                 suffix
                     .strip_prefix('.')
@@ -64,11 +64,11 @@ fn has_component_extension(component: Component, lower: &str) -> bool
 
 /// Whether text mentions a suffix a loaded package's component rule declares
 /// (for example `.asi` from the ASI or `.fxt` from the CLEO-text rule).
-pub(crate) fn component_suffix_mentioned(lower: &str, component: &Component) -> bool
+pub(crate) fn component_suffix_mentioned(lower: &str, role: &str) -> bool
 {
     for rule in crate::settings::component_rules()
     {
-        if &rule.component != component
+        if rule.role.as_deref() != Some(role)
         {
             continue;
         }
@@ -86,13 +86,12 @@ pub(crate) fn component_suffix_mentioned(lower: &str, component: &Component) -> 
 
 /// Folder-name words loaded packages' component rules declare for ModLoader
 /// content, lowercased and stripped of path separators.
-pub(crate) fn modloader_component_words() -> Vec<String>
+pub(crate) fn loader_component_words() -> Vec<String>
 {
     let mut words = Vec::new();
     for rule in crate::settings::component_rules()
     {
-        if rule.component != Component::MODLOADER
-            && rule.component != Component::MODLOADER_CONTENT
+        if !matches!(rule.role.as_deref(), Some("loader" | "loader-content"))
         {
             continue;
         }
@@ -109,22 +108,22 @@ pub(crate) fn modloader_component_words() -> Vec<String>
 }
 
 /// Whether a path segment is one of the package-declared ModLoader folder words.
-pub(crate) fn is_modloader_folder_word(part: &str) -> bool
+pub(crate) fn is_loader_folder_word(part: &str) -> bool
 {
     let lower = part.to_ascii_lowercase();
-    return modloader_component_words()
+    return loader_component_words()
         .iter()
         .any(|word| lower == *word);
 }
 
 /// Folder-name words loaded packages' component rules declare for plain CLEO
 /// content, lowercased and stripped of path separators.
-pub(crate) fn cleo_component_words() -> Vec<String>
+pub(crate) fn script_component_words() -> Vec<String>
 {
     let mut words = Vec::new();
     for rule in crate::settings::component_rules()
     {
-        if rule.component != Component::CLEO
+        if rule.role.as_deref() != Some("script")
         {
             continue;
         }
@@ -141,10 +140,10 @@ pub(crate) fn cleo_component_words() -> Vec<String>
 }
 
 /// Whether a path segment is one of the package-declared CLEO root words.
-pub(crate) fn is_cleo_folder_word(part: &str) -> bool
+pub(crate) fn is_script_folder_word(part: &str) -> bool
 {
     let lower = part.to_ascii_lowercase();
-    return cleo_component_words()
+    return script_component_words()
         .iter()
         .any(|word| lower == *word);
 }

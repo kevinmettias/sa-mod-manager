@@ -1,4 +1,5 @@
 [saves]
+strategy = "gta-iv"
 documents_folders = [["Rockstar Games", "GTA IV"], ["Rockstar Games", "EFLC"]]
 digit_prefixes = ["sgta4"]
 

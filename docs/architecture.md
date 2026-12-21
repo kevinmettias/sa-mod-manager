@@ -46,8 +46,13 @@ single long function, and then says why in a `file-size: allow:` comment.
 - `evidence` — why detection succeeded, shown by `games`.
 
 `StrategySelection` names the strategy for placement, deployment, load order,
-conflict handling, launch, saves and bootstrap. Ids are strings at the boundary
-so a profile can override one without recompiling. Current implementations:
+conflict handling, launch, saves and bootstrap. Each id lives in the capability
+policy file that executes it — `placement.toml`, `deployment.toml`,
+`load-order.toml`, `conflicts.toml`, `launch.toml`, `saves.toml` and
+`bootstrap.toml` — and `StrategySelection::for_package` derives the reported
+table from those same resolved specs. There is no separate `game.toml`
+`[strategies]` table; the package loader rejects it so a reported id cannot
+drift from execution. Current implementations:
 
 | Concern | SA | GTA IV | GTA V | Saints Row |
 |---|---|---|---|---|
@@ -58,19 +63,16 @@ so a profile can override one without recompiling. Current implementations:
 | saves | `gta-sa` | `gta-iv` | `gta-v` | `saints-row-2` / `saints-row-3` / `saints-row-3-remastered` |
 | bootstrap | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
 
-`StrategySelection` is the one table discovery reports and execution resolves
-(`StrategySelection::for_adapter`). Placement, overlay and unknown-folder
-routing resolve the `placement` id through `PlacementStrategy`; saves
-locations, scanning, snapshots and in-tree user data resolve the `saves` id
-through `SavesStrategy`; bootstrap verification resolves the `bootstrap` id
-through `BootstrapKind`; conflict behavior resolves through `ConflictStrategy`
-(`modloader-virtual` merges shared game resources, `path` does not); load
-order resolves through `LoadOrderStrategy` (`modloader-priority` and `none`
-use the profile's numeric load order then id, `asi-alpha` orders by id; bundled
-packages declare the same policy in `load-order.toml`);
-launch resolution and deployment materialization resolve `LaunchStrategy` and
-`DeploymentStrategy`. Changing a selected id changes the behavior, and the
-reported id is the resolved strategy's own id.
+Placement, overlay and unknown-folder routing resolve the loaded package's
+`placement.toml`; saves locations, scanning, snapshots and in-tree user data
+resolve `saves.toml`; bootstrap verification resolves `bootstrap.toml`;
+conflict behavior resolves through `ConflictStrategy` (`modloader-virtual`
+merges shared game resources, `path` does not); load order resolves through
+`LoadOrderStrategy` (`modloader-priority` and `none` use the profile's numeric
+load order then id, `asi-alpha` orders by id); launch resolution and deployment
+materialization resolve `LaunchStrategy` and `DeploymentStrategy`. Changing a
+policy file changes both execution and the reported selection, because they
+read the same resolved value.
 
 Save classification has one predicate: `SaveScanKind::matches_file_name`, which
 scanning, snapshots, package content classification, copy protection and
@@ -191,8 +193,10 @@ Nexus/Vortex integration ids and online-service/offline-launch policy), `readme`
 loader-free phrases), `save-layout`,
 `progress`, `world-map`, plus `discovery` (executables, nested roots, loaders),
 `placement` (destination map, overlay folders/aliases, unknown-folder
-retention), `components` (package-defined content rules and per-component
-destinations), `deployment` (materialization strategy), `conflicts` (resource
+retention, `loader_destination`, `apply_order`, `runtime_providers` and
+`[runtime_requirements]`), `components` (package-defined content rules with
+optional `strategy`, `label`, `role`, `note`, `source_root`, `route` and
+`root_only` routing fields), `deployment` (materialization strategy), `conflicts` (resource
 merge/path conflict strategy), `compatibility` (manual-payload extension rules, installer and tool-step
 extensions, loose-override/game-directory content rules, asset families, user-data file patterns and add-on pack layout), `hazards` (profile content-hazard
 detectors: replaced files/suffixes, single-provider files, missing/duplicate
@@ -202,7 +206,10 @@ checks and log rules), `load-order`, `codecs` (versioned external module
 declarations executed in a WebAssembly sandbox with a JSON `alloc`/`run`
 contract, fuel/memory limits and read-only install-root file access), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
 (direct game programs, store-launcher handoff games and store launcher
-programs). `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
+programs). Any capability not in the host's built-in list is accepted as a package-defined
+extension when the package supplies `<id>.toml` or `<id>.json`; the host
+validates the file and exposes it through `extension_capabilities` without
+interpreting it. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;
 external package games are listed by `games` (with their `game.toml` display
 name), accepted by `init`,

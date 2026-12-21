@@ -1,7 +1,7 @@
 //! Places a plugin's config beside its plugin: plugin stems, config siblings and their game-tree mirror.
-use crate::prelude::TargetStrategy;
+use crate::prelude::{CandidateRootKey, TargetStrategy};
 
-use super::{BTreeSet, Component, BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, has_cleo_script_extension};
+use super::{BTreeSet, Component, BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, has_script_extension};
 
 /// The plugin stem a config belongs to. Exact stems win; otherwise a plugin
 /// whose stem extends the config stem at a word boundary counts, so
@@ -47,9 +47,9 @@ pub(crate) fn plugin_stem(name: &str) -> Option<&str>
     let (stem, extension) = name.rsplit_once('.')?;
     let lower_name = name.to_ascii_lowercase();
     let is_plugin = extension.eq_ignore_ascii_case("dll")
-        || crate::parsing::component_rule_matches(&lower_name, &Component::ASI)
-        || has_cleo_script_extension(&lower_name)
-        || crate::constants::has_cleo_plugin_extension(&lower_name);
+        || crate::parsing::component_rule_matches_role(&lower_name, "plugin")
+        || has_script_extension(&lower_name)
+        || crate::constants::has_script_plugin_extension(&lower_name);
     return is_plugin.then_some(stem);
 }
 
@@ -78,19 +78,36 @@ pub(in crate::planning::analysis) fn game_tree_mirror(
         }
         let lower = part.to_ascii_lowercase();
         let (strategy, component, include_segment) =
-            if crate::constants::is_cleo_folder_word(part)
+            if crate::constants::is_script_folder_word(part)
             {
-                (TargetStrategy::MirrorCleo, Some(Component::CLEO), true)
+                let Some(strategy) =
+                    crate::parsing::component_routing_strategy_for_role("script")
+                else
+                {
+                    continue;
+                };
+                let Some(component) = crate::parsing::component_for_role("script")
+                else
+                {
+                    continue;
+                };
+                (strategy, Some(component), true)
             }
-            else if crate::constants::is_modloader_folder_word(part)
+            else if crate::constants::is_loader_folder_word(part)
             {
-                (TargetStrategy::MirrorModLoader, None, true)
+                let Some(strategy) =
+                    crate::parsing::component_routing_strategy_for_role("loader")
+                else
+                {
+                    continue;
+                };
+                (strategy, None, true)
             }
             else if mirror_folders
                 .iter()
                 .any(|folder| folder.eq_ignore_ascii_case(&lower))
             {
-                (TargetStrategy::MirrorRoot, None, false)
+                (TargetStrategy::MIRROR_ROOT, None, false)
             }
             else
             {
@@ -122,7 +139,7 @@ pub(in crate::planning::analysis) fn game_tree_mirror(
 /// though the plugin already has a placement rule. The stem match is generic
 /// and adapter-neutral.
 pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     entries: &[PackageEntry],
     mirror_folders: &[String],
 )
@@ -150,20 +167,20 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         let Some(stem) = plugin_config_stem(name) else {
             continue;
         };
-        let has_cleo_sibling = has_cleo_script_beside(entries, &lower, None);
+        let has_script_sibling = has_script_beside(entries, &lower, None);
         if covered.contains(&lower)
         {
             // A coarse folder candidate can own a config that belongs beside a
             // CLEO script or its own plugin elsewhere; move it out of the
             // coarse root, which would otherwise install around it.
-            let belongs_elsewhere = has_cleo_sibling || has_plugin_beside(entries, &lower, stem);
+            let belongs_elsewhere = has_script_sibling || has_plugin_beside(entries, &lower, stem);
             if !belongs_elsewhere || !try_detach_config_from_coarse(roots, &lower, entry.size)
             {
                 continue;
             }
         }
         let stem = matching_plugin_stem(&plugin_stems, stem);
-        if stem.is_none() && !has_cleo_sibling
+        if stem.is_none() && !has_script_sibling
         {
             continue;
         }
@@ -171,10 +188,10 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         // config is that script's: `Enhance ParticleTXD.ini` beside
         // `Enhance ParticleTXD (Junior_Djjr).cs` is read by the script from
         // `CLEO/`, so it follows CLEO rather than the ASI placement rule.
-        let cleo_config = match &stem
+        let script_config = match &stem
         {
-            Some(stem) => has_cleo_script_beside(entries, &lower, Some(stem)),
-            None => has_cleo_sibling,
+            Some(stem) => has_script_beside(entries, &lower, Some(stem)),
+            None => has_script_sibling,
         };
         // An option variant often mirrors the game tree
         // ("(settings)/2- Medium/CLEO/Urbanize/Urbanize.ini"). Copying the
@@ -200,17 +217,23 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
             {
                 component_paths.extend(mirror.component.clone());
             }
-            None if !cleo_config =>
+            None if !script_config =>
             {
-                component_paths.insert(Component::ASI);
+                if let Some(component) = crate::parsing::component_for_role("plugin")
+                {
+                    component_paths.insert(component);
+                }
             }
             None =>
             {
-                component_paths.insert(Component::CLEO);
+                if let Some(component) = crate::parsing::component_for_role("script")
+                {
+                    component_paths.insert(component);
+                }
             }
         }
         let mut notes = BTreeSet::new();
-        if cleo_config
+        if script_config
         {
             notes.insert("CLEO config stays beside its script".to_string());
         }
@@ -219,16 +242,21 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
             notes.insert(format!("Config follows its matching plugin `{stem}`"));
         }
         let target = matching_candidate_strategy(roots, &source_root).unwrap_or_else(|| {
-            mirror.as_ref().map(|mirror| mirror.strategy).unwrap_or_else(|| {
-                if cleo_config
+            match &mirror
+            {
+                Some(mirror) => mirror.strategy.clone(),
+                None if script_config =>
                 {
-                    TargetStrategy::Cleo
+                    crate::parsing::component_routing_strategy_for_role("script")
+                        .unwrap_or(TargetStrategy::SAME_AS_PLUGIN)
                 }
-                else
+                None =>
                 {
-                    TargetStrategy::SameAsPlugin
+                    crate::parsing::component_routing_strategy_for_role("plugin")
+                        .unwrap_or(TargetStrategy::SAME_AS_PLUGIN)
+                        .with_label("same target as plugin")
                 }
-            })
+            }
         });
         merge_install_candidate(
             roots,
@@ -249,10 +277,10 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
 
 /// Whether a CLEO script in this config's folder shares the given stem (or
 /// any CLEO script when `stem` is None).
-pub(in crate::planning::analysis) fn has_cleo_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
+pub(in crate::planning::analysis) fn has_script_beside(entries: &[PackageEntry], file_lower: &str, stem: Option<&str>) -> bool
 {
     return has_file_beside(entries, file_lower, |name| {
-        has_cleo_script_extension(name) && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
+        has_script_extension(name) && stem.is_none_or(|stem| plugin_stem(name) == Some(stem))
     });
 }
 
@@ -267,7 +295,7 @@ pub(in crate::planning::analysis) fn has_plugin_beside(entries: &[PackageEntry],
 /// beside its CLEO script or plugin. Returns false when no coarse root owns
 /// it or it already sits under its own parent.
 pub(in crate::planning::analysis) fn try_detach_config_from_coarse(
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     file_lower: &str,
     size: u64,
 ) -> bool
@@ -276,7 +304,7 @@ pub(in crate::planning::analysis) fn try_detach_config_from_coarse(
     {
         return false;
     };
-    let mut emptied: Option<String> = None;
+    let mut emptied: Option<CandidateRootKey> = None;
     let mut detached = false;
     for (key, candidate) in roots.iter_mut()
     {
@@ -314,14 +342,14 @@ pub(in crate::planning::analysis) fn try_detach_config_from_coarse(
 /// folder. A config discovered later in that folder joins the folder's plan
 /// instead of creating a second root that the planner then has to absorb.
 pub(in crate::planning::analysis) fn matching_candidate_strategy(
-    roots: &BTreeMap<String, InstallCandidate>,
+    roots: &BTreeMap<CandidateRootKey, InstallCandidate>,
     source: &str,
 ) -> Option<TargetStrategy>
 {
     return roots
         .values()
         .find(|candidate| candidate.source_root == source)
-        .map(|candidate| candidate.target);
+        .map(|candidate| candidate.target.clone());
 }
 
 /// Whether a file in the same folder as `file_lower` has a matching name.

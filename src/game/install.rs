@@ -1,11 +1,13 @@
-//! The discovered install model: an install, its launchable variants and the strategy ids each variant selects.
+//! The discovered install model: an install, its launchable variants and the resolved strategy ids each variant executes.
 
 use super::{Serialize, GameId};
+use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, LaunchStrategy, LoadOrderStrategy};
 
-/// Strategy ids selected for a variant. Ids are intentionally strings at this
-/// boundary: the registry resolves them to implementations, and profiles can
-/// override individual fields without recompiling.
-#[derive(Clone, Debug, Serialize)]
+/// Strategy ids resolved from the same package policy files the host executes
+/// (`placement.toml`, `deployment.toml`, `load-order.toml`, `conflicts.toml`,
+/// `launch.toml`, `saves.toml`, `bootstrap.toml`). Reporting and execution
+/// read one source, so a reported strategy cannot diverge from what runs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct StrategySelection
 {
     pub(crate) placement: String,
@@ -19,40 +21,59 @@ pub(crate) struct StrategySelection
 
 impl StrategySelection
 {
-    fn empty() -> Self
-    {
-        return Self {
-            placement: String::new(),
-            deployment: String::new(),
-            load_order: String::new(),
-            conflict: String::new(),
-            launch: String::new(),
-            saves: String::new(),
-            bootstrap: String::new(),
-        };
-    }
-
-    /// The strategy ids a loaded package selects for its game's variants.
+    /// The strategy ids a loaded package resolves for its game's variants,
+    /// derived from the capability specs execution uses.
     pub(crate) fn for_package(
         package: &crate::capabilities::package_store::LoadedPackage,
     ) -> Self
     {
-        let Some(ids) = package
-            .metadata
+        let placement = package
+            .placement
             .as_ref()
-            .and_then(|metadata| metadata.strategies.as_ref())
-        else
-        {
-            return Self::empty();
-        };
+            .and_then(|spec| spec.strategy.clone())
+            .unwrap_or_default();
+        let deployment = package
+            .deployment
+            .as_ref()
+            .and_then(|spec| DeploymentStrategy::from_id(&spec.strategy))
+            .map(|strategy| strategy.id().to_string())
+            .unwrap_or_default();
+        let load_order = package
+            .load_order
+            .as_ref()
+            .map(|spec| LoadOrderStrategy::from_package_strategy(&spec.strategy).id().to_string())
+            .unwrap_or_default();
+        let conflict = package
+            .conflicts
+            .as_ref()
+            .and_then(|spec| ConflictStrategy::from_id(&spec.strategy))
+            .map(|strategy| strategy.id().to_string())
+            .unwrap_or_default();
+        let launch = package
+            .launch
+            .as_ref()
+            .and_then(|spec| spec.strategy.as_deref())
+            .and_then(LaunchStrategy::from_id)
+            .map(|strategy| strategy.id().to_string())
+            .unwrap_or_default();
+        let saves = package
+            .saves
+            .as_ref()
+            .and_then(|spec| spec.strategy.clone())
+            .unwrap_or_default();
+        let bootstrap = package
+            .bootstrap
+            .as_ref()
+            .and_then(|spec| spec.strategy.clone())
+            .unwrap_or_default();
         return Self {
-            placement: ids.placement.clone(),
-            deployment: ids.deployment.clone(),
-            load_order: ids.load_order.clone(),
-            conflict: ids.conflict.clone(),
-            launch: ids.launch.clone(),
-            saves: ids.saves.clone(),
-            bootstrap: ids.bootstrap.clone(),
+            placement,
+            deployment,
+            load_order,
+            conflict,
+            launch,
+            saves,
+            bootstrap,
         };
     }
 }

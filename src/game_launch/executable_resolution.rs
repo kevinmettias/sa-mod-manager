@@ -118,6 +118,7 @@ fn game_executable_path_for_variant_impl(
         }
     }
     if let Some(external) = context.external_install()
+        && context.launch_strategy() == Some(crate::game::LaunchStrategy::Exe)
     {
         let selected: Vec<&crate::game::ExternalVariant> = match variant
         {

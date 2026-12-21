@@ -1,6 +1,6 @@
 //! A payload that holds option folders, split into its non-option roots and the selected options, and where each root lands.
 
-use super::{variant_family_key, file_name, TargetKind, Path, PlanBuildContext, is_runtime_layer_file, normalize_path, LOADER_EXTRA_PARTS, target_root_for, honest_target_kind, PathBuf, PackageReport, BTreeSet, is_same_source_root, is_option_selected, loader_folder_children, ReadmeAction};
+use super::{variant_family_key, file_name, TargetKind, Path, PlanBuildContext, is_runtime_layer_file, normalize_path, LOADER_EXTRA_PARTS, target_root_for, PathBuf, PackageReport, BTreeSet, is_same_source_root, is_option_selected, loader_folder_children, ReadmeAction};
 
 pub(super) fn is_options_payload_variants(option_groups: &[String], source: &str) -> bool
 {
@@ -30,7 +30,7 @@ pub(super) fn decomposed_destination(
     let parts: Vec<&str> = child.split('/').collect();
     let Some(index) = parts
         .iter()
-        .position(|part| crate::constants::is_modloader_folder_word(part))
+        .position(|part| crate::constants::is_loader_folder_word(part))
     else
     {
         let relative = path_below_source(child, split.source);
@@ -72,9 +72,13 @@ pub(super) fn decomposed_destination(
         .checked_add(LOADER_EXTRA_PARTS)
         .and_then(|start| parts.get(start..))
         .map_or_default(|rest| rest.join("/"));
+    let loader_kind = context
+        .placement
+        .loader_destination_kind()
+        .unwrap_or(TargetKind::DIRECT_MANAGED);
     let loader = target_root_for(
         context.placement,
-        &TargetKind::MODLOADER,
+        &loader_kind,
         context.package_id,
     );
     let target = if rest.is_empty() {
@@ -82,7 +86,7 @@ pub(super) fn decomposed_destination(
     } else {
         loader.join(rest)
     };
-    let kind = honest_target_kind(TargetKind::MODLOADER, context.placement);
+    let kind = context.placement.resolve_target_kind(loader_kind);
     return DecomposedDestination { kind, target };
 }
 
@@ -217,7 +221,7 @@ pub(super) fn decomposed_option_sources(
         // A literal `modloader/` folder holds named mod folders, each planned
         // as `modloader/<name>` is without an option: into the package's
         // loader folder.
-        if is_dir && crate::constants::is_modloader_folder_word(file_name(&lower))
+        if is_dir && crate::constants::is_loader_folder_word(file_name(&lower))
         {
             let children = loader_folder_children(report, &child);
         roots.extend(children);

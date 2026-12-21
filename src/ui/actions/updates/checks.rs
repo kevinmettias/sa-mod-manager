@@ -17,7 +17,7 @@ impl SanAndreasModUi
         let updates = report
             .items
             .iter()
-            .filter(|item| item.status == "update-available")
+            .filter(|item| item.update_available())
             .count();
         self.status = format!(
             "update check: {updates} update(s), {} skipped, {} error(s)",
@@ -151,13 +151,13 @@ impl SanAndreasModUi
             };
             let own = cache
                 .get(&entry.id)
-                .filter(|item| item.status == "update-available");
+                .filter(|item| item.update_available());
             let dependencies: Vec<String> = required_dependency_ids(&item.config)
                 .into_iter()
                 .filter(|dependency| {
                     cache
                         .get(dependency)
-                        .map(|item| item.status == "update-available")
+                        .map(|item| item.update_available())
                         .unwrap_or(false)
                 })
                 .collect();

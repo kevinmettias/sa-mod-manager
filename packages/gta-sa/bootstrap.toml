@@ -1,3 +1,4 @@
+strategy = "gta-sa"
 # Runtime checks for a GTA San Andreas install.
 [[executable]]
 id = "exe"

@@ -213,7 +213,7 @@ impl SanAndreasModUi
             {
                 ui.horizontal(|ui| {
                     ui.monospace(item.mod_id.as_str());
-                    let color = if item.status == "update-available"
+                    let color = if item.update_available()
                     {
                         warn
                     }

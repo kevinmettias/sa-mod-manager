@@ -41,7 +41,7 @@ pub(super) fn bootstrap_and_root_asis(
         {
             let name = entry.file_name().to_string_lossy().to_string();
             let lower = name.to_ascii_lowercase();
-            if crate::parsing::component_rule_matches(&lower, &crate::prelude::Component::ASI)
+            if crate::parsing::component_rule_matches_role(&lower, "plugin")
                 && !runtime_files.contains(&lower)
             {
                 root_asis.push(name);

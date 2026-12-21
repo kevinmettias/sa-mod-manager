@@ -1,7 +1,8 @@
 //! Known game directories inside a path, and the source root that comes before them.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
+use super::candidate_assembly::{component_for_role, component_target_for_role};
 
 pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
@@ -12,17 +13,21 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
         let path = detection.path;
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::MODLOADER_CONTENT);
+        if let Some(component) = component_for_role("loader-content")
+        {
+            component_paths.insert(component);
+        }
         let source_root = root_before_known_game_directory(
             path,
             detection.compatibility,
             detection.game_directories,
         );
         let metadata = CandidateMetadata { component_paths, notes };
+        let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root: &source_root,
-                target: TargetStrategy::ModLoader,
+                target,
             },
             size,
             metadata,

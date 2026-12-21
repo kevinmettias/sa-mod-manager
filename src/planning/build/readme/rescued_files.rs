@@ -161,7 +161,7 @@ pub(in crate::planning::build) fn remainder_game_directory_operations(
         // Only a loader sandbox mirrors unmentioned game directories; a
         // loose-placement tree may be archive content that belongs to an
         // external tool step.
-        if coarse.target_kind != TargetKind::MODLOADER
+        if !context.placement.is_loader_destination(&coarse.target_kind)
         {
             continue;
         }

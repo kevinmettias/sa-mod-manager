@@ -14,7 +14,7 @@ fn plan_items_bind_the_artifact_identity()
         current_version: Some("1.0".to_string()),
         latest_version: "2.0".to_string(),
         scheme: "numeric".to_string(),
-        relation: "newer".to_string(),
+        relation: crate::prelude::VersionRelation::Newer,
         status: "update-available".to_string(),
         source_kind: "github".to_string(),
         page_url: Some("https://example.invalid/m".to_string()),

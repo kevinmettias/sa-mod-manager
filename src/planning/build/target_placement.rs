@@ -1,69 +1,28 @@
 //! The target kind a candidate installs as and the folder the game's adapter places it in.
 
-use super::{TargetKind, Path, InstallCandidate, Component, PathBuf, normalize_path, SourceShape, discover_install_at, PlanPlacement};
+use super::{TargetKind, Path, InstallCandidate, PathBuf, normalize_path, SourceShape, PlanPlacement};
 
-/// A game whose resolved runtime is not ModLoader places a ModLoaderContent
-/// payload as a direct game-tree copy; calling it `modloader` would claim a
-/// runtime the game does not declare.
-pub(super) fn honest_target_kind(kind: TargetKind, placement: &PlanPlacement) -> TargetKind
-{
-    if kind == TargetKind::MODLOADER && !placement.has_modloader_runtime()
-    {
-        return TargetKind::DIRECT_MANAGED;
-    }
-    return kind;
-}
-
-pub(super) fn target_kind(candidate: &InstallCandidate) -> TargetKind
+/// The typed placement destination a candidate installs as. Content routes
+/// come from the candidate's open strategy id (declared by package component
+/// rules); runtime-gated destinations fall back through the package's declared
+/// runtime policy.
+pub(super) fn target_kind(candidate: &InstallCandidate, placement: &PlanPlacement) -> TargetKind
 {
     if let Some(component) = &candidate.package_component
         && let Ok(id) = crate::prelude::DestinationId::parse(component.as_str())
     {
-        return TargetKind::custom(id);
+        return placement.resolve_target_kind(TargetKind::custom(id));
     }
-    // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    return if candidate.component_paths.contains(&Component::MODLOADER)
-        || candidate.target.is_game_root()
-        || is_bootstrap_payload_candidate(candidate)
+    if candidate.target.is_bootstrap() || is_bootstrap_payload_candidate(candidate)
     {
-        TargetKind::BOOTSTRAP
+        return TargetKind::BOOTSTRAP;
     }
-    else if candidate.component_paths.contains(&Component::CLEO_PLUGIN)
+    let kind = match candidate.target.destination_id()
     {
-        TargetKind::CLEO_PLUGIN
-    }
-    else if candidate.component_paths.contains(&Component::CLEO_MODULES)
-    {
-        TargetKind::CLEO_MODULES
-    }
-    else if candidate.component_paths.contains(&Component::CLEO_SAVES)
-    {
-        TargetKind::CLEO_SAVES
-    }
-    else if candidate.component_paths.contains(&Component::CLEO_TEXT)
-    {
-        TargetKind::CLEO_TEXT
-    }
-    else if candidate.component_paths.contains(&Component::CLEO)
-    {
-        TargetKind::CLEO
-    }
-    else if candidate.component_paths.contains(&Component::SCRIPTS)
-    {
-        TargetKind::SCRIPTS
-    }
-    else if candidate.component_paths.contains(&Component::ASI)
-    {
-        TargetKind::ASI
-    } else if candidate.component_paths.contains(&Component::MODLOADER_CONTENT)
-        || candidate.target.mentions_modloader()
-    {
-        TargetKind::MODLOADER
-    }
-    else
-    {
-        TargetKind::DIRECT_MANAGED
+        Some(id) => TargetKind::custom(id),
+        None => TargetKind::DIRECT_MANAGED,
     };
+    return placement.resolve_target_kind(kind);
 }
 
 /// GTA IV/V have no ModLoader, so an unrecognised top-level payload folder

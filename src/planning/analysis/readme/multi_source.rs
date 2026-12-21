@@ -63,8 +63,8 @@ pub(in crate::planning::analysis) fn readme_multi_folder_instructions(
             continue;
         }
         let words = name_words(&quoted.to_ascii_lowercase());
-        if crate::constants::is_cleo_folder_word(&words)
-            || crate::constants::is_modloader_folder_word(&words)
+        if crate::constants::is_script_folder_word(&words)
+            || crate::constants::is_loader_folder_word(&words)
             || inputs.game_context.readme_loader_named(&words)
         {
             push_named_folder(&mut items, words);

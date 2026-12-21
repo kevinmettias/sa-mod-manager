@@ -191,6 +191,16 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
             {
                 println!("    episodes: {}", variant.episodes.join(", "));
             }
+            println!(
+                "    strategies: placement={} deployment={} load-order={} conflict={} launch={} saves={} bootstrap={}",
+                variant.strategies.placement,
+                variant.strategies.deployment,
+                variant.strategies.load_order,
+                variant.strategies.conflict,
+                variant.strategies.launch,
+                variant.strategies.saves,
+                variant.strategies.bootstrap
+            );
         }
     }
     for install in installs

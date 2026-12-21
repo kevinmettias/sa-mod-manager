@@ -300,7 +300,12 @@ fn detection_conventions_come_from_package_content_rules()
         Some(&compatibility),
     )
     .expect("package config rule detects the ini file");
-    assert_eq!(config.target, TargetStrategy::SameAsPlugin);
+    assert_eq!(
+        config.target,
+        crate::parsing::component_routing_strategy(&Component::ASI)
+            .expect("the loaded component rules route ASI plugins")
+    );
+    assert_eq!(config.target.label(), "same target as plugin");
     let script = detect_install_candidate_with_rules(
         "main.scm",
         SAMPLE_FILE_BYTES,
@@ -308,7 +313,11 @@ fn detection_conventions_come_from_package_content_rules()
         Some(&compatibility),
     )
     .expect("package script rule detects the script");
-    assert_eq!(script.target, TargetStrategy::ModLoaderDataScript);
+    assert_eq!(
+        script.target,
+        crate::parsing::component_routing_strategy(&Component::MODLOADER)
+            .expect("the loaded component rules route loader content")
+    );
     let image = detect_install_candidate_with_rules(
         "models/gta3.img/infernus.dff",
         SAMPLE_FILE_BYTES,
@@ -316,7 +325,11 @@ fn detection_conventions_come_from_package_content_rules()
         Some(&compatibility),
     )
     .expect("package image rules detect the model");
-    assert_eq!(image.target, TargetStrategy::ModLoader);
+    assert_eq!(
+        image.target,
+        crate::parsing::component_routing_strategy(&Component::MODLOADER)
+            .expect("the loaded component rules route loader content")
+    );
     let archive = detect_install_candidate_with_rules(
         "anims.vpp_pc",
         SAMPLE_FILE_BYTES,
@@ -324,7 +337,7 @@ fn detection_conventions_come_from_package_content_rules()
         Some(&compatibility),
     )
     .expect("package archive rules detect the archive");
-    assert_eq!(archive.target, TargetStrategy::ArchiveFile);
+    assert_eq!(archive.target, TargetStrategy::ARCHIVE_FILE);
 }
 
 fn component_paths(path: &str) -> BTreeSet<Component>

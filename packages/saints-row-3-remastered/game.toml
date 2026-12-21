@@ -15,12 +15,3 @@ placement_rules = [
     "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",
     "VPP/xdelta/Juiced archive edits are not automated; a .vpp_pc replacement is gated for review and copied wholesale only after approval.",
 ]
-
-[strategies]
-placement = "saints-row-loose"
-deployment = "copy"
-load_order = "none"
-conflict = "path"
-launch = "exe"
-saves = "saints-row-3-remastered"
-bootstrap = "saints-row"

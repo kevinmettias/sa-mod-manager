@@ -1,6 +1,35 @@
 //! Builds the install candidate a detector reports, and the component and top-level roots it starts from.
 
-use super::{CandidateMetadata, InstallCandidate, TargetStrategy};
+use super::{CandidateMetadata, InstallCandidate, TargetStrategy, Component};
+
+/// The placement strategy the loaded package selected for `component`, with
+/// an optional report-specific label. `None` when no loaded package routes
+/// that component.
+pub(super) fn component_target(component: &Component, label: Option<&str>) -> Option<TargetStrategy>
+{
+    let strategy = crate::parsing::component_routing_strategy(component)?;
+    return Some(match label
+    {
+        Some(label) => strategy.with_label(label.to_string()),
+        None => strategy,
+    });
+}
+
+/// The route the loaded package selected for an engine-neutral component role.
+pub(super) fn component_target_for_role(role: &str, label: Option<&str>) -> Option<TargetStrategy>
+{
+    let strategy = crate::parsing::component_routing_strategy_for_role(role)?;
+    return Some(match label
+    {
+        Some(label) => strategy.with_label(label.to_string()),
+        None => strategy,
+    });
+}
+
+pub(super) fn component_for_role(role: &str) -> Option<Component>
+{
+    return crate::parsing::component_for_role(role);
+}
 
 pub(super) struct DetectedInstallTarget<'a>
 {

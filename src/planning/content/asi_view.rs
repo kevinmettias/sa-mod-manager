@@ -19,9 +19,9 @@ pub(crate) fn asi_view<'a>(entries: &[&'a ContentEntry]) -> AsiView<'a>
     let mut other = Vec::new();
     for &entry in entries
     {
-        if crate::parsing::component_rule_matches(
+        if crate::parsing::component_rule_matches_role(
             &entry.target.to_ascii_lowercase(),
-            &crate::prelude::Component::ASI,
+            "plugin",
         )
         {
             plugins.push(entry);

@@ -2,13 +2,22 @@
 
 use super::{ModConfigJson, infer_version_scheme, VersionScheme, version_scheme_from_label, VersionRelation};
 
+pub(super) fn resolved_scheme(config: &ModConfigJson, current: &str, latest: &str) -> VersionScheme
+{
+    if let Some(scheme) = &config.version_scheme
+    {
+        return parse_scheme(scheme);
+    }
+    return infer_version_scheme(current, latest);
+}
+
 pub(super) fn scheme_label(config: &ModConfigJson, current: &str, latest: &str) -> String
 {
     if let Some(scheme) = &config.version_scheme
     {
         return scheme.clone();
     }
-    return match infer_version_scheme(current, latest)
+    return match resolved_scheme(config, current, latest)
     {
         VersionScheme::Numeric => "numeric".to_string(),
         VersionScheme::Semver => "semver".to_string(),
@@ -24,17 +33,6 @@ pub(super) fn parse_scheme(label: &str) -> VersionScheme
     {
         "manual" | "unknown" => VersionScheme::Unknown,
         other => version_scheme_from_label(other),
-    };
-}
-
-pub(super) fn relation_label(relation: VersionRelation) -> &'static str
-{
-    return match relation
-    {
-        VersionRelation::Newer => "newer",
-        VersionRelation::Same => "same",
-        VersionRelation::Older => "older",
-        VersionRelation::Unknown => "unknown",
     };
 }
 

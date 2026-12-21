@@ -18,6 +18,53 @@ pub(crate) fn component_rule_matches(lower: &str, component: &Component) -> bool
     });
 }
 
+/// The open placement strategy the loaded package selected for `component`,
+/// when a rule declares one.
+pub(crate) fn component_routing_strategy(component: &Component) -> Option<TargetStrategy>
+{
+    return component_rules()
+        .iter()
+        .filter(|rule| &rule.component == component)
+        .find_map(|rule| rule.strategy.clone());
+}
+
+/// The open placement strategy the loaded package selected for `role`.
+pub(crate) fn component_routing_strategy_for_role(role: &str) -> Option<TargetStrategy>
+{
+    return component_rules()
+        .iter()
+        .filter(|rule| rule.role.as_deref() == Some(role))
+        .find_map(|rule| rule.strategy.clone());
+}
+
+/// The component id the loaded package declared for `role`.
+pub(crate) fn component_for_role(role: &str) -> Option<Component>
+{
+    return component_rules()
+        .iter()
+        .find(|rule| rule.role.as_deref() == Some(role))
+        .map(|rule| rule.component.clone());
+}
+
+/// Whether any loaded package rule with `role` recognizes `lower`.
+pub(crate) fn component_rule_matches_role(lower: &str, role: &str) -> bool
+{
+    return component_rules()
+        .iter()
+        .filter(|rule| rule.role.as_deref() == Some(role))
+        .any(|rule| is_component_rule_match(lower, rule));
+}
+
+/// Whether `target` is a package route for a loader or plugin role, so readme
+/// mirror/veto policy applies.
+pub(crate) fn target_routes_through_loader(target: &TargetStrategy) -> bool
+{
+    return ["loader", "plugin"]
+        .into_iter()
+        .filter_map(component_routing_strategy_for_role)
+        .any(|route| route == *target);
+}
+
 fn insert_component_for_rule(
     lower: &str,
     component_paths: &mut BTreeSet<Component>,
@@ -30,7 +77,7 @@ fn insert_component_for_rule(
     }
 }
 
-fn is_component_rule_match(lower: &str, rule: &ComponentRule) -> bool
+pub(crate) fn is_component_rule_match(lower: &str, rule: &ComponentRule) -> bool
 {
     return has_any_contains_match(lower, &rule.contains)
         || has_any_prefix_match(lower, &rule.prefixes)
@@ -225,6 +272,12 @@ mod tests
             contains: vec!["cleo".to_string()],
             prefixes: Vec::new(),
             suffixes: Vec::new(),
+            strategy: None,
+            route: false,
+            top_root: false,
+            root_only: false,
+            role: None,
+            note: None,
         };
     }
 }

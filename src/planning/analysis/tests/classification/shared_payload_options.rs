@@ -125,15 +125,27 @@ fn folders_shipping_the_same_file_names_are_alternatives()
 {
     let roots = BTreeMap::from([
         (
-            "a".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "a".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("Main Files/common", &["handling.cfg"]),
         ),
         (
-            "b".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "b".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("Minimal Edition/common", &["handling.cfg"]),
         ),
         (
-            "c".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "c".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("IV/common", &["handling.cfg"]),
         ),
     ]);
@@ -162,11 +174,19 @@ fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
 {
     let overlay = BTreeMap::from([
         (
-            "main".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "main".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("Storyline Improvement", &["a.txd", "b.txd", "c.txd"]),
         ),
         (
-            "bonus".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "bonus".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate(".Bonus/Upscaled", &["a.txd", "b.txd"]),
         ),
     ]);
@@ -175,11 +195,19 @@ fn a_file_name_subset_is_an_overlay_unless_it_names_an_edition()
     assert!(!state.option_roots.contains(".Bonus"));
     let editions = BTreeMap::from([
         (
-            "main".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "main".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("Main Files/common", &["a.txd", "b.txd", "c.txd"]),
         ),
         (
-            "edition".to_string(),
+            crate::prelude::CandidateRootKey::for_source(
+                "edition".to_string(),
+                crate::prelude::TargetStrategy::MODS_FOLDER,
+                None,
+            ),
             shared_candidate("Minimal Edition/common", &["a.txd"]),
         ),
     ]);
@@ -196,7 +224,7 @@ pub(in crate::planning::analysis::tests) fn shared_candidate(source: &str, files
     return InstallCandidate {
         source_root: source.to_string(),
         target_strategy: "modloader/<mod>".to_string(),
-        target: crate::prelude::TargetStrategy::ModLoader,
+        target: crate::prelude::TargetStrategy::MODS_FOLDER,
         package_component: None,
         file_count: files.len(),
         total_bytes: 1,

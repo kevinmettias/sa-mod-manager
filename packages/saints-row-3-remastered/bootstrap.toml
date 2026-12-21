@@ -1,3 +1,4 @@
+strategy = "saints-row"
 # Runtime checks for a Saints Row: The Third Remastered install.
 [[check]]
 id = "exe"

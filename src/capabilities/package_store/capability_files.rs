@@ -31,26 +31,33 @@ const CAPABILITY_FILES: [(&str, &str); 25] = [
     ("launch", "launch.toml"),
 ];
 
+/// Validate declared capabilities against files and return the files of any
+/// package-defined (extension) capabilities: files the host does not interpret
+/// but still validates and exposes to package plugins and tooling.
 pub(super) fn validate_capability_files(
     directory: &Path,
     capabilities: &[CapabilityId],
-) -> Result<(), String>
+) -> Result<BTreeMap<CapabilityId, String>, String>
 {
     let mut declared = BTreeSet::new();
+    let mut extension_files = BTreeMap::new();
     for capability in capabilities
     {
         if !declared.insert(capability.as_str())
         {
             return Err(format!("capability `{capability}` is listed twice"));
         }
-        let Some(file) = capability_file(capability.as_str()) else
+        if let Some(file) = capability_file(capability.as_str())
         {
-            return Err(format!("unknown capability `{capability}`"));
-        };
-        if !directory.join(file).is_file()
-        {
-            return Err(format!("capability `{capability}` has no `{file}` file"));
+            if !directory.join(file).is_file()
+            {
+                return Err(format!("capability `{capability}` has no `{file}` file"));
+            }
+            continue;
         }
+        let file = resolve_extension_capability_file(directory, capability)?;
+        validate_extension_capability_file(directory, capability, &file)?;
+        extension_files.insert(capability.clone(), file);
     }
     for (capability, file) in CAPABILITY_FILES
     {
@@ -61,7 +68,90 @@ pub(super) fn validate_capability_files(
             ));
         }
     }
+    for entry in fs::read_dir(directory)
+        .map_err(|err| format!("read {}: {err}", directory.display()))?
+        .filter_map(|entry| entry.ok())
+    {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !entry.file_type().is_ok_and(|kind| kind.is_file())
+            || name == PACKAGE_MANIFEST_FILE
+            || !is_capability_data_file(&name)
+        {
+            continue;
+        }
+        let known = CAPABILITY_FILES.iter().any(|(_, file)| *file == name);
+        let extension = extension_files.values().any(|file| file == &name);
+        if !known && !extension
+        {
+            return Err(format!(
+                "`{name}` is present but no declared capability owns it"
+            ));
+        }
+    }
+    return Ok(extension_files);
+}
+
+const PACKAGE_MANIFEST_FILE: &str = "package.toml";
+
+fn resolve_extension_capability_file(
+    directory: &Path,
+    capability: &CapabilityId,
+) -> Result<String, String>
+{
+    let tom = format!("{capability}.toml");
+    let json = format!("{capability}.json");
+    let tom_exists = directory.join(&tom).is_file();
+    let json_exists = directory.join(&json).is_file();
+    if tom_exists && json_exists
+    {
+        return Err(format!(
+            "capability `{capability}` has both `{tom}` and `{json}`; declare one"
+        ));
+    }
+    if tom_exists
+    {
+        return Ok(tom);
+    }
+    if json_exists
+    {
+        return Ok(json);
+    }
+    return Err(format!(
+        "capability `{capability}` is not a built-in capability and has no `{tom}` or `{json}` file"
+    ));
+}
+
+fn validate_extension_capability_file(
+    directory: &Path,
+    capability: &CapabilityId,
+    file: &str,
+) -> Result<(), String>
+{
+    let path = directory.join(file);
+    let text = fs::read_to_string(&path)
+        .map_err(|err| format!("read {}: {err}", path.display()))?;
+    if file.ends_with(".toml")
+    {
+        if let Err(err) = toml::from_str::<toml::Value>(&text)
+        {
+            return Err(format!(
+                "capability `{capability}` file `{file}` is not valid TOML: {err}"
+            ));
+        }
+        return Ok(());
+    }
+    if let Err(err) = serde_json::from_str::<serde_json::Value>(&text)
+    {
+        return Err(format!(
+            "capability `{capability}` file `{file}` is not valid JSON: {err}"
+        ));
+    }
     return Ok(());
+}
+
+fn is_capability_data_file(name: &str) -> bool
+{
+    return name.ends_with(".toml") || name.ends_with(".json");
 }
 
 fn capability_file(capability: &str) -> Option<&'static str>

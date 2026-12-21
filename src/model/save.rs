@@ -54,6 +54,9 @@ pub(crate) struct SavePolicy
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct SaveSpec
 {
+    /// Strategy id this save policy executes as (declared in `saves.toml`);
+    /// reporting reads this same field.
+    pub(crate) strategy: Option<String>,
     pub(crate) documents_folders: Vec<Vec<String>>,
     /// Documents-relative folders that belong to one variant alone, searched
     /// first for that variant and never for another.

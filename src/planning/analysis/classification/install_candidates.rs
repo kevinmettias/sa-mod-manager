@@ -1,5 +1,5 @@
 //! Classifies one package entry into an install candidate, with the script and mod roots it belongs to.
-use crate::prelude::TargetStrategy;
+use crate::prelude::{CandidateRootKey, TargetStrategy};
 
 use super::{PackageEntry, BTreeMap, InstallCandidate, EntryClassificationState, normalize_path, file_name, is_readme_name, classify_component, classify_context, classify_risk, is_documentation_path, is_uninstall_path, detect_option_group, BTreeSet, Component, detect_install_candidate_with_context};
 
@@ -7,7 +7,7 @@ pub(in crate::planning::analysis) const MIN_PATH_PARTS: usize = 2;
 
 pub(in crate::planning::analysis) fn classify_package_entry(
     entry: &PackageEntry,
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     state: &mut EntryClassificationState,
     package_components: &[crate::capabilities::package_store::PackageComponentRule],
     plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
@@ -39,8 +39,8 @@ pub(in crate::planning::analysis) fn classify_package_entry(
             roots,
             InstallCandidate {
                 source_root: path.clone(),
-                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
-                target: TargetStrategy::PackageComponent,
+                target_strategy: TargetStrategy::PACKAGE_COMPONENT.label().to_string(),
+                target: TargetStrategy::PACKAGE_COMPONENT,
                 package_component: Some(component),
                 file_count: 1,
                 total_bytes: entry.size,
@@ -135,7 +135,7 @@ pub(in crate::planning::analysis) struct CandidateView<'a>
 
 pub(in crate::planning::analysis) fn classify_install_candidate(
     candidate: CandidateView<'_>,
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     state: &mut EntryClassificationState,
     package_components: &[crate::capabilities::package_store::PackageComponentRule],
 )
@@ -179,8 +179,8 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             roots,
             InstallCandidate {
                 source_root: path.to_string(),
-                target_strategy: TargetStrategy::PackageComponent.label().to_string(),
-                target: TargetStrategy::PackageComponent,
+                target_strategy: TargetStrategy::PACKAGE_COMPONENT.label().to_string(),
+                target: TargetStrategy::PACKAGE_COMPONENT,
                 package_component: Some(rule.id.clone()),
                 file_count: 1,
                 total_bytes: entry.size,
@@ -200,15 +200,24 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
     if package_scripts_root && let Some(source_root) = scripts_source_root(path)
     {
         let mut component_paths = BTreeSet::new();
-        component_paths.insert(Component::SCRIPTS);
+        if let Some(component) = crate::parsing::component_for_role("hook-script")
+        {
+            component_paths.insert(component);
+        }
         let mut notes = BTreeSet::new();
         notes.insert("package scripts load from the scripts/ folder".to_string());
+        let Some(target) = crate::parsing::component_routing_strategy_for_role("hook-script")
+            .map(|strategy| strategy.with_label("scripts folder"))
+        else
+        {
+            return;
+        };
         merge_install_candidate(
             roots,
             InstallCandidate {
                 source_root,
-                target_strategy: TargetStrategy::ScriptsFolder.label().to_string(),
-                target: TargetStrategy::ScriptsFolder,
+                target_strategy: target.label().to_string(),
+                target,
                 package_component: None,
                 file_count: 1,
                 total_bytes: entry.size,
@@ -231,8 +240,8 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             roots,
             InstallCandidate {
                 source_root,
-                target_strategy: TargetStrategy::ModsFolder.label().to_string(),
-                target: TargetStrategy::ModsFolder,
+                target_strategy: TargetStrategy::MODS_FOLDER.label().to_string(),
+                target: TargetStrategy::MODS_FOLDER,
                 package_component: None,
                 file_count: 1,
                 total_bytes: entry.size,
@@ -285,16 +294,16 @@ pub(in crate::planning::analysis) fn mods_source_root(path: &str) -> Option<Stri
 }
 
 pub(in crate::planning::analysis) fn merge_install_candidate(
-    roots: &mut BTreeMap<String, InstallCandidate>,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     candidate: InstallCandidate,
 )
 {
-    // Keyed by source *and* destination: two detectors can classify different
-    // files inside one folder toward different places (a CLEO script beside
-    // CLEO text, an ASI beside its root-level config). Collapsing those by
-    // source alone loses the finer destination and strands files in the wrong
-    // root.
-    let key = format!("{}\u{1f}{}", candidate.source_root, candidate.target_strategy);
+    // Keyed by source *and* typed destination: two detectors can classify
+    // different files inside one folder toward different places (a CLEO script
+    // beside CLEO text, an ASI beside its root-level config). Collapsing those
+    // by source alone loses the finer destination and strands files in the
+    // wrong root. The report-facing label is not part of the key.
+    let key = CandidateRootKey::for_candidate(&candidate);
     roots
         .entry(key)
         .and_modify(|existing| {
@@ -322,6 +331,12 @@ mod tests
             contains: Vec::new(),
             prefixes: Vec::new(),
             suffixes: vec![".asi".to_string()],
+            strategy: None,
+            route: true,
+            top_root: false,
+            root_only: false,
+            role: None,
+            note: None,
         };
         let mut roots = BTreeMap::new();
         let mut state = EntryClassificationState::default();
@@ -342,7 +357,7 @@ mod tests
             &[],
         );
         let candidate = roots.values().next().expect("a classified candidate");
-        assert_eq!(candidate.target_strategy, TargetStrategy::PackageComponent.label());
+        assert_eq!(candidate.target_strategy, TargetStrategy::PACKAGE_COMPONENT.label());
         assert_eq!(
             candidate.package_component.as_ref().map(|id| id.as_str()),
             Some("seventh-asi-route")
@@ -391,5 +406,49 @@ mod tests
                 .expect("the plugin classifies the entry");
         assert_eq!(component.as_str(), "seventh-mod");
         std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    fn candidate(source_root: &str, target: TargetStrategy, label: &str, files: &[&str]) -> InstallCandidate
+    {
+        return InstallCandidate {
+            source_root: source_root.to_string(),
+            target_strategy: label.to_string(),
+            target,
+            package_component: None,
+            file_count: files.len(),
+            total_bytes: files.len() as u64,
+            component_paths: BTreeSet::new(),
+            notes: BTreeSet::new(),
+            file_paths: files.iter().map(|file| file.to_string()).collect(),
+        };
+    }
+
+    #[test]
+    fn candidate_merging_uses_typed_destination_not_report_label()
+    {
+        let mut roots = BTreeMap::new();
+        merge_install_candidate(
+            &mut roots,
+            candidate("Pack", TargetStrategy::MODS_FOLDER, "first report label", &["Pack/a.cs"]),
+        );
+        merge_install_candidate(
+            &mut roots,
+            candidate("Pack", TargetStrategy::MODS_FOLDER, "completely different label", &["Pack/b.cs"]),
+        );
+        assert_eq!(roots.len(), 1, "the same typed destination merges regardless of labels");
+        let merged = roots.values().next().expect("merged candidate");
+        assert_eq!(merged.file_count, 2);
+        assert_eq!(merged.file_paths, vec!["Pack/a.cs", "Pack/b.cs"]);
+
+        let mut separate = BTreeMap::new();
+        merge_install_candidate(
+            &mut separate,
+            candidate("Pack", TargetStrategy::ARCHIVE_FILE, "same label", &["Pack/a.cs"]),
+        );
+        merge_install_candidate(
+            &mut separate,
+            candidate("Pack", TargetStrategy::LOOSE_CONTENT, "same label", &["Pack/b.fxt"]),
+        );
+        assert_eq!(separate.len(), 2, "different typed destinations stay separate with the same label");
     }
 }

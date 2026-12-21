@@ -1,3 +1,4 @@
+strategy = "gta-v"
 # Runtime checks for a GTA V install.
 [[check]]
 id = "exe"

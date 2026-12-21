@@ -1,6 +1,6 @@
 //! Walks the imported mods, applies the filter, scope and policy, resolves each confirmed source and records the classified results.
 
-use super::{log_debug, Path, BTreeSet, UpdateCheckReport, AppError, ensure_state, unix_now, state_directory, PathBuf, fs, read_mod_config_json, forget_cached_result, resolve_manual_source, resolve_github_source, resolve_nexus_source, resolve_page_source, SourceLookup, installed_release_version, scheme_label, version_relation, parse_scheme, VersionRelation, UpdateCheckItem, relation_label, status_label, DownloadInfo, write_cache, write_cache_index};
+use super::{log_debug, Path, BTreeSet, UpdateCheckReport, AppError, ensure_state, unix_now, state_directory, PathBuf, fs, read_mod_config_json, forget_cached_result, resolve_manual_source, resolve_github_source, resolve_nexus_source, resolve_page_source, SourceLookup, installed_release_version, resolved_scheme, scheme_label, version_relation, VersionRelation, VersionScheme, UpdateCheckItem, status_label, DownloadInfo, write_cache, write_cache_index};
 
 pub(super) fn check_updates_internal(
     game_root: &Path,
@@ -152,17 +152,21 @@ report.skipped.push(format!(
         let installed = installed_release_version(&config);
         let current = installed.as_deref();
         let scheme = current
+            .map(|current| resolved_scheme(&config, current, latest))
+            .unwrap_or(VersionScheme::Unknown);
+        // presentation-label: scheme_label_text
+        let scheme_label_text = current
             .map(|current| scheme_label(&config, current, latest))
             .unwrap_or_else(|| "unknown".to_string());
         let relation = current
-            .map(|current| version_relation(parse_scheme(&scheme), current, latest))
+            .map(|current| version_relation(scheme, current, latest))
             .unwrap_or(VersionRelation::Unknown);
         let item = UpdateCheckItem {
             mod_id: config.id.clone(),
             current_version: current.map(str::to_string),
             latest_version: latest.to_string(),
-            scheme: scheme.clone(),
-            relation: relation_label(relation).to_string(),
+            scheme: scheme_label_text.clone(),
+            relation,
             status: status_label(current, relation).to_string(),
             source_kind: source.kind.clone(),
             page_url,

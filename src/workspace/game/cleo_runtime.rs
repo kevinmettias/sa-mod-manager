@@ -132,7 +132,7 @@ pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
         cleo5_plugin_extension: runtime.cleo5_plugin_extension.clone(),
         blacklisted_plugins: runtime.blacklisted_plugins.clone(),
         bundled_plugins: runtime.bundled_plugins.clone(),
-        script_extensions: crate::constants::cleo_script_extensions(),
+        script_extensions: crate::constants::script_extensions(),
         config_highlights: runtime.config_highlights.clone(),
         script_version_labels: runtime.script_version_labels.clone(),
         script_version_default: runtime.script_version_default.clone(),

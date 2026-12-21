@@ -221,6 +221,7 @@ fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
     pe[0x40..0x44].copy_from_slice(b"PE\0\0");
     fs::write(root.join("Game.exe"), pe).expect("write PE fixture");
     let spec = BootstrapSpec {
+        strategy: None,
         executables: Vec::new(),
         checks: vec![
             BootstrapCheckSpec {

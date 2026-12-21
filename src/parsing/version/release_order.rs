@@ -1,6 +1,7 @@
 //! Ordering two release labels under a version scheme, and the update relation derived from that order.
 
 use std::cmp::Ordering;
+use serde::{Deserialize, Serialize};
 use super::{parse_version, compare_versions, VersionScheme, is_date_not_year_first, compare_semver, normalize_release};
 
 pub(crate) fn compare_versions_text(left: &str, right: &str) -> Option<Ordering>
@@ -51,7 +52,8 @@ pub(crate) fn compare_release_versions(
     };
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum VersionRelation
 {
     Newer,

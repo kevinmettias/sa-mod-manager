@@ -138,7 +138,7 @@ pub(super) fn categorize_content_target(target: ContentCategoryTarget<'_>) -> Co
     // viewer instead of scattering into the CLEO/ASI tabs.
     if lower
         .split('/')
-        .any(crate::constants::is_modloader_folder_word)
+        .any(crate::constants::is_loader_folder_word)
     {
         return ContentCategory::ModLoader;
     }
@@ -165,14 +165,14 @@ pub(super) struct ContentCategoryTarget<'a>
 
 pub(super) fn categorize_by_path(lower: &str) -> ContentCategory
 {
-    return if crate::parsing::component_rule_matches(lower, &Component::ASI)
+    return if crate::parsing::component_rule_matches_role(lower, "plugin")
     {
         ContentCategory::Asi
     }
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     else if is_cleo_script(lower)
         || is_cleo_plugin(lower)
-        || crate::parsing::component_rule_matches(lower, &Component::CLEO_TEXT)
+        || crate::parsing::component_rule_matches_role(lower, "script-text")
     {
         // CLEO scripts (.cs/.cs4/.cs3), plugins (.cleo) and text (.fxt) all belong
         // to the CLEO subsystem viewer.

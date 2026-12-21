@@ -1,2 +1,8 @@
 # Destinations and overlay folders come from the shared placement dependency.
+loader_destination = "modloader"
+apply_order = ["bootstrap", "modloader", "cleo", "cleo_modules", "cleo_plugins", "cleo_text", "cleo_saves", "scripts", "asi", "direct-managed"]
+
+[runtime_requirements]
+modloader = "modloader"
+
 [destinations]

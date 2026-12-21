@@ -237,7 +237,11 @@ pub(super) fn manifest_install_root_from_json(root: WrapInstallRootFile) -> Mani
     return ManifestInstallRoot {
         source: normalize_path(&root.source),
         target: normalize_path(&root.target),
-        kind: target_kind_from_manifest(&root.kind).unwrap_or(TargetKind::MODLOADER),
+        kind: target_kind_from_manifest(&root.kind).unwrap_or_else(|| {
+            crate::prelude::DestinationId::parse("modloader")
+                .map(TargetKind::custom)
+                .unwrap_or(TargetKind::DIRECT_MANAGED)
+        }),
         optional: root.optional,
         enabled: root.enabled,
         notes: root.notes,
@@ -247,22 +251,20 @@ pub(super) fn manifest_install_root_from_json(root: WrapInstallRootFile) -> Mani
 pub(super) fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
 {
     let lower = kind.to_ascii_lowercase();
-    return match lower.as_str()
+    // Legacy .wrap manifests spell a few destinations with accepted aliases;
+    // every other kind is an open destination id.
+    let canonical = match lower.as_str()
     {
-        "modloader" => Some(TargetKind::MODLOADER),
-        "cleo" => Some(TargetKind::CLEO),
-        "cleo_text" => Some(TargetKind::CLEO_TEXT),
-        "cleo_plugins" | "cleo_plugin" => Some(TargetKind::CLEO_PLUGIN),
-        "cleo_modules" | "cleo_module" => Some(TargetKind::CLEO_MODULES),
-        "cleo_saves" | "cleo_save" => Some(TargetKind::CLEO_SAVES),
-        "asi" | "plugin" => Some(TargetKind::ASI),
-        "scripts" | "script" => Some(TargetKind::SCRIPTS),
-        "bootstrap" | "runtime" => Some(TargetKind::BOOTSTRAP),
-        "direct" | "directmanaged" | "direct_managed" | "direct-managed" => {
-            Some(TargetKind::DIRECT_MANAGED)
-        }
-        _ => crate::prelude::DestinationId::parse(&lower)
-            .ok()
-            .map(TargetKind::custom),
+        "cleo_plugin" => "cleo_plugins",
+        "cleo_module" => "cleo_modules",
+        "cleo_save" => "cleo_saves",
+        "plugin" => "asi",
+        "script" => "scripts",
+        "runtime" => "bootstrap",
+        "direct" | "directmanaged" | "direct_managed" => "direct-managed",
+        _ => lower.as_str(),
     };
+    return crate::prelude::DestinationId::parse(canonical)
+        .ok()
+        .map(TargetKind::custom);
 }

@@ -204,7 +204,7 @@ pub(super) fn modloader_folder_of(path: &str) -> Option<&str>
     let mut parts = path.split(['/', '\\']);
     let first = parts.next()?;
     let folder = parts.next()?;
-    let is_inside = crate::constants::is_modloader_folder_word(first)
+    let is_inside = crate::constants::is_loader_folder_word(first)
         && !folder.is_empty()
         && parts.next().is_some();
     return is_inside.then_some(folder);

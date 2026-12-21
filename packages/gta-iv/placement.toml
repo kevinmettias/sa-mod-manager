@@ -1,3 +1,6 @@
+strategy = "gta-iv-loose"
+loader_destination = "modloader"
+apply_order = ["bootstrap", "modloader", "cleo", "cleo_modules", "cleo_plugins", "cleo_text", "cleo_saves", "scripts", "asi", "direct-managed"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 keep_unknown_folders = true
@@ -7,6 +10,9 @@ cleo = "CLEO"
 modloader = "modloader"
 scripts = "scripts"
 plugins = "plugins"
+
+[runtime_requirements]
+modloader = "modloader"
 
 [destinations]
 "modloader" = "plugins"

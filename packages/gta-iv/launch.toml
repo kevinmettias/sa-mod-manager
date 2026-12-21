@@ -1,3 +1,4 @@
 # Launch handoff to the store launcher for GTA IV and EFLC.
 [launch]
+strategy = "exe"
 platform_launcher_games = ["gtaiv.exe", "eflc.exe", "playgtaiv.exe"]

@@ -13,7 +13,7 @@ use self::source_resolution::{
     SourceLookup, resolve_github_source, resolve_manual_source, resolve_nexus_source, resolve_page_source,
 };
 pub(crate) use self::nexus_domain::default_nexus_domain;
-use self::comparison_labels::{parse_scheme, relation_label, scheme_label, status_label};
+use self::comparison_labels::{resolved_scheme, scheme_label, status_label};
 pub(crate) use self::installed_version::{installed_release_version, recorded_version};
 pub(crate) use self::result_cache::{forget_update_cache, read_update_cache};
 use self::result_cache::{forget_cached_result, write_cache, write_cache_index};
@@ -42,7 +42,7 @@ pub(crate) struct UpdateCheckItem
     pub(crate) current_version: Option<String>,
     pub(crate) latest_version: String,
     pub(crate) scheme: String,
-    pub(crate) relation: String,
+    pub(crate) relation: VersionRelation,
     pub(crate) status: String,
     pub(crate) source_kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -57,6 +57,16 @@ pub(crate) struct UpdateCheckItem
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) confidence: Option<f32>,
     pub(crate) checked_unix: u64,
+}
+
+impl UpdateCheckItem
+{
+    /// Whether this check found a newer release. Decisions use the typed
+    /// relation; `status` is the user-facing presentation text.
+    pub(crate) fn update_available(&self) -> bool
+    {
+        return self.relation == VersionRelation::Newer;
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -1,7 +1,10 @@
-//! Loader proxy DLLs, ASI plugins, ScriptHookDotNet scripts and the plugin configs that sit beside them.
+//! Loader proxy DLLs and plugin configs that sit beside their plugin. Routed
+//! component families (ASI plugins, scripts, CLEO) come from package component
+//! rules through the generic routed-component detector.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, component_root, component_rule_matches};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, component_root};
+use super::candidate_assembly::{component_for_role, component_target_for_role};
 
 /// A loader or proxy DLL shipped at the package root is the runtime layer, not
 /// mod content. Surfacing it as its own candidate (target strategy "game root"
@@ -17,7 +20,10 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::ASI);
+    if let Some(component) = component_for_role("plugin")
+    {
+        component_paths.insert(component);
+    }
     let mut notes = BTreeSet::new();
     notes.insert(
         "Loader/proxy runtime file is part of the game runtime; install it only as an explicit bootstrap step"
@@ -27,63 +33,7 @@ pub(super) fn detect_loader_proxy_candidate(detection: &CandidateDetection) -> O
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: detection.path,
-            target: TargetStrategy::GameRoot,
-        },
-        detection.size,
-        metadata,
-    ));
-}
-
-pub(super) fn detect_asi_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
-{
-    let lower = detection.lower;
-    if component_rule_matches(lower, &Component::ASI)
-    {
-        let path = detection.path;
-        let size = detection.size;
-        let mut component_paths = BTreeSet::new();
-        let mut notes = BTreeSet::new();
-        component_paths.insert(Component::ASI);
-        // Package loader rules load plugins straight from a mod folder too, so
-        // a plugin can live in the game root beside a loader or inside a
-        // package mod folder.
-        let note = "plugin loads from the game root (with a loader) or from the package loader folder".to_string();
-        notes.insert(note);
-        let source_root = component_root(path);
-        let metadata = CandidateMetadata { component_paths, notes };
-        return Some(install_candidate_from_detection(
-            DetectedInstallTarget {
-                source_root,
-                target: TargetStrategy::GameRootOrModLoader,
-            },
-            size,
-            metadata,
-        ));
-    }
-    return None;
-}
-
-/// ScriptHookDotNet scripts (`MyScript.net.dll`) load from the game's script
-/// folder, not from beside the executable; they are a single-file candidate so
-/// the plan can route them there.
-pub(super) fn detect_scripts_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
-{
-    if !component_rule_matches(detection.lower, &Component::SCRIPTS)
-    {
-        return None;
-    }
-    let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::SCRIPTS);
-    let mut notes = BTreeSet::new();
-    notes.insert(
-        "ScriptHookDotNet script (.net.dll) loads from the scripts/ folder".to_string(),
-    );
-    let source_root = component_root(detection.path);
-    let metadata = CandidateMetadata { component_paths, notes };
-    return Some(install_candidate_from_detection(
-        DetectedInstallTarget {
-            source_root,
-            target: TargetStrategy::ScriptsFolder,
+            target: TargetStrategy::GAME_ROOT,
         },
         detection.size,
         metadata,
@@ -100,16 +50,18 @@ pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> 
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::ASI);
+        if let Some(component) = component_for_role("plugin")
+        {
+            component_paths.insert(component);
+        }
         let note = "Config file should stay beside its matching ASI/plugin".to_string();
         notes.insert(note);
         let source_root = component_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
+        let target = component_target_for_role("plugin", Some("same target as plugin"))
+            .unwrap_or(TargetStrategy::SAME_AS_PLUGIN);
         return Some(install_candidate_from_detection(
-            DetectedInstallTarget {
-                source_root,
-                target: TargetStrategy::SameAsPlugin,
-            },
+            DetectedInstallTarget { source_root, target },
             size,
             metadata,
         ));

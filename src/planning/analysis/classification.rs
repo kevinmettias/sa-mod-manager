@@ -1,9 +1,9 @@
 //! Classifies package entries into install candidates, option groups and plugin-config placements.
 
 use crate::prelude::{
-    BTreeMap, BTreeSet, Component, EntryClassificationState, InstallCandidate, PackageEntry,
+    BTreeMap, BTreeSet, CandidateRootKey, Component, EntryClassificationState, InstallCandidate, PackageEntry,
     PackageReport, Path, classify_component, classify_context, classify_risk, detect_install_candidate_with_context,
-    detect_option_group, file_name, has_cleo_script_extension, is_conditional_folder_name,
+    detect_option_group, file_name, has_script_extension, is_conditional_folder_name,
     is_documentation_path, is_legal_document_name, is_package_reads_in_process, is_parenthesized_name, is_readme_name,
     is_text_document_name, is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
     read_package_text_file, variant_family_key,
@@ -38,7 +38,7 @@ pub(super) use self::identical_payloads::mark_identical_payload_siblings;
 
 pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game::GameContext)
 {
-    let mut roots: BTreeMap<String, InstallCandidate> = BTreeMap::new();
+    let mut roots: BTreeMap<CandidateRootKey, InstallCandidate> = BTreeMap::new();
     let mut state = EntryClassificationState::default();
     // Placement overrides that are adapter-specific: scripts/ () for GTA IV/V and
     // Mods/ trees for Saints Row.

@@ -18,7 +18,7 @@ pub(super) fn collapse_modloader_source(report: &PackageReport, placement: &Plan
     }
     let source = normalize_path(source);
     let source_parts: Vec<&str> = source.split('/').collect();
-    let loader_words = crate::constants::modloader_component_words();
+    let loader_words = crate::constants::loader_component_words();
     let mut child_names: BTreeSet<String> = BTreeSet::new();
     let mut loader_names: BTreeSet<String> = BTreeSet::new();
     let mut loader_folder: Option<String> = None;
@@ -58,7 +58,7 @@ pub(super) fn collapse_modloader_source(report: &PackageReport, placement: &Plan
             continue;
         }
         child_names.insert(child.to_string());
-        let loader_segment = crate::constants::is_modloader_folder_word(child);
+        let loader_segment = crate::constants::is_loader_folder_word(child);
         // `modloader/<name>/…`: the loader folder's name and a part beneath it.
         if let (&[name, _, ..], true) = (deeper, loader_segment)
         {

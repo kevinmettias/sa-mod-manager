@@ -83,12 +83,14 @@ macro_rules! open_identifier
 
 open_identifier!(
     /// A game identity, stable across installations and releases.
+    /// open-identity: GameId
     GameId,
     "game id"
 );
 
 open_identifier!(
     /// A package identity (the directory name under a package root).
+    /// open-identity: PackageId
     PackageId,
     "package id"
 );
@@ -117,6 +119,7 @@ pub(crate) fn validate_variant_identifier(kind: &str, text: &str) -> Result<(), 
 }
 
 /// A game variant identity (`sa-1.0`, `iv-ce`, `gtav-enhanced`, ...).
+/// open-identity: VariantId
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub(crate) struct VariantId(Box<str>);
 
@@ -154,12 +157,14 @@ impl AsRef<str> for VariantId
 
 open_identifier!(
     /// A capability identity named in `package.toml` (`save-layout`, ...).
+    /// open-identity: CapabilityId
     CapabilityId,
     "capability id"
 );
 
 /// A codec implementation identity (`gta-sa.radar-tiles`, `gta-v.save`):
 /// dot-separated segments of lowercase kebab-case.
+/// open-identity: CodecId
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub(crate) struct CodecId(Box<str>);
 
@@ -216,6 +221,7 @@ impl fmt::Display for CodecId
 
 open_identifier!(
     /// A package-defined content component identity.
+    /// open-identity: ComponentId
     ComponentId,
     "component id"
 );
@@ -223,6 +229,7 @@ open_identifier!(
 /// A package-defined placement destination identity. Target-kind keys use
 /// underscores (`cleo_text`, `direct-managed`), so it allows `_` as well as
 /// lowercase letters, digits and single hyphens.
+/// open-identity: DestinationId
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 pub(crate) struct DestinationId(Box<str>);
 

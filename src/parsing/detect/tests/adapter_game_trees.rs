@@ -94,7 +94,7 @@ fn loose_loader_data_files_follow_resolved_modloader_runtime()
 {
     let candidate = detect_install_candidate_with_context("handling.cfg", 1, None, true, &[])
         .expect("a game with ModLoader runtime metadata reads handling.cfg by name");
-    assert_eq!(candidate.target_strategy, TargetStrategy::ModLoader.label());
+    assert_eq!(candidate.target_strategy, "modloader/<mod>");
     assert!(
         detect_install_candidate_with_context("handling.cfg", 1, None, false, &[]).is_none(),
         "a game without ModLoader runtime does not treat it as loader data"

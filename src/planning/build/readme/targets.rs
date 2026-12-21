@@ -1,6 +1,6 @@
 //! Where a readme copy instruction's target lands, and the install root an accepted readme proposal adds.
 
-use super::{Path, ModInstallRootJson, normalize_path, target_template, AppError, target_root_for, path_from_package_root, PlanPlacement, TargetKind, PathBuf};
+use super::{Path, ModInstallRootJson, normalize_path, AppError, target_root_for, path_from_package_root, PlanPlacement, TargetKind, PathBuf};
 
 /// Build the `mod.json` install root a readme "copy source -> target" instruction
 /// implies, using the exact kind/target mapping the automatic import path uses so
@@ -37,7 +37,7 @@ pub(crate) fn readme_copy_install_root(request: ReadmeCopyInstallRoot<'_>) -> Mo
     {
         Ok(relative) if relative.as_os_str().is_empty() => ".".to_string(),
         Ok(relative) => normalize_path(&relative.display().to_string()),
-        Err(_) => target_template(&resolved.kind, request.package_id),
+        Err(_) => placement.destination_template(&resolved.kind, request.package_id),
     };
     return ModInstallRootJson {
         source,
@@ -64,7 +64,9 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
         .find(|archive| normalize_path(target).eq_ignore_ascii_case(archive));
     let target_kind = if archive_target.is_some()
     {
-        TargetKind::MODLOADER
+        placement
+            .loader_destination_kind()
+            .unwrap_or(TargetKind::DIRECT_MANAGED)
     }
     else
     {
@@ -140,8 +142,13 @@ pub(in crate::planning::build) fn overlay_readme_target(
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     };
-    let loader = target_root_for(placement, &TargetKind::MODLOADER, package_id);
-    return ReadmeTarget { kind: TargetKind::MODLOADER, root: loader.join(relative) };
+    let Some(loader_kind) = placement.loader_destination_kind()
+    else
+    {
+        return ReadmeTarget { kind: target_kind, root: target_root };
+    };
+    let loader = target_root_for(placement, &loader_kind, package_id);
+    return ReadmeTarget { kind: loader_kind, root: loader.join(relative) };
 }
 
 pub(in crate::planning::build) struct ReadmeTarget

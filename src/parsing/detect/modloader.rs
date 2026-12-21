@@ -1,12 +1,13 @@
 //! ModLoader trees, at the package root or below wrapper folders, and the ModLoader runtime ASI.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET, component_rule_matches};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, DETECTION_OFFSET};
+use super::candidate_assembly::{component_target_for_role, component_for_role};
 
 pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    if !component_rule_matches(detection.lower, &Component::MODLOADER)
-        && !component_rule_matches(detection.lower, &Component::MODLOADER_CONTENT)
+    if !crate::parsing::component_rule_matches_role(detection.lower, "loader")
+        && !crate::parsing::component_rule_matches_role(detection.lower, "loader-content")
     {
         return None;
     }
@@ -17,12 +18,12 @@ pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Opti
     {
         if index == 0
         {
-            return Some(modloader_content_candidate(detection));
+            return modloader_content_candidate(detection);
         }
-        return Some(nested_modloader_content_candidate(detection, index));
+        return nested_modloader_content_candidate(detection, index);
     }
     if detection.lower.ends_with(".asi")
-        && component_rule_matches(detection.lower, &Component::MODLOADER)
+        && crate::parsing::component_rule_matches_role(detection.lower, "loader")
     {
         return Some(modloader_runtime_candidate(detection));
     }
@@ -35,7 +36,7 @@ pub(super) fn detect_modloader_candidate(detection: &CandidateDetection) -> Opti
 /// as `ModLoaderAlternative` from being mistaken for the tree.
 pub(super) fn is_modloader_segment(part: &str) -> bool
 {
-    let words = crate::constants::modloader_component_words();
+    let words = crate::constants::loader_component_words();
     return words.iter().any(|word| {
         part == word
             || part
@@ -44,21 +45,22 @@ pub(super) fn is_modloader_segment(part: &str) -> bool
     });
 }
 
-pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> InstallCandidate
+pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
+    let target = component_target_for_role("loader", Some("modloader content"))?;
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::MODLOADER_CONTENT);
+    component_paths.insert(component_for_role("loader-content")?);
     let notes = BTreeSet::new();
     let source_root = modloader_content_source_root(detection);
     let metadata = CandidateMetadata { component_paths, notes };
-    return install_candidate_from_detection(
+    return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: TargetStrategy::ModLoaderContent,
+            target,
         },
         detection.size,
         metadata,
-    );
+    ));
 }
 
 pub(super) fn modloader_content_source_root(detection: &CandidateDetection) -> String
@@ -78,10 +80,11 @@ pub(super) fn modloader_content_source_root(detection: &CandidateDetection) -> S
 pub(super) fn nested_modloader_content_candidate(
     detection: &CandidateDetection,
     index: usize,
-) -> InstallCandidate
+) -> Option<InstallCandidate>
 {
+    let target = component_target_for_role("loader", Some("modloader content"))?;
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::MODLOADER_CONTENT);
+    component_paths.insert(component_for_role("loader-content")?);
     let notes = BTreeSet::new();
     // Keep the mod folder immediately under `modloader` when there is one; the
     // planner prefixes its own package folder, so the mod lands as
@@ -90,20 +93,23 @@ pub(super) fn nested_modloader_content_candidate(
     let kept = detection.original_parts.get(..end).unwrap_or(detection.original_parts);
     let source_root = kept.join("/");
     let metadata = CandidateMetadata { component_paths, notes };
-    return install_candidate_from_detection(
+    return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: &source_root,
-            target: TargetStrategy::ModLoaderContent,
+            target,
         },
         detection.size,
         metadata,
-    );
+    ));
 }
 
 pub(super) fn modloader_runtime_candidate(detection: &CandidateDetection) -> InstallCandidate
 {
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::MODLOADER);
+    if let Some(component) = component_for_role("loader")
+    {
+        component_paths.insert(component);
+    }
     let notes = BTreeSet::new();
     // The runtime candidate is the .asi file itself, even inside a wrapper
     // folder; copying the wrapper to the game root would move unrelated files.
@@ -123,7 +129,7 @@ pub(super) fn modloader_runtime_candidate(detection: &CandidateDetection) -> Ins
     return install_candidate_from_detection(
         DetectedInstallTarget {
             source_root,
-            target: TargetStrategy::GameRoot,
+            target: TargetStrategy::GAME_ROOT,
         },
         detection.size,
         metadata,

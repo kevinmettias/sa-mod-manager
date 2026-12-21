@@ -1,7 +1,8 @@
 //! Archive files, loose models and textures, loader data files and main-script files a package replaces.
 use crate::prelude::TargetStrategy;
 
-use super::{CandidateDetection, InstallCandidate, BTreeSet, Component, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
+use super::{CandidateDetection, InstallCandidate, BTreeSet, component_root, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
+use super::candidate_assembly::{component_for_role, component_target_for_role};
 
 /// Wholesale archive files a package replaces (`.vpp_pc`) are a real install
 /// target: the file is copied with a journal/backup after review approval. The
@@ -18,7 +19,10 @@ pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> O
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::IMG_REPLACEMENT);
+    if let Some(component) = component_for_role("archive-replacement")
+    {
+        component_paths.insert(component);
+    }
     let mut notes = BTreeSet::new();
     notes.insert(
         "Wholesale archive replacement; requires review and is backed up before the run"
@@ -31,7 +35,7 @@ pub(super) fn detect_archive_file_candidate(detection: &CandidateDetection) -> O
             source_root,
             // Not "game root": that maps to the bootstrap kind, which runs never
             // execute. An archive file is a managed direct copy.
-            target: TargetStrategy::ArchiveFile,
+            target: TargetStrategy::ARCHIVE_FILE,
         },
         detection.size,
         metadata,
@@ -58,7 +62,10 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::IMG_REPLACEMENT);
+        if let Some(component) = component_for_role("archive-replacement")
+        {
+            component_paths.insert(component);
+        }
         // The package loader injects loose archive replacements from a mod
         // folder into the right archive automatically, so the default is the
         // sandbox root; an archive-named subfolder only pins a specific archive.
@@ -66,11 +73,9 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
+        let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
         return Some(install_candidate_from_detection(
-            DetectedInstallTarget {
-                source_root,
-                target: TargetStrategy::ModLoader,
-            },
+            DetectedInstallTarget { source_root, target },
             size,
             metadata,
         ));
@@ -92,14 +97,18 @@ pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Op
         return None;
     }
     let mut component_paths = BTreeSet::new();
-    component_paths.insert(Component::MODLOADER_CONTENT);
+    if let Some(component) = component_for_role("loader-content")
+    {
+        component_paths.insert(component);
+    }
     let mut notes = BTreeSet::new();
     notes.insert("Loose data file; ModLoader's std.data reads it by name from the mod folder".to_string());
     let metadata = CandidateMetadata { component_paths, notes };
+    let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: top_install_root(detection.path),
-            target: TargetStrategy::ModLoader,
+            target,
         },
         detection.size,
         metadata,
@@ -120,16 +129,18 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
         let size = detection.size;
         let mut component_paths = BTreeSet::new();
         let mut notes = BTreeSet::new();
-        component_paths.insert(Component::SCRIPT_DATA);
+        if let Some(component) = component_for_role("script-data")
+        {
+            component_paths.insert(component);
+        }
         let note = "Main script replacements conflict heavily with mission/story mods".to_string();
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
+        let target =
+            component_target_for_role("loader", Some("modloader/<mod>/data/script"))?;
         return Some(install_candidate_from_detection(
-            DetectedInstallTarget {
-                source_root,
-                target: TargetStrategy::ModLoaderDataScript,
-            },
+            DetectedInstallTarget { source_root, target },
             size,
             metadata,
         ));

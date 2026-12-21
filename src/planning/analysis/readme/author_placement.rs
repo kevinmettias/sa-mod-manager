@@ -29,7 +29,7 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
     let mirrored_sources: BTreeSet<String> = report
         .install_candidates
         .iter()
-        .filter(|candidate| candidate.target.mentions_modloader())
+        .filter(|candidate| crate::parsing::target_routes_through_loader(&candidate.target))
         .map(|candidate| normalize_path(&candidate.source_root).to_ascii_lowercase())
         .filter(|source| placements.contains(source))
         .collect();
@@ -53,7 +53,8 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
         let entry = merged.entry(source).or_insert_with(|| InstallCandidate {
             source_root: candidate.source_root.clone(),
             target_strategy: String::new(),
-            target: TargetStrategy::Other,
+            // Overwritten below once the package's readme placement is known.
+            target: TargetStrategy::OTHER,
             package_component: None,
             file_count: 0,
             total_bytes: 0,
@@ -68,9 +69,12 @@ pub(in crate::planning::analysis) fn apply_readme_placement_instructions(report:
     let mut placed = Vec::new();
     for (_, mut candidate) in merged
     {
-        candidate.target = TargetStrategy::ReadmePlacement;
+        candidate.target = TargetStrategy::README_PLACEMENT;
         candidate.target_strategy = candidate.target.label().to_string();
-        candidate.component_paths.remove(&Component::MODLOADER_CONTENT);
+        if let Some(loader_content) = crate::parsing::component_for_role("loader-content")
+        {
+            candidate.component_paths.remove(&loader_content);
+        }
         let source_path = normalize_path(&candidate.source_root);
         candidate.file_paths = report
             .entries

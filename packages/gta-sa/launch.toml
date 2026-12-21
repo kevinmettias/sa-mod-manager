@@ -1,2 +1,3 @@
 [launch]
+strategy = "exe"
 direct_programs = ["gta_sa.exe", "gta-sa.exe"]
