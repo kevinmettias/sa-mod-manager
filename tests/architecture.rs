@@ -669,3 +669,50 @@ fn is_ordinal_name(name: &str) -> bool
     });
     return followed_by_number || fused_with_number;
 }
+
+#[test]
+fn official_builtin_codecs_are_sandboxed_wasm_modules()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let source = fs::read_to_string(
+        root.join("crates/sa-mod-manager-builtin-codecs/src/lib.rs"),
+    )
+    .expect("read builtin codec crate");
+    assert_eq!(
+        source.matches("impl NativePlugin for").count(),
+        1,
+        "built-in codecs must execute only through the wasm sandbox plugin wrapper"
+    );
+    for native_implementation in [
+        "sa_mod_manager_gta_v_codec::GtaVCodecs",
+        "sa_mod_manager_gta_sa_codec::GtaSaCodecs",
+        "SaintsRow2Codecs",
+        "SaintsRow3Codecs",
+    ]
+    {
+        assert!(
+            !source.contains(native_implementation),
+            "built-in codec crate still links native implementation `{native_implementation}`"
+        );
+    }
+    for module in [
+        "gta-sa.positions.wasm",
+        "gta-sa.radar.wasm",
+        "gta-v.save.wasm",
+        "saints-row-2.cts.wasm",
+        "saints-row-2.peg.wasm",
+        "saints-row-3.vbm.wasm",
+    ]
+    {
+        let path = root
+            .join("crates/sa-mod-manager-builtin-codecs/modules")
+            .join(module);
+        let bytes = fs::read(&path)
+            .unwrap_or_else(|err| panic!("read checked-in module {}: {err}", path.display()));
+        assert!(
+            bytes.starts_with(b"\0asm"),
+            "checked-in codec module {} is not WebAssembly",
+            path.display()
+        );
+    }
+}
