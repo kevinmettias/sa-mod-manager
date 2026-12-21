@@ -36,11 +36,15 @@ impl BuiltinImplementation
     }
 }
 
+/// The official GTA SA radar-tiles codec compiled to a sandboxed WebAssembly
+/// module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const GTA_SA_RADAR_WASM: &[u8] = include_bytes!("../modules/gta-sa.radar.wasm");
+
 const GTA_SA_RADAR_TILES: BuiltinImplementation = BuiltinImplementation {
     name: "gta-sa.radar-tiles",
     family: false,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MapImage],
-    factory: || Box::new(GtaSaRadarTiles),
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_SA_RADAR_WASM }),
 };
 
 /// The official GTA SA positions codec compiled to a sandboxed WebAssembly
@@ -190,35 +194,6 @@ fn required_str<'a>(request: &'a Value, codec_id: &str, key: &str) -> Result<&'a
     return Ok(text);
 }
 
-fn optional_grid(request: &Value, codec_id: &str) -> Result<Option<[usize; 2]>, PluginError>
-{
-    let Some(value) = request.get("grid") else
-    {
-        return Ok(None);
-    };
-    if value.is_null()
-    {
-        return Ok(None);
-    }
-    let Some(entries) = value.as_array() else
-    {
-        return Err(request_error(codec_id, "`grid` must be a two-number array"));
-    };
-    let [first, second] = entries.as_slice() else
-    {
-        return Err(request_error(codec_id, "`grid` must be a two-number array"));
-    };
-    let Some(first) = first.as_u64().and_then(|number| usize::try_from(number).ok()) else
-    {
-        return Err(request_error(codec_id, "`grid` entries must be non-negative integers"));
-    };
-    let Some(second) = second.as_u64().and_then(|number| usize::try_from(number).ok()) else
-    {
-        return Err(request_error(codec_id, "`grid` entries must be non-negative integers"));
-    };
-    return Ok(Some([first, second]));
-}
-
 fn operation<'a>(request: &'a Value, codec_id: &str) -> Result<&'a str, PluginError>
 {
     return required_str(request, codec_id, "operation");
@@ -233,45 +208,6 @@ fn bytes_request(request: &Value, codec_id: &str, key: &str) -> Result<Vec<u8>, 
 {
     let text = required_str(request, codec_id, key)?;
     return decode_hex(text).map_err(|error| request_error(codec_id, error));
-}
-
-struct GtaSaRadarTiles;
-
-impl NativePlugin for GtaSaRadarTiles
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let codecs = sa_mod_manager_gta_sa_codec::GtaSaCodecs::new();
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let grid = optional_grid(request, codec_id)?;
-                let identity = codecs
-                    .radar_source_identity(install_root, grid)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            "map_image" =>
-            {
-                let grid = optional_grid(request, codec_id)?;
-                let image = codecs
-                    .radar_image(install_root, grid)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                let image = image.map(|image| {
-                    json!({
-                        "width": image.width,
-                        "height": image.height,
-                        "rgba_hex": encode_hex(&image.rgba),
-                    })
-                });
-                Ok(json!({ "image": image }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
-    }
 }
 
 #[cfg(test)]
@@ -578,6 +514,96 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
             .expect("embedded wasm PEG identity reads archives");
         assert!(identity.get("identity").and_then(Value::as_str).is_some());
         std::fs::remove_dir_all(&vpp_root).expect("remove vpp fixture folder");
+    }
+
+    #[test]
+    fn the_gta_sa_radar_codec_runs_as_a_sandboxed_wasm_module()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-gta-sa-radar-{}-{nanos}",
+            std::process::id()
+        ));
+        let models = root.join("models");
+        std::fs::create_dir_all(&models).expect("create fixture folder");
+        let png: [u8; 70] = [
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0,
+            1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99,
+            248, 207, 192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78,
+            68, 174, 66, 96, 130,
+        ];
+        let mut archive = vec![0u8; 6144];
+        archive[..4].copy_from_slice(b"VER2");
+        archive[4..8].copy_from_slice(&2u32.to_le_bytes());
+        archive[8..19].copy_from_slice(b"radar01.png");
+        archive[32..36].copy_from_slice(&1u32.to_le_bytes());
+        archive[36..38].copy_from_slice(&1u16.to_le_bytes());
+        archive[40..51].copy_from_slice(b"radar02.png");
+        archive[64..68].copy_from_slice(&2u32.to_le_bytes());
+        archive[68..70].copy_from_slice(&1u16.to_le_bytes());
+        archive[2048..2048 + png.len()].copy_from_slice(&png);
+        archive[4096..4096 + png.len()].copy_from_slice(&png);
+        std::fs::write(models.join("gta3.img"), &archive).expect("write archive");
+        let plugin = WasmCodecPlugin {
+            bytes: GTA_SA_RADAR_WASM,
+        };
+        let image = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-sa.radar-tiles",
+                    "operation": "map_image",
+                }),
+                &root,
+            )
+            .expect("embedded wasm radar module decodes a tile");
+        assert_eq!(
+            image.get("image"),
+            Some(&json!({
+                "width": 1,
+                "height": 1,
+                "rgba_hex": "ff0000ff",
+            }))
+        );
+        let stitched = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-sa.radar-tiles",
+                    "operation": "map_image",
+                    "grid": [2, 1],
+                }),
+                &root,
+            )
+            .expect("embedded wasm radar module stitches a grid");
+        assert_eq!(
+            stitched.get("image"),
+            Some(&json!({
+                "width": 2,
+                "height": 1,
+                "rgba_hex": "ff0000ffff0000ff",
+            }))
+        );
+        let identity = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-sa.radar-tiles",
+                    "operation": "source_identity",
+                    "grid": [1, 1],
+                }),
+                &root,
+            )
+            .expect("embedded wasm radar module hashes the archive");
+        let identity = identity
+            .get("identity")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        assert!(identity.starts_with("sha256:"), "{identity}");
+        assert!(identity.ends_with(":1x1"), "{identity}");
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
     }
 
     #[test]

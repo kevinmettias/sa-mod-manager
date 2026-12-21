@@ -3,6 +3,7 @@
 Rust implementations of official codecs compiled to sandboxed WebAssembly
 modules. Generated modules are checked in at
 `crates/sa-mod-manager-builtin-codecs/modules/gta-sa.positions.wasm`,
+`crates/sa-mod-manager-builtin-codecs/modules/gta-sa.radar.wasm`,
 `crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm`,
 `crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm` and
 `crates/sa-mod-manager-builtin-codecs/modules/saints-row-3.vbm.wasm` and
@@ -16,6 +17,8 @@ cargo build -p sa-mod-manager-wasm-codec-guest --target wasm32-unknown-unknown -
 cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
   crates/sa-mod-manager-builtin-codecs/modules/gta-sa.positions.wasm
 cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
+  crates/sa-mod-manager-builtin-codecs/modules/gta-sa.radar.wasm
+cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
   crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm
 cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
   crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm
@@ -24,8 +27,10 @@ cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
 ```
 
 The guest exports `memory`, `alloc` and `run` and reads only contained files
-through the `host.read_file`, `host.file_size`, `host.read_file_range` and
-`host.list_directory` imports. The CTS/CDS and Saints Row 2 PEG codecs read
+through the `host.read_file`, `host.file_size`, `host.read_file_range`,
+`host.list_directory` and `host.sha256_file` imports. The GTA SA radar-tiles
+codec hashes `models/gta3.img` through `host.sha256_file` and decodes radar
+PNG/JPEG tiles from IMG sectors. The CTS/CDS and Saints Row 2 PEG codecs read
 loose Mods files and `VPP_PC` v4 archives and decode GEKV v10 DXT1 portraits;
 the Saints Row 3 VBM codec reads VPP_PC v6 interface archives and decodes GEKV
 v13 DXT1 textures.

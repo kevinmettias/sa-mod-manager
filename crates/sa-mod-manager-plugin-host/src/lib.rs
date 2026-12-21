@@ -17,7 +17,9 @@
 //!   `offset` in a contained file, returning the count read (or negative);
 //! - `host.list_directory(path_ptr: i32, path_len: i32, out_ptr: i32,
 //!   out_cap: i32) -> i32` writes a JSON array of `{"name":"...","dir":bool}`
-//!   entries for a contained directory (`"."` is the install root).
+//!   entries for a contained directory (`"."` is the install root);
+//! - `host.sha256_file(path_ptr: i32, path_len: i32, out_ptr: i32,
+//!   out_cap: i32) -> i32` writes the contained file's `sha256:<hex>` digest.
 //!
 //! The host validates every path stays inside the install root and never
 //! exposes filesystem writes, processes or network access. Execution is
@@ -334,6 +336,21 @@ fn contained_file_size(install_root: Option<&Path>, relative: &str) -> Result<u6
         return Err(ReadFileError::NotFound);
     }
     return Ok(metadata.len());
+}
+
+fn sha256_contained_file(
+    install_root: Option<&Path>,
+    relative: &str,
+) -> Result<String, ReadFileError>
+{
+    let canonical = contained_entry_path(install_root, relative, false)?;
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_file()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    return sa_mod_manager_content_identity::sha256_file(&canonical)
+        .map_err(|_| ReadFileError::NotFound);
 }
 
 fn read_contained_range(
@@ -660,6 +677,71 @@ fn host_list_directory(
     return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
 }
 
+fn host_sha256_file(
+    mut caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+    out_ptr: i32,
+    out_cap: i32,
+) -> i32
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return READ_FILE_DENIED;
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return READ_FILE_DENIED;
+        };
+        text.to_string()
+    };
+    let digest = match sha256_contained_file(caller.data().install_root.as_deref(), &relative)
+    {
+        Ok(digest) => digest,
+        Err(error) => return read_file_error_code(error),
+    };
+    let bytes = digest.as_bytes();
+    let Ok(out_start) = usize::try_from(out_ptr) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(out_capacity) = usize::try_from(out_cap) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    if bytes.len() > out_capacity
+    {
+        return READ_FILE_BUFFER_TOO_SMALL;
+    }
+    let Some(out_end) = out_start.checked_add(bytes.len()) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Some(target) = memory.data_mut(&mut caller).get_mut(out_start..out_end) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    target.copy_from_slice(bytes);
+    return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
+}
+
 fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<'_>) -> Result<String, PluginError>
 {
     let input = serde_json::to_string(request)
@@ -850,6 +932,9 @@ fn execute_wasm_module_on_stack(
     linker
         .func_wrap("host", "list_directory", host_list_directory)
         .map_err(|err| module_error(label, format!("cannot define host.list_directory: {err}")))?;
+    linker
+        .func_wrap("host", "sha256_file", host_sha256_file)
+        .map_err(|err| module_error(label, format!("cannot define host.sha256_file: {err}")))?;
     let instance = linker
         .instantiate_and_start(&mut store, &module)
         .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;

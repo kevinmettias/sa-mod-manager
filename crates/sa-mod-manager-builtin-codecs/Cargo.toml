@@ -8,7 +8,6 @@ description = "Official codec implementations exposed through the package execut
 workspace = true
 
 [dependencies]
-sa-mod-manager-gta-sa-codec = { path = "../sa-mod-manager-gta-sa-codec" }
 sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
 sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }

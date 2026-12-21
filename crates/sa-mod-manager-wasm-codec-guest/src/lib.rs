@@ -19,6 +19,12 @@ const VPP6_VERSION: u32 = 6;
 const VPP6_ENTRY_SIZE: usize = 24;
 const SAINTS_ROW_3_INTERFACE_CACHE: &str = "packfiles/pc/cache/interface.vpp_pc";
 const SAINTS_ROW_3_INTERFACE_ROOT: &str = "interface.vpp_pc";
+const RADAR_ARCHIVE: &str = "models/gta3.img";
+const RADAR_HEADER_BYTES: usize = 8;
+const RADAR_ENTRY_BYTES: usize = 32;
+const RADAR_NAME_BYTES: usize = 24;
+const RADAR_SECTOR_BYTES: usize = 2048;
+const RADAR_MAX_DIRECTORY_BYTES: usize = 64 * 1024 * 1024;
 #[cfg(target_arch = "wasm32")]
 const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
 #[cfg(target_arch = "wasm32")]
@@ -46,6 +52,12 @@ unsafe extern "C"
         out_cap: i32,
     ) -> i32;
     fn list_directory(
+        path_ptr: *const u8,
+        path_len: i32,
+        out_ptr: *mut u8,
+        out_cap: i32,
+    ) -> i32;
+    fn sha256_file(
         path_ptr: *const u8,
         path_len: i32,
         out_ptr: *mut u8,
@@ -336,6 +348,32 @@ fn archive_entry(archive: &str, file_key: &str) -> Option<(u64, u64)>
     return found;
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn contained_file_sha256(_relative: &str) -> Option<String>
+{
+    return None;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn contained_file_sha256(relative: &str) -> Option<String>
+{
+    let path = relative.as_bytes();
+    let path_len = i32::try_from(path.len()).ok()?;
+    let mut buffer = vec![0u8; 128];
+    let out_cap = i32::try_from(buffer.len()).ok()?;
+    let result = unsafe
+    {
+        sha256_file(path.as_ptr(), path_len, buffer.as_mut_ptr(), out_cap)
+    };
+    let length = usize::try_from(result).ok()?;
+    if length > buffer.len()
+    {
+        return None;
+    }
+    buffer.truncate(length);
+    return String::from_utf8(buffer).ok();
+}
+
 fn read_effective_file(file_name: &str) -> Option<Vec<u8>>
 {
     let loose = format!("Mods/{file_name}");
@@ -472,6 +510,190 @@ fn knows_saints_row_2_peg(codec_id: &str) -> bool
 fn knows_saints_row_3_vbm(codec_id: &str) -> bool
 {
     return codec_id == "saints-row-3.vbm-pc";
+}
+
+fn knows_gta_sa_radar(codec_id: &str) -> bool
+{
+    return codec_id == "gta-sa.radar-tiles";
+}
+
+fn request_grid(request: &Value) -> Option<[usize; 2]>
+{
+    let value = request.get("grid")?;
+    if value.is_null()
+    {
+        return None;
+    }
+    let array = value.as_array().unwrap_or_else(|| abort());
+    if array.len() != 2
+    {
+        abort();
+    }
+    let columns = array
+        .first()
+        .and_then(Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())
+        .unwrap_or_else(|| abort());
+    let rows = array
+        .get(1)
+        .and_then(Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())
+        .unwrap_or_else(|| abort());
+    return Some([columns, rows]);
+}
+
+struct RadarEntry
+{
+    name: String,
+    offset_sectors: u32,
+    archive_sectors: u16,
+}
+
+fn read_radar_entries() -> Vec<RadarEntry>
+{
+    let header = read_range_exact(RADAR_ARCHIVE, 0, RADAR_HEADER_BYTES)
+        .unwrap_or_else(|| abort());
+    if header.get(..4) != Some(b"VER2".as_slice())
+    {
+        return Vec::new();
+    }
+    let count = usize::try_from(read_u32(&header, 4).unwrap_or_else(|| abort()))
+        .unwrap_or_else(|_| abort());
+    let directory_bytes = count
+        .checked_mul(RADAR_ENTRY_BYTES)
+        .unwrap_or_else(|| abort());
+    if directory_bytes > RADAR_MAX_DIRECTORY_BYTES
+    {
+        return Vec::new();
+    }
+    let buffer = read_range_exact(RADAR_ARCHIVE, 8, directory_bytes)
+        .unwrap_or_else(|| abort());
+    let mut entries = Vec::new();
+    for record in buffer.chunks_exact(RADAR_ENTRY_BYTES)
+    {
+        let name_bytes = record.get(..RADAR_NAME_BYTES).unwrap_or(&[]);
+        let end = name_bytes
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(name_bytes.len());
+        let name = String::from_utf8_lossy(name_bytes.get(..end).unwrap_or(&[])).into_owned();
+        let offset_sectors = read_u32(record, RADAR_NAME_BYTES).unwrap_or(0);
+        let archive_sectors = read_u16(record, 28).unwrap_or(0);
+        entries.push(RadarEntry {
+            name,
+            offset_sectors,
+            archive_sectors,
+        });
+    }
+    return entries;
+}
+
+fn stitch_radar_tiles(
+    tiles: &[image::RgbaImage],
+    columns: usize,
+    rows: usize,
+) -> Option<image::RgbaImage>
+{
+    if columns == 0 || rows == 0 || tiles.len() < columns.saturating_mul(rows)
+    {
+        return None;
+    }
+    let first = tiles.first()?;
+    let (tile_width, tile_height) = first.dimensions();
+    let width = u32::try_from(columns).ok()?.checked_mul(tile_width)?;
+    let height = u32::try_from(rows).ok()?.checked_mul(tile_height)?;
+    let mut stitched = image::RgbaImage::new(width, height);
+    for row in 0..rows
+    {
+        for column in 0..columns
+        {
+            let tile = tiles.get(row.saturating_mul(columns).saturating_add(column))?;
+            let x = u32::try_from(column).ok()?.checked_mul(tile_width)?;
+            let y = u32::try_from(row).ok()?.checked_mul(tile_height)?;
+            image::imageops::overlay(&mut stitched, tile, i64::from(x), i64::from(y));
+        }
+    }
+    return Some(stitched);
+}
+
+fn radar_source_identity(grid: Option<[usize; 2]>) -> Value
+{
+    if contained_file_size(RADAR_ARCHIVE).is_none()
+    {
+        return json!({ "identity": null });
+    }
+    let hash = contained_file_sha256(RADAR_ARCHIVE).unwrap_or_else(|| abort());
+    let grid_text = match grid
+    {
+        Some([columns, rows]) => format!(":{columns}x{rows}"),
+        None => String::new(),
+    };
+    return json!({ "identity": format!("{hash}{grid_text}") });
+}
+
+fn radar_image(grid: Option<[usize; 2]>) -> Value
+{
+    if contained_file_size(RADAR_ARCHIVE).is_none()
+    {
+        return json!({ "image": null });
+    }
+    let radar_entries: Vec<RadarEntry> = read_radar_entries()
+        .into_iter()
+        .filter(|entry| entry.name.to_ascii_lowercase().contains("radar"))
+        .collect();
+    if radar_entries.is_empty()
+    {
+        return json!({ "image": null });
+    }
+    if let Some([columns, rows]) = grid
+    {
+        if radar_entries.len() < columns.saturating_mul(rows)
+        {
+            return json!({ "image": null });
+        }
+    }
+    let mut tiles = Vec::new();
+    for entry in &radar_entries
+    {
+        let offset = u64::from(entry.offset_sectors)
+            .saturating_mul(RADAR_SECTOR_BYTES as u64);
+        let length = usize::from(entry.archive_sectors)
+            .saturating_mul(RADAR_SECTOR_BYTES);
+        let data = read_range_exact(RADAR_ARCHIVE, offset, length)
+            .unwrap_or_else(|| abort());
+        let Ok(image) = image::load_from_memory(&data) else
+        {
+            return json!({ "image": null });
+        };
+        tiles.push(image.to_rgba8());
+    }
+    if let Some([columns, rows]) = grid
+    {
+        let Some(stitched) = stitch_radar_tiles(&tiles, columns, rows) else
+        {
+            return json!({ "image": null });
+        };
+        let (width, height) = stitched.dimensions();
+        return json!({
+            "image": {
+                "width": width,
+                "height": height,
+                "rgba_hex": encode_hex(stitched.as_raw()),
+            }
+        });
+    }
+    let Some(first) = tiles.first() else
+    {
+        return json!({ "image": null });
+    };
+    let (width, height) = first.dimensions();
+    return json!({
+        "image": {
+            "width": width,
+            "height": height,
+            "rgba_hex": encode_hex(first.as_raw()),
+        }
+    });
 }
 
 fn sr3_interface_archive() -> String
@@ -910,6 +1132,16 @@ fn handle(request: &Value) -> Value
                     }
                 })
             }
+            _ => abort(),
+        };
+    }
+    if knows_gta_sa_radar(codec_id)
+    {
+        let grid = request_grid(request);
+        return match operation
+        {
+            "source_identity" => radar_source_identity(grid),
+            "map_image" => radar_image(grid),
             _ => abort(),
         };
     }
