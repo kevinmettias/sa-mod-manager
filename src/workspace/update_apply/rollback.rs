@@ -27,6 +27,91 @@ impl Redeployment
     }
 }
 
+/// Let package-declared executable plugins validate an update batch rollback
+/// before any mod version or profile snapshot is restored.
+fn validate_update_rollback(
+    game_root: &Path,
+    batch_id: &str,
+    redeploy: bool,
+    batch_status: &str,
+    mod_ids: &[String],
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_update_rollback_with_plugins(
+        &spec.plugins,
+        game_root,
+        batch_id,
+        redeploy,
+        batch_status,
+        mod_ids,
+    );
+}
+
+pub(super) fn validate_update_rollback_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    batch_id: &str,
+    redeploy: bool,
+    batch_status: &str,
+    mod_ids: &[String],
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_update_rollback"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "batch_id": batch_id,
+        "redeploy": redeploy,
+        "status": batch_status,
+        "mods": mod_ids,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_update_rollback")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_update_rollback",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid update rollback verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the update rollback: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 pub(crate) fn rollback_update_batch(
     game_root: &Path,
     batch_id: &str,
@@ -57,6 +142,18 @@ pub(super) fn rollback_update_batch_locked(
             environment_rebuilt: None,
         });
     }
+    let mod_ids: Vec<String> = batch
+        .items
+        .iter()
+        .map(|item| item.mod_id.clone())
+        .collect();
+    validate_update_rollback(
+        game_root,
+        batch_id,
+        redeploy,
+        &batch.status,
+        &mod_ids,
+    )?;
     // Mark the rollback itself durable before the first restore. An interruption
     // then leaves `rollback-running` plus the per-item progress written below,
     // and a re-run continues with the items still marked `applied`.

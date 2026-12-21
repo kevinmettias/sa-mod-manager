@@ -11,7 +11,10 @@ pub(super) const SECONDS_PER_DAY: u64 = 24 * 60 * 60;
 pub(crate) fn empty_trash(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
 {
     let _run_lock = crate::planning::acquire_run_lock(game_root)?;
-    return empty_trash_unlocked(game_root, older_than_days);
+    let batches = removable_batches(game_root, older_than_days)?;
+    let names: Vec<String> = batches.iter().map(|batch| batch.name.clone()).collect();
+    validate_trash_delete(game_root, &names, older_than_days)?;
+    return remove_batches(batches);
 }
 
 /// Remove trash older than the retention window; used by `gc`, which runs
@@ -57,12 +60,10 @@ pub(crate) fn prune_trash_kind(
     return Ok((removed, bytes));
 }
 
-/// [`empty_trash`] for a caller that already holds the run lock (gc).
-pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+fn removable_batches(game_root: &Path, older_than_days: Option<u64>) -> Result<Vec<TrashBatch>, AppError>
 {
-    let mut batches = 0usize;
-    let mut bytes = 0u64;
     let cutoff = older_than_days.map(|days| unix_now().saturating_sub(days.saturating_mul(SECONDS_PER_DAY)));
+    let mut batches = Vec::new();
     for batch in list_trash(game_root)?
     {
         if batch.in_progress || batch.error.is_some()
@@ -75,13 +76,103 @@ pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64
         {
             continue;
         }
+        batches.push(batch);
+    }
+    return Ok(batches);
+}
+
+fn remove_batches(batches: Vec<TrashBatch>) -> Result<(usize, u64), AppError>
+{
+    let mut removed = 0usize;
+    let mut bytes = 0u64;
+    for batch in batches
+    {
         let path = PathBuf::from(&batch.path);
         bytes = bytes.saturating_add(batch.bytes);
         fs::remove_dir_all(&path)
             .with_context(|| format!("empty trash batch {}", path.display()))?;
-        batches = batches.saturating_add(1);
+        removed = removed.saturating_add(1);
     }
-    return Ok((batches, bytes));
+    return Ok((removed, bytes));
+}
+
+/// Let package-declared executable plugins validate permanent trash deletion
+/// before any trash batch is removed.
+fn validate_trash_delete(
+    game_root: &Path,
+    batches: &[String],
+    older_than_days: Option<u64>,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_trash_delete_with_plugins(&spec.plugins, game_root, batches, older_than_days);
+}
+
+pub(super) fn validate_trash_delete_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    batches: &[String],
+    older_than_days: Option<u64>,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_trash_delete"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "batches": batches,
+        "older_than_days": older_than_days,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_trash_delete")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_trash_delete",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid trash delete verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the trash delete: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
+/// [`empty_trash`] for a caller that already holds the run lock (gc).
+pub(super) fn empty_trash_unlocked(game_root: &Path, older_than_days: Option<u64>) -> Result<(usize, u64), AppError>
+{
+    let batches = removable_batches(game_root, older_than_days)?;
+    return remove_batches(batches);
 }
 
 /// Permanently remove one batch, named as `list_trash` lists it: to free what
@@ -102,6 +193,7 @@ pub(crate) fn delete_trash_batch(game_root: &Path, name: &str) -> Result<u64, Ap
             "trash batch `{name}` is unfinished or unreadable; inspect it, or restore it with `trash restore`"
         )));
     }
+    validate_trash_delete(game_root, &[name.to_string()], None)?;
     let path = PathBuf::from(&batch.path);
     fs::remove_dir_all(&path).with_context(|| format!("delete trash batch {}", path.display()))?;
     return Ok(batch.bytes);

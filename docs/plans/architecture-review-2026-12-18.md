@@ -305,10 +305,13 @@ from configured roots, and are self-contained directories ready to move).
    sources are written, and package imports run `validate_import` plugins
    before staging or writing library/mod records, and `environment delete`
    runs `validate_environment_delete` plugins before moving a deployment to
-   trash, and `trash restore` runs `validate_trash_restore` plugins before
-   moving trashed files back (accept, reject and malformed verdicts
-   unit-tested for each). Further host-validated operations remain open as new
-   mutation paths are added.
+   trash, `trash restore` runs `validate_trash_restore` plugins before moving
+   trashed files back, `trash empty`/`trash delete` run
+   `validate_trash_delete` before permanent deletion, update batch rollback
+   runs `validate_update_rollback` before restoring versions/profiles, and game
+   state restore runs `validate_state_restore` before replacing state files
+   (accept, reject and malformed verdicts unit-tested for each). Further
+   host-validated operations remain open as new mutation paths are added.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,

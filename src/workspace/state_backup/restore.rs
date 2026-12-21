@@ -45,6 +45,10 @@ pub(crate) fn restore_state_backup(
         }
         StateBackupTarget::Global => None,
     };
+    if let StateBackupTarget::Game(game_root) = target
+    {
+        validate_state_restore(game_root, id, manifest.files.len())?;
+    }
     // Do not prune here: the snapshot being restored may be older than the
     // retention window, and its objects must survive until the restore ends.
     let pre = create_state_backup_inner(
@@ -91,6 +95,78 @@ pub(crate) fn restore_state_backup(
         removed,
         pre_restore: pre.id,
     });
+}
+
+/// Let package-declared executable plugins validate restoring a game state
+/// snapshot before any state file is replaced or removed.
+fn validate_state_restore(
+    game_root: &Path,
+    id: &str,
+    file_count: usize,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_state_restore_with_plugins(&spec.plugins, game_root, id, file_count);
+}
+
+pub(super) fn validate_state_restore_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    id: &str,
+    file_count: usize,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_state_restore"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "id": id,
+        "files": file_count,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_state_restore")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_state_restore",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid state restore verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the state restore: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
 }
 
 pub(super) fn apply_manifest(
