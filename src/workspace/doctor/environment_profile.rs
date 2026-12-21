@@ -180,6 +180,7 @@ pub(super) fn is_environment_session_newer(report: &DoctorReport) -> bool
 /// injector finding is no longer the live risk: the game loads its own d3d9
 /// proxy, which the global injector detects and leaves alone. Report that mode
 /// instead of leaving the global-crash warning in place.
+#[cfg(feature = "game-doctors")]
 pub(super) fn report_special_k_local(report: &mut DoctorReport, game_root: &Path)
 {
     let Ok(status) =

@@ -349,7 +349,9 @@ from configured roots, and are self-contained directories ready to move).
    (GTA IV/V/Saints Row findings, GTA SA install checks and ModLoader doctor
    findings, plus Steam install-state, Special K injection/local-wrapper and
    game-version compatibility findings) and the package/workspace wiring that
-   feeds it; core doctor modules no longer mirror the ModLoader log
+   feeds it; those Steam/Special K, game-version and local-wrapper collectors
+   are cfg-gated behind `game-doctors` so the no-default-features core builds;
+   core doctor modules no longer mirror the ModLoader log
    classification enums or the Special K test-path shim modules, the default
    `special-k` feature makes the Special K crate optional, and the default
    `cleo-runtime` feature makes the CLEO runtime crate (with its transitive

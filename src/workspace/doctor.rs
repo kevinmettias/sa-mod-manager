@@ -5,8 +5,10 @@ mod finding_draft;
 mod environment_profile;
 mod saves;
 mod manager_records;
+#[cfg(feature = "game-doctors")]
 mod game_version_compat;
 mod runtime_layer;
+#[cfg(feature = "game-doctors")]
 mod steam_and_special_k;
 #[cfg(feature = "game-doctors")]
 mod saints_row;
@@ -36,8 +38,9 @@ use self::environment_profile::{collect_orphaned_environment_findings,
     latest_environment_session,
     report_environment_session_as_last_run,
     is_environment_session_newer,
-    report_special_k_local,
 };
+#[cfg(feature = "game-doctors")]
+use self::environment_profile::report_special_k_local;
 pub(crate) use self::environment_profile::environment_runtime_root;
 use self::saves::{
     collect_bound_save_set_findings,
@@ -52,10 +55,12 @@ use self::manager_records::{
     collect_state_backup_findings,
     collect_local_package_findings,
 };
+#[cfg(feature = "game-doctors")]
 use self::game_version_compat::collect_game_compat_findings;
 use self::runtime_layer::collect_runtime_layer_findings;
 #[cfg(feature = "game-doctors")]
 use self::runtime_layer::{library_bootstrap_providers, provider_hint};
+#[cfg(feature = "game-doctors")]
 use self::steam_and_special_k::collect_environment_integration_findings;
 #[cfg(feature = "game-doctors")]
 use self::saints_row::collect_saints_row_doctor;
@@ -112,6 +117,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         .find(|path| path.is_dir());
     // These read the findings already present (including adapter findings), so
     // a runtime file the adapter already named is not reported twice.
+    #[cfg(feature = "game-doctors")]
     collect_environment_integration_findings(
         game_root,
         special_k_root.as_deref(),
@@ -119,6 +125,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     );
     collect_runtime_layer_findings(game_root, &runtime_root, &mut report.findings);
     collect_bootstrap_install_findings(game_root, &mut report.findings);
+    #[cfg(feature = "game-doctors")]
     collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);
     collect_orphaned_environment_findings(game_root, &mut report.findings);
@@ -128,6 +135,7 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     report.environment_root = environment_runtime_root(game_root)
         .map(|path| path.display().to_string());
     report_environment_session_as_last_run(&mut report);
+    #[cfg(feature = "game-doctors")]
     report_special_k_local(&mut report, game_root);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
