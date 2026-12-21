@@ -8,6 +8,7 @@ mod dump_timestamp;
 mod environment_integration;
 mod files;
 mod finding;
+mod game_version;
 mod gta_iv;
 mod gta_sa;
 mod gta_v;
@@ -25,6 +26,9 @@ pub use self::environment_integration::{
     special_k_integration_findings, steam_integration_findings,
 };
 pub use self::finding::{Finding, FindingDraft, Severity};
+pub use self::game_version::{
+    GameVersionDoctorInput, IncompatibleModInput, collect_game_version_findings,
+};
 pub use self::gta_iv::collect_gta_iv_findings;
 pub use self::gta_sa::{
     BaselineDrift, DependencyInput, GtaSaContext, InfrastructureCheck,
