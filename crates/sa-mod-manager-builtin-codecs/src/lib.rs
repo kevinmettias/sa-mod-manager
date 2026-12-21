@@ -43,12 +43,41 @@ const GTA_SA_RADAR_TILES: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(GtaSaRadarTiles),
 };
 
+/// The official GTA SA positions codec compiled to a sandboxed WebAssembly
+/// module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const GTA_SA_POSITIONS_WASM: &[u8] = include_bytes!("../modules/gta-sa.positions.wasm");
+
 const GTA_SA_POSITIONS: BuiltinImplementation = BuiltinImplementation {
     name: "gta-sa.positions",
     family: true,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MarkerPositions],
-    factory: || Box::new(GtaSaPositions),
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_SA_POSITIONS_WASM }),
 };
+
+/// Runs an embedded WebAssembly codec module under the same sandbox limit and
+/// filesystem restrictions as package-declared codec modules.
+struct WasmCodecPlugin
+{
+    bytes: &'static [u8],
+}
+
+impl NativePlugin for WasmCodecPlugin
+{
+    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
+    {
+        let input = serde_json::to_string(request)
+            .map_err(|error| PluginError::Usage(format!("encode wasm codec request: {error}")))?;
+        let output = sa_mod_manager_plugin_host::invoke_embedded_module(
+            self.bytes,
+            sa_mod_manager_plugin_host::EXTERNAL_CODEC_CONTRACT,
+            install_root,
+            &input,
+        )?;
+        return serde_json::from_str(&output).map_err(|error| {
+            PluginError::Usage(format!("wasm codec returned invalid JSON: {error}"))
+        });
+    }
+}
 
 const GTA_V_SAVE: BuiltinImplementation = BuiltinImplementation {
     name: "gta-v.save",
@@ -251,33 +280,53 @@ impl NativePlugin for GtaSaRadarTiles
     }
 }
 
-struct GtaSaPositions;
-
-impl NativePlugin for GtaSaPositions
+#[cfg(test)]
+mod tests
 {
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
+    use super::*;
+
+    #[test]
+    fn the_positions_codec_wasm_module_answers_source_identity()
     {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let codecs = sa_mod_manager_gta_sa_codec::GtaSaCodecs::new();
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let identity = codecs
-                    .position_source_identity(install_root)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            "marker_positions" =>
-            {
-                let positions = codecs
-                    .marker_positions(codec_id, install_root)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "positions": positions }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-codec-wasm-{}-{nanos}",
+            std::process::id()
+        ));
+        let script = root.join("data").join("script");
+        std::fs::create_dir_all(&script).expect("create fixture folder");
+        std::fs::write(script.join("main.scm"), b"script bytes").expect("write fixture");
+        let plugin = WasmCodecPlugin {
+            bytes: GTA_SA_POSITIONS_WASM,
         };
+        let marker = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-sa.seventh-positions",
+                    "operation": "marker_positions",
+                }),
+                &root,
+            )
+            .expect("embedded wasm module executes marker positions");
+        assert_eq!(marker.get("positions"), Some(&json!([])));
+        let response = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-sa.seventh-positions",
+                    "operation": "source_identity",
+                }),
+                &root,
+            )
+            .expect("embedded wasm module executes");
+        assert_eq!(
+            response.get("identity").and_then(Value::as_str),
+            Some("sha256:ed968e74a20874f489df9b580821d50535f2bedae48293eb091d396a54fc70b0")
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
     }
 }
 

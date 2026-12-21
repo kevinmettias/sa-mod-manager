@@ -266,7 +266,7 @@ fn compiled_fallback_flags_live_in_package_manifests()
 /// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
 fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
 {
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-strategies", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k",];
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-strategies", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
 }
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()

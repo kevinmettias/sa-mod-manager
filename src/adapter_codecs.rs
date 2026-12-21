@@ -1126,6 +1126,37 @@ mod tests
     }
 
     #[test]
+    fn the_official_positions_codec_runs_as_a_sandboxed_wasm_module()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-wasm-codec-official-{}-{nanos}",
+            std::process::id()
+        ));
+        let script = root.join("data").join("script");
+        std::fs::create_dir_all(&script).expect("create install fixture");
+        std::fs::write(script.join("main.scm"), b"script bytes").expect("write fixture");
+        let codecs = CodecSet::new();
+        let identity = codecs
+            .source_identity("gta-sa.seventh-positions", &root, None, None)
+            .expect("embedded wasm codec executes")
+            .expect("source identity present");
+        assert_eq!(
+            identity,
+            crate::workspace::sha256_bytes(b"script bytes")
+        );
+        assert_eq!(
+            codecs
+                .marker_positions("gta-sa.seventh-positions", &root)
+                .expect("embedded wasm codec marker positions"),
+            Some(Vec::new())
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
     fn an_external_codec_overrides_a_compiled_pattern_family()
     {
         let module_path = sandbox_fixture(

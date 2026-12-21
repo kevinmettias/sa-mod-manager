@@ -106,6 +106,10 @@ const MAX_MODULE_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// Largest module linear memory.
 const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
+/// Host stack given to one sandboxed module execution. Rust guests compiled to
+/// WebAssembly can call deeply through JSON/formatting helpers; wasmi executes
+/// those calls on the host stack.
+const WASM_SANDBOX_STACK_BYTES: usize = 32 * 1024 * 1024;
 /// Fuel granted to one module invocation.
 const SANDBOX_FUEL: u64 = 200_000_000;
 
@@ -713,6 +717,32 @@ pub fn invoke_plugin(
         .map_err(|err| module_error(&label, format!("returned invalid JSON: {err}")));
 }
 
+/// Execute an embedded WebAssembly module with the same contract checks,
+/// filesystem confinement and instruction/memory limits as module files.
+pub fn invoke_embedded_module(
+    module_bytes: &[u8],
+    contract: &str,
+    install_root: &Path,
+    input: &str,
+) -> Result<String, PluginError>
+{
+    let label = "embedded codec";
+    if contract != EXTERNAL_CODEC_CONTRACT
+    {
+        return Err(module_error(
+            label,
+            format!(
+                "module contract `{contract}` is not supported (host contract is `{EXTERNAL_CODEC_CONTRACT}`)"
+            ),
+        ));
+    }
+    if u64::try_from(module_bytes.len()).map_or(true, |len| len > MAX_MODULE_BYTES)
+    {
+        return Err(module_error(label, "embedded module is too large"));
+    }
+    return execute_wasm_module(module_bytes, label, install_root, input);
+}
+
 fn execute_module(
     module_path: &Path,
     contract: &str,
@@ -747,14 +777,46 @@ fn execute_module(
             format!("cannot read module {}: {err}", module_path.display()),
         )
     })?;
+    return execute_wasm_module(&wasm, label, install_root, input);
+}
+
+fn execute_wasm_module(
+    wasm: &[u8],
+    label: &str,
+    install_root: &Path,
+    input: &str,
+) -> Result<String, PluginError>
+{
+    return std::thread::scope(|scope| {
+        let handle = std::thread::Builder::new()
+            .name("wasm-sandbox".to_string())
+            .stack_size(WASM_SANDBOX_STACK_BYTES)
+            .spawn_scoped(scope, || {
+                return execute_wasm_module_on_stack(wasm, label, install_root, input);
+            })
+            .map_err(|err| module_error(label, format!("cannot start sandbox worker: {err}")))?;
+        return match handle.join()
+        {
+            Ok(result) => result,
+            Err(_) => Err(module_error(label, "sandbox worker panicked")),
+        };
+    });
+}
+
+fn execute_wasm_module_on_stack(
+    wasm: &[u8],
+    label: &str,
+    install_root: &Path,
+    input: &str,
+) -> Result<String, PluginError>
+{
     let mut config = Config::default();
     config.consume_fuel(true);
     config.wasm_multi_memory(false);
-    config.wasm_reference_types(false);
     config.wasm_tail_call(false);
     config.wasm_extended_const(false);
     let engine = Engine::new(&config);
-    let module = Module::new(&engine, wasm.as_slice()).map_err(|err| {
+    let module = Module::new(&engine, wasm).map_err(|err| {
         module_error(label, format!("module failed validation: {err}"))
     })?;
     let limits = StoreLimitsBuilder::new()

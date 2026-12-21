@@ -21,6 +21,7 @@ members = [
     "crates/sa-mod-manager-game-doctors",
     "crates/sa-mod-manager-gta-sa-readme",
     "crates/sa-mod-manager-special-k",
+    "crates/sa-mod-manager-wasm-codec-guest",
 ]
 resolver = "3"
 

@@ -1,0 +1,15 @@
+[package]
+name = "sa-mod-manager-wasm-codec-guest"
+version = "0.1.0"
+edition = "2024"
+description = "Rust guest implementations of official codecs compiled to sandboxed WebAssembly modules"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+serde_json = "1"
