@@ -195,20 +195,13 @@ pub(super) fn report_special_k_local(report: &mut DoctorReport, game_root: &Path
     report.findings.retain(|finding| {
         finding.id != "special-k-injection-crash" && finding.id != "special-k-injects"
     });
-    report.findings.push(Finding {
-        id: "special-k-local".to_string(),
-        severity: Severity::Info,
-        category: "special-k".to_string(),
-        title: "Special K runs locally in this environment".to_string(),
-        detail: "The environment loads Special K as a d3d9.dll proxy with a tuned config (D3D9 only; D3D11/DDraw and Steam API hooks off), so global injection is bypassed.".to_string(),
-        evidence: status
-            .environment_root
-            .into_iter()
-            .chain(status.proxy)
-            .collect(),
-        suppressed: false,
-        suggested_fix: None,
-    });
+    let input = sa_mod_manager_game_doctors::SpecialKLocalInput {
+        environment_root: status.environment_root.as_deref(),
+        proxy: status.proxy.as_deref(),
+    };
+    report.findings.extend(super::map_game_doctor_findings(vec![
+        sa_mod_manager_game_doctors::special_k_local_finding(&input),
+    ]));
 }
 
 /// The root an environment profile actually runs from. Native profiles and

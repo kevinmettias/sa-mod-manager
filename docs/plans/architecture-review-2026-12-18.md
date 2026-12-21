@@ -340,8 +340,9 @@ from configured roots, and are self-contained directories ready to move).
    no readme heuristic, and no GTA IV save-recency tie-break), while the default
    `game-doctors` feature gates the optional game-doctor crate
    (GTA IV/V/Saints Row findings, GTA SA install checks and ModLoader doctor
-   findings, plus Steam install-state, Special K injection and game-version
-   compatibility findings) and the package/workspace wiring that feeds it, the default
+   findings, plus Steam install-state, Special K injection/local-wrapper and
+   game-version compatibility findings) and the package/workspace wiring that
+   feeds it, the default
    `special-k` feature makes the Special K crate optional, and the default
    `cleo-runtime` feature makes the CLEO runtime crate (with its transitive
    CLEO dependency and diagnostics crates) optional — without it the generic

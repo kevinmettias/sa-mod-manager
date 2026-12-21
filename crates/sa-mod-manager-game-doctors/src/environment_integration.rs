@@ -75,6 +75,39 @@ pub fn steam_integration_findings(status: &SteamIntegrationInput<'_>) -> Vec<Fin
     return findings;
 }
 
+/// Inputs for the manager-owned local Special K wrapper finding.
+pub struct SpecialKLocalInput<'a>
+{
+    pub environment_root: Option<&'a str>,
+    pub proxy: Option<&'a str>,
+}
+
+/// Finding reporting that a profile uses the local Special K wrapper instead
+/// of global injection.
+pub fn special_k_local_finding(input: &SpecialKLocalInput<'_>) -> Finding
+{
+    let mut findings = Vec::new();
+    FindingDraft::new(
+        "special-k",
+        "special-k-local",
+        Severity::Info,
+        "Special K runs locally in this environment",
+    )
+    .detail(
+        "The environment loads Special K as a d3d9.dll proxy with a tuned config (D3D9 only; D3D11/DDraw and Steam API hooks off), so global injection is bypassed.",
+    )
+    .evidence(
+        input
+            .environment_root
+            .into_iter()
+            .chain(input.proxy)
+            .map(str::to_string)
+            .collect(),
+    )
+    .push(&mut findings);
+    return findings.remove(0);
+}
+
 /// Findings from Special K's blacklist and injection state.
 pub fn special_k_integration_findings(
     special_k_root: &str,

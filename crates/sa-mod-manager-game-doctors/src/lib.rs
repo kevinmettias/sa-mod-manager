@@ -22,8 +22,9 @@ mod unmanaged_modloader;
 use std::path::Path;
 
 pub use self::environment_integration::{
-    STEAM_STATE_UPDATE_REQUIRED, SpecialKInstanceInput, SteamIntegrationInput,
-    special_k_integration_findings, steam_integration_findings,
+    STEAM_STATE_UPDATE_REQUIRED, SpecialKInstanceInput, SpecialKLocalInput,
+    SteamIntegrationInput, special_k_integration_findings, special_k_local_finding,
+    steam_integration_findings,
 };
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::game_version::{
