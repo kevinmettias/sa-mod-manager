@@ -19,7 +19,11 @@
 //!   out_cap: i32) -> i32` writes a JSON array of `{"name":"...","dir":bool}`
 //!   entries for a contained directory (`"."` is the install root);
 //! - `host.sha256_file(path_ptr: i32, path_len: i32, out_ptr: i32,
-//!   out_cap: i32) -> i32` writes the contained file's `sha256:<hex>` digest.
+//!   out_cap: i32) -> i32` writes the contained file's `sha256:<hex>` digest;
+//! - `host.find_sha256_window(path_ptr: i32, path_len: i32, start: i64,
+//!   end: i64, fingerprint_ptr: i32, step: i32) -> i64` scans a contained file
+//!   range for the first `step`-aligned 32-byte window whose SHA-256 equals the
+//!   32-byte fingerprint in guest memory, returning the absolute file offset.
 //!
 //! The host validates every path stays inside the install root and never
 //! exposes filesystem writes, processes or network access. Execution is
@@ -37,6 +41,7 @@
 //! host-operation modules (contract 1.0).
 
 use serde::{Deserialize, Serialize};
+use sha2::Digest as _;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -114,6 +119,8 @@ const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
 /// Fuel granted to one module invocation.
 const SANDBOX_FUEL: u64 = 200_000_000;
+/// Largest contained file range `host.find_sha256_window` reads.
+const MAX_WINDOW_SCAN_BYTES: u64 = 512 * 1024 * 1024;
 
 const READ_FILE_NOT_FOUND: i32 = -1;
 const READ_FILE_DENIED: i32 = -2;
@@ -351,6 +358,69 @@ fn sha256_contained_file(
     }
     return sa_mod_manager_content_identity::sha256_file(&canonical)
         .map_err(|_| ReadFileError::NotFound);
+}
+
+fn find_contained_sha256_window(
+    install_root: Option<&Path>,
+    relative: &str,
+    start: u64,
+    end: u64,
+    fingerprint: &[u8; 32],
+    step: usize,
+) -> Result<Option<u64>, ReadFileError>
+{
+    if step == 0 || end < start
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let canonical = contained_entry_path(install_root, relative, false)?;
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_file()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    if end > metadata.len()
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let length = end.saturating_sub(start);
+    if length > MAX_WINDOW_SCAN_BYTES
+    {
+        return Err(ReadFileError::TooLarge);
+    }
+    if length < 32
+    {
+        return Ok(None);
+    }
+    let length = usize::try_from(length).map_err(|_| ReadFileError::Denied)?;
+    let mut file = fs::File::open(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    {
+        use std::io::{Seek, SeekFrom};
+        file.seek(SeekFrom::Start(start))
+            .map_err(|_| ReadFileError::NotFound)?;
+    }
+    let mut bytes = vec![0u8; length];
+    {
+        use std::io::Read;
+        file.read_exact(&mut bytes)
+            .map_err(|_| ReadFileError::NotFound)?;
+    }
+    let last_start = length.saturating_sub(32);
+    let mut offset = 0usize;
+    while offset <= last_start
+    {
+        let Some(candidate) = bytes.get(offset..offset.saturating_add(32)) else
+        {
+            break;
+        };
+        let digest = sha2::Sha256::digest(candidate);
+        if digest.as_slice() == fingerprint.as_slice()
+        {
+            return Ok(Some(start.saturating_add(u64::try_from(offset).unwrap_or(0))));
+        }
+        offset = offset.saturating_add(step);
+    }
+    return Ok(None);
 }
 
 fn read_contained_range(
@@ -742,6 +812,89 @@ fn host_sha256_file(
     return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
 }
 
+fn host_find_sha256_window(
+    caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+    start: i64,
+    end: i64,
+    fingerprint_ptr: i32,
+    step: i32,
+) -> i64
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return i64::from(READ_FILE_UNAVAILABLE);
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        text.to_string()
+    };
+    let Ok(fingerprint_start) = usize::try_from(fingerprint_ptr) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Some(fingerprint_end) = fingerprint_start.checked_add(32) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let fingerprint: [u8; 32] = {
+        let Some(slice) = memory.data(&caller).get(fingerprint_start..fingerprint_end) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        let Ok(array) = <[u8; 32]>::try_from(slice) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        array
+    };
+    let Ok(start) = u64::try_from(start) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Ok(end) = u64::try_from(end) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Ok(step) = usize::try_from(step) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    return match find_contained_sha256_window(
+        caller.data().install_root.as_deref(),
+        &relative,
+        start,
+        end,
+        &fingerprint,
+        step,
+    )
+    {
+        Ok(Some(offset)) => i64::try_from(offset).unwrap_or(i64::MAX),
+        Ok(None) => i64::from(READ_FILE_NOT_FOUND),
+        Err(error) => i64::from(read_file_error_code(error)),
+    };
+}
+
 fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<'_>) -> Result<String, PluginError>
 {
     let input = serde_json::to_string(request)
@@ -935,6 +1088,9 @@ fn execute_wasm_module_on_stack(
     linker
         .func_wrap("host", "sha256_file", host_sha256_file)
         .map_err(|err| module_error(label, format!("cannot define host.sha256_file: {err}")))?;
+    linker
+        .func_wrap("host", "find_sha256_window", host_find_sha256_window)
+        .map_err(|err| module_error(label, format!("cannot define host.find_sha256_window: {err}")))?;
     let instance = linker
         .instantiate_and_start(&mut store, &module)
         .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
@@ -1481,6 +1637,47 @@ mod tests
         )
         .expect("sandboxed filesystem calls execute");
         assert_eq!(output, response);
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn sha256_window_scan_finds_a_step_aligned_preimage()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-plugin-host-scan-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let mut contents = vec![0u8; 64];
+        let key = [7u8; 32];
+        contents[16..48].copy_from_slice(&key);
+        std::fs::write(root.join("game.bin"), &contents).expect("write fixture file");
+        let canonical_root = root.canonicalize().expect("canonical root");
+        let fingerprint: [u8; 32] = sha2::Sha256::digest(key).into();
+        let found = find_contained_sha256_window(
+            Some(&canonical_root),
+            "game.bin",
+            0,
+            64,
+            &fingerprint,
+            4,
+        )
+        .expect("scan succeeds");
+        assert_eq!(found, Some(16));
+        let missing = [9u8; 32];
+        let absent = find_contained_sha256_window(
+            Some(&canonical_root),
+            "game.bin",
+            0,
+            64,
+            &missing,
+            1,
+        )
+        .expect("scan succeeds");
+        assert_eq!(absent, None);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

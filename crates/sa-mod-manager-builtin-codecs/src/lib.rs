@@ -3,8 +3,8 @@
 
 pub use sa_mod_manager_gta_v_codec::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_checksum};
 pub use sa_mod_manager_volition_codecs::saints_row_2::vpp::effective_file_source;
-use sa_mod_manager_plugin_host::{NativePlugin, PluginError, encode_hex, decode_hex};
-use serde_json::{Value, json};
+use sa_mod_manager_plugin_host::{NativePlugin, PluginError};
+use serde_json::Value;
 use std::path::Path;
 
 /// An operation a built-in codec implementation supports.
@@ -83,11 +83,15 @@ impl NativePlugin for WasmCodecPlugin
     }
 }
 
+/// The official GTA V save codec compiled to a sandboxed WebAssembly module.
+/// Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const GTA_V_SAVE_WASM: &[u8] = include_bytes!("../modules/gta-v.save.wasm");
+
 const GTA_V_SAVE: BuiltinImplementation = BuiltinImplementation {
     name: "gta-v.save",
     family: false,
     capabilities: &[BuiltinCapability::DecryptSave],
-    factory: || Box::new(GtaVSave),
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_V_SAVE_WASM }),
 };
 
 /// The official Saints Row 2 CTS/CDS codecs compiled to a sandboxed
@@ -161,59 +165,12 @@ pub fn lookup(name: &str) -> Option<&'static BuiltinImplementation>
         .find(|implementation| implementation.name == name);
 }
 
-fn request_error(codec_id: &str, message: impl AsRef<str>) -> PluginError
-{
-    return PluginError::Usage(format!(
-        "codec `{codec_id}` request invalid: {}",
-        message.as_ref()
-    ));
-}
-
-fn codec_error(message: impl AsRef<str>) -> PluginError
-{
-    return PluginError::Usage(message.as_ref().to_string());
-}
-
-fn operation_error(codec_id: &str, operation: &str) -> PluginError
-{
-    return PluginError::Usage(format!(
-        "codec `{codec_id}` does not support operation `{operation}`"
-    ));
-}
-
-fn required_str<'a>(request: &'a Value, codec_id: &str, key: &str) -> Result<&'a str, PluginError>
-{
-    let Some(value) = request.get(key) else
-    {
-        return Err(request_error(codec_id, format!("missing `{key}`")));
-    };
-    let Some(text) = value.as_str() else
-    {
-        return Err(request_error(codec_id, format!("`{key}` must be a string")));
-    };
-    return Ok(text);
-}
-
-fn operation<'a>(request: &'a Value, codec_id: &str) -> Result<&'a str, PluginError>
-{
-    return required_str(request, codec_id, "operation");
-}
-
-fn codec_id<'a>(request: &'a Value) -> Result<&'a str, PluginError>
-{
-    return required_str(request, "", "codec_id");
-}
-
-fn bytes_request(request: &Value, codec_id: &str, key: &str) -> Result<Vec<u8>, PluginError>
-{
-    let text = required_str(request, codec_id, key)?;
-    return decode_hex(text).map_err(|error| request_error(codec_id, error));
-}
-
 #[cfg(test)]
 mod tests
 {
     use super::*;
+    use sa_mod_manager_plugin_host::encode_hex;
+    use serde_json::json;
 
     fn pack_vpp(entries: &[(&str, &[u8])]) -> Vec<u8>
     {
@@ -517,6 +474,58 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
     }
 
     #[test]
+    fn the_gta_v_save_codec_runs_as_a_sandboxed_wasm_module()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-gta-v-save-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture folder");
+        let mut plain = vec![0u8; HEADER_SIZE + 16];
+        plain[..4].copy_from_slice(&1u32.to_be_bytes());
+        let checksum = title_checksum(&plain[..HEADER_SIZE]).expect("checksum");
+        plain[TITLE_END..TITLE_END + 4].copy_from_slice(&checksum.to_be_bytes());
+        plain[HEADER_SIZE..HEADER_SIZE + 4].copy_from_slice(PSIN_MAGIC);
+        let plain_hex = encode_hex(&plain);
+        let plugin = WasmCodecPlugin {
+            bytes: GTA_V_SAVE_WASM,
+        };
+        let response = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-v.save",
+                    "operation": "decrypt_save",
+                    "bytes_hex": plain_hex,
+                }),
+                &root,
+            )
+            .expect("embedded wasm save codec passes plaintext saves");
+        assert_eq!(
+            response.get("bytes_hex").and_then(Value::as_str),
+            Some(plain_hex.as_str())
+        );
+        let mut encrypted = plain;
+        encrypted[HEADER_SIZE..HEADER_SIZE + 4].copy_from_slice(&[0u8; 4]);
+        let error = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "gta-v.save",
+                    "operation": "decrypt_save",
+                    "bytes_hex": encode_hex(&encrypted),
+                }),
+                &root,
+            )
+            .expect_err("missing executable is refused");
+        assert!(error.to_string().contains("codec sandbox"), "{error}");
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
+    }
+
+    #[test]
     fn the_gta_sa_radar_codec_runs_as_a_sandboxed_wasm_module()
     {
         let nanos = std::time::SystemTime::now()
@@ -652,28 +661,5 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
             .expect("embedded wasm module reads the archive");
         assert_eq!(positions.get("positions"), Some(&json!([[7.0, 9.0]])));
         std::fs::remove_dir_all(&root).expect("remove fixture folder");
-    }
-}
-
-struct GtaVSave;
-
-impl NativePlugin for GtaVSave
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        return match operation
-        {
-            "decrypt_save" =>
-            {
-                let bytes = bytes_request(request, codec_id, "bytes_hex")?;
-                let plain = sa_mod_manager_gta_v_codec::GtaVCodecs::new()
-                    .decrypt_save(install_root, &bytes)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "bytes_hex": encode_hex(&plain) }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
     }
 }

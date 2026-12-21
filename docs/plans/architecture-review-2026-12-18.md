@@ -234,19 +234,20 @@ from configured roots, and are self-contained directories ready to move).
    codec modules use. The plugin host enforces the same contract version,
    request encoding and response validation for native and sandboxed codecs,
    and core has no direct dependency on the game codec crates or their
-   wrapper types. The official GTA SA positions and radar-tiles codecs and the
-   Saints Row 2 CTS/CDS/PEG and Saints Row 3 VBM codecs now ship as sandboxed
-   WebAssembly modules compiled from the `sa-mod-manager-wasm-codec-guest` Rust
-   guest crate (checked-in module bytes under
-   `sa-mod-manager-builtin-codecs/modules`, run under the same sandbox limits
-   and host validation); the guest reads loose `Mods` files, `VPP_PC` v4/v6
-   archives and IMG sectors through the contained filesystem ABI (including a
-   contained-file `sha256_file` digest), decodes PNG/JPEG radar tiles and GEKV
-   v10/v13 DXT1 textures. The remaining official codec (GTA V save) remains a
-   host-compiled native plugin pending a sandbox-compatible key-search
-   primitive. The sandbox filesystem ABI exposes contained
-   `file_size`, range reads, JSON directory listings and file SHA-256 digests
-   alongside whole-file `read_file`, all bounded to the install root, and
+   wrapper types. All official codecs (GTA SA positions/radar-tiles, GTA V
+   save and Saints Row 2 CTS/CDS/PEG plus Saints Row 3 VBM) now ship as
+   sandboxed WebAssembly modules compiled from the
+   `sa-mod-manager-wasm-codec-guest` Rust guest crate (checked-in module bytes
+   under `sa-mod-manager-builtin-codecs/modules`, run under the same sandbox
+   limits and host validation); the guest reads loose `Mods` files, `VPP_PC`
+   v4/v6 archives and IMG sectors through the contained filesystem ABI
+   (including contained-file `sha256_file` digests and a bounded
+   `find_sha256_window` executable scan for GTA V's runtime key), decodes
+   PNG/JPEG radar tiles and GEKV v10/v13 DXT1 textures, and decrypts GTA V
+   saves through the shared GTA V codec crate. The sandbox filesystem ABI
+   exposes contained `file_size`, range reads, JSON directory listings, file
+   SHA-256 digests and bounded sliding-window SHA-256 scans alongside
+   whole-file `read_file`, all bounded to the install root, and
    executes module calls on
    a bounded sandbox worker stack. The `builtin-codecs` Cargo feature is on by default
    and binds the builtin codec crate; `--no-default-features` builds the core
@@ -709,12 +710,13 @@ so another package's presence cannot reactivate fallbacks.
    `GameAdapterId` and its compatibility methods and dispatch were deleted;
    official codecs register through the same JSON plugin contract and package
    `codecs.toml` declarations. Adapter packages remain in this repository
-   pending independent repositories. The GTA SA positions/radar and Saints Row
-   2 CTS/CDS/PEG and Saints Row 3 VBM official codecs are now sandboxed Rust
-   WebAssembly modules (`sa-mod-manager-wasm-codec-guest`) with checked-in
-   module bytes; GTA V save remains a host-compiled native plugin because its
-   whole-executable sliding-window key search does not fit a per-invocation
-   fuel-limited module without a codec-specific host primitive.
+   pending independent repositories. All official codecs (GTA SA
+   positions/radar, GTA V save and Saints Row 2 CTS/CDS/PEG plus Saints Row 3
+   VBM) are now sandboxed Rust WebAssembly modules
+   (`sa-mod-manager-wasm-codec-guest`) with checked-in module bytes; no
+   official codec remains host-compiled in `sa-mod-manager-builtin-codecs`
+   (the GTA V decryption logic is shared from the GTA V codec crate inside the
+   Wasm guest and the host provides the bounded key-window scan).
 
 The remaining boundary regression test keeps game-identity string comparisons
 and the compiled-adapter bridge out of production code; the manifest

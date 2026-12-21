@@ -2779,6 +2779,7 @@ dependencies = [
  "sa-mod-manager-content-identity",
  "serde",
  "serde_json",
+ "sha2",
  "wasmi",
  "wat",
 ]
@@ -2822,6 +2823,7 @@ version = "0.1.0"
 dependencies = [
  "image",
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-gta-v-codec",
  "serde_json",
 ]
 

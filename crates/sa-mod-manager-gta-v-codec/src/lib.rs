@@ -13,7 +13,7 @@ pub const HEADER_SIZE: usize = 0x108;
 pub const TITLE_END: usize = 0x104;
 pub const PSIN_MAGIC: &[u8; 4] = b"PSIN";
 const EXECUTABLE_NAMES: [&str; 2] = ["GTA5.exe", "GTA5_Enhanced.exe"];
-const KEY_FINGERPRINT: [u8; 32] = [
+pub const KEY_FINGERPRINT: [u8; 32] = [
     0x44, 0x13, 0x24, 0xbf, 0x64, 0xf6, 0x70, 0x49,
     0xbd, 0x09, 0xa9, 0x53, 0xf2, 0x78, 0x7b, 0x07,
     0x97, 0xc7, 0xdd, 0xe2, 0x79, 0x3b, 0x3d, 0xaf,
@@ -70,32 +70,7 @@ impl GtaVCodecs
         bytes: &[u8],
     ) -> Result<Vec<u8>, CodecError>
     {
-        let header = bytes.get(..HEADER_SIZE).ok_or_else(|| {
-            CodecError::usage(format!(
-                "GTA V save is {} bytes, shorter than the {HEADER_SIZE}-byte header",
-                bytes.len()
-            ))
-        })?;
-        let stored = read_u32_be(header, TITLE_END)
-            .ok_or_else(|| CodecError::usage("GTA V save header is truncated".to_string()))?;
-        let computed = title_checksum(header)
-            .ok_or_else(|| CodecError::usage("GTA V save title cannot be read".to_string()))?;
-        if stored != computed
-        {
-            return Err(CodecError::usage(format!(
-                "GTA V save title checksum mismatch: stored {stored:#010x}, computed {computed:#010x}"
-            )));
-        }
-        let body = bytes.get(HEADER_SIZE..).ok_or_else(|| {
-            CodecError::usage("GTA V save body is missing".to_string())
-        })?;
-        if body.len().rem_euclid(16) != 0
-        {
-            return Err(CodecError::usage(format!(
-                "GTA V save body length {} is not a multiple of 16",
-                body.len()
-            )));
-        }
+        let body = validated_save_body(bytes)?;
         if body.get(..4) == Some(PSIN_MAGIC.as_slice())
         {
             return Ok(bytes.to_vec());
@@ -106,29 +81,77 @@ impl GtaVCodecs
             _ => derive_save_key(install_root)?,
         };
         let _ = self.key.set(Some(key));
-        let round_keys = aes::expand_key(&key);
-        let mut output = bytes.to_vec();
-        let mut offset = HEADER_SIZE;
-        for chunk in body.chunks_exact(16)
-        {
-            let block = <[u8; 16]>::try_from(chunk)
-                .map_err(|_| CodecError::usage("AES block conversion failed".to_string()))?;
-            let plain = aes::decrypt_block(&round_keys, block);
-            if let Some(slot) = output.get_mut(offset..offset.saturating_add(16))
-            {
-                slot.copy_from_slice(&plain);
-            }
-            offset = offset.saturating_add(16);
-        }
-        if output.get(HEADER_SIZE..HEADER_SIZE.saturating_add(4)) != Some(PSIN_MAGIC.as_slice())
-        {
-            return Err(CodecError::usage(
-                "GTA V save did not decrypt to a PSIN header; the game executable key may not match this save"
-                    .to_string(),
-            ));
-        }
-        return Ok(output);
+        return decrypt_with_key(bytes, &key);
     }
+}
+
+/// Decrypt a GTA V PC save body with a caller-supplied runtime key.
+pub fn decrypt_save_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
+{
+    let body = validated_save_body(bytes)?;
+    if body.get(..4) == Some(PSIN_MAGIC.as_slice())
+    {
+        return Ok(bytes.to_vec());
+    }
+    return decrypt_with_key(bytes, key);
+}
+
+fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
+{
+    let header = bytes.get(..HEADER_SIZE).ok_or_else(|| {
+        CodecError::usage(format!(
+            "GTA V save is {} bytes, shorter than the {HEADER_SIZE}-byte header",
+            bytes.len()
+        ))
+    })?;
+    let stored = read_u32_be(header, TITLE_END)
+        .ok_or_else(|| CodecError::usage("GTA V save header is truncated".to_string()))?;
+    let computed = title_checksum(header)
+        .ok_or_else(|| CodecError::usage("GTA V save title cannot be read".to_string()))?;
+    if stored != computed
+    {
+        return Err(CodecError::usage(format!(
+            "GTA V save title checksum mismatch: stored {stored:#010x}, computed {computed:#010x}"
+        )));
+    }
+    let body = bytes.get(HEADER_SIZE..).ok_or_else(|| {
+        CodecError::usage("GTA V save body is missing".to_string())
+    })?;
+    if body.len().rem_euclid(16) != 0
+    {
+        return Err(CodecError::usage(format!(
+            "GTA V save body length {} is not a multiple of 16",
+            body.len()
+        )));
+    }
+    return Ok(body);
+}
+
+fn decrypt_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
+{
+    let body = validated_save_body(bytes)?;
+    let round_keys = aes::expand_key(key);
+    let mut output = bytes.to_vec();
+    let mut offset = HEADER_SIZE;
+    for chunk in body.chunks_exact(16)
+    {
+        let block = <[u8; 16]>::try_from(chunk)
+            .map_err(|_| CodecError::usage("AES block conversion failed".to_string()))?;
+        let plain = aes::decrypt_block(&round_keys, block);
+        if let Some(slot) = output.get_mut(offset..offset.saturating_add(16))
+        {
+            slot.copy_from_slice(&plain);
+        }
+        offset = offset.saturating_add(16);
+    }
+    if output.get(HEADER_SIZE..HEADER_SIZE.saturating_add(4)) != Some(PSIN_MAGIC.as_slice())
+    {
+        return Err(CodecError::usage(
+            "GTA V save did not decrypt to a PSIN header; the game executable key may not match this save"
+                .to_string(),
+        ));
+    }
+    return Ok(output);
 }
 
 pub fn title_checksum(header: &[u8]) -> Option<u32>
@@ -266,4 +289,34 @@ fn read_u16_le(bytes: &[u8], offset: usize) -> Option<u16>
 {
     let slice = bytes.get(offset..offset.checked_add(2)?)?;
     return Some(u16::from_le_bytes(slice.try_into().ok()?));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn decrypt_save_with_key_recovers_a_plaintext_psin_body()
+    {
+        let mut header = vec![0u8; HEADER_SIZE];
+        header[..4].copy_from_slice(&1u32.to_be_bytes());
+        let checksum = title_checksum(&header).expect("checksum");
+        let checksum_offset = TITLE_END;
+        header[checksum_offset..checksum_offset + 4].copy_from_slice(&checksum.to_be_bytes());
+        let mut plain = header.clone();
+        plain.extend_from_slice(b"PSIN0123456789ab");
+        let mut key = [0u8; 32];
+        for (index, slot) in key.iter_mut().enumerate()
+        {
+            *slot = u8::try_from(index).expect("index fits");
+        }
+        let round_keys = aes::expand_key(&key);
+        let block = *b"PSIN0123456789ab";
+        let cipher = aes::encrypt_block(&round_keys, block);
+        let mut encrypted = header;
+        encrypted.extend_from_slice(&cipher);
+        let decrypted = decrypt_save_with_key(&encrypted, &key).expect("decrypts");
+        assert_eq!(decrypted, plain);
+    }
 }
