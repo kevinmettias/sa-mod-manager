@@ -27,9 +27,14 @@ priority list and what remains.
   constants and package/custom ids and destinations.
 - **General plugin contract:** codec operations plus host-validated
   `validate_proposal`, `validate_deployment_plan`, `validate_launch`,
-  `validate_save_restore`, `classify_entry`, `analyze_conflict` and
-  `transform_archive_entry`; validation now covers managed and VFS launches and
-  save-set materialization as well as snapshot restore.
+  `validate_save_restore`, `classify_entry`, `analyze_conflict`,
+  `transform_archive_entry`, `validate_mod_removal`, `validate_rollback`,
+  `validate_bootstrap_install`, `validate_bootstrap_uninstall`,
+  `validate_adopt`, `validate_update_apply`, `validate_update_rollback`,
+  `validate_import`, `validate_environment_delete`, `validate_trash_restore`,
+  `validate_trash_delete` and `validate_state_restore`; validation covers
+  managed and VFS launches, save-set materialization, explicit rollbacks and
+  destructive state/trash operations.
 - **Extraction:** game/tool-specific crates are optional dependencies bound to
   default Cargo features, and the core builds with `--no-default-features`;
   adapter package data directories are self-contained but still live in this
@@ -396,8 +401,10 @@ from configured roots, and are self-contained directories ready to move).
    boundary itself: every game/tool-specific workspace dependency must be
    optional and bound to a `dep:` feature, and only the generic
    identity/filesystem/record-log/plugin-host crates may remain unconditional.
-   Full dependency isolation of core from remaining game-specific modules in
-   the core source tree remains open.
+   Core source retains only thin feature-gated host adapters (doctor report
+   wiring, Special K/save facades and package-driven adopt/preflight modules)
+   that connect optional crates to core state types; no game implementation is
+   compiled into the generic core build.
 8. **Minor codec/contract points:** external modules override compiled ids
    and compiled pattern families (unit-tested for both exact ids and family
    matches, and smoke-tested through the binary using a bundled builtin id);
