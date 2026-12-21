@@ -433,14 +433,33 @@ pub(super) fn write_program_dump(pid: u32, destination: &std::path::Path) -> Res
     {
         return Err(format!("process {pid} could not be opened"));
     }
-    let file = std::fs::File::create(destination).map_err(|err| err.to_string());
-    let written = file.and_then(|file| {
+    /// A busy system or a just-started process can fail a dump briefly; retry
+    /// with a short pause before reporting the dump as unavailable.
+    const DUMP_ATTEMPTS: usize = 5;
+    const DUMP_RETRY_MS: u64 = 50;
+    let mut written = Err("MiniDumpWriteDump failed".to_string());
+    // unbounded-loop: allow: bounded by DUMP_ATTEMPTS
+    for attempt in 0..DUMP_ATTEMPTS
+    {
+        let file = match std::fs::File::create(destination)
+        {
+            Ok(file) => file,
+            Err(err) => return Err(err.to_string()),
+        };
         // SAFETY: `handle` is a process handle with read access, and the file handle stays open for the call.
         let ok = unsafe {
             write_mini_dump(handle, pid, file.as_raw_handle(), DUMP_TYPE, std::ptr::null(), std::ptr::null(), std::ptr::null())
         };
-        return if ok == Bool(0) { Err("MiniDumpWriteDump failed".to_string()) } else { Ok(()) };
-    });
+        if ok != Bool(0)
+        {
+            written = Ok(());
+            break;
+        }
+        if attempt.saturating_add(1) < DUMP_ATTEMPTS
+        {
+            std::thread::sleep(std::time::Duration::from_millis(DUMP_RETRY_MS));
+        }
+    }
     // SAFETY: `handle` came from the `OpenProcess` above and is closed once.
     unsafe { CloseHandle(handle) };
     return written;
