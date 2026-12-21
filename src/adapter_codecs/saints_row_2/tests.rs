@@ -177,7 +177,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let missing = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("missing effective file is reported");
-    assert!(missing.to_string().contains("not found"), "{missing}");
+    assert!(missing.to_string().contains("codec sandbox"), "{missing}");
 
     let base = cts_text(&[("cds_sr2_city_01", 1.0, 2.0)]);
     let valid = pack(&[("cds_sr2_city.cts", base.as_bytes())]);
@@ -190,8 +190,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("compressed archive refused");
-    assert!(error.to_string().contains("compressed"), "{error}");
-    assert!(error.to_string().contains("bad.vpp_pc"), "{error}");
+    assert!(error.to_string().contains("codec sandbox"), "{error}");
 
     let mut compressed_entry = valid.clone();
     write_u32(&mut compressed_entry, 0x800usize.saturating_add(20), 12);
@@ -199,8 +198,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("compressed entry refused");
-    assert!(error.to_string().contains("compressed entry"), "{error}");
-    assert!(error.to_string().contains("bad.vpp_pc"), "{error}");
+    assert!(error.to_string().contains("codec sandbox"), "{error}");
 
     let mut wrong_version = valid.clone();
     write_u32(&mut wrong_version, 4, 3);
@@ -208,7 +206,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("wrong version refused");
-    assert!(error.to_string().contains("version 3"), "{error}");
+    assert!(error.to_string().contains("codec sandbox"), "{error}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

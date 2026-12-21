@@ -86,18 +86,23 @@ const GTA_V_SAVE: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(GtaVSave),
 };
 
+/// The official Saints Row 2 CTS/CDS codecs compiled to a sandboxed
+/// WebAssembly module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const SAINTS_ROW_2_CTS_WASM: &[u8] =
+    include_bytes!("../modules/saints-row-2.cts.wasm");
+
 const SAINTS_ROW_2_CTS: BuiltinImplementation = BuiltinImplementation {
     name: "saints-row-2.cts-navpoints",
     family: false,
     capabilities: &[BuiltinCapability::ItemNames, BuiltinCapability::SourceIdentity],
-    factory: || Box::new(SaintsRow2Cts),
+    factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_CTS_WASM }),
 };
 
 const SAINTS_ROW_2_CDS: BuiltinImplementation = BuiltinImplementation {
     name: "saints-row-2.cds-positions",
     family: false,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MarkerPositions],
-    factory: || Box::new(SaintsRow2Cds),
+    factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_CTS_WASM }),
 };
 
 const SAINTS_ROW_2_PEG: BuiltinImplementation = BuiltinImplementation {
@@ -328,6 +333,117 @@ mod tests
         );
         std::fs::remove_dir_all(&root).expect("remove fixture folder");
     }
+
+    #[test]
+    fn the_saints_row_2_codecs_run_as_sandboxed_wasm_modules()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-sr2-wasm-{}-{nanos}",
+            std::process::id()
+        ));
+        let mods = root.join("Mods");
+        std::fs::create_dir_all(&mods).expect("create fixture folder");
+        let content = "$Navpoint: cds_sr2_city_a\n$Pos: <1.5 2.5 3.5>\n\
+$Navpoint: cds_sr2_city_a\n$Pos: <9 9 9>\n\
+$Navpoint: \"other\"\n$Pos: <4 5 6>\n";
+        std::fs::write(mods.join("cds_sr2_city.cts"), content).expect("write fixture");
+        let plugin = WasmCodecPlugin {
+            bytes: SAINTS_ROW_2_CTS_WASM,
+        };
+        let items = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.cts-navpoints",
+                    "operation": "item_names",
+                    "file": "cds_sr2_city.cts",
+                    "prefix": "cds_sr2_city_",
+                }),
+                &root,
+            )
+            .expect("embedded wasm CTS module runs");
+        assert_eq!(
+            items.get("items"),
+            Some(&json!([["cds_sr2_city_a", "cds_sr2_city_a"]]))
+        );
+        let positions = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.cds-positions",
+                    "operation": "marker_positions",
+                }),
+                &root,
+            )
+            .expect("embedded wasm CDS module runs");
+        assert_eq!(positions.get("positions"), Some(&json!([[1.5, 3.5]])));
+        let identity = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.cds-positions",
+                    "operation": "source_identity",
+                }),
+                &root,
+            )
+            .expect("embedded wasm source identity runs");
+        assert_eq!(
+            identity.get("identity").and_then(Value::as_str),
+            Some("sha256:6695be4b4e838b4f515a8c8fe8c5ee5f83694e30b46d3a34b1c1c2858e7befde")
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
+    }
+
+    #[test]
+    fn the_saints_row_2_codecs_read_a_vpp_pc_archive()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-builtin-sr2-vpp-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture folder");
+        let content = b"$Navpoint: cds_sr2_city_vpp\n$Pos: <7 8 9>\n";
+        let mut archive = vec![0u8; 0x2000];
+        archive[..4].copy_from_slice(&0x5189_0ACEu32.to_le_bytes());
+        archive[4..8].copy_from_slice(&4u32.to_le_bytes());
+        archive[0x154..0x158].copy_from_slice(&1u32.to_le_bytes());
+        archive[0x15c..0x160].copy_from_slice(&28u32.to_le_bytes());
+        archive[0x160..0x164].copy_from_slice(&17u32.to_le_bytes());
+        archive[0x164..0x168].copy_from_slice(&4u32.to_le_bytes());
+        archive[0x16c..0x170].copy_from_slice(&u32::MAX.to_le_bytes());
+        archive[0x800..0x804].copy_from_slice(&0u32.to_le_bytes());
+        archive[0x804..0x808].copy_from_slice(&0u32.to_le_bytes());
+        archive[0x80c..0x810].copy_from_slice(&0u32.to_le_bytes());
+        archive[0x810..0x814].copy_from_slice(
+            &u32::try_from(content.len()).unwrap_or(0).to_le_bytes(),
+        );
+        archive[0x814..0x818].copy_from_slice(&u32::MAX.to_le_bytes());
+        archive[0x1000..0x100d].copy_from_slice(b"cds_sr2_city\0");
+        archive[0x1800..0x1804].copy_from_slice(b"cts\0");
+        archive.extend_from_slice(content);
+        std::fs::write(root.join("city.vpp_pc"), archive).expect("write archive fixture");
+        let plugin = WasmCodecPlugin {
+            bytes: SAINTS_ROW_2_CTS_WASM,
+        };
+        let positions = plugin
+            .invoke(
+                &json!({
+                    "contract": "1.0",
+                    "codec_id": "saints-row-2.cds-positions",
+                    "operation": "marker_positions",
+                }),
+                &root,
+            )
+            .expect("embedded wasm module reads the archive");
+        assert_eq!(positions.get("positions"), Some(&json!([[7.0, 9.0]])));
+        std::fs::remove_dir_all(&root).expect("remove fixture folder");
+    }
 }
 
 struct GtaVSave;
@@ -347,74 +463,6 @@ impl NativePlugin for GtaVSave
                     .decrypt_save(install_root, &bytes)
                     .map_err(|error| codec_error(error.to_string()))?;
                 Ok(json!({ "bytes_hex": encode_hex(&plain) }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
-    }
-}
-
-struct SaintsRow2Cts;
-
-impl NativePlugin for SaintsRow2Cts
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let codecs = sa_mod_manager_volition_codecs::saints_row_2::SaintsRow2Codecs::new();
-        return match operation
-        {
-            "item_names" =>
-            {
-                let file = required_str(request, codec_id, "file")?;
-                let prefix = required_str(request, codec_id, "prefix")?;
-                let items = codecs
-                    .item_names(codec_id, install_root, file, prefix)
-                    .map_err(|error| codec_error(error.to_string()))?
-                    .map(|pairs| {
-                        pairs
-                            .into_iter()
-                            .map(|(key, name)| json!([key, name]))
-                            .collect::<Vec<Value>>()
-                    });
-                Ok(json!({ "items": items }))
-            }
-            "source_identity" =>
-            {
-                let identity = codecs
-                    .file_source_identity(install_root, "cds_sr2_city.cts")
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
-    }
-}
-
-struct SaintsRow2Cds;
-
-impl NativePlugin for SaintsRow2Cds
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let codecs = sa_mod_manager_volition_codecs::saints_row_2::SaintsRow2Codecs::new();
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let identity = codecs
-                    .file_source_identity(install_root, "cds_sr2_city.cts")
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            "marker_positions" =>
-            {
-                let positions = codecs
-                    .marker_positions(codec_id, install_root)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "positions": positions }))
             }
             _ => Err(operation_error(codec_id, operation)),
         };

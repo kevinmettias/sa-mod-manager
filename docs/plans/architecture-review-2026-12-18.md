@@ -234,12 +234,14 @@ from configured roots, and are self-contained directories ready to move).
    codec modules use. The plugin host enforces the same contract version,
    request encoding and response validation for native and sandboxed codecs,
    and core has no direct dependency on the game codec crates or their
-   wrapper types. The official GTA SA positions codec now ships as a
-   sandboxed WebAssembly module compiled from the
+   wrapper types. The official GTA SA positions codec and the Saints Row 2
+   CTS/CDS codecs now ship as sandboxed WebAssembly modules compiled from the
    `sa-mod-manager-wasm-codec-guest` Rust guest crate (checked-in module bytes
    under `sa-mod-manager-builtin-codecs/modules`, run under the same sandbox
-   limits and host validation); the other official codecs remain host-compiled
-   native plugins pending port. The sandbox filesystem ABI exposes contained
+   limits and host validation); the CTS/CDS module reads loose `Mods` files and
+   `VPP_PC` v4 archives through the contained filesystem ABI. The remaining
+   official codecs (GTA SA radar, GTA V save, Saints Row 2 PEG and Saints Row 3
+   VBM) remain host-compiled native plugins pending port. The sandbox filesystem ABI exposes contained
    `file_size`, range reads and JSON directory listings alongside whole-file
    `read_file`, all bounded to the install root, and executes module calls on
    a bounded sandbox worker stack. The `builtin-codecs` Cargo feature is on by default
@@ -703,10 +705,11 @@ so another package's presence cannot reactivate fallbacks.
    `GameAdapterId` and its compatibility methods and dispatch were deleted;
    official codecs register through the same JSON plugin contract and package
    `codecs.toml` declarations. Adapter packages remain in this repository
-   pending independent repositories. The GTA SA positions official codec is
-   now a sandboxed Rust WebAssembly module (`sa-mod-manager-wasm-codec-guest`)
-   with checked-in module bytes; the remaining official codecs are still
-   host-compiled native plugins, with the contained
+   pending independent repositories. The GTA SA positions and Saints Row 2
+   CTS/CDS official codecs are now sandboxed Rust WebAssembly modules
+   (`sa-mod-manager-wasm-codec-guest`) with checked-in module bytes; the
+   remaining official codecs (GTA SA radar, GTA V save, Saints Row 2 PEG and
+   Saints Row 3 VBM) are still host-compiled native plugins, with the contained
    range-read/file-size/directory-listing ABI in place for their port.
 
 The remaining boundary regression test keeps game-identity string comparisons
