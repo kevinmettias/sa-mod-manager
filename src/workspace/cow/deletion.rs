@@ -2,6 +2,83 @@
 
 use super::{log_info, log_warn, Path, AppError, acquire_run_lock, deployment_directory, has_environment_hold, human_bytes};
 
+/// Let package-declared executable plugins validate moving an environment to
+/// trash before any deployment directory is changed.
+fn validate_environment_delete(
+    game_root: &Path,
+    profile_name: &str,
+    deployments: &Path,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_environment_delete_with_plugins(
+        &spec.plugins,
+        game_root,
+        profile_name,
+        deployments,
+    );
+}
+
+pub(super) fn validate_environment_delete_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    profile_name: &str,
+    deployments: &Path,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_environment_delete"))
+    {
+        return Ok(());
+    }
+    let payload = serde_json::json!({
+        "profile": profile_name,
+        "environment_root": deployments.display().to_string(),
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_environment_delete")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_environment_delete",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid environment delete verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the environment delete: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Remove an environment into the manager trash. Returns whether one existed.
 pub(crate) fn delete_environment(
     game_root: &Path,
@@ -16,6 +93,7 @@ pub(crate) fn delete_environment(
     {
         return Ok(false);
     }
+    validate_environment_delete(game_root, profile_name, &deployments)?;
     super::super::trash::move_paths_to_trash(game_root, "cow", &[deployments])?;
     match super::super::trash::prune_trash_kind(
         game_root,

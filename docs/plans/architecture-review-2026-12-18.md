@@ -303,9 +303,10 @@ from configured roots, and are self-contained directories ready to move).
    plugins before writing local packages or profiles, update batches run
    `validate_update_apply` plugins before snapshots, batch records or imported
    sources are written, and package imports run `validate_import` plugins
-   before staging or writing library/mod records (accept, reject and malformed
-   verdicts unit-tested for each). Further host-validated operations remain
-   open as new mutation paths are added.
+   before staging or writing library/mod records, and `environment delete`
+   runs `validate_environment_delete` plugins before moving a deployment to
+   trash (accept, reject and malformed verdicts unit-tested for each). Further
+   host-validated operations remain open as new mutation paths are added.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,
