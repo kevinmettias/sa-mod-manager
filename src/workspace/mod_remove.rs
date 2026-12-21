@@ -12,7 +12,7 @@ use self::bootstrap_guard::{recorded_bootstrap_files, bootstrap_still_installed}
 use self::keyed_records::forget_mod_records;
 
 /// What removing an imported mod would delete or edit.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct ModRemoval
 {
     pub(crate) id: String,
@@ -123,6 +123,7 @@ pub(crate) fn remove_mod(
     {
         return Err(bootstrap_still_installed(&removal.id, files));
     }
+    validate_mod_removal(game_root, &removal, keep_library)?;
     let state = state_directory(game_root);
     let profiles_dir = state.join("profiles");
     let profile_paths: Vec<PathBuf> = removal
@@ -195,6 +196,80 @@ pub(crate) fn remove_mod(
         removal.library_dir = None;
     }
     return Ok(removal);
+}
+
+/// Let package-declared executable plugins validate a mod removal before any
+/// profile or folder is touched.
+fn validate_mod_removal(
+    game_root: &Path,
+    removal: &ModRemoval,
+    keep_library: bool,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_mod_removal_with_plugins(&spec.plugins, game_root, removal, keep_library);
+}
+
+fn validate_mod_removal_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    removal: &ModRemoval,
+    keep_library: bool,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_mod_removal"))
+    {
+        return Ok(());
+    }
+    let removal_value = serde_json::to_value(removal)
+        .map_err(|err| AppError::Tool(format!("serialize mod removal: {err}")))?;
+    let payload = serde_json::json!({
+        "removal": removal_value,
+        "keep_library": keep_library,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_mod_removal")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_mod_removal",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid removal verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the mod removal: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
 }
 
 #[cfg(test)]

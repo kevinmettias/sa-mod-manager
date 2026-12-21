@@ -358,3 +358,96 @@ fn a_mod_with_a_bootstrap_install_is_kept_until_the_install_is_undone()
     assert!(state.join("mods").join("loader").is_dir(), "nothing is removed");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+fn removal_plugin_fixture(
+    game_root: &Path,
+    name: &str,
+    response: &str,
+) -> crate::capabilities::package_store::ExternalPluginSpec
+{
+    let plugins = game_root.join("plugins");
+    fs::create_dir_all(&plugins).fixture("create plugin fixture folder");
+    let module_path = plugins.join(format!("{name}.wasm"));
+    let escaped = response
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"");
+    let wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{escaped}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.len()
+    );
+    fs::write(&module_path, wat::parse_str(&wat).expect("compile removal plugin"))
+        .fixture("write removal plugin");
+    return crate::capabilities::package_store::ExternalPluginSpec {
+        id: crate::prelude::CodecId::parse("seventh.removal").expect("valid plugin id"),
+        module: format!("{name}.wasm"),
+        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        operations: vec!["validate_mod_removal".to_string()],
+        module_path,
+    };
+}
+
+fn removal_plugin_root(name: &str) -> (PathBuf, ModRemoval)
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-modremove-plugin-{name}-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    fs::create_dir_all(state.join("mods").join("probe")).fixture("create fixture");
+    fs::write(
+        state.join("mods").join("probe").join("mod.json"),
+        r#"{"version":1,"id":"probe","package":"x","install_roots":[]}"#,
+    )
+    .fixture("write fixture");
+    let removal = plan_mod_removal(&root, "probe").fixture("plan removal");
+    return (root, removal);
+}
+
+#[test]
+fn a_removal_plugin_can_accept_or_reject_a_mod_removal()
+{
+    let (root, removal) = removal_plugin_root("verdicts");
+    let accept = removal_plugin_fixture(&root, "accept", r#"{"accepted":true}"#);
+    validate_mod_removal_with_plugins(&[accept], &root, &removal, false)
+        .fixture("accept removal");
+    let reject = removal_plugin_fixture(
+        &root,
+        "reject",
+        r#"{"accepted":false,"reason":"removal policy violation"}"#,
+    );
+    let error = validate_mod_removal_with_plugins(&[reject], &root, &removal, false)
+        .expect_err("a rejecting plugin refuses the mod removal");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.removal") && message.contains("removal policy violation"),
+        "{message}"
+    );
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn a_removal_plugin_returning_an_invalid_verdict_is_refused()
+{
+    let (root, removal) = removal_plugin_root("invalid");
+    let invalid = removal_plugin_fixture(&root, "invalid", r#"{"accepted":"yes"}"#);
+    let error = validate_mod_removal_with_plugins(&[invalid], &root, &removal, false)
+        .expect_err("a malformed verdict is refused");
+    let message = error.to_string();
+    assert!(
+        message.contains("seventh.removal")
+            && message.contains("invalid removal verdict"),
+        "{message}"
+    );
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
