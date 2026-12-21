@@ -16,18 +16,13 @@ pub(crate) fn snapshot_candidates_for_rules(
     {
         return Ok(Vec::new());
     };
-    let files = if spec.recursive
+    let Some(strategy) = spec.strategy else
     {
-        collect_files_recursive(root)?
-    }
-    else
+        return Ok(Vec::new());
+    };
+    let files = match strategy
     {
-        fs::read_dir(root)
-            .with_context(|| format!("read save directory {}", root.display()))?
-            .filter_map(|entry| entry.ok())
-            .map(|entry| entry.path())
-            .filter(|path| path.is_file())
-            .collect()
+        crate::game::SaveStrategy::RuleScan => rule_scan_files(root, spec)?,
     };
     let extra_files: Vec<String> = spec
         .snapshot_extra_files
@@ -72,6 +67,21 @@ pub(crate) fn snapshot_candidates_for_rules(
     return Ok(selected);
 }
 
+fn rule_scan_files(root: &Path, spec: &crate::prelude::SaveSpec) -> Result<Vec<PathBuf>, AppError>
+{
+    if spec.recursive
+    {
+        return collect_files_recursive(root);
+    }
+    let paths: Vec<PathBuf> = fs::read_dir(root)
+        .with_context(|| format!("read save directory {}", root.display()))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .collect();
+    return Ok(paths);
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -91,6 +101,7 @@ mod tests
             fs::write(profile.join(name), b"x").fixture("profile file");
         }
         let spec = crate::prelude::SaveSpec {
+            strategy: Some(crate::game::SaveStrategy::RuleScan),
             digit_prefixes: vec!["sgta4".to_string()],
             snapshot_directories: vec!["profiles".to_string()],
             snapshot_extra_files: vec!["controlmap.dat".to_string()],
@@ -122,6 +133,7 @@ mod tests
             fs::write(root.join(name), b"x").fixture("save file");
         }
         let spec = crate::prelude::SaveSpec {
+            strategy: Some(crate::game::SaveStrategy::RuleScan),
             suffixes: vec![".sv7".to_string()],
             snapshot_exclude_files: vec!["seventh_skip.sv7".to_string()],
             snapshot_exclude_patterns: vec!["cache*".to_string()],

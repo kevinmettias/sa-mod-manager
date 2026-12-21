@@ -46,37 +46,43 @@ single long function, and then says why in a `file-size: allow:` comment.
 - `evidence` — why detection succeeded, shown by `games`.
 
 `StrategySelection` names the strategy for placement, deployment, load order,
-conflict handling, launch, saves and bootstrap. Each id lives in the capability
-policy file that executes it — `placement.toml`, `deployment.toml`,
-`load-order.toml`, `conflicts.toml`, `launch.toml`, `saves.toml` and
-`bootstrap.toml` — and `StrategySelection::for_package` derives the reported
-table from those same resolved specs. There is no separate `game.toml`
-`[strategies]` table; the package loader rejects it so a reported id cannot
-drift from execution. Current implementations:
+conflict handling, launch, saves and bootstrap. Each policy file declares the
+strategy it executes — `placement.toml`, `deployment.toml`, `load-order.toml`,
+`conflicts.toml`, `launch.toml`, `saves.toml` and `bootstrap.toml` — and the
+package loader resolves that id to a typed strategy enum
+(`PlacementStrategy`, `DeploymentStrategy`, `LoadOrderStrategy`,
+`ConflictStrategy`, `LaunchStrategy`, `SaveStrategy`, `BootstrapStrategy`),
+rejecting an id the host does not implement. Execution dispatches on the
+resolved enum and `StrategySelection::for_package` reports the same enum's
+`id()`, so a reported id cannot drift from execution. There is no separate
+`game.toml` `[strategies]` table; the package loader rejects it. Current
+strategies:
 
-| Concern | SA | GTA IV | GTA V | Saints Row |
-|---|---|---|---|---|
-| placement | `modloader` | `gta-iv-loose` | `gta-v-loose` | `saints-row-loose` |
-| deployment | `copy` (journaled) | `copy` | `copy` | `copy` |
-| load order | `modloader-priority` | `asi-alpha` | `asi-alpha` | `none` |
-| conflict | `modloader-virtual` | `path` | `path` | `path` |
-| saves | `gta-sa` | `gta-iv` | `gta-v` | `saints-row-2` / `saints-row-3` / `saints-row-3-remastered` |
-| bootstrap | `gta-sa` | `gta-iv` | `gta-v` | `saints-row` |
+| Concern | Strategy id | Packages |
+|---|---|---|
+| placement | `destination-map` | all adapter packages |
+| deployment | `copy` (journaled) | all adapter packages |
+| load order | `profile` / `alphabetical` / `none` | SA / GTA IV, GTA V / Saints Row |
+| conflict | `modloader-virtual` / `path` | SA / GTA IV, GTA V, Saints Row |
+| launch | `exe` | all adapter packages |
+| saves | `rule-scan` | all adapter packages |
+| bootstrap | `verification-rules` | all adapter packages |
 
-Placement, overlay and unknown-folder routing resolve the loaded package's
-`placement.toml`; saves locations, scanning, snapshots and in-tree user data
-resolve `saves.toml`; bootstrap verification resolves `bootstrap.toml`;
-conflict behavior resolves through `ConflictStrategy` (`modloader-virtual`
-merges shared game resources, `path` does not); load order resolves through
+Placement, overlay and unknown-folder routing execute the package's
+`placement.toml` policy through `PlacementStrategy::DestinationMap`; saves
+locations, scanning, snapshots and in-tree user data execute `saves.toml`
+through `SaveStrategy::RuleScan`; bootstrap verification executes
+`bootstrap.toml` through `BootstrapStrategy::VerificationRules`; conflict
+behavior resolves through `ConflictStrategy` (`modloader-virtual` merges shared
+game resources, `path` does not); load order resolves through
 `LoadOrderStrategy` (`modloader-priority` and `none` use the profile's numeric
 load order then id, `asi-alpha` orders by id); launch resolution and deployment
-materialization resolve `LaunchStrategy` and `DeploymentStrategy`. Changing a
-policy file changes both execution and the reported selection, because they
-read the same resolved value.
+materialization resolve `LaunchStrategy` and `DeploymentStrategy`.
 
-Save classification has one predicate: `SaveScanKind::matches_file_name`, which
-scanning, snapshots, package content classification, copy protection and
-session capture all ask. A second hand-written list in any of them is a defect.
+Save classification has one predicate: `SaveSpec::matches_file_name`, which
+scans through the resolved `SaveStrategy` and is asked by scanning, snapshots,
+package content classification, copy protection and session capture. A second
+hand-written list in any of them is a defect.
 
 Adapters also supply data the package layer consults without naming a mod:
 declared executables (a bundled game executable becomes an explicit manual

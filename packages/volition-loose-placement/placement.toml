@@ -1,4 +1,4 @@
-strategy = "saints-row-loose"
+strategy = "destination-map"
 # Loose game-root placement shared by Volition's open-world titles.
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 

@@ -5,6 +5,7 @@ pub(crate) use sa_mod_manager_game_strategies::LoadOrderStrategy;
 
 #[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: LoadOrderStrategy
 pub(crate) enum LoadOrderStrategy
 {
     ModLoaderPriority,
@@ -36,13 +37,13 @@ impl LoadOrderStrategy
         return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
     }
 
-    pub(crate) fn from_package_strategy(strategy: &str) -> Self
+    pub(crate) fn policy_id(self) -> &'static str
     {
-        return match strategy
+        return match self
         {
-            "alphabetical" => LoadOrderStrategy::AsiAlpha,
-            "profile" => LoadOrderStrategy::ModLoaderPriority,
-            _ => LoadOrderStrategy::None,
+            LoadOrderStrategy::ModLoaderPriority => "profile",
+            LoadOrderStrategy::AsiAlpha => "alphabetical",
+            LoadOrderStrategy::None => "none",
         };
     }
 }

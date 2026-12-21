@@ -1,4 +1,4 @@
-strategy = "saints-row"
+strategy = "verification-rules"
 # Runtime checks for a Saints Row 2 install and the executable whose
 # large-address-aware flag the bootstrap report shows.
 [[check]]

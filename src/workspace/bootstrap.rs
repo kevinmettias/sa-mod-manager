@@ -47,8 +47,18 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     {
         return finish_bootstrap_report(game_root, Vec::new());
     };
+    let Some(strategy) = spec.strategy else
+    {
+        return finish_bootstrap_report(game_root, Vec::new());
+    };
     let compiled_version_detector = context.compiled_version_detector_enabled();
-    return collect_spec_bootstrap(game_root, &spec, compiled_version_detector);
+    return match strategy
+    {
+        crate::game::BootstrapStrategy::VerificationRules =>
+        {
+            collect_spec_bootstrap(game_root, &spec, compiled_version_detector)
+        }
+    };
 }
 
 /// Run the checks a package's `bootstrap.toml` declares: file/folder checks

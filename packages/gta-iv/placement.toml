@@ -1,4 +1,4 @@
-strategy = "gta-iv-loose"
+strategy = "destination-map"
 loader_destination = "modloader"
 apply_order = ["bootstrap", "modloader", "cleo", "cleo_modules", "cleo_plugins", "cleo_text", "cleo_saves", "scripts", "asi", "direct-managed"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]

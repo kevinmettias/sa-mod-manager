@@ -1,4 +1,5 @@
 # Save file suffixes shared by the legacy and remastered third title.
 [saves]
+strategy = "rule-scan"
 recursive = false
 suffixes = [".sr3s_pc", ".sr3s"]

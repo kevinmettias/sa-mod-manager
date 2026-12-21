@@ -5,6 +5,7 @@ pub(crate) use sa_mod_manager_game_strategies::DeploymentStrategy;
 
 #[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: DeploymentStrategy
 pub(crate) enum DeploymentStrategy
 {
     Copy,

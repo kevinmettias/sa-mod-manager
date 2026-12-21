@@ -3,6 +3,7 @@
 
 /// The conflict policy a variant's `StrategySelection.conflict` names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: ConflictStrategy
 pub enum ConflictStrategy
 {
     /// ModLoader resolves files in per-mod sandbox folders and merges shared

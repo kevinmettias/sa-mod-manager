@@ -318,8 +318,7 @@ impl GameContext
     /// same policy file launch execution reads.
     pub(crate) fn launch_strategy(&self) -> Option<crate::game::LaunchStrategy>
     {
-        let spec = self.launch_spec()?;
-        return crate::game::LaunchStrategy::from_id(spec.strategy.as_deref()?);
+        return self.launch_spec()?.strategy;
     }
 
     /// Loader file names the resolved packages declare in `discovery.toml`.
@@ -391,13 +390,28 @@ impl GameContext
             .find_map(|package| package.placement.as_ref());
     }
 
+    /// The placement strategy the loaded package's policy declares.
+    pub(crate) fn placement_strategy(&self) -> Option<crate::game::PlacementStrategy>
+    {
+        return self.placement_spec()?.strategy;
+    }
+
+    /// The destination map produced by executing the loaded package's
+    /// placement strategy against its policy.
+    pub(crate) fn placement_map(&self) -> Option<crate::game::DestinationMap>
+    {
+        let spec = self.placement_spec()?;
+        let strategy = spec.strategy?;
+        return Some(crate::game_strategies::resolve_placement(strategy, spec));
+    }
+
     /// The game-relative destination a readme line spells out as a path, using
     /// the loaded package's readme vocabulary when present, else the compiled
     /// adapter vocabulary.
     pub(crate) fn readme_path_target(&self, line: &str) -> Option<PathBuf>
     {
-        let spec = self.placement_spec()?;
-        return crate::game_strategies::DestinationMap::from_spec(spec)
+        return self
+            .placement_map()?
             .readme_path_target(&self.root, line);
     }
 
@@ -416,7 +430,7 @@ impl GameContext
                 .find(|package| package.deployment.is_some())
         };
         let spec = package.and_then(|package| package.deployment.as_ref())?;
-        return crate::game::DeploymentStrategy::from_id(&spec.strategy);
+        return Some(spec.strategy);
     }
 
     /// Conflict policy for this game, from package conflicts policy (path when
@@ -435,10 +449,7 @@ impl GameContext
         };
         if let Some(spec) = package.and_then(|package| package.conflicts.as_ref())
         {
-            if let Some(strategy) = crate::game::ConflictStrategy::from_id(&spec.strategy)
-            {
-                return strategy;
-            }
+            return spec.strategy;
         }
         return crate::game::ConflictStrategy::Path;
     }
@@ -839,7 +850,7 @@ impl GameContext
     {
         if let Some(spec) = self.load_order_spec()
         {
-            return crate::game::LoadOrderStrategy::from_package_strategy(&spec.strategy);
+            return spec.strategy;
         }
         return crate::game::LoadOrderStrategy::None;
     }

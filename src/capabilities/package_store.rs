@@ -164,9 +164,10 @@ impl DiscoverySpec
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PlacementSpec
 {
-    /// Strategy id this placement policy executes as (declared in
-    /// `placement.toml`); reporting reads this same field.
-    pub(crate) strategy: Option<String>,
+    /// Placement strategy this policy executes (declared in
+    /// `placement.toml`); execution dispatches on it and reporting reads it.
+    // strategy-selection: strategy
+    pub(crate) strategy: Option<crate::game::PlacementStrategy>,
     pub(crate) destinations: std::collections::BTreeMap<DestinationId, String>,
     /// Folder prefixes a package source may already carry as a game-tree path
     /// (`update/`, `common/`, ...); the tree is kept from that segment onward.
@@ -491,9 +492,10 @@ pub(crate) struct BootstrapExecutableSpec
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct BootstrapSpec
 {
-    /// Strategy id this bootstrap policy executes as (declared in
-    /// `bootstrap.toml`); reporting reads this same field.
-    pub(crate) strategy: Option<String>,
+    /// Bootstrap strategy this policy executes (declared in
+    /// `bootstrap.toml`); execution dispatches on it and reporting reads it.
+    // strategy-selection: strategy
+    pub(crate) strategy: Option<crate::game::BootstrapStrategy>,
     pub(crate) executables: Vec<BootstrapExecutableSpec>,
     pub(crate) checks: Vec<BootstrapCheckSpec>,
     pub(crate) large_address_aware: Vec<BootstrapLaaSpec>,
@@ -598,12 +600,13 @@ pub(crate) struct PluginsSpec
 }
 
 /// Ordering policy a package declares for its game's mods.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LoadOrderSpec
 {
     /// `profile` orders by the profile's load order then id; `alphabetical`
     /// orders enabled mods by id alone.
-    pub(crate) strategy: String,
+    // strategy-selection: strategy
+    pub(crate) strategy: crate::game::LoadOrderStrategy,
 }
 
 /// One runtime file an adopted profile keeps visible, labelled for the report.
@@ -660,9 +663,10 @@ pub(crate) struct PlatformLauncherSpec
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct LaunchSpec
 {
-    /// Strategy id this launch policy executes as (declared in `launch.toml`);
+    /// Launch strategy this policy executes (declared in `launch.toml`);
     /// reporting and launch resolution read this same field.
-    pub(crate) strategy: Option<String>,
+    // strategy-selection: strategy
+    pub(crate) strategy: Option<crate::game::LaunchStrategy>,
     pub(crate) direct_programs: Vec<String>,
     pub(crate) platform_launcher_games: Vec<String>,
     pub(crate) platform_launchers: Vec<PlatformLauncherSpec>,
@@ -912,18 +916,20 @@ pub(crate) struct HazardsSpec
 
 /// How a run materializes files into the game folder, declared by
 /// `deployment.toml`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DeploymentSpec
 {
-    pub(crate) strategy: String,
+    // strategy-selection: strategy
+    pub(crate) strategy: crate::game::DeploymentStrategy,
 }
 
 /// How the game's loader resolves two mods sharing one asset, declared by
 /// `conflicts.toml`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ConflictsSpec
 {
-    pub(crate) strategy: String,
+    // strategy-selection: strategy
+    pub(crate) strategy: crate::game::ConflictStrategy,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -4061,13 +4067,12 @@ fn parse_deployment_spec(path: &Path) -> Result<DeploymentSpec, String>
     {
         return Err(format!("{} must have a [deployment] table", path.display()));
     };
-    let strategy = required_text(table, "strategy")?.to_string();
-    if strategy != "copy"
-    {
-        return Err(format!(
-            "deployment strategy `{strategy}` must be `copy`"
-        ));
-    }
+    let strategy = required_strategy_id(
+        table,
+        "deployment",
+        &crate::game::DeploymentStrategy::ALL,
+        crate::game::DeploymentStrategy::id,
+    )?;
     return Ok(DeploymentSpec { strategy });
 }
 
@@ -4078,13 +4083,12 @@ fn parse_conflicts_spec(path: &Path) -> Result<ConflictsSpec, String>
     {
         return Err(format!("{} must have a [conflicts] table", path.display()));
     };
-    let strategy = required_text(table, "strategy")?.to_string();
-    if !matches!(strategy.as_str(), "path" | "modloader-virtual")
-    {
-        return Err(format!(
-            "conflicts strategy `{strategy}` must be `path` or `modloader-virtual`"
-        ));
-    }
+    let strategy = required_strategy_id(
+        table,
+        "conflicts",
+        &crate::game::ConflictStrategy::ALL,
+        crate::game::ConflictStrategy::id,
+    )?;
     return Ok(ConflictsSpec { strategy });
 }
 
@@ -4589,7 +4593,15 @@ fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
     {
         return Err(format!("{} must have a [destinations] table", path.display()));
     };
-    let strategy = parse_optional_strategy_id(&root, "placement")?;
+    let strategy = Some(
+        parse_strategy_id(
+            &root,
+            "placement",
+            &crate::game::PlacementStrategy::ALL,
+            crate::game::PlacementStrategy::id,
+        )?
+        .unwrap_or(crate::game::PlacementStrategy::DestinationMap),
+    );
     let runtime_providers = optional_string_list(&root, "runtime_providers")?;
     for provider in &runtime_providers
     {
@@ -4836,7 +4848,15 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
     {
         return Err(format!("{} must have a [saves] table", path.display()));
     };
-    let strategy = parse_optional_strategy_id(table, "saves")?;
+    let strategy = Some(
+        parse_strategy_id(
+            table,
+            "saves",
+            &crate::game::SaveStrategy::ALL,
+            crate::game::SaveStrategy::id,
+        )?
+        .unwrap_or(crate::game::SaveStrategy::RuleScan),
+    );
     let documents_folders = if table.contains_key("documents_folders")
     {
         parse_folder_list(table, "documents_folders")?
@@ -5913,7 +5933,15 @@ fn validate_variant_path(what: &str, path: &str) -> Result<(), String>
 fn parse_bootstrap_spec(path: &Path) -> Result<BootstrapSpec, String>
 {
     let root = parse_toml_table(path)?;
-    let strategy = parse_optional_strategy_id(&root, "bootstrap")?;
+    let strategy = Some(
+        parse_strategy_id(
+            &root,
+            "bootstrap",
+            &crate::game::BootstrapStrategy::ALL,
+            crate::game::BootstrapStrategy::id,
+        )?
+        .unwrap_or(crate::game::BootstrapStrategy::VerificationRules),
+    );
     let checks = parse_checks_table(&root, path)?;
     let executables = match root.get("executable").and_then(toml::Value::as_array)
     {
@@ -6044,13 +6072,16 @@ fn parse_toml_table(path: &Path) -> Result<toml::Table, String>
     return Ok(root);
 }
 
-/// A strategy id declared by the capability policy file that executes it. The
-/// same field is reported as the resolved `StrategySelection`, so reporting
-/// cannot diverge from execution.
-fn parse_optional_strategy_id(
+/// The strategy a capability policy file executes. The id must name a
+/// strategy the host implements; the resolved value is both what execution
+/// dispatches on and what `StrategySelection` reports, so an unknown id is
+/// rejected at load rather than reported without effect.
+fn parse_strategy_id<T: Copy>(
     table: &toml::Table,
     section: &str,
-) -> Result<Option<String>, String>
+    supported: &[T],
+    id_of: fn(T) -> &'static str,
+) -> Result<Option<T>, String>
 {
     let Some(value) = table.get("strategy") else
     {
@@ -6061,17 +6092,32 @@ fn parse_optional_strategy_id(
         return Err(format!("field `{section}.strategy` must be a string"));
     };
     let trimmed = text.trim();
-    if trimmed.is_empty()
-        || trimmed.len() > 64
-        || !trimmed
-            .chars()
-            .all(|character| character.is_ascii_lowercase() || character.is_ascii_digit() || character == '-')
+    if let Some(strategy) = supported
+        .iter()
+        .copied()
+        .find(|strategy| id_of(*strategy) == trimmed)
     {
-        return Err(format!(
-            "field `{section}.strategy` value `{text}` must be a lowercase identifier"
-        ));
+        return Ok(Some(strategy));
     }
-    return Ok(Some(trimmed.to_string()));
+    let known: Vec<&str> = supported.iter().map(|strategy| id_of(*strategy)).collect();
+    return Err(format!(
+        "`{section}` strategy `{text}` is not supported (known strategies: {})",
+        known.join(", ")
+    ));
+}
+
+/// A strategy id a capability policy file requires. Missing is rejected
+/// instead of defaulting to a strategy the package never named.
+fn required_strategy_id<T: Copy>(
+    table: &toml::Table,
+    section: &str,
+    supported: &[T],
+    id_of: fn(T) -> &'static str,
+) -> Result<T, String>
+{
+    return parse_strategy_id(table, section, supported, id_of)?.ok_or_else(|| {
+        format!("field `{section}.strategy` is required: name the strategy this policy executes")
+    });
 }
 
 /// The eight-byte header `\0asm` + version 1 every WebAssembly 1.0 module
@@ -6105,13 +6151,14 @@ fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
         return Err(format!("{} must have a [launch] table", path.display()));
     };
     let strategy = Some(
-        parse_optional_strategy_id(table, "launch")?.unwrap_or_else(|| "exe".to_string()),
+        parse_strategy_id(
+            table,
+            "launch",
+            &crate::game::LaunchStrategy::ALL,
+            crate::game::LaunchStrategy::id,
+        )?
+        .unwrap_or(crate::game::LaunchStrategy::Exe),
     );
-    if let Some(value) = strategy.as_deref()
-        && value != "exe"
-    {
-        return Err(format!("launch strategy `{value}` must be `exe`"));
-    }
     let direct_programs = optional_string_list(table, "direct_programs")?;
     for program in &direct_programs
     {
@@ -6325,13 +6372,12 @@ fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String>
     {
         return Err(format!("{} must have a [load_order] table", path.display()));
     };
-    let strategy = required_text(table, "strategy")?.to_string();
-    if !matches!(strategy.as_str(), "profile" | "alphabetical" | "none")
-    {
-        return Err(format!(
-            "load_order strategy `{strategy}` must be `profile`, `alphabetical` or `none`"
-        ));
-    }
+    let strategy = required_strategy_id(
+        table,
+        "load-order",
+        &crate::game::LoadOrderStrategy::ALL,
+        crate::game::LoadOrderStrategy::policy_id,
+    )?;
     return Ok(LoadOrderSpec { strategy });
 }
 

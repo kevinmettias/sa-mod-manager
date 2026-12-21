@@ -3,6 +3,48 @@
 use crate::prelude::TargetKind;
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "game-strategies")]
+pub(crate) use sa_mod_manager_game_strategies::PlacementStrategy;
+
+#[cfg(not(feature = "game-strategies"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: PlacementStrategy
+pub(crate) enum PlacementStrategy
+{
+    DestinationMap,
+}
+
+#[cfg(not(feature = "game-strategies"))]
+impl PlacementStrategy
+{
+    pub(crate) const ALL: [PlacementStrategy; 1] = [PlacementStrategy::DestinationMap];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            PlacementStrategy::DestinationMap => "destination-map",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
+    }
+}
+
+/// Execute a resolved placement strategy against the package policy it names.
+pub(crate) fn resolve_placement(
+    strategy: PlacementStrategy,
+    spec: &crate::capabilities::package_store::PlacementSpec,
+) -> DestinationMap
+{
+    return match strategy
+    {
+        PlacementStrategy::DestinationMap => DestinationMap::from_spec(spec),
+    };
+}
+
 /// Package-defined placement for a game with no compiled adapter: a
 /// destination map from target kind key to a folder relative to the game
 /// root. A kind the package does not map installs at the game root.

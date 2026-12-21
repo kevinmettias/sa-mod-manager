@@ -71,7 +71,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write discovery spec");
     fs::write(
         package.join("placement.toml"),
-        "strategy = \"seventh-loose\"\n[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"specialdest\" = \"readme-routed/{package}\"\n\"asi\" = \"plugins\"\n",
+        "strategy = \"destination-map\"\n[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"seventh-mod\" = \"custom/{package}\"\n\"specialdest\" = \"readme-routed/{package}\"\n\"asi\" = \"plugins\"\n",
     )
     .expect("write placement spec");
     fs::write(
@@ -86,12 +86,12 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     .expect("write variants spec");
     fs::write(
         package.join("bootstrap.toml"),
-        "strategy = \"seventh-bootstrap\"\n[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n",
+        "strategy = \"verification-rules\"\n[[check]]\nid = \"seventh-proxy\"\nlabel = \"Seventh proxy loader\"\npath = \"SeventhProxy.dll\"\nrequired = true\n",
     )
     .expect("write bootstrap spec");
     fs::write(
         package.join("saves.toml"),
-        "[saves]\nstrategy = \"seventh-saves\"\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"seventh_old.sv7\"]\nsnapshot_exclude_patterns = [\"seventh_bak*\"]\n",
+        "[saves]\nstrategy = \"rule-scan\"\nsuffixes = [\".sv7\"]\nsnapshot_extra_files = [\"profile.dat\"]\nsnapshot_exclude_files = [\"seventh_old.sv7\"]\nsnapshot_exclude_patterns = [\"seventh_bak*\"]\n",
     )
     .expect("write saves spec");
     fs::write(
@@ -406,13 +406,13 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         Some("Seventh.exe")
     );
     for (field, expected) in [
-        ("/variants/0/strategies/placement", "seventh-loose"),
+        ("/variants/0/strategies/placement", "destination-map"),
         ("/variants/0/strategies/deployment", "copy"),
         ("/variants/0/strategies/load_order", "asi-alpha"),
         ("/variants/0/strategies/conflict", "path"),
         ("/variants/0/strategies/launch", "exe"),
-        ("/variants/0/strategies/saves", "seventh-saves"),
-        ("/variants/0/strategies/bootstrap", "seventh-bootstrap"),
+        ("/variants/0/strategies/saves", "rule-scan"),
+        ("/variants/0/strategies/bootstrap", "verification-rules"),
     ]
     {
         assert_eq!(

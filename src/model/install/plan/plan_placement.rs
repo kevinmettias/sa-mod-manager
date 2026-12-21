@@ -24,9 +24,7 @@ impl PlanPlacement
     pub(crate) fn resolve(game_root: &Path) -> Self
     {
         let context = crate::game::GameContext::resolve(game_root);
-        let external = context
-            .placement_spec()
-            .map(DestinationMap::from_spec);
+        let external = context.placement_map();
         let compatibility = context.compatibility().cloned();
         let runtime_providers = context
             .placement_spec()

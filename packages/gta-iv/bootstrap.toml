@@ -1,4 +1,4 @@
-strategy = "gta-iv"
+strategy = "verification-rules"
 # Runtime checks for a GTA IV / EFLC install.
 [[check]]
 id = "gtaiv-exe"

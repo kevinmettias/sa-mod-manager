@@ -3,6 +3,7 @@
 
 /// The load-order policy a variant's `StrategySelection.load_order` names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: LoadOrderStrategy
 pub enum LoadOrderStrategy
 {
     /// ModLoader loads folders by their numeric priority prefix, so the
@@ -38,17 +39,14 @@ impl LoadOrderStrategy
         return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
     }
 
-    /// Map a package's `load-order.toml` policy name to the host strategy
-    /// that implements it. `profile` orders by the profile's numeric load
-    /// order; `alphabetical` orders by id; `none` selects the no-policy
-    /// strategy.
-    pub fn from_package_strategy(strategy: &str) -> Self
+    /// The package policy id (`load-order.toml`) this strategy executes as.
+    pub fn policy_id(self) -> &'static str
     {
-        return match strategy
+        return match self
         {
-            "alphabetical" => LoadOrderStrategy::AsiAlpha,
-            "profile" => LoadOrderStrategy::ModLoaderPriority,
-            _ => LoadOrderStrategy::None,
+            LoadOrderStrategy::ModLoaderPriority => "profile",
+            LoadOrderStrategy::AsiAlpha => "alphabetical",
+            LoadOrderStrategy::None => "none",
         };
     }
 }

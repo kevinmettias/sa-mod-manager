@@ -3,6 +3,7 @@
 
 /// The deployment policy a variant's `StrategySelection.deployment` names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: DeploymentStrategy
 pub enum DeploymentStrategy
 {
     /// Journaled copy with backup and rollback.

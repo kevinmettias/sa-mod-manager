@@ -1,6 +1,7 @@
 //! Listing a save folder's slots using resolved package save rules.
 
 use super::{Serialize, Path, AppError, ErrorContext, fs, collect_files_recursive, OsStr, UNIX_EPOCH};
+use crate::game::SaveStrategy;
 use crate::prelude::{SaveRules, SaveSpec};
 
 #[derive(Clone, Debug, Serialize)]
@@ -29,13 +30,13 @@ pub(crate) fn scan_saves_for_rules(
 
 fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, AppError>
 {
-    let paths = if spec.recursive
+    let Some(strategy) = spec.strategy else
     {
-        collect_files_recursive(root)?
-    }
-    else
+        return Ok(Vec::new());
+    };
+    let paths = match strategy
     {
-        flat_files(root)?
+        SaveStrategy::RuleScan => rule_scan_paths(root, spec)?,
     };
     let mut saves = Vec::new();
     for path in paths
@@ -60,6 +61,15 @@ fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, App
     }
     saves.sort_by(|left, right| left.path.cmp(&right.path));
     return Ok(saves);
+}
+
+fn rule_scan_paths(root: &Path, spec: &SaveSpec) -> Result<Vec<std::path::PathBuf>, AppError>
+{
+    if spec.recursive
+    {
+        return collect_files_recursive(root);
+    }
+    return flat_files(root);
 }
 
 fn flat_files(root: &Path) -> Result<Vec<std::path::PathBuf>, AppError>

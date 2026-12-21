@@ -23,7 +23,10 @@ pub(crate) use self::catalog_policy::is_compat_rule_applicable;
 pub(crate) use self::unknown_folder_placement::SourceShape;
 pub(crate) use self::foreign_content::refuse_content_for_another_game;
 
-pub(crate) use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy, LoadOrderStrategy};
+pub(crate) use crate::game_strategies::{
+    BootstrapStrategy, ConflictStrategy, DeploymentStrategy, DestinationMap, LaunchStrategy,
+    LoadOrderStrategy, PlacementStrategy, SaveStrategy, resolve_placement,
+};
 
 #[cfg(test)]
 mod tests;

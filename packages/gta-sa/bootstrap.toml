@@ -1,4 +1,4 @@
-strategy = "gta-sa"
+strategy = "verification-rules"
 # Runtime checks for a GTA San Andreas install.
 [[executable]]
 id = "exe"

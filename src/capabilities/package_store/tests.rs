@@ -338,6 +338,157 @@ fn package_store_rejects_legacy_strategies_metadata_in_game_toml()
 }
 
 #[test]
+fn package_store_rejects_unknown_strategies_in_every_policy_file()
+{
+    let root = temp_root("unknown-strategy");
+    let roots = roots_under(&root);
+    let cases = [
+        (
+            "placement",
+            "placement.toml",
+            "strategy = \"modloader\"\n[destinations]\n\"direct-managed\" = \".\"\n",
+        ),
+        (
+            "saves",
+            "saves.toml",
+            "[saves]\nstrategy = \"gta-sa\"\nsuffixes = [\".sv7\"]\n",
+        ),
+        (
+            "bootstrap",
+            "bootstrap.toml",
+            "strategy = \"gta-sa\"\n",
+        ),
+        (
+            "deployment",
+            "deployment.toml",
+            "[deployment]\nstrategy = \"copy-links\"\n",
+        ),
+        (
+            "conflicts",
+            "conflicts.toml",
+            "[conflicts]\nstrategy = \"last-writer\"\n",
+        ),
+        (
+            "load-order",
+            "load-order.toml",
+            "[load_order]\nstrategy = \"random\"\n",
+        ),
+        (
+            "launch",
+            "launch.toml",
+            "[launch]\nstrategy = \"steam\"\n",
+        ),
+    ];
+    for (capability, file, contents) in cases
+    {
+        let id = format!("bad-{capability}");
+        let directory = roots.bundled.join(&id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"bad-{capability}-game\"\ncapabilities = [\"{capability}\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join(file), contents).expect("write policy file");
+    }
+
+    let set = load_packages(&roots).expect("load packages");
+    for (capability, _, _) in cases
+    {
+        let id = format!("bad-{capability}");
+        let record = set
+            .records()
+            .iter()
+            .find(|record| record.id == id)
+            .expect("rejected package is listed");
+        match &record.outcome
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(
+                    reason.contains(capability) && reason.contains("not supported"),
+                    "unknown {capability} strategy is rejected by name: {reason}"
+                );
+            }
+            other => panic!("expected {capability} unknown strategy to be rejected, got {other:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn bundled_policy_files_declare_a_supported_strategy()
+{
+    let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let placement_ids: Vec<&str> = crate::game::PlacementStrategy::ALL
+        .iter()
+        .map(|strategy| strategy.id())
+        .collect();
+    let save_ids: Vec<&str> = crate::game::SaveStrategy::ALL
+        .iter()
+        .map(|strategy| strategy.id())
+        .collect();
+    let bootstrap_ids: Vec<&str> = crate::game::BootstrapStrategy::ALL
+        .iter()
+        .map(|strategy| strategy.id())
+        .collect();
+    let mut directories: Vec<PathBuf> = fs::read_dir(&packages)
+        .expect("read bundled packages")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    directories.sort();
+    let mut checked = 0usize;
+    for directory in directories
+    {
+        for (file, table, kind, known) in [
+            ("placement.toml", None, "placement", placement_ids.as_slice()),
+            ("saves.toml", Some("saves"), "saves", save_ids.as_slice()),
+            ("bootstrap.toml", None, "bootstrap", bootstrap_ids.as_slice()),
+        ]
+        {
+            let path = directory.join(file);
+            if !path.is_file()
+            {
+                continue;
+            }
+            let text = fs::read_to_string(&path).expect("read policy file");
+            let parsed: toml::Value = toml::from_str(&text).expect("parse policy file");
+            let section = match table
+            {
+                Some(name) => parsed.get(name),
+                None => Some(&parsed),
+            };
+            let strategy = section
+                .and_then(|value| value.get("strategy"))
+                .and_then(toml::Value::as_str);
+            let Some(strategy) = strategy
+            else
+            {
+                panic!("{} must declare a {kind} strategy explicitly", path.display());
+            };
+            assert!(
+                known.contains(&strategy),
+                "{} declares unsupported {kind} strategy `{strategy}` (known: {known:?})",
+                path.display()
+            );
+            checked = checked.saturating_add(1);
+        }
+    }
+    assert!(
+        checked >= SAMPLE_BUNDLED_POLICY_FILE_COUNT,
+        "expected bundled policy files to be declared, checked {checked}"
+    );
+}
+
+/// Fixture value: six adapter packages with placement, eight saves policies
+/// (including shared fragments) and six bootstrap policies.
+const SAMPLE_BUNDLED_POLICY_FILE_COUNT: usize = 21;
+
+#[test]
 fn package_store_validates_discovery_spec_names()
 {
     let root = temp_root("discovery-names");
@@ -914,9 +1065,18 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     assert_eq!(resolved.components.as_ref().expect("components").rules.len(), 2);
     assert_eq!(resolved.variants.as_ref().expect("variants").variants.len(), 2);
     assert_eq!(resolved.codecs.as_ref().expect("codecs").codecs.len(), 2);
-    assert_eq!(resolved.deployment.as_ref().expect("deployment").strategy, "copy");
-    assert_eq!(resolved.conflicts.as_ref().expect("conflicts").strategy, "path");
-    assert_eq!(resolved.load_order.as_ref().expect("load order").strategy, "alphabetical");
+    assert_eq!(
+        resolved.deployment.as_ref().expect("deployment").strategy,
+        crate::game::DeploymentStrategy::Copy
+    );
+    assert_eq!(
+        resolved.conflicts.as_ref().expect("conflicts").strategy,
+        crate::game::ConflictStrategy::Path
+    );
+    assert_eq!(
+        resolved.load_order.as_ref().expect("load order").strategy,
+        crate::game::LoadOrderStrategy::AsiAlpha
+    );
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

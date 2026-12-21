@@ -54,9 +54,10 @@ pub(crate) struct SavePolicy
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct SaveSpec
 {
-    /// Strategy id this save policy executes as (declared in `saves.toml`);
-    /// reporting reads this same field.
-    pub(crate) strategy: Option<String>,
+    /// Save strategy this policy executes (declared in `saves.toml`);
+    /// execution dispatches on it and reporting reads it.
+    // strategy-selection: strategy
+    pub(crate) strategy: Option<crate::game::SaveStrategy>,
     pub(crate) documents_folders: Vec<Vec<String>>,
     /// Documents-relative folders that belong to one variant alone, searched
     /// first for that variant and never for another.
@@ -86,8 +87,50 @@ pub(crate) struct SaveSpec
 
 impl SaveSpec
 {
-    /// Whether `name` is one of this game's save files.
+    /// Execute the resolved save strategy for a file-name decision. A spec
+    /// with no resolved strategy recognizes nothing.
     pub(crate) fn matches_file_name(&self, name: &str) -> bool
+    {
+        return match self.strategy
+        {
+            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_file_name(name),
+            None => false,
+        };
+    }
+
+    /// Execute the resolved save strategy for a slot decision.
+    pub(crate) fn slot_for_file_name(&self, name: &str) -> Option<u32>
+    {
+        return match self.strategy
+        {
+            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_slot_for_file_name(name),
+            None => None,
+        };
+    }
+
+    /// Execute the resolved save strategy for a snapshot inclusion decision.
+    pub(crate) fn matches_snapshot_pattern(&self, name: &str) -> bool
+    {
+        return match self.strategy
+        {
+            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_snapshot_pattern(name),
+            None => false,
+        };
+    }
+
+    /// Execute the resolved save strategy for a snapshot exclusion decision.
+    pub(crate) fn is_snapshot_excluded(&self, name: &str) -> bool
+    {
+        return match self.strategy
+        {
+            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_is_snapshot_excluded(name),
+            None => false,
+        };
+    }
+
+    /// Whether `name` is one of this game's save files under the rule-scan
+    /// strategy.
+    fn rule_scan_matches_file_name(&self, name: &str) -> bool
     {
         let lower = name.to_ascii_lowercase();
         if self.suffixes.iter().any(|suffix| lower.ends_with(suffix))
@@ -118,7 +161,7 @@ impl SaveSpec
     }
 
     /// The numeric slot a file name carries under this spec's digit rules.
-    pub(crate) fn slot_for_file_name(&self, name: &str) -> Option<u32>
+    fn rule_scan_slot_for_file_name(&self, name: &str) -> Option<u32>
     {
         let lower = name.to_ascii_lowercase();
         for prefix in &self.digit_prefixes
@@ -147,7 +190,7 @@ impl SaveSpec
     }
 
     /// Whether a lowercased file name matches a single-wildcard snapshot pattern.
-    pub(crate) fn matches_snapshot_pattern(&self, name: &str) -> bool
+    fn rule_scan_matches_snapshot_pattern(&self, name: &str) -> bool
     {
         let lower = name.to_ascii_lowercase();
         for pattern in &self.snapshot_extra_patterns
@@ -170,7 +213,7 @@ impl SaveSpec
     }
 
     /// Whether the snapshot rules explicitly exclude `name`.
-    pub(crate) fn is_snapshot_excluded(&self, name: &str) -> bool
+    fn rule_scan_is_snapshot_excluded(&self, name: &str) -> bool
     {
         let lower = name.to_ascii_lowercase();
         if self

@@ -1,4 +1,4 @@
-strategy = "gta-v"
+strategy = "verification-rules"
 # Runtime checks for a GTA V install.
 [[check]]
 id = "exe"

@@ -1,4 +1,4 @@
 [saves]
-strategy = "saints-row-3"
+strategy = "rule-scan"
 documents_folders = [["My Games", "Saints Row The Third"]]
 steam_app_id = "55230"

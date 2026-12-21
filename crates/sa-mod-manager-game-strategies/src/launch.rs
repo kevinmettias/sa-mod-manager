@@ -3,6 +3,7 @@
 
 /// The launch policy a variant's `StrategySelection.launch` names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// strategy-selection-type: LaunchStrategy
 pub enum LaunchStrategy
 {
     /// Start the variant's resolved executable directly.

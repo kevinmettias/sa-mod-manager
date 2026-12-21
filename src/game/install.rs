@@ -1,7 +1,6 @@
 //! The discovered install model: an install, its launchable variants and the resolved strategy ids each variant executes.
 
 use super::{Serialize, GameId};
-use crate::game_strategies::{ConflictStrategy, DeploymentStrategy, LaunchStrategy, LoadOrderStrategy};
 
 /// Strategy ids resolved from the same package policy files the host executes
 /// (`placement.toml`, `deployment.toml`, `load-order.toml`, `conflicts.toml`,
@@ -30,41 +29,41 @@ impl StrategySelection
         let placement = package
             .placement
             .as_ref()
-            .and_then(|spec| spec.strategy.clone())
+            .and_then(|spec| spec.strategy)
+            .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let deployment = package
             .deployment
             .as_ref()
-            .and_then(|spec| DeploymentStrategy::from_id(&spec.strategy))
-            .map(|strategy| strategy.id().to_string())
+            .map(|spec| spec.strategy.id().to_string())
             .unwrap_or_default();
         let load_order = package
             .load_order
             .as_ref()
-            .map(|spec| LoadOrderStrategy::from_package_strategy(&spec.strategy).id().to_string())
+            .map(|spec| spec.strategy.id().to_string())
             .unwrap_or_default();
         let conflict = package
             .conflicts
             .as_ref()
-            .and_then(|spec| ConflictStrategy::from_id(&spec.strategy))
-            .map(|strategy| strategy.id().to_string())
+            .map(|spec| spec.strategy.id().to_string())
             .unwrap_or_default();
         let launch = package
             .launch
             .as_ref()
-            .and_then(|spec| spec.strategy.as_deref())
-            .and_then(LaunchStrategy::from_id)
+            .and_then(|spec| spec.strategy)
             .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let saves = package
             .saves
             .as_ref()
-            .and_then(|spec| spec.strategy.clone())
+            .and_then(|spec| spec.strategy)
+            .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let bootstrap = package
             .bootstrap
             .as_ref()
-            .and_then(|spec| spec.strategy.clone())
+            .and_then(|spec| spec.strategy)
+            .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         return Self {
             placement,
