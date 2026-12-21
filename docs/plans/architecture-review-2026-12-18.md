@@ -297,10 +297,11 @@ from configured roots, and are self-contained directories ready to move).
    writing a proposal, `remove_mod` runs `validate_mod_removal` plugins before
    touching profiles or folders, explicit `rollback` / `cleanup-run` commands
    run `validate_rollback` plugins before restoring or removing any destination
-   file, and `bootstrap-uninstall` runs `validate_bootstrap_uninstall` plugins
-   before changing game-folder files (accept, reject and malformed verdicts
-   unit-tested for each). Further host-validated operations remain open as new
-   mutation paths are added.
+   file, `bootstrap-uninstall` runs `validate_bootstrap_uninstall` plugins
+   before changing game-folder files, and `adopt apply` runs `validate_adopt`
+   plugins before writing local packages or profiles (accept, reject and
+   malformed verdicts unit-tested for each). Further host-validated operations
+   remain open as new mutation paths are added.
 6. **Repository/plugin extraction:** packages are self-contained directories
    loadable from configured roots, all game-owned codec crates
    (`sa-mod-manager-gta-v-codec`, `sa-mod-manager-gta-sa-codec`,

@@ -5,6 +5,93 @@ use super::{Serialize, Path, Activation, AppError, collect_adopt_report, safe_na
 /// Adopted entries follow existing profile entries at ModLoader priority 100.
 pub(super) const BASE_LOAD_ORDER: i32 = 100;
 
+/// Let package-declared executable plugins validate an adopt operation before
+/// any local package, profile file or active selection is written.
+fn validate_adopt(
+    game_root: &Path,
+    report: &super::AdoptReport,
+    profile: &str,
+    activate: bool,
+    merge: bool,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_adopt_with_plugins(
+        &spec.plugins,
+        game_root,
+        report,
+        profile,
+        activate,
+        merge,
+    );
+}
+
+pub(super) fn validate_adopt_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    report: &super::AdoptReport,
+    profile: &str,
+    activate: bool,
+    merge: bool,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_adopt"))
+    {
+        return Ok(());
+    }
+    let report_value = serde_json::to_value(report)
+        .map_err(|err| AppError::Tool(format!("serialize adopt report: {err}")))?;
+    let payload = serde_json::json!({
+        "report": report_value,
+        "profile": profile,
+        "activate": activate,
+        "merge": merge,
+    });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_adopt")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_adopt",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid adopt verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the adopt: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
+}
+
 /// Result of turning the installed ModLoader state into a draft profile.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct AdoptApply
@@ -60,6 +147,7 @@ pub(crate) fn apply_adopt(
         ));
     }
     let profile_name = safe_name(profile_name);
+    validate_adopt(game_root, &report, &profile_name, activate, merge)?;
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{profile_name}.json"));
