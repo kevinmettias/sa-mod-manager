@@ -117,11 +117,16 @@ const SAINTS_ROW_2_PEG: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_PEG_WASM }),
 };
 
+/// The official Saints Row 3 VBM texture codec compiled to a sandboxed
+/// WebAssembly module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const SAINTS_ROW_3_VBM_WASM: &[u8] =
+    include_bytes!("../modules/saints-row-3.vbm.wasm");
+
 const SAINTS_ROW_3_VBM: BuiltinImplementation = BuiltinImplementation {
     name: "saints-row-3.vbm-pc",
     family: false,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MapImage],
-    factory: || Box::new(SaintsRow3Vbm),
+    factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_3_VBM_WASM }),
 };
 
 const IMPLEMENTATIONS: &[&BuiltinImplementation] = &[
@@ -183,27 +188,6 @@ fn required_str<'a>(request: &'a Value, codec_id: &str, key: &str) -> Result<&'a
         return Err(request_error(codec_id, format!("`{key}` must be a string")));
     };
     return Ok(text);
-}
-
-fn optional_str<'a>(
-    request: &'a Value,
-    codec_id: &str,
-    key: &str,
-) -> Result<Option<&'a str>, PluginError>
-{
-    let Some(value) = request.get(key) else
-    {
-        return Ok(None);
-    };
-    if value.is_null()
-    {
-        return Ok(None);
-    }
-    let Some(text) = value.as_str() else
-    {
-        return Err(request_error(codec_id, format!("`{key}` must be a string")));
-    };
-    return Ok(Some(text));
 }
 
 fn optional_grid(request: &Value, codec_id: &str) -> Result<Option<[usize; 2]>, PluginError>
@@ -662,44 +646,6 @@ impl NativePlugin for GtaVSave
                     .decrypt_save(install_root, &bytes)
                     .map_err(|error| codec_error(error.to_string()))?;
                 Ok(json!({ "bytes_hex": encode_hex(&plain) }))
-            }
-            _ => Err(operation_error(codec_id, operation)),
-        };
-    }
-}
-
-struct SaintsRow3Vbm;
-
-impl NativePlugin for SaintsRow3Vbm
-{
-    fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
-    {
-        let codec_id = codec_id(request)?;
-        let operation = operation(request, codec_id)?;
-        let name = optional_str(request, codec_id, "name")?;
-        let codecs = sa_mod_manager_volition_codecs::saints_row_3::SaintsRow3Codecs::new();
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let identity = codecs
-                    .texture_source_identity(install_root, name)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                Ok(json!({ "identity": identity }))
-            }
-            "map_image" =>
-            {
-                let image = codecs
-                    .map_image(install_root, name)
-                    .map_err(|error| codec_error(error.to_string()))?;
-                let image = image.map(|image| {
-                    json!({
-                        "width": image.width,
-                        "height": image.height,
-                        "rgba_hex": encode_hex(&image.rgba),
-                    })
-                });
-                Ok(json!({ "image": image }))
             }
             _ => Err(operation_error(codec_id, operation)),
         };

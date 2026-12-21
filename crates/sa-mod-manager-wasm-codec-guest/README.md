@@ -3,9 +3,10 @@
 Rust implementations of official codecs compiled to sandboxed WebAssembly
 modules. Generated modules are checked in at
 `crates/sa-mod-manager-builtin-codecs/modules/gta-sa.positions.wasm`,
-`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm` and
-`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm` and loaded
-through `sa-mod-manager-builtin-codecs`.
+`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm`,
+`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm` and
+`crates/sa-mod-manager-builtin-codecs/modules/saints-row-3.vbm.wasm` and
+loaded through `sa-mod-manager-builtin-codecs`.
 
 Rebuild the checked-in modules when guest code changes:
 
@@ -18,10 +19,13 @@ cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
   crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm
 cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
   crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm
+cp target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm \
+  crates/sa-mod-manager-builtin-codecs/modules/saints-row-3.vbm.wasm
 ```
 
 The guest exports `memory`, `alloc` and `run` and reads only contained files
 through the `host.read_file`, `host.file_size`, `host.read_file_range` and
-`host.list_directory` imports. The CTS/CDS and Saints Row 2 PEG codecs use the
-range-read and directory-listing calls to read loose Mods files and `VPP_PC` v4
-archives; the PEG codec decodes GEKV v10 DXT1 portraits.
+`host.list_directory` imports. The CTS/CDS and Saints Row 2 PEG codecs read
+loose Mods files and `VPP_PC` v4 archives and decode GEKV v10 DXT1 portraits;
+the Saints Row 3 VBM codec reads VPP_PC v6 interface archives and decodes GEKV
+v13 DXT1 textures.

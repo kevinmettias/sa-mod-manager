@@ -15,6 +15,10 @@ const VPP_REAL_HEADER_OFFSET: u64 = 0x154;
 const VPP_REAL_TABLE_OFFSET: u64 = 0x800;
 const VPP_REAL_ENTRY_SIZE: usize = 28;
 const VPP_REAL_ALIGN: u64 = 0x800;
+const VPP6_VERSION: u32 = 6;
+const VPP6_ENTRY_SIZE: usize = 24;
+const SAINTS_ROW_3_INTERFACE_CACHE: &str = "packfiles/pc/cache/interface.vpp_pc";
+const SAINTS_ROW_3_INTERFACE_ROOT: &str = "interface.vpp_pc";
 #[cfg(target_arch = "wasm32")]
 const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
 #[cfg(target_arch = "wasm32")]
@@ -465,6 +469,116 @@ fn knows_saints_row_2_peg(codec_id: &str) -> bool
     return codec_id == "saints-row-2.peg-pc";
 }
 
+fn knows_saints_row_3_vbm(codec_id: &str) -> bool
+{
+    return codec_id == "saints-row-3.vbm-pc";
+}
+
+fn sr3_interface_archive() -> String
+{
+    if contained_file_size(SAINTS_ROW_3_INTERFACE_CACHE).is_some()
+    {
+        return SAINTS_ROW_3_INTERFACE_CACHE.to_string();
+    }
+    if contained_file_size(SAINTS_ROW_3_INTERFACE_ROOT).is_some()
+    {
+        return SAINTS_ROW_3_INTERFACE_ROOT.to_string();
+    }
+    abort();
+}
+
+fn sr3_archive_entry(archive: &str, file_key: &str) -> Option<(u64, u64)>
+{
+    let file_len = contained_file_size(archive).unwrap_or_else(|| abort());
+    let header = read_range_exact(archive, 0, 0x180).unwrap_or_else(|| abort());
+    if read_u32(&header, 0).unwrap_or_else(|| abort()) != VPP_REAL_MAGIC
+        || read_u32(&header, 4).unwrap_or_else(|| abort()) != VPP6_VERSION
+    {
+        abort();
+    }
+    let count = usize::try_from(read_u32(&header, 0x154).unwrap_or_else(|| abort()))
+        .unwrap_or_else(|_| abort());
+    let index_size = u64::from(read_u32(&header, 0x15c).unwrap_or_else(|| abort()));
+    let names_size = u64::from(read_u32(&header, 0x160).unwrap_or_else(|| abort()));
+    if read_u32(&header, 0x168).unwrap_or_else(|| abort()) != u32::MAX
+    {
+        abort();
+    }
+    let expected_index = u64::try_from(count)
+        .ok()
+        .and_then(|count| count.checked_mul(u64::try_from(VPP6_ENTRY_SIZE).ok()?))
+        .unwrap_or_else(|| abort());
+    if index_size != expected_index
+    {
+        abort();
+    }
+    let table = read_range_exact(
+        archive,
+        VPP_REAL_TABLE_OFFSET,
+        usize::try_from(index_size).unwrap_or_else(|_| abort()),
+    )
+    .unwrap_or_else(|| abort());
+    let names_offset = align_up(
+        VPP_REAL_TABLE_OFFSET.checked_add(index_size).unwrap_or_else(|| abort()),
+    )
+    .unwrap_or_else(|| abort());
+    let names = read_range_exact(
+        archive,
+        names_offset,
+        usize::try_from(names_size).unwrap_or_else(|_| abort()),
+    )
+    .unwrap_or_else(|| abort());
+    let data_offset = align_up(
+        names_offset.checked_add(names_size).unwrap_or_else(|| abort()),
+    )
+    .unwrap_or_else(|| abort());
+    let mut found = None;
+    for row in table.chunks_exact(VPP6_ENTRY_SIZE)
+    {
+        let name_offset = usize::try_from(read_u32(row, 0).unwrap_or_else(|| abort()))
+            .unwrap_or_else(|_| abort());
+        let body_offset = u64::from(read_u32(row, 8).unwrap_or_else(|| abort()));
+        let body_len = u64::from(read_u32(row, 12).unwrap_or_else(|| abort()));
+        if read_u32(row, 16).unwrap_or_else(|| abort()) != u32::MAX
+        {
+            abort();
+        }
+        let name = c_string(&names, name_offset).unwrap_or_else(|| abort());
+        let absolute = data_offset.checked_add(body_offset).unwrap_or_else(|| abort());
+        let end = absolute.checked_add(body_len).unwrap_or_else(|| abort());
+        if end > file_len
+        {
+            abort();
+        }
+        if name.eq_ignore_ascii_case(file_key)
+        {
+            found = Some((absolute, body_len));
+        }
+    }
+    return found;
+}
+
+fn read_sr3_entry(entry_name: &str) -> Vec<u8>
+{
+    let archive = sr3_interface_archive();
+    let key = entry_name.to_ascii_lowercase();
+    let Some((offset, length)) = sr3_archive_entry(&archive, &key) else
+    {
+        abort();
+    };
+    let length = usize::try_from(length).unwrap_or_else(|_| abort());
+    return read_range_exact(&archive, offset, length).unwrap_or_else(|| abort());
+}
+
+fn decode_saints_row_3_vbm(name: &str) -> (Vec<u8>, Vec<u8>)
+{
+    let header_name = format!("{name}.cvbm_pc");
+    let data_name = format!("{name}.gvbm_pc");
+    let header = read_sr3_entry(&header_name);
+    let pixels = read_sr3_entry(&data_name);
+    return (header, pixels);
+}
+
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 {
     let end = offset.checked_add(2)?;
@@ -751,6 +865,43 @@ fn handle(request: &Value) -> Value
             {
                 let (width, height, rgba) = decode_saints_row_2_peg(name)
                     .unwrap_or_else(|| abort());
+                json!({
+                    "image": {
+                        "width": width,
+                        "height": height,
+                        "rgba_hex": encode_hex(&rgba),
+                    }
+                })
+            }
+            _ => abort(),
+        };
+    }
+    if knows_saints_row_3_vbm(codec_id)
+    {
+        let name = request
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_else(|| abort());
+        return match operation
+        {
+            "source_identity" =>
+            {
+                let (header, pixels) = decode_saints_row_3_vbm(name);
+                let mut combined = header;
+                combined.extend_from_slice(&pixels);
+                json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&combined) })
+            }
+            "map_image" =>
+            {
+                let (header, pixels) = decode_saints_row_3_vbm(name);
+                let (width, height, rgba) = decode_volition_texture(
+                    &header,
+                    &pixels,
+                    13,
+                    0x76,
+                    [0x20, 0x22, 0x24],
+                )
+                .unwrap_or_else(|| abort());
                 json!({
                     "image": {
                         "width": width,

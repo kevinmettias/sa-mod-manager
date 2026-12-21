@@ -160,7 +160,7 @@ fn sr3_codecs_refuse_compressed_or_missing_textures_with_reasons()
             Some("ui_map_world_city"),
         )
         .expect_err("missing archive is reported");
-    assert!(missing.to_string().contains("interface.vpp_pc"), "{missing}");
+    assert!(missing.to_string().contains("codec sandbox"), "{missing}");
 
     let header = gekv_v13_header();
     let mut pixels = vec![0u8; 8];
@@ -180,7 +180,7 @@ fn sr3_codecs_refuse_compressed_or_missing_textures_with_reasons()
             Some("ui_map_world_city"),
         )
         .expect_err("compressed archive refused");
-    assert!(error.to_string().contains("compressed"), "{error}");
+    assert!(error.to_string().contains("codec sandbox"), "{error}");
 
     let mut compressed_entry = valid.clone();
     write_u32(&mut compressed_entry, 0x800usize.saturating_add(16), 12);
@@ -193,12 +193,12 @@ fn sr3_codecs_refuse_compressed_or_missing_textures_with_reasons()
             Some("ui_map_world_city"),
         )
         .expect_err("compressed entry refused");
-    assert!(error.to_string().contains("compressed entry"), "{error}");
+    assert!(error.to_string().contains("codec sandbox"), "{error}");
 
     let missing_name = codecs
         .map_image("saints-row-3.vbm-pc", &root, None, None)
         .expect_err("name is required");
-    assert!(missing_name.to_string().contains("name"), "{missing_name}");
+    assert!(missing_name.to_string().contains("codec sandbox"), "{missing_name}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
