@@ -1680,4 +1680,73 @@ mod tests
         assert_eq!(absent, None);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
+
+    #[test]
+    fn sandboxed_modules_can_hash_files_and_scan_sha256_windows()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-plugin-host-scan-abi-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let mut contents = vec![0u8; 64];
+        let key = [7u8; 32];
+        contents[16..48].copy_from_slice(&key);
+        std::fs::write(root.join("game.bin"), &contents).expect("write fixture file");
+        let fingerprint: [u8; 32] = sha2::Sha256::digest(key).into();
+        let escaped_fingerprint: String = fingerprint
+            .iter()
+            .map(|byte| format!("\\{byte:02x}"))
+            .collect();
+        let response = r#"{"identity":"ok"}"#;
+        let escaped = response.replace('"', "\\\"");
+        let wat = format!(
+            r#"(module
+                (import "host" "find_sha256_window"
+                    (func $find (param i32 i32 i64 i64 i32 i32) (result i64)))
+                (import "host" "sha256_file"
+                    (func $sha (param i32 i32 i32 i32) (result i32)))
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (data (i32.const 256) "game.bin")
+                (data (i32.const 512) "{escaped_fingerprint}")
+                (data (i32.const 0) "{escaped}")
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (func (export "run") (param i32 i32) (result i64)
+                    (local $found i64)
+                    (local $hashed i32)
+                    (local.set $found (call $find
+                        (i32.const 256) (i32.const 8) (i64.const 0) (i64.const 64)
+                        (i32.const 512) (i32.const 4)))
+                    (if (i64.ne (local.get $found) (i64.const 16))
+                        (then (unreachable)))
+                    (local.set $hashed (call $sha
+                        (i32.const 256) (i32.const 8) (i32.const 1024) (i32.const 128)))
+                    (if (i32.ne (local.get $hashed) (i32.const 71))
+                        (then (unreachable)))
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("scan-abi.wasm");
+        std::fs::write(&module_path, wat::parse_str(&wat).expect("compile fixture module"))
+            .expect("write fixture module");
+        let output = execute_module(
+            &module_path,
+            EXTERNAL_CODEC_CONTRACT,
+            EXTERNAL_CODEC_CONTRACT,
+            "test codec",
+            &root,
+            "{}",
+        )
+        .expect("sandboxed hash calls execute");
+        assert_eq!(output, response);
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
 }
