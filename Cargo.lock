@@ -2780,6 +2780,7 @@ dependencies = [
  "serde",
  "serde_json",
  "wasmi",
+ "wat",
 ]
 
 [[package]]

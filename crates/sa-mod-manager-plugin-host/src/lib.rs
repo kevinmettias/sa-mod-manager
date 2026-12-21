@@ -7,9 +7,19 @@
 //!   return `(output_ptr << 32) | output_len` for a UTF-8 JSON response in the
 //!   same memory.
 //!
-//! Modules may optionally import `host.read_file(path_ptr: i32, path_len: i32,
-//! out_ptr: i32, out_cap: i32) -> i32` to read a file relative to the game
-//! install root. The host validates the path stays inside that root and never
+//! Modules may optionally import read-only filesystem calls:
+//! - `host.read_file(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32)
+//!   -> i32` reads a whole contained file up to `MAX_FILE_BYTES`;
+//! - `host.file_size(path_ptr: i32, path_len: i32) -> i64` returns a contained
+//!   file's byte length (or a negative error code);
+//! - `host.read_file_range(path_ptr: i32, path_len: i32, offset: i64,
+//!   out_ptr: i32, out_cap: i32) -> i32` reads at most `out_cap` bytes from
+//!   `offset` in a contained file, returning the count read (or negative);
+//! - `host.list_directory(path_ptr: i32, path_len: i32, out_ptr: i32,
+//!   out_cap: i32) -> i32` writes a JSON array of `{"name":"...","dir":bool}`
+//!   entries for a contained directory (`"."` is the install root).
+//!
+//! The host validates every path stays inside the install root and never
 //! exposes filesystem writes, processes or network access. Execution is
 //! fuel-limited and memory-limited.
 //!
@@ -104,6 +114,7 @@ const READ_FILE_DENIED: i32 = -2;
 const READ_FILE_TOO_LARGE: i32 = -3;
 const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
 const READ_FILE_UNAVAILABLE: i32 = -5;
+const READ_FILE_INVALID_RANGE: i32 = -6;
 
 #[derive(Serialize)]
 struct SandboxRequest<'a>
@@ -172,6 +183,7 @@ struct SandboxHost
     limits: StoreLimits,
 }
 
+#[derive(Debug)]
 enum ReadFileError
 {
     NotFound,
@@ -247,12 +259,20 @@ pub fn decode_hex(text: &str) -> Result<Vec<u8>, String>
     return Ok(output);
 }
 
-fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Vec<u8>, ReadFileError>
+fn contained_entry_path(
+    install_root: Option<&Path>,
+    relative: &str,
+    allow_root: bool,
+) -> Result<PathBuf, ReadFileError>
 {
     let Some(root) = install_root else
     {
         return Err(ReadFileError::NotFound);
     };
+    if allow_root && (relative.is_empty() || relative == ".")
+    {
+        return Ok(root.to_path_buf());
+    }
     if relative.is_empty() || relative.contains('\\')
     {
         return Err(ReadFileError::Denied);
@@ -278,6 +298,12 @@ fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Ve
     {
         return Err(ReadFileError::Denied);
     }
+    return Ok(canonical);
+}
+
+fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Vec<u8>, ReadFileError>
+{
+    let canonical = contained_entry_path(install_root, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -292,6 +318,90 @@ fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Ve
     {
         return Err(ReadFileError::TooLarge);
     }
+    return Ok(bytes);
+}
+
+fn contained_file_size(install_root: Option<&Path>, relative: &str) -> Result<u64, ReadFileError>
+{
+    let canonical = contained_entry_path(install_root, relative, false)?;
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_file()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    return Ok(metadata.len());
+}
+
+fn read_contained_range(
+    install_root: Option<&Path>,
+    relative: &str,
+    offset: i64,
+    capacity: usize,
+) -> Result<Vec<u8>, ReadFileError>
+{
+    if offset < 0 || capacity > MAX_MEMORY_BYTES
+    {
+        return Err(ReadFileError::Denied);
+    }
+    let canonical = contained_entry_path(install_root, relative, false)?;
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_file()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    let offset = u64::try_from(offset).map_err(|_| ReadFileError::Denied)?;
+    if offset >= metadata.len() || capacity == 0
+    {
+        return Ok(Vec::new());
+    }
+    let remaining = metadata.len().saturating_sub(offset);
+    let wanted = remaining.min(u64::try_from(capacity).unwrap_or(u64::MAX));
+    let wanted = usize::try_from(wanted).map_err(|_| ReadFileError::Denied)?;
+    let mut file = fs::File::open(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    {
+        use std::io::{Seek, SeekFrom};
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|_| ReadFileError::NotFound)?;
+    }
+    let mut bytes = vec![0u8; wanted];
+    {
+        use std::io::Read;
+        file.read_exact(&mut bytes)
+            .map_err(|_| ReadFileError::NotFound)?;
+    }
+    return Ok(bytes);
+}
+
+fn list_contained_directory(
+    install_root: Option<&Path>,
+    relative: &str,
+) -> Result<Vec<u8>, ReadFileError>
+{
+    let canonical = contained_entry_path(install_root, relative, true)?;
+    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    if !metadata.is_dir()
+    {
+        return Err(ReadFileError::NotFound);
+    }
+    let listing = fs::read_dir(&canonical).map_err(|_| ReadFileError::NotFound)?;
+    let mut entries: Vec<serde_json::Value> = Vec::new();
+    for entry in listing
+    {
+        let entry = entry.map_err(|_| ReadFileError::NotFound)?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let is_dir = entry
+            .file_type()
+            .map(|kind| kind.is_dir())
+            .unwrap_or(false);
+        entries.push(serde_json::json!({ "name": name, "dir": is_dir }));
+    }
+    entries.sort_by(|left, right| {
+        let left = left.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
+        let right = right.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
+        return left.cmp(right);
+    });
+    let bytes = serde_json::to_vec(&entries)
+        .map_err(|_| ReadFileError::NotFound)?;
     return Ok(bytes);
 }
 
@@ -336,6 +446,191 @@ fn host_read_file(
         Err(ReadFileError::NotFound) => return READ_FILE_NOT_FOUND,
         Err(ReadFileError::Denied) => return READ_FILE_DENIED,
         Err(ReadFileError::TooLarge) => return READ_FILE_TOO_LARGE,
+    };
+    let Ok(out_start) = usize::try_from(out_ptr) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(out_capacity) = usize::try_from(out_cap) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    if bytes.len() > out_capacity
+    {
+        return READ_FILE_BUFFER_TOO_SMALL;
+    }
+    let Some(out_end) = out_start.checked_add(bytes.len()) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Some(target) = memory.data_mut(&mut caller).get_mut(out_start..out_end) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    target.copy_from_slice(&bytes);
+    return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
+}
+
+fn read_file_error_code(error: ReadFileError) -> i32
+{
+    return match error
+    {
+        ReadFileError::NotFound => READ_FILE_NOT_FOUND,
+        ReadFileError::Denied => READ_FILE_DENIED,
+        ReadFileError::TooLarge => READ_FILE_TOO_LARGE,
+    };
+}
+
+fn host_file_size(
+    caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+) -> i64
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return i64::from(READ_FILE_UNAVAILABLE);
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return i64::from(READ_FILE_DENIED);
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return i64::from(READ_FILE_DENIED);
+        };
+        text.to_string()
+    };
+    return match contained_file_size(caller.data().install_root.as_deref(), &relative)
+    {
+        Ok(size) => i64::try_from(size).unwrap_or(i64::MAX),
+        Err(error) => i64::from(read_file_error_code(error)),
+    };
+}
+
+fn host_read_file_range(
+    mut caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+    offset: i64,
+    out_ptr: i32,
+    out_cap: i32,
+) -> i32
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return READ_FILE_DENIED;
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return READ_FILE_DENIED;
+        };
+        text.to_string()
+    };
+    let Ok(out_start) = usize::try_from(out_ptr) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(out_capacity) = usize::try_from(out_cap) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let bytes = match read_contained_range(
+        caller.data().install_root.as_deref(),
+        &relative,
+        offset,
+        out_capacity,
+    )
+    {
+        Ok(bytes) => bytes,
+        Err(ReadFileError::NotFound) => return READ_FILE_NOT_FOUND,
+        Err(ReadFileError::Denied) =>
+        {
+            return if offset < 0 { READ_FILE_INVALID_RANGE } else { READ_FILE_DENIED };
+        }
+        Err(ReadFileError::TooLarge) => return READ_FILE_TOO_LARGE,
+    };
+    let Some(out_end) = out_start.checked_add(bytes.len()) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Some(target) = memory.data_mut(&mut caller).get_mut(out_start..out_end) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    target.copy_from_slice(&bytes);
+    return i32::try_from(bytes.len()).unwrap_or(READ_FILE_TOO_LARGE);
+}
+
+fn host_list_directory(
+    mut caller: Caller<'_, SandboxHost>,
+    path_ptr: i32,
+    path_len: i32,
+    out_ptr: i32,
+    out_cap: i32,
+) -> i32
+{
+    let Some(memory) = caller.get_export("memory").and_then(Extern::into_memory) else
+    {
+        return READ_FILE_UNAVAILABLE;
+    };
+    let Ok(path_start) = usize::try_from(path_ptr) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Ok(path_length) = usize::try_from(path_len) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let Some(path_end) = path_start.checked_add(path_length) else
+    {
+        return READ_FILE_DENIED;
+    };
+    let relative = {
+        let Some(slice) = memory.data(&caller).get(path_start..path_end) else
+        {
+            return READ_FILE_DENIED;
+        };
+        let Ok(text) = std::str::from_utf8(slice) else
+        {
+            return READ_FILE_DENIED;
+        };
+        text.to_string()
+    };
+    let bytes = match list_contained_directory(caller.data().install_root.as_deref(), &relative)
+    {
+        Ok(bytes) => bytes,
+        Err(error) => return read_file_error_code(error),
     };
     let Ok(out_start) = usize::try_from(out_ptr) else
     {
@@ -484,6 +779,15 @@ fn execute_module(
     linker
         .func_wrap("host", "read_file", host_read_file)
         .map_err(|err| module_error(label, format!("cannot define host.read_file: {err}")))?;
+    linker
+        .func_wrap("host", "file_size", host_file_size)
+        .map_err(|err| module_error(label, format!("cannot define host.file_size: {err}")))?;
+    linker
+        .func_wrap("host", "read_file_range", host_read_file_range)
+        .map_err(|err| module_error(label, format!("cannot define host.read_file_range: {err}")))?;
+    linker
+        .func_wrap("host", "list_directory", host_list_directory)
+        .map_err(|err| module_error(label, format!("cannot define host.list_directory: {err}")))?;
     let instance = linker
         .instantiate_and_start(&mut store, &module)
         .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
@@ -914,5 +1218,122 @@ mod tests
         )
         .expect_err("native responses pass the same validation");
         assert!(error.to_string().contains("invalid response"), "{error}");
+    }
+
+    #[test]
+    fn sandbox_filesystem_helpers_are_contained_and_bounded()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-plugin-host-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(root.join("folder")).expect("create fixture folder");
+        std::fs::write(root.join("data.bin"), b"0123456789").expect("write fixture file");
+        std::fs::write(root.join("folder").join("a.txt"), b"a").expect("write nested fixture");
+        std::fs::write(root.join("folder").join("b.txt"), b"b").expect("write nested fixture");
+        let root = root.canonicalize().expect("canonical fixture root");
+        assert_eq!(
+            contained_file_size(Some(&root), "data.bin").expect("fixture size"),
+            10
+        );
+        assert_eq!(
+            read_contained_range(Some(&root), "data.bin", 3, 4).expect("fixture range"),
+            b"3456"
+        );
+        assert!(
+            read_contained_range(Some(&root), "data.bin", 100, 4)
+                .expect("range past EOF is empty")
+                .is_empty()
+        );
+        assert!(matches!(
+            read_contained_range(Some(&root), "data.bin", -1, 4),
+            Err(ReadFileError::Denied)
+        ));
+        assert!(matches!(
+            contained_file_size(Some(&root), "../outside"),
+            Err(ReadFileError::Denied) | Err(ReadFileError::NotFound)
+        ));
+        let listing = list_contained_directory(Some(&root), ".").expect("fixture listing");
+        let entries: Vec<serde_json::Value> =
+            serde_json::from_slice(&listing).expect("listing is JSON");
+        assert_eq!(entries.len(), 2);
+        assert_eq!(
+            entries.first().and_then(|entry| entry.get("name")).and_then(serde_json::Value::as_str),
+            Some("data.bin")
+        );
+        assert_eq!(
+            entries.get(1).and_then(|entry| entry.get("dir")).and_then(serde_json::Value::as_bool),
+            Some(true)
+        );
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn sandboxed_modules_can_use_range_reads_sizes_and_directory_listing()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |duration| duration.as_nanos());
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-plugin-host-abi-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        std::fs::write(root.join("data.bin"), b"0123456789").expect("write fixture file");
+        let response = r#"{"identity":"ok"}"#;
+        let escaped = response.replace('"', "\\\"");
+        let wat = format!(
+            r#"(module
+                (import "host" "file_size" (func $file_size (param i32 i32) (result i64)))
+                (import "host" "read_file_range"
+                    (func $read_range (param i32 i32 i64 i32 i32) (result i32)))
+                (import "host" "list_directory"
+                    (func $list_dir (param i32 i32 i32 i32) (result i32)))
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (data (i32.const 256) "data.bin")
+                (data (i32.const 300) ".")
+                (data (i32.const 0) "{escaped}")
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (func (export "run") (param i32 i32) (result i64)
+                    (local $size i64)
+                    (local $read i32)
+                    (local $listed i32)
+                    (local.set $size (call $file_size (i32.const 256) (i32.const 8)))
+                    (if (i64.ne (local.get $size) (i64.const 10))
+                        (then (unreachable)))
+                    (local.set $read (call $read_range
+                        (i32.const 256) (i32.const 8) (i64.const 3)
+                        (i32.const 2048) (i32.const 4)))
+                    (if (i32.ne (local.get $read) (i32.const 4))
+                        (then (unreachable)))
+                    (local.set $listed (call $list_dir
+                        (i32.const 300) (i32.const 1) (i32.const 1024) (i32.const 1000)))
+                    (if (i32.le_s (local.get $listed) (i32.const 0))
+                        (then (unreachable)))
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("abi.wasm");
+        std::fs::write(&module_path, wat::parse_str(&wat).expect("compile fixture module"))
+            .expect("write fixture module");
+        let output = execute_module(
+            &module_path,
+            EXTERNAL_CODEC_CONTRACT,
+            EXTERNAL_CODEC_CONTRACT,
+            "test codec",
+            &root,
+            "{}",
+        )
+        .expect("sandboxed filesystem calls execute");
+        assert_eq!(output, response);
+        std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

@@ -235,7 +235,11 @@ from configured roots, and are self-contained directories ready to move).
    request encoding and response validation for native and sandboxed codecs,
    and core has no direct dependency on the game codec crates or their
    wrapper types; official codecs remain host-compiled rather than shipping
-   as WebAssembly modules. The `builtin-codecs` Cargo feature is on by default
+   as WebAssembly modules. The sandbox filesystem ABI now also exposes
+   contained `file_size`, range reads and JSON directory listings (alongside
+   whole-file `read_file`, all bounded to the install root), covering the
+   native codecs' archive/range/directory access needs for a future
+   guest build. The `builtin-codecs` Cargo feature is on by default
    and binds the builtin codec crate; `--no-default-features` builds the core
    library and binary without the official codec crates (external sandboxed
    codecs remain available, while package-declared builtins report unavailable).
@@ -696,7 +700,8 @@ so another package's presence cannot reactivate fallbacks.
    official codecs register through the same JSON plugin contract and package
    `codecs.toml` declarations. Adapter packages remain in this repository
    pending independent repositories, and official codecs remain host-compiled
-   native plugins rather than WebAssembly modules.
+   native plugins rather than WebAssembly modules; the sandbox now has the
+   contained range-read/file-size/directory-listing ABI needed to port them.
 
 The remaining boundary regression test keeps game-identity string comparisons
 and the compiled-adapter bridge out of production code; the manifest
