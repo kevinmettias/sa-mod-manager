@@ -77,6 +77,7 @@ pub(crate) fn uninstall_bootstrap(
     }
     if !dry_run
     {
+        validate_bootstrap_uninstall(game_root, &manifest)?;
         // An uninstall is a mutation like the install: mark the record as a
         // bootstrap operation in progress first, so a crash leaves the same
         // recoverable state and a rerun finishes the remaining files.
@@ -140,6 +141,75 @@ pub(crate) fn uninstall_bootstrap(
     fs::remove_file(&manifest_path)?;
     let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
     return Ok(report);
+}
+
+/// Let package-declared executable plugins validate a bootstrap uninstall
+/// before any game-folder file or backup is changed.
+fn validate_bootstrap_uninstall(
+    game_root: &Path,
+    manifest: &BootstrapManifest,
+) -> Result<(), AppError>
+{
+    let context = crate::game::GameContext::resolve(game_root);
+    let Some(spec) = context.plugins_spec() else
+    {
+        return Ok(());
+    };
+    return validate_bootstrap_uninstall_with_plugins(&spec.plugins, game_root, manifest);
+}
+
+pub(super) fn validate_bootstrap_uninstall_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &Path,
+    manifest: &BootstrapManifest,
+) -> Result<(), AppError>
+{
+    if !plugins
+        .iter()
+        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_bootstrap_uninstall"))
+    {
+        return Ok(());
+    }
+    let manifest_value = serde_json::to_value(manifest)
+        .map_err(|err| AppError::Tool(format!("serialize bootstrap manifest: {err}")))?;
+    let payload = serde_json::json!({ "manifest": manifest_value });
+    for plugin in plugins
+    {
+        if !plugin
+            .operations
+            .iter()
+            .any(|operation| operation == "validate_bootstrap_uninstall")
+        {
+            continue;
+        }
+        let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            "validate_bootstrap_uninstall",
+            &payload,
+        )?;
+        let accepted = response
+            .get("accepted")
+            .and_then(serde_json::Value::as_bool)
+            .ok_or_else(|| {
+                AppError::Usage(format!(
+                    "plugin `{}` returned an invalid bootstrap uninstall verdict",
+                    plugin.id
+                ))
+            })?;
+        if !accepted
+        {
+            let reason = response
+                .get("reason")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("no reason given");
+            return Err(AppError::Usage(format!(
+                "plugin `{}` rejected the bootstrap uninstall: {reason}",
+                plugin.id
+            )));
+        }
+    }
+    return Ok(());
 }
 
 /// Undo one row of an interrupted install. A file still holding the bytes the
