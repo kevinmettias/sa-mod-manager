@@ -39,7 +39,7 @@ pub(crate) fn compare_release_versions(
         }
         VersionScheme::Semver => compare_semver(left, right),
         VersionScheme::BuildId => Some(parse_build_id(left)?.cmp(&parse_build_id(right)?)),
-        VersionScheme::Unknown => {
+        VersionScheme::Manual | VersionScheme::Unknown => {
             if normalize_release(left).eq_ignore_ascii_case(normalize_release(right))
             {
                 Some(Ordering::Equal)

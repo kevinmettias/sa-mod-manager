@@ -114,7 +114,7 @@ fn foreign_archives_report_their_declared_metadata()
     let metadata = flavored
         .metadata
         .iter()
-        .find(|metadata| metadata.format == "fluffy-modinfo")
+        .find(|metadata| metadata.format == crate::model::MetadataFormat::FluffyModinfo)
         .fixture("modinfo is reported");
     assert_eq!(metadata.name.as_deref(), Some("Pink Sherry"));
     assert_eq!(metadata.version.as_deref(), Some("v1.0"));

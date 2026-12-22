@@ -5,6 +5,7 @@ use crate::prelude::*;
 /// placement strategy and whether the user must review the roots before a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+// typed-selection-type: PackageShape
 pub(crate) enum PackageShape
 {
     ModLoaderArchiveRoot,
@@ -20,6 +21,18 @@ pub(crate) enum PackageShape
 
 impl PackageShape
 {
+    /// Stable package-facing identifier for this shape.
+    pub(crate) fn id(self) -> &'static str
+    {
+        return self.as_str();
+    }
+
+    /// Parse a persisted package-facing shape identifier.
+    pub(crate) fn from_id(value: &str) -> Option<Self>
+    {
+        return Self::from_str(value);
+    }
+
     pub(crate) fn as_str(self) -> &'static str
     {
         return match self

@@ -3,17 +3,17 @@ use crate::prelude::*;
 
 /// Normalize a user-supplied scheme label; `None` means the label is not one the
 /// compiler or the update checker understands.
-pub(crate) fn normalize_scheme_label(label: &str) -> Option<String>
+pub(crate) fn normalize_scheme_label(label: &str) -> Option<crate::model::VersionScheme>
 {
     let normalized = label.trim().to_ascii_lowercase();
     return match normalized.as_str()
     {
-        "numeric" | "number" => Some("numeric".to_string()),
-        "semver" => Some("semver".to_string()),
-        "calver" | "calendar" | "date" => Some("calver".to_string()),
-        "build" | "build-id" | "buildid" => Some("build-id".to_string()),
-        "manual" => Some("manual".to_string()),
-        "unknown" => Some("unknown".to_string()),
+        "numeric" | "number" => Some(crate::model::VersionScheme::Numeric),
+        "semver" => Some(crate::model::VersionScheme::Semver),
+        "calver" | "calendar" | "date" => Some(crate::model::VersionScheme::Calver),
+        "build" | "build-id" | "buildid" => Some(crate::model::VersionScheme::BuildId),
+        "manual" => Some(crate::model::VersionScheme::Manual),
+        "unknown" => Some(crate::model::VersionScheme::Unknown),
         _ => None,
     };
 }
@@ -41,7 +41,7 @@ pub(crate) fn set_mod_release_version(
         })?;
         fields.push((
             "version_scheme",
-            Some(serde_json::Value::String(normalized)),
+            Some(serde_json::Value::String(normalized.id().to_string())),
         ));
     }
     let path = write_mod_json_fields(game_root, mod_id, &fields)?;
@@ -180,7 +180,7 @@ mod tests
         )
         .fixture("read");
         assert_eq!(config.release_version.as_deref(), Some("v1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-        assert_eq!(config.version_scheme.as_deref(), Some("semver"));
+        assert_eq!(config.version_scheme, Some(crate::model::VersionScheme::Semver));
         assert_eq!(config.id, "m");
         std::fs::remove_dir_all(&root).fixture("remove fixture");
     }
@@ -200,7 +200,7 @@ mod tests
 
         let config = read_mod_config_json(&config_path).fixture("read");
         assert_eq!(config.release_version.as_deref(), Some("1.2")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-        assert_eq!(config.version_scheme.as_deref(), Some("semver"));
+        assert_eq!(config.version_scheme, Some(crate::model::VersionScheme::Semver));
         set_mod_release_version(&root, "m", Some(""), None).fixture("clear version");
         assert_eq!(read_mod_config_json(&config_path).fixture("read").release_version, None);
         std::fs::remove_dir_all(&root).fixture("remove fixture");
@@ -221,7 +221,7 @@ mod tests
     {
         let root = fixture();
         let source = ModUpdateSource {
-            kind: "manual".to_string(),
+            kind: crate::model::UpdateSourceKind::Manual,
             manual_latest_version: Some("1.3".to_string()),
             confirmed: true,
             ..Default::default()
@@ -232,7 +232,7 @@ mod tests
         )
         .fixture("read");
         let stored = config.update_source.fixture("source");
-        assert_eq!(stored.kind, "manual");
+        assert_eq!(stored.kind, crate::model::UpdateSourceKind::Manual);
         assert_eq!(stored.manual_latest_version.as_deref(), Some("1.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert!(stored.confirmed);
         std::fs::remove_dir_all(&root).fixture("remove fixture");

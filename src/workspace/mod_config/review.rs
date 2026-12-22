@@ -8,7 +8,7 @@ use super::{Path, PathBuf, AppError, state_directory, safe_name, write_text_atom
 pub(crate) fn set_mod_config_review(
     game_root: &Path,
     mod_id: &str,
-    review: &str,
+    review: crate::model::ReviewState,
 ) -> Result<PathBuf, AppError>
 {
     let path = state_directory(game_root)
@@ -16,7 +16,7 @@ pub(crate) fn set_mod_config_review(
         .join(safe_name(mod_id))
         .join("mod.json");
     let mut value = crate::parsing::read_mod_config_value(&path)?;
-    if review == "approved"
+    if review == crate::model::ReviewState::Approved
     {
         refuse_approval_that_installs_nothing(&value, mod_id)?;
     }
@@ -28,7 +28,7 @@ pub(crate) fn set_mod_config_review(
     };
     object.insert(
         "review".to_string(),
-        serde_json::Value::String(review.to_string()),
+        serde_json::Value::String(review.id().to_string()),
     );
     let formatted = serde_json::to_string_pretty(&value)
         .map_err(|err| AppError::Tool(format!("serialize mod json: {err}")))?;

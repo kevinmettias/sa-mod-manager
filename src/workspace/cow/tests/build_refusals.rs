@@ -26,11 +26,11 @@ fn no_environment_is_built_from_a_game_folder_a_run_has_modded()
     let apply_run = |name: &str| {
         let journal = journals.join(name);
         fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-        crate::planning::record_deploy_event(&root, "prepared", "other", &journal).fixture("record prepare");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "other", &journal).fixture("record prepare");
         return journal;
     };
     let clean_up = |journal: &Path| {
-        crate::planning::record_deploy_event(&root, "rolled-back", "", journal).fixture("record cleanup");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", journal).fixture("record cleanup");
     };
 
     let first = apply_run("run-other-1.journal");

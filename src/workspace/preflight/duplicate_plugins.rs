@@ -1,6 +1,7 @@
 //! Plugins a run deploys where two loaders, or two folders of one loader, would load them twice.
 
 use super::{PreflightOutcome, Path, BTreeMap, BTreeSet};
+use crate::model::RuntimeKind;
 
 /// A plugin in two places a loader reads is loaded twice.
 pub(super) const MIN_DUPLICATE_LOCATIONS: usize = 2;
@@ -26,7 +27,7 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
     let cs_folders: Vec<String> = spec
         .runtimes
         .iter()
-        .filter(|runtime| runtime.kind == "cleo")
+        .filter(|runtime| runtime.kind == RuntimeKind::Cleo)
         .map(|runtime| runtime.folder.to_ascii_lowercase())
         .collect();
     let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();

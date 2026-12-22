@@ -52,25 +52,22 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
                 path.display()
             );
         }
-        parsed.map(|shape| shape.as_str().to_string())
+        parsed
     });
     let review = raw.review.map(|review| {
         let normalized = review.trim().to_ascii_lowercase();
-        if matches!(
-            normalized.as_str(),
-            "approved" | "needs-review" | "auto"
-        )
+        match crate::model::ReviewState::from_id(&normalized)
         {
-            normalized
-        }
-        else
-        {
-            // The gate fails closed: no state at all deploys as if approved.
-            log_warn!(
-                "mod config {} has unknown review state `{review}`; holding it for review",
-                path.display()
-            );
-            NEEDS_REVIEW.to_string()
+            Some(state) => state,
+            None =>
+            {
+                // The gate fails closed: no state at all deploys as if approved.
+                log_warn!(
+                    "mod config {} has unknown review state `{review}`; holding it for review",
+                    path.display()
+                );
+                crate::model::ReviewState::NeedsReview
+            }
         }
     });
     return Ok(ModConfigJson {
@@ -98,8 +95,9 @@ pub(crate) fn read_mod_config_json(path: &Path) -> Result<ModConfigJson, AppErro
             .filter(|version| !version.is_empty()),
         version_scheme: raw
             .version_scheme
-            .map(|scheme| scheme.trim().to_ascii_lowercase())
-            .filter(|scheme| !scheme.is_empty()),
+            .map(|scheme| scheme.trim().to_string())
+            .filter(|scheme| !scheme.is_empty())
+            .map(|scheme| crate::parsing::version_scheme_from_label(&scheme)),
         update_source: raw.update_source,
         update_policy: raw.update_policy,
         game_compatibility: raw.game_compatibility,

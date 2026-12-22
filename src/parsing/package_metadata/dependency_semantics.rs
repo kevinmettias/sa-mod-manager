@@ -7,13 +7,13 @@ use super::DeclaredDependency;
 /// belongs to the metadata format, not to the dependency evaluator: a Forge
 /// plugin requiring `fabricloader` declares a real missing dependency, while a
 /// Fabric mod requiring it does not.
-pub(crate) fn ecosystem_platform_dependencies(format: &str) -> &'static [&'static str]
+pub(crate) fn ecosystem_platform_dependencies(format: crate::model::MetadataFormat) -> &'static [&'static str]
 {
     return match format
     {
-        "fabric" => &["minecraft", "java", "fabricloader"],
-        "forge" => &["minecraft", "java", "forge"],
-        "neoforge" => &["minecraft", "java", "neoforge"],
+        crate::model::MetadataFormat::Fabric => &["minecraft", "java", "fabricloader"],
+        crate::model::MetadataFormat::Forge => &["minecraft", "java", "forge"],
+        crate::model::MetadataFormat::NeoForge => &["minecraft", "java", "neoforge"],
         _ => &[],
     };
 }
@@ -24,13 +24,17 @@ pub(crate) fn ecosystem_platform_dependencies(format: &str) -> &'static [&'stati
 /// still require the other mod. A Bethesda master is required as well, but the
 /// game's own masters are no mod the manager could provide, so masters stay
 /// ordering declarations.
-pub(crate) fn has_requirement_declaration(format: &str, dependency: &DeclaredDependency) -> bool
+pub(crate) fn has_requirement_declaration(format: crate::model::MetadataFormat, dependency: &DeclaredDependency) -> bool
 {
-    if dependency.kind.eq_ignore_ascii_case("requires")
+    if dependency.kind == crate::model::DeclaredDependencyKind::Requires
     {
         return true;
     }
-    let ordered = dependency.kind.eq_ignore_ascii_case("after")
-        || dependency.kind.eq_ignore_ascii_case("before");
-    return ordered && dependency.mandatory && matches!(format, "forge" | "neoforge");
+    let ordered = matches!(
+        dependency.kind,
+        crate::model::DeclaredDependencyKind::After | crate::model::DeclaredDependencyKind::Before
+    );
+    return ordered
+        && dependency.mandatory
+        && matches!(format, crate::model::MetadataFormat::Forge | crate::model::MetadataFormat::NeoForge);
 }

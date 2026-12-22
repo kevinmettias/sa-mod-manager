@@ -53,11 +53,11 @@ fn readme_load_after_instructions_become_order_entries()
     let entries = readme_order_entries(&[instruction, required, before]);
     assert_eq!(entries.len(), SAMPLE_ENTRY_COUNT);
     let load_after = entries.first().expect("the load-after entry");
-    assert_eq!(load_after.kind, "after");
+    assert_eq!(load_after.kind, crate::model::ReadmeOrderKind::After);
     assert_eq!(load_after.target, "Proper Fixes");
     assert!(load_after.evidence.contains("line 7"));
     let load_before = entries.get(1).expect("the load-before entry");
-    assert_eq!(load_before.kind, "before");
+    assert_eq!(load_before.kind, crate::model::ReadmeOrderKind::Before);
     assert_eq!(load_before.target, "Overlay Loader");
     assert!(load_before.evidence.contains("line 11"));
 }

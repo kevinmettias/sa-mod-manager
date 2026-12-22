@@ -15,7 +15,7 @@ pub(super) fn print_adapter_content_folders(
     {
         return;
     };
-    if spec.style != "loose"
+    if spec.style != Some(crate::model::AdoptStyle::Loose)
     {
         return;
     }

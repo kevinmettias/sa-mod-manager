@@ -117,9 +117,9 @@ fn readme_heuristic_reads_supported_and_unsupported_versions()
         "This mod requires GTA San Andreas 1.0 US. Do not use with the Steam version.",
     )
     .fixture("compatibility");
-    assert_eq!(compatibility.origin, "readme");
+    assert_eq!(compatibility.origin, crate::model::GameCompatOrigin::Readme);
     assert!(!compatibility.confirmed);
-    assert_eq!(compatibility.mode, "warn");
+    assert_eq!(compatibility.mode, crate::model::GameCompatMode::Warn);
     assert!(compatibility
         .supported
         .iter()

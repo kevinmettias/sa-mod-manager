@@ -34,7 +34,7 @@ pub(crate) fn collect_package_metadata(
         {
             if metadata
                 .iter()
-                .filter(|parsed: &&PackageMetadata| parsed.format == "bethesda")
+                .filter(|parsed: &&PackageMetadata| parsed.format == crate::model::MetadataFormat::Bethesda)
                 .count()
                 >= MAX_BETHESDA_PLUGINS
             {
@@ -62,7 +62,7 @@ pub(crate) fn collect_package_metadata(
         {
             if metadata
                 .iter()
-                .filter(|parsed: &&PackageMetadata| parsed.format == "fluffy-modinfo")
+                .filter(|parsed: &&PackageMetadata| parsed.format == crate::model::MetadataFormat::FluffyModinfo)
                 .count()
                 >= MAX_FLUFFY_MODINFO
             {
@@ -77,15 +77,15 @@ pub(crate) fn collect_package_metadata(
         }
         let format = if lower.ends_with("fabric.mod.json")
         {
-            "fabric"
+            crate::model::MetadataFormat::Fabric
         }
         else if lower.ends_with("neoforge.mods.toml")
         {
-            "neoforge"
+            crate::model::MetadataFormat::NeoForge
         }
         else if lower.ends_with("meta-inf/mods.toml")
         {
-            "forge"
+            crate::model::MetadataFormat::Forge
         }
         else
         {
@@ -100,7 +100,7 @@ pub(crate) fn collect_package_metadata(
                 continue;
             }
         };
-        let parsed = if format == "fabric"
+        let parsed = if format == crate::model::MetadataFormat::Fabric
         {
             parse_fabric_metadata(&text, &entry.path)
         }

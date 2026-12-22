@@ -287,13 +287,13 @@ mod tests
         let journal = state_directory(&game_root).join("journals").join("run-default-1.journal");
         fs::create_dir_all(journal.parent().fixture("journals")).fixture("create journals");
         fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-        crate::planning::record_deploy_event(&game_root, "prepared", "default", &journal).fixture("record prepare");
+        crate::planning::record_deploy_event(&game_root, crate::model::DeployEventKind::Prepared, "default", &journal).fixture("record prepare");
 
         let refused = apply_install_plan_with_overrides(&package, &plan, &[]);
 
         assert!(refused.is_err(), "the install waits for the prepared run");
         assert!(!game_root.join("modloader").exists(), "nothing was installed");
-        crate::planning::record_deploy_event(&game_root, "rolled-back", "", &journal).fixture("record cleanup");
+        crate::planning::record_deploy_event(&game_root, crate::model::DeployEventKind::RolledBack, "", &journal).fixture("record cleanup");
         apply_install_plan_with_overrides(&package, &plan, &[]).fixture("install once the run is cleaned up");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

@@ -1,5 +1,6 @@
 //! Tests of full and fast verification: edited overlays, winning entries, volatile files and unexpected executable content.
 
+use crate::model::CowEntryKind;
 use crate::prelude::FixtureValue;
 use super::*;
 
@@ -39,7 +40,7 @@ fn verify_uses_the_winning_overlay_and_retires_shadowed_base_entries()
     // original identity must not be verified against the winner either.
     manifest.base.push(CowEntry {
         path: "data/mod.dat".to_string(),
-        kind: "copy".to_string(),
+        kind: CowEntryKind::Copy,
         bytes: 1,
         modified_unix: 1,
         nlink: None,

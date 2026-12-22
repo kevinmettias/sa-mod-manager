@@ -1,5 +1,6 @@
 //! Tests that the recipe digest describes content, not storage mode or entry order.
 
+use crate::model::CowEntryKind;
 use crate::prelude::FixtureValue;
 use super::*;
 
@@ -33,7 +34,7 @@ fn recipe_digest_ignores_entry_order_but_not_content()
 {
     let entry = |path: &str, sha: &str| CowEntry {
         path: path.to_string(),
-        kind: "overlay".to_string(),
+        kind: CowEntryKind::Overlay,
         bytes: SAMPLE_FILE_BYTES,
         modified_unix: 1,
         nlink: None,

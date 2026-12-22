@@ -8,6 +8,7 @@ mod package;
 mod profile;
 mod rules;
 mod save;
+mod selection;
 mod update;
 
 pub(crate) use app_error::{AppError, AppErrorKind, ErrorContext};
@@ -40,6 +41,12 @@ pub(crate) use rules::{
     TargetStrategy,
 };
 pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRules, SaveSpec};
+pub(crate) use selection::{
+    AdoptStyle, CompatRuleFixKind, CompatRuleKind, CowEntryKind, DeployEventKind, DoctorProfile,
+    GameCompatMode, GameCompatOrigin, HazardRuleKind, ReadmeOrderKind, ReviewState, RuntimeKind,
+    DeclaredDependencyKind, MetadataFormat, Severity, UpdatePolicyMode, UpdateSourceKind,
+    VersionScheme,
+};
 pub(crate) use update::{
     GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
 };

@@ -1,5 +1,6 @@
 //! Transactions gc must keep: pending runs, the install lock, runs never rolled back and permanent installs still applied.
 
+use crate::model::DeployEventKind;
 use super::{Path, BTreeSet, AppError, fs, OsStr, unescape_value, state_directory, BTreeMap};
 
 pub(super) fn protected_txids(state: &Path) -> Result<BTreeSet<String>, AppError>
@@ -44,7 +45,7 @@ pub(crate) fn permanent_installs_still_applied(game_root: &Path, state: &Path) -
 {
     let rolled_back: BTreeSet<String> = crate::planning::read_deploy_history(game_root)
         .into_iter()
-        .filter(|event| event.kind == "rolled-back")
+        .filter(|event| event.kind == DeployEventKind::RolledBack)
         .map(|event| {
             let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
             return name.strip_suffix(".journal").unwrap_or(name).to_string();
@@ -116,7 +117,7 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
 
 pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
 {
-    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
+    let mut last_event: BTreeMap<String, DeployEventKind> = BTreeMap::new();
     for event in crate::planning::read_deploy_history(game_root)
     {
         let name = event.journal.rsplit('/').next().unwrap_or(&event.journal);
@@ -125,7 +126,7 @@ pub(crate) fn runs_still_applied(game_root: &Path) -> BTreeSet<String>
     }
     return last_event
         .into_iter()
-        .filter(|(_, kind)| kind == "prepared")
+        .filter(|(_, kind)| *kind == DeployEventKind::Prepared)
         .map(|(txid, _)| txid)
         .collect();
 }

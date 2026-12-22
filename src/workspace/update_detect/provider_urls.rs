@@ -23,7 +23,7 @@ pub(super) fn nexus_source(url: &str) -> Option<ModUpdateSource>
         .parse()
         .ok()?;
     return Some(ModUpdateSource {
-        kind: "nexus".to_string(),
+        kind: crate::model::UpdateSourceKind::Nexus,
         page_url: Some(url.to_string()),
         nexus_game: Some(domain.to_string()),
         nexus_mod_id: Some(mod_id),
@@ -84,7 +84,7 @@ pub(super) fn github_source(url: &str) -> Option<ModUpdateSource>
         return None;
     }
     return Some(ModUpdateSource {
-        kind: "github".to_string(),
+        kind: crate::model::UpdateSourceKind::Github,
         page_url: Some(format!("https://github.com/{owner}/{repo}")),
         github_owner: Some(owner.to_string()),
         github_repo: Some(repo.to_string()),

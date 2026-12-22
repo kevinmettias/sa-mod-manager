@@ -1,0 +1,785 @@
+//! Typed host selections a package policy names: which doctor runs for a game,
+//! how adoption reads the live folder, and what a runtime entry represents.
+
+use crate::prelude::*;
+use std::fmt;
+
+/// How serious a finding a package policy or compatibility rule declares is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: Severity
+pub(crate) enum Severity
+{
+    Info,
+    Warning,
+    Error,
+}
+
+impl Severity
+{
+    pub(crate) const ALL: [Severity; 3] = [Severity::Info, Severity::Warning, Severity::Error];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            Severity::Info => "info",
+            Severity::Warning => "warning",
+            Severity::Error => "error",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|severity| severity.id() == id);
+    }
+
+    pub(crate) fn label(self) -> &'static str
+    {
+        return self.id();
+    }
+}
+
+impl fmt::Display for Severity
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Which compiled doctor family a package's `game.toml` names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// typed-selection-type: DoctorProfile
+pub(crate) enum DoctorProfile
+{
+    Modloader,
+    RageIv,
+    RageV,
+    VolitionJuiced,
+    VolitionLegacy,
+    VolitionRemastered,
+}
+
+impl DoctorProfile
+{
+    pub(crate) const ALL: [DoctorProfile; 6] = [
+        DoctorProfile::Modloader,
+        DoctorProfile::RageIv,
+        DoctorProfile::RageV,
+        DoctorProfile::VolitionJuiced,
+        DoctorProfile::VolitionLegacy,
+        DoctorProfile::VolitionRemastered,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            DoctorProfile::Modloader => "modloader",
+            DoctorProfile::RageIv => "rage-iv",
+            DoctorProfile::RageV => "rage-v",
+            DoctorProfile::VolitionJuiced => "volition-juiced",
+            DoctorProfile::VolitionLegacy => "volition-legacy",
+            DoctorProfile::VolitionRemastered => "volition-remastered",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|profile| profile.id() == id);
+    }
+}
+
+/// How a package's `adopt.toml` reads the live game folder in place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// typed-selection-type: AdoptStyle
+pub(crate) enum AdoptStyle
+{
+    Loose,
+    Modloader,
+    ModsTree,
+}
+
+impl AdoptStyle
+{
+    pub(crate) const ALL: [AdoptStyle; 3] =
+        [AdoptStyle::Loose, AdoptStyle::Modloader, AdoptStyle::ModsTree];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            AdoptStyle::Loose => "loose",
+            AdoptStyle::Modloader => "modloader",
+            AdoptStyle::ModsTree => "mods-tree",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|style| style.id() == id);
+    }
+}
+
+/// What one runtime entry in `infrastructure.toml` represents.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// typed-selection-type: RuntimeKind
+pub(crate) enum RuntimeKind
+{
+    Modloader,
+    Cleo,
+}
+
+impl RuntimeKind
+{
+    pub(crate) const ALL: [RuntimeKind; 2] = [RuntimeKind::Modloader, RuntimeKind::Cleo];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            RuntimeKind::Modloader => "modloader",
+            RuntimeKind::Cleo => "cleo",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+/// Which content hazard a package's `hazards.toml` rule evaluates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+// typed-selection-type: HazardRuleKind
+pub(crate) enum HazardRuleKind
+{
+    ProvidersFile,
+    ReplacedFile,
+    ReplacedSuffix,
+    MissingLoader,
+    DuplicateLoaders,
+    LayeredOverlay,
+    FolderRequiresPatch,
+}
+
+impl HazardRuleKind
+{
+    pub(crate) const ALL: [HazardRuleKind; 7] = [
+        HazardRuleKind::ProvidersFile,
+        HazardRuleKind::ReplacedFile,
+        HazardRuleKind::ReplacedSuffix,
+        HazardRuleKind::MissingLoader,
+        HazardRuleKind::DuplicateLoaders,
+        HazardRuleKind::LayeredOverlay,
+        HazardRuleKind::FolderRequiresPatch,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            HazardRuleKind::ProvidersFile => "providers-file",
+            HazardRuleKind::ReplacedFile => "replaced-file",
+            HazardRuleKind::ReplacedSuffix => "replaced-suffix",
+            HazardRuleKind::MissingLoader => "missing-loader",
+            HazardRuleKind::DuplicateLoaders => "duplicate-loaders",
+            HazardRuleKind::LayeredOverlay => "layered-overlay",
+            HazardRuleKind::FolderRequiresPatch => "folder-requires-patch",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+/// What a compatibility catalog rule in `compatibility-rules.json` reports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+// typed-selection-type: CompatRuleKind
+pub(crate) enum CompatRuleKind
+{
+    Conflict,
+    Warning,
+    IgnoreFile,
+    Requires,
+    PriorityAbove,
+}
+
+impl CompatRuleKind
+{
+    pub(crate) const ALL: [CompatRuleKind; 5] = [
+        CompatRuleKind::Conflict,
+        CompatRuleKind::Warning,
+        CompatRuleKind::IgnoreFile,
+        CompatRuleKind::Requires,
+        CompatRuleKind::PriorityAbove,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            CompatRuleKind::Conflict => "conflict",
+            CompatRuleKind::Warning => "warning",
+            CompatRuleKind::IgnoreFile => "ignore_file",
+            CompatRuleKind::Requires => "requires",
+            CompatRuleKind::PriorityAbove => "priority_above",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+/// What a compatibility rule's fix applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+// typed-selection-type: CompatRuleFixKind
+pub(crate) enum CompatRuleFixKind
+{
+    IgnoreFile,
+    PriorityAbove,
+}
+
+impl CompatRuleFixKind
+{
+    pub(crate) const ALL: [CompatRuleFixKind; 2] =
+        [CompatRuleFixKind::IgnoreFile, CompatRuleFixKind::PriorityAbove];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            CompatRuleFixKind::IgnoreFile => "ignore_file",
+            CompatRuleFixKind::PriorityAbove => "priority_above",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+/// How one file entered a copy-on-write environment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: CowEntryKind
+pub(crate) enum CowEntryKind
+{
+    Link,
+    Clone,
+    Copy,
+    Overlay,
+    Skip,
+    Missing,
+}
+
+impl CowEntryKind
+{
+    pub(crate) const ALL: [CowEntryKind; 6] = [
+        CowEntryKind::Link,
+        CowEntryKind::Clone,
+        CowEntryKind::Copy,
+        CowEntryKind::Overlay,
+        CowEntryKind::Skip,
+        CowEntryKind::Missing,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            CowEntryKind::Link => "link",
+            CowEntryKind::Clone => "clone",
+            CowEntryKind::Copy => "copy",
+            CowEntryKind::Overlay => "overlay",
+            CowEntryKind::Skip => "skip",
+            CowEntryKind::Missing => "missing",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+impl fmt::Display for CowEntryKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// One recorded deploy-history transition of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+// typed-selection-type: DeployEventKind
+pub(crate) enum DeployEventKind
+{
+    #[serde(rename = "prepared")]
+    Prepared,
+    #[serde(rename = "rolled-back")]
+    RolledBack,
+}
+
+impl DeployEventKind
+{
+    pub(crate) const ALL: [DeployEventKind; 2] =
+        [DeployEventKind::Prepared, DeployEventKind::RolledBack];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            DeployEventKind::Prepared => "prepared",
+            DeployEventKind::RolledBack => "rolled-back",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+impl fmt::Display for DeployEventKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Where a mod's release information comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: UpdateSourceKind
+pub(crate) enum UpdateSourceKind
+{
+    Manual,
+    Nexus,
+    Github,
+    Page,
+}
+
+impl Default for UpdateSourceKind
+{
+    fn default() -> Self
+    {
+        return UpdateSourceKind::Manual;
+    }
+}
+
+impl UpdateSourceKind
+{
+    pub(crate) const ALL: [UpdateSourceKind; 4] = [
+        UpdateSourceKind::Manual,
+        UpdateSourceKind::Nexus,
+        UpdateSourceKind::Github,
+        UpdateSourceKind::Page,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            UpdateSourceKind::Manual => "manual",
+            UpdateSourceKind::Nexus => "nexus",
+            UpdateSourceKind::Github => "github",
+            UpdateSourceKind::Page => "page",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+impl fmt::Display for UpdateSourceKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// What the manager may do when a newer release exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: UpdatePolicyMode
+pub(crate) enum UpdatePolicyMode
+{
+    Auto,
+    Notify,
+    #[serde(alias = "ignored")]
+    Pinned,
+    Manual,
+}
+
+impl Default for UpdatePolicyMode
+{
+    fn default() -> Self
+    {
+        return UpdatePolicyMode::Auto;
+    }
+}
+
+impl UpdatePolicyMode
+{
+    pub(crate) const ALL: [UpdatePolicyMode; 4] = [
+        UpdatePolicyMode::Auto,
+        UpdatePolicyMode::Notify,
+        UpdatePolicyMode::Pinned,
+        UpdatePolicyMode::Manual,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            UpdatePolicyMode::Auto => "auto",
+            UpdatePolicyMode::Notify => "notify",
+            UpdatePolicyMode::Pinned => "pinned",
+            UpdatePolicyMode::Manual => "manual",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|mode| mode.id() == id);
+    }
+}
+
+impl fmt::Display for UpdatePolicyMode
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Which direction a readme load-order statement places this mod in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: ReadmeOrderKind
+pub(crate) enum ReadmeOrderKind
+{
+    After,
+    Before,
+}
+
+impl ReadmeOrderKind
+{
+    pub(crate) const ALL: [ReadmeOrderKind; 2] = [ReadmeOrderKind::After, ReadmeOrderKind::Before];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            ReadmeOrderKind::After => "after",
+            ReadmeOrderKind::Before => "before",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+impl fmt::Display for ReadmeOrderKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Whether a declared game-version incompatibility warns or blocks.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: GameCompatMode
+pub(crate) enum GameCompatMode
+{
+    #[default]
+    Warn,
+    Block,
+}
+
+impl GameCompatMode
+{
+    pub(crate) const ALL: [GameCompatMode; 2] = [GameCompatMode::Warn, GameCompatMode::Block];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            GameCompatMode::Warn => "warn",
+            GameCompatMode::Block => "block",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|mode| mode.id() == id);
+    }
+}
+
+impl fmt::Display for GameCompatMode
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Who declared a mod's game-version compatibility.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: GameCompatOrigin
+pub(crate) enum GameCompatOrigin
+{
+    Readme,
+    Metadata,
+    #[default]
+    Manual,
+}
+
+impl GameCompatOrigin
+{
+    pub(crate) const ALL: [GameCompatOrigin; 3] =
+        [GameCompatOrigin::Readme, GameCompatOrigin::Metadata, GameCompatOrigin::Manual];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            GameCompatOrigin::Readme => "readme",
+            GameCompatOrigin::Metadata => "metadata",
+            GameCompatOrigin::Manual => "manual",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|origin| origin.id() == id);
+    }
+}
+
+impl fmt::Display for GameCompatOrigin
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Where an imported mod sits in the review gate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// typed-selection-type: ReviewState
+pub(crate) enum ReviewState
+{
+    Approved,
+    NeedsReview,
+    Auto,
+}
+
+impl ReviewState
+{
+    pub(crate) const ALL: [ReviewState; 3] =
+        [ReviewState::Approved, ReviewState::NeedsReview, ReviewState::Auto];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            ReviewState::Approved => "approved",
+            ReviewState::NeedsReview => "needs-review",
+            ReviewState::Auto => "auto",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|state| state.id() == id);
+    }
+}
+
+impl fmt::Display for ReviewState
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// How a release version is compared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// typed-selection-type: VersionScheme
+pub(crate) enum VersionScheme
+{
+    Numeric,
+    Semver,
+    Calver,
+    BuildId,
+    Manual,
+    Unknown,
+}
+
+impl VersionScheme
+{
+    pub(crate) const ALL: [VersionScheme; 6] = [
+        VersionScheme::Numeric,
+        VersionScheme::Semver,
+        VersionScheme::Calver,
+        VersionScheme::BuildId,
+        VersionScheme::Manual,
+        VersionScheme::Unknown,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            VersionScheme::Numeric => "numeric",
+            VersionScheme::Semver => "semver",
+            VersionScheme::Calver => "calver",
+            VersionScheme::BuildId => "build-id",
+            VersionScheme::Manual => "manual",
+            VersionScheme::Unknown => "unknown",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|scheme| scheme.id() == id);
+    }
+}
+
+impl fmt::Display for VersionScheme
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// What a package's own metadata declares about one dependency.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// typed-selection-type: DeclaredDependencyKind
+pub(crate) enum DeclaredDependencyKind
+{
+    Requires,
+    Conflicts,
+    Suggests,
+    Discourages,
+    Before,
+    After,
+}
+
+impl DeclaredDependencyKind
+{
+    pub(crate) const ALL: [DeclaredDependencyKind; 6] = [
+        DeclaredDependencyKind::Requires,
+        DeclaredDependencyKind::Conflicts,
+        DeclaredDependencyKind::Suggests,
+        DeclaredDependencyKind::Discourages,
+        DeclaredDependencyKind::Before,
+        DeclaredDependencyKind::After,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            DeclaredDependencyKind::Requires => "requires",
+            DeclaredDependencyKind::Conflicts => "conflicts",
+            DeclaredDependencyKind::Suggests => "suggests",
+            DeclaredDependencyKind::Discourages => "discourages",
+            DeclaredDependencyKind::Before => "before",
+            DeclaredDependencyKind::After => "after",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+    }
+}
+
+impl fmt::Display for DeclaredDependencyKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Which well-known metadata format a package's own document uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+// typed-selection-type: MetadataFormat
+pub(crate) enum MetadataFormat
+{
+    #[serde(rename = "fabric")]
+    Fabric,
+    #[serde(rename = "forge")]
+    Forge,
+    #[serde(rename = "neoforge")]
+    NeoForge,
+    #[serde(rename = "bethesda")]
+    Bethesda,
+    #[serde(rename = "fluffy-modinfo")]
+    FluffyModinfo,
+    #[serde(rename = "minecraft-pack")]
+    MinecraftPack,
+}
+
+impl MetadataFormat
+{
+    pub(crate) const ALL: [MetadataFormat; 6] = [
+        MetadataFormat::Fabric,
+        MetadataFormat::Forge,
+        MetadataFormat::NeoForge,
+        MetadataFormat::Bethesda,
+        MetadataFormat::FluffyModinfo,
+        MetadataFormat::MinecraftPack,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            MetadataFormat::Fabric => "fabric",
+            MetadataFormat::Forge => "forge",
+            MetadataFormat::NeoForge => "neoforge",
+            MetadataFormat::Bethesda => "bethesda",
+            MetadataFormat::FluffyModinfo => "fluffy-modinfo",
+            MetadataFormat::MinecraftPack => "minecraft-pack",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|format| format.id() == id);
+    }
+}
+
+impl fmt::Display for MetadataFormat
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}

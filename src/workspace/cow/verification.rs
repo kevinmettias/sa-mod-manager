@@ -1,5 +1,6 @@
 //! Comparing an environment with its manifest, and which unexpected or rewritten files count.
 
+use crate::model::CowEntryKind;
 use super::{Serialize, log_warn, Path, CowEntry, fs, modified_unix, sha256_file, AppError, HashDepth, environment_root, read_manifest, entry_key, link_count, collect_files_recursive, relative_string};
 
 #[derive(Clone, Debug, Serialize)]
@@ -121,7 +122,7 @@ pub(super) fn verify_environment_with(
     let winners: std::collections::BTreeMap<String, &CowEntry> = manifest
         .overlay
         .iter()
-        .filter(|entry| entry.kind == "overlay")
+        .filter(|entry| entry.kind == CowEntryKind::Overlay)
         .map(|entry| (entry_key(&entry.path), entry))
         .collect();
     for entry in &manifest.base
@@ -131,7 +132,7 @@ pub(super) fn verify_environment_with(
             continue;
         }
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if entry.kind != "link" && entry.kind != "copy" && entry.kind != "clone"
+        if entry.kind != CowEntryKind::Link && entry.kind != CowEntryKind::Copy && entry.kind != CowEntryKind::Clone
         {
             continue;
         }
@@ -188,7 +189,7 @@ pub(super) fn verify_environment_with(
         // that is shared, however many other environments also link it; one
         // deleted dropped the count below the one recorded at build time, and
         // every linked file read as changed, so no launch verified.
-        if entry.kind == "link" && link_count(&path).unwrap_or(0) < MIN_SHARED_LINKS
+        if entry.kind == CowEntryKind::Link && link_count(&path).unwrap_or(0) < MIN_SHARED_LINKS
         {
             report.changed.push(entry.path.clone());
         }

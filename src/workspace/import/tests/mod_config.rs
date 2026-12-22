@@ -245,7 +245,7 @@ fn a_reimport_keeps_the_user_fields_of_a_mod_json_saved_with_a_byte_order_mark()
     import().fixture("re-import");
 
     let config = read_mod_config_json(&config_path).fixture("read config");
-    assert_eq!(config.review.as_deref(), Some("approved"), "the approval survives the re-import");
+    assert_eq!(config.review, Some(crate::model::ReviewState::Approved), "the approval survives the re-import");
     assert_eq!(config.requires, vec!["skygfx".to_string()], "the hand-added requirement survives");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

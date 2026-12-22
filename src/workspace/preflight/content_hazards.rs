@@ -55,11 +55,11 @@ pub(super) fn push_catalog_hazards(
     for finding in check_profile_compat(game_root, profile_name)?
     {
         let line = compat_finding_line(&finding, profile_name);
-        match finding.severity.as_str()
+        match finding.severity
         {
-            "error" => outcome.blockers.push(line),
-            "warning" => outcome.warnings.push(line),
-            _ => {}
+            crate::model::Severity::Error => outcome.blockers.push(line),
+            crate::model::Severity::Warning => outcome.warnings.push(line),
+            crate::model::Severity::Info => {}
         }
     }
     return Ok(());

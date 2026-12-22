@@ -18,7 +18,7 @@ pub(super) fn parse_resource_pack_metadata(text: &str, source: &str) -> Option<P
     });
     return Some(PackageMetadata {
         source: source.to_string(),
-        format: "minecraft-pack".to_string(),
+        format: crate::model::MetadataFormat::MinecraftPack,
         id: None,
         name: description.clone(),
         version: format,

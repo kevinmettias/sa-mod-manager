@@ -6,6 +6,7 @@ const FIRST_STAMP: u64 = 2;
 const SECOND_STAMP: u64 = 3;
 #[cfg(test)]
 const MINUTE_SECONDS: u64 = 60;
+use crate::model::DeployEventKind;
 use crate::prelude::{
     AppError, BTreeMap, Deserialize, Path, PathBuf, Serialize, fs, state_directory, unix_now,
     write_text_atomic,
@@ -19,8 +20,9 @@ use crate::prelude::{
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct DeployEvent
 {
-    /// `prepared` or `rolled-back`.
-    pub(crate) kind: String,
+    /// Whether the run was prepared or rolled back.
+    // typed-selection: kind
+    pub(crate) kind: DeployEventKind,
     /// Profile name for a prepare; empty for a rollback (the journal owns it).
     pub(crate) profile: String,
     /// Case-folded journal path; the pairing identity for prepare/rollback.
@@ -55,7 +57,7 @@ pub(crate) fn journal_identity(journal: &Path) -> String
 /// Append one event, compacting the file when it grows past the retention cap.
 pub(crate) fn record_deploy_event(
     game_root: &Path,
-    kind: &str,
+    kind: DeployEventKind,
     profile: &str,
     journal: &Path,
 ) -> Result<(), AppError>
@@ -65,7 +67,7 @@ pub(crate) fn record_deploy_event(
     {
         fs::create_dir_all(parent)?;
     }
-    let prepared = kind == "prepared" && !profile.is_empty();
+    let prepared = kind == DeployEventKind::Prepared && !profile.is_empty();
     let manifest_hash = prepared
         .then(|| crate::workspace::profile_manifest_hash(game_root, profile).ok())
         .flatten();
@@ -74,7 +76,7 @@ pub(crate) fn record_deploy_event(
         .flatten();
     let mut lines = read_lines(&path);
     lines.push(serde_json::to_string(&DeployEvent {
-        kind: kind.to_string(),
+        kind,
         profile: profile.to_string(),
         journal: journal_identity(journal),
         manifest_hash,
@@ -103,14 +105,14 @@ fn compacted_lines(lines: Vec<String>, cap: usize) -> Vec<String>
         .iter()
         .map(|line| serde_json::from_str::<DeployEvent>(line).ok())
         .collect();
-    let mut last_kind: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut last_kind: BTreeMap<&str, DeployEventKind> = BTreeMap::new();
     for event in events.iter().flatten()
     {
-        last_kind.insert(transaction_id(&event.journal), event.kind.as_str());
+        last_kind.insert(transaction_id(&event.journal), event.kind);
     }
     let still_applied = |event: &Option<DeployEvent>| {
         return event.as_ref().is_some_and(|event| {
-            event.kind == "prepared" && last_kind.get(transaction_id(&event.journal)) == Some(&"prepared")
+            event.kind == DeployEventKind::Prepared && last_kind.get(transaction_id(&event.journal)) == Some(&DeployEventKind::Prepared)
         });
     };
     let mut dropped = 0usize;
@@ -145,9 +147,9 @@ pub(crate) fn latest_deploy_evidence(
     let prepared = history
         .iter()
         .rev()
-        .find(|event| event.kind == "prepared" && event.profile == profile)?;
+        .find(|event| event.kind == DeployEventKind::Prepared && event.profile == profile)?;
     let rolled_back = history.iter().any(|event| {
-        event.kind == "rolled-back"
+        event.kind == DeployEventKind::RolledBack
             && transaction_id(&event.journal) == transaction_id(&prepared.journal)
             && event.unix >= prepared.unix
     });
@@ -165,7 +167,7 @@ pub(crate) fn latest_deploy_evidence(
 /// apply the same rule (`gc::applied_runs`).
 pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
 {
-    let mut last_event: BTreeMap<String, String> = BTreeMap::new();
+    let mut last_event: BTreeMap<String, DeployEventKind> = BTreeMap::new();
     for event in read_deploy_history(game_root)
     {
         last_event.insert(transaction_id(&event.journal).to_string(), event.kind);
@@ -173,7 +175,7 @@ pub(crate) fn applied_runs(game_root: &Path) -> Vec<String>
     let journals = state_directory(game_root).join("journals");
     return last_event
         .into_iter()
-        .filter(|(txid, kind)| kind == "prepared" && journals.join(format!("{txid}.journal")).is_file())
+        .filter(|(txid, kind)| *kind == DeployEventKind::Prepared && journals.join(format!("{txid}.journal")).is_file())
         .map(|(txid, _)| txid)
         .collect();
 }
@@ -188,7 +190,7 @@ pub(crate) fn is_recorded_as_applied(game_root: &Path, journal: &Path) -> bool
         .iter()
         .rev()
         .find(|event| transaction_id(&event.journal) == txid)
-        .is_some_and(|event| event.kind == "prepared");
+        .is_some_and(|event| event.kind == DeployEventKind::Prepared);
 }
 
 /// Runs still applied that were prepared after `journal`'s transaction,
@@ -202,7 +204,7 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
     let history = read_deploy_history(game_root);
     let after: &[DeployEvent] = match history
         .iter()
-        .rposition(|event| event.kind == "prepared" && transaction_id(&event.journal) == txid)
+        .rposition(|event| event.kind == DeployEventKind::Prepared && transaction_id(&event.journal) == txid)
     {
         Some(prepared_at) => history
             .get(prepared_at.saturating_add(1)..)
@@ -221,7 +223,7 @@ pub(crate) fn applied_runs_after(game_root: &Path, journal: &Path) -> Vec<String
     {
         let txid = transaction_id(&event.journal).to_string();
         // condition-shape: allow: the operands enumerate the ways this wait or claim ends; that enumeration is the definition of the case, and a predicate name would restate it
-        if event.kind == "prepared" && still_applied.contains(&txid) && !later.contains(&txid)
+        if event.kind == DeployEventKind::Prepared && still_applied.contains(&txid) && !later.contains(&txid)
         {
             later.push(txid);
         }
@@ -312,7 +314,7 @@ mod tests
             .fixture("write install journal");
         let run = journals.join("run-p-2.journal");
         fs::write(&run, "version=1\nmode=ephemeral-run\n").fixture("write run journal");
-        record_deploy_event(&root, "prepared", "p", &run).fixture("record the run");
+        record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", &run).fixture("record the run");
 
         assert_eq!(applied_runs_after(&root, &install), vec!["run-p-2".to_string()]);
 
@@ -339,14 +341,14 @@ mod tests
         assert!(read_deploy_history(&root).is_empty());
         assert!(latest_deploy_evidence(&read_deploy_history(&root), "p").is_none());
 
-        record_deploy_event(&root, "prepared", "p", Path::new("C:\\State\\A.JOURNAL"))
+        record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", Path::new("C:\\State\\A.JOURNAL"))
             .fixture("record prepared");
         let history = read_deploy_history(&root);
         let evidence = latest_deploy_evidence(&history, "p").fixture("evidence");
         assert!(!evidence.rolled_back);
         assert_eq!(evidence.journal, "c:/state/a.journal");
 
-        record_deploy_event(&root, "rolled-back", "", Path::new("C:/State/a.journal"))
+        record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", Path::new("C:/State/a.journal"))
             .fixture("record rollback");
         let evidence = latest_deploy_evidence(&read_deploy_history(&root), "p")
             .fixture("evidence");
@@ -377,8 +379,8 @@ mod tests
         ));
         fs::create_dir_all(&root).fixture("create fixture");
         let journal = state_directory(&root).join("journals").join("run-p-1.journal");
-        record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepared");
-        record_deploy_event(&root, "rolled-back", "", Path::new(".sa-mod-manager\\journals\\run-p-1.journal"))
+        record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", &journal).fixture("record prepared");
+        record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", Path::new(".sa-mod-manager\\journals\\run-p-1.journal"))
             .fixture("record rollback");
 
         let evidence = latest_deploy_evidence(&read_deploy_history(&root), "p").fixture("evidence");
@@ -392,7 +394,7 @@ mod tests
             {
                 lines.push(
                     serde_json::to_string(&DeployEvent {
-                        kind: kind.to_string(),
+                        kind,
                         profile: "p".to_string(),
                         journal: format!("{later}.journal"),
                         manifest_hash: None,
@@ -417,9 +419,9 @@ mod tests
     }
 
     /// Cases for `a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare`, declared apart from the logic that reads them.
-    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases_2() -> Vec<&'static str>
+    fn a_rollback_naming_its_journal_another_way_still_pairs_with_the_prepare_cases_2() -> Vec<DeployEventKind>
     {
-        return vec!["prepared", "rolled-back"];
+        return vec![DeployEventKind::Prepared, DeployEventKind::RolledBack];
     }
     #[test]
     fn a_run_still_applied_keeps_its_record_through_compaction()
@@ -429,9 +431,9 @@ mod tests
         // events, so a run prepared from the command line and left in place
         // lost its record after enough later runs, and gc then pruned the
         // only way to clean it up.
-        let event = |kind: &str, journal: &str| {
+        let event = |kind: DeployEventKind, journal: &str| {
             return serde_json::to_string(&DeployEvent {
-                kind: kind.to_string(),
+                kind,
                 profile: "p".to_string(),
                 journal: journal.to_string(),
                 manifest_hash: None,
@@ -440,24 +442,24 @@ mod tests
             })
             .fixture("serialize event");
         };
-        let mut lines = vec![event("prepared", "kept"), event("prepared", "done"), event("rolled-back", "done")];
+        let mut lines = vec![event(DeployEventKind::Prepared, "kept"), event(DeployEventKind::Prepared, "done"), event(DeployEventKind::RolledBack, "done")];
         // literal: allow: the fixture value is the specimen under judgment
         for index in 0..4
         {
-            let prepared = event("prepared", &format!("later-{index}"));
+            let prepared = event(DeployEventKind::Prepared, &format!("later-{index}"));
             lines.push(prepared);
-            let rolled_back = event("rolled-back", &format!("later-{index}"));
+            let rolled_back = event(DeployEventKind::RolledBack, &format!("later-{index}"));
             lines.push(rolled_back);
         }
 
         // literal: allow: the fixture value is the specimen under judgment
         let kept = compacted_lines(lines, 4);
 
-        assert!(kept.contains(&event("prepared", "kept")), "the run still applied keeps its record: {kept:?}");
-        assert!(!kept.contains(&event("prepared", "done")), "a finished run's events still go");
+        assert!(kept.contains(&event(DeployEventKind::Prepared, "kept")), "the run still applied keeps its record: {kept:?}");
+        assert!(!kept.contains(&event(DeployEventKind::Prepared, "done")), "a finished run's events still go");
         // literal: allow: the fixture value is the specimen under judgment
         assert!(kept.len() <= 5, "the history stays bounded: {kept:?}");
-        assert_eq!(kept.last(), Some(&event("rolled-back", "later-3")), "the newest events stay");
+        assert_eq!(kept.last(), Some(&event(DeployEventKind::RolledBack, "later-3")), "the newest events stay");
     }
 
     #[test]
@@ -465,7 +467,7 @@ mod tests
     {
         let history = vec![
             DeployEvent {
-                kind: "prepared".to_string(),
+                kind: DeployEventKind::Prepared,
                 profile: "a".to_string(),
                 journal: "j/a".to_string(),
                 manifest_hash: Some("sha256:aaa".to_string()),
@@ -473,7 +475,7 @@ mod tests
                 unix: 1,
             },
             DeployEvent {
-                kind: "prepared".to_string(),
+                kind: DeployEventKind::Prepared,
                 profile: "b".to_string(),
                 journal: "j/b".to_string(),
                 manifest_hash: Some("sha256:bbb".to_string()),
@@ -481,7 +483,7 @@ mod tests
                 unix: FIRST_STAMP,
             },
             DeployEvent {
-                kind: "rolled-back".to_string(),
+                kind: DeployEventKind::RolledBack,
                 profile: String::new(),
                 journal: "j/b".to_string(),
                 manifest_hash: None,

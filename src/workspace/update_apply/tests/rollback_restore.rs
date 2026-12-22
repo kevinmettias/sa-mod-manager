@@ -230,7 +230,7 @@ fn a_mod_whose_restore_fails_keeps_the_config_of_its_live_files()
     }).fixture("import v1");
     set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).fixture("set version");
     let source = ModUpdateSource {
-        kind: "manual".to_string(),
+        kind: crate::model::UpdateSourceKind::Manual,
         manual_latest_version: Some("2.0".to_string()),
         confirmed: true,
         ..Default::default()

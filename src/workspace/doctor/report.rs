@@ -7,27 +7,7 @@ pub(super) const WARNING_EXIT_CODE: i32 = 2;
 
 /// How serious a doctor finding is. Suppressed findings are still present in the
 /// JSON report but do not affect the summary or exit code.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Severity
-{
-    Info,
-    Warning,
-    Error,
-}
-
-impl Severity
-{
-    pub(crate) fn label(self) -> &'static str
-    {
-        return match self
-        {
-            Severity::Info => "info",
-            Severity::Warning => "warning",
-            Severity::Error => "error",
-        };
-    }
-}
+pub(crate) use crate::model::Severity;
 
 /// One evidence-backed health finding. `id` is stable so the UI can group or
 /// link findings; `evidence` holds paths/log excerpts rather than prose only.

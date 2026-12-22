@@ -1,6 +1,7 @@
 //! San Andreas runtimes the deployed mods need: `ModLoader`, CLEO and an ASI loader, and folders `ModLoader` would skip.
 
 use super::{PreflightOutcome, Path, AppError, state_directory, read_profile_json, ProfileModEntry, ModConfigJson, read_mod_config_json, EVIDENCE_LIMIT, BTreeSet, read_modloader_overrides, BTreeMap, ProfileRootOverride, normalize_path};
+use crate::model::RuntimeKind;
 
 /// Warn for each SA runtime the profile's deployed mods need that the game
 /// lacks: a ModLoader mod's `modloader/<folder>` is read only by the ModLoader
@@ -81,11 +82,10 @@ fn runtime_needed(
     overrides: &BTreeMap<String, ProfileRootOverride>,
 ) -> bool
 {
-    return match runtime.kind.as_str()
+    return match runtime.kind
     {
-        "modloader" => is_modloader_mod(config, overrides),
-        "cleo" => is_cleo_mod(config, overrides, &runtime.folder),
-        _ => false,
+        RuntimeKind::Modloader => is_modloader_mod(config, overrides),
+        RuntimeKind::Cleo => is_cleo_mod(config, overrides, &runtime.folder),
     };
 }
 

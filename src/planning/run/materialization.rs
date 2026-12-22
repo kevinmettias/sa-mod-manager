@@ -117,7 +117,7 @@ pub(super) fn materialize_profile_for_run_inner(
     // that; a run this cannot record is never started.
     if let Err(err) = record_deploy_event(
         game_root,
-        "prepared",
+        crate::model::DeployEventKind::Prepared,
         profile_name,
         &run_state.journal_path,
     )

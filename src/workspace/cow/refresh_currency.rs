@@ -1,5 +1,6 @@
 //! Whether a refreshed modloader.ini makes the environment what a fresh build would, or why it still needs a rebuild.
 
+use crate::model::CowEntryKind;
 use super::{Path, CowManifest, AppError, environment_status, state_directory, safe_name, read_profile_json, collect_run_plan_including_runtime, environment_root, BTreeMap, relative_string, entry_key, CowEntry, sha256_file, BTreeSet, PathBuf, base_relative_key, is_skipping_base_modloader};
 
 /// What a refresh makes of a built environment: the `ModLoader` folders it
@@ -137,7 +138,7 @@ pub(super) fn first_unbuilt_placement(
         let mod_id = file.placement.mod_id.as_str();
         let built = recorded
             .get(key)
-            .filter(|entry| entry.kind == "overlay" && entry.mod_id.as_deref() == Some(mod_id));
+            .filter(|entry| entry.kind == CowEntryKind::Overlay && entry.mod_id.as_deref() == Some(mod_id));
         let Some(entry) = built else {
             return Ok(Some(format!("{} from `{mod_id}` is not in the environment", file.path)));
         };
@@ -220,7 +221,7 @@ pub(super) fn is_unplaced_mod_file(
 ) -> bool
 {
     let is_runtime_ini = runtime_ini_key.is_some_and(|ini| key.eq_ignore_ascii_case(ini));
-    let is_copied = entry.kind == "overlay" && !is_runtime_ini;
+    let is_copied = entry.kind == CowEntryKind::Overlay && !is_runtime_ini;
     return is_copied && !planned.contains_key(key);
 }
 

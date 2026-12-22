@@ -71,7 +71,7 @@ pub(super) fn check_updates_internal(
                     config.id
                 );
             }
-            if policy.mode.eq_ignore_ascii_case("pinned") || policy.mode.eq_ignore_ascii_case("ignored")
+            if policy.mode == crate::model::UpdatePolicyMode::Pinned
             {
                 report
                     .skipped
@@ -95,30 +95,14 @@ pub(super) fn check_updates_internal(
             forget_cached_result(game_root, &config.id);
             continue;
         }
-        if super::super::update_provider::provider_descriptor(&source.kind).is_none()
-        {
-            report.skipped.push(format!(
-                "{}: unsupported update provider `{}`",
-                config.id, source.kind
-            ));
-            continue;
-        }
         let mut evidence = source.evidence.clone();
         let mut confidence = source.confidence;
-        let lookup = match source.kind.to_ascii_lowercase().as_str()
+        let lookup = match source.kind
         {
-            "manual" => resolve_manual_source(&config, source),
-            "github" => resolve_github_source(&config, source),
-            "nexus" => resolve_nexus_source(&config, source, game_root),
-            "page" => resolve_page_source(&config, source, game_root),
-            other =>
-            {
-report.skipped.push(format!(
-                        "{}: provider `{other}` is not enabled yet",
-                        config.id
-                    ));
-                    continue;
-            }
+            crate::model::UpdateSourceKind::Manual => resolve_manual_source(&config, source),
+            crate::model::UpdateSourceKind::Github => resolve_github_source(&config, source),
+            crate::model::UpdateSourceKind::Nexus => resolve_nexus_source(&config, source, game_root),
+            crate::model::UpdateSourceKind::Page => resolve_page_source(&config, source, game_root),
         };
         let resolution = match lookup
         {
@@ -168,7 +152,7 @@ report.skipped.push(format!(
             scheme: scheme_label_text.clone(),
             relation,
             status: status_label(current, relation).to_string(),
-            source_kind: source.kind.clone(),
+            source_kind: source.kind.id().to_string(),
             page_url,
             download: DownloadInfo {
                 url: download_url,

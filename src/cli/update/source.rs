@@ -1,5 +1,6 @@
 //! `update source`: show or set a mod's update source.
 
+use crate::prelude::{UpdatePolicyMode, UpdateSourceKind};
 use super::{AppError, default_game_root_path, usage_error, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, PathBuf, set_mod_update_source, ModUpdateSource, ModUpdatePolicy, set_mod_update_policy};
 
 pub(in crate::cli) fn handle_update_source_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -69,33 +70,33 @@ pub(in crate::cli) fn handle_update_source_command(arguments: Vec<String>) -> Re
         println!("cleared update source: {}", path.display());
         return Ok(());
     }
-    let kind = kind.unwrap_or_else(|| "manual".to_string());
-    if !matches!(kind.as_str(), "manual" | "nexus" | "github" | "page")
+    let kind_text = kind.unwrap_or_else(|| "manual".to_string());
+    let Some(kind) = UpdateSourceKind::from_id(&kind_text) else
     {
         return Err(usage_error(
             "update source --kind must be manual, nexus, github or page",
         ));
-    }
-    if kind == "manual" && latest.is_none()
+    };
+    if kind == UpdateSourceKind::Manual && latest.is_none()
     {
         return Err(usage_error(
             "a manual source needs --latest VERSION (use `mod version --set` for the installed version)",
         ));
     }
-    if kind == "nexus" && nexus_id.is_none()
+    if kind == UpdateSourceKind::Nexus && nexus_id.is_none()
     {
         return Err(usage_error("a Nexus source needs --nexus-id"));
     }
-    if kind == "github" && github.is_none()
+    if kind == UpdateSourceKind::Github && github.is_none()
     {
         return Err(usage_error("a GitHub source needs --github owner/repo"));
     }
-    if kind == "page" && page_url.is_none()
+    if kind == UpdateSourceKind::Page && page_url.is_none()
     {
         return Err(usage_error("a page source needs --url"));
     }
     let mut source = ModUpdateSource {
-        kind: kind.clone(),
+        kind,
         page_url,
         manual_latest_version: latest,
         nexus_game,
@@ -117,13 +118,13 @@ pub(in crate::cli) fn handle_update_source_command(arguments: Vec<String>) -> Re
     let path = set_mod_update_source(&game_root, &id, Some(&source))?;
     if let Some(mode) = policy
     {
-        let mode = mode.to_ascii_lowercase();
-        if !matches!(mode.as_str(), "auto" | "notify" | "pinned" | "manual")
+        let mode_text = mode.to_ascii_lowercase();
+        let Some(mode) = UpdatePolicyMode::from_id(&mode_text) else
         {
             return Err(usage_error(
                 "update source --policy must be auto, notify, pinned or manual",
             ));
-        }
+        };
         let policy = ModUpdatePolicy {
             mode,
             include_dependencies: true,

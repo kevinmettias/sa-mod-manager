@@ -26,9 +26,7 @@ pub(super) fn readme_order_edges(context: &ReadmeOrderContext<'_>) -> ReadmeOrde
     let mut reports = Vec::new();
     for order in context.orders
     {
-        let Some(is_entry_load_after) = readme_order_direction(&order.kind) else {
-            continue;
-        };
+        let is_entry_load_after = readme_order_direction(order.kind);
         let matched = match_mods(context.matchable, &order.target);
         let report_id = format!("{}:readme_{}:{}", context.entry_id, order.kind, order.target);
         let reason = format!(
@@ -92,13 +90,12 @@ impl RelativeOrder
 }
 
 /// `after` means the named mod loads first; `before` means this mod does.
-pub(super) fn readme_order_direction(kind: &str) -> Option<RelativeOrder>
+pub(super) fn readme_order_direction(kind: crate::model::ReadmeOrderKind) -> RelativeOrder
 {
     return match kind
     {
-        "after" => Some(RelativeOrder::EntryAfter),
-        "before" => Some(RelativeOrder::EntryBefore),
-        _ => None,
+        crate::model::ReadmeOrderKind::After => RelativeOrder::EntryAfter,
+        crate::model::ReadmeOrderKind::Before => RelativeOrder::EntryBefore,
     };
 }
 

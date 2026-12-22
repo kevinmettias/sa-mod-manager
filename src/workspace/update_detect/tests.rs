@@ -11,14 +11,14 @@ fn classifies_nexus_and_github_urls()
 {
     let nexus = nexus_source("https://www.nexusmods.com/gtasanandreas/mods/11153?tab=files")
         .fixture("nexus");
-    assert_eq!(nexus.kind, "nexus");
+    assert_eq!(nexus.kind, crate::model::UpdateSourceKind::Nexus);
     assert_eq!(nexus.nexus_game.as_deref(), Some("gtasanandreas"));
     assert_eq!(nexus.nexus_mod_id, Some(SAMPLE_NEXUS_ID));
     assert!(!nexus.confirmed);
 
     let github = github_source("https://github.com/BurntSushi/ripgrep/releases/tag/14.1.1")
         .fixture("github");
-    assert_eq!(github.kind, "github");
+    assert_eq!(github.kind, crate::model::UpdateSourceKind::Github);
     assert_eq!(github.github_owner.as_deref(), Some("burntsushi"));
     assert_eq!(github.github_repo.as_deref(), Some("ripgrep"));
     assert_eq!(
@@ -94,13 +94,13 @@ fn detects_a_readme_link_and_writes_it_unconfirmed()
     let report = detect_update_sources(&root, Some("m"), DryRun::Apply).fixture("detect");
     assert_eq!(report.candidates.len(), 1);
     let candidate = report.candidates.first().fixture("one candidate");
-    assert_eq!(candidate.source.kind, "nexus");
+    assert_eq!(candidate.source.kind, crate::model::UpdateSourceKind::Nexus);
     assert!(!candidate.source.confirmed);
     assert_eq!(report.written, vec!["m".to_string()]);
 
     let stored = read_mod_config_json(&mods.join("mod.json")).fixture("read");
     let stored_source = stored.update_source.fixture("stored source");
-    assert_eq!(stored_source.kind, "nexus");
+    assert_eq!(stored_source.kind, crate::model::UpdateSourceKind::Nexus);
     assert!(!stored_source.confirmed);
     assert_eq!(stored_source.nexus_mod_id, Some(SAMPLE_STORED_ID));
     std::fs::remove_dir_all(&root).fixture("remove fixture");

@@ -17,7 +17,7 @@ fn cleaning_up_a_run_already_rolled_back_records_it_as_rolled_back()
     let game_root = test_root("rollback_records_marked_journal");
     let journal = game_root.join(".sa-mod-manager").join("journals").join("run-p-7.journal");
     write_journal(&journal, &["rolled_back=7".to_string()]);
-    crate::planning::record_deploy_event(&game_root, "prepared", "p", &journal)
+    crate::planning::record_deploy_event(&game_root, crate::model::DeployEventKind::Prepared, "p", &journal)
         .fixture("the run was recorded as prepared");
     assert_eq!(
         crate::planning::deploy_history::applied_runs(&game_root),

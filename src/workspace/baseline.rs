@@ -253,13 +253,13 @@ mod tests
         fs::create_dir_all(&journals).fixture("create fixture");
         let journal = journals.join("run-default-1.journal");
         fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-        crate::planning::record_deploy_event(&root, "prepared", "default", &journal).fixture("record prepare");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "default", &journal).fixture("record prepare");
 
         let refused = create_baseline(&root);
 
         assert!(refused.is_err(), "no baseline over an applied run");
         assert!(diff_baseline(&root).fixture("diff").is_none(), "nothing was recorded");
-        crate::planning::record_deploy_event(&root, "rolled-back", "", &journal).fixture("record cleanup");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", &journal).fixture("record cleanup");
         create_baseline(&root).fixture("a baseline once the run is cleaned up");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

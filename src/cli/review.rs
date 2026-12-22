@@ -62,7 +62,7 @@ pub(super) fn handle_review_queue_command(arguments: Vec<String>) -> Result<(), 
         println!(
             "{} ({}, {} root(s), {} step(s)){shadow_note}",
             entry.id,
-            entry.shape.as_deref().unwrap_or("unknown shape"),
+            entry.shape.map(|shape| shape.as_str()).unwrap_or("unknown shape"),
             entry.roots.len(),
             entry.manual_steps
         );
@@ -94,8 +94,8 @@ pub(super) fn handle_review_command(arguments: Vec<String>) -> Result<(), AppErr
     let game_root = game_root_from_cli_arguments(cursor)?;
     let review = match state.to_ascii_lowercase().as_str()
     {
-        "approved" | "approve" => "approved".to_string(),
-        "needs-review" | "needs_review" | "review" => "needs-review".to_string(),
+        "approved" | "approve" => crate::model::ReviewState::Approved,
+        "needs-review" | "needs_review" | "review" => crate::model::ReviewState::NeedsReview,
         "auto" => review_state_for_shape(&game_root, &mod_id),
         other => {
             return Err(usage_error(&format!(
@@ -103,7 +103,7 @@ pub(super) fn handle_review_command(arguments: Vec<String>) -> Result<(), AppErr
             )));
         }
     };
-    let path = set_mod_config_review(&game_root, &mod_id, &review)?;
+    let path = set_mod_config_review(&game_root, &mod_id, review)?;
     println!("review: {review}");
     println!("mod json: {}", path.display());
     return Ok(());
@@ -112,17 +112,17 @@ pub(super) fn handle_review_command(arguments: Vec<String>) -> Result<(), AppErr
 /// The review state a fresh import would have written, based on the recorded
 /// shape. A shape requiring review restores `needs-review`; anything else is
 /// `auto`.
-pub(super) fn review_state_for_shape(game_root: &Path, mod_id: &str) -> String
+pub(super) fn review_state_for_shape(game_root: &Path, mod_id: &str) -> crate::model::ReviewState
 {
     let path = state_directory(game_root)
         .join("mods")
         .join(safe_name(mod_id))
         .join("mod.json");
     let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
-        return "needs-review".to_string();
+        return crate::model::ReviewState::NeedsReview;
     };
     let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return "needs-review".to_string();
+        return crate::model::ReviewState::NeedsReview;
     };
     let shape = value
         .get("shape")
@@ -130,7 +130,7 @@ pub(super) fn review_state_for_shape(game_root: &Path, mod_id: &str) -> String
         .unwrap_or("");
     return match shape
     {
-        "direct-game-tree" | "img-pack" | "installer-payload" => "needs-review".to_string(),
-        _ => "auto".to_string(),
+        "direct-game-tree" | "img-pack" | "installer-payload" => crate::model::ReviewState::NeedsReview,
+        _ => crate::model::ReviewState::Auto,
     };
 }

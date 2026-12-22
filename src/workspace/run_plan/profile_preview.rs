@@ -179,7 +179,7 @@ pub(super) fn collect_run_plan_with_options(
             // Mirror what a run actually does with this root: a needs-review
             // package and a bootstrap root are never materialized, so their
             // files are previewed separately, not as planned copies.
-            if config.review.as_deref() == Some("needs-review")
+            if config.review == Some(crate::model::ReviewState::NeedsReview)
             {
                 plan.files.review_blocked = plan.files.review_blocked.saturating_add(planned_files.len());
                 planned_files.clear();

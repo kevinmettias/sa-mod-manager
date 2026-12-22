@@ -1,5 +1,6 @@
 //! The profile's line patches, applied to the environment's files as a run applies them to the game.
 
+use crate::model::CowEntryKind;
 use super::{log_warn, log_info, EnvironmentBuild, CowManifest, AppError, state_directory, safe_name, read_profile_json, path_from_package_root, write_bytes_atomic, ErrorContext, fs, relative_string, entry_key, CowEntry, modified_unix, sha256_file};
 
 pub(super) fn apply_environment_patches(
@@ -48,7 +49,7 @@ pub(super) fn apply_environment_patches(
         manifest.overlay.retain(|entry| entry_key(&entry.path) != key);
         manifest.overlay.push(CowEntry {
             path,
-            kind: "overlay".to_string(),
+            kind: CowEntryKind::Overlay,
             bytes: metadata.len(),
             modified_unix: modified_unix(&metadata),
             nlink: None,

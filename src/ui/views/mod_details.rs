@@ -64,7 +64,7 @@ impl SanAndreasModUi
             .iter()
             .find(|item| item.config.id == id)
             .and_then(|item| item.config.update_source.clone());
-        let source_kind = update_source.as_ref().map(|source| source.kind.clone());
+        let source_kind = update_source.as_ref().map(|source| source.kind.id().to_string());
         let source_confirmed = update_source
             .as_ref()
             .map(|source| source.confirmed)

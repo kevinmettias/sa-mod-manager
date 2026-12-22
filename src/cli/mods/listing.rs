@@ -41,8 +41,8 @@ pub(in crate::cli) fn handle_mod_list_command(arguments: Vec<String>) -> Result<
         println!(
             "{:<64} {:<16} {:<10} {} root(s)  {}",
             format!("{} [{}]", item.display.title, item.id),
-            item.shape.as_deref().unwrap_or("-"),
-            item.review.as_deref().unwrap_or("-"),
+            item.shape.map(|shape| shape.as_str()).unwrap_or("-"),
+            item.review.map(|state| state.id()).unwrap_or("-"),
             item.roots.len(),
             if item.profiles.is_empty() {
                 "(no profile)".to_string()

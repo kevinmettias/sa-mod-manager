@@ -3,6 +3,7 @@
 
 use super::GameId;
 use crate::capabilities::package_store::{PackageOutcome, PackageSet};
+use crate::model::{DoctorProfile, RuntimeKind};
 use crate::prelude::{CodecId, Path, PathBuf, Serialize, fs};
 
 /// The four ways a game root resolves. `Resolved` carries the open game id
@@ -216,11 +217,11 @@ impl GameContext
     }
 
     /// The package-declared doctor family for this game, when loaded.
-    pub(crate) fn doctor_profile(&self) -> Option<&str>
+    pub(crate) fn doctor_profile(&self) -> Option<DoctorProfile>
     {
         return self
             .metadata()
-            .and_then(|metadata| metadata.doctor_profile.as_deref());
+            .and_then(|metadata| metadata.doctor_profile);
     }
 
     /// Whether the game has official online services, from package metadata.
@@ -460,7 +461,7 @@ impl GameContext
     {
         let Some(runtime) = self
             .infrastructure_spec()
-            .and_then(|spec| spec.runtimes.iter().find(|runtime| runtime.kind == "modloader"))
+            .and_then(|spec| spec.runtimes.iter().find(|runtime| runtime.kind == RuntimeKind::Modloader))
         else
         {
             return false;

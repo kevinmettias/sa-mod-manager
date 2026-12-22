@@ -31,7 +31,7 @@ pub(super) fn add_declared_metadata_constraints(
     {
         for dependency in &metadata.dependencies
         {
-            let Some(dependency_order) = declared_dependency_order(&dependency.kind)
+            let Some(dependency_order) = declared_dependency_order(dependency.kind)
             else
             {
                 continue;
@@ -87,12 +87,12 @@ pub(super) enum DeclaredOrder
 }
 
 /// The declared order a dependency kind names.
-pub(super) fn declared_dependency_order(kind: &str) -> Option<DeclaredOrder>
+pub(super) fn declared_dependency_order(kind: crate::model::DeclaredDependencyKind) -> Option<DeclaredOrder>
 {
     return match kind
     {
-        "after" => Some(DeclaredOrder::OtherFirst),
-        "before" => Some(DeclaredOrder::EntryFirst),
+        crate::model::DeclaredDependencyKind::After => Some(DeclaredOrder::OtherFirst),
+        crate::model::DeclaredDependencyKind::Before => Some(DeclaredOrder::EntryFirst),
         _ => None,
     };
 }

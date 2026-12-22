@@ -29,8 +29,8 @@ pub(crate) fn compat_from_readme_text(
     return Some(ModGameCompatibility {
         supported: parsed.supported.into_iter().map(range).collect(),
         unsupported: parsed.unsupported.into_iter().map(range).collect(),
-        mode: "warn".to_string(),
-        origin: "readme".to_string(),
+        mode: crate::model::GameCompatMode::Warn,
+        origin: crate::model::GameCompatOrigin::Readme,
         confidence: parsed.confidence,
         evidence: Some(parsed.evidence),
         confirmed: false,
@@ -67,7 +67,7 @@ pub(crate) fn apply_readme_compat_heuristic(
         .game_compatibility
         .as_ref()
         .map(|compatibility| {
-            compatibility.origin.eq_ignore_ascii_case("readme") && !compatibility.confirmed
+            compatibility.origin == crate::model::GameCompatOrigin::Readme && !compatibility.confirmed
         })
         .unwrap_or(false);
     if config.game_compatibility.is_some() && !heuristic_existing

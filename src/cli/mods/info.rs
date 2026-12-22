@@ -65,8 +65,8 @@ pub(in crate::cli) fn handle_mod_info_command(arguments: Vec<String>) -> Result<
     {
         println!("library : {source}");
     }
-    println!("shape   : {}", item.shape.as_deref().unwrap_or("(unknown)"));
-    println!("review  : {}", item.review.as_deref().unwrap_or("(none)"));
+    println!("shape   : {}", item.shape.map(|shape| shape.as_str()).unwrap_or("(unknown)"));
+    println!("review  : {}", item.review.map(|state| state.id()).unwrap_or("(none)"));
     if let Some(files) = item.import_files
     {
         println!(

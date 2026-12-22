@@ -66,8 +66,11 @@ mod prelude
         ProfileOrderRule,
         ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind,
         ReadmeConflictEntry, ReadmeOrderEntry,
-        ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, SaveBackupMode,
-        SavePolicy, SaveRules, SaveSpec, TargetKind,
+        ReadmeInstruction, ResolvedSavePolicy, RunApplyState, RunInstallContext, AdoptStyle,
+        CompatRuleFixKind, CompatRuleKind, CowEntryKind, DeployEventKind, DoctorProfile,
+        GameCompatMode, GameCompatOrigin, HazardRuleKind, ReadmeOrderKind, ReviewState,
+        RuntimeKind, SaveBackupMode, SavePolicy, SaveRules, SaveSpec, TargetKind,
+        DeclaredDependencyKind, MetadataFormat, UpdatePolicyMode, UpdateSourceKind,
         GameVersionRange, ModGameCompatibility, ModUpdatePolicy, ModUpdateSource,
     };
     pub(crate) use crate::parsing::{

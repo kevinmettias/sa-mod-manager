@@ -1,5 +1,6 @@
 //! How each base game file enters an environment: block clone, hardlink or copy, and which files are left out.
 
+use crate::model::CowEntryKind;
 use super::{log_debug, Path, AppError, ErrorContext, fs, is_cloneable_file_block, sha256_file, copy_file_atomic, entry_key, CowEntry, relative_string, modified_unix};
 
 /// Only assets at least this large are hardlinked into an environment.
@@ -10,7 +11,7 @@ pub(super) fn place_base_file(
     destination: &Path,
     relative: &Path,
     options: PlacementOptions,
-) -> Result<(&'static str, u64, Option<String>), AppError>
+) -> Result<(CowEntryKind, u64, Option<String>), AppError>
 {
     let PlacementOptions {
         hardlink,
@@ -30,7 +31,7 @@ pub(super) fn place_base_file(
     {
         // Cloned extents are independent of the base file; a write through the
         // environment cannot reach the install.
-        return Ok(("clone", bytes, None));
+        return Ok((CowEntryKind::Clone, bytes, None));
     }
     if hardlink && should_link(relative, bytes)
     {
@@ -41,7 +42,7 @@ pub(super) fn place_base_file(
                 // Opt-in: hash the shared file so a later in-place write is
                 // detectable even though size/mtime/link count can be spoofed.
                 let sha256 = hash_links.then(|| sha256_file(source).ok()).flatten();
-                return Ok(("link", bytes, sha256));
+                return Ok((CowEntryKind::Link, bytes, sha256));
             }
             Err(err) => {
                 log_debug!(
@@ -55,7 +56,7 @@ pub(super) fn place_base_file(
     // Copies are ours; record strong identity so verification can detect an
     // in-place change independent of size/mtime.
     let sha256 = sha256_file(destination).ok();
-    return Ok(("copy", bytes, sha256));
+    return Ok((CowEntryKind::Copy, bytes, sha256));
 }
 
 /// Whether a base file may be hardlinked, hash-checked, or block-cloned.
@@ -142,7 +143,7 @@ pub(super) fn base_entry(
     } = facts;
     return CowEntry {
         path: relative_string(relative),
-        kind: kind.to_string(),
+        kind,
         bytes,
         modified_unix: modified_unix(metadata),
         nlink,
@@ -154,7 +155,7 @@ pub(super) fn base_entry(
 /// Facts about one placed base file.
 pub(super) struct BaseEntryFacts<'a>
 {
-    pub(super) kind: &'a str,
+    pub(super) kind: CowEntryKind,
     pub(super) bytes: u64,
     pub(super) metadata: &'a fs::Metadata,
     pub(super) nlink: Option<u64>,

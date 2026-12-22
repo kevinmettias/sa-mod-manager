@@ -30,7 +30,7 @@ fn an_update_batch_and_its_rollback_rebuild_the_environment_they_change()
     .fixture("import v1");
     set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).fixture("set version");
     let source = ModUpdateSource {
-        kind: "manual".to_string(),
+        kind: crate::model::UpdateSourceKind::Manual,
         manual_latest_version: Some("2.0".to_string()),
         confirmed: true,
         ..Default::default()

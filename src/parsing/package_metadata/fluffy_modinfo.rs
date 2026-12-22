@@ -47,7 +47,7 @@ pub(super) fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMe
     }
     return Some(PackageMetadata {
         source: source.to_string(),
-        format: "fluffy-modinfo".to_string(),
+        format: crate::model::MetadataFormat::FluffyModinfo,
         id: None,
         name,
         version,

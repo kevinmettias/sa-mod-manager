@@ -1,6 +1,7 @@
 //! Evaluates the compatibility catalog's rules against a profile's enabled mods and applies the fixes they carry.
 
 use super::{Serialize, Path, BTreeSet, has_profile_file_ignore, state_directory, collect_files_recursive, OsStr, AppError, read_profile_json, read_modloader_overrides, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write, profile_ids};
+use crate::model::{CompatRuleFixKind, CompatRuleKind, Severity};
 
 mod findings;
 mod id_matching;
@@ -19,7 +20,7 @@ pub(crate) use self::fixes::apply_compat_fixes;
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct CompatFix
 {
-    pub(crate) kind: String,
+    pub(crate) kind: CompatRuleFixKind,
     pub(crate) file: Option<String>,
     pub(crate) above: Option<String>,
     pub(crate) below: Option<String>,
@@ -30,7 +31,7 @@ pub(crate) struct CompatFinding
 {
     pub(crate) rule: String,
     pub(crate) kind: String,
-    pub(crate) severity: String,
+    pub(crate) severity: Severity,
     pub(crate) message: String,
     pub(crate) evidence: Vec<String>,
     pub(crate) fix: Option<CompatFix>,
@@ -62,19 +63,19 @@ pub(super) fn check_profile_compat_with(
         {
             continue;
         }
-        match rule.kind.as_str()
+        match rule.kind
         {
-            "conflict" => {
+            CompatRuleKind::Conflict => {
                 let rule_evidence_value_2 = rule_evidence(&rule, &ids);
                 let rule_finding_value_5 = rule_finding(&rule, rule_evidence_value_2);
                 findings.push(rule_finding_value_5);
             }
-            "warning" => {
+            CompatRuleKind::Warning => {
                 let rule_evidence_value = rule_evidence(&rule, &ids);
                 let rule_finding_value_4 = rule_finding(&rule, rule_evidence_value);
                 findings.push(rule_finding_value_4);
             }
-            "ignore_file" =>
+            CompatRuleKind::IgnoreFile =>
             {
                 if let Some(finding) =
                     ignore_file_finding(game_root, profile_name, &rule, &ids)
@@ -82,21 +83,20 @@ pub(super) fn check_profile_compat_with(
                     findings.push(finding);
                 }
             }
-            "requires" =>
+            CompatRuleKind::Requires =>
             {
                 if let Some(finding) = requires_finding(game_root, &rule, &ids)
                 {
                     findings.push(finding);
                 }
             }
-            "priority_above" => {
+            CompatRuleKind::PriorityAbove => {
                 if let Some(evidence) = priority_order_evidence(&rule, game_root, profile_name)
                 {
                     let rule_finding_value = rule_finding(&rule, evidence);
                     findings.push(rule_finding_value);
                 }
             }
-            _ => {}
         }
     }
     return Ok(findings);

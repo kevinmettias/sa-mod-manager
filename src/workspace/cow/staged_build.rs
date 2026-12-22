@@ -1,5 +1,6 @@
 //! The build itself: a staging tree filled from the base install and the profile's placements, then renamed into place.
 
+use crate::model::CowEntryKind;
 use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, CowEntry, relative_string, copy_file_atomic, modified_unix, sha256_file, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
 
 /// Progress is reported once per this many completed files.
@@ -195,7 +196,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         // mtime, a link shares the base inode.
         let metadata = fs::metadata(&destination)
             .with_context(|| format!("read metadata {}", destination.display()))?;
-        let nlink = if kind == "link"
+        let nlink = if kind == CowEntryKind::Link
         {
             link_count(&destination)
         }
@@ -215,11 +216,11 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         entry.sha256 = sha256;
         manifest.base.push(entry);
         manifest.stats.base.files = manifest.stats.base.files.saturating_add(1);
-        if kind == "link"
+        if kind == CowEntryKind::Link
         {
             manifest.stats.base.linked = manifest.stats.base.linked.saturating_add(1);
         }
-        else if kind == "clone"
+        else if kind == CowEntryKind::Clone
         {
             manifest.stats.base.cloned = manifest.stats.base.cloned.saturating_add(1);
             manifest.stats.cloned_bytes = manifest.stats.cloned_bytes.saturating_add(bytes);
@@ -247,7 +248,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         let Ok(relative) = placement.destination.strip_prefix(game_root) else {
             manifest.overlay.push(CowEntry {
                 path: placement.destination.display().to_string(),
-                kind: "skip".to_string(),
+                kind: CowEntryKind::Skip,
                 bytes: 0,
                 modified_unix: 0,
                 nlink: None,
@@ -271,7 +272,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         {
             manifest.overlay.push(CowEntry {
                 path: relative_string(relative),
-                kind: "missing".to_string(),
+                kind: CowEntryKind::Missing,
                 bytes: 0,
                 modified_unix: 0,
                 nlink: None,
@@ -303,7 +304,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         let bytes = metadata.len();
         manifest.overlay.push(CowEntry {
             path: relative_string(relative),
-            kind: "overlay".to_string(),
+            kind: CowEntryKind::Overlay,
             bytes,
             modified_unix: modified_unix(&metadata),
             nlink: None,

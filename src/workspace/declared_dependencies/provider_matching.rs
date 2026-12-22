@@ -18,7 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(super) fn is_platform_dependency(metadata: &PackageMetadata, id: &str) -> bool
 {
     let id = id.trim();
-    return ecosystem_platform_dependencies(&metadata.format)
+    return ecosystem_platform_dependencies(metadata.format)
         .iter()
         .any(|platform| platform.eq_ignore_ascii_case(id));
 }
@@ -82,17 +82,17 @@ pub(super) fn evaluate_declared(
         .find(|id| scope.enabled.contains(*id))
         .cloned();
     // A mandatory Forge dependency that also orders itself is still required.
-    let kind = if has_requirement_declaration(&metadata.format, dependency)
+    let kind = if has_requirement_declaration(metadata.format, dependency)
     {
-        "requires"
+        crate::model::DeclaredDependencyKind::Requires
     }
     else
     {
-        dependency.kind.as_str()
+        dependency.kind
     };
     return match kind
     {
-        "requires" =>
+        crate::model::DeclaredDependencyKind::Requires =>
         {
             // The loader itself (forge, minecraft, ...) is supplied by the
             // platform, never by a mod: a library mod whose name merely
@@ -138,7 +138,7 @@ pub(super) fn evaluate_declared(
         }
         // A declared conflict only matters when the conflicting provider is
         // enabled; otherwise there is nothing to report.
-        "conflicts" =>
+        crate::model::DeclaredDependencyKind::Conflicts =>
         {
             let matched = DeclaredMatch {
                 provider: Some(enabled_provider?),
@@ -174,7 +174,7 @@ pub(super) fn apply_version_constraint(
     {
         return matched;
     };
-    let known = provider_version(scope.versions, &metadata.format, &dependency.id, &provider);
+    let known = provider_version(scope.versions, metadata.format, &dependency.id, &provider);
     let Some(known) = known else
     {
         return matched;
@@ -198,7 +198,7 @@ pub(super) fn requirement_row(
         dependent: dependent.to_string(),
         dependency: dependency.id.clone(),
         version: dependency.version.clone(),
-        kind: dependency.kind.clone(),
+        kind: dependency.kind.id().to_string(),
         mandatory: dependency.mandatory,
         evidence: metadata.source.clone(),
         provider: matched.provider,

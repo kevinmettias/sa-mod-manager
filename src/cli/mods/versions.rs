@@ -138,6 +138,7 @@ pub(in crate::cli) fn handle_mod_version_command(arguments: Vec<String>) -> Resu
         "version scheme : {}",
         config
             .version_scheme
+            .map(|scheme| scheme.id().to_string())
             .unwrap_or_else(|| "(inferred)".to_string())
     );
     if let Some(source) = config.update_source

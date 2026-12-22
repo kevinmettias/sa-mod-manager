@@ -32,7 +32,7 @@ fn declared_metadata_is_read_from_the_package()
         metadata
             .dependencies
             .iter()
-            .any(|dependency| dependency.id == "fabric-api" && dependency.kind == "requires")
+            .any(|dependency| dependency.id == "fabric-api" && dependency.kind == crate::model::DeclaredDependencyKind::Requires)
     );
     remove_directory_if_exists(&root)
         .fixture("the test fixture is created before this assertion reads it");
@@ -64,7 +64,7 @@ screenshot: SS.png
     let metadata = report
         .package_metadata
         .iter()
-        .find(|metadata| metadata.format == "fluffy-modinfo")
+        .find(|metadata| metadata.format == crate::model::MetadataFormat::FluffyModinfo)
         .expect("the Fluffy modinfo is package metadata");
     assert_eq!(metadata.name.as_deref(), Some("Pink Sherry"));
     assert_eq!(metadata.version.as_deref(), Some("v1.0"));

@@ -1,5 +1,6 @@
 //! Rendering the profile as the environment's native `ModLoader` profile in its modloader.ini.
 
+use crate::model::CowEntryKind;
 use super::{EnvironmentBuild, CowEntry, AppError, read_text_any_encoding_capped, MAX_CONTROL_FILE_BYTES, TextEncoding, state_directory, safe_name, read_profile_json, render_profile_modloader_ini, fs, write_bytes_atomic, ErrorContext, modified_unix, sha256_file};
 
 /// Render the profile as a native ModLoader profile inside the environment and
@@ -102,7 +103,7 @@ pub(super) fn activate_environment_modloader(
         .with_context(|| format!("read metadata {}", ini.display()))?;
     return Ok(Some(CowEntry {
         path: config_rel.to_string_lossy().replace('\\', "/"),
-        kind: "overlay".to_string(),
+        kind: CowEntryKind::Overlay,
         bytes: metadata.len(),
         modified_unix: modified_unix(&metadata),
         nlink: None,

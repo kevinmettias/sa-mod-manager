@@ -13,9 +13,9 @@ pub(crate) struct ProvenanceMod
     pub(crate) id: String,
     pub(crate) package: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) shape: Option<String>,
+    pub(crate) shape: Option<PackageShape>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) review: Option<String>,
+    pub(crate) review: Option<crate::model::ReviewState>,
     pub(crate) profiles: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) release_version: Option<String>,
@@ -220,7 +220,7 @@ mod tests
         assert_eq!(item.release_version.as_deref(), Some("1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
         assert_eq!(item.source_tree_sha256.as_deref(), Some("sha256:tree"));
         assert_eq!(
-            item.update_source.as_ref().map(|source| source.kind.as_str()),
+            item.update_source.as_ref().map(|source| source.kind.id()),
             Some("manual")
         );
         let text = render_provenance_markdown(&report);

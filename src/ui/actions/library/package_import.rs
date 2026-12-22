@@ -108,7 +108,7 @@ impl SanAndreasModUi
             return;
         }
         let mod_id = import_mod_id(&self.game_root(), &PathBuf::from(package));
-        match set_mod_config_review(&self.game_root(), &mod_id, "approved")
+        match set_mod_config_review(&self.game_root(), &mod_id, crate::model::ReviewState::Approved)
         {
             Ok(path) => self.record_review_approval(&mod_id, &path),
             Err(err) => self.record_error(err),

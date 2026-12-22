@@ -1,19 +1,7 @@
 //! The version scheme a release follows: inferred from two labels' shape or read from a declared name.
 
 use super::{normalize_release, compare_semver, parse_version, is_date_not_year_first, MIN_CALENDAR_YEAR, CALVER_COMPONENTS};
-
-/// How a release version is compared. `Unknown` never claims one release is
-/// newer than another; the caller must ask the user or fall back to a page's
-/// publish date.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum VersionScheme
-{
-    Numeric,
-    Semver,
-    Calver,
-    BuildId,
-    Unknown,
-}
+pub(crate) use crate::model::VersionScheme;
 
 pub(crate) fn infer_version_scheme(left: &str, right: &str) -> VersionScheme
 {

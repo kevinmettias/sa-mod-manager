@@ -33,7 +33,7 @@ fn gta_iv_adopt_targets_live_folders_without_a_modloader_path()
     for entry in &profile.mods
     {
         let config = read_mod_config_json(&entry.config).fixture("mod config was written");
-        assert_eq!(config.shape.as_deref(), Some("mixed"));
+        assert_eq!(config.shape, Some(crate::model::PackageShape::Mixed));
         for root in &config.install_roots
         {
             // GTA IV has no modloader folder; adopted roots point at the

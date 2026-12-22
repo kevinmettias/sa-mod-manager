@@ -6,6 +6,7 @@ use super::{
     identity_mod_ids, indexed_mods, is_deployed_by_run, layered_overlay_conflicts_with_prefix,
 };
 use crate::capabilities::package_store::{HazardRuleSpec, HazardsSpec};
+use crate::model::HazardRuleKind;
 
 pub(crate) fn collect_spec_warnings(
     game_root: &Path,
@@ -55,9 +56,9 @@ fn evaluate_rule(
     warnings: &mut Vec<String>,
 )
 {
-    match rule.kind.as_str()
+    match rule.kind
     {
-        "providers-file" =>
+        HazardRuleKind::ProvidersFile =>
         {
             let Some(path) = rule.path.as_deref() else
             {
@@ -85,7 +86,7 @@ fn evaluate_rule(
                 "",
             ));
         }
-        "replaced-file" =>
+        HazardRuleKind::ReplacedFile =>
         {
             let Some(path) = rule.path.as_deref() else
             {
@@ -111,7 +112,7 @@ fn evaluate_rule(
                 ));
             }
         }
-        "replaced-suffix" =>
+        HazardRuleKind::ReplacedSuffix =>
         {
             let Some(suffix) = rule.suffix.as_deref() else
             {
@@ -146,7 +147,7 @@ fn evaluate_rule(
                 &sample.join(", "),
             ));
         }
-        "missing-loader" =>
+        HazardRuleKind::MissingLoader =>
         {
             let count = entries
                 .iter()
@@ -195,7 +196,7 @@ fn evaluate_rule(
             }
             warnings.push(render_message(&rule.message, count, "", ""));
         }
-        "duplicate-loaders" =>
+        HazardRuleKind::DuplicateLoaders =>
         {
             if rule
                 .loaders
@@ -205,7 +206,7 @@ fn evaluate_rule(
                 warnings.push(render_message(&rule.message, 0, "", ""));
             }
         }
-        "layered-overlay" =>
+        HazardRuleKind::LayeredOverlay =>
         {
             let Some(prefix) = rule.prefix.as_deref() else
             {
@@ -228,7 +229,7 @@ fn evaluate_rule(
                 &sample.join(", "),
             ));
         }
-        "folder-requires-patch" =>
+        HazardRuleKind::FolderRequiresPatch =>
         {
             let Some(prefix) = rule.prefix.as_deref() else
             {
@@ -256,7 +257,6 @@ fn evaluate_rule(
                 warnings.push(render_message(&rule.message, count, "", ""));
             }
         }
-        _ => {}
     }
 }
 

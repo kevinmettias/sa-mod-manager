@@ -6,6 +6,7 @@
 //! instead of compiling the game runtime crate.
 
 use super::{Path, PathBuf};
+use crate::model::RuntimeKind;
 
 #[cfg(feature = "cleo-runtime")]
 pub(crate) use sa_mod_manager_cleo_runtime::CleoRuntime;
@@ -75,7 +76,7 @@ pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let spec = context.infrastructure_spec()?;
-    let runtime = spec.runtimes.iter().find(|runtime| runtime.kind == "cleo")?;
+    let runtime = spec.runtimes.iter().find(|runtime| runtime.kind == RuntimeKind::Cleo)?;
     let placement = context.placement_spec();
     let destination = |key: &str| -> Option<String> {
         return placement?

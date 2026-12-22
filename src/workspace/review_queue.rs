@@ -22,7 +22,7 @@ pub(crate) struct ReviewQueueRoot
 pub(crate) struct ReviewQueueEntry
 {
     pub(crate) id: String,
-    pub(crate) shape: Option<String>,
+    pub(crate) shape: Option<crate::model::PackageShape>,
     pub(crate) roots: Vec<ReviewQueueRoot>,
     pub(crate) manual_steps: usize,
     /// When every copyable target this package provides is won by another
@@ -56,7 +56,7 @@ pub(crate) fn collect_review_queue(
         let Ok(config) = read_mod_config_json(&entry.config) else {
             continue;
         };
-        if config.review.as_deref() != Some("needs-review")
+        if config.review != Some(crate::model::ReviewState::NeedsReview)
         {
             continue;
         }
@@ -155,7 +155,7 @@ mod tests
             panic!("only the needs-review package, got {}", report.entries.len());
         };
         assert_eq!(entry.id, "b");
-        assert_eq!(entry.shape.as_deref(), Some("img-pack"));
+        assert_eq!(entry.shape, Some(crate::model::PackageShape::ImgPack));
         assert_eq!(entry.roots.len(), SAMPLE_ROOT_COUNT);
         let first_root = entry.roots.first().expect("a root");
         assert_eq!(first_root.source, "img");

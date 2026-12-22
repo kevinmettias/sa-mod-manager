@@ -168,9 +168,9 @@ pub(crate) fn preflight_profile_verified(
             }
         }
         let mut review_blocked = false;
-        if let Some(shape) = config.shape.as_deref()
+        if let Some(shape) = config.shape.map(|shape| shape.as_str())
             && has_review_requirement(shape)
-            && config.review.as_deref() != Some("approved")
+            && config.review != Some(crate::model::ReviewState::Approved)
         {
             outcome.blockers.push(format!(
                 "{} is a {} package awaiting review; approve it with `review <id> approved` after checking its install roots",
@@ -178,7 +178,7 @@ pub(crate) fn preflight_profile_verified(
             ));
             review_blocked = true;
         }
-        let needs_review = config.review.as_deref() == Some("needs-review");
+        let needs_review = config.review == Some(crate::model::ReviewState::NeedsReview);
         if !review_blocked && needs_review
         {
             outcome.blockers.push(format!(

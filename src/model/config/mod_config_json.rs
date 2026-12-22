@@ -10,8 +10,10 @@ pub(crate) struct ModConfigJson
     pub(crate) package: PathBuf,
     pub(crate) source_root: Option<PathBuf>,
     pub(crate) enabled: bool,
-    pub(crate) shape: Option<String>,
-    pub(crate) review: Option<String>,
+    // typed-selection: shape
+    pub(crate) shape: Option<crate::model::PackageShape>,
+    // typed-selection: review
+    pub(crate) review: Option<crate::model::ReviewState>,
     pub(crate) requires: Vec<String>,
     pub(crate) conflicts: Vec<String>,
     /// Mod ids (or id fragments) this mod must load after. Hand-authored or
@@ -38,8 +40,9 @@ pub(crate) struct ModConfigJson
     pub(crate) install_roots: Vec<ModInstallRootJson>,
     /// The mod's own release version (not the schema `version`).
     pub(crate) release_version: Option<String>,
-    /// How `release_version` compares: numeric, semver, calver, build-id.
-    pub(crate) version_scheme: Option<String>,
+    /// How `release_version` compares.
+    // typed-selection: version_scheme
+    pub(crate) version_scheme: Option<crate::model::VersionScheme>,
     /// Where the manager checks for a newer release.
     pub(crate) update_source: Option<ModUpdateSource>,
     /// Whether updates are automatic, notified, pinned or manual.
@@ -51,8 +54,9 @@ pub(crate) struct ModConfigJson
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct ReadmeOrderEntry
 {
-    /// `after` for "load after"/"priority after".
-    pub(crate) kind: String,
+    /// Whether this mod loads after or before the named target.
+    // typed-selection: kind
+    pub(crate) kind: crate::model::ReadmeOrderKind,
     pub(crate) target: String,
     pub(crate) evidence: String,
 }

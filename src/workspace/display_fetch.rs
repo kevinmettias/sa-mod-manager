@@ -85,7 +85,7 @@ pub(crate) fn refresh_display_metadata(
             let domain = record.nexus_domain.as_deref()?;
             let mod_id = record.nexus_mod_id?;
             Some(ModUpdateSource {
-                kind: "nexus".to_string(),
+                kind: crate::model::UpdateSourceKind::Nexus,
                 page_url: Some(format!("https://www.nexusmods.com/{domain}/mods/{mod_id}")),
                 nexus_game: Some(domain.to_string()),
                 nexus_mod_id: Some(mod_id),
@@ -166,9 +166,9 @@ fn fetch_hosted(
 ) -> Result<Option<ModDisplayRecord>, AppError>
 {
     let source = request.source;
-    return match source.kind.as_str()
+    return match source.kind
     {
-        "nexus" =>
+        crate::model::UpdateSourceKind::Nexus =>
         {
             let (Some(domain), Some(mod_id)) =
                 (source.nexus_game.as_deref(), source.nexus_mod_id)
@@ -178,8 +178,8 @@ fn fetch_hosted(
             };
             fetch_nexus_display(request, domain, mod_id)
         }
-        "github" => fetch_github_display(request),
-        _ => Ok(None),
+        crate::model::UpdateSourceKind::Github => fetch_github_display(request),
+        crate::model::UpdateSourceKind::Manual | crate::model::UpdateSourceKind::Page => Ok(None),
     };
 }
 
@@ -241,7 +241,7 @@ pub(crate) fn fetch_nexus_record(
         force,
     } = request;
     let source = ModUpdateSource {
-        kind: "nexus".to_string(),
+        kind: crate::model::UpdateSourceKind::Nexus,
         page_url: Some(format!("https://www.nexusmods.com/{domain}/mods/{mod_id}")),
         nexus_game: Some(domain.to_string()),
         nexus_mod_id: Some(mod_id),

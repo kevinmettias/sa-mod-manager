@@ -52,12 +52,12 @@ fn a_run_that_was_never_rolled_back_keeps_its_journal_and_backups()
         fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
         fs::write(state.join("backups").join(txid).join("original.dat"), b"original")
             .fixture("write backup");
-        crate::planning::record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepare");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", &journal).fixture("record prepare");
     }
     // run-b was cleaned up; run-a is still in the game folder.
     crate::planning::record_deploy_event(
         &root,
-        "rolled-back",
+        crate::model::DeployEventKind::RolledBack,
         "",
         &state.join("journals").join("run-b.journal"),
     )
@@ -184,7 +184,7 @@ fn a_permanent_install_keeps_its_journal_and_backups_until_it_is_rolled_back()
     // gravity was uninstalled: its rollback is in the deploy history.
     crate::planning::record_deploy_event(
         &root,
-        "rolled-back",
+        crate::model::DeployEventKind::RolledBack,
         "",
         &state.join("journals").join("gravity-2.journal"),
     )

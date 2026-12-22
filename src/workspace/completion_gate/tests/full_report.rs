@@ -129,9 +129,9 @@ fn the_completion_gate_measures_what_it_can_and_names_manual_items()
     assert_eq!(report.summary.manual, SAMPLE_MANUAL_COUNT);
     assert!(render_completion_gate_markdown(&report).contains("[blocked]"));
 
-    record_deploy_event(&root, "prepared", "p", Path::new("a.journal"))
+    record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", Path::new("a.journal"))
         .fixture("record prepared");
-    record_deploy_event(&root, "rolled-back", "", Path::new("a.journal"))
+    record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", Path::new("a.journal"))
         .fixture("record rollback");
     let report = collect_completion_gate(&root, "p").fixture("gate after history");
     let deploy = report

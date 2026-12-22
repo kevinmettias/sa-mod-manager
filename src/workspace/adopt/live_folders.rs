@@ -47,7 +47,7 @@ pub(super) fn has_adapter_identity_roots(game_root: &Path) -> bool
     };
     if let Some(spec) = package_adopt
     {
-        return spec.style != "modloader";
+        return spec.style != Some(crate::model::AdoptStyle::Modloader);
     }
     return false;
 }

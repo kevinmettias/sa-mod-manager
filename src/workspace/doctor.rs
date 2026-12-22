@@ -203,13 +203,17 @@ fn collect_adapter_doctor_report(
         {
             match context.doctor_profile()
             {
-                Some("rage-iv") => return Ok(collect_gta_iv_doctor(game_root, install)),
-                Some("rage-v") => return Ok(collect_gta_v_doctor(game_root, install)),
-                Some(profile @ ("volition-juiced" | "volition-legacy" | "volition-remastered")) =>
+                Some(DoctorProfile::RageIv) => return Ok(collect_gta_iv_doctor(game_root, install)),
+                Some(DoctorProfile::RageV) => return Ok(collect_gta_v_doctor(game_root, install)),
+                Some(
+                    profile @ (DoctorProfile::VolitionJuiced
+                    | DoctorProfile::VolitionLegacy
+                    | DoctorProfile::VolitionRemastered),
+                ) =>
                 {
-                    return Ok(collect_saints_row_doctor(game_root, install, profile));
+                    return Ok(collect_saints_row_doctor(game_root, install, profile.id()));
                 }
-                _ => {}
+                Some(DoctorProfile::Modloader) | None => {}
             }
         }
         if context.install.is_none() || !context.has_modloader_runtime()
@@ -331,12 +335,7 @@ fn collect_external_package_doctor(
         {
             continue;
         }
-        let severity = match log.severity.as_str()
-        {
-            "error" => Severity::Error,
-            "info" => Severity::Info,
-            _ => Severity::Warning,
-        };
+        let severity = log.severity;
         let id = format!("package.log.{}", log.id);
         FindingDraft::new("package", &id, severity, &log.label)
             .detail(format!(

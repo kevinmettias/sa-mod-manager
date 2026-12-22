@@ -7,9 +7,9 @@ pub(super) fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageM
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let mut dependencies = Vec::new();
     for (field, kind, mandatory) in [
-        ("depends", "requires", true),
-        ("breaks", "conflicts", true),
-        ("suggests", "suggests", false),
+        ("depends", crate::model::DeclaredDependencyKind::Requires, true),
+        ("breaks", crate::model::DeclaredDependencyKind::Conflicts, true),
+        ("suggests", crate::model::DeclaredDependencyKind::Suggests, false),
     ]
     {
         let Some(object) = value.get(field).and_then(serde_json::Value::as_object) else {
@@ -20,7 +20,7 @@ pub(super) fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageM
             dependencies.push(DeclaredDependency {
                 id: id.clone(),
                 version: metadata_version_text(version),
-                kind: kind.to_string(),
+                kind,
                 mandatory,
             });
         }
@@ -34,7 +34,7 @@ pub(super) fn parse_fabric_metadata(text: &str, source: &str) -> Option<PackageM
         .map(str::to_string);
     return Some(PackageMetadata {
         source: source.to_string(),
-        format: "fabric".to_string(),
+        format: crate::model::MetadataFormat::Fabric,
         id: value
             .get("id")
             .and_then(serde_json::Value::as_str)

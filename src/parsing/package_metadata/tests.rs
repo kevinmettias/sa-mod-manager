@@ -9,17 +9,16 @@ const SAMPLE_HEADER_PADDING_BYTES: usize = 12;
 #[test]
 fn platform_dependencies_follow_the_metadata_ecosystem()
 {
-    let fabric = ecosystem_platform_dependencies("fabric");
+    let fabric = ecosystem_platform_dependencies(crate::model::MetadataFormat::Fabric);
     assert!(fabric.contains(&"fabricloader"));
     assert!(!fabric.contains(&"forge"));
-    let forge = ecosystem_platform_dependencies("forge");
+    let forge = ecosystem_platform_dependencies(crate::model::MetadataFormat::Forge);
     assert!(forge.contains(&"forge"));
     assert!(!forge.contains(&"fabricloader"));
-    let neoforge = ecosystem_platform_dependencies("neoforge");
+    let neoforge = ecosystem_platform_dependencies(crate::model::MetadataFormat::NeoForge);
     assert!(neoforge.contains(&"neoforge"));
     assert!(!neoforge.contains(&"forge"));
-    assert!(ecosystem_platform_dependencies("bethesda").is_empty());
-    assert!(ecosystem_platform_dependencies("unknown").is_empty());
+    assert!(ecosystem_platform_dependencies(crate::model::MetadataFormat::Bethesda).is_empty());
 }
 
 #[test]
@@ -27,7 +26,7 @@ fn fluffy_modinfo_names_the_mod()
 {
     let text = "; comment\nname: Sherry with pink clothes\ndescription: Turns Sherry pink: really.\nauthor: Someone\nversion: v1.0\n";
     let parsed = parse_fluffy_modinfo(text, "Mod/modinfo.ini").fixture("modinfo parses");
-    assert_eq!(parsed.format, "fluffy-modinfo");
+    assert_eq!(parsed.format, crate::model::MetadataFormat::FluffyModinfo);
     assert_eq!(parsed.name.as_deref(), Some("Sherry with pink clothes"));
     assert_eq!(parsed.version.as_deref(), Some("v1.0"));
     assert!(
@@ -51,7 +50,7 @@ fn bethesda_plugin_masters_become_ordering_declarations()
 {
     let bytes = bethesda_plugin(&["Skyrim.esm", "Update.esm"]);
     let metadata = parse_bethesda_plugin(&bytes, "Mods/Example.esp").fixture("parse plugin");
-    assert_eq!(metadata.format, "bethesda");
+    assert_eq!(metadata.format, crate::model::MetadataFormat::Bethesda);
     assert_eq!(metadata.id.as_deref(), Some("Example"));
     assert_eq!(metadata.version.as_deref(), Some("1.7")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     let ids: Vec<&str> = metadata
@@ -63,7 +62,7 @@ fn bethesda_plugin_masters_become_ordering_declarations()
     assert!(metadata
         .dependencies
         .iter()
-        .all(|dependency| dependency.kind == "after" && dependency.mandatory));
+        .all(|dependency| dependency.kind == crate::model::DeclaredDependencyKind::After && dependency.mandatory));
 }
 
 fn bethesda_plugin(masters: &[&str]) -> Vec<u8>
@@ -104,7 +103,7 @@ fn resource_pack_metadata_records_format_and_description()
         "pack.mcmeta",
     )
     .fixture("parse pack");
-    assert_eq!(metadata.format, "minecraft-pack");
+    assert_eq!(metadata.format, crate::model::MetadataFormat::MinecraftPack);
     assert_eq!(metadata.version.as_deref(), Some("34"));
     assert_eq!(metadata.name.as_deref(), Some("Better Textures"));
     assert!(metadata.dependencies.is_empty());
@@ -126,14 +125,14 @@ fn fabric_manifests_supply_ids_and_dependencies()
     assert_eq!(metadata.version.as_deref(), Some("2.0.1")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert!(metadata.dependencies.iter().any(|dependency| {
         dependency.id == "fabric-api"
-            && dependency.kind == "requires"
+            && dependency.kind == crate::model::DeclaredDependencyKind::Requires
             && dependency.mandatory
     }));
     assert!(metadata.dependencies.iter().any(|dependency| {
-        dependency.id == "badmod" && dependency.kind == "conflicts"
+        dependency.id == "badmod" && dependency.kind == crate::model::DeclaredDependencyKind::Conflicts
     }));
     assert!(metadata.dependencies.iter().any(|dependency| {
-        dependency.id == "jei" && dependency.kind == "suggests" && !dependency.mandatory
+        dependency.id == "jei" && dependency.kind == crate::model::DeclaredDependencyKind::Suggests && !dependency.mandatory
     }));
 }
 
@@ -167,19 +166,19 @@ modId="optionalmod"
 mandatory=false
 versionRange="*"
 "#;
-    let metadata = parse_forge_metadata(text, "META-INF/mods.toml", "forge").fixture("parse");
+    let metadata = parse_forge_metadata(text, "META-INF/mods.toml", crate::model::MetadataFormat::Forge).fixture("parse");
     assert_eq!(metadata.id.as_deref(), Some("examplemod"));
     assert_eq!(metadata.name.as_deref(), Some("Example Forge Mod"));
     assert_eq!(metadata.version.as_deref(), Some("1.4.0")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert!(metadata
         .dependencies
         .iter()
-        .any(|dependency| dependency.id == "othermod" && dependency.kind == "after"));
+        .any(|dependency| dependency.id == "othermod" && dependency.kind == crate::model::DeclaredDependencyKind::After));
     assert!(metadata.dependencies.iter().any(|dependency| {
-        dependency.id == "optionalmod" && dependency.kind == "suggests"
+        dependency.id == "optionalmod" && dependency.kind == crate::model::DeclaredDependencyKind::Suggests
     }));
     assert!(metadata.dependencies.iter().any(|dependency| {
-        dependency.id == "forge" && dependency.kind == "requires"
+        dependency.id == "forge" && dependency.kind == crate::model::DeclaredDependencyKind::Requires
     }));
 }
 
@@ -217,17 +216,17 @@ modId="oldmod"
 type="discouraged"
 versionRange="*"
 "#;
-    let metadata = parse_forge_metadata(text, "META-INF/neoforge.mods.toml", "neoforge").fixture("parse");
+    let metadata = parse_forge_metadata(text, "META-INF/neoforge.mods.toml", crate::model::MetadataFormat::NeoForge).fixture("parse");
     let kind = |id: &str| {
         let dependency = metadata
             .dependencies
             .iter()
             .find(|dependency| dependency.id == id)
             .fixture("dependency");
-        return (dependency.kind.clone(), dependency.mandatory);
+        return (dependency.kind, dependency.mandatory);
     };
-    assert_eq!(kind("neoforge"), ("requires".to_string(), true));
-    assert_eq!(kind("jei"), ("suggests".to_string(), false));
-    assert_eq!(kind("rivalmod"), ("conflicts".to_string(), true));
-    assert_eq!(kind("oldmod"), ("discourages".to_string(), false));
+    assert_eq!(kind("neoforge"), (crate::model::DeclaredDependencyKind::Requires, true));
+    assert_eq!(kind("jei"), (crate::model::DeclaredDependencyKind::Suggests, false));
+    assert_eq!(kind("rivalmod"), (crate::model::DeclaredDependencyKind::Conflicts, true));
+    assert_eq!(kind("oldmod"), (crate::model::DeclaredDependencyKind::Discourages, false));
 }

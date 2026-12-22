@@ -9,11 +9,11 @@ fn a_compat_blocker_names_the_mods_and_the_fix_command()
     let finding = CompatFinding {
         rule: "immersive-weapons-rosa-weapon-dat".to_string(),
         kind: "ignore_file".to_string(),
-        severity: "error".to_string(),
+        severity: crate::model::Severity::Error,
         message: "Immersive Weapons requires RoSA's weapon.dat to be ignored.".to_string(),
         evidence: vec!["enabled: immersive_weapons_pack-1, rosa_evolved_june".to_string()],
         fix: Some(CompatFix {
-            kind: "ignore_file".to_string(),
+            kind: crate::model::CompatRuleFixKind::IgnoreFile,
             file: Some("weapon.dat".to_string()),
             above: None,
             below: None,
@@ -32,7 +32,7 @@ fn a_compat_blocker_names_the_mods_and_the_fix_command()
     let conflict = CompatFinding {
         rule: "storyline-proper-fixes".to_string(),
         kind: "conflict".to_string(),
-        severity: "error".to_string(),
+        severity: crate::model::Severity::Error,
         message: "Storyline Improvement and Proper Fixes both replace the mission script; do not enable both.".to_string(),
         evidence: vec![
             "enabled: proper_fixes_for_rosa_evolved, storyline_improvement-2952".to_string(),

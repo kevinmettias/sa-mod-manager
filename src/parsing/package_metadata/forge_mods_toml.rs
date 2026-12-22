@@ -5,7 +5,7 @@ use super::{PackageMetadata, BTreeMap, DeclaredDependency};
 /// A deliberately small TOML reader for Forge/NeoForge `mods.toml`: it reads
 /// `[[mods]]`, `[[dependencies.<owner>]]` and their scalar keys. Anything more
 /// exotic is ignored rather than guessed at.
-pub(super) fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Option<PackageMetadata>
+pub(super) fn parse_forge_metadata(text: &str, source: &str, format: crate::model::MetadataFormat) -> Option<PackageMetadata>
 {
     #[derive(PartialEq)]
     enum Section
@@ -115,34 +115,34 @@ pub(super) fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Op
             .unwrap_or_default();
         let kind = if role.as_deref() == Some("incompatible")
         {
-            "conflicts"
+            crate::model::DeclaredDependencyKind::Conflicts
         }
         else if role.as_deref() == Some("discouraged")
         {
             // A warning in NeoForge, never a hard conflict; recorded, but no
             // evaluator kind acts on it.
-            "discourages"
+            crate::model::DeclaredDependencyKind::Discourages
         }
         else if !mandatory
         {
-            "suggests"
+            crate::model::DeclaredDependencyKind::Suggests
         }
         else if ordering == "BEFORE"
         {
-            "before"
+            crate::model::DeclaredDependencyKind::Before
         }
         else if ordering == "AFTER"
         {
-            "after"
+            crate::model::DeclaredDependencyKind::After
         }
         else
         {
-            "requires"
+            crate::model::DeclaredDependencyKind::Requires
         };
         dependencies.push(DeclaredDependency {
             id: dependency_id,
             version: dependency.get("versionRange").cloned(),
-            kind: kind.to_string(),
+            kind,
             mandatory,
         });
     }
@@ -152,7 +152,7 @@ pub(super) fn parse_forge_metadata(text: &str, source: &str, format: &str) -> Op
     }
     return Some(PackageMetadata {
         source: source.to_string(),
-        format: format.to_string(),
+        format,
         id,
         name,
         version,

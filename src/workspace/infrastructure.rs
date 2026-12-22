@@ -61,7 +61,7 @@ pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem
         {
             let mut item =
                 infrastructure_item(game_root, &executable_names, &check.label, &check.path);
-            item.missing_severity = check.missing_severity.clone();
+            item.missing_severity = check.missing_severity.map(|severity| severity.id().to_string());
             items.push(item);
         }
         if let Some(loader) = &spec.loader

@@ -1,6 +1,7 @@
 //! Applies the rule fixes a profile can express safely and records them in provenance.
 
 use super::{Path, AppError, check_profile_compat, state_directory, read_profile_json, read_modloader_overrides, folders_named_by, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write};
+use crate::model::CompatRuleFixKind;
 
 /// ModLoader's highest priority number.
 pub(in crate::workspace::compat) const MAX_MODLOADER_PRIORITY: i32 = 100;
@@ -25,7 +26,7 @@ pub(crate) fn apply_compat_fixes(
         let Some(fix) = &finding.fix else {
             continue;
         };
-        if fix.kind == "priority_above"
+        if fix.kind == CompatRuleFixKind::PriorityAbove
         {
             let (Some(above), Some(below)) = (fix.above.as_deref(), fix.below.as_deref()) else {
                 continue;
@@ -55,7 +56,7 @@ pub(crate) fn apply_compat_fixes(
             changed = true;
             continue;
         }
-        if fix.kind != "ignore_file"
+        if fix.kind != CompatRuleFixKind::IgnoreFile
         {
             continue;
         }

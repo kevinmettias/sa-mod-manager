@@ -86,7 +86,7 @@ pub(super) fn detect_candidate(
     if let (Some(id), Some(domain)) = (embedded_nexus_id(&config.id), nexus_domain)
     {
         let source = ModUpdateSource {
-            kind: "nexus".to_string(),
+            kind: crate::model::UpdateSourceKind::Nexus,
             page_url: Some(format!("https://www.nexusmods.com/{domain}/mods/{id}")),
             nexus_game: Some(domain.to_string()),
             nexus_mod_id: Some(id),

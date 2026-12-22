@@ -1,4 +1,5 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
+use crate::model::Severity;
 use crate::prelude::*;
 
 /// A user-overridable compatibility rule. Bundled rules live in game packages'
@@ -9,7 +10,8 @@ pub(crate) struct CompatRule
 {
     pub(crate) id: String,
     /// `conflict`, `ignore_file`, `requires`, `warning`, or `priority_above`.
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: CompatRuleKind,
     #[serde(default)]
     pub(crate) when: Vec<String>,
     #[serde(default)]
@@ -30,7 +32,8 @@ pub(crate) struct CompatRule
     /// folders on any game.
     #[serde(default)]
     pub(crate) adapter: Option<String>,
-    pub(crate) severity: String,
+    // typed-selection: severity
+    pub(crate) severity: Severity,
     pub(crate) message: String,
     #[serde(default)]
     pub(crate) evidence: Vec<String>,
@@ -41,7 +44,8 @@ pub(crate) struct CompatRule
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct CompatRuleFix
 {
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: CompatRuleFixKind,
     #[serde(default)]
     pub(crate) file: Option<String>,
     #[serde(default)]
@@ -77,7 +81,7 @@ fn compat_rule_from_spec(
         above: spec.above.clone(),
         below: spec.below.clone(),
         adapter: spec.adapter.clone(),
-        severity: spec.severity.clone(),
+        severity: spec.severity,
         message: spec.message.clone(),
         evidence: spec.evidence.clone(),
         fix: spec.fix.as_ref().map(|fix| CompatRuleFix {
@@ -182,7 +186,7 @@ pub(crate) fn priority_constraints() -> Vec<PriorityConstraint>
 {
     return compat_rules()
         .into_iter()
-        .filter(|rule| rule.kind == "priority_above")
+        .filter(|rule| rule.kind == CompatRuleKind::PriorityAbove)
         .filter_map(|rule| {
             Some(PriorityConstraint {
                 id: rule.id,
@@ -204,7 +208,7 @@ mod tests
     {
         let rules = compat_rules_with(None);
         assert!(rules.iter().any(|rule| rule.id == "storyline-proper-fixes"));
-        assert!(rules.iter().any(|rule| rule.kind == "ignore_file"));
+        assert!(rules.iter().any(|rule| rule.kind == CompatRuleKind::IgnoreFile));
         assert!(
             rules
                 .iter()
@@ -245,7 +249,7 @@ mod tests
             .iter()
             .find(|rule| rule.id == "storyline-proper-fixes")
             .fixture("rule present");
-        assert_eq!(rule.severity, "info");
+        assert_eq!(rule.severity, Severity::Info);
         assert_eq!(rule.message, "downgraded");
         fs::remove_dir_all(&root).fixture("remove fixture");
     }

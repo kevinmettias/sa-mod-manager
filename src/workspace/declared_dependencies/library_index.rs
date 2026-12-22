@@ -14,7 +14,7 @@ use std::path::Path;
 /// not name the dependency itself.
 pub(super) fn provider_version<'a>(
     versions: &'a [ProviderVersion],
-    format: &str,
+    format: crate::model::MetadataFormat,
     dependency_id: &str,
     provider_id: &str,
 ) -> Option<&'a str>
@@ -79,7 +79,7 @@ pub(super) fn declared_ecosystem_ids(library: &[ModConfigJson]) -> BTreeMap<Stri
 /// One metadata document's own version for one of its declared ids.
 pub(super) struct ProviderVersion
 {
-    pub(super) format: String,
+    pub(super) format: crate::model::MetadataFormat,
     /// The ecosystem id the document declares, lowercased for matching.
     pub(super) id: String,
     /// The manager's library id for the package carrying the document.
@@ -122,7 +122,7 @@ pub(super) fn provider_versions(library: &[ModConfigJson]) -> Vec<ProviderVersio
                 continue;
             };
             versions.push(ProviderVersion {
-                format: metadata.format.clone(),
+                format: metadata.format,
                 id: id.to_ascii_lowercase(),
                 mod_id: config.id.clone(),
                 version: version.clone(),

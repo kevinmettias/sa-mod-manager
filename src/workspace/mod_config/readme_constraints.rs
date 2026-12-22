@@ -16,8 +16,8 @@ pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<Re
     {
         let kind = match instruction.action
         {
-            ReadmeAction::LoadAfter => "after",
-            ReadmeAction::LoadBefore => "before",
+            ReadmeAction::LoadAfter => crate::model::ReadmeOrderKind::After,
+            ReadmeAction::LoadBefore => crate::model::ReadmeOrderKind::Before,
             _ => continue,
         };
         let Some(target) = instruction
@@ -33,7 +33,7 @@ pub(crate) fn readme_order_entries(instructions: &[ReadmeInstruction]) -> Vec<Re
             continue;
         }
         entries.push(ReadmeOrderEntry {
-            kind: kind.to_string(),
+            kind,
             target: target.to_string(),
             evidence: format!(
                 "{} line {}: {}",

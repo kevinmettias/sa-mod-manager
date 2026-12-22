@@ -1,5 +1,6 @@
 //! Tests that a build leaves the base install alone: copies, block clones, hashed hardlinks and the free-space preflight.
 
+use crate::model::CowEntryKind;
 use crate::prelude::FixtureValue;
 use super::*;
 
@@ -42,11 +43,18 @@ fn builds_a_separate_root_and_leaves_the_base_alone()
             .base
             .iter()
             .find(|entry| entry.path.ends_with(name))
-            .map(|entry| entry.kind.clone())
-            .unwrap_or_default();
+            .map(|entry| entry.kind);
     };
-    assert!(matches!(kind_of("bar.img").as_str(), "link" | "clone"), "the asset is shared: {}", kind_of("bar.img"));
-    assert_eq!(kind_of("base.dat"), "copy", "a data table the game may rewrite is a copy");
+    let shared = kind_of("bar.img").fixture("shared asset kind");
+    assert!(
+        matches!(shared, CowEntryKind::Link | CowEntryKind::Clone),
+        "the asset is shared: {shared}"
+    );
+    assert_eq!(
+        kind_of("base.dat"),
+        Some(CowEntryKind::Copy),
+        "a data table the game may rewrite is a copy"
+    );
     fs::write(env.join("data").join("base.dat"), "written in play").fixture("the game writes a data table");
     assert_eq!(fs::read_to_string(root.join("data").join("base.dat")).fixture("read base"), "base", "the install is untouched");
     fs::write(env.join("data").join("base.dat"), "base").fixture("put it back for the verify");
@@ -111,7 +119,7 @@ fn hash_links_records_and_verifies_hardlinked_base_files()
         .iter()
         .find(|entry| entry.path.ends_with("bar.img"))
         .fixture("linked image");
-    assert_eq!(linked.kind, "link");
+    assert_eq!(linked.kind, CowEntryKind::Link);
     assert!(
         linked.sha256.is_some(),
         "--hash-links records a hash for hardlinked files"

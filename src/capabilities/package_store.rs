@@ -1,6 +1,7 @@
 //! Loading adapter packages from the installed and bundled roots: manifest
 //! parsing, contract checks (MM-D20), typed lookup and content identity.
 
+use crate::model::Severity;
 use crate::prelude::*;
 use sa_mod_manager_content_identity::{sha256_file, tree_digest, TreeFile};
 
@@ -339,7 +340,8 @@ pub(crate) struct InfrastructureCheckSpec
     pub(crate) path: String,
     /// Optional doctor finding severity (`error`, `warning` or `info`) when
     /// the check is missing.
-    pub(crate) missing_severity: Option<String>,
+    // typed-selection: missing_severity
+    pub(crate) missing_severity: Option<Severity>,
 }
 
 /// The optional ASI-loader check: any installed marker proves the loader is
@@ -357,13 +359,14 @@ pub(crate) struct InfrastructureLoaderSpec
 }
 
 /// One runtime library whose ASI a deployed mod kind needs.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct InfrastructureRuntimeSpec
 {
     pub(crate) name: String,
     pub(crate) asi: String,
     pub(crate) folder: String,
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: RuntimeKind,
     /// CLEO plugin folder relative to `folder` when no placement destination
     /// overrides it.
     pub(crate) plugins_folder: Option<String>,
@@ -509,7 +512,8 @@ pub(crate) struct DiagnosticsLogSpec
     pub(crate) label: String,
     pub(crate) path: String,
     pub(crate) contains: String,
-    pub(crate) severity: String,
+    // typed-selection: severity
+    pub(crate) severity: Severity,
 }
 
 /// A runtime log a failed run's tail explains, with how many trailing lines to
@@ -624,7 +628,8 @@ pub(crate) struct AdoptSpec
 {
     /// `loose` (folder trees), `modloader` (ModLoader sandbox adoption) or
     /// `mods-tree` (a `Mods/` folder tree plus runtime patch content).
-    pub(crate) style: String,
+    // typed-selection: style
+    pub(crate) style: Option<AdoptStyle>,
     pub(crate) folders: Vec<String>,
     /// Root folder names for a `mods-tree` layout (for example `Mods`, `mods`).
     pub(crate) mods_folders: Vec<String>,
@@ -674,7 +679,7 @@ pub(crate) struct LaunchSpec
 
 /// Game metadata and external integration identifiers a package declares in
 /// `game.toml`: a display name, a Nexus game domain and a Vortex game bucket.
-#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct GameMetadataSpec
 {
     pub(crate) name: Option<String>,
@@ -691,7 +696,8 @@ pub(crate) struct GameMetadataSpec
     pub(crate) openiv_game_name: Option<String>,
     /// Content extensions packaged by default by an OpenIV export.
     pub(crate) openiv_extensions: Vec<String>,
-    pub(crate) doctor_profile: Option<String>,
+    // typed-selection: doctor_profile
+    pub(crate) doctor_profile: Option<DoctorProfile>,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -807,7 +813,8 @@ pub(crate) struct CompatibilitySpec
 pub(crate) struct CompatRuleSpec
 {
     pub(crate) id: String,
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: CompatRuleKind,
     #[serde(default)]
     pub(crate) when: Vec<String>,
     #[serde(default)]
@@ -824,7 +831,8 @@ pub(crate) struct CompatRuleSpec
     pub(crate) below: Option<String>,
     #[serde(default)]
     pub(crate) adapter: Option<String>,
-    pub(crate) severity: String,
+    // typed-selection: severity
+    pub(crate) severity: Severity,
     pub(crate) message: String,
     #[serde(default)]
     pub(crate) evidence: Vec<String>,
@@ -835,7 +843,8 @@ pub(crate) struct CompatRuleSpec
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct CompatRuleFixSpec
 {
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: CompatRuleFixKind,
     #[serde(default)]
     pub(crate) file: Option<String>,
     #[serde(default)]
@@ -892,11 +901,12 @@ pub(crate) struct ReadmeSpec
 /// One content hazard detector a package declares for its game in
 /// `hazards.toml`. Rules examine the profile's deploying content and the game
 /// root; `message` is rendered with `{count}`, `{providers}` and `{sample}`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HazardRuleSpec
 {
     pub(crate) id: String,
-    pub(crate) kind: String,
+    // typed-selection: kind
+    pub(crate) kind: HazardRuleKind,
     pub(crate) message: String,
     pub(crate) path: Option<String>,
     pub(crate) prefix: Option<String>,
@@ -908,7 +918,7 @@ pub(crate) struct HazardRuleSpec
     pub(crate) marker_dirs: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct HazardsSpec
 {
     pub(crate) rules: Vec<HazardRuleSpec>,
@@ -2047,9 +2057,9 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
         {
             continue;
         };
-        if spec.style.is_empty()
+        if spec.style.is_none()
         {
-            spec.style = adopt.style.clone();
+            spec.style = adopt.style;
         }
         for folder in &adopt.folders
         {
@@ -2127,7 +2137,7 @@ fn merge_adopt_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loaded
         }
     }
     resolved.adopt = (declared
-        || !spec.style.is_empty()
+        || spec.style.is_some()
         || !spec.folders.is_empty()
         || !spec.mods_folders.is_empty()
         || !spec.bootstrap.is_empty()
@@ -3811,10 +3821,10 @@ fn parse_compatibility_rules_file(path: &Path) -> Result<Vec<CompatRuleSpec>, St
         {
             return Err(format!("{} declares compatibility rule `{}` twice", path.display(), rule.id));
         }
-        if rule.message.trim().is_empty() || rule.severity.trim().is_empty()
+        if rule.message.trim().is_empty()
         {
             return Err(format!(
-                "{} compatibility rule `{}` needs severity and message",
+                "{} compatibility rule `{}` needs a message",
                 path.display(),
                 rule.id
             ));
@@ -4138,7 +4148,11 @@ fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
         {
             return Err(format!("hazard rule `{id}` is declared twice"));
         }
-        let kind = required_text(table, "kind")?.to_string();
+        let kind_text = required_text(table, "kind")?;
+        let Some(kind) = HazardRuleKind::from_id(kind_text) else
+        {
+            return Err(format!("hazard rule `{id}` has unknown kind `{kind_text}`"));
+        };
         let message = required_text(table, "message")?.to_string();
         if message.trim().is_empty()
         {
@@ -4199,23 +4213,23 @@ fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
             }
             folders.push(trimmed.to_string());
         }
-        match kind.as_str()
+        match kind
         {
-            "providers-file" | "replaced-file" =>
+            HazardRuleKind::ProvidersFile | HazardRuleKind::ReplacedFile =>
             {
                 if path.is_none()
                 {
-                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `path`"));
+                    return Err(format!("hazard rule `{id}` kind `{}` requires `path`", kind.id()));
                 }
             }
-            "replaced-suffix" =>
+            HazardRuleKind::ReplacedSuffix =>
             {
                 if suffix.is_none()
                 {
-                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `suffix`"));
+                    return Err(format!("hazard rule `{id}` kind `{}` requires `suffix`", kind.id()));
                 }
             }
-            "missing-loader" =>
+            HazardRuleKind::MissingLoader =>
             {
                 if prefix.is_some() == suffix.is_some()
                 {
@@ -4230,7 +4244,7 @@ fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
                     ));
                 }
             }
-            "duplicate-loaders" =>
+            HazardRuleKind::DuplicateLoaders =>
             {
                 if loaders.len() < 2
                 {
@@ -4239,29 +4253,26 @@ fn parse_hazards_spec(path: &Path) -> Result<HazardsSpec, String>
                     ));
                 }
             }
-            "layered-overlay" =>
+            HazardRuleKind::LayeredOverlay =>
             {
                 if prefix.is_none()
                 {
-                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `prefix`"));
+                    return Err(format!("hazard rule `{id}` kind `{}` requires `prefix`", kind.id()));
                 }
             }
-            "folder-requires-patch" =>
+            HazardRuleKind::FolderRequiresPatch =>
             {
                 if prefix.is_none()
                 {
-                    return Err(format!("hazard rule `{id}` kind `{kind}` requires `prefix`"));
+                    return Err(format!("hazard rule `{id}` kind `{}` requires `prefix`", kind.id()));
                 }
                 if marker_files.is_empty() && marker_dirs.is_empty()
                 {
                     return Err(format!(
-                        "hazard rule `{id}` kind `{kind}` requires `marker_files` or `marker_dirs`"
+                        "hazard rule `{id}` kind `{}` requires `marker_files` or `marker_dirs`",
+                        kind.id()
                     ));
                 }
-            }
-            other =>
-            {
-                return Err(format!("hazard rule `{id}` has unknown kind `{other}`"));
             }
         }
         rules.push(HazardRuleSpec {
@@ -4495,14 +4506,19 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
                 ));
             };
             let trimmed = text.trim();
-            if trimmed.is_empty()
+            let Some(selected) = DoctorProfile::from_id(trimmed) else
             {
+                let known: Vec<&str> = DoctorProfile::ALL
+                    .iter()
+                    .map(|profile| profile.id())
+                    .collect();
                 return Err(format!(
-                    "{} field `ui.doctor_profile` must not be empty",
-                    path.display()
+                    "{} field `ui.doctor_profile` value `{text}` is not supported (known profiles: {})",
+                    path.display(),
+                    known.join(", ")
                 ));
-            }
-            spec.doctor_profile = Some(trimmed.to_string());
+            };
+            spec.doctor_profile = Some(selected);
         }
     }
     if root.contains_key("strategies")
@@ -5462,14 +5478,14 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                     {
                         return Err(format!("{} check `{label}` missing_severity must be a string", path.display()));
                     };
-                    if !matches!(severity, "error" | "warning" | "info")
+                    let Some(selected) = Severity::from_id(severity.trim()) else
                     {
                         return Err(format!(
                             "{} check `{label}` missing_severity `{severity}` must be error, warning or info",
                             path.display()
                         ));
-                    }
-                    Some(severity.to_string())
+                    };
+                    Some(selected)
                 }
             };
             checks.push(InfrastructureCheckSpec {
@@ -5537,11 +5553,15 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let name = required_text(table, "name")?.trim().to_string();
             let asi = required_text(table, "asi")?.trim().to_string();
             let folder = required_text(table, "folder")?.trim().to_string();
-            let kind = required_text(table, "kind")?.trim().to_string();
-            if name.is_empty()
-                || asi.is_empty()
-                || folder.is_empty()
-                || !matches!(kind.as_str(), "modloader" | "cleo")
+            let kind_text = required_text(table, "kind")?.trim();
+            let Some(kind) = RuntimeKind::from_id(kind_text) else
+            {
+                return Err(format!(
+                    "{} runtime needs name, asi, folder and kind modloader|cleo",
+                    path.display()
+                ));
+            };
+            if name.is_empty() || asi.is_empty() || folder.is_empty()
             {
                 return Err(format!(
                     "{} runtime needs name, asi, folder and kind modloader|cleo",
@@ -5573,7 +5593,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             };
             let plugins_folder = optional_rel("plugins_folder")?;
             let modules_folder = optional_rel("modules_folder")?;
-            if kind == "cleo" && (plugins_folder.is_none() || modules_folder.is_none())
+            if kind == RuntimeKind::Cleo && (plugins_folder.is_none() || modules_folder.is_none())
             {
                 return Err(format!(
                     "{} CLEO runtime `{name}` needs plugins_folder and modules_folder",
@@ -6220,20 +6240,25 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
     };
     let style = match table.get("style")
     {
-        None => "loose".to_string(),
+        None => AdoptStyle::Loose,
         Some(value) =>
         {
             let Some(style) = value.as_str() else
             {
                 return Err("field `adopt.style` must be a string".to_string());
             };
-            if !matches!(style, "loose" | "modloader" | "mods-tree")
+            let Some(selected) = AdoptStyle::from_id(style.trim()) else
             {
+                let known: Vec<&str> = AdoptStyle::ALL
+                    .iter()
+                    .map(|style| style.id())
+                    .collect();
                 return Err(format!(
-                    "adopt style `{style}` must be `loose`, `modloader` or `mods-tree`"
+                    "adopt style `{style}` is not supported (known styles: {})",
+                    known.join(", ")
                 ));
-            }
-            style.to_string()
+            };
+            selected
         }
     };
     let folders = optional_string_list(table, "folders")?;
@@ -6345,12 +6370,12 @@ fn parse_adopt_spec(path: &Path) -> Result<AdoptSpec, String>
         .map(|warning| warning.trim().to_string())
         .filter(|warning| !warning.is_empty())
         .collect();
-    if style == "loose" && folders.is_empty() && bootstrap.is_empty()
+    if style == AdoptStyle::Loose && folders.is_empty() && bootstrap.is_empty()
     {
         return Err("loose adopt capability must declare `folders` or `bootstrap`".to_string());
     }
     return Ok(AdoptSpec {
-        style,
+        style: Some(style),
         folders,
         mods_folders,
         bootstrap,
@@ -6620,17 +6645,16 @@ fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
                     return Err(format!("log `{id}` path must name a file"));
                 }
                 let contains = required_text(table, "contains")?.to_string();
-                let severity = table
+                let severity_text = table
                     .get("severity")
                     .and_then(toml::Value::as_str)
-                    .unwrap_or("warning")
-                    .to_string();
-                if !matches!(severity.as_str(), "error" | "warning" | "info")
+                    .unwrap_or("warning");
+                let Some(severity) = Severity::from_id(severity_text.trim()) else
                 {
                     return Err(format!(
-                        "log `{id}` severity `{severity}` must be error, warning or info"
+                        "log `{id}` severity `{severity_text}` must be error, warning or info"
                     ));
-                }
+                };
                 logs.push(DiagnosticsLogSpec {
                     id,
                     label,

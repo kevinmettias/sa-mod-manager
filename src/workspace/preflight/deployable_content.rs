@@ -44,7 +44,7 @@ pub(super) fn push_no_content_warning(outcome: &mut PreflightOutcome, config: &M
 /// so the warning says so when one is present.
 pub(super) fn push_manual_only_warning(outcome: &mut PreflightOutcome, config: &ModConfigJson, steps: usize)
 {
-    let approval = if config.review.as_deref() == Some("approved")
+    let approval = if config.review == Some(crate::model::ReviewState::Approved)
     {
         " Its approval does not make it install anything."
     }

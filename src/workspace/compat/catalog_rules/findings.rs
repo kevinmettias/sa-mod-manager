@@ -118,12 +118,12 @@ pub(in crate::workspace::compat) fn rule_finding(rule: &super::super::super::rul
 {
     return CompatFinding {
         rule: rule.id.clone(),
-        kind: rule.kind.clone(),
-        severity: rule.severity.clone(),
+        kind: rule.kind.id().to_string(),
+        severity: rule.severity,
         message: rule.message.clone(),
         evidence,
         fix: rule.fix.as_ref().map(|fix| CompatFix {
-            kind: fix.kind.clone(),
+            kind: fix.kind,
             file: fix.file.clone(),
             above: fix.above.clone(),
             below: fix.below.clone(),

@@ -96,8 +96,8 @@ fn mod_config_rejects_newer_versions_and_normalizes_shape_review()
     )
     .fixture("write fixture");
     let config = read_mod_config_json(&path).fixture("read config");
-    assert_eq!(config.shape.as_deref(), Some("cleo-package"));
-    assert_eq!(config.review.as_deref(), Some("approved"));
+    assert_eq!(config.shape, Some(crate::model::PackageShape::CleoPackage));
+    assert_eq!(config.review, Some(crate::model::ReviewState::Approved));
 
     fs::write(
         &path,
@@ -106,7 +106,7 @@ fn mod_config_rejects_newer_versions_and_normalizes_shape_review()
     .fixture("write fixture");
     let config = read_mod_config_json(&path).fixture("read config");
     assert!(config.shape.is_none(), "unknown shape is not trusted");
-    assert_eq!(config.review.as_deref(), Some("needs-review"), "unknown review is not trusted");
+    assert_eq!(config.review, Some(crate::model::ReviewState::NeedsReview), "unknown review is not trusted");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

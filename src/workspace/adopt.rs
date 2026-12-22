@@ -85,9 +85,9 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                 None,
             ));
         };
-        return match spec.style.as_str()
+        return match spec.style.unwrap_or(AdoptStyle::Loose)
         {
-            "mods-tree" =>
+            AdoptStyle::ModsTree =>
             {
                 Ok(collect_mods_tree_adopt(
                     game_root,
@@ -95,8 +95,8 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                     Some(&spec),
                 ))
             }
-            "modloader" => collect_modloader_adopt(game_root, Some(&spec)),
-            _ => Ok(collect_spec_adopt(
+            AdoptStyle::Modloader => collect_modloader_adopt(game_root, Some(&spec)),
+            AdoptStyle::Loose => Ok(collect_spec_adopt(
                 game_root,
                 install.adapter.as_str(),
                 install.variants.len(),
@@ -109,9 +109,9 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
         let spec = context.adopt_spec();
         if let Some(spec) = spec.as_ref()
         {
-            match spec.style.as_str()
+            match spec.style
             {
-                "mods-tree" =>
+                Some(AdoptStyle::ModsTree) =>
                 {
                     return Ok(collect_mods_tree_adopt(
                         game_root,
@@ -119,11 +119,11 @@ pub(crate) fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppE
                         Some(spec),
                     ));
                 }
-                "modloader" =>
+                Some(AdoptStyle::Modloader) =>
                 {
                     return collect_modloader_adopt(game_root, Some(spec));
                 }
-                _ => {}
+                Some(AdoptStyle::Loose) | None => {}
             }
         }
         return Ok(collect_package_adopt(

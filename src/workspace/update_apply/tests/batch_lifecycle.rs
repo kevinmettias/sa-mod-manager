@@ -162,7 +162,7 @@ fn an_applied_update_no_longer_reports_itself_available()
     }).fixture("import v1");
     set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).fixture("set version");
     let source = ModUpdateSource {
-        kind: "manual".to_string(),
+        kind: crate::model::UpdateSourceKind::Manual,
         manual_latest_version: Some("2.0".to_string()),
         confirmed: true,
         ..Default::default()
@@ -229,7 +229,7 @@ fn plans_applies_and_rolls_back_a_manual_update()
     }).fixture("import v1");
     set_mod_release_version(&game, "m", Some("1.0"), Some("numeric")).fixture("set version");
     let source = ModUpdateSource {
-        kind: "manual".to_string(),
+        kind: crate::model::UpdateSourceKind::Manual,
         manual_latest_version: Some("2.0".to_string()),
         confirmed: true,
         ..Default::default()

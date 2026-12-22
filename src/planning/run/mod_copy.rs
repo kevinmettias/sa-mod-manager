@@ -70,7 +70,7 @@ pub(super) fn write_profile_mod_start(
 /// satisfies another's requirement or wins a file it does not copy.
 pub(crate) fn is_mod_config_deployable(config: &ModConfigJson) -> bool
 {
-    return config.enabled && config.review.as_deref() != Some("needs-review");
+    return config.enabled && config.review != Some(crate::model::ReviewState::NeedsReview);
 }
 
 pub(super) fn apply_profile_mod_for_run(
@@ -89,18 +89,18 @@ pub(super) fn apply_profile_mod_for_run(
         winners,
     } = rules;
     let config = read_mod_config_json(&entry.config)?;
-    if config.review.as_deref() == Some("needs-review")
+    if config.review == Some(crate::model::ReviewState::NeedsReview)
     {
         writeln!(
             journal,
             "blocked_review={}|{}",
             escape_value(&config.id),
-            escape_value(config.shape.as_deref().unwrap_or("unknown"))
+            escape_value(config.shape.map(|shape| shape.as_str()).unwrap_or("unknown"))
         )?;
         log_warn!(
             "skipped {}: package shape {} requires review before it can run",
             config.id,
-            config.shape.as_deref().unwrap_or("unknown")
+            config.shape.map(|shape| shape.as_str()).unwrap_or("unknown")
         );
         return Ok(());
     }

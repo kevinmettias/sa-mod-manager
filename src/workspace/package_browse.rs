@@ -112,7 +112,8 @@ pub(crate) fn browse_packages(
                 .and_then(|config| config.release_version.clone()),
             version_scheme: config
                 .as_ref()
-                .and_then(|config| config.version_scheme.clone()),
+                .and_then(|config| config.version_scheme)
+                .map(|scheme| scheme.id().to_string()),
             source: source_summary(&config),
             update,
             compatibility: compatibility_summary(&config),
@@ -162,7 +163,7 @@ fn source_summary(config: &Option<ModConfigJson>) -> Option<PackageSourceSummary
 {
     let source = config.as_ref()?.update_source.as_ref()?;
     return Some(PackageSourceSummary {
-        kind: source.kind.clone(),
+        kind: source.kind.id().to_string(),
         page_url: source.page_url.clone(),
         confirmed: source.confirmed,
         confidence: source.confidence,
@@ -175,8 +176,8 @@ fn compatibility_summary(
 {
     let compatibility = config.as_ref()?.game_compatibility.as_ref()?;
     return Some(PackageCompatibilitySummary {
-        mode: compatibility.mode.clone(),
-        origin: compatibility.origin.clone(),
+        mode: compatibility.mode.id().to_string(),
+        origin: compatibility.origin.id().to_string(),
         confirmed: compatibility.confirmed,
         supported: compatibility.supported.len(),
         unsupported: compatibility.unsupported.len(),

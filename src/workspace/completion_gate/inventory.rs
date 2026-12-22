@@ -24,12 +24,12 @@ pub(super) fn collect_inventory_items(profile: &crate::prelude::ProfileJson, ite
         {
             continue;
         };
-        if config.review.as_deref() == Some("needs-review")
+        if config.review == Some(crate::model::ReviewState::NeedsReview)
         {
             review_pending = review_pending.saturating_add(1);
             pending.push((
                 config.id.clone(),
-                config.shape.clone().unwrap_or_else(|| "package".to_string()),
+                config.shape.map(|shape| shape.as_str().to_string()).unwrap_or_else(|| "package".to_string()),
                 config.install_roots.len(),
                 config.manual_payloads.len(),
             ));

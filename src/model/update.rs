@@ -6,8 +6,9 @@ use crate::prelude::*;
 #[serde(default)]
 pub(crate) struct ModUpdateSource
 {
-    /// `nexus | github | page | manual`.
-    pub(crate) kind: String,
+    /// Where release information comes from.
+    // typed-selection: kind
+    pub(crate) kind: UpdateSourceKind,
     pub(crate) page_url: Option<String>,
     pub(crate) nexus_game: Option<String>,
     pub(crate) nexus_mod_id: Option<u64>,
@@ -28,8 +29,9 @@ pub(crate) struct ModUpdateSource
 #[serde(default)]
 pub(crate) struct ModUpdatePolicy
 {
-    /// `auto | notify | pinned | manual`.
-    pub(crate) mode: String,
+    /// What the manager may do when a newer release exists.
+    // typed-selection: mode
+    pub(crate) mode: UpdatePolicyMode,
     pub(crate) include_dependencies: bool,
     pub(crate) allow_prerelease: bool,
 }
@@ -57,10 +59,12 @@ pub(crate) struct ModGameCompatibility
 {
     pub(crate) supported: Vec<GameVersionRange>,
     pub(crate) unsupported: Vec<GameVersionRange>,
-    /// `warn | block`.
-    pub(crate) mode: String,
-    /// `readme | metadata | manual`.
-    pub(crate) origin: String,
+    /// Whether an incompatible installed version warns or blocks.
+    // typed-selection: mode
+    pub(crate) mode: crate::model::GameCompatMode,
+    /// Who declared the compatibility statement.
+    // typed-selection: origin
+    pub(crate) origin: crate::model::GameCompatOrigin,
     pub(crate) confidence: f32,
     pub(crate) evidence: Option<String>,
     pub(crate) confirmed: bool,

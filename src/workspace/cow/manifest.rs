@@ -3,6 +3,7 @@
 // folder-organization: coherent: each file is one record, path, volume probe or stage of a copy-on-write environment's life, re-exported by the cow facade as one module; foldering them would split one build, refresh and verify pipeline
 
 use sha2::{Digest, Sha256};
+use crate::model::CowEntryKind;
 use super::{Serialize, Deserialize, Path, fs, AppError, manifest_path, write_text_atomic, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES};
 
 /// One file in a copy-on-write environment.
@@ -11,8 +12,9 @@ pub(crate) struct CowEntry
 {
     /// Path relative to the environment root, using forward slashes.
     pub(crate) path: String,
-    /// `link` for a hardlink to the base install, `copy` for a real copy.
-    pub(crate) kind: String,
+    /// How the file entered the environment: linked, cloned, copied or overlay.
+    // typed-selection: kind
+    pub(crate) kind: CowEntryKind,
     pub(crate) bytes: u64,
     pub(crate) modified_unix: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -196,39 +198,39 @@ pub(super) fn finalize_stats(manifest: &mut CowManifest)
     let linked_base_files = manifest
         .base
         .iter()
-        .filter(|entry| entry.kind == "link")
+        .filter(|entry| entry.kind == CowEntryKind::Link)
         .count();
     let cloned_base_files = manifest
         .base
         .iter()
-        .filter(|entry| entry.kind == "clone")
+        .filter(|entry| entry.kind == CowEntryKind::Clone)
         .count();
     let cloned_bytes: u64 = manifest
         .base
         .iter()
-        .filter(|entry| entry.kind == "clone")
+        .filter(|entry| entry.kind == CowEntryKind::Clone)
         .map(|entry| entry.bytes)
         .sum();
     let copied_base_files = manifest
         .base
         .iter()
-        .filter(|entry| entry.kind == "copy")
+        .filter(|entry| entry.kind == CowEntryKind::Copy)
         .count();
     let base_bytes: u64 = manifest
         .base
         .iter()
-        .filter(|entry| entry.kind == "copy")
+        .filter(|entry| entry.kind == CowEntryKind::Copy)
         .map(|entry| entry.bytes)
         .sum();
     let overlay_files = manifest
         .overlay
         .iter()
-        .filter(|entry| entry.kind == "overlay")
+        .filter(|entry| entry.kind == CowEntryKind::Overlay)
         .count();
     let overlay_bytes: u64 = manifest
         .overlay
         .iter()
-        .filter(|entry| entry.kind == "overlay")
+        .filter(|entry| entry.kind == CowEntryKind::Overlay)
         .map(|entry| entry.bytes)
         .sum();
     manifest.stats = CowStats {

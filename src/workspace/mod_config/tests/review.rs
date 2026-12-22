@@ -18,7 +18,7 @@ fn set_review_updates_only_review_and_preserves_fields()
     )
     .expect("the test fixture is created before this assertion reads it");
 
-    set_mod_config_review(&root, "review_mod", "approved")
+    set_mod_config_review(&root, "review_mod", crate::model::ReviewState::Approved)
         .expect("the test fixture is created before this assertion reads it");
     let value: serde_json::Value = serde_json::from_str(
         &fs::read_to_string(&config_path)
@@ -55,7 +55,7 @@ fn a_mod_that_installs_nothing_cannot_be_approved()
         let original = format!(r#"{{"version":1,"id":"{id}","review":"auto",{fields}}}"#);
         fs::write(&config_path, &original).fixture("write mod config");
 
-        let error = set_mod_config_review(&root, id, "approved")
+        let error = set_mod_config_review(&root, id, crate::model::ReviewState::Approved)
             .expect_err("a mod that installs nothing is not approvable");
         assert!(error.to_string().contains("install nothing"), "{id}: {error}");
         assert_eq!(
@@ -63,7 +63,7 @@ fn a_mod_that_installs_nothing_cannot_be_approved()
             original,
             "{id}: a refused approval leaves the config untouched"
         );
-        set_mod_config_review(&root, id, "needs-review")
+        set_mod_config_review(&root, id, crate::model::ReviewState::NeedsReview)
             .fixture("other review states stay available");
     }
     fs::remove_dir_all(&root).fixture("remove fixture");

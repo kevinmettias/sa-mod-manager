@@ -169,7 +169,7 @@ mod tests
         let journal = state_directory(&root).join("journals").join("run-default-1.journal");
         fs::create_dir_all(journal.parent().fixture("journals")).fixture("create journals");
         fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-        crate::planning::record_deploy_event(&root, "prepared", "default", &journal).fixture("record prepare");
+        crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "default", &journal).fixture("record prepare");
 
         let run_lock = crate::planning::acquire_run_lock(&root).fixture("lock");
         let refused = rewrite_test_game_file(&run_lock, &root, &path, "Profile = Default\n");

@@ -193,11 +193,11 @@ pub(in crate::cli) fn handle_mod_compat_command(arguments: Vec<String>) -> Resul
         }
         return Ok(());
     }
-    let mode = mode.unwrap_or_else(|| "warn".to_string());
-    if !matches!(mode.as_str(), "warn" | "block")
+    let mode_text = mode.unwrap_or_else(|| "warn".to_string());
+    let Some(mode) = crate::model::GameCompatMode::from_id(&mode_text) else
     {
         return Err(usage_error("mod compat --mode must be warn or block"));
-    }
+    };
     let mut supported_ranges =
         supported.as_deref().map(|value| ranges_from_variants(adapter.as_deref(), value));
     let mut unsupported_ranges = unsupported
@@ -220,7 +220,7 @@ pub(in crate::cli) fn handle_mod_compat_command(arguments: Vec<String>) -> Resul
         supported: supported_ranges.unwrap_or_default(),
         unsupported: unsupported_ranges.take().unwrap_or_default(),
         mode,
-        origin: "manual".to_string(),
+        origin: crate::model::GameCompatOrigin::Manual,
         confidence: 1.0,
         evidence: None,
         confirmed: true,

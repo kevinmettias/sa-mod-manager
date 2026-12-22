@@ -66,14 +66,7 @@ pub(crate) fn evaluate_mod_game_compat(
             evidence: None,
         };
     };
-    let policy = if compatibility.mode.trim().is_empty()
-    {
-        "warn".to_string()
-    }
-    else
-    {
-        compatibility.mode.clone()
-    };
+    let policy = compatibility.mode.id().to_string();
     let mut unsupported_match = false;
     for range in &compatibility.unsupported
     {

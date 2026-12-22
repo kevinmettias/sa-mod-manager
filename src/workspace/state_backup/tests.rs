@@ -57,7 +57,7 @@ fn state_is_not_restored_under_a_run_still_applied()
     fs::create_dir_all(&journals).fixture("create journals");
     let journal = journals.join("run-p-1.journal");
     fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-    crate::planning::record_deploy_event(&root, "prepared", "p", &journal).fixture("record prepare");
+    crate::planning::record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", &journal).fixture("record prepare");
 
     let refused = restore_state_backup(StateBackupTarget::Game(&root), &backup.id);
 

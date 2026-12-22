@@ -8,8 +8,9 @@ pub(crate) struct DeclaredDependency
     pub(crate) id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) version: Option<String>,
-    /// `requires`, `conflicts`, `suggests`, `before` or `after`.
-    pub(crate) kind: String,
+    /// What the metadata declares about this dependency.
+    // typed-selection: kind
+    pub(crate) kind: crate::model::DeclaredDependencyKind,
     pub(crate) mandatory: bool,
 }
 
@@ -21,8 +22,9 @@ pub(crate) struct PackageMetadata
 {
     /// Package-relative path of the metadata file.
     pub(crate) source: String,
-    /// `fabric`, `forge` or `neoforge`.
-    pub(crate) format: String,
+    /// Which metadata format the document uses.
+    // typed-selection: format
+    pub(crate) format: crate::model::MetadataFormat,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

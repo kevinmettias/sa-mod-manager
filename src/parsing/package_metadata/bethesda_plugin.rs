@@ -103,7 +103,7 @@ pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<Packag
         .map(|master| DeclaredDependency {
             id: master,
             version: None,
-            kind: "after".to_string(),
+            kind: crate::model::DeclaredDependencyKind::After,
             mandatory: true,
         })
         .collect::<Vec<_>>();
@@ -113,7 +113,7 @@ pub(super) fn parse_bethesda_plugin(bytes: &[u8], source: &str) -> Option<Packag
     }
     return Some(PackageMetadata {
         source: source.to_string(),
-        format: "bethesda".to_string(),
+        format: crate::model::MetadataFormat::Bethesda,
         id: Some(id),
         name: Some(file_name.to_string()),
         version,

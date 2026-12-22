@@ -19,8 +19,8 @@ fn a_deploy_is_not_evidence_for_a_profile_whose_skips_changed_since()
         ..Default::default()
     };
     write_profile_json(&root, &profile).fixture("write profile");
-    record_deploy_event(&root, "prepared", "p", Path::new("a.journal")).fixture("record prepared");
-    record_deploy_event(&root, "rolled-back", "", Path::new("a.journal")).fixture("record rollback");
+    record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", Path::new("a.journal")).fixture("record prepared");
+    record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", Path::new("a.journal")).fixture("record rollback");
     profile.extra.insert("skip_files".to_string(), serde_json::json!(["weapon.dat"]));
     write_profile_json(&root, &profile).fixture("skip a file");
 
@@ -48,8 +48,8 @@ fn a_deploy_is_still_evidence_after_a_launch_setting_changes()
         ..Default::default()
     };
     write_profile_json(&root, &profile).fixture("write profile");
-    record_deploy_event(&root, "prepared", "p", Path::new("a.journal")).fixture("record prepared");
-    record_deploy_event(&root, "rolled-back", "", Path::new("a.journal")).fixture("record rollback");
+    record_deploy_event(&root, crate::model::DeployEventKind::Prepared, "p", Path::new("a.journal")).fixture("record prepared");
+    record_deploy_event(&root, crate::model::DeployEventKind::RolledBack, "", Path::new("a.journal")).fixture("record rollback");
     profile.launch_args = vec!["-windowed".to_string()];
     profile.extra.insert("save_set".to_string(), serde_json::json!("vault-p"));
     write_profile_json(&root, &profile).fixture("write launch settings");

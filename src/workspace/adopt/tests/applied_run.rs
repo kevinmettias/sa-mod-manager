@@ -22,7 +22,7 @@ fn nothing_is_adopted_while_a_run_is_still_applied()
     let journal = state_directory(&game_root).join("journals").join("run-default-1.journal");
     fs::create_dir_all(journal.parent().fixture("journals")).fixture("create journals");
     fs::write(&journal, "version=1\nmode=ephemeral-run\n").fixture("write journal");
-    crate::planning::record_deploy_event(&game_root, "prepared", "default", &journal).fixture("record prepare");
+    crate::planning::record_deploy_event(&game_root, crate::model::DeployEventKind::Prepared, "default", &journal).fixture("record prepare");
 
     let refused = apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting);
 
@@ -31,7 +31,7 @@ fn nothing_is_adopted_while_a_run_is_still_applied()
         !state_directory(&game_root).join("profiles").join("adopted.json").exists(),
         "no profile was written"
     );
-    crate::planning::record_deploy_event(&game_root, "rolled-back", "", &journal).fixture("record cleanup");
+    crate::planning::record_deploy_event(&game_root, crate::model::DeployEventKind::RolledBack, "", &journal).fixture("record cleanup");
     apply_adopt(&game_root, "adopted", Activation::LeaveInactive, ProfileMerge::RefuseExisting)
         .fixture("adopt once the run is cleaned up");
     fs::remove_dir_all(&game_root).fixture("remove fixture");

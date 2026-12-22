@@ -396,15 +396,15 @@ fn bundled_adopt_data_matches_compiled_strategy()
     };
     let set = load_packages(&roots).expect("load bundled packages");
     let cases = [
-        (ADAPTER_SA, "modloader", Vec::<String>::new()),
+        (ADAPTER_SA, AdoptStyle::Modloader, Vec::<String>::new()),
         (
             ADAPTER_IV,
-            "loose",
+            AdoptStyle::Loose,
             vec!["plugins".to_string(), "scripts".to_string()],
         ),
         (
             ADAPTER_V,
-            "loose",
+            AdoptStyle::Loose,
             vec![
                 "mods".to_string(),
                 "scripts".to_string(),
@@ -412,11 +412,11 @@ fn bundled_adopt_data_matches_compiled_strategy()
                 "plugins".to_string(),
             ],
         ),
-        (ADAPTER_ROW_2, "mods-tree", Vec::new()),
-        (ADAPTER_ROW_3, "mods-tree", Vec::new()),
+        (ADAPTER_ROW_2, AdoptStyle::ModsTree, Vec::new()),
+        (ADAPTER_ROW_3, AdoptStyle::ModsTree, Vec::new()),
         (
             ADAPTER_ROW_3_REMASTERED,
-            "mods-tree",
+            AdoptStyle::ModsTree,
             Vec::new(),
         ),
     ];
@@ -434,7 +434,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
                 _ => None,
             })
             .expect("bundled adapter package declares adopt data");
-        assert_eq!(spec.style, style, "{} adopt style", adapter);
+        assert_eq!(spec.style, Some(style), "{} adopt style", adapter);
         assert_eq!(spec.folders, folders, "{} adopt folders", adapter);
         if adapter == ADAPTER_ROW_2
         {

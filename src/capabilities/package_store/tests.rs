@@ -748,7 +748,10 @@ fn package_store_validates_diagnostics_checks_and_logs()
         .expect("a diagnostics spec");
     assert_eq!(diagnostics.checks.len(), 1);
     assert_eq!(diagnostics.logs.len(), 1);
-    assert_eq!(diagnostics.logs.first().expect("a log rule").severity, "error");
+    assert_eq!(
+        diagnostics.logs.first().expect("a log rule").severity,
+        crate::model::Severity::Error
+    );
     match &set
         .records()
         .iter()
@@ -1059,7 +1062,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     assert_eq!(diagnostics.logs.len(), 2);
     assert_eq!(diagnostics.runtime_logs.len(), 2);
     let adopt = resolved.adopt.as_ref().expect("adopt");
-    assert_eq!(adopt.style, "mods-tree");
+    assert_eq!(adopt.style, Some(AdoptStyle::ModsTree));
     assert_eq!(adopt.folders, vec!["mods", "sharedfolder"]);
     assert_eq!(adopt.bootstrap.len(), 1);
     assert_eq!(resolved.components.as_ref().expect("components").rules.len(), 2);
