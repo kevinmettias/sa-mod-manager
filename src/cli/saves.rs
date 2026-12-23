@@ -17,9 +17,9 @@ mod session;
 mod fields;
 mod copy;
 mod presets;
-mod layout;
-mod layout_edit;
-mod layout_value;
+pub(crate) mod layout;
+pub(crate) mod layout_edit;
+pub(crate) mod layout_value;
 mod raw;
 #[cfg(test)]
 mod layout_tests;

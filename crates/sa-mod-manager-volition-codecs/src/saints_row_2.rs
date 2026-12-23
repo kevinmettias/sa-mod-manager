@@ -5,6 +5,9 @@
 mod cts;
 mod peg;
 pub mod vpp;
+
+pub use cts::{Navpoint, parse_navpoints};
+pub use vpp::{FileSource, parse_vpp_index, read_effective_file_from};
 use crate::MapImage;
 use crate::prelude::{AppError, Path};
 

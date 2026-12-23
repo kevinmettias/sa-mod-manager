@@ -72,12 +72,32 @@ pub(in crate::ui::views) fn save_editor_top_bar(
     if let Some(loaded) = editor.loaded.as_ref()
     {
         ui.monospace(&loaded.summary);
-        ui.collapsing("Parser notes", |ui| {
-            for note in &loaded.notes
+        if !loaded.regions.is_empty()
+        {
+            ui.collapsing(format!("Regions ({})", loaded.regions.len()), |ui| {
+                for region in &loaded.regions
+                {
+                    ui.monospace(region);
+                }
+            });
+        }
+        if let Some(package) = &loaded.package
+        {
+            ui.monospace(format!("format: {}", package.format));
+            if let Some(checksum) = &package.checksum
             {
-                ui.monospace(note);
+                ui.monospace(format!("checksum: {checksum}"));
             }
-        });
+        }
+        if !loaded.notes.is_empty()
+        {
+            ui.collapsing("Parser notes", |ui| {
+                for note in &loaded.notes
+                {
+                    ui.monospace(note);
+                }
+            });
+        }
     }
 }
 

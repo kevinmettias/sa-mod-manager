@@ -24,7 +24,7 @@ pub(super) fn handle_ui_command(arguments: Vec<String>) -> Result<(), AppError>
         .filter(|argument| argument != STEAM_PROMPT_FLAG)
         .collect();
     let game_root = optional_explicit_game_root_from_arguments(arguments)?;
-    if crate::ui::run_ui(game_root, opener)? == crate::ui::UiClosed::PlayActiveProfile
+    if crate::ui::run_ui(game_root, opener, None)? == crate::ui::UiClosed::PlayActiveProfile
     {
         std::process::exit(STEAM_PROMPT_PLAY_EXIT_CODE);
     }

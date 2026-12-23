@@ -9,6 +9,17 @@ Saints Row 3 packages landed without a step. M19 to M24 close the gaps between
 what exists and what the owner asked for. Order: M16, M18, M19, M20, M21; M22
 and M23 need the owner in game; M24 is research.
 
+Re-checked 2026-12-23: M16, M18, M19, M20 and M21 are implemented; M18 and
+M21 still need the owner's real-data/screenshot checks. M22 needs the owner's
+save pairs in game. M23 has corrected stat indices and the game-percent field,
+but still needs pickup-diff confirmation and the remaining true-100% categories.
+M24's research pages are written and await Fable review before codec/package
+work. Between
+2026-12-19 and 2026-12-22 the codecs moved into sandboxed WebAssembly modules
+that packages ship, which resolves OD1 (see "Where things live"). Paths under
+`src/adapter_codecs/<game>/` in M5 to M15 record where that work landed at the
+time; they are not territory for new work.
+
 Authority:
 
 - **XVPE program README §5c** (`f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`)
@@ -49,10 +60,44 @@ shape the XVPE split will move unchanged (MM-D18):
 |---|---|---|
 | `packages/<package-id>/` | one adapter package per game (`gta-sa`, `saints-row-2`, later `gta-iv`, `gta-v`): `package.toml`, capability data files, `fixtures/` | data only; a game package never refers to another game's package |
 | `src/capabilities/` | the **generic** engines: package loading, the save-layout interpreter and checksum family, the raw view, the progress engine, the world-map model, tile cache and save watcher | never names a game or an adapter id; reads only package data and calls codecs through the registry |
-| `src/adapter_codecs.rs` + `src/adapter_codecs/<game>/` | **code families** data cannot express (archive, texture and encrypted save formats): the interim stand-in for MM-D19's sandboxed modules | each codec has a string id; package data names the id; `adapter_codecs.rs` builds one `CodecSet` value at startup that the CLI and UI pass to the engines — no global or static lookup (XVPE §5b, A1) |
+| `crates/sa-mod-manager-wasm-codec-guest/` | the source of the **code families** data cannot express (archive, texture and encrypted save formats), compiled to one WebAssembly module (MM-D19) | Rust built for `wasm32-unknown-unknown`; reads only through the host's contained, read-only file imports; never holds a key (OD4) |
+| `packages/<id>/codecs.toml` + `packages/<id>/codecs.wasm` | the codec ids a package declares (`[[builtin]]`: id, module, contract `1.0`, capabilities) and the module it ships | the package's own module is what runs; an external declaration overrides a built-in with the same id |
+| `src/adapter_codecs.rs` | the host side only: builds the codec registry from package declarations and runs modules in the `wasmi` sandbox (fuel and memory limits) | no game code; each codec is reached by its string id |
 | `src/ui/…` | Saves panel (field view, raw view), Completion panel, Map view | calls `src/capabilities/` only |
 
-`tests/architecture.rs` enforces the two boundary rules (M5).
+`tests/architecture.rs` enforces the two boundary rules (M5), and that official
+codecs stay sandboxed WebAssembly.
+
+A codec change is done only when the module is rebuilt (the guest crate's
+`README.md` has the commands) and copied into every package that declares it,
+and the real-data rule passes against that rebuilt module. Three facts measured
+on 2026-12-23 that a codec change must respect:
+
+- Every package ships the same `codecs.wasm` (1.7 MB), holding every game's
+  codecs. A fix to one game's codec ships a new module in every game package.
+- The guest README copies its build to
+  `crates/sa-mod-manager-builtin-codecs/modules/*.wasm`, which the binary
+  embeds, and to every package module that ships the same guest build. The
+  builtin modules and the packages now carry one identical build; the README
+  gives the one-build copy commands.
+- The Saints Row codecs are now shared: the guest calls
+  `sa-mod-manager-volition-codecs`'s GEKV/DXT1 reader, VPP_PC v4 archive index
+  and effective-file resolver (through its `FileSource` port, implemented over
+  the host filesystem on the host and host imports in the guest), VPP_PC v6
+  archive index and CTS navpoint parser instead of keeping second copies. The
+  rebuilt module is installed in both embedded modules and package copies.
+
+The rule "no global or static lookup" (XVPE §5b, A1) partly holds still: the
+codec registry and strategy catalog are host-built values
+(`PackageCatalogs`, built from the loaded packages or platform roots):
+`CodecSet::from_catalogs` takes the codecs, and save-strategy resolution takes
+the catalog. The plugin operation catalog is memoized on the host-loaded
+`PackageSet` value rather than a separate static in
+`src/capabilities/package_store.rs`. The game-discovery package registry
+(`src/game/discovery.rs`) still keeps a process-wide `static` cache; M19
+changed its invalidation to cover every file under a package root through the
+shared `package_roots_signature`, so a running app sees edits inside a
+package. Moving that registry cache to a host-built value remains a follow-up.
 
 Packages are loaded at run time from, in order of precedence, the folders the
 `package_roots` config key lists (configured; a local build points it at the
@@ -68,10 +113,14 @@ is refused as `Skew`, an unknown key under the host's own version is refused.
 id = "saints-row-2"
 version = "0.1.0"
 contract = "1.0-draft"
-adapter = "saints-row-2"          # the existing GameAdapterId string
-capabilities = ["save-layout", "progress", "world-map"]   # exactly the capability files present (M17)
-depends = []                      # engine/developer packages by version range (MM-D18)
+adapter = "saints-row-2"          # the open game id (GameAdapterId was removed 2026-12-20)
+capabilities = ["save-layout", "progress", "world-map", "codecs", "launch", "deployment", "saves"]   # exactly the capability files present (M17); trimmed here
+depends = ["volition-vpp >= 0.1.0"]   # shared, non-game packages only, by version range (MM-D18)
 ```
+
+The real manifests also declare discovery, placement, load order, conflicts,
+hazards, bootstrap and the other families each package ships; launch and
+deployment are package data now, as the owner asked.
 
 ### Save-layout data (`save-layout.toml`, contract family G3b, MM-D24)
 
@@ -147,8 +196,9 @@ built (review of 2026-12-16):
 
 - **`decode` on a format**: `decode = "gta-v.save"` names a codec that turns
   the stored file into the bytes the layout describes (GTA V's AES-256 body)
-  before interpretation; the raw view shows the decoded bytes. Interim Rust
-  codec until the module runtime (OD1); keys are derived at run time (OD4).
+  before interpretation; the raw view shows the decoded bytes. The codec runs
+  as sandboxed WebAssembly (OD1); the key is found at run time in the owner's
+  own executable (OD4).
 - **`count = { field = "<path>", divisor = N }`**: a field-driven count divided
   by `N` (a stored byte length turned into an element count).
 - **`count = { until_next = true, trailing = N, divisor = M }`**: the elements
@@ -253,9 +303,11 @@ value (in its stored form, e.g. cents), field path or byte pattern.
 
 ## Owner decisions (DeepSeek stops at these; Fable or the owner decides)
 
-- **OD1, module runtime (MM-D19, XVPE §11).** Until decided, code families are
-  Rust codecs in `src/adapter_codecs/`. Moving them into sandboxed modules waits
-  for the owner.
+- **OD1, module runtime (MM-D19, XVPE §11). Resolved:** the architecture
+  review of 2026-12-18 (P4, `docs/plans/architecture-review-2026-12-18.md`)
+  chose sandboxed WebAssembly under `wasmi`; every official codec runs that way
+  since 2026-12-21. Still open for the owner: whether each game package should
+  ship only its own codecs instead of the shared all-games module.
 - **OD2, high-resolution map imagery for GTA SA.** The stock radar tiles are
   about 1536 px wide. Until decided, M11 ships with them as the image source.
 - **OD3, game-derived data in the repository.** This repository is public.
@@ -698,7 +750,9 @@ M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
   `src/capabilities/` or `src/workspace/saves/`);
   `src/capabilities/world_map/watcher.rs`;
   `src/ui/san_andreas_mod_ui/completion_panel.rs` and `map_panel.rs`;
-  `src/capabilities/progress/report.rs` (count states only).
+  `src/capabilities/progress/report.rs` (count states only);
+  `src/adapter_codecs.rs` and `src/capabilities/package_store.rs` (the three
+  `static` caches only).
 - *Required:*
   - One default-save rule everywhere, as "Save sync" says: the newest save in
     the live folder while a managed session runs; otherwise the newest save of
@@ -715,6 +769,10 @@ M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
   - Count states (`count_field`): the category reports `count / total`; each
     item is `unknown` with the reason "the save stores only a count"; markers
     are drawn in a neutral colour.
+  - Replace the three process-wide `static` caches (codec registry, plugin
+    catalog, strategy catalog) with values the host builds and passes, as A1
+    requires. They are rebuilt when any file in a package changes, not only
+    when a root folder's own timestamp does.
 - *Real-data check:* on the owner's machine, with no session running:
   - Saints Row 2's default is a save from the newest `vault-full` revision, not
     the live folder's pre-session save;
@@ -723,7 +781,8 @@ M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
   - GTA SA's default is the newest `GTASAsf*.b`.
 
   Then copy a save into a scratch save root and confirm the panel refreshes
-  without a click.
+  without a click. With the app open on a configured package root, edit a
+  package's `progress.toml` and confirm the next load uses the edit.
 - *Forbidden:* writing to the vault, the object store or the live folder
   while reading; materializing a vault revision into the live folder in order
   to read it.
@@ -832,8 +891,11 @@ M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
 ### M24 - GTA IV and GTA V maps and GTA V's checklist (research first)
 
 - *Territory:* `docs/formats/gta-iv-save.md`, `docs/formats/gta-v-save.md`;
-  then, after Fable reviews the pages, `packages/gta-iv/`, `packages/gta-v/`
-  and `src/adapter_codecs/gta_iv/`, `src/adapter_codecs/gta_v/`.
+  then, after Fable reviews the pages, `packages/gta-iv/` and `packages/gta-v/`
+  (including `codecs.toml` and the rebuilt `codecs.wasm`), and the codec source
+  in `crates/sa-mod-manager-wasm-codec-guest/` and the game crates it links
+  (`sa-mod-manager-gta-iv-save`, `sa-mod-manager-gta-v-codec`). Rebuild and copy
+  the module as "Where things live" says.
 - *Required:*
   - Document, with sources and confidence:
     - the map image in each install (archive, texture format, size) and its
@@ -849,6 +911,7 @@ M14 to M18 correct the 2026-12-15 audit's findings. M14 (`1b681c32`), M15
   decodes from the owner's install and `progress` reports per-item state for
   at least one GTA V category.
 
-Launch and deployment move into the adapter packages through the existing M3
-and M4 (GTA SA adapter package; engine and developer packages), unchanged by
-this page.
+Launch and deployment are package data since the architecture review of
+2026-12-18 (P2 and P3 in `docs/plans/architecture-review-2026-12-18.md`): each
+game package ships `launch.toml`, `deployment.toml`, `discovery.toml` and the
+rest, and shared, non-game packages carry what several games use.

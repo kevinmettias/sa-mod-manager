@@ -1,17 +1,20 @@
 #![cfg_attr(not(test), allow(dead_code))]
-//! The world-to-image transform: bounds fallback or fitted calibration pairs.
+//! The world-to-image transform: bounds fallback, scale/offset from two
+//! calibration pairs, or a full affine fit from three or more pairs.
 
 use crate::prelude::AppError;
-use super::schema::TransformSpec;
+use super::schema::{CalibrationPoint, TransformSpec};
 
-/// A separable affine transform: `u = sx * x + ox`, `v = sy * y + oy`.
+/// A 2D affine transform: `u = a*x + b*y + c`, `v = d*x + e*y + f`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MapTransform
 {
-    pub sx: f64,
-    pub ox: f64,
-    pub sy: f64,
-    pub oy: f64,
+    pub a: f64,
+    pub b: f64,
+    pub c: f64,
+    pub d: f64,
+    pub e: f64,
+    pub f: f64,
 }
 
 impl MapTransform
@@ -23,9 +26,13 @@ impl MapTransform
         image_height: f64,
     ) -> Result<Self, AppError>
     {
-        if spec.calibration.len() >= 2
+        if spec.calibration.len() >= 3
         {
-            return fit_calibration(spec);
+            return fit_affine(&spec.calibration);
+        }
+        if spec.calibration.len() == 2
+        {
+            return fit_two_points(&spec.calibration);
         }
         let Some((minimum, maximum)) = spec.bounds else
         {
@@ -49,82 +56,154 @@ impl MapTransform
                 "map transform bounds and image size must be non-zero".to_string(),
             ));
         }
-        let sx = image_width / span_x;
-        let ox = -min_x * sx;
-        let (sy, oy) = if spec.image_y_down
+        let a = image_width / span_x;
+        let c = -min_x * a;
+        let (e, f) = if spec.image_y_down
         {
-            let sy = -image_height / span_y;
-            (sy, max_y * -sy)
+            let e = -image_height / span_y;
+            (e, max_y * -e)
         }
         else
         {
-            let sy = image_height / span_y;
-            (sy, -min_y * sy)
+            let e = image_height / span_y;
+            (e, -min_y * e)
         };
-        return Ok(Self { sx, ox, sy, oy });
+        return Ok(Self { a, b: 0.0, c, d: 0.0, e, f });
     }
 
     /// Project a world point to image pixel coordinates.
     pub(crate) fn world_to_pixel(&self, world: [f64; 2]) -> [f64; 2]
     {
         return [
-            self.sx * world[0] + self.ox,
-            self.sy * world[1] + self.oy,
+            self.a * world[0] + self.b * world[1] + self.c,
+            self.d * world[0] + self.e * world[1] + self.f,
         ];
     }
 
     /// Project an image pixel coordinate back to the world.
     pub(crate) fn pixel_to_world(&self, pixel: [f64; 2]) -> Result<[f64; 2], AppError>
     {
-        if self.sx.total_cmp(&0.0) == std::cmp::Ordering::Equal
-            || self.sy.total_cmp(&0.0) == std::cmp::Ordering::Equal
+        let determinant = self.a * self.e - self.b * self.d;
+        if determinant.total_cmp(&0.0) == std::cmp::Ordering::Equal
         {
             return Err(AppError::Tool(
                 "map transform is singular and cannot be inverted".to_string(),
             ));
         }
+        let du = pixel[0] - self.c;
+        let dv = pixel[1] - self.f;
         return Ok([
-            (pixel[0] - self.ox) / self.sx,
-            (pixel[1] - self.oy) / self.sy,
+            (du * self.e - self.b * dv) / determinant,
+            (self.a * dv - self.d * du) / determinant,
         ]);
     }
 }
 
-fn fit_calibration(spec: &TransformSpec) -> Result<MapTransform, AppError>
+fn fit_two_points(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
 {
-    let points = &spec.calibration;
-    let count = points.len() as f64;
-    let mut sum_world_x = 0.0;
-    let mut sum_pixel_u = 0.0;
-    let mut sum_x_times_u = 0.0;
-    let mut sum_x_squared = 0.0;
-    let mut sum_world_y = 0.0;
-    let mut sum_pixel_v = 0.0;
-    let mut sum_y_times_v = 0.0;
-    let mut sum_y_squared = 0.0;
-    for point in points
+    let (Some(first), Some(second)) = (points.first().copied(), points.get(1).copied()) else
     {
-        sum_world_x += point.world[0];
-        sum_pixel_u += point.pixel[0];
-        sum_x_times_u += point.world[0] * point.pixel[0];
-        sum_x_squared += point.world[0] * point.world[0];
-        sum_world_y += point.world[1];
-        sum_pixel_v += point.pixel[1];
-        sum_y_times_v += point.world[1] * point.pixel[1];
-        sum_y_squared += point.world[1] * point.world[1];
-    }
-    let denominator_x = count * sum_x_squared - sum_world_x * sum_world_x;
-    let denominator_y = count * sum_y_squared - sum_world_y * sum_world_y;
-    if denominator_x.total_cmp(&0.0) == std::cmp::Ordering::Equal
-        || denominator_y.total_cmp(&0.0) == std::cmp::Ordering::Equal
+        return Err(AppError::Usage("calibration needs two pairs".to_string()));
+    };
+    let dx = second.world[0] - first.world[0];
+    let dy = second.world[1] - first.world[1];
+    let du = second.pixel[0] - first.pixel[0];
+    let dv = second.pixel[1] - first.pixel[1];
+    if dx.total_cmp(&0.0) == std::cmp::Ordering::Equal
+        || dy.total_cmp(&0.0) == std::cmp::Ordering::Equal
     {
         return Err(AppError::Usage(
-            "map calibration points are degenerate on an axis".to_string(),
+            "map calibration points must differ on both world axes".to_string(),
         ));
     }
-    let sx = (count * sum_x_times_u - sum_world_x * sum_pixel_u) / denominator_x;
-    let ox = (sum_pixel_u - sx * sum_world_x) / count;
-    let sy = (count * sum_y_times_v - sum_world_y * sum_pixel_v) / denominator_y;
-    let oy = (sum_pixel_v - sy * sum_world_y) / count;
-    return Ok(MapTransform { sx, ox, sy, oy });
+    let a = du / dx;
+    let e = dv / dy;
+    let c = first.pixel[0] - a * first.world[0];
+    let f = first.pixel[1] - e * first.world[1];
+    return Ok(MapTransform { a, b: 0.0, c, d: 0.0, e, f });
+}
+
+fn fit_affine(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
+{
+    let mut normal = [[0.0f64; 4]; 3];
+    for point in points
+    {
+        let x = point.world[0];
+        let y = point.world[1];
+        let basis = [x, y, 1.0];
+        for row in 0..3
+        {
+            for column in 0..3
+            {
+                normal[row][column] += basis[row] * basis[column];
+            }
+            normal[row][3] += basis[row] * point.pixel[0];
+        }
+    }
+    let u = solve_three(normal)?;
+    let mut normal_v = [[0.0f64; 4]; 3];
+    for point in points
+    {
+        let x = point.world[0];
+        let y = point.world[1];
+        let basis = [x, y, 1.0];
+        for row in 0..3
+        {
+            for column in 0..3
+            {
+                normal_v[row][column] += basis[row] * basis[column];
+            }
+            normal_v[row][3] += basis[row] * point.pixel[1];
+        }
+    }
+    let v = solve_three(normal_v)?;
+    return Ok(MapTransform {
+        a: u[0],
+        b: u[1],
+        c: u[2],
+        d: v[0],
+        e: v[1],
+        f: v[2],
+    });
+}
+
+fn solve_three(mut rows: [[f64; 4]; 3]) -> Result<[f64; 3], AppError>
+{
+    for column in 0..3
+    {
+        let mut pivot = column;
+        for row in (column + 1)..3
+        {
+            if rows[row][column].abs() > rows[pivot][column].abs()
+            {
+                pivot = row;
+            }
+        }
+        if rows[pivot][column].abs() < 1e-12
+        {
+            return Err(AppError::Usage(
+                "map calibration points are degenerate and cannot fit an affine transform"
+                    .to_string(),
+            ));
+        }
+        rows.swap(column, pivot);
+        let divisor = rows[column][column];
+        for index in column..4
+        {
+            rows[column][index] /= divisor;
+        }
+        for row in 0..3
+        {
+            if row == column
+            {
+                continue;
+            }
+            let factor = rows[row][column];
+            for index in column..4
+            {
+                rows[row][index] -= factor * rows[column][index];
+            }
+        }
+    }
+    return Ok([rows[0][3], rows[1][3], rows[2][3]]);
 }

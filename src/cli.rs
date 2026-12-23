@@ -41,7 +41,7 @@ mod dependencies;
 mod games;
 mod steam;
 mod special_k;
-mod saves;
+pub(crate) mod saves;
 mod backup;
 mod operation;
 mod update;

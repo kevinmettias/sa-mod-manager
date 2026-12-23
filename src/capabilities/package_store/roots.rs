@@ -5,6 +5,59 @@ use super::PackageRoots;
 
 /// The installed overrides root under the user's application data and the
 /// bundled root beside the executable.
+/// A cache signature over every package root and every file under it, so an
+/// edit inside a package invalidates the repository catalogues too.
+pub(crate) type PackageRootsSignature = Vec<(
+    PathBuf,
+    Option<std::time::SystemTime>,
+    Vec<(PathBuf, u64, Option<std::time::SystemTime>)>,
+)>;
+
+pub(crate) fn package_roots_signature(roots: &PackageRoots) -> PackageRootsSignature
+{
+    let mut signature = Vec::new();
+    for root in roots
+        .configured
+        .iter()
+        .chain(std::iter::once(&roots.installed))
+        .chain(std::iter::once(&roots.bundled))
+    {
+        let mut files = Vec::new();
+        collect_signature_files(root, &mut files);
+        files.sort_by(|left, right| return left.0.cmp(&right.0));
+        let modified = std::fs::metadata(root)
+            .and_then(|metadata| metadata.modified())
+            .ok();
+        signature.push((root.clone(), modified, files));
+    }
+    return signature;
+}
+
+fn collect_signature_files(directory: &Path, files: &mut Vec<(PathBuf, u64, Option<std::time::SystemTime>)>)
+{
+    let Ok(entries) = std::fs::read_dir(directory) else
+    {
+        return;
+    };
+    for entry in entries.flatten()
+    {
+        let path = entry.path();
+        let Ok(metadata) = entry.metadata() else
+        {
+            continue;
+        };
+        if metadata.is_dir()
+        {
+            collect_signature_files(&path, files);
+            continue;
+        }
+        if metadata.is_file()
+        {
+            files.push((path, metadata.len(), metadata.modified().ok()));
+        }
+    }
+}
+
 pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
 {
     let installed = installed_packages_root().ok_or_else(|| {

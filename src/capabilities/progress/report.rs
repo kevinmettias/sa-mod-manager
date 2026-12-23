@@ -19,6 +19,10 @@ pub(crate) struct CategoryProgress
     pub unknown: usize,
     pub total: usize,
     pub percent: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unknown_reason: Option<String>,
     pub missing_items: Vec<ProgressItem>,
     pub unknown_items: Vec<ProgressItem>,
     #[serde(skip)]
@@ -106,6 +110,30 @@ fn evaluate_category(
     marks: &ManualMarks,
 ) -> CategoryProgress
 {
+    if let StateSpec::Count { field } = &category.state
+    {
+        let total = category.items.len();
+        let count = fields
+            .get(field.as_str())
+            .and_then(|field| return integer_from_value(&field.value))
+            .and_then(|value| return usize::try_from(value).ok())
+            .map(|value| return value.min(total));
+        let done = count.unwrap_or(0);
+        return CategoryProgress {
+            id: category.id.clone(),
+            name: category.name.clone(),
+            done,
+            missing: 0,
+            unknown: total,
+            total,
+            percent: progress_percent(done, total),
+            count,
+            unknown_reason: Some("the save stores only a count".to_string()),
+            missing_items: Vec::new(),
+            unknown_items: category.items.clone(),
+            item_states: vec![None; total],
+        };
+    }
     let mut done = 0usize;
     let mut missing_items = Vec::new();
     let mut unknown_items = Vec::new();
@@ -134,6 +162,8 @@ fn evaluate_category(
         unknown: unknown_items.len(),
         total,
         percent: progress_percent(done, total),
+        count: None,
+        unknown_reason: None,
         missing_items,
         unknown_items,
         item_states,

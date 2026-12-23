@@ -6,26 +6,15 @@ use super::vpp::read_effective_file;
 pub(super) const CD_FILE: &str = "cds_sr2_city.cts";
 pub(super) const CD_PREFIX: &str = "cds_sr2_city_";
 
-pub(super) struct Navpoint
+pub struct Navpoint
 {
     pub name: String,
     pub position: [f64; 2],
 }
 
-pub(super) fn read_navpoints(
-    install_root: &Path,
-    file: &str,
-    prefix: &str,
-) -> Result<Vec<Navpoint>, AppError>
+pub fn parse_navpoints(bytes: &[u8], prefix: &str) -> Vec<Navpoint>
 {
-    let Some(bytes) = read_effective_file(install_root, file)? else
-    {
-        return Err(AppError::Usage(format!(
-            "effective file `{file}` was not found in Mods or .vpp_pc archives under {}",
-            install_root.display()
-        )));
-    };
-    let text = String::from_utf8_lossy(&bytes);
+    let text = String::from_utf8_lossy(bytes);
     let mut navpoints = Vec::new();
     let mut current_name: Option<String> = None;
     for line in text.lines()
@@ -79,5 +68,21 @@ pub(super) fn read_navpoints(
     }
     navpoints.sort_by(|left, right| left.name.cmp(&right.name));
     navpoints.dedup_by(|left, right| left.name == right.name);
-    return Ok(navpoints);
+    return navpoints;
+}
+
+pub(super) fn read_navpoints(
+    install_root: &Path,
+    file: &str,
+    prefix: &str,
+) -> Result<Vec<Navpoint>, AppError>
+{
+    let Some(bytes) = read_effective_file(install_root, file)? else
+    {
+        return Err(AppError::Usage(format!(
+            "effective file `{file}` was not found in Mods or .vpp_pc archives under {}",
+            install_root.display()
+        )));
+    };
+    return Ok(parse_navpoints(&bytes, prefix));
 }

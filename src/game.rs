@@ -9,7 +9,7 @@ mod foreign_content;
 mod resolution;
 
 pub(crate) use self::install::{GameInstall, GameVariant, StrategySelection};
-pub(crate) use self::discovery::{discover_install_at, discover_installs, install_root_for};
+pub(crate) use self::discovery::{discover_install_at, discover_installs, install_root_for, platform_packages};
 pub(crate) use self::resolution::{
     ExternalInstall, ExternalVariant, GameContext, GameResolution, shared_readme_runtime_steps,
     shared_readme_source_hints,

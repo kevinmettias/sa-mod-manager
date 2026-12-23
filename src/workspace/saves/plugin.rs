@@ -270,9 +270,11 @@ pub(crate) fn save_spec_matches_file_name(game_root: &Path, spec: &SaveSpec, nam
             {
                 return false;
             };
+            let catalogs = crate::capabilities::PackageCatalogs::from_platform();
             let Some(plugin) = (match crate::capabilities::global_strategy_plugin(
                 crate::model::StrategyConcern::Saves,
                 &strategy_id,
+                &catalogs,
             )
             {
                 Ok(plugin) => plugin,

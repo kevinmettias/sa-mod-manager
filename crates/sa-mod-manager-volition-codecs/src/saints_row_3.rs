@@ -3,7 +3,9 @@
 //! GEKV v13 DXT1 pause-map texture.
 
 mod peg;
-mod vpp;
+pub mod vpp;
+
+pub use vpp::{parse_vpp6_index, read_vpp6_entry_from};
 use crate::MapImage;
 use crate::prelude::AppError;
 use crate::prelude::Path;

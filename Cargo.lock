@@ -2837,6 +2837,7 @@ dependencies = [
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-special-k",
+ "sa-mod-manager-volition-codecs",
  "serde_json",
 ]
 

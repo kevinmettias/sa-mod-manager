@@ -3,6 +3,7 @@
 //! content-addressed tile cache, marker models and the debounced save watcher.
 
 pub(crate) mod cache;
+pub(crate) mod calibration;
 pub(crate) mod model;
 pub(crate) mod schema;
 pub(crate) mod transform;

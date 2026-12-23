@@ -1,6 +1,10 @@
 # GTA SA progress checklist data (G8), read from the save layout in
 # packages/gta-sa/save-layout.toml.
 
+[game_percent]
+# Sanny Builder SA stats: stat 0 "Progress made" (the save float stat array starts at ID 0).
+field = "stats.float[0]"
+
 [[category]]
 id = "tags"
 name = "Gang tags"
@@ -11,19 +15,19 @@ state = { array = "tags", equals = 255 }
 id = "snapshots"
 name = "Snapshots"
 items = { count = 50, id_format = "snapshot-{:02}" }
-state = { count_field = "stats.int[149]" }
+state = { count_field = "stats.int[111]" }
 
 [[category]]
 id = "horseshoes"
 name = "Horseshoes"
 items = { count = 50, id_format = "horseshoe-{:02}" }
-state = { count_field = "stats.int[159]" }
+state = { count_field = "stats.int[121]" }
 
 [[category]]
 id = "oysters"
 name = "Oysters"
 items = { count = 50, id_format = "oyster-{:02}" }
-state = { count_field = "stats.int[161]" }
+state = { count_field = "stats.int[123]" }
 
 [[category]]
 id = "unique_stunt_jumps"

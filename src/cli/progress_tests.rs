@@ -77,24 +77,33 @@ fn gta_progress_fixture_reports_literal_counts()
 
     let snapshots = category("snapshots");
     assert_eq!(snapshots.done, 12);
-    assert_eq!(snapshots.missing, 38);
-    assert_eq!(snapshots.unknown, 0);
+    assert_eq!(snapshots.missing, 0);
+    assert_eq!(snapshots.unknown, 50);
     assert_eq!(snapshots.total, 50);
-    assert_eq!(format!("{:.2}", snapshots.percent), "24.00");
+    assert_eq!(snapshots.count, Some(12));
     assert_eq!(
-        snapshots.missing_items.first().map(|item| item.id.as_str()),
-        Some("snapshot-12")
+        snapshots.unknown_reason.as_deref(),
+        Some("the save stores only a count")
+    );
+    assert_eq!(format!("{:.2}", snapshots.percent), "24.00");
+    assert!(snapshots.missing_items.is_empty());
+    assert_eq!(snapshots.unknown_items.len(), 50);
+    assert!(
+        snapshots.item_states.iter().all(Option::is_none),
+        "count-only items stay unknown so map markers are neutral"
     );
 
     let horseshoes = category("horseshoes");
     assert_eq!(horseshoes.done, 7);
-    assert_eq!(horseshoes.missing, 43);
+    assert_eq!(horseshoes.missing, 0);
+    assert_eq!(horseshoes.unknown, 50);
     assert_eq!(horseshoes.total, 50);
     assert_eq!(format!("{:.2}", horseshoes.percent), "14.00");
 
     let oysters = category("oysters");
     assert_eq!(oysters.done, 0);
-    assert_eq!(oysters.missing, 50);
+    assert_eq!(oysters.missing, 0);
+    assert_eq!(oysters.unknown, 50);
     assert_eq!(oysters.total, 50);
     assert_eq!(format!("{:.2}", oysters.percent), "0.00");
 
@@ -107,4 +116,8 @@ fn gta_progress_fixture_reports_literal_counts()
 
     assert_eq!(format!("{:.2}", report.true_percent_by_item), "7.50");
     assert_eq!(format!("{:.2}", report.true_percent_by_category), "8.77");
+    assert!(
+        report.game_percent.is_some(),
+        "the game's own completion figure is read from stats.float[0]"
+    );
 }

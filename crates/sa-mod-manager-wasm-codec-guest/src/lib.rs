@@ -16,13 +16,6 @@ mod game_doctors;
 const POSITION_FILE: &str = "data/script/main.scm";
 const SAINTS_ROW_2_CDS_FILE: &str = "cds_sr2_city.cts";
 const SAINTS_ROW_2_CDS_PREFIX: &str = "cds_sr2_city_";
-const VPP_REAL_MAGIC: u32 = 0x5189_0ACE;
-const VPP_REAL_HEADER_OFFSET: u64 = 0x154;
-const VPP_REAL_TABLE_OFFSET: u64 = 0x800;
-const VPP_REAL_ENTRY_SIZE: usize = 28;
-const VPP_REAL_ALIGN: u64 = 0x800;
-const VPP6_VERSION: u32 = 6;
-const VPP6_ENTRY_SIZE: usize = 24;
 const SAINTS_ROW_3_INTERFACE_CACHE: &str = "packfiles/pc/cache/interface.vpp_pc";
 const SAINTS_ROW_3_INTERFACE_ROOT: &str = "interface.vpp_pc";
 const RADAR_ARCHIVE: &str = "models/gta3.img";
@@ -252,117 +245,6 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
     return Some(u32::from_le_bytes(array));
 }
 
-fn align_up(value: u64) -> Option<u64>
-{
-    let mask = VPP_REAL_ALIGN.checked_sub(1)?;
-    let rounded = value.checked_add(mask)?;
-    return rounded
-        .checked_div(VPP_REAL_ALIGN)
-        .and_then(|blocks| blocks.checked_mul(VPP_REAL_ALIGN));
-}
-
-fn c_string(bytes: &[u8], offset: usize) -> Option<String>
-{
-    let rest = bytes.get(offset..)?;
-    let end = rest.iter().position(|byte| *byte == 0).unwrap_or(rest.len());
-    let value = rest.get(..end)?;
-    return Some(String::from_utf8_lossy(value).into_owned());
-}
-
-fn archive_entry(archive: &str, file_key: &str) -> Option<(u64, u64)>
-{
-    let file_len = contained_file_size(archive)?;
-    let head = read_range_exact(archive, 0, 8).unwrap_or_else(|| abort());
-    let magic = read_u32(&head, 0).unwrap_or_else(|| abort());
-    let version = read_u32(&head, 4).unwrap_or_else(|| abort());
-    if magic != VPP_REAL_MAGIC || version != 4
-    {
-        abort();
-    }
-    let header = read_range_exact(archive, VPP_REAL_HEADER_OFFSET, 28)
-        .unwrap_or_else(|| abort());
-    let count = usize::try_from(read_u32(&header, 0).unwrap_or_else(|| abort()))
-        .unwrap_or_else(|_| abort());
-    let table_len = count.checked_mul(VPP_REAL_ENTRY_SIZE).unwrap_or_else(|| abort());
-    let offsets_len = u64::from(read_u32(&header, 8).unwrap_or_else(|| abort()));
-    let names_len = u64::from(read_u32(&header, 12).unwrap_or_else(|| abort()));
-    let extensions_len = u64::from(read_u32(&header, 16).unwrap_or_else(|| abort()));
-    let compressed_size = read_u32(&header, 24).unwrap_or_else(|| abort());
-    if compressed_size != u32::MAX
-        || offsets_len != u64::try_from(table_len).unwrap_or_else(|_| abort())
-    {
-        abort();
-    }
-    let table = read_range_exact(
-        archive,
-        VPP_REAL_TABLE_OFFSET,
-        usize::try_from(offsets_len).unwrap_or_else(|_| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let names_offset = align_up(
-        VPP_REAL_TABLE_OFFSET.checked_add(offsets_len).unwrap_or_else(|| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let names = read_range_exact(
-        archive,
-        names_offset,
-        usize::try_from(names_len).unwrap_or_else(|_| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let extensions_offset = align_up(
-        names_offset.checked_add(names_len).unwrap_or_else(|| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let extensions = read_range_exact(
-        archive,
-        extensions_offset,
-        usize::try_from(extensions_len).unwrap_or_else(|_| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let data_offset = align_up(
-        extensions_offset
-            .checked_add(extensions_len)
-            .unwrap_or_else(|| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let mut found = None;
-    for row in table.chunks_exact(VPP_REAL_ENTRY_SIZE)
-    {
-        let name_offset = usize::try_from(read_u32(row, 0).unwrap_or_else(|| abort()))
-            .unwrap_or_else(|_| abort());
-        let extension_offset = usize::try_from(read_u32(row, 4).unwrap_or_else(|| abort()))
-            .unwrap_or_else(|_| abort());
-        let body_offset = u64::from(read_u32(row, 12).unwrap_or_else(|| abort()));
-        let body_len = u64::from(read_u32(row, 16).unwrap_or_else(|| abort()));
-        let compressed_len = read_u32(row, 20).unwrap_or_else(|| abort());
-        let name = c_string(&names, name_offset).unwrap_or_else(|| abort());
-        let extension = c_string(&extensions, extension_offset).unwrap_or_else(|| abort());
-        let full_name = if extension.is_empty()
-        {
-            name
-        }
-        else
-        {
-            format!("{name}.{extension}")
-        };
-        if compressed_len != u32::MAX
-        {
-            abort();
-        }
-        let absolute = data_offset.checked_add(body_offset).unwrap_or_else(|| abort());
-        let end = absolute.checked_add(body_len).unwrap_or_else(|| abort());
-        if end > file_len
-        {
-            abort();
-        }
-        if full_name.eq_ignore_ascii_case(file_key)
-        {
-            found = Some((absolute, body_len));
-        }
-    }
-    return found;
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn contained_file_sha256(_relative: &str) -> Option<String>
 {
@@ -551,109 +433,83 @@ fn decrypt_gta_v_save(bytes: &[u8]) -> Vec<u8>
         .unwrap_or_else(|_| abort());
 }
 
-fn read_effective_file(file_name: &str) -> Option<Vec<u8>>
+struct GuestFileSource;
+
+impl sa_mod_manager_volition_codecs::saints_row_2::FileSource for GuestFileSource
 {
-    let loose = format!("Mods/{file_name}");
-    if let Some(size) = contained_file_size(&loose)
+    fn read_loose(&self, file_name: &str) -> Option<Result<Vec<u8>, String>>
     {
+        let loose = format!("Mods/{file_name}");
+        let size = contained_file_size(&loose)?;
         if size > u64::try_from(MAX_EFFECTIVE_FILE_BYTES).unwrap_or(0)
         {
-            abort();
+            return Some(Err("loose file exceeds maximum effective file size".to_string()));
         }
-        let size = usize::try_from(size).unwrap_or_else(|_| abort());
-        return Some(read_range_exact(&loose, 0, size).unwrap_or_else(|| abort()));
+        let size = usize::try_from(size)
+            .map_err(|_| "loose file size too large".to_string());
+        return Some(size.and_then(|size| {
+            read_range_exact(&loose, 0, size)
+                .ok_or_else(|| format!("read loose file `{loose}` failed"))
+        }));
     }
-    let entries = contained_directory_entries(".")?;
-    let mut archives = Vec::new();
-    for (name, is_dir) in entries
+
+    fn list_root_archives(&self) -> Result<Vec<String>, String>
     {
-        if is_dir || !name.to_ascii_lowercase().ends_with(".vpp_pc")
+        let Some(entries) = contained_directory_entries(".") else
         {
-            continue;
+            return Ok(Vec::new());
+        };
+        let mut archives = Vec::new();
+        for (name, is_dir) in entries
+        {
+            if is_dir || !name.to_ascii_lowercase().ends_with(".vpp_pc")
+            {
+                continue;
+            }
+            archives.push(name);
         }
-        archives.push(name);
+        return Ok(archives);
     }
-    archives.sort_by_key(|name| {
-        let lower = name.to_ascii_lowercase();
-        return (lower.contains("patch"), lower);
-    });
-    archives.reverse();
-    let key = file_name.to_ascii_lowercase();
-    for archive in archives
+
+    fn archive_len(&self, archive: &str) -> Result<Option<u64>, String>
     {
-        if let Some((offset, length)) = archive_entry(&archive, &key)
-        {
-            let length = usize::try_from(length).unwrap_or_else(|_| abort());
-            return Some(read_range_exact(&archive, offset, length).unwrap_or_else(|| abort()));
-        }
+        return Ok(contained_file_size(archive));
     }
-    return None;
+
+    fn read_archive_range(
+        &self,
+        archive: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, String>
+    {
+        let length = usize::try_from(length)
+            .map_err(|_| "archive range length too large".to_string())?;
+        return read_range_exact(archive, offset, length)
+            .ok_or_else(|| format!("read archive range {offset}+{length} from `{archive}` failed"));
+    }
 }
 
-struct Navpoint
+fn read_effective_file(file_name: &str) -> Option<Vec<u8>>
 {
-    name: String,
-    position: [f64; 2],
+    let result = sa_mod_manager_volition_codecs::saints_row_2::read_effective_file_from(
+        &GuestFileSource,
+        file_name,
+    );
+    return match result
+    {
+        Ok(bytes) => bytes,
+        Err(_) => abort(),
+    };
 }
 
-fn read_navpoints(file: &str, prefix: &str) -> Vec<Navpoint>
+fn read_navpoints(
+    file: &str,
+    prefix: &str,
+) -> Vec<sa_mod_manager_volition_codecs::saints_row_2::Navpoint>
 {
     let bytes = read_effective_file(file).unwrap_or_else(|| abort());
-    let text = String::from_utf8_lossy(&bytes);
-    let mut navpoints = Vec::new();
-    let mut current_name: Option<String> = None;
-    for line in text.lines()
-    {
-        let trimmed = line.trim();
-        if let Some(rest) = trimmed.strip_prefix("$Navpoint")
-        {
-            let rest = rest.trim_start_matches(':').trim();
-            let name = if let Some(quoted) = rest.strip_prefix('"')
-            {
-                quoted.split('"').next().unwrap_or("")
-            }
-            else
-            {
-                rest.split_whitespace().next().unwrap_or("")
-            };
-            current_name = if name.is_empty() { None } else { Some(name.to_string()) };
-            continue;
-        }
-        if let Some(rest) = trimmed.strip_prefix("$Pos:")
-        {
-            let rest = rest
-                .trim()
-                .strip_prefix('<')
-                .unwrap_or(rest)
-                .split('>')
-                .next()
-                .unwrap_or(rest);
-            let numbers: Vec<f64> = rest
-                .split_whitespace()
-                .filter_map(|token| token.parse::<f64>().ok())
-                .collect();
-            let (Some(x), Some(height)) = (numbers.first().copied(), numbers.get(1).copied()) else
-            {
-                continue;
-            };
-            let depth = numbers.get(2).copied().unwrap_or(height);
-            let Some(name) = &current_name else
-            {
-                continue;
-            };
-            if !name.starts_with(prefix)
-            {
-                continue;
-            }
-            navpoints.push(Navpoint {
-                name: name.clone(),
-                position: [x, depth],
-            });
-        }
-    }
-    navpoints.sort_by(|left, right| left.name.cmp(&right.name));
-    navpoints.dedup_by(|left, right| left.name == right.name);
-    return navpoints;
+    return sa_mod_manager_volition_codecs::saints_row_2::parse_navpoints(&bytes, prefix);
 }
 
 fn knows_position_codec(codec_id: &str) -> bool
@@ -886,87 +742,19 @@ fn sr3_interface_archive() -> String
     abort();
 }
 
-fn sr3_archive_entry(archive: &str, file_key: &str) -> Option<(u64, u64)>
-{
-    let file_len = contained_file_size(archive).unwrap_or_else(|| abort());
-    let header = read_range_exact(archive, 0, 0x180).unwrap_or_else(|| abort());
-    if read_u32(&header, 0).unwrap_or_else(|| abort()) != VPP_REAL_MAGIC
-        || read_u32(&header, 4).unwrap_or_else(|| abort()) != VPP6_VERSION
-    {
-        abort();
-    }
-    let count = usize::try_from(read_u32(&header, 0x154).unwrap_or_else(|| abort()))
-        .unwrap_or_else(|_| abort());
-    let index_size = u64::from(read_u32(&header, 0x15c).unwrap_or_else(|| abort()));
-    let names_size = u64::from(read_u32(&header, 0x160).unwrap_or_else(|| abort()));
-    if read_u32(&header, 0x168).unwrap_or_else(|| abort()) != u32::MAX
-    {
-        abort();
-    }
-    let expected_index = u64::try_from(count)
-        .ok()
-        .and_then(|count| count.checked_mul(u64::try_from(VPP6_ENTRY_SIZE).ok()?))
-        .unwrap_or_else(|| abort());
-    if index_size != expected_index
-    {
-        abort();
-    }
-    let table = read_range_exact(
-        archive,
-        VPP_REAL_TABLE_OFFSET,
-        usize::try_from(index_size).unwrap_or_else(|_| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let names_offset = align_up(
-        VPP_REAL_TABLE_OFFSET.checked_add(index_size).unwrap_or_else(|| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let names = read_range_exact(
-        archive,
-        names_offset,
-        usize::try_from(names_size).unwrap_or_else(|_| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let data_offset = align_up(
-        names_offset.checked_add(names_size).unwrap_or_else(|| abort()),
-    )
-    .unwrap_or_else(|| abort());
-    let mut found = None;
-    for row in table.chunks_exact(VPP6_ENTRY_SIZE)
-    {
-        let name_offset = usize::try_from(read_u32(row, 0).unwrap_or_else(|| abort()))
-            .unwrap_or_else(|_| abort());
-        let body_offset = u64::from(read_u32(row, 8).unwrap_or_else(|| abort()));
-        let body_len = u64::from(read_u32(row, 12).unwrap_or_else(|| abort()));
-        if read_u32(row, 16).unwrap_or_else(|| abort()) != u32::MAX
-        {
-            abort();
-        }
-        let name = c_string(&names, name_offset).unwrap_or_else(|| abort());
-        let absolute = data_offset.checked_add(body_offset).unwrap_or_else(|| abort());
-        let end = absolute.checked_add(body_len).unwrap_or_else(|| abort());
-        if end > file_len
-        {
-            abort();
-        }
-        if name.eq_ignore_ascii_case(file_key)
-        {
-            found = Some((absolute, body_len));
-        }
-    }
-    return found;
-}
-
 fn read_sr3_entry(entry_name: &str) -> Vec<u8>
 {
     let archive = sr3_interface_archive();
-    let key = entry_name.to_ascii_lowercase();
-    let Some((offset, length)) = sr3_archive_entry(&archive, &key) else
+    let result = sa_mod_manager_volition_codecs::saints_row_3::read_vpp6_entry_from(
+        &GuestFileSource,
+        &archive,
+        entry_name,
+    );
+    return match result
     {
-        abort();
+        Ok(Some(bytes)) => bytes,
+        _ => abort(),
     };
-    let length = usize::try_from(length).unwrap_or_else(|_| abort());
-    return read_range_exact(&archive, offset, length).unwrap_or_else(|| abort());
 }
 
 fn decode_saints_row_3_vbm(name: &str) -> (Vec<u8>, Vec<u8>)
@@ -1003,140 +791,6 @@ fn encode_hex(bytes: &[u8]) -> String
     return text;
 }
 
-fn decode_rgb565_color(color: u16) -> [u8; 3]
-{
-    let red5 = (color >> 11) & 0x1f;
-    let green6 = (color >> 5) & 0x3f;
-    let blue5 = color & 0x1f;
-    let convert = |component: u16, bits: u32| -> u8
-    {
-        let max = 1u32.checked_shl(bits).unwrap_or(1).saturating_sub(1);
-        let round = max.checked_shr(1).unwrap_or(0);
-        let rounded = u32::from(component).saturating_mul(255).saturating_add(round);
-        return u8::try_from(rounded.checked_div(max).unwrap_or(0)).unwrap_or(0);
-    };
-    return [convert(red5, 5), convert(green6, 6), convert(blue5, 5)];
-}
-
-fn mix_rgb(left: [u8; 3], right: [u8; 3], weights: [u32; 3]) -> [u8; 3]
-{
-    let left_weight = weights.first().copied().unwrap_or(0);
-    let right_weight = weights.get(1).copied().unwrap_or(0);
-    let scale = weights.get(2).copied().unwrap_or(1);
-    let mix = |a: u8, b: u8| -> u8
-    {
-        let value = u32::from(a)
-            .saturating_mul(left_weight)
-            .saturating_add(u32::from(b).saturating_mul(right_weight))
-            .checked_div(scale)
-            .unwrap_or(0);
-        return u8::try_from(value).unwrap_or(0);
-    };
-    let (Some(&left_red), Some(&right_red), Some(&left_green), Some(&right_green), Some(&left_blue), Some(&right_blue)) = (
-        left.first(),
-        right.first(),
-        left.get(1),
-        right.get(1),
-        left.get(2),
-        right.get(2),
-    ) else
-    {
-        return [0; 3];
-    };
-    return [
-        mix(left_red, right_red),
-        mix(left_green, right_green),
-        mix(left_blue, right_blue),
-    ];
-}
-
-fn dxt1_palette(block: &[u8]) -> [[u8; 4]; 4]
-{
-    let color0 = read_u16(block, 0).unwrap_or(0);
-    let color1 = read_u16(block, 2).unwrap_or(0);
-    let rgb0 = decode_rgb565_color(color0);
-    let rgb1 = decode_rgb565_color(color1);
-    let mut palette = [[0u8; 4]; 4];
-    if let Some(entry) = palette.get_mut(0)
-    {
-        *entry = [rgb0[0], rgb0[1], rgb0[2], 255];
-    }
-    if let Some(entry) = palette.get_mut(1)
-    {
-        *entry = [rgb1[0], rgb1[1], rgb1[2], 255];
-    }
-    let (color2, color3, alpha3) = if color0 > color1
-    {
-        (mix_rgb(rgb0, rgb1, [2, 1, 3]), mix_rgb(rgb0, rgb1, [1, 2, 3]), 255u8)
-    }
-    else
-    {
-        (mix_rgb(rgb0, rgb1, [1, 1, 2]), [0u8, 0, 0], 0u8)
-    };
-    if let Some(entry) = palette.get_mut(2)
-    {
-        *entry = [color2[0], color2[1], color2[2], 255];
-    }
-    if let Some(entry) = palette.get_mut(3)
-    {
-        *entry = [color3[0], color3[1], color3[2], alpha3];
-    }
-    return palette;
-}
-
-fn decode_dxt1(data: &[u8], width: u32, height: u32) -> Option<Vec<u8>>
-{
-    let width = usize::try_from(width).ok()?;
-    let height = usize::try_from(height).ok()?;
-    let pixels = width.checked_mul(height)?.checked_mul(4)?;
-    let blocks_x = width.checked_add(3)?.checked_div(4)?;
-    let blocks_y = height.checked_add(3)?.checked_div(4)?;
-    let blocks = blocks_x.checked_mul(blocks_y)?.checked_mul(8)?;
-    let source = data.get(..blocks)?;
-    let mut rgba = vec![0u8; pixels];
-    let mut block_index = 0usize;
-    for block_row in 0..blocks_y
-    {
-        for block_col in 0..blocks_x
-        {
-            let start = block_index.checked_mul(8)?;
-            let block = source.get(start..start.checked_add(8)?)?;
-            let palette = dxt1_palette(block);
-            let indices = block.get(4..8).and_then(|slice| <[u8; 4]>::try_from(slice).ok())?;
-            let index_bits = u32::from_le_bytes(indices);
-            let origin_x = block_col.checked_mul(4)?;
-            let origin_y = block_row.checked_mul(4)?;
-            for row in 0..4usize
-            {
-                let y = origin_y.checked_add(row)?;
-                let Some(y) = (y < height).then_some(y) else
-                {
-                    continue;
-                };
-                for column in 0..4usize
-                {
-                    let x = origin_x.checked_add(column)?;
-                    let Some(x) = (x < width).then_some(x) else
-                    {
-                        continue;
-                    };
-                    let shift = column.saturating_mul(2);
-                    let selector = index_bits
-                        .checked_shr(u32::try_from(shift).ok()?)
-                        .unwrap_or(0)
-                        & 3;
-                    let color = palette.get(usize::try_from(selector).ok()?)?;
-                    let pixel = y.checked_mul(width)?.checked_add(x)?.checked_mul(4)?;
-                    let slot = rgba.get_mut(pixel..pixel.checked_add(4)?)?;
-                    slot.copy_from_slice(color);
-                }
-            }
-            block_index = block_index.checked_add(1)?;
-        }
-    }
-    return Some(rgba);
-}
-
 fn decode_saints_row_2_peg(name: &str) -> Option<(u32, u32, Vec<u8>)>
 {
     let header_name = format!("{name}.peg_pc");
@@ -1160,28 +814,28 @@ fn decode_volition_texture(
     offsets: [usize; 3],
 ) -> Option<(u32, u32, Vec<u8>)>
 {
-    if header.get(..4) != Some(b"GEKV".as_slice())
-    {
-        return None;
-    }
-    if read_u32(header, 4)? != version
-    {
-        return None;
-    }
-    let header_size = usize::try_from(read_u32(header, 8)?).ok()?;
-    if header_size < minimum_header_size
-    {
-        return None;
-    }
     let [width_offset, height_offset, format_offset] = offsets;
-    let width = u32::from(read_u16(header, width_offset)?);
-    let height = u32::from(read_u16(header, height_offset)?);
-    if read_u16(header, format_offset)? != 400
-    {
-        return None;
-    }
-    let rgba = decode_dxt1(pixels, width, height)?;
-    return Some((width, height, rgba));
+    let (width, height) = sa_mod_manager_volition_codecs::volition_texture::read_gekv_header(
+        header,
+        "guest texture",
+        &sa_mod_manager_volition_codecs::volition_texture::GekvFormat {
+            version,
+            minimum_header_size,
+            offsets: sa_mod_manager_volition_codecs::volition_texture::GekvOffsets {
+                width: width_offset,
+                height: height_offset,
+                format: format_offset,
+            },
+        },
+    )
+    .ok()?;
+    let rgba = sa_mod_manager_volition_codecs::volition_texture::decode_dxt1(
+        pixels,
+        u32::from(width),
+        u32::from(height),
+    )
+    .ok()?;
+    return Some((u32::from(width), u32::from(height), rgba));
 }
 
 #[allow(clippy::arithmetic_side_effects, unsafe_code)]

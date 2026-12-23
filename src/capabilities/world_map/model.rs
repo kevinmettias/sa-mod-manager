@@ -44,6 +44,7 @@ pub(crate) struct WorldMapModel
     pub progress: ProgressReport,
     pub markers: Vec<MapMarker>,
     pub image: Option<MapImage>,
+    pub image_source_identity: Option<String>,
 }
 
 impl WorldMapModel
@@ -91,6 +92,7 @@ impl WorldMapModel
 pub(crate) struct WorldMapLoadRequest<'a>
 {
     pub path: &'a Path,
+    pub game_root: &'a Path,
     pub bytes: &'a [u8],
     pub codecs: &'a CodecSet,
     pub install_root: &'a Path,
@@ -106,6 +108,7 @@ pub(crate) fn load_world_map_model(
     let path = request.path;
     let bytes = request.bytes;
     let codecs = request.codecs;
+    let game_root = request.game_root;
     let install_root = request.install_root;
     let marks = request.marks;
     let file_name = path
@@ -139,8 +142,10 @@ pub(crate) fn load_world_map_model(
     let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
         .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
     let world_map_text = read_package_text(&record.directory.join("world-map.toml"), &record.id)?;
-    let world_map = parse_world_map(&world_map_text)
+    let mut world_map = parse_world_map(&world_map_text)
         .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    let user_pairs = super::calibration::load(game_root);
+    apply_user_calibration(&mut world_map, &user_pairs);
     let mut annotated = save_format
         .interpret_with_codecs(bytes, codecs, install_root)
         .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
@@ -160,6 +165,14 @@ pub(crate) fn load_world_map_model(
         install_root,
     };
     let markers = build_markers(&context)?;
+    let image_source_identity = match &world_map.image
+    {
+        ImageSource::OwnerFile => None,
+        ImageSource::Codec { codec, grid, name } =>
+        {
+            codecs.source_identity(codec, install_root, *grid, name.as_deref())?
+        }
+    };
     let image = match &world_map.image
     {
         ImageSource::OwnerFile => None,
@@ -174,7 +187,21 @@ pub(crate) fn load_world_map_model(
         progress: report,
         markers,
         image,
+        image_source_identity,
     }));
+}
+
+/// Replace the package calibration with the user's saved pairs once at least
+/// two have been recorded; a single pair is not enough to fit a transform.
+pub(crate) fn apply_user_calibration(
+    layout: &mut super::schema::WorldMapLayout,
+    user_pairs: &[super::schema::CalibrationPoint],
+)
+{
+    if user_pairs.len() >= 2
+    {
+        layout.transform.calibration = user_pairs.to_vec();
+    }
 }
 
 fn read_package_text(path: &Path, package_id: &str) -> Result<String, AppError>

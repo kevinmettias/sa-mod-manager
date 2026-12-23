@@ -5,10 +5,7 @@ use crate::capabilities::progress::{
     ProgressReport, evaluate_progress, load_progress_for_save,
     ManualMarks,
 };
-use crate::prelude::{
-    AppError, Path, PathBuf, SavePolicyOverrides, fs, read_active_profile, resolve_save_policy,
-    scan_saves_for_rules,
-};
+use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::{default_game_root_path, print_json_report, usage_error};
 
 pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -36,14 +33,18 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
             }
         }
     }
-    let path = match path
+    let (path, bytes) = match path
     {
-        Some(path) => path,
-        None => default_save_path()?,
+        Some(path) =>
+        {
+            let bytes = fs::read(&path)
+                .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+            (path, bytes)
+        }
+        None => default_save_bytes()?,
     };
-    let bytes = fs::read(&path)
-        .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    let codecs = CodecSet::new();
+    let catalogs = crate::capabilities::PackageCatalogs::from_platform();
+    let codecs = CodecSet::from_catalogs(&catalogs);
     let install_root = default_game_root_path();
     let codec_root = codec_game_root(&install_root);
     let Some((annotated, progress)) = load_progress_for_save(&path, &bytes, &codecs, &codec_root)? else
@@ -63,38 +64,16 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     return Ok(());
 }
 
-pub(super) fn default_save_path() -> Result<PathBuf, AppError>
+pub(super) fn default_save_bytes() -> Result<(PathBuf, Vec<u8>), AppError>
 {
     let game_root = default_game_root_path();
-    let profile = read_active_profile(&game_root);
-    let policy = resolve_save_policy(&game_root, &profile, &SavePolicyOverrides::default());
-    let rules = policy.save_rules();
-    let Some(root) = policy.save_root else
-    {
-        return Err(AppError::Usage(
-            "no default save root was resolved; pass a save file".to_string(),
-        ));
-    };
-    let saves = scan_saves_for_rules(&root, rules.as_ref())?;
-    let mut newest: Option<(u64, PathBuf)> = None;
-    for save in saves
-    {
-        let candidate = (save.mtime_unix, PathBuf::from(&save.path));
-        if newest
-            .as_ref()
-            .is_none_or(|current| candidate.0 > current.0)
-        {
-            newest = Some(candidate);
-        }
-    }
-    let Some((_, path)) = newest else
-    {
-        return Err(AppError::Usage(format!(
-            "no save was found under {}; pass a save file",
-            root.display()
-        )));
-    };
-    return Ok(path);
+    let save = crate::workspace::resolve_default_save(&game_root)?.ok_or_else(|| {
+        AppError::Usage(
+            "no default save was found; pass a save file or check the save set and save root"
+                .to_string(),
+        )
+    })?;
+    return Ok((save.path, save.bytes));
 }
 
 fn print_progress_report(report: &ProgressReport, path: &Path)
@@ -133,7 +112,11 @@ fn print_progress_report(report: &ProgressReport, path: &Path)
         }
         for item in &category.unknown_items
         {
-            println!("  unknown {} ({})", item.id, item.name);
+            match &category.unknown_reason
+            {
+                Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
+                None => println!("  unknown {} ({})", item.id, item.name),
+            }
         }
     }
 }

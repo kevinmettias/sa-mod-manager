@@ -716,6 +716,40 @@ fn official_builtin_codecs_are_sandboxed_wasm_modules()
     }
 }
 
+/// Every checked-in official codec module is one build copied to every embedded
+/// module slot and package module slot; a stale copy is a real deployment defect.
+#[test]
+fn official_codec_wasm_modules_share_one_build()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut modules = files_under(&root.join("crates/sa-mod-manager-builtin-codecs/modules"));
+    modules.extend(files_under(&root.join("packages")));
+    modules.retain(|path| {
+        return path.extension().and_then(|extension| return extension.to_str()) == Some("wasm");
+    });
+    modules.sort();
+    assert!(
+        modules.len() >= 14,
+        "expected embedded and package wasm copies; found {}",
+        modules.len()
+    );
+    let reference_path = modules.first().expect("asserted non-empty above");
+    let reference = fs::read(reference_path)
+        .unwrap_or_else(|err| panic!("read codec module {}: {err}", reference_path.display()));
+    assert!(reference.starts_with(b"\0asm"), "{} is not WebAssembly", reference_path.display());
+    for path in &modules
+    {
+        let bytes = fs::read(path)
+            .unwrap_or_else(|err| panic!("read codec module {}: {err}", path.display()));
+        assert_eq!(
+            bytes, reference,
+            "codec module {} differs from {}; rebuild once and copy to every slot",
+            path.display(),
+            reference_path.display()
+        );
+    }
+}
+
 /// Bundled package plugin and codec manifests must declare checked-in WASM
 /// modules, never host-compiled native implementations, and every checked-in
 /// package module must be declared by a manifest.

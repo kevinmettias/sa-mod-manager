@@ -1125,6 +1125,9 @@ pub(crate) struct PackageRecord
 pub(crate) struct PackageSet
 {
     records: Vec<PackageRecord>,
+    plugin_operations: std::sync::Arc<
+        std::sync::OnceLock<BTreeMap<String, Global_Plugin_Choice>>,
+    >,
 }
 
 impl PackageSet
@@ -1133,6 +1136,13 @@ impl PackageSet
     pub(crate) fn records(&self) -> &[PackageRecord]
     {
         return &self.records;
+    }
+
+    fn plugin_operation_catalog(&self) -> &BTreeMap<String, Global_Plugin_Choice>
+    {
+        return self
+            .plugin_operations
+            .get_or_init(|| return global_plugin_operation_catalog(self));
     }
 
     /// Find a loaded compiled-adapter package by its open game identity.
@@ -2649,13 +2659,14 @@ pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError
     resolve_strategy_declarations(&mut records);
     return Ok(PackageSet {
         records: records.into_values().collect(),
+        plugin_operations: std::sync::Arc::new(std::sync::OnceLock::new()),
     });
 }
 
 /// One plugin claimed for a global operation or strategy, with the packages
 /// that claim it. More than one distinct package is an ambiguity, never a
 /// first-package win.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Global_Plugin_Claim
 {
     plugin: ExternalPluginSpec,
@@ -2663,6 +2674,66 @@ struct Global_Plugin_Claim
 }
 
 type Global_Plugin_Choice = Result<Global_Plugin_Claim, Vec<String>>;
+
+/// Values the host builds from the loaded packages and passes to the
+/// capabilities that need them, instead of process-wide static caches.
+#[derive(Clone, Default)]
+pub(crate) struct PackageCatalogs
+{
+    builtin_codecs: Vec<BuiltinCodecSpec>,
+    strategy_plugins: BTreeMap<(StrategyConcern, StrategyId), Global_Plugin_Choice>,
+}
+
+impl PackageCatalogs
+{
+    /// Build the catalogues from a loaded package set.
+    pub(crate) fn from_packages(packages: &PackageSet) -> Self
+    {
+        let mut builtin_codecs = Vec::new();
+        for record in packages.records()
+        {
+            let Some(resolved) = packages.resolved(&record.id) else
+            {
+                continue;
+            };
+            let Some(spec) = resolved.codecs.as_ref() else
+            {
+                continue;
+            };
+            for builtin in &spec.builtins
+            {
+                if !builtin_codecs.contains(builtin)
+                {
+                    builtin_codecs.push(builtin.clone());
+                }
+            }
+        }
+        return Self {
+            builtin_codecs,
+            strategy_plugins: global_strategy_plugin_catalog(packages),
+        };
+    }
+
+    /// Build the catalogues from the platform package roots; an unavailable
+    /// root or load failure leaves them empty.
+    pub(crate) fn from_platform() -> Self
+    {
+        let Ok(roots) = platform_package_roots() else
+        {
+            return Self::default();
+        };
+        let Ok(packages) = load_packages(&roots) else
+        {
+            return Self::default();
+        };
+        return Self::from_packages(&packages);
+    }
+
+    pub(crate) fn builtin_codecs(&self) -> &[BuiltinCodecSpec]
+    {
+        return &self.builtin_codecs;
+    }
+}
 
 /// The package-declared plugin implementing `operation` in the loaded package
 /// roots, independent of a game context. More than one loaded package
@@ -2672,40 +2743,11 @@ pub(crate) fn global_plugin_for_operation(
     operation: &str,
 ) -> Result<Option<ExternalPluginSpec>, AppError>
 {
-    let Ok(roots) = platform_package_roots() else
+    let Some(packages) = crate::game::platform_packages() else
     {
         return Ok(None);
     };
-    let mut signature = Vec::new();
-    for root in roots
-        .configured
-        .iter()
-        .chain([&roots.installed, &roots.bundled])
-    {
-        signature.push((
-            root.clone(),
-            std::fs::metadata(root)
-                .and_then(|metadata| metadata.modified())
-                .ok(),
-        ));
-    }
-    static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<
-            Option<(Vec<(PathBuf, Option<std::time::SystemTime>)>, BTreeMap<String, Global_Plugin_Choice>)>,
-        >,
-    > = std::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
-    let mut guard = cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if guard.as_ref().is_none_or(|(known, _)| return *known != signature)
-    {
-        let catalog = load_packages(&roots)
-            .map(|packages| return global_plugin_operation_catalog(&packages))
-            .unwrap_or_default();
-        *guard = Some((signature, catalog));
-    }
-    return match guard.as_ref().and_then(|(_, catalog)| return catalog.get(operation))
+    return match packages.plugin_operation_catalog().get(operation)
     {
         None => Ok(None),
         Some(Ok(claim)) => Ok(Some(claim.plugin.clone())),
@@ -2744,7 +2786,7 @@ fn global_plugin_operation_catalog(packages: &PackageSet) -> BTreeMap<String, Gl
 }
 
 /// The package-contributed strategy plugin for `concern` and `strategy_id` in
-/// the loaded package roots, independent of a game context. Used by
+/// the loaded package catalogues, independent of a game context. Used by
 /// operations whose input (for example a save folder) is not a game root.
 /// More than one loaded package declaring the strategy is an ambiguous
 /// resolution error.
@@ -2752,42 +2794,11 @@ fn global_plugin_operation_catalog(packages: &PackageSet) -> BTreeMap<String, Gl
 pub(crate) fn global_strategy_plugin(
     concern: StrategyConcern,
     strategy_id: &StrategyId,
+    catalogs: &PackageCatalogs,
 ) -> Result<Option<ExternalPluginSpec>, AppError>
 {
-    let Ok(roots) = platform_package_roots() else
-    {
-        return Ok(None);
-    };
-    let mut signature = Vec::new();
-    for root in roots
-        .configured
-        .iter()
-        .chain([&roots.installed, &roots.bundled])
-    {
-        signature.push((
-            root.clone(),
-            std::fs::metadata(root)
-                .and_then(|metadata| metadata.modified())
-                .ok(),
-        ));
-    }
-    type StrategyCatalog = BTreeMap<(StrategyConcern, StrategyId), Global_Plugin_Choice>;
-    static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<Option<(Vec<(PathBuf, Option<std::time::SystemTime>)>, StrategyCatalog)>>,
-    > = std::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
-    let mut guard = cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if guard.as_ref().is_none_or(|(known, _)| return *known != signature)
-    {
-        let catalog = load_packages(&roots)
-            .map(|packages| return global_strategy_plugin_catalog(&packages))
-            .unwrap_or_default();
-        *guard = Some((signature, catalog));
-    }
     let key = (concern, strategy_id.clone());
-    return match guard.as_ref().and_then(|(_, catalog)| return catalog.get(&key))
+    return match catalogs.strategy_plugins.get(&key)
     {
         None => Ok(None),
         Some(Ok(claim)) => Ok(Some(claim.plugin.clone())),
@@ -3169,6 +3180,7 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
 {
     let resolved_set = PackageSet {
         records: records.values().cloned().collect(),
+        plugin_operations: std::sync::Arc::new(std::sync::OnceLock::new()),
     };
     let mut game_owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (id, record) in records.iter()
@@ -9367,7 +9379,7 @@ fn collect_tree_entries(root: &Path, directory: &Path, entries: &mut Vec<TreeFil
 
 mod capability_files;
 mod roots;
-pub(crate) use self::roots::platform_package_roots;
+pub(crate) use self::roots::{PackageRootsSignature, package_roots_signature, platform_package_roots};
 use self::roots::list_package_directories;
 
 #[cfg(test)]

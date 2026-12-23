@@ -24,4 +24,5 @@ sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 sa-mod-manager-special-k = { path = "../sa-mod-manager-special-k" }
 sa-mod-manager-gta-sa-img = { path = "../sa-mod-manager-gta-sa-img" }
 sa-mod-manager-game-doctors = { path = "../sa-mod-manager-game-doctors" }
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
 serde_json = "1"

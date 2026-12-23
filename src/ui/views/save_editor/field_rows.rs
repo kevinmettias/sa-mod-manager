@@ -73,10 +73,32 @@ pub(in crate::ui::views) fn save_editor_row(
             [SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT],
             egui::Label::new(egui::RichText::new(&row.address).monospace()).truncate(),
         );
+        if let Some(metadata) = &row.metadata
+        {
+            ui.add(egui::Label::new(egui::RichText::new(metadata).weak().monospace()).truncate());
+        }
         let effective = edits
             .get(&row.address)
             .cloned()
             .unwrap_or_else(|| row.value.clone());
+        if !row.editable
+        {
+            ui.label(egui::RichText::new(&effective).monospace());
+            return;
+        }
+        if row.text_input
+        {
+            save_editor_text_row(ui, row, edits, effective);
+            if edits.contains_key(&row.address)
+            {
+                if ui.small_button("reset").clicked()
+                {
+                    edits.remove(&row.address);
+                }
+                ui.label(egui::RichText::new(&row.value).weak());
+            }
+            return;
+        }
         match row.kind
         {
             FieldKind::Bool =>

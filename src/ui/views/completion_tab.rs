@@ -11,6 +11,8 @@ impl SanAndreasModUi
     {
         ui.heading("Completion");
         ui.label("True checklist from the loaded package data, beside the game's own percentage.");
+        let install_root = self.game_root();
+        self.completion.ensure_default_loaded(&install_root);
         ui.horizontal(|ui| {
             ui.label("Save");
             ui.add_sized(
@@ -30,7 +32,7 @@ impl SanAndreasModUi
             let color = egui::Color32::from_rgb(200, 64, 64);
             ui.colored_label(color, error);
         }
-        if let Some(message) = &self.completion.message
+        if let Some(message) = self.completion.loaded_source()
         {
             ui.label(message);
         }
@@ -82,20 +84,31 @@ impl SanAndreasModUi
             }
             if !category.unknown_items.is_empty()
             {
-                ui.label("Unknown (the save does not record these; manual marks are kept apart)");
-                for item in &category.unknown_items
+                if let Some(reason) = &category.unknown_reason
                 {
-                    ui.horizontal(|ui| {
+                    ui.label(format!("Unknown: {reason}"));
+                    for item in &category.unknown_items
+                    {
                         ui.monospace(format!("{} — {}", item.id, item.name));
-                        if ui.button("done").clicked()
-                        {
-                            marks.push((category.id.clone(), item.id.clone(), true));
-                        }
-                        if ui.button("missing").clicked()
-                        {
-                            marks.push((category.id.clone(), item.id.clone(), false));
-                        }
-                    });
+                    }
+                }
+                else
+                {
+                    ui.label("Unknown (the save does not record these; manual marks are kept apart)");
+                    for item in &category.unknown_items
+                    {
+                        ui.horizontal(|ui| {
+                            ui.monospace(format!("{} — {}", item.id, item.name));
+                            if ui.button("done").clicked()
+                            {
+                                marks.push((category.id.clone(), item.id.clone(), true));
+                            }
+                            if ui.button("missing").clicked()
+                            {
+                                marks.push((category.id.clone(), item.id.clone(), false));
+                            }
+                        });
+                    }
                 }
             }
         }

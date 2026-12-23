@@ -1,7 +1,7 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare a GTA SA save's fields by address.
 
 use crate::prelude::{AppError, BTreeMap, Serialize, edit_save, enumerate, fs, PathBuf, read_save, resolve};
-use super::layout::{display_value, load_route};
+use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use super::{usage_error, print_json_report};
 
@@ -42,25 +42,30 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
     let address = address.ok_or_else(|| usage_error("saves get needs an address"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    if let Some(route) = load_route(&path, &bytes)?
+    match resolve_save_command_route(&path, &bytes)?
     {
-        let annotated = route.interpret(&bytes)?;
-        let Some(field) = annotated.fields.iter().find(|field| field.path == address) else
+        SaveCommandRoute::Interpreter(route) =>
         {
-            return Err(AppError::Usage(format!("unknown save field `{address}`")));
-        };
-        if json
-        {
-            print_json_report(&serde_json::json!({
-                "address": address,
-                "value": field.value,
-                "type": field.kind.name(),
-                "unit": field.unit,
-            }))?;
+            let annotated = route.interpret(&bytes)?;
+            let Some(field) = annotated.fields.iter().find(|field| field.path == address) else
+            {
+                return Err(AppError::Usage(format!("unknown save field `{address}`")));
+            };
+            if json
+            {
+                print_json_report(&serde_json::json!({
+                    "address": address,
+                    "value": field.value,
+                    "type": field.kind.name(),
+                    "unit": field.unit,
+                }))?;
+                return Ok(());
+            }
+            println!("{}", display_field(field));
             return Ok(());
         }
-        println!("{}", display_value(&field.value));
-        return Ok(());
+        SaveCommandRoute::PackageReader =>
+        {}
     }
     let save = read_save(&path)?;
     let field = resolve(&save, &address)?;
@@ -134,17 +139,22 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     let path = path.ok_or_else(|| usage_error("saves patch needs a save file"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    if let Some(route) = load_route(&path, &bytes)?
+    match resolve_save_command_route(&path, &bytes)?
     {
-        let request = LayoutPatchRequest {
-            source: &path,
-            route: &route,
-            original: &bytes,
-            edits: &edits,
-            options: LayoutPatchOptions { output, backup_dir },
-        };
-        let report = edit_layout_save(&request)?;
-        return print_patch_summary(&summarize_layout_report(report), json);
+        SaveCommandRoute::Interpreter(route) =>
+        {
+            let request = LayoutPatchRequest {
+                source: &path,
+                route: &route,
+                original: &bytes,
+                edits: &edits,
+                options: LayoutPatchOptions { output, backup_dir },
+            };
+            let report = edit_layout_save(&request)?;
+            return print_patch_summary(&summarize_layout_report(report), json);
+        }
+        SaveCommandRoute::PackageReader =>
+        {}
     }
     let report = edit_save(&path, output.as_deref(), backup_dir.as_deref(), &edits)?;
     let summary = PatchSummary {

@@ -1715,6 +1715,27 @@ fn package_contributed_strategies_load_for_every_concern_and_report_their_ids()
         crate::model::StrategyConcern::Saves,
         crate::model::StrategyId::parse("seventh-saves").expect("strategy id"),
     );
+    let empty_catalogs = PackageCatalogs::default();
+    assert!(
+        global_strategy_plugin(
+            crate::model::StrategyConcern::Saves,
+            &saves_key.1,
+            &empty_catalogs,
+        )
+        .expect("empty catalog resolves")
+        .is_none()
+    );
+    let host_catalogs = PackageCatalogs::from_packages(&set);
+    assert!(
+        global_strategy_plugin(
+            crate::model::StrategyConcern::Saves,
+            &saves_key.1,
+            &host_catalogs,
+        )
+        .expect("host catalog resolves")
+        .is_some(),
+        "the strategy comes from the host-built catalog value"
+    );
     assert!(
         matches!(
             catalog.get(&saves_key),
@@ -3243,5 +3264,38 @@ fn package_store_rejects_duplicate_normalized_baseline_folders()
         }
         outcome => panic!("duplicate baseline folders must be rejected, got {outcome:?}"),
     }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn global_plugin_operation_resolves_from_the_host_package_set()
+{
+    let plugin = global_plugin_for_operation(
+        crate::capabilities::PluginOperation::SaveMetadata.id(),
+    )
+    .expect("loaded packages resolve save metadata")
+    .expect("a loaded package declares save metadata");
+    assert_eq!(plugin.id.as_str(), "gta-sa.save-codec");
+    assert!(
+        global_plugin_for_operation("not_a_declared_operation")
+            .expect("unknown operations resolve to none")
+            .is_none(),
+        "unknown operations are absent from the loaded package set catalog"
+    );
+}
+
+#[test]
+fn package_roots_signature_changes_when_a_file_inside_a_package_changes()
+{
+    let root = temp_root("roots-signature");
+    let roots = roots_under(&root);
+    let package = roots.bundled.join("sample");
+    fs::create_dir_all(&package).expect("create package directory");
+    let file = package.join("progress.toml");
+    fs::write(&file, b"first").expect("write package file");
+    let before = package_roots_signature(&roots);
+    fs::write(&file, b"second, longer contents").expect("edit package file");
+    let after = package_roots_signature(&roots);
+    assert_ne!(before, after, "an edit inside a package invalidates the roots signature");
     fs::remove_dir_all(&root).expect("remove test root");
 }

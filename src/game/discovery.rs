@@ -30,19 +30,19 @@ pub(crate) fn matching_installs(root: &Path) -> Vec<GameInstall>
     return matching_installs_with_packages(root, packages.as_ref());
 }
 
-type PackageSignature = Vec<(PathBuf, Option<std::time::SystemTime>)>;
+type PackageSignature = crate::capabilities::package_store::PackageRootsSignature;
 
-/// Load the platform package registry, reusing the parsed set while the
-/// package directories and manifests are unchanged. Discovery runs often in
-/// one command or UI frame; re-parsing and hashing every package each time is
+/// Load the platform package registry, reusing the parsed set while every
+/// file under each package root is unchanged. Discovery runs often in one
+/// command or UI frame; re-parsing and hashing every package each time is
 /// needlessly expensive.
-pub(super) fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
+pub(crate) fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
 {
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<Option<(PackageSignature, std::sync::Arc<PackageSet>)>>,
     > = std::sync::OnceLock::new();
     let roots = crate::capabilities::platform_package_roots().ok()?;
-    let signature = package_roots_signature(&roots);
+    let signature = crate::capabilities::package_store::package_roots_signature(&roots);
     let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
     let mut guard = cache
         .lock()
@@ -55,22 +55,6 @@ pub(super) fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
     let packages = std::sync::Arc::new(crate::capabilities::load_packages(&roots).ok()?);
     *guard = Some((signature, packages.clone()));
     return Some(packages);
-}
-
-fn package_roots_signature(
-    roots: &crate::capabilities::package_store::PackageRoots,
-) -> PackageSignature
-{
-    let mut signature = Vec::new();
-    for root in roots
-        .configured
-        .iter()
-        .chain([&roots.installed, &roots.bundled])
-    {
-        let modified = fs::metadata(root).and_then(|metadata| metadata.modified()).ok();
-        signature.push((root.clone(), modified));
-    }
-    return signature;
 }
 
 /// Package-driven install matches for a caller-supplied package registry.

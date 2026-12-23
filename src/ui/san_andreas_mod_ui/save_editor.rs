@@ -42,12 +42,23 @@ pub(in crate::ui) struct SaveEditorState
 pub(in crate::ui) struct SaveEditorLoaded
 {
     pub(in crate::ui) path: PathBuf,
-    pub(in crate::ui) save: SaSaveFile,
+    pub(in crate::ui) save: Option<SaSaveFile>,
+    pub(in crate::ui) package: Option<SaveEditorPackage>,
     pub(in crate::ui) rows: Vec<SaveEditorRow>,
     pub(in crate::ui) raw: RawView,
     pub(in crate::ui) originals: BTreeMap<String, String>,
     pub(in crate::ui) summary: String,
     pub(in crate::ui) notes: Vec<String>,
+    pub(in crate::ui) regions: Vec<String>,
+}
+
+pub(in crate::ui) struct SaveEditorPackage
+{
+    pub(in crate::ui) route: crate::cli::saves::layout::SaveRoute,
+    pub(in crate::ui) annotated: crate::capabilities::AnnotatedLayout,
+    pub(in crate::ui) original: Vec<u8>,
+    pub(in crate::ui) format: String,
+    pub(in crate::ui) checksum: Option<String>,
 }
 
 /// One addressable field row in the Save Editor.
@@ -58,4 +69,7 @@ pub(in crate::ui) struct SaveEditorRow
     pub(in crate::ui) value: String,
     pub(in crate::ui) block: usize,
     pub(in crate::ui) kind: FieldKind,
+    pub(in crate::ui) metadata: Option<String>,
+    pub(in crate::ui) editable: bool,
+    pub(in crate::ui) text_input: bool,
 }

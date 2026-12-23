@@ -25,9 +25,11 @@ pub(crate) fn snapshot_candidates_for_rules(
         let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
             return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
         })?;
+        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
         let plugin = crate::capabilities::global_strategy_plugin(
             crate::model::StrategyConcern::Saves,
             &strategy_id,
+            &catalogs,
         )?
         .ok_or_else(|| {
             return AppError::Usage(format!(

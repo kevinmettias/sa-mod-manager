@@ -74,6 +74,13 @@ impl SaveFormat
         return &self.schema.id;
     }
 
+    /// Whether the save commands (`inspect`, `get`, `patch`) route this
+    /// format through the interpreter.
+    pub(crate) fn is_routed(&self) -> bool
+    {
+        return self.schema.route;
+    }
+
     /// Whether the format's match rule accepts a file name and byte size.
     pub(crate) fn matches(&self, file_name: &str, size: u64) -> bool
     {

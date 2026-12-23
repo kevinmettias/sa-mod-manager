@@ -155,6 +155,8 @@ impl SanAndreasModUi
             save_editor: SaveEditorState::default(),
             completion: CompletionPanelState::default(),
             map_panel: MapPanelState::default(),
+            map_deep_link: None,
+            save_watch: None,
             vfs_accept_writes: false,
             allow_cloud: false,
             completion_gate: None,

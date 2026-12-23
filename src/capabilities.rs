@@ -11,8 +11,8 @@ pub(crate) mod world_map;
 
 pub(crate) use self::plugin_operations::{PluginOperation, invoke_package_plugin};
 pub(crate) use self::package_store::{
-    PackageOutcome, PackageRecord, PackageRoots, PackageShadow, PackageSourceKind,
-    global_plugin_for_operation, global_strategy_plugin, load_packages,
+    PackageCatalogs, PackageOutcome, PackageRecord, PackageRoots, PackageShadow,
+    PackageSourceKind, global_plugin_for_operation, global_strategy_plugin, load_packages,
     platform_package_roots,
 };
 pub(crate) use self::save_layout::{

@@ -661,3 +661,15 @@ fn save_layout_refuses_duplicate_format_match_rules()
     let message = parse_error_message(text);
     assert!(message.contains("same match rule"), "{message}");
 }
+
+#[test]
+fn save_layout_format_route_defaults_to_false_and_reads_true()
+{
+    let defaulted = parse_layout("[[format]]\nid = \"default\"\nmatch = { size = 1 }\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n");
+    let defaulted_format = defaulted.match_file("save.bin", 1).expect("format matches");
+    assert!(!defaulted_format.is_routed());
+
+    let routed = parse_layout("[[format]]\nid = \"routed\"\nmatch = { size = 1 }\nroute = true\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n");
+    let routed_format = routed.match_file("save.bin", 1).expect("format matches");
+    assert!(routed_format.is_routed());
+}

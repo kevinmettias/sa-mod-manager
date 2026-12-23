@@ -3,50 +3,50 @@
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds};
 use crate::prelude::{AppError, Path, PathBuf, Serialize, fs, sha256_file, unix_now, write_bytes_atomic};
-use super::layout::{SaveRoute, display_value};
+use super::layout::{SaveRoute, display_field};
 use super::layout_value::encode_field_value;
 
 /// One field changed by a layout-driven patch.
 #[derive(Clone, Debug, Serialize)]
-pub(super) struct LayoutEditChange
+pub(crate) struct LayoutEditChange
 {
-    pub(super) address: String,
-    pub(super) old: String,
-    pub(super) new: String,
+    pub(crate) address: String,
+    pub(crate) old: String,
+    pub(crate) new: String,
 }
 
 /// The report of a layout-driven patch, mirroring the GTA SA patch report.
 #[derive(Clone, Debug, Serialize)]
-pub(super) struct LayoutEditReport
+pub(crate) struct LayoutEditReport
 {
-    pub(super) source: String,
-    pub(super) source_sha256: String,
-    pub(super) output: String,
-    pub(super) output_sha256: String,
+    pub(crate) source: String,
+    pub(crate) source_sha256: String,
+    pub(crate) output: String,
+    pub(crate) output_sha256: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) backup: Option<String>,
+    pub(crate) backup: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(super) backup_sha256: Option<String>,
-    pub(super) checksum_ok: bool,
-    pub(super) changes: Vec<LayoutEditChange>,
-    pub(super) notes: Vec<String>,
+    pub(crate) backup_sha256: Option<String>,
+    pub(crate) checksum_ok: bool,
+    pub(crate) changes: Vec<LayoutEditChange>,
+    pub(crate) notes: Vec<String>,
 }
 
 /// Where a layout-driven patch writes and keeps its backup.
-pub(super) struct LayoutPatchOptions
+pub(crate) struct LayoutPatchOptions
 {
-    pub(super) output: Option<PathBuf>,
-    pub(super) backup_dir: Option<PathBuf>,
+    pub(crate) output: Option<PathBuf>,
+    pub(crate) backup_dir: Option<PathBuf>,
 }
 
 /// One layout-driven patch request.
-pub(super) struct LayoutPatchRequest<'a>
+pub(crate) struct LayoutPatchRequest<'a>
 {
-    pub(super) source: &'a Path,
-    pub(super) route: &'a SaveRoute,
-    pub(super) original: &'a [u8],
-    pub(super) edits: &'a [(String, String)],
-    pub(super) options: LayoutPatchOptions,
+    pub(crate) source: &'a Path,
+    pub(crate) route: &'a SaveRoute,
+    pub(crate) original: &'a [u8],
+    pub(crate) edits: &'a [(String, String)],
+    pub(crate) options: LayoutPatchOptions,
 }
 
 struct FieldRename
@@ -65,7 +65,7 @@ struct AppliedLayout
 
 /// Apply a layout-driven save patch, returning the same report shape as the
 /// GTA SA patch command.
-pub(super) fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<LayoutEditReport, AppError>
+pub(crate) fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<LayoutEditReport, AppError>
 {
     if request.edits.is_empty()
     {
@@ -265,7 +265,7 @@ fn apply_layout_edits(
             return Err(AppError::Usage(format!("field `{path}` lies outside the save")));
         };
         slot.copy_from_slice(&encoded);
-        previous.push((path.clone(), display_value(&field.value)));
+        previous.push((path.clone(), display_field(field)));
     }
     if annotated.checksum.is_some()
     {
@@ -291,7 +291,7 @@ fn apply_layout_edits(
                 "edited field `{path}` did not survive the round trip"
             )));
         };
-        let new = display_value(&field.value);
+        let new = display_field(field);
         if field.in_file_name && old != new
         {
             renames.push(FieldRename {

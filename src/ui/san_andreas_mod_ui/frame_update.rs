@@ -126,6 +126,8 @@ impl eframe::App for SanAndreasModUi
         self.maybe_auto_check_updates(context);
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
+        self.tick_save_watcher();
+        context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
         // MO2-style single-page shell: a top toolbar, a left filters column, the
         // mod list as the always-visible centre, a right tabbed detail pane, and a

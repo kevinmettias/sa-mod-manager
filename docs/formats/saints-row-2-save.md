@@ -106,3 +106,19 @@ whichever the install loads (patch archive or a Juiced loose file).
    collectible, unlock and diversion state) — needed for the completion
    checklist; map by diffing saves made around one known in-game change.
 3. `profile.dat`'s first two blocks.
+
+## Save pairs needed for mapping (M22)
+
+Before recording any mapping from the sections above, the owner makes these
+pairs on copies in game; each pair is a save before the change and a save after
+one in-game change:
+
+- CDs: save, collect one CD (one known CD id), save.
+- CDs (confirmation): save, collect a different CD, save.
+- Activity level: save, increase one activity or diversion by one level, save.
+- Mission/stronghold: save, advance one story mission or stronghold, save.
+- Crib: save, acquire one crib, save.
+- Territory: save, change one territory's control state, save.
+
+The two save diffs and the in-game change go into this page before the progress
+data is written.

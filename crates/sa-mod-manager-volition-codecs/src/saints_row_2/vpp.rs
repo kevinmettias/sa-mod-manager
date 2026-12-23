@@ -19,6 +19,241 @@ struct Archive
     entries: BTreeMap<String, (u64, u64)>,
 }
 
+/// File access needed to resolve effective files, implemented by the host
+/// filesystem and by the sandboxed guest through host imports.
+pub trait FileSource
+{
+    fn read_loose(&self, file_name: &str) -> Option<Result<Vec<u8>, String>>;
+
+    fn list_root_archives(&self) -> Result<Vec<String>, String>;
+
+    fn archive_len(&self, archive: &str) -> Result<Option<u64>, String>;
+
+    fn read_archive_range(
+        &self,
+        archive: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, String>;
+}
+
+/// Parse a VPP_PC v4 archive index into lowercase entry names mapped to
+/// absolute archive range and length.
+pub fn parse_vpp_index<R>(
+    file_len: u64,
+    mut read: R,
+) -> Result<BTreeMap<String, (u64, u64)>, String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
+    let head = read(0, 8)?;
+    let magic = read_u32(&head, 0).ok_or_else(|| "truncated header".to_string())?;
+    if magic != REAL_MAGIC
+    {
+        return Err("not a VPP_PC archive".to_string());
+    }
+    let version = read_u32(&head, 4).ok_or_else(|| "truncated header".to_string())?;
+    if version != 4
+    {
+        return Err(format!("unsupported VPP_PC version {version}"));
+    }
+    let header = read(REAL_HEADER_OFFSET, 28)?;
+    let count = read_u32(&header, 0).ok_or_else(|| "truncated header".to_string())?;
+    let count = usize::try_from(count).map_err(|_| "entry count too large".to_string())?;
+    let table_len = count
+        .checked_mul(REAL_ENTRY_SIZE)
+        .ok_or_else(|| "entry table size overflows".to_string())?;
+    let offsets_len = u64::from(read_u32(&header, 8).ok_or_else(|| "truncated header".to_string())?);
+    let names_len = u64::from(read_u32(&header, 12).ok_or_else(|| "truncated header".to_string())?);
+    let extensions_len = u64::from(read_u32(&header, 16).ok_or_else(|| "truncated header".to_string())?);
+    let compressed_size = read_u32(&header, 24).ok_or_else(|| "truncated header".to_string())?;
+    if compressed_size != u32::MAX
+    {
+        return Err("compressed archives are not supported".to_string());
+    }
+    let table_bytes = u64::try_from(table_len).map_err(|_| "entry table too large".to_string())?;
+    if offsets_len != table_bytes
+    {
+        return Err(format!(
+            "entry table length {offsets_len} does not match {count} entries"
+        ));
+    }
+    let table = read(REAL_TABLE_OFFSET, offsets_len)?;
+    let names_offset = align_up(
+        REAL_TABLE_OFFSET
+            .checked_add(offsets_len)
+            .ok_or_else(|| "section offset overflows".to_string())?,
+    )?;
+    let names = read(names_offset, names_len)?;
+    let extensions_offset = align_up(
+        names_offset
+            .checked_add(names_len)
+            .ok_or_else(|| "section offset overflows".to_string())?,
+    )?;
+    let extensions = read(extensions_offset, extensions_len)?;
+    let data_offset = align_up(
+        extensions_offset
+            .checked_add(extensions_len)
+            .ok_or_else(|| "section offset overflows".to_string())?,
+    )?;
+    let mut entries = BTreeMap::new();
+    for row in table.as_chunks::<REAL_ENTRY_SIZE>().0
+    {
+        let parse = |offset: usize| {
+            read_u32(row, offset).ok_or_else(|| "truncated entry".to_string())
+        };
+        let name_offset = usize::try_from(parse(0)?).map_err(|_| "name offset too large".to_string())?;
+        let extension_offset = usize::try_from(parse(4)?).map_err(|_| "extension offset too large".to_string())?;
+        let body_offset = u64::from(parse(12)?);
+        let body_len = u64::from(parse(16)?);
+        let compressed_len = parse(20)?;
+        let name = c_string(&names, name_offset)?;
+        let extension = c_string(&extensions, extension_offset)?;
+        let full_name = if extension.is_empty()
+        {
+            name
+        }
+        else
+        {
+            format!("{name}.{extension}")
+        };
+        if compressed_len != u32::MAX
+        {
+            return Err(format!("compressed entry `{full_name}` is not supported"));
+        }
+        let absolute = data_offset
+            .checked_add(body_offset)
+            .ok_or_else(|| "entry offset overflows".to_string())?;
+        let end = absolute
+            .checked_add(body_len)
+            .ok_or_else(|| "entry range overflows".to_string())?;
+        if end > file_len
+        {
+            return Err(format!("entry `{full_name}` lies past the end of the archive"));
+        }
+        entries.insert(full_name.to_ascii_lowercase(), (absolute, body_len));
+    }
+    return Ok(entries);
+}
+
+/// Read one effective file from any source: loose files override archives, and
+/// a patch archive overrides base archives.
+pub fn read_effective_file_from<S: FileSource>(
+    source: &S,
+    file_name: &str,
+) -> Result<Option<Vec<u8>>, String>
+{
+    if let Some(bytes) = source.read_loose(file_name)
+    {
+        return bytes.map(Some);
+    }
+    let key = file_name.to_ascii_lowercase();
+    let mut archives = source.list_root_archives()?;
+    archives.sort_by_key(|name| {
+        let lower = name.to_ascii_lowercase();
+        return (lower.contains("patch"), lower);
+    });
+    archives.reverse();
+    for archive in archives
+    {
+        let Some(file_len) = source.archive_len(&archive)? else
+        {
+            continue;
+        };
+        let entries = parse_vpp_index(file_len, |offset, length| {
+            source.read_archive_range(&archive, offset, length)
+        })
+        .map_err(|reason| format!("parse packfile {archive}: {reason}"))?;
+        let Some(&(offset, length)) = entries.get(&key) else
+        {
+            continue;
+        };
+        let bytes = source.read_archive_range(&archive, offset, length)?;
+        return Ok(Some(bytes));
+    }
+    return Ok(None);
+}
+
+struct HostFileSource<'a>
+{
+    install_root: &'a Path,
+}
+
+impl FileSource for HostFileSource<'_>
+{
+    fn read_loose(&self, file_name: &str) -> Option<Result<Vec<u8>, String>>
+    {
+        for candidate in loose_candidates(self.install_root, file_name)
+        {
+            if candidate.is_file()
+            {
+                return Some(
+                    fs::read(&candidate)
+                        .map_err(|err| format!("read loose file {}: {err}", candidate.display())),
+                );
+            }
+        }
+        return None;
+    }
+
+    fn list_root_archives(&self) -> Result<Vec<String>, String>
+    {
+        let mut names = Vec::new();
+        for directory in archive_directories(self.install_root)
+        {
+            if !directory.is_dir()
+            {
+                continue;
+            }
+            let entries = fs::read_dir(&directory)
+                .map_err(|err| format!("read packfile directory {}: {err}", directory.display()))?;
+            for entry in entries
+            {
+                let entry = entry.map_err(|err| format!("read packfile entry: {err}"))?;
+                let path = entry.path();
+                let is_vpp = path.is_file()
+                    && path
+                        .extension()
+                        .and_then(|extension| extension.to_str())
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("vpp_pc"));
+                if is_vpp
+                {
+                    names.push(path.file_name().map_or_else(String::new, |name| {
+                        name.to_string_lossy().into_owned()
+                    }));
+                }
+            }
+        }
+        return Ok(names);
+    }
+
+    fn archive_len(&self, archive: &str) -> Result<Option<u64>, String>
+    {
+        let path = self.install_root.join(archive);
+        match fs::metadata(&path)
+        {
+            Ok(metadata) => return Ok(Some(metadata.len())),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(err) => return Err(format!("stat packfile {}: {err}", path.display())),
+        }
+    }
+
+    fn read_archive_range(
+        &self,
+        archive: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, String>
+    {
+        let path = self.install_root.join(archive);
+        return read_range(&path, offset, length)
+            .map_err(|err| match err
+            {
+                AppError::Usage(reason) | AppError::Tool(reason) => reason,
+            });
+    }
+}
+
 /// Read one effective file: loose files override archives, and a patch archive
 /// overrides base archives.
 pub(super) fn read_effective_file(
@@ -26,28 +261,9 @@ pub(super) fn read_effective_file(
     file_name: &str,
 ) -> Result<Option<Vec<u8>>, AppError>
 {
-    for candidate in loose_candidates(install_root, file_name)
-    {
-        if candidate.is_file()
-        {
-            return fs::read(&candidate)
-                .map(Some)
-                .with_context(|| format!("read loose file {}", candidate.display()));
-        }
-    }
-    let key = file_name.to_ascii_lowercase();
-    let mut archives = discover_archives(install_root)?;
-    archives.reverse();
-    for archive in archives
-    {
-        let Some(&(offset, length)) = archive.entries.get(&key) else
-        {
-            continue;
-        };
-        let bytes = read_range(&archive.path, offset, length)?;
-        return Ok(Some(bytes));
-    }
-    return Ok(None);
+    let source = HostFileSource { install_root };
+    return read_effective_file_from(&source, file_name)
+        .map_err(AppError::Usage);
 }
 
 /// Describe where one effective file is read from, for diagnostics.
@@ -174,120 +390,16 @@ fn open_archive(path: &Path) -> Result<Archive, AppError>
     let context = || format!("parse packfile {}", path.display());
     let mut file = fs::File::open(path).with_context(context)?;
     let file_len = file.metadata().with_context(context)?.len();
-    let mut head = [0u8; 8];
-    file.read_exact(&mut head).with_context(context)?;
-    let magic = u32::from_le_bytes(
-        head.get(..4)
-            .and_then(|slice| slice.try_into().ok())
-            .unwrap_or([0; 4]),
-    );
-    if magic != REAL_MAGIC
-    {
-        return Err(AppError::Usage(format!(
-            "parse packfile {}: not a VPP_PC archive",
-            path.display()
-        )));
-    }
-    let version = u32::from_le_bytes(
-        head.get(4..8)
-            .and_then(|slice| slice.try_into().ok())
-            .unwrap_or([0; 4]),
-    );
-    if version != 4
-    {
-        return Err(AppError::Usage(format!(
-            "parse packfile {}: unsupported VPP_PC version {version}",
-            path.display()
-        )));
-    }
-    let entries = parse_real(&mut file, file_len).map_err(|reason| {
+    let entries = parse_vpp_index(file_len, |offset, length| {
+        read_range_from(&mut file, offset, length)
+    })
+    .map_err(|reason| {
         AppError::Usage(format!("parse packfile {}: {reason}", path.display()))
     })?;
     return Ok(Archive {
         path: path.to_path_buf(),
         entries,
     });
-}
-
-fn parse_real(file: &mut fs::File, file_len: u64) -> Result<BTreeMap<String, (u64, u64)>, String>
-{
-    let header = read_range_from(file, REAL_HEADER_OFFSET, 28)?;
-    let count = read_u32(&header, 0).ok_or_else(|| "truncated header".to_string())?;
-    let count = usize::try_from(count).map_err(|_| "entry count too large".to_string())?;
-    let table_len = count
-        .checked_mul(REAL_ENTRY_SIZE)
-        .ok_or_else(|| "entry table size overflows".to_string())?;
-    let offsets_len = u64::from(read_u32(&header, 8).ok_or_else(|| "truncated header".to_string())?);
-    let names_len = u64::from(read_u32(&header, 12).ok_or_else(|| "truncated header".to_string())?);
-    let extensions_len = u64::from(read_u32(&header, 16).ok_or_else(|| "truncated header".to_string())?);
-    let compressed_size = read_u32(&header, 24).ok_or_else(|| "truncated header".to_string())?;
-    if compressed_size != u32::MAX
-    {
-        return Err("compressed archives are not supported".to_string());
-    }
-    let table_bytes = u64::try_from(table_len).map_err(|_| "entry table too large".to_string())?;
-    if offsets_len != table_bytes
-    {
-        return Err(format!(
-            "entry table length {offsets_len} does not match {count} entries"
-        ));
-    }
-    let table = read_range_from(file, REAL_TABLE_OFFSET, offsets_len)?;
-    let names_offset = align_up(
-        REAL_TABLE_OFFSET
-            .checked_add(offsets_len)
-            .ok_or_else(|| "section offset overflows".to_string())?,
-    )?;
-    let names = read_range_from(file, names_offset, names_len)?;
-    let extensions_offset = align_up(
-        names_offset
-            .checked_add(names_len)
-            .ok_or_else(|| "section offset overflows".to_string())?,
-    )?;
-    let extensions = read_range_from(file, extensions_offset, extensions_len)?;
-    let data_offset = align_up(
-        extensions_offset
-            .checked_add(extensions_len)
-            .ok_or_else(|| "section offset overflows".to_string())?,
-    )?;
-    let mut entries = BTreeMap::new();
-    for row in table.as_chunks::<REAL_ENTRY_SIZE>().0
-    {
-        let parse = |offset: usize| {
-            read_u32(row, offset).ok_or_else(|| "truncated entry".to_string())
-        };
-        let name_offset = usize::try_from(parse(0)?).map_err(|_| "name offset too large".to_string())?;
-        let extension_offset = usize::try_from(parse(4)?).map_err(|_| "extension offset too large".to_string())?;
-        let body_offset = u64::from(parse(12)?);
-        let body_len = u64::from(parse(16)?);
-        let compressed_len = parse(20)?;
-        let name = c_string(&names, name_offset)?;
-        let extension = c_string(&extensions, extension_offset)?;
-        let full_name = if extension.is_empty()
-        {
-            name
-        }
-        else
-        {
-            format!("{name}.{extension}")
-        };
-        if compressed_len != u32::MAX
-        {
-            return Err(format!("compressed entry `{full_name}` is not supported"));
-        }
-        let absolute = data_offset
-            .checked_add(body_offset)
-            .ok_or_else(|| "entry offset overflows".to_string())?;
-        let end = absolute
-            .checked_add(body_len)
-            .ok_or_else(|| "entry range overflows".to_string())?;
-        if end > file_len
-        {
-            return Err(format!("entry `{full_name}` lies past the end of the archive"));
-        }
-        entries.insert(full_name.to_ascii_lowercase(), (absolute, body_len));
-    }
-    return Ok(entries);
 }
 
 fn align_up(value: u64) -> Result<u64, String>

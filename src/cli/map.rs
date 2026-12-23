@@ -6,9 +6,10 @@ use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
 use crate::prelude::{AppError, Path, PathBuf, fs};
-use super::progress::default_save_path;
+use super::progress::default_save_bytes;
 use super::{default_game_root_path, print_json_report, usage_error};
 
+#[derive(Debug)]
 struct MapArguments
 {
     save: Option<PathBuf>,
@@ -16,24 +17,30 @@ struct MapArguments
     search: Option<String>,
     only_missing: bool,
     json: bool,
+    open: bool,
 }
 
 pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let arguments = parse_map_arguments(arguments)?;
-    let save = match arguments.save
+    let (save, bytes) = match arguments.save
     {
-        Some(save) => save,
-        None => default_save_path()?,
+        Some(save) =>
+        {
+            let bytes = fs::read(&save)
+                .map_err(|err| AppError::Usage(format!("read save file {}: {err}", save.display())))?;
+            (save, bytes)
+        }
+        None => default_save_bytes()?,
     };
-    let bytes = fs::read(&save)
-        .map_err(|err| AppError::Usage(format!("read save file {}: {err}", save.display())))?;
-    let codecs = CodecSet::new();
+    let catalogs = crate::capabilities::PackageCatalogs::from_platform();
+    let codecs = CodecSet::from_catalogs(&catalogs);
     let install_root = default_game_root_path();
     let codec_root = codec_game_root(&install_root);
     let marks = ManualMarks::default();
     let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
         path: &save,
+        game_root: &install_root,
         bytes: &bytes,
         codecs: &codecs,
         install_root: &codec_root,
@@ -49,7 +56,26 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     };
     if let Some(spec) = &arguments.marker
     {
+        marker_for_link(&model, spec)?;
+        if arguments.open
+        {
+            crate::ui::run_ui(
+                Some(default_game_root_path()),
+                crate::ui::UiOpener::User,
+                Some(spec.clone()),
+            )?;
+            return Ok(());
+        }
         return print_marker_link(&model, spec, arguments.json);
+    }
+    if arguments.open
+    {
+        crate::ui::run_ui(
+            Some(default_game_root_path()),
+            crate::ui::UiOpener::User,
+            None,
+        )?;
+        return Ok(());
     }
     let filtered = filtered_markers(&model, arguments.search.as_deref(), arguments.only_missing);
     if arguments.json
@@ -126,6 +152,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut search: Option<String> = None;
     let mut only_missing = false;
     let mut json = false;
+    let mut open = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -133,12 +160,14 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         {
             "--json" => json = true,
             "--only-missing" => only_missing = true,
+            "--open" => open = true,
             "--marker" =>
             {
                 let Some(value) = iter.next() else
                 {
                     return Err(usage_error("--marker requires <package>:<category>:<item>"));
                 };
+                marker_spec_parts(&value)?;
                 marker = Some(value);
             }
             "--search" =>
@@ -155,6 +184,10 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                 {
                     return Err(usage_error("--save requires a save file"));
                 };
+                if save.is_some()
+                {
+                    return Err(usage_error("map takes at most one save file"));
+                }
                 save = Some(PathBuf::from(value));
             }
             other if other.starts_with('-') =>
@@ -179,6 +212,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         search,
         only_missing,
         json,
+        open,
     });
 }
 
@@ -208,26 +242,39 @@ fn filtered_markers<'a>(
         .collect();
 }
 
-fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<(), AppError>
+fn marker_spec_parts(spec: &str) -> Result<(&str, &str, &str), AppError>
 {
-    let parts: Vec<&str> = spec.split(':').collect();
-    if parts.len() != 3 || parts.iter().any(|part| part.is_empty())
-    {
-        return Err(usage_error("--marker requires <package>:<category>:<item>"));
-    }
-    let (Some(package), Some(category), Some(item)) =
-        (parts.first().copied(), parts.get(1).copied(), parts.get(2).copied())
+    let mut parts = spec.split(':');
+    let (Some(package), Some(category), Some(item), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
     else
     {
         return Err(usage_error("--marker requires <package>:<category>:<item>"));
     };
-    let Some(marker) = model.find_marker(package, category, item) else
+    if package.is_empty() || category.is_empty() || item.is_empty()
     {
-        return Err(AppError::Usage(format!(
+        return Err(usage_error("--marker requires <package>:<category>:<item>"));
+    }
+    return Ok((package, category, item));
+}
+
+fn marker_for_link<'a>(
+    model: &'a WorldMapModel,
+    spec: &str,
+) -> Result<&'a MapMarker, AppError>
+{
+    let (package, category, item) = marker_spec_parts(spec)?;
+    return model.find_marker(package, category, item).ok_or_else(|| {
+        return AppError::Usage(format!(
             "marker `{spec}` was not found in package `{}`",
             model.package.id
-        )));
-    };
+        ));
+    });
+}
+
+fn print_marker_link(model: &WorldMapModel, spec: &str, json: bool) -> Result<(), AppError>
+{
+    let marker = marker_for_link(model, spec)?;
     if json
     {
         print_json_report(marker)?;
@@ -261,4 +308,122 @@ fn codec_game_root(install_root: &Path) -> PathBuf
         return install_root.to_path_buf();
     }
     return crate::workspace::active_environment_root(install_root);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn args(parts: &[&str]) -> Vec<String>
+    {
+        return parts.iter().map(|part| return (*part).to_owned()).collect();
+    }
+
+    #[test]
+    fn map_arguments_parse_deep_link_and_filters()
+    {
+        let parsed = parse_map_arguments(args(&[
+            "--marker",
+            "gta-sa:tags:tag-001",
+            "--search",
+            "Ganton",
+            "--only-missing",
+            "--json",
+            "--open",
+            "save.b",
+        ]))
+        .expect("map arguments parse");
+        assert_eq!(parsed.marker.as_deref(), Some("gta-sa:tags:tag-001"));
+        assert_eq!(parsed.search.as_deref(), Some("Ganton"));
+        assert!(parsed.only_missing);
+        assert!(parsed.json);
+        assert!(parsed.open);
+        assert_eq!(parsed.save.as_deref(), Some(Path::new("save.b")));
+    }
+
+    fn sample_map_model() -> WorldMapModel
+    {
+        let layout = crate::capabilities::world_map::schema::parse_world_map(
+            r#"
+[image]
+source = { owner_file = true }
+
+[transform]
+world_min = [-100.0, -100.0]
+world_max = [100.0, 100.0]
+image_y_down = true
+
+[[layer]]
+category = "tags"
+position = { codec = "demo.positions" }
+"#,
+        )
+        .expect("sample map layout parses");
+        return WorldMapModel {
+            package: crate::capabilities::save_layout::UsedPackage {
+                id: "gta-sa".to_string(),
+                version: "0.1.0".to_string(),
+                content_identity: "identity".to_string(),
+            },
+            layout,
+            progress: crate::capabilities::progress::ProgressReport {
+                package: None,
+                game_percent: None,
+                true_percent_by_item: 0.0,
+                true_percent_by_category: 0.0,
+                categories: Vec::new(),
+            },
+            markers: vec![MapMarker {
+                package: "gta-sa".to_string(),
+                category: "tags".to_string(),
+                item_id: "tag-001".to_string(),
+                item_name: "Tag 1".to_string(),
+                state: MarkerState::Missing,
+                world: Some([10.0, 20.0]),
+            }],
+            image: None,
+            image_source_identity: None,
+        };
+    }
+
+    #[test]
+    fn map_marker_link_resolves_markers_and_reports_missing_ones()
+    {
+        let model = sample_map_model();
+        let marker = marker_for_link(&model, "gta-sa:tags:tag-001").expect("marker resolves");
+        assert_eq!(marker.item_name, "Tag 1");
+        let error = marker_for_link(&model, "gta-sa:tags:tag-999")
+            .expect_err("missing marker is refused");
+        assert!(
+            error.to_string().contains("was not found"),
+            "missing marker error names the marker: {error}"
+        );
+    }
+
+    #[test]
+    fn map_arguments_refuse_malformed_marker_specs()
+    {
+        for spec in ["only-two:parts", "a:b:c:d", ":b:c", "a::c", "a:b:"]
+        {
+            let error = parse_map_arguments(args(&["--marker", spec]))
+                .expect_err("malformed marker spec is refused");
+            assert!(
+                error.to_string().contains("<package>:<category>:<item>"),
+                "{spec}: {error}"
+            );
+        }
+        assert_eq!(
+            marker_spec_parts("pkg:cat:item").expect("valid marker spec"),
+            ("pkg", "cat", "item")
+        );
+        assert!(
+            parse_map_arguments(args(&["--save", "one.b", "two.b"])).is_err(),
+            "only one save may be supplied"
+        );
+        assert!(
+            parse_map_arguments(args(&["--save", "one.b", "--save", "two.b"])).is_err(),
+            "only one --save may be supplied"
+        );
+    }
 }

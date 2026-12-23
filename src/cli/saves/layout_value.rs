@@ -3,7 +3,7 @@
 use crate::capabilities::save_layout::annotated::{AnnotatedField, EditBounds, Endian, FieldType};
 use crate::prelude::AppError;
 
-pub(super) fn encode_field_value(
+pub(crate) fn encode_field_value(
     field: &AnnotatedField,
     edit: &EditBounds,
     endian: Endian,

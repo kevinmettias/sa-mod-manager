@@ -14,13 +14,13 @@ pub(in crate::ui::views) fn save_editor_controls(
     let blocks: Vec<(usize, String)> = editor
         .loaded
         .as_ref()
-        .map(|loaded| {
-            loaded
-                .save
+        .and_then(|loaded| return loaded.save.as_ref())
+        .map(|save| {
+            return save
                 .blocks
                 .iter()
-                .map(|block| (block.number, block.name.clone()))
-                .collect()
+                .map(|block| return (block.number, block.name.clone()))
+                .collect::<Vec<(usize, String)>>();
         })
         .unwrap_or_default();
     ui.horizontal(|ui| {
@@ -101,6 +101,10 @@ pub(in crate::ui::views) fn save_editor_new_address(
     action: &mut Option<SaveEditorAction>,
 )
 {
+    if editor.loaded.as_ref().is_some_and(|loaded| return loaded.package.is_some())
+    {
+        return;
+    }
     ui.horizontal(|ui| {
         ui.label("Address");
         ui.add_sized(
@@ -129,6 +133,10 @@ pub(in crate::ui::views) fn save_editor_preset(
     action: &mut Option<SaveEditorAction>,
 )
 {
+    if editor.loaded.as_ref().is_some_and(|loaded| return loaded.package.is_some())
+    {
+        return;
+    }
     let presets = preset_list();
     let last = presets.len().saturating_sub(1);
     let choice = editor.preset_choice.min(last);

@@ -390,13 +390,13 @@ pub(crate) use save_sets::{
     unlink_save_artifact, BranchSaveSet, RevisionLabel, SaveArtifactKey, SaveArtifactLink,
     SaveRevisionTarget,
     list_save_sets,
-    profile_save_set, prune_save_objects, read_save_set_index, is_save_set_present,
+    profile_save_set, prune_save_objects, read_save_set_index, is_save_set_present, save_objects_root,
     set_profile_save_set,
 };
 pub(crate) use saves::{
     SaveFile, SavePolicyOverrides, discover_save_root_for_policy, discover_save_root_for_rules,
     match_save_name_with_plugin, save_spec_matches_file_name,
-    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
+    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save,
     scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use saves_reconstruction::{

@@ -1,7 +1,7 @@
 //! `saves inspect`: read-only GTA SA save metadata (size, checksum, version, name, money, missions).
 
 use crate::prelude::fs;
-use super::layout::{load_route, print_layout};
+use super::layout::{SaveCommandRoute, print_layout, resolve_save_command_route};
 use super::{AppError, PathBuf, usage_error, inspect_save_file, print_json_report};
 
 pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -32,7 +32,7 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
     let path = path.ok_or_else(|| usage_error("saves inspect needs a save file"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    if let Some(route) = load_route(&path, &bytes)?
+    if let SaveCommandRoute::Interpreter(route) = resolve_save_command_route(&path, &bytes)?
     {
         let annotated = route.interpret(&bytes)?;
         if json

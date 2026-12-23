@@ -515,66 +515,13 @@ fn register_declared_builtin(
     return Ok(());
 }
 
-/// Built-in codec declarations from all loaded packages, cached while the
-/// package root directories are unchanged.
+/// Built-in codec declarations from all loaded packages.
 fn package_builtin_codecs()
 -> Vec<crate::capabilities::package_store::BuiltinCodecSpec>
 {
-    type Signature = Vec<(PathBuf, Option<std::time::SystemTime>)>;
-    static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<Option<(Signature, Vec<crate::capabilities::package_store::BuiltinCodecSpec>)>>,
-    > = std::sync::OnceLock::new();
-    let Ok(roots) = crate::capabilities::platform_package_roots() else
-    {
-        return Vec::new();
-    };
-    let mut signature = Vec::new();
-    for root in roots
-        .configured
-        .iter()
-        .chain([&roots.installed, &roots.bundled])
-    {
-        signature.push((
-            root.clone(),
-            std::fs::metadata(root)
-                .and_then(|metadata| metadata.modified())
-                .ok(),
-        ));
-    }
-    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
-    let mut guard = cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some((known, builtins)) = guard.as_ref()
-        && *known == signature
-    {
-        return builtins.clone();
-    }
-    let Ok(packages) = crate::capabilities::load_packages(&roots) else
-    {
-        return Vec::new();
-    };
-    let mut builtins = Vec::new();
-    for record in packages.records()
-    {
-        let Some(resolved) = packages.resolved(&record.id) else
-        {
-            continue;
-        };
-        let Some(spec) = resolved.codecs.as_ref() else
-        {
-            continue;
-        };
-        for builtin in &spec.builtins
-        {
-            if !builtins.contains(builtin)
-            {
-                builtins.push(builtin.clone());
-            }
-        }
-    }
-    *guard = Some((signature, builtins.clone()));
-    return builtins;
+    return crate::capabilities::PackageCatalogs::from_platform()
+        .builtin_codecs()
+        .to_vec();
 }
 
 #[cfg(test)]
@@ -612,12 +559,13 @@ pub(crate) struct CodecSet
 
 impl CodecSet
 {
-    pub(crate) fn new() -> Self
+    /// Build a codec set from the host's loaded package catalogues.
+    pub(crate) fn from_catalogs(catalogs: &crate::capabilities::PackageCatalogs) -> Self
     {
         let mut registry = CodecRegistry::new();
-        for declaration in package_builtin_codecs()
+        for declaration in catalogs.builtin_codecs()
         {
-            if let Err(err) = register_declared_builtin(&mut registry, &declaration)
+            if let Err(err) = register_declared_builtin(&mut registry, declaration)
             {
                 crate::logging::log_warn!(
                     "skipping package-declared codec implementation: {err}"
@@ -628,6 +576,11 @@ impl CodecSet
             registry,
             external: RefCell::new(BTreeMap::new()),
         };
+    }
+
+    pub(crate) fn new() -> Self
+    {
+        return Self::from_catalogs(&crate::capabilities::PackageCatalogs::from_platform());
     }
 
     /// Declare a codec a loaded package ships as a sandboxed module.
@@ -1283,6 +1236,21 @@ mod tests
                 .iter()
                 .any(|(namespace, suffix)| namespace == "gta-sa" && suffix == "-positions"),
             "bundled package data declares the GTA SA positions codec family"
+        );
+    }
+
+    #[test]
+    fn codec_set_uses_only_the_host_supplied_catalog()
+    {
+        let empty = CodecSet::from_catalogs(&crate::capabilities::PackageCatalogs::default());
+        assert!(empty.registry.item_names.is_empty());
+        assert!(empty.registry.marker_patterns.is_empty());
+        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
+        let populated = CodecSet::from_catalogs(&catalogs);
+        assert!(
+            !populated.registry.item_names.is_empty()
+                || !populated.registry.marker_patterns.is_empty()
+                || !populated.registry.map_decoders.is_empty()
         );
     }
 

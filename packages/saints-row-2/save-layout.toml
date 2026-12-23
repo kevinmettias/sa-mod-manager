@@ -4,6 +4,7 @@
 [[format]]
 id = "bbsave"
 match = { name_glob = "*.bbsave", size = 0x3AB58 }
+route = true
 struct_size = 0x3AC00
 endian = "little"
 

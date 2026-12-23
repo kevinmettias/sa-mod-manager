@@ -106,12 +106,30 @@ Sources:
   that already share the newest modification time, or order a legacy
   manifest that recorded none.
 
-## Map image and world bounds
+## Map image and world bounds (M24 research)
 
-- The pause/radar map image is part of the game's own texture data and is not
-  shipped or committed in this repository (OD3). The exact archive/texture
-  name and extraction path are not yet measured. *Confidence: unknown.*
-  *Source: not yet measured; open research item.*
-- The world-to-image bounds/calibration for the pause map are not yet
-  measured. *Confidence: unknown.* *Source: not yet measured; open research
-  item.*
+- **Archive and textures.** `pc/models/cdimages/radar.img` (Complete Edition:
+  `update/pc/models/cdimages/radar.img`) is an IMG v3 archive holding 63
+  `radarNN.wtd` HUD tiles and 63 `fradarNN.wtd` pause-map tiles; the four
+  quarter-map `map.dds` images are in `pc/textures/frontend_360.wtd`; blips are
+  in `pc/textures/blips.wtd`. The image is extracted at run time and never
+  committed (OD3). *Confidence: documented from community tooling.* *Source:
+  galaxygas/Eyefinder PR #13 (`gta4_radar_seams.rs`, SparkIV WTD decoder);
+  GTAmodding/GTAIV-Issues-List #218.*
+- **Texture formats.** WTD dictionaries are pgDictionary of grcTexturePC in
+  RSC5 type 8, deflate-compressed, with DXT1/DXT3/DXT5/A8R8G8B8/L8 and mip
+  chains; `frontend_360.wtd` quarters are 512x512 in vanilla and `fradarNN`
+  tiles are reported as 512x512 by map mods (one mod claims 256x256 vanilla
+  `radarNN` tiles). *Confidence: inferred -- sources disagree on vanilla tile
+  size.* *Source: Eyefinder PR #13; GTAinside/Nexus map mod listings.*
+- **Zoom/tile role.** Zooms 1-3 use the four `map.dds` quarters; zooms 4-5 use
+  `fradarNN.wtd`; the in-game HUD uses `radarNN.wtd`. Pause-map seam offsets
+  are about 2.5 px for `frontend_360` and 0.5 px for `fradar`/`radar`.
+  *Confidence: documented.* *Source: GTAIV-Issues-List #218.*
+- **World bounds and marker positions.** No cited world-to-image transform or
+  per-category marker position source is established yet; these remain open
+  research items and are not guessed in package data. *Confidence: unknown.*
+  The map sources are [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pull/13)
+  and [GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218);
+  the save/stat tables are [GTAMods Saves (GTA 4)](https://gtamods.com/wiki/Saves_(GTA_4))
+  and [GTAMods List of statistics (GTA4)](https://gtamods.com/wiki/List_of_statistics_(GTA4)).

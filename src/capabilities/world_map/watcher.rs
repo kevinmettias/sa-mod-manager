@@ -75,8 +75,12 @@ impl SaveWatcher
             }
         }
         changed_paths.sort();
-        self.emitted = self.observed.clone();
         self.pending_since = None;
+        if changed_paths.is_empty()
+        {
+            return Ok(None);
+        }
+        self.emitted = self.observed.clone();
         return Ok(Some(SaveChange { changed_paths }));
     }
 }

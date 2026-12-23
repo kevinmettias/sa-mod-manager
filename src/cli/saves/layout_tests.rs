@@ -2,7 +2,7 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::save_layout::UsedPackage;
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence, Endian};
 use crate::prelude::*;
-use super::layout::{SaveRoute, route_from_layout};
+use super::layout::{SaveRoute, display_field, route_from_layout};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 
 fn repo_path(parts: &[&str]) -> PathBuf
@@ -149,6 +149,18 @@ fn sr2_save_layout_interprets_the_fixture_with_literal_values()
 }
 
 #[test]
+fn sr2_save_layout_displays_scaled_values_to_the_scales_decimals()
+{
+    let bytes = fixture_bytes();
+    let route = sr2_route();
+    let annotated = route.interpret(&bytes).expect("interpret the SR2 fixture");
+    let mut cash = annotated_field(&annotated, "player.cash").clone();
+    cash.value = serde_json::json!(61_791.0);
+
+    assert_eq!(display_field(&cash), "61791.00");
+}
+
+#[test]
 fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
 {
     let root = temp_root("patch");
@@ -176,7 +188,7 @@ fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
     let change = report.changes.first().expect("one change");
     assert_eq!(change.address, "player.cash");
     assert_eq!(change.old, "42622.75");
-    assert_eq!(change.new, "85600.5");
+    assert_eq!(change.new, "85600.50");
     let backup = report.backup.as_deref().expect("in-place backup recorded");
     assert_eq!(fs::read(backup).expect("read backup"), original);
 

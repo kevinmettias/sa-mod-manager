@@ -107,6 +107,8 @@ pub(super) struct FormatSchema
     pub(super) id: String,
     #[serde(rename = "match")]
     pub(super) match_rule: MatchSchema,
+    #[serde(default)]
+    pub(super) route: bool,
     pub(super) struct_size: Option<usize>,
     pub(super) decode: Option<String>,
     pub(super) endian: Endian,

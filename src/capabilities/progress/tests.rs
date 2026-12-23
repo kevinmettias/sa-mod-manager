@@ -95,16 +95,25 @@ fn progress_evaluates_categories_unknown_items_and_manual_marks()
 
     let snapshots = report.categories.get(1).expect("snapshots category");
     assert_eq!(snapshots.done, 3);
-    assert_eq!(snapshots.missing, 2);
-    assert_eq!(snapshots.unknown, 0);
+    assert_eq!(snapshots.missing, 0);
+    assert_eq!(snapshots.unknown, 5);
     assert_eq!(snapshots.total, 5);
+    assert_eq!(snapshots.count, Some(3));
+    assert_eq!(
+        snapshots.unknown_reason.as_deref(),
+        Some("the save stores only a count")
+    );
     assert_eq!(format!("{:.2}", snapshots.percent), "60.00");
-    let missing_ids: Vec<&str> = snapshots
-        .missing_items
+    assert!(snapshots.missing_items.is_empty());
+    let unknown_ids: Vec<&str> = snapshots
+        .unknown_items
         .iter()
         .map(|item| item.id.as_str())
         .collect();
-    assert_eq!(missing_ids, vec!["snapshot-03", "snapshot-04"]);
+    assert_eq!(
+        unknown_ids,
+        vec!["snapshot-00", "snapshot-01", "snapshot-02", "snapshot-03", "snapshot-04"]
+    );
 
     let jumps = report.categories.get(2).expect("jumps category");
     assert_eq!(jumps.done, 1);

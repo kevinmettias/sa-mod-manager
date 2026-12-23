@@ -25,6 +25,7 @@ mod startup;
 mod state_reload;
 mod action_status;
 mod frame_update;
+mod save_watch;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, OivInputs, UiInputs};
@@ -33,9 +34,10 @@ pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
-pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorRow, SaveEditorTab};
+pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorPackage, SaveEditorRow, SaveEditorTab};
 pub(super) use self::completion_panel::CompletionPanelState;
 pub(super) use self::map_panel::MapPanelState;
+pub(super) use self::save_watch::SaveWatchState;
 pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
 pub(super) use self::update_panel::UpdatePanelState;
@@ -99,7 +101,7 @@ impl SteamHandoff
     }
 }
 
-pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener) -> Result<UiClosed, AppError>
+pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marker: Option<String>) -> Result<UiClosed, AppError>
 {
     let preferences = UiPreferences::load();
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
@@ -121,6 +123,7 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener) -> Result
     let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
         let mut application = SanAndreasModUi::new(game_root, preferences);
         application.open_for_steam(window_handoff);
+        application.apply_map_deep_link(map_marker);
         let boxed_application: Box<dyn eframe::App> = Box::new(application);
         Ok(boxed_application)
     });
@@ -197,6 +200,9 @@ pub(super) struct SanAndreasModUi
     pub(super) completion: CompletionPanelState,
     /// The Map view's loaded model and marker filters.
     pub(super) map_panel: MapPanelState,
+    pub(super) map_deep_link: Option<String>,
+    /// Polls the live save root and object store for settled save writes.
+    pub(super) save_watch: Option<SaveWatchState>,
     /// Explicit acknowledgement that a provider without write isolation can
     /// modify existing base and mod-source files.
     pub(super) vfs_accept_writes: bool,
