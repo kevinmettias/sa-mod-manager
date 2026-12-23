@@ -77,7 +77,7 @@ fn save_metadata_plugin_path(path: &Path, action: &str) -> Result<serde_json::Va
             "no loaded package enables save metadata inspection".to_string(),
         ));
     };
-    let install_root = path.parent().unwrap_or(Path::new("."));
+    let install_root = crate::reporting::containing_directory(path);
     let relative = path
         .strip_prefix(install_root)
         .unwrap_or(path)

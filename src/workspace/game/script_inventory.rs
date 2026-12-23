@@ -45,7 +45,7 @@ pub(crate) fn cleo_script_version<'a>(
 
 fn file_check(path: &Path, action: &str) -> bool
 {
-    let root = path.parent().unwrap_or(Path::new("."));
+    let root = crate::reporting::containing_directory(path);
     let payload = serde_json::json!({
         "root": slash_path(root),
         "path": slash_path(path),

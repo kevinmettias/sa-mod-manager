@@ -19,7 +19,7 @@ pub(crate) use names::{
     is_change_log_name, is_legal_document_name, is_parenthesized_name, is_readme_name, is_reference_folder_name,
     is_superseded_folder_name, is_system_metadata_name, is_os_metadata_path, is_text_document_name,
     is_translation_folder_name, is_uninstall_path, normalize_path, option_family_root,
-    is_same_game_path, normalize_game_file_path, is_contained_relative_path, absolute_path, variant_family_key, file_stem, name_words,
+    is_same_game_path, normalize_game_file_path, is_contained_relative_path, absolute_path, containing_directory, variant_family_key, file_stem, name_words,
     compact_name,
     is_path_under_folder,
 };

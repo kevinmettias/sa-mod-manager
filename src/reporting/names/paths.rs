@@ -23,6 +23,22 @@ pub(crate) fn is_contained_relative_path(path: &str) -> bool
 /// given. A path the manager records (a game root in a journal, a package in
 /// `mod.json`) is read again later, often from another working folder, where a
 /// relative one names other files.
+/// The directory holding `path`. A bare file name (`out.img`) has an empty
+/// parent path from `Path::parent`, which names no directory; the current
+/// folder is the directory that holds it.
+pub(crate) fn containing_directory(path: &std::path::Path) -> &std::path::Path
+{
+    let Some(parent) = path.parent() else
+    {
+        return std::path::Path::new(".");
+    };
+    if parent.as_os_str().is_empty()
+    {
+        return std::path::Path::new(".");
+    }
+    return parent;
+}
+
 pub(crate) fn absolute_path(path: std::path::PathBuf) -> std::path::PathBuf
 {
     // condition-operand: allow: the operand is one yes-or-no question about the path or state it names; a predicate would hold the identical chain one call away from the reader

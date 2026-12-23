@@ -375,7 +375,7 @@ pub(crate) fn inspect_img_archive(
     filter: Option<&str>,
 ) -> Result<ImgInfo, AppError>
 {
-    let root = path.parent().unwrap_or(Path::new("."));
+    let root = crate::reporting::containing_directory(path);
     let response = invoke_img_plugin(
         root,
         serde_json::json!({
@@ -426,7 +426,7 @@ pub(crate) fn extract_img_entry(
     output: &Path,
 ) -> Result<ImgEntryReport, AppError>
 {
-    let root = source.parent().unwrap_or(Path::new("."));
+    let root = crate::reporting::containing_directory(source);
     let response = invoke_img_plugin(
         root,
         serde_json::json!({
@@ -606,7 +606,7 @@ pub(crate) fn remove_img_entry(
 
 pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
 {
-    let root = path.parent().unwrap_or(Path::new("."));
+    let root = crate::reporting::containing_directory(path);
     let response = invoke_img_plugin(
         root,
         serde_json::json!({

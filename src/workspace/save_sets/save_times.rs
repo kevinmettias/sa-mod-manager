@@ -79,7 +79,7 @@ fn recency_key(path: &Path, name: &str) -> Option<SaveRecencyKey>
     {
         return None;
     };
-    let install_root = path.parent().unwrap_or(Path::new("."));
+    let install_root = crate::reporting::containing_directory(path);
     let relative = path
         .strip_prefix(install_root)
         .unwrap_or(path)

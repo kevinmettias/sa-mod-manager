@@ -7,7 +7,7 @@ mod folder_roles;
 mod variant_families;
 
 pub(crate) use self::paths::{
-    absolute_path, file_name, file_stem, is_contained_relative_path, is_drive_segment, is_path_under_folder,
+    absolute_path, containing_directory, file_name, file_stem, is_contained_relative_path, is_drive_segment, is_path_under_folder,
     is_same_game_path, normalize_game_file_path, normalize_path,
 };
 pub(crate) use self::spelling::{compact_name, is_parenthesized_name, name_words};
