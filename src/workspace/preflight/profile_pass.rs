@@ -168,7 +168,7 @@ pub(crate) fn preflight_profile_verified(
             }
         }
         let mut review_blocked = false;
-        if let Some(shape) = config.shape.map(|shape| shape.as_str())
+        if let Some(shape) = config.shape.as_ref().map(|shape| shape.as_str())
             && has_review_requirement(shape)
             && config.review != Some(crate::model::ReviewState::Approved)
         {

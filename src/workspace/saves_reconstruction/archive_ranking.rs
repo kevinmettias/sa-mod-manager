@@ -46,6 +46,7 @@ pub(crate) fn reconstruct_save(
             let Some(extension) = file.extension().and_then(OsStr::to_str) else {
                 continue;
             };
+            // extension-vocabulary: allow: generic archive container formats the host scans
             if !matches!(
                 extension.to_ascii_lowercase().as_str(),
                 "zip" | "7z" | "rar" | "wrap"

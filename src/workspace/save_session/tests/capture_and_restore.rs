@@ -126,7 +126,7 @@ fn a_session_coordinates_multiple_save_roots()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-#[cfg(feature = "gta-sa-save")]
+#[cfg(test)]
 #[test]
 fn session_diff_reports_semantic_progress()
 {

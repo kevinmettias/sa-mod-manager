@@ -166,7 +166,7 @@ pub(super) fn validate_bootstrap_uninstall_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_bootstrap_uninstall"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateBootstrapUninstall))
     {
         return Ok(());
     }
@@ -175,17 +175,14 @@ pub(super) fn validate_bootstrap_uninstall_with_plugins(
     let payload = serde_json::json!({ "manifest": manifest_value });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_bootstrap_uninstall")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateBootstrapUninstall)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_bootstrap_uninstall",
+            crate::capabilities::PluginOperation::ValidateBootstrapUninstall.id(),
             &payload,
         )?;
         let accepted = response

@@ -400,3 +400,21 @@ fn the_folder_a_readme_copies_from_is_not_copied_itself()
     );
     fs::remove_dir_all(&root).expect("the test fixture is created before this assertion reads it");
 }
+
+#[test]
+fn equally_specific_path_sources_are_ambiguous()
+{
+    let candidates = vec![
+        "dir1/Proper Fixes".to_string(),
+        "dir2/Proper Fixes".to_string(),
+    ];
+    assert_eq!(
+        super::super::super::infer_source_from_line(
+            "copy dir1/proper fixes or dir2/proper fixes to your modloader folder",
+            &candidates,
+            "",
+        ),
+        None,
+        "two equally specific spelled paths are left for review"
+    );
+}

@@ -1,5 +1,7 @@
-# Codec implementations the host provides for Saints Row: The Third package data.
+# Codec modules the Saints Row: The Third package provides for its own data.
 
 [[builtin]]
 id = "saints-row-3.vbm-pc"
-implementation = "saints-row-3.vbm-pc"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "map_image"]

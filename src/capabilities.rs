@@ -3,15 +3,16 @@
 //! game or adapter.
 
 pub(crate) mod package_store;
+pub(crate) mod plugin_operations;
 pub(crate) mod progress;
 pub(crate) mod raw_view;
 pub(crate) mod save_layout;
 pub(crate) mod world_map;
 
+pub(crate) use self::plugin_operations::{PluginOperation, invoke_package_plugin};
 pub(crate) use self::package_store::{
     PackageOutcome, PackageRecord, PackageRoots, PackageShadow, PackageSourceKind,
-    compiled_img_archive_declared, compiled_save_codec_declared,
-    compiled_save_recency_declared, compiled_special_k_declared, load_packages,
+    global_plugin_for_operation, global_strategy_plugin, load_packages,
     platform_package_roots,
 };
 pub(crate) use self::save_layout::{

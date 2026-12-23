@@ -24,7 +24,7 @@ use self::readme::{
 use self::readme::{
     LineNeedle, README_PLACEMENT_TARGET_STRATEGY, game_name_aliases, has_game_root_mention, has_install_folder_name,
     has_line_token, has_load_before_marker, has_negated_requirement, has_readme_injectable_table,
-    infer_source_from_line, is_candidate_ancestor, is_change_log_document, is_streaming_nodes, normalize_readme_line,
+    infer_source_from_line, is_candidate_ancestor, is_change_log_document, layout_file_name_matches, normalize_readme_line,
 };
 #[cfg(test)]
 pub(crate) use self::readme::{
@@ -71,9 +71,9 @@ pub(crate) fn analyze_package_with_options(
     options: AnalyzeOptions,
 ) -> Result<PackageReport, AppError>
 {
-    let kind = package_kind_or_error(package)?;
-    let entries = package_entries(package)?;
     let context = crate::game::GameContext::resolve(game_root);
+    let kind = package_kind_or_error(package, &context)?;
+    let entries = package_entries(package)?;
     let mut report = empty_package_report(package, game_root, kind, entries);
     collect_wrap_manifest_roots(&mut report)?;
     classify_entries(&mut report, &context);
@@ -111,7 +111,7 @@ pub(crate) fn analyze_package_with_options(
     return Ok(report);
 }
 
-fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
+fn package_kind_or_error(package: &Path, context: &crate::game::GameContext) -> Result<PackageKind, AppError>
 {
     // A later volume of a split archive cannot be read on its own; point at the
     // first volume rather than failing with the extractor's raw error.
@@ -132,6 +132,13 @@ fn package_kind_or_error(package: &Path) -> Result<PackageKind, AppError>
         .extension()
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
+    if let Some((tool, reason)) = context.manual_payload_rule(&extension)
+    {
+        return Err(AppError::Usage(format!(
+            "`{}` is a .{extension} package: {reason}; import it with {tool} on the game install instead",
+            package.display()
+        )));
+    }
     if let Some(container) = external_container(&extension)
     {
         return Err(AppError::Usage(format!(

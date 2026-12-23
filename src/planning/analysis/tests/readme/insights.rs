@@ -1,16 +1,19 @@
 //! Tests for readme insights: payload choice tables and recognized layouts.
 
 use crate::prelude::FixtureValue;
-use super::super::super::is_streaming_nodes;
+use super::super::super::layout_file_name_matches;
 use super::*;
 
 #[test]
 fn streaming_nodes_files_are_recognized()
 {
-    assert!(is_streaming_nodes("modloader/x/nodes0.dat"));
-    assert!(is_streaming_nodes("NODES63.DAT"));
-    assert!(!is_streaming_nodes("nodes.dat"));
-    assert!(!is_streaming_nodes("handling.cfg"));
+    let matches = |path: &str| {
+        return layout_file_name_matches(path, Some("nodes"), Some(".dat"), true);
+    };
+    assert!(matches("modloader/x/nodes0.dat"));
+    assert!(matches("NODES63.DAT"));
+    assert!(!matches("nodes.dat"));
+    assert!(!matches("handling.cfg"));
 }
 
 #[test]

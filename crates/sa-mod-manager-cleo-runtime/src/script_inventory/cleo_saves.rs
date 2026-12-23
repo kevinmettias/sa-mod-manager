@@ -1,5 +1,6 @@
 //! The CLEO runtime save-data folder.
 
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use crate::{CleoLayout, list_matching};
 
 /// Inventory of the package-declared CLEO saves folder — runtime-generated
@@ -10,12 +11,12 @@ pub(super) fn print_cleo_saves(layout: Option<&CleoLayout>)
     {
         return;
     };
-    if !dir.is_dir()
+    if !fs::is_dir(dir)
     {
         return;
     }
     let files = list_matching(dir, |_| true);
-    println!(
+    inventory_println!(
         "CLEO saves     : {} (runtime user data, not mod content)",
         files.len()
     );

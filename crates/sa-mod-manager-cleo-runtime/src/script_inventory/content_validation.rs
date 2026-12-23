@@ -1,6 +1,6 @@
 //! Scripts and plugins whose bytes contradict their extension, found by the PE image magic.
 
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::{Path, PathBuf};
 
 pub(super) const SHORT_MAGIC_BYTES: usize = 2;
@@ -36,10 +36,10 @@ pub(super) fn print_cleo_content_validation(cleo_scripts: &[PathBuf], cleo_plugi
     {
         return;
     }
-    println!("CLEO content check:");
+    inventory_println!("CLEO content check:");
     for problem in problems
     {
-        println!("  WARNING: {problem}");
+        inventory_println!("  WARNING: {problem}");
     }
 }
 

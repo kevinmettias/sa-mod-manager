@@ -17,7 +17,7 @@ pub(super) fn create_live_revision(
         "live",
         None,
     );
-    revision.save_metadata = save_metadata_from_roots(roots);
+    revision.save_metadata = save_metadata_from_roots(game_root, roots);
     store_revision(
         name,
         &RevisionStore {

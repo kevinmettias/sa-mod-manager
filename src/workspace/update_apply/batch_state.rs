@@ -21,6 +21,7 @@ impl BatchState
 {
     pub(super) fn parse(value: &str) -> Option<Self>
     {
+        // dispatch-table: allow: persisted update batch state vocabulary
         return match value
         {
             "running" => Some(Self::Running),

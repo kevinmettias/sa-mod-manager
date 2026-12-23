@@ -52,6 +52,7 @@ pub(crate) fn apply_safe_doctor_fixes(
                     game_root,
                     path: &ini,
                     content: &content,
+                    // domain-vocabulary: allow: stable journal operation key
                     description: "modloader-prune",
                 },
             )?;
@@ -89,22 +90,37 @@ pub(crate) fn prune_stale_managed_profiles(game_root: &Path) -> Result<Modloader
                 .collect()
         })
         .unwrap_or_default();
-    #[cfg(feature = "modloader-ini")]
+    let live_values: Vec<serde_json::Value> = live
+        .iter()
+        .map(|name| return serde_json::Value::String(name.clone()))
+        .collect();
+    let mut payload = serde_json::json!({
+        "text": text,
+        "live_managed_profiles": live_values,
+    });
+    let Some(response) = crate::planning::invoke_modloader_ini("prune_stale_profiles", &mut payload)
+    else
     {
-        let pruned = sa_mod_manager_modloader_ini::prune_stale_managed_profiles_text(&text, &live);
-        result.removed_profiles = pruned.removed_profiles;
-        result.reset_active_profile = pruned.reset_active_profile;
-        if let Some(rendered) = pruned.rendered
-        {
-            result.rendered = Some(super::modloader_priority::encode_ini_as_read(&rendered, &text, encoding)?);
-        }
+        let _ = encoding;
         return Ok(result);
-    }
-    #[cfg(not(feature = "modloader-ini"))]
+    };
+    if let Some(removed) = response.get("removed_profiles").and_then(serde_json::Value::as_array)
     {
-        let _ = (text, live, encoding);
-        return Ok(result);
+        result.removed_profiles = removed
+            .iter()
+            .filter_map(serde_json::Value::as_str)
+            .map(str::to_string)
+            .collect();
     }
+    result.reset_active_profile = response
+        .get("reset_active_profile")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
+    if let Some(rendered) = response.get("rendered").and_then(serde_json::Value::as_str)
+    {
+        result.rendered = Some(super::modloader_priority::encode_ini_as_read(rendered, &text, encoding)?);
+    }
+    return Ok(result);
 }
 
 #[cfg(test)]

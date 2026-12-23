@@ -1,63 +1,64 @@
-//! ModLoader priority reads and compatibility re-exports for the extracted ini parser.
+//! ModLoader priority reads through the package-declared `modloader_ini` plugin.
 
 use super::{
     Path, modloader_active_profile, modloader_managed_profile_name, read_modloader_ini,
     ini_sections,
 };
-#[cfg(feature = "modloader-ini")]
-pub(crate) use sa_mod_manager_modloader_ini::{
-    MODLOADER_BUILTIN_DEFAULT_PRIORITY, ModLoaderPriorities, parse_modloader_priorities,
-    parse_modloader_priorities_for,
-};
+use std::collections::BTreeMap;
 
-#[cfg(not(feature = "modloader-ini"))]
-mod unavailable
+pub(crate) const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
+
+#[derive(Clone, Default, serde::Deserialize)]
+pub(crate) struct ModLoaderPriorities
 {
-    use std::collections::BTreeMap;
+    pub(crate) default: i32,
+    pub(crate) by_folder: BTreeMap<String, i32>,
+}
 
-    pub(crate) const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
-
-    #[derive(Clone, Default)]
-    pub(crate) struct ModLoaderPriorities
+impl ModLoaderPriorities
+{
+    pub(crate) fn for_folder(&self, folder: &str) -> i32
     {
-        pub(crate) default: i32,
-        pub(crate) by_folder: BTreeMap<String, i32>,
-    }
-
-    impl ModLoaderPriorities
-    {
-        pub(crate) fn for_folder(&self, folder: &str) -> i32
-        {
-            return self
-                .by_folder
-                .get(&folder.to_ascii_lowercase())
-                .copied()
-                .unwrap_or(self.default);
-        }
-    }
-
-    pub(crate) fn parse_modloader_priorities(_text: &str) -> ModLoaderPriorities
-    {
-        return ModLoaderPriorities {
-            default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
-            by_folder: BTreeMap::new(),
-        };
-    }
-
-    pub(crate) fn parse_modloader_priorities_for(
-        _text: &str,
-        _profile: &str,
-    ) -> ModLoaderPriorities
-    {
-        return parse_modloader_priorities("");
+        return self
+            .by_folder
+            .get(&folder.to_ascii_lowercase())
+            .copied()
+            .unwrap_or(self.default);
     }
 }
 
-#[cfg(not(feature = "modloader-ini"))]
-pub(crate) use self::unavailable::{
-    MODLOADER_BUILTIN_DEFAULT_PRIORITY, ModLoaderPriorities, parse_modloader_priorities,
-    parse_modloader_priorities_for,
-};
+fn decode_priorities(response: serde_json::Value) -> Option<ModLoaderPriorities>
+{
+    return serde_json::from_value(response.get("priorities")?.clone()).ok();
+}
+
+pub(crate) fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
+{
+    let mut payload = serde_json::json!({ "text": text });
+    if let Some(response) = super::invoke_modloader_ini("parse_priorities", &mut payload)
+        && let Some(priorities) = decode_priorities(response)
+    {
+        return priorities;
+    }
+    return ModLoaderPriorities {
+        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        by_folder: BTreeMap::new(),
+    };
+}
+
+pub(crate) fn parse_modloader_priorities_for(
+    text: &str,
+    profile: &str,
+) -> ModLoaderPriorities
+{
+    let mut payload = serde_json::json!({ "text": text, "profile": profile });
+    if let Some(response) = super::invoke_modloader_ini("parse_priorities_for", &mut payload)
+        && let Some(priorities) = decode_priorities(response)
+    {
+        return priorities;
+    }
+    return parse_modloader_priorities("");
+}
 
 /// Read and parse `<game_root>/modloader/modloader.ini`, if present, as the
 /// game applies it when launched normally: for the active ModLoader profile.

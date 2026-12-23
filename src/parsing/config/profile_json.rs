@@ -53,7 +53,7 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
     let own_state = is_stored_profile_path(path)
         .then(|| path.parent().and_then(Path::parent))
         .flatten();
-    let mods = raw
+    let mods: Vec<ProfileModEntry> = raw
         .mods
         .into_iter()
         .map(|entry| profile_mod_entry_from_json(entry, &game_root))
@@ -65,6 +65,32 @@ pub(crate) fn read_profile_json(path: &Path) -> Result<ProfileJson, AppError>
             return entry;
         })
         .collect();
+    let mut seen_mod_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in &mods
+    {
+        if !seen_mod_ids.insert(entry.id.to_ascii_lowercase())
+        {
+            return Err(AppError::Usage(format!(
+                "profile {} declares mod `{}` more than once",
+                path.display(),
+                entry.id
+            )));
+        }
+        let mut override_sources: std::collections::BTreeSet<String> =
+            std::collections::BTreeSet::new();
+        for source in entry.root_overrides.keys()
+        {
+            let normalized = source.replace('\\', "/").to_ascii_lowercase();
+            if !override_sources.insert(normalized)
+            {
+                return Err(AppError::Usage(format!(
+                    "profile {} mod `{}` declares root override `{source}` more than once",
+                    path.display(),
+                    entry.id
+                )));
+            }
+        }
+    }
     let launch_args = raw.launch_args.unwrap_or_default();
     let launch_env = raw.launch_env.unwrap_or_default();
     return Ok(ProfileJson {

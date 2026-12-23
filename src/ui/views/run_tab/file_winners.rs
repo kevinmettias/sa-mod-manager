@@ -68,7 +68,13 @@ impl SanAndreasModUi
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.inputs.winner_pattern)
-                        .hint_text("modloader/Mod/file.dat"),
+                        .hint_text(format!(
+                            "{}/Mod/file.dat",
+                            crate::constants::loader_component_words()
+                                .first()
+                                .cloned()
+                                .unwrap_or_else(|| return "loader".to_string())
+                        )),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],

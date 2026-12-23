@@ -128,6 +128,7 @@ fn image_name_score(path: &Path) -> u32
 
 pub(crate) fn is_supported_image(path: &Path) -> bool
 {
+    // extension-vocabulary: allow: generic image formats the host thumbnailer supports
     return matches!(
         path.extension()
             .and_then(OsStr::to_str)

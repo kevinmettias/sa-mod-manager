@@ -49,6 +49,7 @@ impl Level
     /// `None` so the caller can fall back to the default.
     pub(crate) fn from_name(name: &str) -> Option<Self>
     {
+        // dispatch-table: allow: log level configuration vocabulary
         return match name.trim().to_ascii_lowercase().as_str() {
             "error" => Some(Level::Error),
             "warn" | "warning" => Some(Level::Warn),

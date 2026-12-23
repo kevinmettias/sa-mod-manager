@@ -64,6 +64,7 @@ pub(crate) fn rewrite_game_file_journaled(
         game_root: rewrite.game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: crate::planning::DeploymentExecution::default(),
     };
     apply_generated_bytes_with_journal(rewrite.content, rewrite.path, &mut copy_context)?;
     sync_journal(&mut journal)?;

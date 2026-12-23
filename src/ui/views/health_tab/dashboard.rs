@@ -18,6 +18,14 @@ impl SanAndreasModUi
     /// disk work happens on every frame.
     pub(in crate::ui) fn health_panel(&mut self, ui: &mut egui::Ui)
     {
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
+        let loader_folder_example = crate::constants::loader_component_words()
+            .first()
+            .cloned()
+            .unwrap_or_else(|| return loader_label.to_lowercase());
         ui.horizontal(|ui| {
             ui.heading("Health");
             if ui.button("Refresh").clicked()
@@ -39,7 +47,7 @@ impl SanAndreasModUi
                 self.collect_old_runs();
             }
             if ui
-                .button("Prune ModLoader profiles")
+                .button(format!("Prune {loader_label} profiles"))
                 .on_hover_text("Journaled removal of stale [Profiles.SAMM_*] sections")
                 .clicked()
             {
@@ -47,11 +55,11 @@ impl SanAndreasModUi
             }
             if ui
                 .button("Apply safe fixes")
-                .on_hover_text(
-                    "Like `doctor --fix`: prune stale ModLoader profiles and apply catalog fixes \
+                .on_hover_text(format!(
+                    "Like `doctor --fix`: prune stale {loader_label} profiles and apply catalog fixes \
                      (IgnoreFiles + priorities) to the active profile. Journaled; never deletes \
-                     mod files.",
-                )
+                     mod files."
+                ))
                 .clicked()
             {
                 self.apply_doctor_fixes();
@@ -187,7 +195,7 @@ impl SanAndreasModUi
             ui.horizontal(|ui| {
                 ui.add(
                     egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
-                        .hint_text("target, e.g. modloader/MyMod")
+                        .hint_text(format!("target, e.g. {loader_folder_example}/MyMod"))
                         .desired_width(WIDE_FIELD_WIDTH),
                 );
                 if ui
@@ -309,10 +317,10 @@ impl SanAndreasModUi
             {
                 self.refresh_trash();
             }
-            ui.label(
-                "Removed mods, old journals/backups and stale ModLoader sections move to a \
-                 restorable trash batch instead of being deleted.",
-            );
+            ui.label(format!(
+                "Removed mods, old journals/backups and stale {loader_label} sections move to a \
+                 restorable trash batch instead of being deleted."
+            ));
             ui.horizontal(|ui| {
                 if ui.button("Refresh").clicked()
                 {
@@ -443,7 +451,7 @@ impl SanAndreasModUi
         ui.label(format!("Profile: {}", report.profile));
         if let Some(activated) = &report.activated_profile
         {
-            ui.label(format!("Activated ModLoader profile: {activated}"));
+            ui.label(format!("Activated {loader_label} profile: {activated}"));
         }
         ui.separator();
         let mut shown = 0usize;

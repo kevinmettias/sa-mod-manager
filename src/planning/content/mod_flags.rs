@@ -27,7 +27,7 @@ pub(crate) fn per_mod_flags(index: &ContentIndex) -> BTreeMap<String, ModContent
         for (position, id) in entry.providers.iter().enumerate()
         {
             let flags = map.entry(id.clone()).or_default();
-            flags.categories.insert(entry.category);
+            flags.categories.insert(entry.category.clone());
             flags.file_count = flags.file_count.saturating_add(1);
             let conflict = ProviderConflict::from_positions(ProviderConflictPresence::from_count(entry.providers.len()), position, last);
             mark_provider_conflict(flags, conflict);

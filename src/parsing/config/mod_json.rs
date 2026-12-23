@@ -197,7 +197,9 @@ pub(super) fn mod_install_root_from_json(object: ModInstallRootJsonFile) -> ModI
 {
     let source = object.source.unwrap_or_else(|| ".".to_string());
     let target = object.target.unwrap_or_else(|| ".".to_string());
-    let kind = object.kind.unwrap_or_else(|| "modloader".to_string());
+    let kind = object
+        .kind
+        .unwrap_or_else(|| crate::model::TargetKind::DIRECT_MANAGED.key().to_string());
     let enabled = object.enabled.unwrap_or(true);
     let optional = object.optional.unwrap_or(false);
     return ModInstallRootJson {

@@ -70,6 +70,34 @@ impl SanAndreasModUi
 
 impl SanAndreasModUi
 {
+    fn install_kind_options(&self) -> Vec<String>
+    {
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        let mut options = std::collections::BTreeSet::new();
+        if let Some(spec) = context.placement_spec()
+        {
+            for destination in spec.destinations.keys()
+            {
+                options.insert(destination.as_str().to_string());
+            }
+            for alias in spec.destination_aliases.keys()
+            {
+                options.insert(alias.clone());
+            }
+        }
+        if options.is_empty()
+        {
+            for rule in crate::settings::content_category_rules()
+            {
+                for kind in &rule.match_kinds
+                {
+                    options.insert(kind.clone());
+                }
+            }
+        }
+        return options.into_iter().collect();
+    }
+
     pub(super) fn mod_install_root_editor(
         &mut self,
         ui: &mut egui::Ui,
@@ -80,6 +108,7 @@ impl SanAndreasModUi
     {
         let key = mod_root_edit_key(&item.path, root_index);
         let mut save_root = None;
+        let kind_options = self.install_kind_options();
         let edit = self
             .mod_root_edits
             .entry(key.clone())
@@ -104,7 +133,7 @@ impl SanAndreasModUi
             });
             ui.horizontal(|ui| {
                 ui.label("kind");
-                install_kind_combo(ui, &key, &mut edit.kind);
+                install_kind_combo(ui, &key, &mut edit.kind, &kind_options);
                 if ui.button("Save root").clicked()
                 {
                     save_root = Some(edit.clone());
@@ -132,35 +161,22 @@ pub(super) fn mod_root_edit_key(path: &Path, root_index: usize) -> String
     return format!("{}#{root_index}", path.display());
 }
 
-/// The install-root kinds the planner understands. Selecting from this list
-/// replaces free-text entry, so a root cannot be saved with a kind that later
-/// fails manifest validation. An unrecognized existing value (e.g. a legacy
-/// alias) still displays and is preserved until the user picks a new one.
-pub(super) const INSTALL_KIND_OPTIONS: [&str; 13] = [
-    "modloader",
-    "cleo",
-    "cleo_text",
-    "cleo_plugins",
-    "cleo_modules",
-    "cleo_saves",
-    "asi",
-    "plugin",
-    "scripts",
-    "bootstrap",
-    "runtime",
-    "direct",
-    "direct_managed",
-];
-
-pub(super) fn install_kind_combo(ui: &mut egui::Ui, id_source: &str, kind: &mut String)
+/// The install-root kinds the active package declares in its placement policy:
+/// destination keys plus legacy spelling aliases.
+pub(super) fn install_kind_combo(
+    ui: &mut egui::Ui,
+    id_source: &str,
+    kind: &mut String,
+    options: &[String],
+)
 {
     egui::ComboBox::from_id_salt(format!("kind_{id_source}"))
         .selected_text(kind.clone())
         .width(PROFILE_COMBO_WIDTH)
         .show_ui(ui, |ui| {
-            for option in INSTALL_KIND_OPTIONS
+            for option in options
             {
-                ui.selectable_value(kind, option.to_string(), option);
+                ui.selectable_value(kind, option.clone(), option);
             }
         });
 }

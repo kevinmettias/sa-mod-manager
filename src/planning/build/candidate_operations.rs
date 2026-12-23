@@ -29,7 +29,7 @@ pub(super) fn add_candidate_operations(
     {
         let source = wrapper_stripped_source(
             normalize_path(&candidate.source_root),
-            report.shape,
+            report.shape.clone(),
             &report.entries,
         );
         kinds_by_source
@@ -41,7 +41,7 @@ pub(super) fn add_candidate_operations(
     {
         let source = wrapper_stripped_source(
             normalize_path(&candidate.source_root),
-            report.shape,
+            report.shape.clone(),
             &report.entries,
         );
         let split = kinds_by_source
@@ -68,7 +68,10 @@ pub(super) fn wrapper_stripped_source(
     entries: &[PackageEntry],
 ) -> String
 {
-    if shape != Some(PackageShape::WrapperFolder) || source != "."
+    if !shape
+        .as_ref()
+        .is_some_and(|shape| return shape.strips_wrapper_source())
+        || source != "."
     {
         return source;
     }
@@ -153,7 +156,7 @@ pub(super) fn push_plan_operation(
 {
     let source = wrapper_stripped_source(
         normalize_path(&candidate.source_root),
-        context.report.shape,
+        context.report.shape.clone(),
         &context.report.entries,
     );
     let source = collapse_modloader_source(context.report, context.placement, &source);

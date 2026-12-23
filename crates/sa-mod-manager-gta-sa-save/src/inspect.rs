@@ -29,6 +29,9 @@ use self::byte_layout::{
 use self::byte_layout::CANONICAL_BLOCK_COUNT;
 use self::block_framing::{u32_at, block_payload_offsets};
 use self::checksum::{rewrite_checksum, additive_checksum};
-pub use self::metadata::{SaSaveInfo, SaveMetadata, inspect_save_file, inspect_save_metadata};
-pub use self::derived_edit::{SaSaveDocument, SaSaveEditReport, open_save_document};
+pub use self::metadata::{
+    SaSaveInfo, SaveMetadata, inspect_save_file, inspect_save_file_bytes,
+    inspect_save_metadata, inspect_save_metadata_bytes,
+};
+pub use self::derived_edit::{SaSaveDocument, SaSaveEditReport, open_save_document, open_save_document_bytes};
 pub use self::sample_save::sample_save_bytes;

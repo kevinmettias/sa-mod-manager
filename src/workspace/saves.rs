@@ -7,8 +7,13 @@ mod slot_scan;
 mod snapshot;
 mod snapshot_retention;
 mod journal_observation;
+mod plugin;
 
 pub(crate) use self::policy::{SavePolicyOverrides, resolve_save_policy, set_profile_save_policy};
+pub(crate) use self::plugin::{
+    SaveRootCandidate, match_save_name_with_plugin, scan_saves_with_plugin,
+    save_spec_matches_file_name, select_save_root_with_plugin, snapshot_candidates_with_plugin,
+};
 pub(crate) use self::root_discovery::{discover_save_root_for_policy, discover_save_root_for_rules};
 use self::document_homes::DocumentHomes;
 pub(crate) use self::slot_scan::{SaveFile, scan_saves_for_rules};

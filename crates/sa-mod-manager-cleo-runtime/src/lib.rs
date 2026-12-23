@@ -4,14 +4,40 @@
 
 use sa_mod_manager_cleo_deps::{analyze_script, load_opcode_db};
 use sa_mod_manager_cleo_diagnostics::{parse_text_keys, plugin_blacklist};
+use sa_mod_manager_file_system::sandbox_fs as fs;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::fs;
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
+
+thread_local! {
+    static INVENTORY_OUTPUT: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+pub(crate) fn inventory_write(args: std::fmt::Arguments<'_>)
+{
+    INVENTORY_OUTPUT.with(|slot| {
+        if let Some(output) = slot.borrow_mut().as_mut()
+        {
+            let _ = output.write_fmt(args);
+        }
+    });
+}
+
+macro_rules! inventory_println {
+    () => {{
+        crate::inventory_write(format_args!("\n"));
+    }};
+    ($($arg:tt)*) => {{
+        crate::inventory_write(format_args!("{}\n", format_args!($($arg)*)));
+    }};
+}
 
 pub mod script_inventory;
 
 /// Package- and placement-resolved CLEO paths and runtime metadata.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CleoLayout
 {
     pub game_root: PathBuf,
@@ -67,7 +93,7 @@ fn has_any_asi(layout: &CleoLayout) -> bool
     return layout
         .asi_names
         .iter()
-        .any(|name| layout.game_root.join(name).exists());
+        .any(|name| fs::exists(&layout.game_root.join(name)));
 }
 
 pub fn detect_cleo_runtime(layout: Option<&CleoLayout>) -> CleoRuntime
@@ -76,7 +102,7 @@ pub fn detect_cleo_runtime(layout: Option<&CleoLayout>) -> CleoRuntime
     {
         return CleoRuntime::Absent;
     };
-    let installed = layout.folder.is_dir() || has_any_asi(layout);
+    let installed = fs::is_dir(&layout.folder) || has_any_asi(layout);
     if !installed
     {
         return CleoRuntime::Absent;
@@ -87,7 +113,7 @@ pub fn detect_cleo_runtime(layout: Option<&CleoLayout>) -> CleoRuntime
     let has_marker = layout
         .cleo5_markers
         .iter()
-        .any(|marker| layout.folder.join(marker).exists());
+        .any(|marker| fs::exists(&layout.folder.join(marker)));
     let has_cleo5_plugin_folder = match (
         layout.cleo5_plugin_prefix.as_deref(),
         layout.cleo5_plugin_extension.as_deref(),
@@ -105,7 +131,7 @@ pub fn detect_cleo_runtime(layout: Option<&CleoLayout>) -> CleoRuntime
     }
     // With none of the CLEO5 markers present, an install that still has a
     // cleo_modules folder (or a bare CLEO.asi) is treated as CLEO4-era.
-    if layout.modules.is_dir()
+    if fs::is_dir(&layout.modules)
     {
         return CleoRuntime::Cleo4;
     }
@@ -150,7 +176,7 @@ where
     Predicate: Fn(&Path) -> bool,
 {
     let mut matches = Vec::new();
-    if !dir.exists()
+    if !fs::exists(dir)
     {
         return matches;
     }
@@ -173,7 +199,7 @@ where
 pub(crate) fn collect_files_recursive(root: &Path) -> Vec<PathBuf>
 {
     let mut files = Vec::new();
-    if root.is_file()
+    if fs::is_file(root)
     {
         files.push(root.to_path_buf());
         return files;
@@ -265,7 +291,7 @@ pub fn plugin_stem_lower(path: &Path) -> String
 }
 
 /// A GXT text key defined by more than one `.fxt` file (last loaded wins).
-#[derive(Clone)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TextKeyConflict
 {
     pub key: String,
@@ -274,7 +300,7 @@ pub struct TextKeyConflict
 
 /// A CLEO script with something worth flagging: bundled plugins it needs that are
 /// not installed, and/or elevated capabilities it exercises.
-#[derive(Clone)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct CleoScriptIssue
 {
     pub script: String,
@@ -284,7 +310,7 @@ pub struct CleoScriptIssue
 
 /// The CLEO health findings for an installed game folder, computed once (during a
 /// content scan) so the UI can render them without touching disk per frame.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct CleoDiagnostics
 {
     pub blacklisted_plugins: Vec<String>,

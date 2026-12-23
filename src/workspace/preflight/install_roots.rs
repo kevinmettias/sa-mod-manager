@@ -94,7 +94,7 @@ pub(super) fn check_install_roots(check: &InstallRootCheck<'_>, outcome: &mut Pr
                 .eq_ignore_ascii_case(plugin_target)
         {
             outcome.warnings.push(format!(
-                "{}: install root `{}` installs into {plugin_target}, but this game runs CLEO 4, which loads plugins from {cleo_target}/ only; `profile-root-target {} {} {} {cleo_target}` moves it there",
+                "{}: install root `{}` installs into {plugin_target}, but this game's script runtime loads plugins from {cleo_target}/ only; `profile-root-target {} {} {} {cleo_target}` moves it there",
                 config.id,
                 root.source,
                 check.profile_name,

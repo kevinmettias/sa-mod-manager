@@ -30,13 +30,30 @@ pub(crate) fn scan_saves_for_rules(
 
 fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, AppError>
 {
-    let Some(strategy) = spec.strategy else
+    let Some(strategy) = spec.strategy.as_ref() else
     {
         return Ok(Vec::new());
     };
+    if let SaveStrategy::Custom(strategy_text) = strategy
+    {
+        let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
+            return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
+        })?;
+        let plugin = crate::capabilities::global_strategy_plugin(
+            crate::model::StrategyConcern::Saves,
+            &strategy_id,
+        )?
+        .ok_or_else(|| {
+            return AppError::Usage(format!(
+                "saves strategy `{strategy_id}` has no plugin declared for the saves concern"
+            ));
+        })?;
+        return super::plugin::scan_saves_with_plugin(&plugin, root, &strategy_id);
+    }
     let paths = match strategy
     {
         SaveStrategy::RuleScan => rule_scan_paths(root, spec)?,
+        SaveStrategy::Custom(_) => Vec::new(),
     };
     let mut saves = Vec::new();
     for path in paths

@@ -9,7 +9,7 @@ use crate::prelude::*;
 use super::layout::{SaSaveFile, read_f32, read_u16, read_u32};
 
 /// Version and world-clock fields from block 0.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HeaderView
 {
     pub version: u32,
@@ -61,7 +61,7 @@ impl HeaderView
 }
 
 /// Script metadata from block 1's section.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ScriptView
 {
     pub global_bytes: usize,
@@ -92,7 +92,7 @@ impl ScriptView
 }
 
 /// One player's editable state from block 2.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerView
 {
     pub handle: u32,
@@ -104,7 +104,7 @@ pub struct PlayerView
 }
 
 /// Player info block 15.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PlayerInfoView
 {
     pub money: i64,
@@ -144,7 +144,7 @@ impl PlayerInfoView
 }
 
 /// Block 16: statistics and counters.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StatsView
 {
     pub float_stats: Vec<f32>,
@@ -193,7 +193,7 @@ impl StatsView
 }
 
 /// Block 20: gang-tag paint alphas.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct TagsView
 {
     pub count: usize,
@@ -219,7 +219,7 @@ impl TagsView
 }
 
 /// Block 23: gang-war state.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GangWarsView
 {
     pub enabled: bool,
@@ -249,7 +249,7 @@ impl GangWarsView
 }
 
 /// Block 24: unique stunt jumps.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StuntJumpsView
 {
     pub count: usize,

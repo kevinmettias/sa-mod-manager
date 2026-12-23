@@ -44,7 +44,8 @@ pub(super) fn handle_dry_install_command(arguments: Vec<String>) -> Result<(), A
     {
         options.includes.extend(detected_option_sources(&report));
     }
-    let plan = build_install_plan(&report, &options);
+    let mut plan = build_install_plan(&report, &options);
+    crate::planning::add_plugin_proposed_operations(&options.game_root, &report, &mut plan)?;
     print_install_plan(&plan);
     if options.write_manifest
     {
@@ -121,7 +122,7 @@ pub(super) fn handle_install_command(arguments: Vec<String>) -> Result<(), AppEr
     }
     let mut preflight_overrides = Vec::new();
     check_review_required(
-        report.shape,
+        report.shape.clone(),
         ForceMode::from_force(force),
         &package_path,
         &mut preflight_overrides,
@@ -157,7 +158,8 @@ pub(super) fn handle_install_command(arguments: Vec<String>) -> Result<(), AppEr
     }
     else
     {
-        let plan = build_install_plan(&report, &options);
+        let mut plan = build_install_plan(&report, &options);
+        crate::planning::add_plugin_proposed_operations(&options.game_root, &report, &mut plan)?;
         crate::workspace::validate_install_plan_with_plugins(&options.game_root, &plan)?;
         (report, plan, None)
     };

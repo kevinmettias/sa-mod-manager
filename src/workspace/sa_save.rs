@@ -1,393 +1,637 @@
-//! Compatibility facade for the extracted GTA SA save codec crate.
-//!
-//! Save parsing, field enumeration, presets, state copying and editing live
-//! in `sa-mod-manager-gta-sa-save`; this module maps the codec error type onto
-//! the manager's `AppError` and supplies the manager's default backup folder.
+//! Package-plugin facade for GTA SA save parsing, field inspection, presets and
+//! derived editing.
 
 use crate::prelude::*;
+use std::cell::RefCell;
+use std::sync::OnceLock;
 
-#[cfg(feature = "gta-sa-save")]
-pub(crate) use sa_mod_manager_gta_sa_save::{
-    CopyReport, EditChange, EditReport, FieldEntry, FieldKind, PresetInfo, ResolvedField,
-    SaSaveDump, SaSaveFile, SaveBlock, enumerate, preset_list,
-};
-#[cfg(all(test, feature = "gta-sa-save"))]
+#[cfg(test)]
 pub(crate) use sa_mod_manager_gta_sa_save::sample_save_for_editing;
 
-#[cfg(all(test, feature = "gta-sa-save"))]
+#[cfg(test)]
 mod layout_parity;
 
-#[cfg(not(feature = "gta-sa-save"))]
-mod unavailable
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct SaveBlock
 {
-    use crate::prelude::{Path, Serialize};
+    pub(crate) number: usize,
+    pub(crate) name: String,
+    pub(crate) payload_offset: usize,
+    pub(crate) length: usize,
+    #[serde(default)]
+    pub(crate) gap_after: Vec<u8>,
+}
 
-    #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-    pub(crate) enum FieldKind
-    {
-        U8,
-        U16,
-        U32,
-        I32,
-        F32,
-        Bool,
-        Text,
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub(crate) enum FieldKind
+{
+    U8,
+    U16,
+    U32,
+    I32,
+    F32,
+    Bool,
+    Text,
+}
 
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct SaveBlock
+impl FieldKind
+{
+    fn width(self, text_len: usize) -> usize
     {
-        pub(crate) number: usize,
-        pub(crate) name: &'static str,
-        pub(crate) payload_offset: usize,
-        pub(crate) length: usize,
-        pub(crate) gap_after: Vec<u8>,
-    }
-
-    #[derive(Debug)]
-    pub(crate) struct SaSaveFile
-    {
-        pub(crate) bytes: Vec<u8>,
-        pub(crate) blocks: Vec<SaveBlock>,
-        pub(crate) padding_start: usize,
-        pub(crate) notes: Vec<String>,
-    }
-
-    impl SaSaveFile
-    {
-        pub(crate) fn parse(_bytes: Vec<u8>) -> Result<Self, crate::prelude::AppError>
+        return match self
         {
-            return Err(super::unsupported());
-        }
+            Self::U8 | Self::Bool => 1,
+            Self::U16 => 2,
+            Self::U32 | Self::I32 | Self::F32 => 4,
+            Self::Text => text_len,
+        };
+    }
+}
 
-        pub(crate) fn payload(&self, _number: usize) -> &[u8]
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct ResolvedField
+{
+    pub(crate) address: String,
+    pub(crate) block: usize,
+    pub(crate) offset: usize,
+    pub(crate) kind: FieldKind,
+    pub(crate) text_len: usize,
+}
+
+impl ResolvedField
+{
+    pub(crate) fn read(&self, bytes: &[u8]) -> Option<String>
+    {
+        let u32_at = |offset: usize| -> Option<u32> {
+            return Some(u32::from_le_bytes(
+                bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+            ));
+        };
+        return match self.kind
+        {
+            FieldKind::U8 => bytes.get(self.offset).map(|value| value.to_string()),
+            FieldKind::U16 =>
+            {
+                let raw = bytes.get(self.offset..self.offset.checked_add(2)?)?;
+                Some(u16::from_le_bytes(raw.try_into().ok()?).to_string())
+            }
+            FieldKind::U32 => u32_at(self.offset).map(|value| value.to_string()),
+            FieldKind::I32 => u32_at(self.offset).map(|value| (value as i32).to_string()),
+            FieldKind::F32 =>
+            {
+                u32_at(self.offset).map(|value| f32::from_bits(value).to_string())
+            }
+            FieldKind::Bool =>
+            {
+                bytes.get(self.offset).map(|value| (*value != 0).to_string())
+            }
+            FieldKind::Text =>
+            {
+                let raw = bytes.get(
+                    self.offset
+                        ..self.offset.checked_add(self.text_len).unwrap_or(self.offset),
+                )?;
+                let end = raw.iter().position(|byte| *byte == 0).unwrap_or(raw.len());
+                Some(String::from_utf8_lossy(raw.get(..end)?).trim().to_string())
+            }
+        };
+    }
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct FieldEntry
+{
+    pub(crate) address: String,
+    pub(crate) value: String,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct PresetInfo
+{
+    pub(crate) name: String,
+    pub(crate) description: String,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct CopyReport
+{
+    pub(crate) source: String,
+    pub(crate) source_sha256: String,
+    pub(crate) target: String,
+    pub(crate) target_sha256: String,
+    pub(crate) output: String,
+    pub(crate) output_sha256: String,
+    pub(crate) checksum_ok: bool,
+    pub(crate) copied: Vec<String>,
+    pub(crate) notes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct EditChange
+{
+    pub(crate) address: String,
+    pub(crate) old: String,
+    pub(crate) new: String,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct EditReport
+{
+    pub(crate) source: String,
+    pub(crate) source_sha256: String,
+    pub(crate) output: String,
+    pub(crate) output_sha256: String,
+    pub(crate) backup: Option<String>,
+    pub(crate) backup_sha256: Option<String>,
+    pub(crate) checksum_ok: bool,
+    pub(crate) changes: Vec<EditChange>,
+    pub(crate) notes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct HeaderView
+{
+    pub(crate) version: u32,
+    pub(crate) version_bytes: String,
+    pub(crate) save_name: String,
+    pub(crate) weather: u16,
+    pub(crate) hour: u8,
+    pub(crate) minute: u8,
+    pub(crate) month: u8,
+    pub(crate) day: u8,
+    pub(crate) game_speed: f32,
+    pub(crate) has_ever_cheated: bool,
+    pub(crate) riot_mode: bool,
+    pub(crate) max_wanted_level: u32,
+    pub(crate) money_drop_enabled: bool,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct ScriptView
+{
+    pub(crate) global_bytes: usize,
+    pub(crate) global_count: usize,
+    pub(crate) scm_size: u32,
+    pub(crate) mission_count: u32,
+    pub(crate) thread_count: u32,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct PlayerView
+{
+    pub(crate) handle: u32,
+    pub(crate) model: u32,
+    pub(crate) health: f32,
+    pub(crate) armor: f32,
+    pub(crate) wanted_level: u8,
+    pub(crate) chaos: u32,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct PlayerInfoView
+{
+    pub(crate) money: i64,
+    pub(crate) money_on_screen: u32,
+    pub(crate) wasted_or_busted: bool,
+    pub(crate) infinite_run: bool,
+    pub(crate) fast_reload: bool,
+    pub(crate) fireproof: bool,
+    pub(crate) max_health: u8,
+    pub(crate) max_armor: u8,
+    pub(crate) free_busted: bool,
+    pub(crate) free_wasted: bool,
+    pub(crate) driveby: bool,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct StatsView
+{
+    pub(crate) float_stats: Vec<f32>,
+    pub(crate) int_stats: Vec<u32>,
+    pub(crate) peds_killed: Vec<u32>,
+    pub(crate) last_mission: String,
+    pub(crate) radio_play_counts: Vec<u32>,
+    pub(crate) mission_attempts: Vec<u32>,
+    pub(crate) stat_messages: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct TagsView
+{
+    pub(crate) count: usize,
+    pub(crate) alphas: Vec<u8>,
+    pub(crate) fully_painted: usize,
+    pub(crate) unpainted: usize,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct GangWarsView
+{
+    pub(crate) enabled: bool,
+    pub(crate) stage: u32,
+    pub(crate) attack_gang: u32,
+    pub(crate) second_gang: u32,
+    pub(crate) strength: u32,
+    pub(crate) previous_territories: f32,
+    pub(crate) current_territories: f32,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+pub(crate) struct StuntJumpsView
+{
+    pub(crate) count: usize,
+    pub(crate) completed: Vec<usize>,
+    pub(crate) found: Vec<usize>,
+}
+
+#[derive(Clone, Debug, Serialize, serde::Deserialize)]
+#[serde(default)]
+pub(crate) struct SaSaveDump
+{
+    pub(crate) size: usize,
+    pub(crate) checksum_ok: bool,
+    pub(crate) stored_checksum: u32,
+    pub(crate) additive_checksum: u32,
+    pub(crate) padding_start: usize,
+    pub(crate) blocks: Vec<SaveBlock>,
+    pub(crate) header: Option<HeaderView>,
+    pub(crate) script: Option<ScriptView>,
+    pub(crate) players: Vec<PlayerView>,
+    pub(crate) player_info: Option<PlayerInfoView>,
+    pub(crate) stats: Option<StatsView>,
+    pub(crate) tags: Option<TagsView>,
+    pub(crate) gang_wars: Option<GangWarsView>,
+    pub(crate) stunt_jumps: Option<StuntJumpsView>,
+    pub(crate) notes: Vec<String>,
+}
+
+impl Default for SaSaveDump
+{
+    fn default() -> Self
+    {
+        return Self {
+            size: 0,
+            checksum_ok: false,
+            stored_checksum: 0,
+            additive_checksum: 0,
+            padding_start: 0,
+            blocks: Vec::new(),
+            header: None,
+            script: None,
+            players: Vec::new(),
+            player_info: None,
+            stats: None,
+            tags: None,
+            gang_wars: None,
+            stunt_jumps: None,
+            notes: Vec::new(),
+        };
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct SaSaveFile
+{
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) blocks: Vec<SaveBlock>,
+    pub(crate) padding_start: usize,
+    pub(crate) notes: Vec<String>,
+    checksum_ok: bool,
+    stored_checksum: u32,
+}
+
+impl SaSaveFile
+{
+    pub(crate) fn parse(bytes: Vec<u8>) -> Result<Self, AppError>
+    {
+        let response = invoke_save_plugin(serde_json::json!({
+            "action": "parse_save",
+            "bytes_hex": CodecSet::encode_plugin_hex(&bytes),
+        }))?;
+        let blocks: Vec<SaveBlock> = serde_json::from_value(
+            response.get("blocks").cloned().unwrap_or_default(),
+        )
+        .map_err(|err| return AppError::Usage(format!("save plugin returned invalid blocks: {err}")))?;
+        return Ok(Self {
+            bytes,
+            blocks,
+            padding_start: response.get("padding_start").and_then(serde_json::Value::as_u64).unwrap_or(0) as usize,
+            notes: response
+                .get("notes")
+                .cloned()
+                .and_then(|value| serde_json::from_value(value).ok())
+                .unwrap_or_default(),
+            checksum_ok: response.get("checksum_ok").and_then(serde_json::Value::as_bool).unwrap_or(false),
+            stored_checksum: response.get("stored_checksum").and_then(serde_json::Value::as_u64).unwrap_or(0) as u32,
+        });
+    }
+
+    pub(crate) fn payload(&self, number: usize) -> &[u8]
+    {
+        let Some(block) = self.blocks.get(number) else
         {
             return &[];
-        }
-
-        pub(crate) fn checksum_ok(&self) -> bool
-        {
-            return false;
-        }
-
-        pub(crate) fn stored_checksum(&self) -> u32
-        {
-            return 0;
-        }
+        };
+        let end = block.payload_offset.saturating_add(block.length);
+        return self.bytes.get(block.payload_offset..end).unwrap_or(&[]);
     }
 
-    #[derive(Clone, Debug)]
-    pub(crate) struct ResolvedField
+    pub(crate) fn checksum_ok(&self) -> bool
     {
-        pub(crate) address: String,
-        pub(crate) block: usize,
-        pub(crate) offset: usize,
-        pub(crate) kind: FieldKind,
-        pub(crate) text_len: usize,
+        return self.checksum_ok;
     }
 
-    impl ResolvedField
+    pub(crate) fn stored_checksum(&self) -> u32
     {
-        pub(crate) fn read(&self, _bytes: &[u8]) -> Option<String>
-        {
-            return None;
-        }
-    }
-
-    #[derive(Clone, Copy, Debug)]
-    pub(crate) struct PresetInfo
-    {
-        pub(crate) name: &'static str,
-        pub(crate) description: &'static str,
-    }
-
-    impl Serialize for PresetInfo
-    {
-        fn serialize<Serializer: serde::Serializer>(
-            &self,
-            serializer: Serializer,
-        ) -> Result<Serializer::Ok, Serializer::Error>
-        {
-            use serde::ser::SerializeStruct;
-            let mut state = serializer.serialize_struct("PresetInfo", 2)?;
-            state.serialize_field("name", self.name)?;
-            state.serialize_field("description", self.description)?;
-            return state.end();
-        }
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct CopyReport
-    {
-        pub(crate) source: String,
-        pub(crate) source_sha256: String,
-        pub(crate) target: String,
-        pub(crate) target_sha256: String,
-        pub(crate) output: String,
-        pub(crate) output_sha256: String,
-        pub(crate) checksum_ok: bool,
-        pub(crate) copied: Vec<String>,
-        pub(crate) notes: Vec<String>,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct EditChange
-    {
-        pub(crate) address: String,
-        pub(crate) old: String,
-        pub(crate) new: String,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct EditReport
-    {
-        pub(crate) source: String,
-        pub(crate) source_sha256: String,
-        pub(crate) output: String,
-        pub(crate) output_sha256: String,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) backup: Option<String>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) backup_sha256: Option<String>,
-        pub(crate) checksum_ok: bool,
-        pub(crate) changes: Vec<EditChange>,
-        pub(crate) notes: Vec<String>,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct FieldEntry
-    {
-        pub(crate) address: String,
-        pub(crate) value: String,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct HeaderView
-    {
-        pub(crate) version: u32,
-        pub(crate) version_bytes: String,
-        pub(crate) save_name: String,
-        pub(crate) weather: u16,
-        pub(crate) hour: u8,
-        pub(crate) minute: u8,
-        pub(crate) month: u8,
-        pub(crate) day: u8,
-        pub(crate) game_speed: f32,
-        pub(crate) has_ever_cheated: bool,
-        pub(crate) riot_mode: bool,
-        pub(crate) max_wanted_level: u32,
-        pub(crate) money_drop_enabled: bool,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct ScriptView
-    {
-        pub(crate) global_bytes: usize,
-        pub(crate) global_count: usize,
-        pub(crate) scm_size: u32,
-        pub(crate) mission_count: u32,
-        pub(crate) thread_count: u32,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct PlayerView
-    {
-        pub(crate) handle: u32,
-        pub(crate) model: u32,
-        pub(crate) health: f32,
-        pub(crate) armor: f32,
-        pub(crate) wanted_level: u8,
-        pub(crate) chaos: u32,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct PlayerInfoView
-    {
-        pub(crate) money: i64,
-        pub(crate) money_on_screen: u32,
-        pub(crate) wasted_or_busted: bool,
-        pub(crate) infinite_run: bool,
-        pub(crate) fast_reload: bool,
-        pub(crate) fireproof: bool,
-        pub(crate) max_health: u8,
-        pub(crate) max_armor: u8,
-        pub(crate) free_busted: bool,
-        pub(crate) free_wasted: bool,
-        pub(crate) driveby: bool,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct StatsView
-    {
-        pub(crate) float_stats: Vec<f32>,
-        pub(crate) int_stats: Vec<u32>,
-        pub(crate) peds_killed: Vec<u32>,
-        pub(crate) last_mission: String,
-        pub(crate) radio_play_counts: Vec<u32>,
-        pub(crate) mission_attempts: Vec<u32>,
-        pub(crate) stat_messages: Vec<u8>,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct TagsView
-    {
-        pub(crate) count: usize,
-        pub(crate) alphas: Vec<u8>,
-        pub(crate) fully_painted: usize,
-        pub(crate) unpainted: usize,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct GangWarsView
-    {
-        pub(crate) enabled: bool,
-        pub(crate) stage: u32,
-        pub(crate) attack_gang: u32,
-        pub(crate) second_gang: u32,
-        pub(crate) strength: u32,
-        pub(crate) previous_territories: f32,
-        pub(crate) current_territories: f32,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct StuntJumpsView
-    {
-        pub(crate) count: usize,
-        pub(crate) completed: Vec<usize>,
-        pub(crate) found: Vec<usize>,
-    }
-
-    #[derive(Clone, Debug, Serialize)]
-    pub(crate) struct SaSaveDump
-    {
-        pub(crate) size: usize,
-        pub(crate) checksum_ok: bool,
-        pub(crate) stored_checksum: u32,
-        pub(crate) additive_checksum: u32,
-        pub(crate) padding_start: usize,
-        pub(crate) blocks: Vec<SaveBlock>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) header: Option<HeaderView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) script: Option<ScriptView>,
-        pub(crate) players: Vec<PlayerView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) player_info: Option<PlayerInfoView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) stats: Option<StatsView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) tags: Option<TagsView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) gang_wars: Option<GangWarsView>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        pub(crate) stunt_jumps: Option<StuntJumpsView>,
-        pub(crate) notes: Vec<String>,
-    }
-
-    pub(crate) fn enumerate(_save: &SaSaveFile) -> Vec<FieldEntry>
-    {
-        return Vec::new();
-    }
-
-    pub(crate) fn preset_list() -> &'static [PresetInfo]
-    {
-        return &[];
-    }
-
-    pub(crate) fn dump_save(_path: &Path) -> Result<SaSaveDump, crate::prelude::AppError>
-    {
-        return Err(super::unsupported());
+        return self.stored_checksum;
     }
 }
 
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) use self::unavailable::{
-    CopyReport, EditChange, EditReport, FieldEntry, FieldKind, PresetInfo, ResolvedField,
-    SaSaveDump, SaSaveFile, SaveBlock, enumerate, preset_list,
-};
+use crate::adapter_codecs::CodecSet;
 
-#[cfg(feature = "gta-sa-save")]
-fn map_error(error: sa_mod_manager_gta_sa_save::SaveError) -> AppError
-{
-    return AppError::from(error);
+thread_local! {
+    static FIELD_CACHE: RefCell<BTreeMap<(usize, usize), BTreeMap<String, ResolvedField>>> =
+        const { RefCell::new(BTreeMap::new()) };
 }
 
-#[cfg(feature = "gta-sa-save")]
-fn ensure_compiled_save_codec() -> Result<(), AppError>
+fn cache_key(save: &SaSaveFile) -> (usize, usize)
 {
-    if !crate::capabilities::compiled_save_codec_declared()
+    return (save.bytes.as_ptr() as usize, save.bytes.len());
+}
+
+pub(super) fn invoke_save_plugin(payload: serde_json::Value) -> Result<serde_json::Value, AppError>
+{
+    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
+        crate::capabilities::PluginOperation::SaveCodec.id(),
+    )?
+    else
     {
         return Err(AppError::Usage(
-            "no loaded package enables the compiled GTA SA save codec".to_string(),
+            "no loaded package enables the save codec plugin".to_string(),
         ));
+    };
+    let response = CodecSet::invoke_plugin(
+        &plugin,
+        Path::new("."),
+        crate::capabilities::PluginOperation::SaveCodec.id(),
+        &payload,
+    )?;
+    if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
+    {
+        return Err(AppError::Usage(error.to_string()));
     }
-    return Ok(());
+    return Ok(response);
 }
 
-#[cfg(not(feature = "gta-sa-save"))]
-fn unsupported() -> AppError
+pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
 {
-    return AppError::Usage("GTA SA save support is not available in this build".to_string());
+    let response = match invoke_save_plugin(serde_json::json!({
+        "action": "enumerate_resolved",
+        "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
+    }))
+    {
+        Ok(response) => response,
+        Err(_) =>
+        {
+            return Vec::new();
+        }
+    };
+    let mut entries = Vec::new();
+    let mut fields = BTreeMap::new();
+    for item in response
+        .get("entries")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let Some(address) = item.get("address").and_then(serde_json::Value::as_str) else
+        {
+            continue;
+        };
+        let Some(value) = item.get("value").and_then(serde_json::Value::as_str) else
+        {
+            continue;
+        };
+        if let Some(field) = item.get("field").cloned().and_then(|value| serde_json::from_value::<ResolvedField>(value).ok())
+        {
+            fields.insert(address.to_string(), field);
+        }
+        entries.push(FieldEntry {
+            address: address.to_string(),
+            value: value.to_string(),
+        });
+    }
+    FIELD_CACHE.with(|cache| {
+        cache.borrow_mut().insert(cache_key(save), fields);
+    });
+    return entries;
 }
 
-#[cfg(feature = "gta-sa-save")]
-pub(crate) fn read_save(path: &Path) -> Result<SaSaveFile, AppError>
-{
-    ensure_compiled_save_codec()?;
-    return sa_mod_manager_gta_sa_save::read_save(path).map_err(map_error);
-}
-
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn read_save(_path: &Path) -> Result<SaSaveFile, AppError>
-{
-    return Err(unsupported());
-}
-
-#[cfg(feature = "gta-sa-save")]
-pub(crate) fn dump_save(path: &Path) -> Result<SaSaveDump, AppError>
-{
-    ensure_compiled_save_codec()?;
-    return sa_mod_manager_gta_sa_save::dump_save(path).map_err(map_error);
-}
-
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn dump_save(_path: &Path) -> Result<SaSaveDump, AppError>
-{
-    return Err(unsupported());
-}
-
-#[cfg(feature = "gta-sa-save")]
 pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
 {
-    return sa_mod_manager_gta_sa_save::resolve(save, address).map_err(map_error);
+    let cached = FIELD_CACHE.with(|cache| {
+        return cache
+            .borrow()
+            .get(&cache_key(save))
+            .and_then(|fields| fields.get(address).cloned());
+    });
+    if let Some(field) = cached
+    {
+        return Ok(field);
+    }
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "resolve",
+        "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
+        "address": address,
+    }))?;
+    return serde_json::from_value(response)
+        .map_err(|err| return AppError::Usage(format!("save plugin returned invalid field: {err}")));
 }
 
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn resolve(_save: &SaSaveFile, _address: &str) -> Result<ResolvedField, AppError>
+pub(crate) fn preset_list() -> &'static [PresetInfo]
 {
-    return Err(unsupported());
+    static PRESETS: OnceLock<Vec<PresetInfo>> = OnceLock::new();
+    return PRESETS.get_or_init(|| {
+        let Ok(response) = invoke_save_plugin(serde_json::json!({ "action": "preset_list" })) else
+        {
+            return Vec::new();
+        };
+        return response
+            .get("presets")
+            .cloned()
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default();
+    });
 }
 
-#[cfg(feature = "gta-sa-save")]
-pub(crate) fn preset_edits(
-    save: &SaSaveFile,
-    name: &str,
-) -> Result<Vec<(String, String)>, AppError>
+pub(crate) fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String)>, AppError>
 {
-    ensure_compiled_save_codec()?;
-    return sa_mod_manager_gta_sa_save::preset_edits(save, name).map_err(map_error);
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "preset_edits",
+        "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
+        "name": name,
+    }))?;
+    let edits: Vec<Vec<String>> = serde_json::from_value(
+        response.get("edits").cloned().unwrap_or_default(),
+    )
+    .map_err(|err| return AppError::Usage(format!("save plugin returned invalid preset edits: {err}")))?;
+    return Ok(edits
+        .into_iter()
+        .filter_map(|pair| Some((pair.first()?.clone(), pair.get(1)?.clone())))
+        .collect());
 }
 
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn preset_edits(
-    _save: &SaSaveFile,
-    _name: &str,
-) -> Result<Vec<(String, String)>, AppError>
+pub(crate) fn read_save(path: &Path) -> Result<SaSaveFile, AppError>
 {
-    return Err(unsupported());
+    let bytes = fs::read(path)
+        .map_err(|err| return AppError::Io(err))?;
+    return SaSaveFile::parse(bytes);
 }
 
-#[cfg(feature = "gta-sa-save")]
+pub(crate) fn dump_save(path: &Path) -> Result<SaSaveDump, AppError>
+{
+    let bytes = fs::read(path)?;
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "dump_save",
+        "bytes_hex": CodecSet::encode_plugin_hex(&bytes),
+    }))?;
+    return serde_json::from_value(response)
+        .map_err(|err| return AppError::Usage(format!("save plugin returned invalid dump: {err}")));
+}
+
+fn decode_hex_field(response: &serde_json::Value, key: &str) -> Result<Vec<u8>, AppError>
+{
+    let text = response
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| return AppError::Usage(format!("save plugin response is missing `{key}`")))?;
+    return CodecSet::decode_plugin_hex(text).map_err(AppError::Usage);
+}
+
+fn verify_bytes(bytes: &[u8]) -> Result<Vec<String>, AppError>
+{
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "verify_bytes",
+        "bytes_hex": CodecSet::encode_plugin_hex(bytes),
+    }))?;
+    if !response.get("checksum_ok").and_then(serde_json::Value::as_bool).unwrap_or(false)
+    {
+        return Err(AppError::Tool("the edited save checksum does not verify".to_string()));
+    }
+    return Ok(response
+        .get("notes")
+        .cloned()
+        .and_then(|value| serde_json::from_value(value).ok())
+        .unwrap_or_default());
+}
+
+fn unix_now() -> u64
+{
+    return std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0);
+}
+
+fn default_backup_directory() -> PathBuf
+{
+    let base = crate::settings::manager_config_directory()
+        .unwrap_or_else(std::env::temp_dir);
+    return base.join("save-editor-backups");
+}
+
+fn backup_path(source: &Path, directory: &Path) -> PathBuf
+{
+    let stem = source
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("save");
+    let stamp = unix_now();
+    let mut candidate = directory.join(format!("{stem}-{stamp}.b"));
+    let mut counter = 1u32;
+    while candidate.exists()
+    {
+        candidate = directory.join(format!("{stem}-{stamp}-{counter}.b"));
+        counter = counter.saturating_add(1);
+    }
+    return candidate;
+}
+
+pub(crate) fn edit_save(
+    source: &Path,
+    output: Option<&Path>,
+    backup_dir: Option<&Path>,
+    edits: &[(String, String)],
+) -> Result<EditReport, AppError>
+{
+    if edits.is_empty()
+    {
+        return Err(AppError::Usage("no edits were given".to_string()));
+    }
+    let original = fs::read(source)?;
+    let source_sha256 = sha256_file(source)?;
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "apply_edits",
+        "bytes_hex": CodecSet::encode_plugin_hex(&original),
+        "edits": edits,
+    }))?;
+    let edited = decode_hex_field(&response, "bytes_hex")?;
+    let changes: Vec<EditChange> = serde_json::from_value(
+        response.get("changes").cloned().unwrap_or_default(),
+    )
+    .map_err(|err| return AppError::Usage(format!("save plugin returned invalid changes: {err}")))?;
+    let notes = verify_bytes(&edited)?;
+    let (destination, backup, backup_sha256) = match output
+    {
+        Some(output) =>
+        {
+            let source_now = sha256_file(source)?;
+            if source_now != source_sha256
+            {
+                return Err(AppError::Tool(format!(
+                    "source save {} changed while the derived save was prepared",
+                    source.display()
+                )));
+            }
+            sa_mod_manager_file_system::write_bytes_atomic(output, &edited)
+                .map_err(|err| return AppError::Io(err))?;
+            (output.to_path_buf(), None, None)
+        }
+        None =>
+        {
+            let directory = backup_dir
+                .map(Path::to_path_buf)
+                .unwrap_or_else(default_backup_directory);
+            fs::create_dir_all(&directory)?;
+            let backup = backup_path(source, &directory);
+            sa_mod_manager_file_system::write_bytes_atomic(&backup, &original)
+                .map_err(|err| return AppError::Io(err))?;
+            let backup_sha = sha256_file(&backup)?;
+            if backup_sha != source_sha256
+            {
+                return Err(AppError::Tool(format!(
+                    "the backup {} does not match the original save hash",
+                    backup.display()
+                )));
+            }
+            sa_mod_manager_file_system::write_bytes_atomic(source, &edited)
+                .map_err(|err| return AppError::Io(err))?;
+            (source.to_path_buf(), Some(backup), Some(backup_sha))
+        }
+    };
+    return Ok(EditReport {
+        source: source.display().to_string(),
+        source_sha256,
+        output: destination.display().to_string(),
+        output_sha256: sha256_file(&destination)?,
+        backup: backup.map(|path| path.display().to_string()),
+        backup_sha256,
+        checksum_ok: true,
+        changes,
+        notes,
+    });
+}
+
 pub(crate) fn copy_state(
     source_path: &Path,
     target_path: &Path,
@@ -396,64 +640,92 @@ pub(crate) fn copy_state(
     address_prefixes: &[String],
 ) -> Result<CopyReport, AppError>
 {
-    ensure_compiled_save_codec()?;
-    return sa_mod_manager_gta_sa_save::copy_state(
-        source_path,
-        target_path,
-        output_path,
-        blocks,
-        address_prefixes,
+    if blocks.is_empty() && address_prefixes.is_empty()
+    {
+        return Err(AppError::Usage(
+            "saves copy needs at least one --block or --address selector".to_string(),
+        ));
+    }
+    if output_path == source_path || output_path == target_path
+    {
+        return Err(AppError::Usage(
+            "saves copy writes a new file; --output must differ from the source and target"
+                .to_string(),
+        ));
+    }
+    let source_bytes = fs::read(source_path)?;
+    let target_bytes = fs::read(target_path)?;
+    let response = invoke_save_plugin(serde_json::json!({
+        "action": "copy_state",
+        "source_hex": CodecSet::encode_plugin_hex(&source_bytes),
+        "target_hex": CodecSet::encode_plugin_hex(&target_bytes),
+        "blocks": blocks,
+        "prefixes": address_prefixes,
+    }))?;
+    let edited = decode_hex_field(&response, "bytes_hex")?;
+    let copied: Vec<String> = serde_json::from_value(
+        response.get("copied").cloned().unwrap_or_default(),
     )
-    .map_err(map_error);
-}
-
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn copy_state(
-    _source_path: &Path,
-    _target_path: &Path,
-    _output_path: &Path,
-    _blocks: &[usize],
-    _address_prefixes: &[String],
-) -> Result<CopyReport, AppError>
-{
-    return Err(unsupported());
-}
-
-/// Where an in-place backup is kept when the caller does not name a directory.
-fn default_backup_directory() -> PathBuf
-{
-    let base = crate::settings::manager_config_directory()
-        .unwrap_or_else(std::env::temp_dir);
-    return base.join("save-editor-backups");
-}
-
-#[cfg(feature = "gta-sa-save")]
-pub(crate) fn edit_save(
-    source: &Path,
-    output: Option<&Path>,
-    backup_dir: Option<&Path>,
-    edits: &[(String, String)],
-) -> Result<EditReport, AppError>
-{
-    ensure_compiled_save_codec()?;
-    let default_backup = default_backup_directory();
-    return sa_mod_manager_gta_sa_save::edit_save(
-        source,
-        output,
-        backup_dir,
-        &default_backup,
-        edits,
+    .unwrap_or_default();
+    let mut notes: Vec<String> = serde_json::from_value(
+        response.get("notes").cloned().unwrap_or_default(),
     )
-    .map_err(map_error);
+    .unwrap_or_default();
+    notes.extend(verify_bytes(&edited)?);
+    sa_mod_manager_file_system::write_bytes_atomic(output_path, &edited)
+        .map_err(|err| return AppError::Io(err))?;
+    return Ok(CopyReport {
+        source: source_path.display().to_string(),
+        source_sha256: sha256_file(source_path)?,
+        target: target_path.display().to_string(),
+        target_sha256: sha256_file(target_path)?,
+        output: output_path.display().to_string(),
+        output_sha256: sha256_file(output_path)?,
+        checksum_ok: true,
+        copied,
+        notes,
+    });
 }
 
-#[cfg(not(feature = "gta-sa-save"))]
-pub(crate) fn edit_save(
-    _source: &Path,
-    _output: Option<&Path>,
-    _backup_dir: Option<&Path>,
-    _edits: &[(String, String)],
-) -> Result<EditReport, AppError>
+#[cfg(test)]
+mod tests
 {
-    return Err(unsupported());
+    use super::*;
+
+    #[test]
+    fn save_editor_plugin_edits_copies_and_derives_a_save()
+    {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|duration| duration.as_nanos())
+            .unwrap_or(0);
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-save-plugin-{}-{nanos}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).expect("create fixture root");
+        let source = root.join("GTASAsf1.b");
+        fs::write(&source, sample_save_for_editing()).expect("write source save");
+        let save = read_save(&source).expect("parse save through plugin");
+        assert!(enumerate(&save).len() > 1000);
+        assert!(!preset_list().is_empty());
+        let presets = preset_edits(&save, "money-rich").expect("preset edits");
+        let edited = root.join("edited.b");
+        let report = edit_save(&source, Some(&edited), None, &presets).expect("edit save");
+        assert!(report.checksum_ok);
+        assert!(read_save(&edited).expect("reparse edited").checksum_ok());
+        let copy = root.join("copy.b");
+        copy_state(&source, &edited, &copy, &[15], &[]).expect("copy state");
+        assert!(read_save(&copy).expect("reparse copied").checksum_ok());
+        let mut document = open_save_document(&source).expect("open document");
+        assert!(!document.name().is_empty());
+        document.set_name("Edited Name").expect("set name");
+        document.set_money(document.money().saturating_add(1)).expect("set money");
+        let derived = root.join("derived.b");
+        let derived_report = document.write_derived(&derived).expect("write derived");
+        assert!(!derived_report.changes.is_empty());
+        let reopened = open_save_document(&derived).expect("reopen derived");
+        assert_eq!(reopened.name(), "Edited Name");
+        fs::remove_dir_all(&root).expect("remove fixture root");
+    }
 }

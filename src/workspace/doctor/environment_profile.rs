@@ -180,7 +180,6 @@ pub(super) fn is_environment_session_newer(report: &DoctorReport) -> bool
 /// injector finding is no longer the live risk: the game loads its own d3d9
 /// proxy, which the global injector detects and leaves alone. Report that mode
 /// instead of leaving the global-crash warning in place.
-#[cfg(feature = "game-doctors")]
 pub(super) fn report_special_k_local(report: &mut DoctorReport, game_root: &Path)
 {
     let Ok(status) =
@@ -196,13 +195,14 @@ pub(super) fn report_special_k_local(report: &mut DoctorReport, game_root: &Path
     report.findings.retain(|finding| {
         finding.id != "special-k-injection-crash" && finding.id != "special-k-injects"
     });
-    let input = sa_mod_manager_game_doctors::SpecialKLocalInput {
-        environment_root: status.environment_root.as_deref(),
-        proxy: status.proxy.as_deref(),
-    };
-    report.findings.extend(super::map_game_doctor_findings(vec![
-        sa_mod_manager_game_doctors::special_k_local_finding(&input),
-    ]));
+    report.findings.extend(super::doctor_findings(
+        "special_k_local",
+        Path::new("."),
+        serde_json::json!({
+            "environment_root": status.environment_root,
+            "proxy": status.proxy,
+        }),
+    ));
 }
 
 /// The root an environment profile actually runs from. Native profiles and

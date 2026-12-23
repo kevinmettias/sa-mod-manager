@@ -85,18 +85,26 @@ impl SanAndreasModUi
         }
         ui.add_space(UI_TINY_GAP);
         let context = crate::game::GameContext::resolve(&self.game_root());
-        // ModLoader is San Andreas-only; a persisted tab on another install
-        // would render SA diagnostics against a GTA IV/Saints Row folder.
-        let sa_runtime = context.has_modloader_runtime();
-        if self.tab == UiTab::ModLoader && !sa_runtime
+        // The loader tab appears only when the loaded package declares a
+        // loader runtime; its label comes from that package's infrastructure data.
+        let loader_runtime = context.has_modloader_runtime();
+        let loader_label = context
+            .infrastructure_spec()
+            .and_then(|spec| {
+                spec.runtime_for_kind(RuntimeKind::Modloader)
+                    .map(|runtime| runtime.name.clone())
+            })
+            .or_else(|| ContentCategory::for_viewer(ContentViewerKind::LoaderFolders).map(|cat| cat.label()))
+            .unwrap_or_else(|| "Loader".to_string());
+        if self.tab == UiTab::Loader && !loader_runtime
         {
             self.tab = UiTab::Game;
         }
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
-            if sa_runtime
+            if loader_runtime
             {
-                ui.selectable_value(&mut self.tab, UiTab::ModLoader, "ModLoader");
+                ui.selectable_value(&mut self.tab, UiTab::Loader, loader_label);
             }
             ui.selectable_value(&mut self.tab, UiTab::Import, "Import");
             ui.selectable_value(&mut self.tab, UiTab::Run, "Play");
@@ -121,7 +129,7 @@ impl SanAndreasModUi
                     .id_salt("detail_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| match other {
-                        UiTab::ModLoader => self.modloader_panel(ui),
+                        UiTab::Loader => self.modloader_panel(ui),
                         UiTab::Import => self.import_panel(ui),
                         UiTab::Run => self.run_panel(ui),
                         UiTab::Telemetry => self.telemetry_panel(ui),

@@ -18,12 +18,40 @@ pub(in crate::planning::analysis) fn runtime_step_requirement(
         return None;
     }
     let object = line_payload(line);
-    let runtime = steps
-        .iter()
-        .find(|runtime| runtime.names.iter().any(|name| object.contains(name)))?;
+    let mut matched: Option<(&RuntimeStepSpec, usize)> = None;
+    for runtime in steps
+    {
+        for name in &runtime.names
+        {
+            if !object.contains(name.as_str())
+            {
+                continue;
+            }
+            let length = name.len();
+            match matched
+            {
+                None =>
+                {
+                    matched = Some((runtime, length));
+                }
+                Some((existing, existing_length)) if length > existing_length =>
+                {
+                    matched = Some((runtime, length));
+                }
+                Some((existing, existing_length))
+                    if length == existing_length && !std::ptr::eq(existing, runtime) =>
+                {
+                    return None;
+                }
+                Some(_) =>
+                {}
+            }
+        }
+    }
+    let runtime = matched?.0;
     let shipped = entries.iter().any(|entry| {
         let name = file_name(&entry.path);
-        return !entry.is_dir && runtime.files.iter().any(|file| name.eq_ignore_ascii_case(file));
+        return !entry.is_dir && runtime.files.iter().any(|file| return name.eq_ignore_ascii_case(file));
     });
     if shipped
     {

@@ -29,6 +29,10 @@ pub(crate) fn builtin_dependencies() -> Vec<Dependency>
         };
         for entry in &spec.dependencies
         {
+            if dependencies.iter().any(|known: &Dependency| return known.id == entry.id)
+            {
+                continue;
+            }
             dependencies.push(Dependency {
                 id: entry.id.clone(),
                 name: entry.name.clone(),

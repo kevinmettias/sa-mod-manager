@@ -25,7 +25,7 @@ fn print_report_header(report: &PackageReport)
     println!("kind    : {}", report.kind);
     println!("game    : {}", report.game_root.display());
     println!("entries : {}", report.entries.len());
-    if let Some(shape) = report.shape
+    if let Some(shape) = &report.shape
     {
         println!(
             "shape   : {} ({})",

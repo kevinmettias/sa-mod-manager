@@ -20,15 +20,20 @@ pub(super) fn launch_game_and_wait_from_arguments(
         game_root,
         variant,
         launcher,
-        args,
-        env,
+        ..
     } = request;
-    let exe = game_executable(game_root, variant, launcher)?;
-    crate::game_launch::validate_launch(game_root, &exe, variant, launcher, args)?;
-    let status = Command::new(&exe)
+    let resolved = crate::game_launch::resolve_game_launch(request)?;
+    crate::game_launch::validate_launch(
+        game_root,
+        &resolved.executable,
+        variant,
+        launcher,
+        &resolved.args,
+    )?;
+    let status = Command::new(&resolved.executable)
         .current_dir(game_root)
-        .args(args)
-        .envs(env)
+        .args(&resolved.args)
+        .envs(&resolved.env)
         .status()?;
     return Ok(status);
 }

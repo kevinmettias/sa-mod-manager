@@ -4,6 +4,11 @@ use super::{AppError, parse_line_limit, GAME_FLAG, usage_error, GAME_FLAG_REQUIR
 
 pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
+    let not_loader_label = format!("(not a {loader_label} folder)");
     let mut json = false;
     let mut diff = false;
     let mut patch_template = false;
@@ -186,7 +191,7 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
             let folder = provider
                 .modloader_folder
                 .as_deref()
-                .unwrap_or("(not modloader)");
+                .unwrap_or(not_loader_label.as_str());
             let priority = provider
                 .modloader_priority
                 .map(|priority| priority.to_string())
@@ -221,7 +226,7 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
             .map(|contender| format!("{} ({})", contender.folder, contender.priority))
             .collect();
         println!(
-            "ModLoader loads {} from {} (by priority: {})",
+            "{loader_label} loads {} from {} (by priority: {})",
             conflict.asset,
             conflict.winner(),
             contenders.join(", ")
@@ -229,7 +234,7 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
     }
     for asset in &explanation.modloader_ignored
     {
-        println!("ModLoader loads {asset} from no mod folder: the profile ignores it (IgnoreFiles)");
+        println!("{loader_label} loads {asset} from no mod folder: the profile ignores it (IgnoreFiles)");
     }
     return Ok(());
 }

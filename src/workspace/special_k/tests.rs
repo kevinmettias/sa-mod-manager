@@ -2,7 +2,6 @@ use crate::prelude::FixtureValue;
 use super::*;
 use std::env;
 use std::fs;
-use sa_mod_manager_special_k::{injected_log, special_k_status_line};
 
 /// Fixture values: the special-K report under judgment is what this names.
 #[cfg(test)]

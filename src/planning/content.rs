@@ -15,6 +15,7 @@ pub(crate) use self::indexing::{build_content_index, effective_install_roots, lo
 pub(crate) use self::entry_groups::group_entries;
 use self::modloader::modloader_folder;
 pub(crate) use self::modloader::{
+    invoke_modloader_ini,
     ModLoaderConflict, ModLoaderLogSummary, ModLoaderManagedProfileRender, ModLoaderPriorities,
     is_mergeable_game_resource_file, modloader_active_profile, modloader_conflicts, modloader_folder_from_target,
     modloader_managed_parent, modloader_managed_profile_name, modloader_priority_limit, modloader_virtual_asset,
@@ -132,11 +133,11 @@ impl ContentIndex
             .count();
     }
 
-    pub(crate) fn category_count(&self, category: ContentCategory) -> usize
+    pub(crate) fn category_count(&self, category: &ContentCategory) -> usize
     {
         return self.entries
             .iter()
-            .filter(|entry| entry.category == category)
+            .filter(|entry| entry.category == *category)
             .count();
     }
 }

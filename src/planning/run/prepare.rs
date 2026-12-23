@@ -163,7 +163,7 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
         if !modloader_launch_args.is_empty()
         {
             log_warn!(
-                "start the game with `{}` for ModLoader to apply this run's priorities and ignore lists, or rerun with --activate to make it ModLoader's active profile",
+                "start the game with `{}` for the loader to apply this run's priorities and ignore lists, or rerun with --activate to make it the loader's active profile",
                 modloader_launch_args.join(" ")
             );
         }

@@ -3,7 +3,8 @@
 // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use super::{log_warn, log_debug, Path, SharedJournal, CopyPolicy, PathBuf, AppError, CopyJournalContext, ensure_no_reparse_points, apply_single_file_with_journal, collect_files_recursive, prepare_destination_dirs, DestinationPlan, JournalContext, install_root_relative, RootShape, protected_file_kind, Write, escape_value, should_skip_file, has_destination_winner_allowance, destination_is_identical, journal_destination_state, sync_shared_journal, copy_and_hash, write_copy_line};
+use super::{log_warn, log_debug, Path, SharedJournal, CopyPolicy, PathBuf, AppError, CopyJournalContext, ensure_no_reparse_points, apply_single_file_with_journal, collect_files_recursive, prepare_destination_dirs, DestinationPlan, JournalContext, install_root_relative, RootShape, protected_file_kind, Write, escape_value, should_skip_file, has_destination_winner_allowance, destination_is_identical, journal_destination_state, sync_shared_journal, write_copy_line};
+use super::deployment::{DeployAction, DeploymentExecution, apply_archive_replacement, copy_or_link_and_hash};
 
 /// Cap on concurrent copy workers: file I/O saturates well before high thread
 /// counts, so staying modest avoids disk thrashing.
@@ -24,6 +25,7 @@ pub(super) struct CopyFileContext<'paths, 'journal_file>
     pub(super) backup_root: &'paths Path,
     pub(super) journal: &'paths SharedJournal<'journal_file>,
     pub(super) policy: Option<&'paths CopyPolicy<'paths>>,
+    pub(super) deployment: &'paths DeploymentExecution,
 }
 
 pub(super) struct CopyWorkerState<'a>
@@ -80,6 +82,7 @@ pub(in crate::planning) fn apply_copy_tree_with_journal_and_policy(
         backup_root,
         journal: &journal,
         policy,
+        deployment: &context.deployment,
     };
 
     let workers = worker_count(files.len());
@@ -230,6 +233,41 @@ pub(super) fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> 
         log_debug!("skipped {relative}: another mod is the chosen winner");
         return Ok(());
     }
+    let mod_id = context.policy.map(|policy| policy.mod_id).unwrap_or("");
+    let relative_dest = dest
+        .strip_prefix(context.game_root)
+        .unwrap_or(&dest)
+        .to_path_buf();
+    let action = context.deployment.resolve_action(
+        context.game_root,
+        context.source_abs,
+        &relative_path,
+        &relative_dest,
+        mod_id,
+    )?;
+    if action == DeployAction::Skip
+    {
+        let relative = relative_path.to_string_lossy().replace('\\', "/");
+        let mut journal = context
+            .journal
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        writeln!(journal, "strategy_skip={}", escape_value(&relative))?;
+        drop(journal);
+        log_debug!("skipped by deployment strategy: {relative}");
+        return Ok(());
+    }
+    if let DeployAction::ArchiveReplace { archive, entry, payload } = &action
+    {
+        return apply_archive_replacement(
+            archive,
+            entry,
+            payload,
+            context.game_root,
+            context.backup_root,
+            context.journal,
+        );
+    }
     if destination_is_identical(file, &dest, context.game_root)?
     {
         log_debug!("kept identical: {}", dest.display());
@@ -245,9 +283,9 @@ pub(super) fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> 
     // copy below, so a crash can never leave an overwritten game file with no
     // recoverable journal entry.
     sync_shared_journal(context.journal)?;
-    // Copy source -> dest while hashing in one pass. The copied content equals
-    // the source, so its hash is the source's — avoiding a re-read of dest.
-    let copied_hash = copy_and_hash(file, &dest)?;
+    // The copied content equals the source, so its hash is the source's — avoiding
+    // a re-read of dest. Link deployments hardlink with a copy fallback.
+    let copied_hash = copy_or_link_and_hash(file, &dest, action == DeployAction::Link)?;
     write_copy_line(context.journal, file, &dest, &copied_hash)?;
     return Ok(());
 }

@@ -22,6 +22,7 @@ pub(crate) struct EmulatorLaunchReport
 }
 
 /// Validate a state and start its registered emulator.
+// multi-match-resolution: emulator profile selection
 pub(crate) fn launch_emulator_state(
     game_root: &Path,
     state: &Path,
@@ -41,12 +42,19 @@ pub(crate) fn launch_emulator_state(
     let profile = if let Some(id) = profile_id
     {
         let wanted = safe_name(id);
-        profiles
+        let matches: Vec<super::EmulatorProfile> = profiles
             .into_iter()
-            .find(|profile| profile.id == wanted)
-            .ok_or_else(|| {
-                AppError::Usage(format!("no emulator profile named `{id}`"))
-            })?
+            .filter(|profile| return profile.id == wanted)
+            .collect();
+        if matches.len() > 1
+        {
+            return Err(AppError::Usage(format!(
+                "emulator profile `{wanted}` is registered more than once"
+            )));
+        }
+        matches.into_iter().next().ok_or_else(|| {
+            return AppError::Usage(format!("no emulator profile named `{id}`"));
+        })?
     }
     else
     {

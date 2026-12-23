@@ -1,0 +1,5 @@
+[[plugin]]
+id = "gta-iv.save-recency"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["save_recency"]

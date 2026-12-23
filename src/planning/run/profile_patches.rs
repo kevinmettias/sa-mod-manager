@@ -67,6 +67,7 @@ pub(super) fn apply_profile_patches_for_run(
             game_root,
             backup_root,
             journal,
+            deployment: crate::planning::DeploymentExecution::default(),
         };
         apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
         writeln!(

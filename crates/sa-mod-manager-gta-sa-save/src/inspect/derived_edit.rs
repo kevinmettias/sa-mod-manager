@@ -9,6 +9,16 @@ pub fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
 {
     let bytes = fs::read(path)
         .with_context(|| format!("read save file {}", path.display()))?;
+    let mut document = open_save_document_bytes(bytes, &path.display().to_string())?;
+    document.source = path.to_path_buf();
+    document.original_sha256 = sha256_file(path)?;
+    return Ok(document);
+}
+
+/// Open a save from its bytes, with `label` used in error messages.
+pub fn open_save_document_bytes(bytes: Vec<u8>, label: &str) -> Result<SaSaveDocument, AppError>
+{
+    let path = Path::new(label);
     if bytes.len() != SA_SAVE_BYTES
     {
         return Err(AppError::Usage(format!(
@@ -64,10 +74,9 @@ pub fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
             path.display()
         )));
     }
-    let original_sha256 = sha256_file(path)?;
     return Ok(SaSaveDocument {
         source: path.to_path_buf(),
-        original_sha256,
+        original_sha256: String::new(),
         original_name: name,
         original_money: money,
         bytes,

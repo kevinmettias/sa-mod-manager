@@ -2,7 +2,7 @@
 
 use crate::CleoLayout;
 use sa_mod_manager_cleo_diagnostics::parse_cleo_config;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 
 /// Surface the mod-management-relevant settings from the package-declared CLEO
 /// config file.
@@ -21,15 +21,15 @@ pub(super) fn print_cleo_config(layout: Option<&CleoLayout>)
         return;
     };
     let config = parse_cleo_config(&text, &layout.config_highlights);
-    println!("CLEO config ({} keys):", config.key_count);
+    inventory_println!("CLEO config ({} keys):", config.key_count);
     if config.highlights.is_empty()
     {
-        println!("  (no notable settings)");
+        inventory_println!("  (no notable settings)");
         return;
     }
     for highlight in &config.highlights
     {
-        println!(
+        inventory_println!(
             "  {} = {}  ({})",
             highlight.key, highlight.value, highlight.note
         );

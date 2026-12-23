@@ -92,7 +92,7 @@ impl SanAndreasModUi
                 egui::TextEdit::singleline(&mut self.inputs.profiles.variant).hint_text(
                     if saved_variant.is_empty()
                     {
-                        "eflc (blank = install default)".to_string()
+                        "variant id (blank = install default)".to_string()
                     }
                     else
                     {

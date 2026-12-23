@@ -12,12 +12,12 @@ pub(super) fn print_text_key_conflicts(layout: Option<&CleoLayout>)
     {
         return;
     }
-    println!(
+    inventory_println!(
         "CLEO text key conflicts: {} key(s) defined in more than one .fxt (last loaded wins):",
         conflicts.len()
     );
     for conflict in &conflicts
     {
-        println!("  {}: {}", conflict.key, conflict.files.join(", "));
+        inventory_println!("  {}: {}", conflict.key, conflict.files.join(", "));
     }
 }

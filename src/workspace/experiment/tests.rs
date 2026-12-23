@@ -183,7 +183,7 @@ fn compares_two_saved_records_without_the_current_environment()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-#[cfg(feature = "gta-sa-save")]
+#[cfg(test)]
 #[test]
 fn record_includes_external_artifacts_linked_to_the_active_revision()
 {

@@ -2,7 +2,7 @@
 
 use super::super::content::effective_install_roots;
 use super::super::copy_journal::{
-    CopyPolicy, apply_copy_tree_with_journal_and_policy,
+    CopyPolicy, DeploymentExecution, apply_copy_tree_with_journal_and_policy,
 };
 use super::{log_warn, ProfileModEntry, fs, AppError, Path, WinnerRules, Write, escape_value, ModConfigJson, read_mod_config_json, RunInstallContext, PathBuf, extract_archive_to_named_staging, ModInstallRootJson, path_from_package_root, CopyJournalContext};
 
@@ -20,6 +20,7 @@ pub(super) fn apply_profile_mods_for_run(
     let RunRules {
         skip_files,
         winners,
+        deployment,
     } = rules;
     for entry in entries
     {
@@ -28,7 +29,7 @@ pub(super) fn apply_profile_mods_for_run(
         entry,
         RunPaths { game_root, backup_root },
         journal,
-        RunRules { skip_files, winners },
+        RunRules { skip_files, winners, deployment },
     )?;
     }
     return Ok(());
@@ -46,6 +47,7 @@ pub(super) struct RunRules<'a>
 {
     pub(super) skip_files: &'a [String],
     pub(super) winners: &'a WinnerRules<'a>,
+    pub(super) deployment: &'a DeploymentExecution,
 }
 
 pub(super) fn write_profile_mod_start(
@@ -87,6 +89,7 @@ pub(super) fn apply_profile_mod_for_run(
     let RunRules {
         skip_files,
         winners,
+        deployment,
     } = rules;
     let config = read_mod_config_json(&entry.config)?;
     if config.review == Some(crate::model::ReviewState::NeedsReview)
@@ -95,12 +98,12 @@ pub(super) fn apply_profile_mod_for_run(
             journal,
             "blocked_review={}|{}",
             escape_value(&config.id),
-            escape_value(config.shape.map(|shape| shape.as_str()).unwrap_or("unknown"))
+            escape_value(config.shape.as_ref().map(|shape| shape.as_str()).unwrap_or("unknown"))
         )?;
         log_warn!(
             "skipped {}: package shape {} requires review before it can run",
             config.id,
-            config.shape.map(|shape| shape.as_str()).unwrap_or("unknown")
+            config.shape.as_ref().map(|shape| shape.as_str()).unwrap_or("unknown")
         );
         return Ok(());
     }
@@ -127,6 +130,7 @@ pub(super) fn apply_profile_mod_for_run(
             RunRootScope {
                 skip_files,
                 winners,
+                deployment,
                 mod_id: &entry.id,
             },
         )?;
@@ -158,6 +162,7 @@ pub(super) struct RunRootScope<'a>
 {
     pub(super) skip_files: &'a [String],
     pub(super) winners: &'a WinnerRules<'a>,
+    pub(super) deployment: &'a DeploymentExecution,
     pub(super) mod_id: &'a str,
 }
 
@@ -171,6 +176,7 @@ pub(super) fn apply_run_install_root(
     let RunRootScope {
         skip_files,
         winners,
+        deployment,
         mod_id,
     } = scope;
     if root.kind.eq_ignore_ascii_case("bootstrap")
@@ -192,6 +198,7 @@ pub(super) fn apply_run_install_root(
         game_root: context.game_root,
         backup_root: context.backup_root,
         journal: context.journal,
+        deployment: deployment.clone(),
     };
     let policy = CopyPolicy {
         skip: skip_files,

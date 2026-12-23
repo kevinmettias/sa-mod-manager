@@ -13,12 +13,13 @@ pub(super) fn collect_modloader_stale_findings(game_root: &Path, findings: &mut 
     {
         return;
     };
-    let input = sa_mod_manager_game_doctors::StalePruneInput {
-        removed_profiles: prune.removed_profiles,
-        reset_active_profile: prune.reset_active_profile,
-    };
-    findings.extend(super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::collect_modloader_stale_findings(&input),
+    findings.extend(super::doctor_findings(
+        "modloader_stale", // domain-vocabulary: allow: game-doctors plugin action id
+        Path::new("."),
+        serde_json::json!({
+            "removed_profiles": prune.removed_profiles,
+            "reset_active_profile": prune.reset_active_profile,
+        }),
     ));
 }
 
@@ -41,17 +42,22 @@ pub(super) fn collect_modloader_ini_findings(
         .map(|(text, _encoding)| text);
     let manager_profile = read_active_profile(game_root);
     let managed_profile = modloader_managed_profile_name(&manager_profile);
-    let context = sa_mod_manager_game_doctors::ModloaderIniContext {
-        modloader_folder: &layout.folder,
-        config_file: &ini_path,
-        asi_names: &layout.asi_names,
-        runtime_root,
-        ini_text: text.as_deref(),
-        manager_profile: &manager_profile,
-        managed_profile: &managed_profile,
-    };
-    let (raw, active) =
-        sa_mod_manager_game_doctors::collect_modloader_ini_findings(&context);
-    findings.extend(super::map_game_doctor_findings(raw));
-    return active;
+    let root = super::plugin_root(&[runtime_root, &layout.folder]);
+    let response = super::invoke_game_doctors(
+        "modloader_ini", // domain-vocabulary: allow: game-doctors plugin action id
+        &root,
+        serde_json::json!({
+            "root": super::slash_path(&root),
+            "modloader_folder": super::slash_path(&layout.folder), // domain-vocabulary: allow: game-doctors plugin payload key
+            "config_file": super::slash_path(&ini_path),
+            "asi_names": layout.asi_names,
+            "runtime_root": super::slash_path(runtime_root),
+            "ini_text": text,
+            "manager_profile": manager_profile,
+            "managed_profile": managed_profile,
+        }),
+    )
+    .unwrap_or(serde_json::Value::Null);
+    findings.extend(super::map_game_doctor_wire_findings(&response));
+    return response.get("active").and_then(serde_json::Value::as_str).map(str::to_string);
 }

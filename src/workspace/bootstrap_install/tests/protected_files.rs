@@ -4,7 +4,6 @@ use crate::prelude::FixtureValue;
 use crate::test_support::remove_fixture_tree;
 use super::*;
 
-pub(super) const EXPECTED_SKIPPED_GAME_FILES: usize = 4;
 
 #[test]
 fn every_supported_game_executable_and_launcher_is_left_alone()
@@ -14,22 +13,30 @@ fn every_supported_game_executable_and_launcher_is_left_alone()
     // Remastered or DX11 Saints Row executables or the GTA IV/V
     // launchers the manager itself launches, so a package carrying one
     // installed it over the game's own.
-    let BootstrapFixture { root, source } = test_fixture("executables");
     for name in every_supported_game_executable_and_launcher_is_left_alone_cases()
     {
+        let fixture_name = format!("executables-{}", name.replace('.', "-"));
+        let BootstrapFixture { root, source } = test_fixture(&fixture_name);
+        fs::remove_file(root.join("gta_sa.exe")).fixture("remove default executable");
         fs::write(root.join(name), b"game").fixture("write game file");
         fs::write(source.join(name), b"mod").fixture("write fixture");
+        fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
+
+        let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
+
+        assert_eq!(install.skipped.len(), 1, "{name}: {:?}", install.skipped);
+        assert!(
+            install.skipped[0].ends_with(name),
+            "{name}: {:?}",
+            install.skipped
+        );
+        assert_eq!(fs::read(root.join(name)).fixture("read"), b"game", "{name} is untouched");
+        remove_fixture_tree(&root);
     }
-    fs::write(source.join("loader.asi"), b"loader").fixture("write fixture");
-
-    let install = install_bootstrap(&root, "m", DryRun::Apply).fixture("install");
-
-    assert_eq!(install.skipped.len(), EXPECTED_SKIPPED_GAME_FILES, "{:?}", install.skipped);
     for name in every_supported_game_executable_and_launcher_is_left_alone_cases_2()
     {
-        assert_eq!(fs::read(root.join(name)).fixture("read"), b"game", "{name} is untouched");
+        assert!(every_supported_game_executable_and_launcher_is_left_alone_cases().contains(&name));
     }
-    remove_fixture_tree(&root);
 }
 
 /// Cases for `every_supported_game_executable_and_launcher_is_left_alone`, declared apart from the logic that reads them.

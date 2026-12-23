@@ -100,6 +100,7 @@ fn apply_locked_install(
             game_root: &plan.game_root,
             backup_root: &install_state.backup_root,
             journal: &mut journal,
+            deployment: crate::planning::DeploymentExecution::default(),
         };
         apply_install_operation(operation, &install_state.staging_root, &mut copy_context)?;
     }

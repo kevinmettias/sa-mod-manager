@@ -1,5 +1,6 @@
 [adopt]
 style = "modloader"
+shape = "modloader-folder"
 ignored_folders = ["_ESSENTIALS"]
 bootstrap_folders = ["modloader/_ESSENTIALS"]
 runtime_files = ["cleo.asi", "modloader.asi", "_nodep.asi", "crashinfo.sa.asi"]

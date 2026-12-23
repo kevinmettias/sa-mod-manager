@@ -73,7 +73,8 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
-        let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
+        let label = loader_target_label("/<mod>");
+        let target = component_target_for_role("loader", Some(&label))?;
         return Some(install_candidate_from_detection(
             DetectedInstallTarget { source_root, target },
             size,
@@ -84,7 +85,7 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
 }
 
 /// A loose data file the loader reads by name (`handling.cfg`, `vehicles.ide`).
-/// Like a loose `.dff`, it loads from the mod's ModLoader folder wherever it
+/// Like a loose `.dff`, it loads from the mod's loader folder wherever it
 /// sits, so a handling mod shipping a bare `handling.cfg` is installable
 /// content, not a manual placement.
 pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
@@ -102,9 +103,10 @@ pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Op
         component_paths.insert(component);
     }
     let mut notes = BTreeSet::new();
-    notes.insert("Loose data file; ModLoader's std.data reads it by name from the mod folder".to_string());
+    notes.insert("Loose data file; the loader data scanner reads it by name from the mod folder".to_string());
     let metadata = CandidateMetadata { component_paths, notes };
-    let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
+    let label = loader_target_label("/<mod>");
+    let target = component_target_for_role("loader", Some(&label))?;
     return Some(install_candidate_from_detection(
         DetectedInstallTarget {
             source_root: top_install_root(detection.path),
@@ -137,8 +139,9 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
         notes.insert(note);
         let source_root = top_install_root(path);
         let metadata = CandidateMetadata { component_paths, notes };
+        let label = loader_target_label("/<mod>/data/script");
         let target =
-            component_target_for_role("loader", Some("modloader/<mod>/data/script"))?;
+            component_target_for_role("loader", Some(&label))?;
         return Some(install_candidate_from_detection(
             DetectedInstallTarget { source_root, target },
             size,
@@ -147,4 +150,13 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
     }
 
     return None;
+}
+
+fn loader_target_label(suffix: &str) -> String
+{
+    let folder = crate::constants::loader_component_words()
+        .first()
+        .cloned()
+        .unwrap_or_else(|| return "loader".to_string());
+    return format!("{folder}{suffix}");
 }

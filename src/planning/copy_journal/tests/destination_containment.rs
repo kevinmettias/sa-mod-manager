@@ -81,6 +81,7 @@ fn single_file_and_generated_writes_never_follow_a_junction_out_of_the_game()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
 
     let single = apply_copy_tree_with_journal(&source, &link, &mut context)

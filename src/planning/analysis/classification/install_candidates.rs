@@ -31,6 +31,11 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     classify_component(&lower, &mut state.component_paths);
     classify_context(&lower, &mut state.context_hints);
     classify_risk(&lower, &mut state.risks, compatibility, package_executables);
+    if let Some(candidate) = detect_with_plugins(plugins, game_root, &path, entry.size, entry.is_dir)
+    {
+        merge_install_candidate(roots, candidate);
+        return;
+    }
     if let Some(component) = classify_with_plugins(plugins, game_root, &path, entry.size, entry.is_dir)
     {
         let mut notes = BTreeSet::new();
@@ -65,20 +70,23 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     );
 }
 
-fn classify_with_plugins(
+/// Invoke package-declared `detect_install_candidate` plugin detectors before
+/// the host's built-in detector chain. A response names a package component
+/// and optionally a contained `source_root`; returning no `component` declines.
+fn detect_with_plugins(
     plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
     game_root: &std::path::Path,
     path: &str,
     size: u64,
     is_dir: bool,
-) -> Option<crate::prelude::ComponentId>
+) -> Option<InstallCandidate>
 {
     for plugin in plugins
     {
         if !plugin
             .operations
             .iter()
-            .any(|operation| operation == "classify_entry")
+            .any(|operation| operation == crate::capabilities::PluginOperation::DetectInstallCandidate.id())
         {
             continue;
         }
@@ -90,7 +98,103 @@ fn classify_with_plugins(
         let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "classify_entry",
+            crate::capabilities::PluginOperation::DetectInstallCandidate.id(),
+            &payload,
+        )
+        {
+            Ok(response) => response,
+            Err(error) =>
+            {
+                crate::logging::log_warn!(
+                    "detection plugin `{}` failed: {error}",
+                    plugin.id
+                );
+                continue;
+            }
+        };
+        let Some(component_text) = response
+            .get("component")
+            .and_then(serde_json::Value::as_str)
+            .filter(|component| !component.trim().is_empty())
+        else
+        {
+            continue;
+        };
+        let Ok(component) = crate::prelude::ComponentId::parse(component_text.trim()) else
+        {
+            crate::logging::log_warn!(
+                "detection plugin `{}` returned invalid component `{component_text}`",
+                plugin.id
+            );
+            continue;
+        };
+        let source_root = match response.get("source_root").and_then(serde_json::Value::as_str)
+        {
+            Some(value) =>
+            {
+                let normalized = normalize_path(value);
+                if normalized.is_empty() || !crate::reporting::is_contained_relative_path(&normalized)
+                {
+                    crate::logging::log_warn!(
+                        "detection plugin `{}` returned an invalid source_root `{value}`",
+                        plugin.id
+                    );
+                    continue;
+                }
+                normalized
+            }
+            None => normalize_path(path),
+        };
+        let mut notes = BTreeSet::new();
+        notes.insert("package-defined executable plugin detector".to_string());
+        if let Some(extra) = response.get("notes").and_then(serde_json::Value::as_array)
+        {
+            for note in extra.iter().filter_map(serde_json::Value::as_str)
+            {
+                if !note.trim().is_empty()
+                {
+                    notes.insert(note.to_string());
+                }
+            }
+        }
+        return Some(InstallCandidate {
+            source_root,
+            target_strategy: TargetStrategy::PACKAGE_COMPONENT.label().to_string(),
+            target: TargetStrategy::PACKAGE_COMPONENT,
+            package_component: Some(component),
+            file_count: 1,
+            total_bytes: size,
+            component_paths: BTreeSet::new(),
+            notes,
+            file_paths: vec![path.to_string()],
+        });
+    }
+    return None;
+}
+
+fn classify_with_plugins(
+    plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
+    game_root: &std::path::Path,
+    path: &str,
+    size: u64,
+    is_dir: bool,
+) -> Option<crate::prelude::ComponentId>
+{
+    for plugin in plugins
+    {
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ClassifyEntry)
+        {
+            continue;
+        }
+        let payload = serde_json::json!({
+            "path": path,
+            "size": size,
+            "is_dir": is_dir,
+        });
+        let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+            plugin,
+            game_root,
+            crate::capabilities::PluginOperation::ClassifyEntry.id(),
             &payload,
         )
         {
@@ -405,6 +509,56 @@ mod tests
             classify_with_plugins(&[plugin], &root, "Pack/Thing.sev", 5, false)
                 .expect("the plugin classifies the entry");
         assert_eq!(component.as_str(), "seventh-mod");
+        std::fs::remove_dir_all(&root).expect("remove fixture root");
+    }
+
+    #[test]
+    fn an_executable_detector_plugin_claims_a_package_entry()
+    {
+        let root = std::env::temp_dir().join(format!(
+            "sa-mod-manager-detector-plugin-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("create fixture root");
+        let response = r#"{"component":"seventh-route","source_root":"Pack/Nested","notes":["plugin detector"]}"#;
+        let escaped = response.replace('"', "\\\"");
+        let wasm_text = format!(
+            r#"(module
+                (memory (export "memory") 1)
+                (global $next (mut i32) (i32.const 4096))
+                (func (export "alloc") (param $len i32) (result i32)
+                    (local $ptr i32)
+                    (local.set $ptr (global.get $next))
+                    (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                    (local.get $ptr))
+                (data (i32.const 0) "{escaped}")
+                (func (export "run") (param i32 i32) (result i64)
+                    (i64.const {})))"#,
+            response.len()
+        );
+        let module_path = root.join("detector.wasm");
+        std::fs::write(
+            &module_path,
+            wat::parse_str(&wasm_text).expect("compile plugin module"),
+        )
+        .expect("write plugin module");
+        let plugin = crate::capabilities::package_store::ExternalPluginSpec {
+            id: crate::prelude::CodecId::parse("seventh.detector").expect("plugin id"),
+            module: "plugins/detector.wasm".to_string(),
+            contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+            operations: vec!["detect_install_candidate".to_string()],
+            module_path,
+        };
+        let candidate = detect_with_plugins(&[plugin], &root, "Pack/Nested/Thing.sev", 5, false)
+            .expect("the plugin detects the entry");
+        assert_eq!(candidate.source_root, "Pack/Nested");
+        assert_eq!(candidate.target_strategy, TargetStrategy::PACKAGE_COMPONENT.label());
+        assert_eq!(
+            candidate.package_component.as_ref().map(|id| id.as_str()),
+            Some("seventh-route")
+        );
+        assert_eq!(candidate.file_paths, vec!["Pack/Nested/Thing.sev"]);
+        assert!(candidate.notes.contains("plugin detector"));
         std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 

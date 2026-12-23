@@ -79,6 +79,20 @@ pub(in crate::cli) fn print_conflict_differences(report: &ConflictDifferenceRepo
             }
         }
     }
+    for proposal in &report.semantic_merges
+    {
+        println!(
+            "  semantic merge for {} by plugin {} ({} byte(s), sha256 {})",
+            proposal.target,
+            proposal.plugin,
+            proposal.merged_bytes,
+            proposal.merged_sha256
+        );
+        for note in &proposal.notes
+        {
+            println!("    {note}");
+        }
+    }
 }
 
 /// Print keyed line differences: a record on both sides reads as one override

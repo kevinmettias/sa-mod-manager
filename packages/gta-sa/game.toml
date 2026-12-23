@@ -5,6 +5,7 @@ modloader_runtime = true
 [integrations]
 nexus = "gtasanandreas"
 vortex = "gtasa"
+vortex_aliases = ["grandtheftautosanandreas"]
 
 [online]
 services = false

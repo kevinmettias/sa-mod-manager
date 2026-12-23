@@ -1,7 +1,7 @@
 //! Finding the Special K profile folder that belongs to one game install.
 
 use crate::SteamInstanceNames;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 pub(crate) fn profile_folder_names(profiles: &Path) -> Vec<String>
@@ -12,7 +12,7 @@ pub(crate) fn profile_folder_names(profiles: &Path) -> Vec<String>
     };
     let mut names: Vec<String> = entries
         .flatten()
-        .filter(|entry| entry.path().is_dir())
+        .filter(|entry| fs::is_dir(&entry.path()))
         .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
         .collect();
     names.sort();

@@ -114,5 +114,6 @@ pub(super) fn is_config_extension(target: &str) -> bool
     let extension = target
         .rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase());
+    // extension-vocabulary: allow: generic configuration file formats recognized by the host
     return matches!(extension.as_deref(), Some("ini" | "cfg" | "conf"));
 }

@@ -1,0 +1,11 @@
+[[plugin]]
+id = "runtime-loaders.modloader-ini"
+module = "modloader-ini.wasm"
+contract = "1.0"
+operations = ["modloader_ini"]
+
+[[plugin]]
+id = "runtime-loaders.game-doctors"
+module = "game-doctors.wasm"
+contract = "1.0"
+operations = ["game_doctors"]

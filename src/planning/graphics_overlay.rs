@@ -31,6 +31,7 @@ pub(crate) fn is_graphics_overlay_file(name: &str) -> bool
     {
         return false;
     }
+    // extension-vocabulary: allow: generic graphics overlay shader and image formats
     return matches!(extension, "fx" | "fxh" | "bmp" | "png" | "tga" | "ini");
 }
 

@@ -4,7 +4,7 @@ use crate::DoctorContext;
 use crate::files::{collect_files_recursive, count_files};
 use crate::finding::{Finding, FindingDraft, Severity};
 use crate::script_log::collect_scripthook_log_findings;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[String]) -> Vec<Finding>
@@ -12,7 +12,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
     let game_root = context.game_root;
     let mut findings = Vec::new();
     let exe = game_root.join("GTAIV.exe");
-    if exe.is_file()
+    if fs::is_file(&exe)
     {
         let bytes = fs::metadata(&exe).map(|meta| meta.len()).unwrap_or(0);
         FindingDraft::new(
@@ -35,7 +35,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
         .detail("Expected GTAIV.exe in the selected game root.")
         .push(&mut findings);
     }
-    let update_marker = fs::read_to_string(game_root.join("update").join("update.txt"))
+    let update_marker = fs::read_to_string(&game_root.join("update").join("update.txt"))
         .unwrap_or_default();
     if update_marker.to_ascii_lowercase().contains("complete edition")
     {
@@ -51,7 +51,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
     let fusion = game_root
         .join("plugins")
         .join("GTAIV.EFLC.FusionFix.asi");
-    if fusion.is_file()
+    if fs::is_file(&fusion)
     {
         FindingDraft::new(
             "bootstrap",
@@ -76,7 +76,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
     let loader = ["dinput8.dll", "dsound.dll"]
         .into_iter()
         .map(|name| game_root.join(name))
-        .find(|path| path.is_file());
+        .find(|path| fs::is_file(&path));
     match loader
     {
         Some(path) =>
@@ -107,7 +107,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
         }
     }
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if game_root.join("dinput8.dll").is_file() && game_root.join("dsound.dll").is_file()
+    if fs::is_file(&game_root.join("dinput8.dll")) && fs::is_file(&game_root.join("dsound.dll"))
     {
         FindingDraft::new(
             "bootstrap",
@@ -123,7 +123,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
     }
     let dxvk = ["d3d9.dll", "vulkan.dll"]
         .into_iter()
-        .filter(|name| game_root.join(name).is_file())
+        .filter(|name| fs::is_file(&game_root.join(name)))
         .count();
     FindingDraft::new(
         "graphics",
@@ -155,7 +155,7 @@ pub fn collect_gta_iv_findings(context: &DoctorContext<'_>, episode_variants: &[
         count_files(&game_root.join("plugins"))
     ))
     .push(&mut findings);
-    let command_line = fs::read_to_string(game_root.join("commandline.txt")).unwrap_or_default();
+    let command_line = fs::read_to_string(&game_root.join("commandline.txt")).unwrap_or_default();
     if !command_line.trim().is_empty()
     {
         FindingDraft::new(
@@ -195,7 +195,7 @@ fn collect_gta_iv_script_findings(context: &DoctorContext<'_>, findings: &mut Ve
 
     let loader_present = |names: &[&str]| {
         names.iter().any(|name| {
-            game_root.join(name).is_file()
+            fs::is_file(&game_root.join(name))
                 || game_root
                     .join("plugins")
                     .join(name)

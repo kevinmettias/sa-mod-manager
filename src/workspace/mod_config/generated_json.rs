@@ -34,7 +34,7 @@ pub(super) fn write_mod_config_header(
     }
     writeln!(file, "  \"enabled\": true,")?;
     writeln!(file, "  \"default_load_order\": 100,")?;
-    if let Some(shape) = report.shape
+    if let Some(shape) = &report.shape
     {
         writeln!(file, "  \"shape\": \"{}\",", shape.as_str())?;
         writeln!(

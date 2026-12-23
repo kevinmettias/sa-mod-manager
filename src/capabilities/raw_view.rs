@@ -11,7 +11,7 @@ mod tree;
 mod tests;
 
 use crate::capabilities::save_layout::annotated::AnnotatedLayout;
-use crate::prelude::{AppError, Path, fs};
+use crate::prelude::{AppError, Path};
 
 pub(crate) use self::diff::RawDiff;
 pub(crate) use self::search::{NumericInspector, RawSearchHit};
@@ -143,6 +143,7 @@ fn empty_layout(bytes: &[u8]) -> AnnotatedLayout
 }
 
 /// Load the package layouts and annotate a save file when a format matches.
+// multi-match-resolution: package save layout routing
 pub(crate) fn annotate_with_packages(path: &Path, bytes: &[u8]) -> Result<Option<AnnotatedLayout>, AppError>
 {
     let file_name = path
@@ -152,36 +153,29 @@ pub(crate) fn annotate_with_packages(path: &Path, bytes: &[u8]) -> Result<Option
         .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
     let roots = crate::capabilities::package_store::platform_package_roots()?;
     let packages = crate::capabilities::package_store::load_packages(&roots)?;
-    for record in packages.records()
+    let Some((record, layout)) =
+        crate::capabilities::save_layout::unique_package_layout(&packages, &file_name, size)?
+    else
     {
-        let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        let layout_path = record.directory.join("save-layout.toml");
-        if !layout_path.is_file()
-        {
-            continue;
-        }
-        let text = fs::read_to_string(&layout_path)
-            .map_err(|err| AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
-        let layout = crate::capabilities::save_layout::parse_save_layout(&text)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let Some(save_format) = layout.match_file(&file_name, size) else
-        {
-            continue;
-        };
-        let mut annotated = save_format
-            .interpret(bytes)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        annotated.package = Some(crate::capabilities::save_layout::UsedPackage {
-            id: record.id.clone(),
-            version: package.version.clone(),
-            content_identity: package.content_identity.clone(),
-        });
-        return Ok(Some(annotated));
-    }
-    return Ok(None);
+        return Ok(None);
+    };
+    let crate::capabilities::package_store::PackageOutcome::Loaded(package) = &record.outcome else
+    {
+        return Ok(None);
+    };
+    let Some(save_format) = layout.match_file(&file_name, size) else
+    {
+        return Ok(None);
+    };
+    let mut annotated = save_format
+        .interpret(bytes)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    annotated.package = Some(crate::capabilities::save_layout::UsedPackage {
+        id: record.id.clone(),
+        version: package.version.clone(),
+        content_identity: package.content_identity.clone(),
+    });
+    return Ok(Some(annotated));
 }
 
 fn build_rows(bytes: &[u8]) -> Vec<RawRow>

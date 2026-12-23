@@ -160,7 +160,7 @@ pub(super) fn import_save_revision_from(
         request.source_label,
         parent,
     );
-    revision.save_metadata = save_metadata_from_roots(&roots);
+    revision.save_metadata = save_metadata_from_roots(request.game_root, &roots);
     if let Some(label) = request
         .label
         .map(str::trim)

@@ -107,6 +107,25 @@ impl PlanPlacement
         return self.external.as_ref()?.readme_target(key);
     }
 
+    pub(crate) fn readme_target_for_role(&self, role: &str) -> Option<&str>
+    {
+        return self.external.as_ref()?.readme_target_for_role(role);
+    }
+
+    pub(crate) fn canonical_readme_target_key(&self, target: &str) -> String
+    {
+        let normalized = normalize_path(target).to_ascii_lowercase();
+        if normalized == "."
+        {
+            return TargetKind::DIRECT_MANAGED.key().to_string();
+        }
+        return self
+            .external
+            .as_ref()
+            .map(|map| return map.canonical_destination_key(&normalized))
+            .unwrap_or(normalized);
+    }
+
     pub(crate) fn readme_archive_targets(&self) -> &[String]
     {
         return self

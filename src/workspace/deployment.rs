@@ -49,6 +49,7 @@ impl DeploymentMode
     /// Accept the canonical keys and the historical aliases (`isolated`, `cow`).
     pub(crate) fn from_key(value: &str) -> Option<Self>
     {
+        // dispatch-table: allow: persisted deployment mode aliases
         return match value.trim().to_ascii_lowercase().as_str()
         {
             "native" => Some(DeploymentMode::Native),
@@ -69,6 +70,27 @@ pub(crate) fn profile_deployment(profile: &ProfileJson) -> DeploymentMode
         .and_then(serde_json::Value::as_str)
         .and_then(DeploymentMode::from_key)
         .unwrap_or(DeploymentMode::Native);
+}
+
+/// The deployment mode a launch should execute: an explicit profile mode wins;
+/// otherwise a package selecting the `overlay` deployment strategy routes
+/// through the VFS overlay engine instead of the journaled native run.
+pub(crate) fn effective_deployment_mode(game_root: &Path, profile: &ProfileJson) -> DeploymentMode
+{
+    if let Some(mode) = profile
+        .extra
+        .get("deployment")
+        .and_then(serde_json::Value::as_str)
+        .and_then(DeploymentMode::from_key)
+    {
+        return mode;
+    }
+    let strategy = crate::game::GameContext::resolve(game_root).deployment_strategy();
+    if matches!(strategy, Some(crate::game::DeploymentStrategy::Overlay))
+    {
+        return DeploymentMode::Vfs;
+    }
+    return DeploymentMode::Native;
 }
 
 /// Persist the profile's deployment mode, preserving every other field.

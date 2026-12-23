@@ -3,13 +3,14 @@
 use crate::entry_lists::{matching_entries, normalize_path_text, read_entry_list};
 use crate::profile_lookup::{profile_folder_names, profile_for_instance};
 use crate::{SpecialKError, SteamInstanceNames};
-use serde::Serialize;
+use sa_mod_manager_file_system::sandbox_fs as fs;
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// Special K's on-disk state relevant to a modded game. Special K owns
 /// injection and its own configuration; the manager only reads it and reports
 /// whether a game is blacklisted, whitelisted, or has a local profile.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialKStatus
 {
     pub root: String,
@@ -19,7 +20,7 @@ pub struct SpecialKStatus
     pub instances: Vec<SpecialKInstanceStatus>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialKInstanceStatus
 {
     pub instance_id: String,
@@ -42,7 +43,7 @@ pub fn collect_special_k_status(
 ) -> Result<SpecialKStatus, SpecialKError>
 {
     let global = special_k_root.join("Global");
-    if !special_k_root.is_dir()
+    if !fs::is_dir(special_k_root)
     {
         return Err(SpecialKError::usage(format!(
             "Special K folder not found: {}",
@@ -65,7 +66,7 @@ pub fn collect_special_k_status(
                 .join(profile)
                 .join("logs")
                 .join("crash.log");
-            if path.is_file()
+            if fs::is_file(&path)
             {
                 return Some(path.display().to_string());
             }

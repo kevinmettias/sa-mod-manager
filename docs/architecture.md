@@ -215,10 +215,19 @@ contract, fuel/memory limits and read-only install-root file access), `adopt` (l
 programs). Any capability not in the host's built-in list is accepted as a package-defined
 extension when the package supplies `<id>.toml` or `<id>.json`; the host
 validates the file and exposes it through `extension_capabilities` without
-interpreting it. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
+interpreting it. Packages may also declare executable plugins (`plugins.toml`,
+JSON `alloc`/`run` contract in the same read-only sandbox) for codec,
+classification, validation verdict, operation proposal (`propose_operations`),
+installation discovery (`discover_install`), strategy resolution (placement,
+deployment, launch, conflicts, load order, saves and bootstrap; a
+`strategies.toml` entry names the plugin) and semantic merge
+(`semantic_merge`) operations; the host validates every returned path,
+package reference, operation target and merged payload before use. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;
 external package games are listed by `games` (with their `game.toml` display
-name), accepted by `init`,
+name); an ambiguous root (more than one loaded package claiming it) carries
+ambiguity state in `GameContext` and is refused by CLI, workspace, instance and
+UI entry points rather than resolved to the first package, and is accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
 and doctor checks (an external package with no `diagnostics.toml` gets its
 own empty check set, never San Andreas doctor checks), version records (`game version`), completion-gate and

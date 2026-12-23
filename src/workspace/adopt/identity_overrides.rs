@@ -5,7 +5,7 @@ use super::{AppError, live_folder, Path, AdoptCandidate, AdoptRoots, ProfileModE
 pub(super) fn adopt_existing_matched(request: AdoptMatchRequest<'_>) -> Result<Option<()>, AppError>
 {
     let path = request.state.join("mods").join(request.id).join("mod.json");
-    let live_folder_value = live_folder(request.candidate, request.roots);
+    let live_folder_value = live_folder(request.candidate, &request.roots);
     let overrides = identity_root_overrides(&path, &live_folder_value)?;
     if overrides.is_empty()
     {

@@ -212,3 +212,28 @@ fn hash_normalization_accepts_bare_and_prefixed()
     assert_eq!(normalize_hash("ABCD"), "sha256:abcd");
     assert_eq!(normalize_hash("sha256:ABCD"), "sha256:abcd");
 }
+
+#[test]
+fn user_catalog_duplicate_ids_are_ignored()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-depcatalog-duplicate-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    fs::create_dir_all(&root).expect("create fixture");
+    let path = root.join("dependencies.json");
+    fs::write(
+        &path,
+        r#"{"version":1,"dependencies":[{"id":"pedfuncs","source":{"url":"https://example.invalid/one.zip"}},{"id":"pedfuncs","source":{"url":"https://example.invalid/two.zip"}}]}"#,
+    )
+    .expect("write fixture");
+    let catalog = dependency_catalog_with(Some(&path));
+    let pedfuncs = catalog
+        .iter()
+        .find(|item| item.id == "pedfuncs")
+        .expect("builtin pedfuncs remains");
+    assert_eq!(pedfuncs.url, None);
+    assert!(catalog.iter().all(|item| return item.id != "pedfuncs" || item.url.is_none()));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

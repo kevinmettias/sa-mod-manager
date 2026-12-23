@@ -9,6 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 mod write;
+pub mod sandbox_fs;
 
 pub use write::{
     copy_file_atomic, remove_file_retrying, replace_with_staged, write_bytes_atomic,

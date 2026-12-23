@@ -11,8 +11,12 @@ pub(crate) fn print_modloader_asset_conflicts(conflicts: &[crate::planning::ModL
     {
         return;
     }
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
     println!(
-        "{} ModLoader asset conflict(s) (the highest priority wins when the game starts):",
+        "{} {loader_label} asset conflict(s) (the highest priority wins when the game starts):",
         conflicts.len()
     );
     for conflict in conflicts
@@ -25,15 +29,15 @@ pub(crate) fn print_modloader_asset_conflicts(conflicts: &[crate::planning::ModL
         let winner = conflict.contenders.first().map(|contender| contender.folder.as_str()).unwrap_or("");
         let note = if conflict.mergeable
         {
-            " [mergeable: ModLoader merges entries]"
+            format!(" [mergeable: {loader_label} merges entries]")
         }
         else if conflict.ambiguous
         {
-            " [tied priority: the winner is unspecified]"
+            " [tied priority: the winner is unspecified]".to_string()
         }
         else
         {
-            ""
+            String::new()
         };
         println!("  {} -> winner {winner} (by priority: {}){note}", conflict.asset, folders.join(", "));
     }

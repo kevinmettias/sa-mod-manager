@@ -1,6 +1,7 @@
 //! The CLEO viewer: the installed-CLEO health panel, then scripts with their companions.
 
 use eframe::egui;
+use crate::prelude::{ContentCategory, ContentViewerKind};
 use super::{ContentEntry, CleoDiagnostics, cleo_view, content_table, CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS, CONTENT_GRID_MIN_COL_WIDTH};
 
 /// The CLEO viewer: an installed-folder health panel (blacklisted plugins, text
@@ -20,13 +21,13 @@ pub(in crate::ui::views) fn content_cleo_view(
     let view = cleo_view(rows);
     if !view.plugins.is_empty()
     {
-        ui.strong(format!("{} plugin modules (.cleo)", view.plugins.len()));
-        ui.weak("CLEO5 loads these from CLEO/cleo_plugins. Scripts may require a matching plugin (e.g. SA.IniFiles).");
-        content_table(ui, "cleo_plugins_grid", &view.plugins, conflict_color);
+        ui.strong(format!("{} plugin modules", view.plugins.len()));
+        ui.weak("Script modules load from their category folder; scripts may require a matching plugin.");
+        content_table(ui, "script_plugins_grid", &view.plugins, conflict_color);
         ui.add_space(CARD_VERTICAL_GAP);
     }
     ui.strong(format!("{} scripts", view.scripts.len()));
-    egui::Grid::new("cleo_scripts_grid")
+    egui::Grid::new("script_grid")
         .striped(true)
         .num_columns(CONTENT_GRID_COLUMNS)
         .min_col_width(CONTENT_GRID_MIN_COL_WIDTH)
@@ -85,7 +86,7 @@ pub(in crate::ui::views) fn content_cleo_view(
             "{} loose files (no matching script)",
             view.loose.len()
         ));
-        content_table(ui, "cleo_loose_grid", &view.loose, conflict_color);
+        content_table(ui, "script_loose_grid", &view.loose, conflict_color);
     }
 }
 
@@ -103,8 +104,11 @@ pub(in crate::ui::views) fn content_cleo_diagnostics(
     {
         return;
     }
-    egui::CollapsingHeader::new("CLEO health (installed game folder)")
-        .id_salt("cleo_health")
+    let script_label = ContentCategory::for_viewer(ContentViewerKind::ScriptCompanions)
+        .map(|category| return category.label())
+        .unwrap_or_else(|| return "Scripts".to_string());
+    egui::CollapsingHeader::new(format!("{script_label} health (installed game folder)"))
+        .id_salt("script_health")
         .default_open(true)
         .show(ui, |ui| {
             if !diagnostics.blacklisted_plugins.is_empty()
@@ -112,7 +116,7 @@ pub(in crate::ui::views) fn content_cleo_diagnostics(
                 ui.colored_label(
                     conflict_color,
                     format!(
-                        "{} blacklisted plugin(s) — legacy, superseded by SA.*, will not load:",
+                        "{} blacklisted plugin(s) — legacy, superseded by a newer plugin, will not load:",
                         diagnostics.blacklisted_plugins.len()
                     ),
                 );
@@ -126,7 +130,7 @@ pub(in crate::ui::views) fn content_cleo_diagnostics(
                 ui.colored_label(
                     conflict_color,
                     format!(
-                        "{} text key conflict(s) — same GXT key in multiple .fxt (last wins):",
+                        "{} text key conflict(s) — same key in multiple text files (last wins):",
                         diagnostics.fxt_conflicts.len()
                     ),
                 );

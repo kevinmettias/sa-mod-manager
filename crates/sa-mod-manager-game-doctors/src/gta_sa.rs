@@ -1,6 +1,7 @@
 //! GTA San Andreas install checks: loader infrastructure, game version, CLEO,
 //! the vanilla baseline and catalog dependencies.
 
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use crate::finding::{Finding, FindingDraft, Severity};
 use sa_mod_manager_cleo_runtime::{CleoDiagnostics, CleoRuntime};
 use sa_mod_manager_gta_sa_version::detect_game_version;
@@ -227,7 +228,7 @@ fn collect_version_findings(context: &GtaSaContext<'_>, findings: &mut Vec<Findi
         .bootstrap_executable_names
         .iter()
         .map(|name| context.runtime_root.join(name))
-        .find(|path| path.exists())
+        .find(|path| fs::exists(&path))
     else
     {
         return;

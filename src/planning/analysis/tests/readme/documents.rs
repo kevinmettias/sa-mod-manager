@@ -135,7 +135,7 @@ fn readme_table_injection_becomes_a_package_risk()
         report
             .risks
             .iter()
-            .any(|r| r.contains("std.data scans .txt")),
+            .any(|r| r.contains("scan .txt files")),
         "risks: {:?}",
         report.risks
     );

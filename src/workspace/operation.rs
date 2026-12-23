@@ -196,14 +196,14 @@ pub(super) fn validate_proposed_operation(
         .map_err(|err| AppError::Tool(format!("serialize operation proposal: {err}")))?;
     for plugin in &spec.plugins
     {
-        if !plugin.operations.iter().any(|operation| operation == "validate_proposal")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateProposal)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_proposal",
+            crate::capabilities::PluginOperation::ValidateProposal.id(),
             &serde_json::json!({ "proposal": proposal_value }),
         )?;
         let accepted = response
@@ -245,7 +245,7 @@ pub(crate) fn validate_install_plan_with_plugins(
     if !spec
         .plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_proposal"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateProposal))
     {
         return Ok(());
     }

@@ -13,7 +13,7 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
     {
         for key in &spec.readme_archive_targets
         {
-            if let Some(target) = readme_target(game_context, key)
+            if let Some(target) = readme_target_by_key(game_context, key)
                 && readme_target_mentioned(game_context, &target, line)
             {
                 // The mod's own ModLoader folder is decided by the plan, not here.
@@ -26,12 +26,12 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
         return Some(subfolder);
     }
     if has_cleo_mention(line)
-        && let Some(target) = readme_target(game_context, "cleo")
+        && let Some(target) = readme_target_for_role(game_context, "script")
     {
         return Some(target);
     }
     if game_context.readme_loader_named(line)
-        && let Some(target) = readme_target(game_context, "modloader")
+        && let Some(target) = readme_target_for_role(game_context, "loader")
     {
         return Some(target);
     }
@@ -46,12 +46,12 @@ pub(in crate::planning::analysis) fn infer_target_from_line(
             return Some(folder.clone());
         }
     }
-    if let Some(target) = readme_target(game_context, "scripts")
+    if let Some(target) = readme_target_for_role(game_context, "scripts")
         && folder_word_mentioned(line, &target)
     {
         return Some(target);
     }
-    if let Some(target) = readme_target(game_context, "plugins")
+    if let Some(target) = readme_target_for_role(game_context, "plugins")
         && folder_word_mentioned(line, &target)
     {
         return Some(target);
@@ -95,7 +95,7 @@ fn declared_readme_target_word(
     let lower = line.to_ascii_lowercase();
     for (key, target) in &spec.readme_targets
     {
-        if is_builtin_target_word(key.as_str())
+        if is_role_readme_key(spec, key.as_str())
         {
             continue;
         }
@@ -106,7 +106,7 @@ fn declared_readme_target_word(
     }
     for key in spec.destinations.keys()
     {
-        if is_builtin_target_word(key.as_str())
+        if is_canonical_destination_key(key.as_str())
         {
             continue;
         }
@@ -118,30 +118,31 @@ fn declared_readme_target_word(
     return None;
 }
 
-/// Built-in target/runtime words the host already interprets before asking
-/// package placement for custom destination words.
-fn is_builtin_target_word(key: &str) -> bool
+fn is_role_readme_key(
+    spec: &crate::capabilities::package_store::PlacementSpec,
+    key: &str,
+) -> bool
 {
-    return matches!(
-        key,
-        "cleo"
-            | "cleo_text"
-            | "cleo_plugin"
-            | "cleo_plugins"
-            | "cleo_module"
-            | "cleo_modules"
-            | "cleo_save"
-            | "cleo_saves"
-            | "scripts"
-            | "script"
-            | "modloader"
-            | "plugins"
-            | "asi"
-            | "bootstrap"
-            | "direct-managed"
-    );
+    return spec
+        .readme_target_roles
+        .values()
+        .any(|declared| return declared.as_str() == key);
 }
 
+fn is_canonical_destination_key(key: &str) -> bool
+{
+    if key == crate::model::TargetKind::BOOTSTRAP.key()
+        || key == crate::model::TargetKind::DIRECT_MANAGED.key()
+    {
+        return true;
+    }
+    return crate::settings::component_rules()
+        .iter()
+        .any(|rule| return rule.strategy.as_ref().is_some_and(|strategy| return strategy.id() == key));
+}
+
+/// Built-in target/runtime words the host already interprets before asking
+/// package placement for custom destination words.
 fn line_names_target_word(line: &str, key: &str)
 -> bool
 {
@@ -152,14 +153,21 @@ fn line_names_target_word(line: &str, key: &str)
         .any(|word| has_line_token(LineNeedle { line, needle: word }));
 }
 
-fn readme_target(game_context: &crate::game::GameContext, key: &str) -> Option<String>
+fn readme_target_for_role(game_context: &crate::game::GameContext, role: &str) -> Option<String>
+{
+    let spec = game_context.placement_spec()?;
+    let key = spec.readme_target_roles.get(role)?;
+    return spec.readme_targets.get(key).cloned();
+}
+
+fn readme_target_by_key(game_context: &crate::game::GameContext, key: &str) -> Option<String>
 {
     return game_context
         .placement_spec()?
         .readme_targets
         .iter()
-        .find(|(declared, _)| declared.as_str() == key)
-        .map(|(_, target)| target.clone());
+        .find(|(declared, _)| return declared.as_str() == key)
+        .map(|(_, target)| return target.clone());
 }
 
 /// Whether a line names a readme target through a package-declared mention

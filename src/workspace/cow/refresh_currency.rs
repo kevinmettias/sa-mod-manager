@@ -181,8 +181,12 @@ pub(super) fn leftover_modloader_folders(
             .as_deref()
             .map_or_else(|| "a patch".to_string(), |id| format!("`{id}`"));
         let Some(folder) = modloader_folder_of(&entry.path).filter(|folder| !folder.starts_with('.')) else {
+            let loader_label = crate::model::ContentCategory::viewer_label(
+                crate::model::ContentViewerKind::LoaderFolders,
+                "Loader",
+            );
             return Err(format!(
-                "{} from {owner} is no longer placed, and outside a ModLoader mod folder it still loads",
+                "{} from {owner} is no longer placed, and outside a {loader_label} mod folder it still loads",
                 entry.path
             ));
         };

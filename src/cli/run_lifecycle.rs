@@ -192,6 +192,7 @@ pub(super) fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(
         {
             "--launch" => launch = true,
             "--no-launch" => launch = false,
+            // domain-vocabulary: allow: stable CLI flag name
             "--no-modloader-profile" => modloader_profile = false,
             "--activate" => activate = true,
             "--no-activate" => activate = false,

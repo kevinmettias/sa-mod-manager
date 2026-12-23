@@ -163,7 +163,7 @@ pub(super) fn is_runtime_save_target(target: &str) -> bool
 {
     return target
         .split('/')
-        .any(|segment| segment.eq_ignore_ascii_case("cleo_saves"));
+        .any(|segment| crate::parsing::component_rule_matches_role(segment, "script-save"));
 }
 
 /// Append `id` as a provider unless it already wrote this target through another

@@ -9,45 +9,45 @@ fn only_the_modloader_strategy_merges_resource_files_in_its_sandbox()
     let modloader = ConflictStrategy::ModLoaderVirtual;
     let path = ConflictStrategy::Path;
     assert!(has_game_resource_file_merge_in_folder(
-        modloader,
+        modloader.clone(),
         "modloader",
         "modloader/ModA/data/handling.cfg"
     ));
     assert!(has_game_resource_file_merge_in_folder(
-        modloader,
+        modloader.clone(),
         "modloader",
         "modloader/ModA/data/maps/x.ide"
     ));
     assert!(has_game_resource_file_merge_in_folder(
-        modloader,
+        modloader.clone(),
         "customloader",
         "customloader/ModA/data/handling.cfg"
     ));
     assert!(
-        !has_game_resource_file_merge_in_folder(modloader, "customloader", "modloader/ModA/data/handling.cfg"),
+        !has_game_resource_file_merge_in_folder(modloader.clone(), "customloader", "modloader/ModA/data/handling.cfg"),
         "the runtime folder comes from the loaded package rather than a compiled literal"
     );
     assert!(
-        !has_game_resource_file_merge_in_folder(modloader, "modloader", "data/handling.cfg"),
+        !has_game_resource_file_merge_in_folder(modloader.clone(), "modloader", "data/handling.cfg"),
         "a copy outside the ModLoader sandbox is winner-take-all"
     );
     assert!(
         !has_game_resource_file_merge_in_folder(
-            modloader,
+            modloader.clone(),
             "modloader",
             "modloader/ModA/data/timecyc.dat"
         ),
         "override-only data is never merged"
     );
     assert!(
-        !has_game_resource_file_merge_in_folder(path, "modloader", "modloader/ModA/data/handling.cfg"),
+        !has_game_resource_file_merge_in_folder(path.clone(), "modloader", "modloader/ModA/data/handling.cfg"),
         "a folder named modloader does not give a path-conflict game merge semantics"
     );
-    assert!(!has_game_resource_file_merge_in_folder(path, "modloader", "common/data/vehicles.ide"));
+    assert!(!has_game_resource_file_merge_in_folder(path.clone(), "modloader", "common/data/vehicles.ide"));
     assert!(!has_game_resource_file_merge_in_folder(
-        modloader,
+        modloader.clone(),
         "modloader",
         "update/update.rpf/common/data/vehicles.ide"
     ));
-    assert!(!has_game_resource_file_merge_in_folder(path, "modloader", "data/handling.cfg"));
+    assert!(!has_game_resource_file_merge_in_folder(path.clone(), "modloader", "data/handling.cfg"));
 }

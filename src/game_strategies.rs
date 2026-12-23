@@ -21,7 +21,7 @@ pub(crate) use self::launch::LaunchStrategy;
 pub(crate) use self::merge_semantics::has_game_resource_file_merge_in_folder;
 pub(crate) use self::merge_semantics::is_loose_loader_data_file_with;
 pub(crate) use self::load_order::LoadOrderStrategy;
-pub(crate) use self::placement::{DestinationMap, PlacementStrategy, resolve_placement};
+pub(crate) use self::placement::{DestinationMap, PlacementStrategy, resolve_custom_placement_with_plugin, resolve_placement};
 pub(crate) use self::saves::SaveStrategy;
 
 #[cfg(test)]

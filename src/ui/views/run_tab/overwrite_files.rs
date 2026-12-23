@@ -21,16 +21,36 @@ impl SanAndreasModUi
             ui.weak("Run Analyze content (left panel) to detect unmanaged files.");
             return;
         }
+        let mut area_words: Vec<String> = crate::constants::loader_component_words();
+        for word in crate::constants::script_component_words()
+        {
+            if !area_words.contains(&word)
+            {
+                area_words.push(word);
+            }
+        }
+        let areas = if area_words.is_empty()
+        {
+            "mod areas".to_string()
+        }
+        else
+        {
+            area_words
+                .iter()
+                .map(|word| return format!("{word}/"))
+                .collect::<Vec<_>>()
+                .join(" or ")
+        };
         if self.overwrite_files.is_empty()
         {
-            ui.label(
-                "No unmanaged files under modloader/ or cleo/ — everything there is provided by an \
-                 enabled mod or is loader infrastructure.",
-            );
+            ui.label(format!(
+                "No unmanaged files under {areas} — everything there is provided by an \
+                 enabled mod or is loader infrastructure."
+            ));
             return;
         }
         ui.label(format!(
-            "{} file(s) under modloader/ or cleo/ that no enabled mod in this profile provides. \
+            "{} file(s) under {areas} that no enabled mod in this profile provides. \
              Installed manually or left by a tool — the manager does not touch them.",
             self.overwrite_files.len()
         ));

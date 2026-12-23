@@ -122,12 +122,11 @@ fn progress_bar(latest: Option<&CowBuildProgress>) -> egui::ProgressBar
 /// `copying the game: 1200 of 5737 files`.
 fn progress_text(progress: &CowBuildProgress) -> String
 {
-    let phase = match progress.phase.as_str()
+    let phase = match progress.phase
     {
-        "base" => "copying the game",
-        "overlay" => "adding the profile's mods",
-        "finalizing" => "finishing",
-        other => other,
+        crate::model::CowBuildPhase::Base => "copying the game",
+        crate::model::CowBuildPhase::Overlay => "adding the profile's mods",
+        crate::model::CowBuildPhase::Finalizing => "finishing",
     };
     return format!("{phase}: {} of {} files", progress.files_done, progress.files_total);
 }
@@ -141,7 +140,7 @@ mod tests
     fn the_progress_names_the_phase_in_words_and_counts_files()
     {
         let progress = CowBuildProgress {
-            phase: "base".to_string(),
+            phase: crate::model::CowBuildPhase::Base,
             files_done: 1200,
             files_total: 5737,
         };

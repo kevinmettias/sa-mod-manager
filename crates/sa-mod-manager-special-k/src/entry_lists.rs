@@ -1,6 +1,6 @@
 //! Reading Special K's blacklist/whitelist entry files and matching their entries against a normalized game root.
 
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 pub(crate) fn read_entry_list(path: &Path) -> Vec<String>

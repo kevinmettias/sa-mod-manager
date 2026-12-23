@@ -40,10 +40,16 @@ pub(super) struct RevisionStore<'a>
     pub(super) copy_from: Option<&'a Path>,
 }
 
-/// Read semantic metadata from a checksum-valid GTA SA save in the captured
-/// roots. Other games/formats yield `None`, so no guessed values enter history.
-pub(super) fn save_metadata_from_roots(roots: &[SaveRootSource<'_>]) -> Option<SaveMetadata>
+/// Read semantic metadata from a checksum-valid save in the captured roots,
+/// selecting files by the loaded package save policy. Other games/formats yield
+/// `None`, so no guessed values enter history.
+pub(super) fn save_metadata_from_roots(
+    game_root: &Path,
+    roots: &[SaveRootSource<'_>],
+) -> Option<SaveMetadata>
 {
+    let context = crate::game::GameContext::resolve(game_root);
+    let save_spec = context.save_spec();
     for root in roots
     {
         let Ok(files) = collect_files_recursive(root.path)
@@ -57,7 +63,7 @@ pub(super) fn save_metadata_from_roots(roots: &[SaveRootSource<'_>]) -> Option<S
                 .file_name()
                 .map(|name| name.to_string_lossy().to_string())
                 .unwrap_or_default();
-            if !name.starts_with("GTASAsf") || !name.ends_with(".b")
+            if save_spec.is_some() && !context.is_save_file_name(&name)
             {
                 continue;
             }

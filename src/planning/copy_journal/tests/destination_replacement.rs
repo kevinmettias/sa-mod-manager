@@ -47,6 +47,7 @@ fn a_read_only_game_file_is_replaced_and_restored()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
 
     apply_copy_tree_with_journal(&source, &target, &mut context).fixture("deploy over the read-only file");
@@ -105,6 +106,7 @@ fn a_game_file_held_open_for_a_moment_is_still_replaced()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
 
     let deployed = apply_copy_tree_with_journal(&source, &target, &mut context);

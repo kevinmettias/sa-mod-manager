@@ -9,8 +9,10 @@ pub(crate) fn init_state(game_root: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
+// ambiguity-entry: workspace state setup
 pub(crate) fn ensure_state(game_root: &Path) -> Result<(), AppError>
 {
+    crate::game::ensure_unambiguous_root(game_root)?;
     let root = state_directory(game_root);
     let state_children = [
         "profiles",

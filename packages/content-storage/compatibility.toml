@@ -1,0 +1,14 @@
+# Shared storage vocabulary: which files are game archives, streamed assets, or
+# safe to hardlink/clone into an isolated environment.
+[content]
+archive_extensions = ["img", "rpf", "vpp_pc"]
+streamed_asset_extensions = ["dff", "txd", "col", "ifp"]
+linkable_extensions = [
+    "img", "txd", "dff", "ipl", "ide", "col", "ifp", "gxt", "wav", "mp3", "ogg",
+    "rpf", "vpp_pc", "bnk", "awc", "wad", "bsa",
+]
+copy_only_extensions = [
+    "ini", "cfg", "dat", "log", "txt", "json", "xml", "set", "exe", "dll", "asi",
+    "cs", "lua", "b", "md",
+]
+loader_state_folders = [".data", ".profiles"]

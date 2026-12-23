@@ -1,0 +1,88 @@
+# Content categories the content index and viewer tabs group materialized files into.
+
+[[category]]
+id = "modloader"
+label = "ModLoader"
+short_label = "ML"
+viewer = "loader-folders"
+description = "ModLoader sandboxes each mod in its own modloader/<name> folder, so these rarely collide — grouped by mod folder below."
+match_kinds = ["modloader"]
+match_any_segment_roles = ["loader"]
+
+[[category]]
+id = "cleo"
+label = "CLEO"
+short_label = "CS"
+viewer = "script-companions"
+description = "CLEO scripts (.cs CLEO5, .cs4/.cs3 compat), plugins (.cleo → cleo_plugins), modules (→ cleo_modules), text (.fxt → cleo_text). Two scripts with the same file name are the usual conflict."
+match_kinds = ["cleo", "cleo_text", "cleo_plugin", "cleo_plugins", "cleo_modules", "cleo_saves"]
+match_extensions = ["cs", "cs4", "cs3", "cleo", "fxt"]
+
+[[category]]
+id = "asi"
+label = "ASI"
+short_label = "ASI"
+viewer = "plugin-loaders"
+description = "ASI plugins load through an ASI loader (e.g. Ultimate ASI Loader). Duplicate .asi names or clashing loader DLLs are the thing to watch."
+match_kinds = ["asi", "plugin"]
+match_roles = ["plugin"]
+
+[[category]]
+id = "img"
+label = "IMG / DFF / TXD"
+short_label = "IMG"
+description = "Loose DFF/TXD models and IMG archives. Same-named entries: the winning mod's version is what the game streams."
+match_extensions = ["img", "dff", "txd"]
+
+[[category]]
+id = "text"
+label = "Text / GXT"
+short_label = "GXT"
+description = "GXT text tables. Replacing a whole GXT usually wins over partial edits."
+match_extensions = ["gxt"]
+match_folders = ["text"]
+
+[[category]]
+id = "anim"
+label = "Animation"
+short_label = "ANM"
+description = "Animation files (.ifp). Same-named packs overwrite."
+match_extensions = ["ifp"]
+match_folders = ["anim"]
+
+[[category]]
+id = "audio"
+label = "Audio"
+short_label = "AUD"
+description = "Audio streams and SFX packs."
+match_folders = ["audio"]
+match_extensions = ["ogg"]
+
+[[category]]
+id = "models"
+label = "Models"
+short_label = "MDL"
+description = "Model files. Later mods overwrite same-named models."
+match_folders = ["models"]
+
+[[category]]
+id = "script"
+label = "Scripts"
+short_label = "SCM"
+description = "Mission/script files."
+match_extensions = ["scm", "cm"]
+
+[[category]]
+id = "data"
+label = "Data"
+short_label = "DAT"
+description = "Direct data files (config tables, IDE/IPL definitions). The most conflict-prone category — merges are often needed here."
+match_folders = ["data"]
+match_extensions = ["dat", "ide", "ipl", "cfg"]
+
+[[category]]
+id = "other"
+label = "Other"
+short_label = "*"
+description = "Files that did not match a known content category."
+fallback = true

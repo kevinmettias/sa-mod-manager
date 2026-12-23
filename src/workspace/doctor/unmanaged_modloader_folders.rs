@@ -29,7 +29,7 @@ pub(super) fn collect_unmanaged_modloader_findings(
                 continue;
             };
             let overrides = profile_overrides.get(&config.id.to_ascii_lowercase());
-            let targets = config
+            let targets: Vec<String> = config
                 .install_roots
                 .iter()
                 .map(|root| {
@@ -39,24 +39,27 @@ pub(super) fn collect_unmanaged_modloader_findings(
                         .unwrap_or_else(|| root.target.clone())
                 })
                 .collect();
-            mods.push(sa_mod_manager_game_doctors::ModTargetInput {
-                id: config.id,
-                name: config.name,
-                targets,
-            });
+            mods.push(serde_json::json!({
+                "id": config.id,
+                "name": config.name,
+                "targets": targets,
+            }));
         }
     }
     let installed = installed_modloader_folders(game_root, &modloader);
     let installed: Vec<String> = installed.into_iter().collect();
     let active_profile = read_active_profile(game_root);
-    let context = sa_mod_manager_game_doctors::UnmanagedModloaderContext {
-        modloader_folder: &modloader,
-        mods: &mods,
-        installed_folders: &installed,
-        active_profile: &active_profile,
-    };
-    findings.extend(super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::collect_unmanaged_modloader_findings(&context),
+    let root = super::plugin_root(&[game_root, &modloader]);
+    findings.extend(super::doctor_findings(
+        "unmanaged_modloader", // domain-vocabulary: allow: game-doctors plugin action id
+        &root,
+        serde_json::json!({
+            "root": super::slash_path(&root),
+            "modloader_folder": super::slash_path(&modloader), // domain-vocabulary: allow: game-doctors plugin payload key
+            "mods": mods,
+            "installed_folders": installed,
+            "active_profile": active_profile,
+        }),
     ));
 }
 

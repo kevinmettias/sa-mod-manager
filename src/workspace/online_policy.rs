@@ -25,6 +25,7 @@ impl OnlinePolicy
 {
     pub(crate) fn from_name(name: &str) -> Option<Self>
     {
+        // dispatch-table: allow: persisted online policy vocabulary
         return match name.trim().to_ascii_lowercase().as_str()
         {
             "unspecified" | "none" => Some(Self::Unspecified),

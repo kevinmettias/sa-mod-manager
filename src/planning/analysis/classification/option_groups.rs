@@ -212,7 +212,7 @@ pub(in crate::planning::analysis) fn mark_edition_option_families(
     if families_found
     {
         state.context_hints.insert(
-            "edition folders (IV/EFLC) are one choice; episode trees inside an edition stay cumulative"
+            "edition folders are one choice; episode trees inside an edition stay cumulative"
                 .to_string(),
         );
     }

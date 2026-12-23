@@ -128,6 +128,7 @@ impl SessionState
 {
     pub(super) fn parse(value: &str) -> Option<Self>
     {
+        // dispatch-table: allow: persisted save session state vocabulary
         return match value
         {
             "prepared" => Some(Self::Prepared),

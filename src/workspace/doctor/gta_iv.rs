@@ -13,15 +13,17 @@ pub(super) fn collect_gta_iv_doctor(game_root: &Path, install: &GameInstall) -> 
         .cloned()
         .collect();
     let runtime_logs = super::script_hook_log::runtime_log_names(game_root);
-    let provider_hint =
-        |names: &[&str]| super::imported_provider_hint(game_root, names);
-    let context = sa_mod_manager_game_doctors::DoctorContext {
-        game_root,
-        runtime_logs: &runtime_logs,
-        provider_hint: &provider_hint,
-    };
-    let mut findings = super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::collect_gta_iv_findings(&context, &episodes),
+    let root = super::plugin_root(&[game_root]);
+    let mut findings = super::doctor_findings(
+        "gta_iv", // domain-vocabulary: allow: game-doctors plugin action id
+        &root,
+        serde_json::json!({
+            "root": super::slash_path(&root),
+            "game_root": super::slash_path(game_root),
+            "runtime_logs": runtime_logs,
+            "episodes": episodes,
+            "hints": super::provider_hints_for(game_root, &[]),
+        }),
     );
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);

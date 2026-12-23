@@ -433,3 +433,32 @@ fn a_state_restore_plugin_can_accept_or_reject_a_restore()
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn state_backup_manifest_refuses_duplicate_entries()
+{
+    let directory = test_fixture("duplicate-manifest-entry");
+    let file = StateBackupFile {
+        scope: "game".to_string(),
+        path: "data/same.bin".to_string(),
+        sha256: "abc".to_string(),
+        size: 1,
+    };
+    let manifest = StateBackupManifest {
+        version: MANIFEST_VERSION,
+        id: "backup".to_string(),
+        scope: "game".to_string(),
+        game_root: None,
+        reason: "test".to_string(),
+        created_unix: 1,
+        trigger: "manual".to_string(),
+        in_progress: false,
+        files: vec![file.clone(), file],
+        digest: String::new(),
+    };
+    write_manifest(&directory, &manifest).expect("write duplicate manifest");
+    let error = read_manifest(&directory).expect_err("duplicate entries are refused");
+    assert!(error.to_string().contains("same.bin"), "{error}");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    fs::remove_dir_all(&directory).fixture("remove fixture");
+}

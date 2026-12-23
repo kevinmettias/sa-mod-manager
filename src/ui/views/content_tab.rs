@@ -92,12 +92,12 @@ impl SanAndreasModUi
             }
             for category in ContentCategory::all()
             {
-                let count = index.category_count(category);
+                let count = index.category_count(&category);
                 if count == 0
                 {
                     continue;
                 }
-                let selected = self.content.category == Some(category);
+                let selected = self.content.category.as_ref() == Some(&category);
                 let category_clicked = ui
                     .selectable_label(selected, format!("{} ({count})", category.label()))
                     .clicked();
@@ -121,12 +121,12 @@ impl SanAndreasModUi
         ui.separator();
 
         let needle = self.content.search.trim().to_ascii_lowercase();
-        let selected_category = self.content.category;
+        let selected_category = self.content.category.clone();
         let conflicts_only = self.content.conflicts_only;
         let rows: Vec<&ContentEntry> = index
             .entries
             .iter()
-            .filter(|entry| selected_category.is_none_or(|cat| entry.category == cat))
+            .filter(|entry| selected_category.as_ref().is_none_or(|cat| entry.category == *cat))
             .filter(|entry| !conflicts_only || entry.is_conflict())
             .filter(|entry| {
                 needle.is_empty()
@@ -144,7 +144,7 @@ impl SanAndreasModUi
             return;
         }
         ui.label(format!("{} files shown", rows.len()));
-        if let Some(category) = selected_category
+        if let Some(category) = selected_category.as_ref()
         {
             ui.weak(category.description());
         }
@@ -159,11 +159,11 @@ impl SanAndreasModUi
             .auto_shrink([false, false])
             .show(ui, |ui| match selected_category
             {
-                // A specific category becomes its own tailored viewer: ModLoader
-                // grouped by its sandboxed mod folders, others by winning mod.
+                // A specific category becomes its own tailored viewer, chosen
+                // by the package-declared viewer kind.
                 Some(category) => content_group_view(
                     ui,
-                    category,
+                    &category,
                     &rows,
                     ContentViewContext {
                         conflict_color,

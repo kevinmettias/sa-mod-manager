@@ -6,13 +6,11 @@ mod mod_evaluation;
 mod readme_heuristic;
 
 pub(crate) use self::version_detection::detect_game_version_info;
-pub(crate) use self::version_record::{read_game_version_info, refresh_game_version};
+pub(crate) use self::version_record::{GameVersionRefresh, read_game_version_info, refresh_game_version};
 pub(crate) use self::mod_evaluation::{
     GameCompatEvaluation, GameCompatStatus, evaluate_all_game_compat, evaluate_mod_game_compat,
 };
 pub(crate) use self::readme_heuristic::apply_readme_compat_heuristic;
-#[cfg(test)]
-pub(crate) use self::readme_heuristic::compat_from_readme_text;
 
 /// The canonical installed-version record, persisted so a game update can be
 /// detected between sessions and every mod re-evaluated.

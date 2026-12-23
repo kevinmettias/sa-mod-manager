@@ -15,7 +15,7 @@ pub(crate) fn group_entries<'a>(
     let mut groups: BTreeMap<String, Vec<&'a ContentEntry>> = BTreeMap::new();
     for entry in entries
     {
-        let key = if category == ContentCategory::ModLoader {
+        let key = if category.groups_by_loader_folder() {
             modloader_folder(&entry.target)
         } else {
             entry.winner().to_string()

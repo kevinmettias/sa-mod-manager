@@ -3,6 +3,8 @@ mod apply;
 mod build;
 mod conditional_options;
 mod content;
+
+pub(crate) use self::content::invoke_modloader_ini;
 mod copy_journal;
 mod deploy_history;
 mod graphics_overlay;
@@ -31,7 +33,7 @@ pub(crate) use apply::apply_install_plan_with_overrides;
 #[cfg(test)]
 pub(crate) use build::PACKAGE_GTA3_IMG_TARGET;
 pub(crate) use build::{
-    ReadmeCopyInstallRoot, build_install_plan,
+    ReadmeCopyInstallRoot, add_plugin_proposed_operations, build_install_plan,
     build_install_plan_with_id, readme_copy_install_root, sort_operations_for_apply,
 };
 pub(crate) use content::{
@@ -48,7 +50,7 @@ pub(crate) use deploy_history::{
     DeployEvidence, applied_runs, latest_deploy_evidence, read_deploy_history, record_deploy_event,
 };
 pub(crate) use copy_journal::{
-    CopyPolicy, destination_is_identical, has_destination_winner_allowance, install_root_destination,
+    CopyPolicy, DeploymentExecution, destination_is_identical, has_destination_winner_allowance, install_root_destination,
     install_root_relative, is_runtime_layer_file, is_save_file, should_skip_file, winner_claims,
     is_winner_pattern_match, pattern_identity,
 };

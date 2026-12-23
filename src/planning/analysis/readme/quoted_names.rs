@@ -35,7 +35,19 @@ pub(in crate::planning::analysis) fn quoted_file_source(report: &PackageReport, 
             .then_with(|| left.len().cmp(&right.len()))
             .then_with(|| left.cmp(right))
     });
-    return matches.into_iter().next();
+    let Some(first) = matches.first() else
+    {
+        return None;
+    };
+    let preference = under_target(first);
+    let length = first.len();
+    if matches.iter().any(|path| {
+        return path != first && under_target(path) == preference && path.len() == length;
+    })
+    {
+        return None;
+    }
+    return Some(first.clone());
 }
 
 /// The first quoted installer-package file the line names. Package names can

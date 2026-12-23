@@ -125,9 +125,15 @@ pub fn sa_variant(version: GameVersion) -> SaVariant
 pub fn detect_game_version(exe_path: &Path) -> GameVersion
 {
     return match fs::read(exe_path) {
-        Ok(bytes) => detect_from_bytes(&bytes),
+        Ok(bytes) => detect_game_version_bytes(&bytes),
         Err(_) => GameVersion::Unreadable,
     };
+}
+
+/// Detect the version of a GTA SA executable from its file bytes.
+pub fn detect_game_version_bytes(bytes: &[u8]) -> GameVersion
+{
+    return detect_from_bytes(bytes);
 }
 
 /// The exact checks CLEO's `CGameVersionManager` performs, in the same order.

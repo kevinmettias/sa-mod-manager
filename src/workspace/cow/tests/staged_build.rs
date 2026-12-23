@@ -50,10 +50,10 @@ fn build_reports_file_progress_to_the_caller()
     )
     .fixture("build");
     let seen = seen.into_inner();
-    assert!(seen.iter().any(|progress| progress.phase == "base"));
-    assert!(seen.iter().any(|progress| progress.phase == "overlay"));
+    assert!(seen.iter().any(|progress| progress.phase == crate::model::CowBuildPhase::Base));
+    assert!(seen.iter().any(|progress| progress.phase == crate::model::CowBuildPhase::Overlay));
     let last = seen.last().fixture("progress was reported");
-    assert_eq!(last.phase, "finalizing");
+    assert_eq!(last.phase, crate::model::CowBuildPhase::Finalizing);
     assert_eq!(last.files_done, last.files_total);
     assert!(last.files_total >= report.stats.base.files);
     fs::remove_dir_all(&root).fixture("remove fixture");

@@ -10,7 +10,11 @@ pub(in crate::cli) fn environment_refresh_command(context: EnvironmentCommandCon
         print_json_report(&refreshed)?;
         return Ok(());
     }
-    println!("environment {}: refreshed ModLoader profile", context.profile);
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
+    println!("environment {}: refreshed {loader_label} profile", context.profile);
     println!("{} ({})", refreshed.entry.path, human_bytes(refreshed.entry.bytes));
     match &refreshed.rebuild_reason
     {

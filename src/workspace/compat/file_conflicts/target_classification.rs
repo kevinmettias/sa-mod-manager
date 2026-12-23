@@ -43,6 +43,7 @@ pub(crate) fn is_documentation_target(target: &str) -> bool
     {
         return false;
     };
+    // extension-vocabulary: allow: generic documentation file formats recognized by the host
     return matches!(
         extension.to_ascii_lowercase().as_str(),
         "md" | "nfo" | "pdf" | "rtf" | "doc" | "docx" | "htm" | "html" | "url" | "lnk"

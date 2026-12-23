@@ -55,11 +55,15 @@ impl SanAndreasModUi
                 return;
             }
         };
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
         match apply_modloader_priorities(&run_lock, &game_root, &self.modloader_overrides)
         {
             Ok(()) => {
                 self.last_error = None;
-                self.status = "applied ModLoader priorities to the ModLoader config".to_string();
+                self.status = format!("applied {loader_label} priorities to the {loader_label} config");
                 if let Err(err) = self.reload_state()
                 {
                     self.record_error(err);
@@ -75,8 +79,12 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn request_prune_modloader(&mut self)
     {
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
         self.request_confirm(PendingConfirm {
-            title: "Prune ModLoader profiles".to_string(),
+            title: format!("Prune {loader_label} profiles"),
             message: "Remove [Profiles.SAMM_*] sections for profiles that no longer exist? The edit is journaled and reversible.".to_string(),
             confirm_label: "Prune".to_string(),
             action: ConfirmAction::PruneModloaderProfiles,
@@ -107,19 +115,24 @@ impl SanAndreasModUi
                     game_root: &game_root,
                     path: &ini,
                     content: &content,
+                    // domain-vocabulary: allow: stable journal operation key
                     description: "modloader-prune",
                 },
             )?;
             Ok(Some(journal))
         });
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
         match result
         {
             Ok(Some(journal)) => {
                 self.last_error = None;
-                self.status = format!("pruned ModLoader profiles; restore with {}", journal.display());
+                self.status = format!("pruned {loader_label} profiles; restore with {}", journal.display());
             }
             Ok(None) => {
-                self.status = "no stale ModLoader profiles".to_string();
+                self.status = format!("no stale {loader_label} profiles");
             }
             Err(err) => self.record_error(err),
         }

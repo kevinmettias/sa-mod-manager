@@ -53,6 +53,19 @@ pub(super) fn read_index(game_root: &Path, mod_id: &str) -> Result<ModVersionInd
     }
     let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read version index {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid version index {}: {err}", path.display())));
+    let index: ModVersionIndex = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid version index {}: {err}", path.display())))?;
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for entry in &index.entries
+    {
+        if !seen.insert(entry.key.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "invalid version index {}: version `{}` is declared more than once",
+                path.display(),
+                entry.key
+            )));
+        }
+    }
+    return Ok(index);
 }

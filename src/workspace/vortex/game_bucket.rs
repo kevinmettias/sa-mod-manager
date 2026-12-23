@@ -15,7 +15,9 @@ pub(crate) fn vortex_game_for_root(game_root: &Path) -> Option<String>
 
 pub(crate) fn is_vortex_game_match(download_game: &str, wanted: &str) -> bool
 {
-    return download_game.eq_ignore_ascii_case(wanted)
-        || (wanted.eq_ignore_ascii_case("gtasa")
-            && download_game.eq_ignore_ascii_case("grandtheftautosanandreas"));
+    return crate::settings::vortex_game_aliases(wanted)
+        .iter()
+        .any(|alias| return download_game.eq_ignore_ascii_case(alias))
+        || crate::settings::vortex_game_aliases(wanted).is_empty()
+            && download_game.eq_ignore_ascii_case(wanted);
 }

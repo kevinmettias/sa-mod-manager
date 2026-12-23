@@ -29,7 +29,7 @@ gta3_img = "modloader/gta3.img"
 modloader = "modloader"
 
 [destinations]
-"modloader" = "modloader/{modloader_package}"
+"modloader" = "modloader/{loader_package}"
 "cleo" = "CLEO"
 "cleo_text" = "CLEO/cleo_text"
 "cleo_plugins" = "CLEO/cleo_plugins"
@@ -44,3 +44,24 @@ modloader = "modloader"
 preserve_source_trees = false
 folders = ["modloader", "cleo", "data", "models", "text", "anim", "audio"]
 root_aliases = ["gta san andreas", "gta sa", "san andreas"]
+
+[readme_roles]
+loader = "modloader"
+script = "cleo"
+scripts = "scripts"
+plugins = "plugins"
+
+[aliases]
+cleo_plugin = "cleo_plugins"
+cleo_module = "cleo_modules"
+cleo_save = "cleo_saves"
+"cleo/cleo_text" = "cleo_text"
+"cleo/cleo_plugins" = "cleo_plugins"
+"cleo/cleo_modules" = "cleo_modules"
+"cleo/cleo_saves" = "cleo_saves"
+script = "scripts"
+plugin = "asi"
+runtime = "bootstrap"
+direct = "direct-managed"
+directmanaged = "direct-managed"
+direct_managed = "direct-managed"

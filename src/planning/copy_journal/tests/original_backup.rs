@@ -67,6 +67,7 @@ fn repeated_copy_to_one_destination_backs_up_only_the_original()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context)
         .expect("the test fixture is created before this assertion reads it");
@@ -143,6 +144,7 @@ fn a_read_only_game_file_is_read_only_again_after_rollback()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context).fixture("deploy over the read-only file");
     drop(journal);

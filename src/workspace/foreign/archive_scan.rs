@@ -20,6 +20,7 @@ pub(crate) struct ForeignArchive
     pub(crate) error: Option<String>,
 }
 
+// extension-vocabulary: allow: generic archive containers scanned as foreign package sources
 const FOREIGN_ARCHIVE_EXTENSIONS: [&str; 4] = ["zip", "rar", "7z", "wrap"];
 
 /// Describe every mod archive in `directory` (Fluffy Manager's

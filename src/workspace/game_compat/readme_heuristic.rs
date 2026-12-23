@@ -1,57 +1,14 @@
 //! Infers a mod's game-version compatibility from version statements in its readme prose.
 //!
-//! The statement parser lives in the independent `sa-mod-manager-gta-sa-readme`
-//! crate; this module maps its result onto the manager's compatibility model
-//! and persists the guess.
+//! The statement parser is the package-declared `readme_compatibility` plugin
+//! operation; this module maps its result onto the manager's compatibility
+//! model and persists the guess.
 
-use super::{ModGameCompatibility, GameVersionRange, Path, AppError, state_directory, safe_name, read_mod_config_json, set_mod_game_compatibility};
-
-/// A compatibility statement from one readme document: explicit version
-/// mentions paired with "requires"/"works with" (supported) or "not
-/// compatible"/"do not use" (unsupported). Always `origin: "readme"`,
-/// unconfirmed, and `warn`-only, so a guess never blocks a run.
-#[cfg(feature = "game-support")]
-pub(crate) fn compat_from_readme_text(
-    adapter: &str,
-    name: &str,
-    text: &str,
-) -> Option<ModGameCompatibility>
-{
-    let parsed = sa_mod_manager_gta_sa_readme::compat_from_readme_text(name, text)?;
-    let range = |statement: sa_mod_manager_gta_sa_readme::ReadmeStatement| {
-        return GameVersionRange {
-            adapter: Some(adapter.to_string()),
-            variants: statement.variants,
-            label: Some(statement.label),
-            ..Default::default()
-        };
-    };
-    return Some(ModGameCompatibility {
-        supported: parsed.supported.into_iter().map(range).collect(),
-        unsupported: parsed.unsupported.into_iter().map(range).collect(),
-        mode: crate::model::GameCompatMode::Warn,
-        origin: crate::model::GameCompatOrigin::Readme,
-        confidence: parsed.confidence,
-        evidence: Some(parsed.evidence),
-        confirmed: false,
-    });
-}
-
-/// A generic core build has no GTA SA readme parser.
-#[cfg(not(feature = "game-support"))]
-pub(crate) fn compat_from_readme_text(
-    _adapter: &str,
-    _name: &str,
-    _text: &str,
-) -> Option<ModGameCompatibility>
-{
-    return None;
-}
+use super::{ModGameCompatibility, Path, AppError, state_directory, safe_name, read_mod_config_json, set_mod_game_compatibility};
 
 /// Fill `game_compatibility` from readme prose after an import, unless the user
 /// (or a catalog) supplied an explicit, confirmed value. A stale unconfirmed
 /// readme guess is replaced or cleared on re-import.
-#[cfg(feature = "game-support")]
 pub(crate) fn apply_readme_compat_heuristic(
     game_root: &Path,
     mod_id: &str,
@@ -75,15 +32,45 @@ pub(crate) fn apply_readme_compat_heuristic(
         return Ok(());
     }
     let context = crate::game::GameContext::resolve(game_root);
-    if !context.compiled_readme_heuristic_enabled()
+    let Some(plugin) = context.plugin_for_operation(crate::capabilities::PluginOperation::ReadmeCompatibility)
+    else
     {
         return Ok(());
-    }
+    };
     let adapter = context.game_identity();
     let detected = adapter.as_deref().and_then(|adapter| {
         super::super::readme_scan::readme_documents(source_root)
             .iter()
-            .find_map(|(name, text)| compat_from_readme_text(adapter, name, text))
+            .find_map(|(name, text)| {
+                let payload = serde_json::json!({
+                    "adapter": adapter,
+                    "name": name,
+                    "text": text,
+                });
+                let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+                    plugin,
+                    game_root,
+                    crate::capabilities::PluginOperation::ReadmeCompatibility.id(),
+                    &payload,
+                )
+                {
+                    Ok(response) => response,
+                    Err(error) =>
+                    {
+                        crate::logging::log_warn!(
+                            "readme compatibility plugin `{}` failed: {error}",
+                            plugin.id
+                        );
+                        return None;
+                    }
+                };
+                let value = response.get("compatibility")?;
+                if value.is_null()
+                {
+                    return None;
+                }
+                return serde_json::from_value::<ModGameCompatibility>(value.clone()).ok();
+            })
     });
     match (detected, heuristic_existing)
     {
@@ -97,15 +84,5 @@ pub(crate) fn apply_readme_compat_heuristic(
         }
         (None, false) => {}
     }
-    return Ok(());
-}
-
-#[cfg(not(feature = "game-support"))]
-pub(crate) fn apply_readme_compat_heuristic(
-    _game_root: &Path,
-    _mod_id: &str,
-    _source_root: &Path,
-) -> Result<(), AppError>
-{
     return Ok(());
 }

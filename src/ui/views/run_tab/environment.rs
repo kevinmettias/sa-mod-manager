@@ -108,14 +108,18 @@ impl SanAndreasModUi
                 ui.monospace(summary);
             }
         });
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
         ui.checkbox(
             &mut self.profile_panel.activate,
-            "Activate managed ModLoader profile for this launch",
+            format!("Activate managed {loader_label} profile for this launch"),
         )
-        .on_hover_text(
-            "Writes Profile = SAMM_<profile> into the journaled ModLoader config so a launch that \
-             does not pass -modprof still uses this profile's priorities and IgnoreMods.",
-        );
+        .on_hover_text(format!(
+            "Writes Profile = SAMM_<profile> into the journaled {loader_label} config so a launch that \
+             does not pass the loader profile flag still uses this profile's priorities and IgnoreMods."
+        ));
         ui.checkbox(
             &mut self.force_preflight,
             "Override preflight blockers for this launch (force)",

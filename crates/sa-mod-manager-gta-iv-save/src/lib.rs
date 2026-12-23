@@ -33,6 +33,16 @@ pub fn recency_key(path: &Path, name: &str) -> Option<SaveRecencyKey>
     let mut header = [0u8; 0x160];
     let mut file = fs::File::open(path).ok()?;
     file.read_exact(&mut header).ok()?;
+    return recency_key_bytes(&header, name);
+}
+
+/// Parse the in-game recency key from a save file's header bytes.
+pub fn recency_key_bytes(header: &[u8], name: &str) -> Option<SaveRecencyKey>
+{
+    if !is_save_name(name)
+    {
+        return None;
+    }
     let has_bytes = |offset: usize, expected: &[u8]| {
         return header
             .get(offset..offset.saturating_add(expected.len()))

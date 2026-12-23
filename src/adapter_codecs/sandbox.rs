@@ -30,6 +30,11 @@ pub(crate) fn decode_hex(text: &str) -> Result<Vec<u8>, String>
     return host::decode_hex(text);
 }
 
+fn native_plugin(_implementation: &str) -> Option<Box<dyn host::NativePlugin>>
+{
+    return None;
+}
+
 pub(crate) fn invoke_plugin(
     plugin: &ExternalPluginSpec,
     install_root: &Path,
@@ -37,6 +42,48 @@ pub(crate) fn invoke_plugin(
     payload: &serde_json::Value,
 ) -> Result<serde_json::Value, AppError>
 {
+    if let Some(implementation) = plugin.module.strip_prefix("native:")
+    {
+        if plugin.contract != crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT
+        {
+            return Err(AppError::Usage(format!(
+                "plugin `{}` contract `{}` is not supported (host contract is `{}`)",
+                plugin.id,
+                plugin.contract,
+                crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT
+            )));
+        }
+        let Some(native) = native_plugin(implementation) else
+        {
+            return Err(AppError::Usage(format!(
+                "plugin `{}` native implementation `{implementation}` is not available in this build",
+                plugin.id
+            )));
+        };
+        let mut request = serde_json::Map::new();
+        request.insert(
+            "contract".to_string(),
+            serde_json::Value::String(plugin.contract.clone()),
+        );
+        request.insert(
+            "plugin_id".to_string(),
+            serde_json::Value::String(plugin.id.as_str().to_string()),
+        );
+        request.insert(
+            "operation".to_string(),
+            serde_json::Value::String(operation.to_string()),
+        );
+        if let Some(entries) = payload.as_object()
+        {
+            for (key, value) in entries
+            {
+                request.insert(key.clone(), value.clone());
+            }
+        }
+        return native
+            .invoke(&serde_json::Value::Object(request), install_root)
+            .map_err(map_error);
+    }
     return host::invoke_plugin(
         plugin.id.as_str(),
         &plugin.module_path,

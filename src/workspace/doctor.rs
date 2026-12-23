@@ -5,28 +5,15 @@ mod finding_draft;
 mod environment_profile;
 mod saves;
 mod manager_records;
-#[cfg(feature = "game-doctors")]
 mod game_version_compat;
 mod runtime_layer;
-#[cfg(feature = "game-doctors")]
 mod steam_and_special_k;
-#[cfg(feature = "game-doctors")]
-mod saints_row;
-#[cfg(feature = "game-doctors")]
-mod gta_v;
-#[cfg(feature = "game-doctors")]
-mod gta_iv;
-#[cfg(feature = "game-doctors")]
 mod script_hook_log;
 mod library;
 mod active_profile;
-#[cfg(feature = "game-doctors")]
 mod gta_sa_install;
-#[cfg(feature = "game-doctors")]
 mod unmanaged_modloader_folders;
-#[cfg(feature = "game-doctors")]
 mod modloader_ini;
-#[cfg(feature = "game-doctors")]
 mod modloader_log;
 mod last_run;
 
@@ -39,7 +26,6 @@ use self::environment_profile::{collect_orphaned_environment_findings,
     report_environment_session_as_last_run,
     is_environment_session_newer,
 };
-#[cfg(feature = "game-doctors")]
 use self::environment_profile::report_special_k_local;
 pub(crate) use self::environment_profile::environment_runtime_root;
 use self::saves::{
@@ -55,19 +41,10 @@ use self::manager_records::{
     collect_state_backup_findings,
     collect_local_package_findings,
 };
-#[cfg(feature = "game-doctors")]
 use self::game_version_compat::collect_game_compat_findings;
 use self::runtime_layer::collect_runtime_layer_findings;
-#[cfg(any(feature = "game-doctors", test))]
 use self::runtime_layer::{library_bootstrap_providers, provider_hint};
-#[cfg(feature = "game-doctors")]
 use self::steam_and_special_k::collect_environment_integration_findings;
-#[cfg(feature = "game-doctors")]
-use self::saints_row::collect_saints_row_doctor;
-#[cfg(feature = "game-doctors")]
-use self::gta_v::collect_gta_v_doctor;
-#[cfg(feature = "game-doctors")]
-use self::gta_iv::collect_gta_iv_doctor;
 use self::library::collect_library_findings;
 use self::active_profile::{
     collect_profile_source_findings,
@@ -75,16 +52,11 @@ use self::active_profile::{
     collect_step_choice_findings,
     collect_launch_target_findings,
 };
-#[cfg(feature = "game-doctors")]
 use self::gta_sa_install::collect_gta_sa_install_findings;
-#[cfg(feature = "game-doctors")]
 use self::unmanaged_modloader_folders::collect_unmanaged_modloader_findings;
-#[cfg(feature = "game-doctors")]
 use self::modloader_ini::{collect_modloader_stale_findings, collect_modloader_ini_findings};
-#[cfg(feature = "game-doctors")]
 use self::modloader_log::collect_modloader_log_findings;
 pub(crate) use self::last_run::print_last_run;
-#[cfg(any(feature = "game-doctors", test))]
 use self::last_run::{collect_run_findings, MAX_LOG_TAIL_BYTES};
 
 /// How many sample items each kind of finding lists as evidence.
@@ -117,16 +89,14 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
         .find(|path| path.is_dir());
     // These read the findings already present (including adapter findings), so
     // a runtime file the adapter already named is not reported twice.
-    #[cfg(feature = "game-doctors")]
-    collect_environment_integration_findings(
+        collect_environment_integration_findings(
         game_root,
         special_k_root.as_deref(),
         &mut report.findings,
     );
     collect_runtime_layer_findings(game_root, &runtime_root, &mut report.findings);
     collect_bootstrap_install_findings(game_root, &mut report.findings);
-    #[cfg(feature = "game-doctors")]
-    collect_game_compat_findings(game_root, &mut report.findings);
+        collect_game_compat_findings(game_root, &mut report.findings);
     collect_trash_findings(game_root, &mut report.findings);
     collect_orphaned_environment_findings(game_root, &mut report.findings);
     collect_state_backup_findings(game_root, &mut report.findings);
@@ -135,30 +105,46 @@ pub(crate) fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, Ap
     report.environment_root = environment_runtime_root(game_root)
         .map(|path| path.display().to_string());
     report_environment_session_as_last_run(&mut report);
-    #[cfg(feature = "game-doctors")]
-    report_special_k_local(&mut report, game_root);
+        report_special_k_local(&mut report, game_root);
     // These collectors append directly so they can see (and not repeat) the
     // adapter's findings; recompute the summary so it counts them too.
     report.summary = summarize_findings(&report.findings);
     return Ok(report);
 }
 
-/// Mapping from extracted game-doctor findings onto the manager's report type.
-#[cfg(feature = "game-doctors")]
-pub(super) fn map_game_doctor_findings(
-    raw: Vec<sa_mod_manager_game_doctors::Finding>,
-) -> Vec<Finding>
+/// Mapping from package-plugin doctor findings onto the manager's report type.
+#[derive(serde::Deserialize)]
+struct DoctorFindingWire
 {
+    id: String,
+    severity: String,
+    category: String,
+    title: String,
+    detail: String,
+    #[serde(default)]
+    evidence: Vec<String>,
+    #[serde(default)]
+    suppressed: bool,
+    #[serde(default)]
+    suggested_fix: Option<String>,
+}
+
+pub(super) fn map_game_doctor_wire_findings(value: &serde_json::Value) -> Vec<Finding>
+{
+    let raw: Vec<DoctorFindingWire> = serde_json::from_value(
+        value.get("findings").cloned().unwrap_or_default(),
+    )
+    .unwrap_or_default();
     return raw
         .into_iter()
         .map(|finding| {
-            let severity = match finding.severity
+            let severity = match finding.severity.as_str()
             {
-                sa_mod_manager_game_doctors::Severity::Info => Severity::Info,
-                sa_mod_manager_game_doctors::Severity::Warning => Severity::Warning,
-                sa_mod_manager_game_doctors::Severity::Error => Severity::Error,
+                "warning" => Severity::Warning,
+                "error" => Severity::Error,
+                _ => Severity::Info,
             };
-            Finding {
+            return Finding {
                 id: finding.id,
                 severity,
                 category: finding.category,
@@ -167,13 +153,131 @@ pub(super) fn map_game_doctor_findings(
                 evidence: finding.evidence,
                 suppressed: finding.suppressed,
                 suggested_fix: finding.suggested_fix,
-            }
+            };
         })
         .collect();
 }
 
+pub(super) fn slash_path(path: &Path) -> String
+{
+    return path.to_string_lossy().replace('\\', "/");
+}
+
+pub(super) fn plugin_root(paths: &[&Path]) -> PathBuf
+{
+    let mut parents: Vec<PathBuf> = paths
+        .iter()
+        .map(|path| return path.parent().map(Path::to_path_buf).unwrap_or_else(|| return path.to_path_buf()))
+        .collect();
+    let Some(first) = parents.first().cloned() else
+    {
+        return PathBuf::from(".");
+    };
+    let mut root = first;
+    for parent in &parents
+    {
+        while !parent.starts_with(&root)
+        {
+            let Some(next) = root.parent() else
+            {
+                return PathBuf::from(".");
+            };
+            if next == root
+            {
+                return PathBuf::from(".");
+            }
+            root = next.to_path_buf();
+        }
+    }
+    return root;
+}
+
+pub(super) fn invoke_game_doctors(
+    action: &str,
+    install_root: &Path,
+    mut payload: serde_json::Value,
+) -> Result<serde_json::Value, AppError>
+{
+    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
+        crate::capabilities::PluginOperation::GameDoctors.id(),
+    )?
+    else
+    {
+        return Err(AppError::Usage(
+            "no loaded package enables the game doctors plugin".to_string(),
+        ));
+    };
+    if let Some(object) = payload.as_object_mut()
+    {
+        object.insert(
+            "action".to_string(),
+            serde_json::Value::String(action.to_string()),
+        );
+    }
+    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+        &plugin,
+        install_root,
+        crate::capabilities::PluginOperation::GameDoctors.id(),
+        &payload,
+    )?;
+    if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
+    {
+        return Err(AppError::Usage(error.to_string()));
+    }
+    return Ok(response);
+}
+
+pub(super) fn doctor_findings(
+    action: &str,
+    install_root: &Path,
+    payload: serde_json::Value,
+) -> Vec<Finding>
+{
+    let Ok(response) = invoke_game_doctors(action, install_root, payload) else
+    {
+        return Vec::new();
+    };
+    return map_game_doctor_wire_findings(&response);
+}
+
+pub(super) fn provider_hints_for(
+    game_root: &Path,
+    extra_sets: &[Vec<String>],
+) -> serde_json::Value
+{
+    let mut map = serde_json::Map::new();
+    let mut sets: Vec<Vec<String>> = Vec::new();
+    if let Ok(response) = invoke_game_doctors("provider_sets", Path::new("."), serde_json::json!({}))
+    {
+        for set in response
+            .get("sets")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            let names: Vec<String> = set
+                .as_array()
+                .map(|items| return items.iter().filter_map(serde_json::Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default();
+            if !names.is_empty()
+            {
+                sets.push(names);
+            }
+        }
+    }
+    sets.extend(extra_sets.iter().map(|set| return set.to_vec()));
+    for names in sets
+    {
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        if let Some(hint) = imported_provider_hint(game_root, &refs)
+        {
+            map.insert(names.join("|"), serde_json::Value::String(hint));
+        }
+    }
+    return serde_json::Value::Object(map);
+}
+
 /// Hint naming imported mods that provide a missing runtime file, when any do.
-#[cfg(feature = "game-doctors")]
 pub(super) fn imported_provider_hint(game_root: &Path, names: &[&str]) -> Option<String>
 {
     let providers = library_bootstrap_providers(game_root, names);
@@ -197,24 +301,13 @@ fn collect_adapter_doctor_report(
             .unwrap_or_else(|| crate::capabilities::package_store::DiagnosticsSpec::default());
         return Ok(collect_external_package_doctor(game_root, &spec));
     }
-    #[cfg(feature = "game-doctors")]
     {
         if let Some(install) = context.install.as_ref()
+            && let Some(profile) = context.doctor_profile()
+            && let Some(report) =
+                collect_compiled_doctor_report(game_root, install, profile.id())
         {
-            match context.doctor_profile()
-            {
-                Some(DoctorProfile::RageIv) => return Ok(collect_gta_iv_doctor(game_root, install)),
-                Some(DoctorProfile::RageV) => return Ok(collect_gta_v_doctor(game_root, install)),
-                Some(
-                    profile @ (DoctorProfile::VolitionJuiced
-                    | DoctorProfile::VolitionLegacy
-                    | DoctorProfile::VolitionRemastered),
-                ) =>
-                {
-                    return Ok(collect_saints_row_doctor(game_root, install, profile.id()));
-                }
-                Some(DoctorProfile::Modloader) | None => {}
-            }
+            return Ok(report);
         }
         if context.install.is_none() || !context.has_modloader_runtime()
         {
@@ -258,23 +351,80 @@ fn collect_adapter_doctor_report(
                 last_run,
             }));
     }
-    #[cfg(not(feature = "game-doctors"))]
+}
+
+/// Run the compiled game-doctor collector a package doctor profile names, then
+/// the shared host collectors every compiled game report includes.
+fn collect_compiled_doctor_report(
+    game_root: &Path,
+    install: &GameInstall,
+    profile_id: &str,
+) -> Option<DoctorReport>
+{
+    let episodes: Vec<String> = install
+        .variants
+        .iter()
+        .flat_map(|variant| return variant.episodes.iter().cloned())
+        .collect();
+    let variant_executables: Vec<String> = install
+        .variants
+        .iter()
+        .flat_map(|variant| return variant.executables.iter().cloned())
+        .collect();
+    let runtime_logs = self::script_hook_log::runtime_log_names(game_root);
+    let adopt_spec = crate::game::GameContext::resolve(game_root).compiled_adopt_spec();
+    let empty_names: Vec<String> = Vec::new();
+    let (runtime_patch_names, runtime_patch_prefixes) = match &adopt_spec
     {
-        let mut findings = Vec::new();
-        collect_library_findings(game_root, &mut findings);
-        collect_winner_findings(game_root, &mut findings);
-        collect_step_choice_findings(game_root, &mut findings);
-        collect_profile_source_findings(game_root, &mut findings);
-        let profile = read_active_profile(game_root);
-        return Ok(DoctorReport::new(DoctorReportSeed {
-            game_root,
-            profile,
-            activated_profile: None,
-            findings,
-            latest_journal: None,
-            last_run: None,
-        }));
+        Some(spec) =>
+        {
+            (spec.runtime_patch_names.clone(), spec.runtime_patch_prefixes.clone())
+        }
+        None => (empty_names.clone(), empty_names),
+    };
+    let install_root = Path::new(&install.root);
+    let root = self::plugin_root(&[game_root, install_root]);
+    let response = self::invoke_game_doctors(
+        "compiled",
+        &root,
+        serde_json::json!({
+            "root": self::slash_path(&root),
+            "profile_id": profile_id,
+            "game_root": self::slash_path(game_root),
+            "install_root": self::slash_path(install_root),
+            "episodes": episodes,
+            "variant_executables": variant_executables,
+            "runtime_logs": runtime_logs,
+            "runtime_patch_names": runtime_patch_names,
+            "runtime_patch_prefixes": runtime_patch_prefixes,
+            "max_log_tail_bytes": MAX_LOG_TAIL_BYTES,
+            "max_control_file_bytes": MAX_CONTROL_FILE_BYTES,
+            "hints": self::provider_hints_for(game_root, &[]),
+        }),
+    )
+    .ok()?;
+    if response.get("findings").is_none_or(serde_json::Value::is_null)
+    {
+        return None;
     }
+    let mut findings = self::map_game_doctor_wire_findings(&response);
+    collect_library_findings(game_root, &mut findings);
+    collect_winner_findings(game_root, &mut findings);
+    collect_step_choice_findings(game_root, &mut findings);
+    collect_launch_target_findings(game_root, game_root, &mut findings);
+    let run = collect_run_findings(game_root, &mut findings);
+    let latest_journal = run.latest_journal;
+    let last_run = run.last_run;
+    collect_profile_source_findings(game_root, &mut findings);
+    collect_save_findings(game_root, &mut findings);
+    return Some(DoctorReport::new(DoctorReportSeed {
+        game_root,
+        profile: read_active_profile(game_root),
+        activated_profile: None,
+        findings,
+        latest_journal,
+        last_run,
+    }));
 }
 
 fn collect_external_package_doctor(

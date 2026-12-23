@@ -19,7 +19,7 @@ impl SanAndreasModUi
             .id_salt("executables_editor")
             .show(ui, |ui| {
                 ui.label(
-                    "Configure external tools (map editors, IMG tools, a CLEO debugger, or the \
+                    "Configure external tools (map editors, archive tools, a script debugger, or the \
                      game with custom args) to launch from the dropdown above.",
                 );
                 if self.executables.is_empty()

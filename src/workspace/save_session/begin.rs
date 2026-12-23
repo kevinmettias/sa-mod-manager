@@ -432,9 +432,13 @@ fn has_outside_save_changes(
                 let name = path.rsplit('/').next().unwrap_or(path);
                 return !super::super::save_sets::is_unowned_save_path(path)
                     && (!has_known_save_rules
-                        || package_saves
-                            .as_ref()
-                            .is_some_and(|spec| spec.matches_file_name(name)));
+                        || package_saves.as_ref().is_some_and(|spec| {
+                            return crate::workspace::save_spec_matches_file_name(
+                                game_root,
+                                spec,
+                                name,
+                            );
+                        }));
             })
             .collect();
     };

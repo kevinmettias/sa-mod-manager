@@ -183,6 +183,7 @@ pub(crate) fn is_config_conflict_target(target: &str) -> bool
     let extension = target
         .rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_lowercase());
+    // extension-vocabulary: allow: generic configuration and data formats the host diffs
     return matches!(
         extension.as_deref(),
         Some("ini" | "cfg" | "dat" | "ide" | "ipl" | "set")

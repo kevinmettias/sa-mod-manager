@@ -285,3 +285,11 @@ impl AsRef<str> for DestinationId
         return &self.0;
     }
 }
+
+open_identifier!(
+    /// A strategy identity a package policy or package-contributed strategy
+    /// declares (`copy`, `link`, or a package's custom id).
+    /// open-identity: StrategyId
+    StrategyId,
+    "strategy id"
+);

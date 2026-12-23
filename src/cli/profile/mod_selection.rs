@@ -61,7 +61,12 @@ pub(in crate::cli) fn handle_profile_priority_command(arguments: Vec<String>) ->
 {
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
-    let folder = cursor.required("ModLoader folder")?;
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
+    let folder_argument = format!("{loader_label} folder");
+    let folder = cursor.required(&folder_argument)?;
     let value = cursor.required("priority number or off")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
     let priority = if value.eq_ignore_ascii_case("off")
@@ -84,7 +89,7 @@ pub(in crate::cli) fn handle_profile_priority_command(arguments: Vec<String>) ->
         (None, _) => println!("cleared the priority of `{folder}` in profile `{profile}`"),
         (Some(value), PinReach::Applies) => println!("pinned `{folder}` to {value} in profile `{profile}`"),
         (Some(_), PinReach::NoFolder(folders)) => log_warn!(
-            "profile `{profile}` has no ModLoader folder `{folder}`; the pin is kept and applies once one of its mods provides it (its folders now: {})",
+            "profile `{profile}` has no {loader_label} folder `{folder}`; the pin is kept and applies once one of its mods provides it (its folders now: {})",
             if folders.is_empty() { "none".to_string() } else { folders.join(", ") }
         ),
     }

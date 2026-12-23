@@ -2,6 +2,27 @@
 
 use super::{Serialize, BTreeMap, Path, read_text_any_encoding_capped, MAX_CONTROL_FILE_BYTES, ContentEntry, BTreeSet, safe_name};
 
+/// Invoke the package-declared `modloader_ini` plugin operation.
+pub(crate) fn invoke_modloader_ini(
+    action: &str,
+    payload: &mut serde_json::Value,
+) -> Option<serde_json::Value>
+{
+    if let Some(object) = payload.as_object_mut()
+    {
+        object.insert(
+            "action".to_string(),
+            serde_json::Value::String(action.to_string()),
+        );
+    }
+    return crate::capabilities::invoke_package_plugin(
+        crate::capabilities::PluginOperation::ModloaderIni,
+        payload,
+        Path::new("."),
+    )
+    .ok();
+}
+
 mod ini_reading;
 mod folder_config;
 mod priorities;

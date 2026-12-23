@@ -41,6 +41,7 @@ fn copy_tree_copies_every_file_and_journals_it()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context).expect("the test fixture is created before this assertion reads it");
     drop(journal);
@@ -115,6 +116,7 @@ fn identical_destination_is_skipped_and_changed_content_is_copied()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context)
         .expect("the test fixture is created before this assertion reads it");

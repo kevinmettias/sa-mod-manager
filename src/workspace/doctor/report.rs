@@ -123,7 +123,11 @@ impl DoctorReport
         println!("profile: {}", self.profile);
         if let Some(activated) = &self.activated_profile
         {
-            println!("activated ModLoader profile: {activated}");
+            let loader_label = crate::model::ContentCategory::viewer_label(
+                crate::model::ContentViewerKind::LoaderFolders,
+                "Loader",
+            );
+            println!("activated {loader_label} profile: {activated}");
         }
         for finding in &self.findings
         {

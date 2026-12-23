@@ -60,25 +60,25 @@ pub(in crate::planning::analysis) fn detected_layout_templates(
                     .iter()
                     .any(|folder| path.contains(&format!("/{folder}/")))
             });
-        let trigger_match = match rule.trigger.as_deref()
-        {
-            None => true,
-            Some("streaming_nodes") =>
-            {
-                lower_paths
-                    .iter()
-                    .any(|path| is_streaming_nodes(path))
-            }
-            Some("player_img") =>
-            {
-                lower_paths.iter().any(|path| {
-                    path.split('/')
-                        .any(|segment| segment == "player.img" || segment == "player_img")
+        let segment_match = rule.any_segment_names.is_empty()
+            || lower_paths.iter().any(|path| {
+                path.split('/').any(|segment| {
+                    rule.any_segment_names
+                        .iter()
+                        .any(|name| segment.eq_ignore_ascii_case(name))
                 })
-            }
-            Some(_) => false,
-        };
-        if all_match && any_match && folders_match && trigger_match
+            });
+        let has_file_selector = rule.file_prefix.is_some() || rule.file_suffix.is_some();
+        let file_match = !has_file_selector
+            || lower_paths.iter().any(|path| {
+                layout_file_name_matches(
+                    path,
+                    rule.file_prefix.as_deref(),
+                    rule.file_suffix.as_deref(),
+                    rule.numeric_rest_after_prefix,
+                )
+            });
+        if all_match && any_match && folders_match && segment_match && file_match
         {
             layouts.push(rule.text.clone());
         }
@@ -88,18 +88,28 @@ pub(in crate::planning::analysis) fn detected_layout_templates(
     return layouts;
 }
 
-/// A `nodes<N>.dat` path-streaming file (nodes0.dat … nodes63.dat), which
-/// ModLoader's std.stream only loads from inside an `*.img` folder.
-pub(in crate::planning::analysis) fn is_streaming_nodes(path: &str) -> bool
+/// Whether a lowercased path's file name matches the declared prefix, suffix
+/// and optional all-digit rest between them.
+pub(in crate::planning::analysis) fn layout_file_name_matches(
+    path: &str,
+    prefix: Option<&str>,
+    suffix: Option<&str>,
+    numeric_rest: bool,
+) -> bool
 {
     let name = file_name(&path.to_ascii_lowercase()).to_string();
-    let Some(stem) = name.strip_suffix(".dat") else
+    let Some(after_prefix) = prefix.map_or(Some(name.as_str()), |prefix| name.strip_prefix(prefix)) else
     {
         return false;
     };
-    let Some(digits) = stem.strip_prefix("nodes") else
+    let Some(rest) = suffix.map_or(Some(after_prefix), |suffix| after_prefix.strip_suffix(suffix)) else
     {
         return false;
     };
-    return !digits.is_empty() && digits.chars().all(|character| character.is_ascii_digit());
+    if numeric_rest
+    {
+        return !rest.is_empty()
+            && rest.chars().all(|character| character.is_ascii_digit());
+    }
+    return true;
 }

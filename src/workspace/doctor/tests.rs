@@ -9,20 +9,13 @@ mod environment_profile;
 mod active_profile;
 mod library;
 mod runtime_layer;
-#[cfg(feature = "game-doctors")]
 mod gta_iv;
-#[cfg(feature = "game-doctors")]
 mod saints_row;
-#[cfg(feature = "game-doctors")]
 mod gta_v;
 mod exit_code;
-#[cfg(feature = "game-doctors")]
 mod modloader_log;
-#[cfg(feature = "game-doctors")]
 mod unmanaged_modloader_folders;
-#[cfg(feature = "game-doctors")]
 mod steam_and_special_k;
-#[cfg(feature = "game-doctors")]
 mod modloader_ini;
 mod last_run;
 

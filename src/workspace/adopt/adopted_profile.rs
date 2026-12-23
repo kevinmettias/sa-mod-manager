@@ -1,6 +1,6 @@
 //! Turns the adopt report into a profile that references the installed folders in place.
 
-use super::{Serialize, Path, Activation, AppError, collect_adopt_report, safe_name, state_directory, read_profile_json, read_modloader_priorities, local_package_configs, has_adapter_identity_roots, AdoptRoots, BTreeSet, adopt_existing_matched, AdoptMatchRequest, create_local_package, BTreeMap, live_folder, identity_root_overrides, ProfileRootOverride, ProfileModEntry, ProfileJson, write_profile_json, set_active_profile, OsStr};
+use super::{Serialize, Path, Activation, AppError, collect_adopt_report, safe_name, state_directory, read_profile_json, read_modloader_priorities, local_package_configs, adopt_roots_for, BTreeSet, adopt_existing_matched, AdoptMatchRequest, create_local_package, BTreeMap, live_folder, identity_root_overrides, ProfileRootOverride, ProfileModEntry, ProfileJson, write_profile_json, set_active_profile, OsStr};
 
 /// Adopted entries follow existing profile entries at ModLoader priority 100.
 pub(super) const BASE_LOAD_ORDER: i32 = 100;
@@ -41,7 +41,7 @@ pub(super) fn validate_adopt_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_adopt"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateAdopt))
     {
         return Ok(());
     }
@@ -55,17 +55,14 @@ pub(super) fn validate_adopt_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_adopt")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateAdopt)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_adopt",
+            crate::capabilities::PluginOperation::ValidateAdopt.id(),
             &payload,
         )?;
         let accepted = response
@@ -174,15 +171,8 @@ pub(crate) fn apply_adopt(
     });
     let state = state_directory(game_root);
     let local_configs = local_package_configs(game_root);
-    let identity = has_adapter_identity_roots(game_root);
-    let roots = if identity
-    {
-        AdoptRoots::Identity
-    }
-    else
-    {
-        AdoptRoots::ModLoader
-    };
+    let roots = adopt_roots_for(game_root);
+    let identity = roots.is_identity();
     let mut entries = existing_profile
         .as_ref()
         .map(|profile| profile.mods.clone())
@@ -211,7 +201,7 @@ pub(crate) fn apply_adopt(
                     state: &state,
                     candidate,
                     id,
-                    roots,
+                    roots: roots.clone(),
                     entries: &mut entries,
                 })?
                 .is_some();
@@ -270,7 +260,7 @@ pub(crate) fn apply_adopt(
         let mut root_overrides = BTreeMap::new();
         if !is_local
         {
-            let live_folder_path = live_folder(candidate, roots);
+            let live_folder_path = live_folder(candidate, &roots);
             let overrides = identity_root_overrides(&config_path, &live_folder_path)?;
             for (source, target) in overrides
             {

@@ -549,3 +549,36 @@ fn a_trash_delete_plugin_can_accept_or_reject_a_delete()
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn trash_manifest_refuses_duplicate_entries()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-trash-duplicate-entry-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let game_root = root.join("game");
+    let batch = root.join("batch");
+    fs::create_dir_all(&game_root).fixture("create fixture");
+    fs::create_dir_all(&batch).fixture("create fixture");
+    let original = game_root.join("same.txt").display().to_string();
+    let entry = TrashEntry {
+        original,
+        trashed: "same.txt".to_string(),
+        kind: "file".to_string(),
+        sha256: None,
+        size: None,
+    };
+    let manifest = TrashManifest {
+        version: 1,
+        created_unix: 0,
+        in_progress: false,
+        entries: vec![entry.clone(), entry],
+    };
+    let error = preflight_trash_restore(&game_root, &batch, &manifest, ForceMode::Unforced)
+        .expect_err("duplicate manifest entries are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    assert!(error.to_string().contains("same.txt"), "{error}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

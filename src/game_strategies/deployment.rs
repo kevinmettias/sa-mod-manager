@@ -4,23 +4,33 @@
 pub(crate) use sa_mod_manager_game_strategies::DeploymentStrategy;
 
 #[cfg(not(feature = "game-strategies"))]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: DeploymentStrategy
 pub(crate) enum DeploymentStrategy
 {
     Copy,
+    Link,
+    Overlay,
+    Custom(String),
 }
 
 #[cfg(not(feature = "game-strategies"))]
 impl DeploymentStrategy
 {
-    pub(crate) const ALL: [DeploymentStrategy; 1] = [DeploymentStrategy::Copy];
+    pub(crate) const ALL: [DeploymentStrategy; 3] = [
+        DeploymentStrategy::Copy,
+        DeploymentStrategy::Link,
+        DeploymentStrategy::Overlay,
+    ];
 
-    pub(crate) fn id(self) -> &'static str
+    pub(crate) fn id(&self) -> &str
     {
         return match self
         {
             DeploymentStrategy::Copy => "copy",
+            DeploymentStrategy::Link => "link",
+            DeploymentStrategy::Overlay => "overlay",
+            DeploymentStrategy::Custom(id) => id.as_str(),
         };
     }
 
@@ -29,8 +39,13 @@ impl DeploymentStrategy
         return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
     }
 
-    pub(crate) fn supports_copy_materialization(self) -> bool
+    pub(crate) fn supports_journaled_materialization(&self) -> bool
     {
-        return matches!(self, DeploymentStrategy::Copy);
+        return matches!(
+            self,
+            DeploymentStrategy::Copy
+                | DeploymentStrategy::Link
+                | DeploymentStrategy::Custom(_)
+        );
     }
 }

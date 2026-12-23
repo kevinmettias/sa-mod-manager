@@ -133,33 +133,63 @@ pub(super) fn string_field(value: &serde_json::Value, key: &str) -> Option<Strin
         .map(str::to_string);
 }
 
-/// Prefer the MAIN-category file, the primary one when several exist, then the
-/// newest upload; fall back to the first file when categories are absent.
-pub(crate) fn select_nexus_main_file(files: &[NexusFile]) -> Option<&NexusFile>
+/// Prefer the MAIN-category file, the unique primary one when present, else
+/// the newest upload. More than one candidate in the fallback case is an
+/// ambiguity error, never a first-file choice.
+// multi-match-resolution: nexus main file selection
+pub(crate) fn select_nexus_main_file(files: &[NexusFile]) -> Result<Option<&NexusFile>, String>
 {
+    let mut seen_ids: std::collections::BTreeSet<u64> = std::collections::BTreeSet::new();
+    for file in files
+    {
+        if !seen_ids.insert(file.file_id)
+        {
+            return Err(format!(
+                "release declares file id {} more than once",
+                file.file_id
+            ));
+        }
+    }
     let main: Vec<&NexusFile> = files
         .iter()
         .filter(|file| {
-            file.category_id == Some(1)
+            return file.category_id == Some(1)
                 || file
                     .category_name
                     .as_deref()
-                    .map(|name| name.eq_ignore_ascii_case("MAIN"))
-                    .unwrap_or(false)
+                    .map(|name| return name.eq_ignore_ascii_case("MAIN"))
+                    .unwrap_or(false);
         })
         .collect();
     if main.is_empty()
     {
-        return files.first();
+        if files.len() > 1
+        {
+            let names: Vec<&str> = files.iter().map(|file| return file.name.as_str()).collect();
+            return Err(format!(
+                "release has more than one file and none is in the MAIN category ({}); use the mod page to choose one",
+                names.join(", ")
+            ));
+        }
+        return Ok(files.first());
     }
-    if let Some(primary) = main.iter().find(|file| file.is_primary)
+    let primaries: Vec<&NexusFile> = main.iter().copied().filter(|file| return file.is_primary).collect();
+    if primaries.len() > 1
     {
-        return Some(*primary);
+        let names: Vec<&str> = primaries.iter().map(|file| return file.name.as_str()).collect();
+        return Err(format!(
+            "release has more than one primary MAIN file ({}); use the mod page to choose one",
+            names.join(", ")
+        ));
     }
-    return main
+    if let Some(primary) = primaries.first()
+    {
+        return Ok(Some(*primary));
+    }
+    return Ok(main
         .iter()
         .max_by_key(|file| file.uploaded_time.clone())
-        .copied();
+        .copied());
 }
 
 pub(crate) fn parse_nexus_download_link(value: &serde_json::Value) -> Option<String>
@@ -210,7 +240,7 @@ pub(crate) fn fetch_nexus_release(
     );
     let nexus_get_json_value = nexus_get_json(&agent, &files_url, api_key);
     let files = parse_nexus_files(&nexus_get_json_value?);
-    let file = select_nexus_main_file(&files).cloned();
+    let file = select_nexus_main_file(&files).map_err(AppError::Usage)?.cloned();
     let mut download_url = None;
     let mut manual = file.is_none();
     if let Some(file) = &file

@@ -1,7 +1,7 @@
 //! Where session journals live on disk: naming, reading, writing and listing them.
 
 use super::super::transaction::Journal;
-use super::{Path, PathBuf, state_directory, safe_name, SaveSession, AppError, fs, OsStr, read_capped, MAX_CONTROL_FILE_BYTES, SystemTime, UNIX_EPOCH, unix_now};
+use super::{log_warn, Path, PathBuf, state_directory, safe_name, SaveSession, AppError, fs, OsStr, read_capped, MAX_CONTROL_FILE_BYTES, SystemTime, UNIX_EPOCH, unix_now};
 
 // scope: allow: the counter only makes generated names unique within this process and carries no other state
 pub(super) static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -62,12 +62,27 @@ pub(crate) fn list_sessions(game_root: &Path) -> Vec<SaveSession>
     return sessions;
 }
 
-/// The one session that has not been finalized, if any.
+/// The newest session that has not been finalized, if any. More than one
+/// unfinalized session is surfaced with a warning naming every candidate.
 pub(crate) fn active_session(game_root: &Path) -> Option<SaveSession>
 {
-    return list_sessions(game_root)
+    let active: Vec<SaveSession> = list_sessions(game_root)
         .into_iter()
-        .find(|session| !session.is_finalized());
+        .filter(|session| return !session.is_finalized())
+        .collect();
+    if active.len() > 1
+    {
+        log_warn!(
+            "several save sessions are unfinalized ({}); using newest {} — finish or recover the others",
+            active
+                .iter()
+                .map(|session| return session.session_id.clone())
+                .collect::<Vec<_>>()
+                .join(", "),
+            active.first().map(|session| return session.session_id.as_str()).unwrap_or("")
+        );
+    }
+    return active.into_iter().next();
 }
 
 pub(super) fn new_session_id() -> String

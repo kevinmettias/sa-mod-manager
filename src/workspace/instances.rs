@@ -197,6 +197,7 @@ pub(crate) fn last_used_instance_root() -> Option<PathBuf>
     let record = file.instances.into_iter().find(|item| item.id == id)?;
     let root = PathBuf::from(record.root);
     if crate::game::game_root_is_recognized(&root)
+        && crate::game::ensure_unambiguous_root(&root).is_ok()
     {
         return Some(root);
     }
@@ -206,6 +207,7 @@ pub(crate) fn last_used_instance_root() -> Option<PathBuf>
 /// Resolve `--install <id|path>` to a game root. A directory path is accepted
 /// directly (and must still look like a supported install); a bare value is
 /// matched against registered ids, then display names.
+// ambiguity-entry: instance root resolution
 pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
 {
     let trimmed = selector.trim();
@@ -214,7 +216,9 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     {
         if crate::game::game_root_is_recognized(&as_path)
         {
-            return Ok(crate::game::install_root_for(&as_path));
+            let root = crate::game::install_root_for(&as_path);
+            crate::game::ensure_unambiguous_root(&root)?;
+            return Ok(root);
         }
         return Err(AppError::Usage(format!(
             "`{}` is not a supported game install (no compiled adapter or package matches it)",
@@ -247,6 +251,7 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
             root.display()
         )));
     }
+    crate::game::ensure_unambiguous_root(&root)?;
     mark_instance_used(&record.id);
     return Ok(root);
 }

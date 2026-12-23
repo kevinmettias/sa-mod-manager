@@ -67,7 +67,7 @@ pub(crate) fn capture_save_set_with_options(
         }
     }
     let mut revision = revision_from_roots(&manifests, reason, source, parent);
-    revision.save_metadata = save_metadata_from_roots(roots);
+    revision.save_metadata = save_metadata_from_roots(game_root, roots);
     if let Some(id) = options.revision_id
     {
         let id = safe_name(id);

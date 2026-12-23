@@ -16,6 +16,7 @@ impl SaveBackupMode
 {
     pub(crate) fn from_name(value: &str) -> Option<Self>
     {
+        // dispatch-table: allow: persisted save backup mode vocabulary
         return match value.trim().to_ascii_lowercase().as_str()
         {
             "off" | "none" => Some(SaveBackupMode::Off),
@@ -94,6 +95,7 @@ impl SaveSpec
         return match self.strategy
         {
             Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_file_name(name),
+            Some(crate::game::SaveStrategy::Custom(_)) => false,
             None => false,
         };
     }
@@ -104,6 +106,7 @@ impl SaveSpec
         return match self.strategy
         {
             Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_slot_for_file_name(name),
+            Some(crate::game::SaveStrategy::Custom(_)) => None,
             None => None,
         };
     }
@@ -114,6 +117,7 @@ impl SaveSpec
         return match self.strategy
         {
             Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_snapshot_pattern(name),
+            Some(crate::game::SaveStrategy::Custom(_)) => false,
             None => false,
         };
     }
@@ -124,6 +128,7 @@ impl SaveSpec
         return match self.strategy
         {
             Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_is_snapshot_excluded(name),
+            Some(crate::game::SaveStrategy::Custom(_)) => false,
             None => false,
         };
     }

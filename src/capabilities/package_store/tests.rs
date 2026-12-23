@@ -351,12 +351,12 @@ fn package_store_rejects_unknown_strategies_in_every_policy_file()
         (
             "saves",
             "saves.toml",
-            "[saves]\nstrategy = \"gta-sa\"\nsuffixes = [\".sv7\"]\n",
+            "[saves]\nstrategy = \"unknown-strategy\"\nsuffixes = [\".sv7\"]\n",
         ),
         (
             "bootstrap",
             "bootstrap.toml",
-            "strategy = \"gta-sa\"\n",
+            "strategy = \"unknown-strategy\"\n\n[[check]]\nid = \"game-executable\"\nlabel = \"Game\"\npath = \"Game.exe\"\n",
         ),
         (
             "deployment",
@@ -376,7 +376,7 @@ fn package_store_rejects_unknown_strategies_in_every_policy_file()
         (
             "launch",
             "launch.toml",
-            "[launch]\nstrategy = \"steam\"\n",
+            "[launch]\nstrategy = \"steam\"\ndirect_programs = [\"Game.exe\"]\n",
         ),
     ];
     for (capability, file, contents) in cases
@@ -487,6 +487,165 @@ fn bundled_policy_files_declare_a_supported_strategy()
 /// Fixture value: six adapter packages with placement, eight saves policies
 /// (including shared fragments) and six bootstrap policies.
 const SAMPLE_BUNDLED_POLICY_FILE_COUNT: usize = 21;
+
+#[test]
+fn bundled_package_selectors_declare_supported_values()
+{
+    let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let mut directories: Vec<PathBuf> = fs::read_dir(&packages)
+        .expect("read bundled packages")
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    directories.sort();
+    let mut checked = 0usize;
+    for directory in directories
+    {
+        let game = read_toml_file(&directory.join("game.toml"));
+        if let Some(profile) = game
+            .as_ref()
+            .and_then(|value| value.get("ui"))
+            .and_then(|ui| ui.get("doctor_profile"))
+            .and_then(toml::Value::as_str)
+        {
+            assert!(
+                DoctorProfile::from_id(profile).is_some(),
+                "{} doctor_profile `{profile}` is not a valid open profile id",
+                directory.display()
+            );
+            checked = checked.saturating_add(1);
+        }
+        let adopt = read_toml_file(&directory.join("adopt.toml"));
+        if let Some(style) = adopt
+            .as_ref()
+            .and_then(|value| value.get("adopt"))
+            .and_then(|adopt| adopt.get("style"))
+            .and_then(toml::Value::as_str)
+        {
+            assert!(
+                AdoptStyle::ALL.iter().any(|known| known.id() == style),
+                "{} adopt.style `{style}` is unsupported",
+                directory.display()
+            );
+            checked = checked.saturating_add(1);
+        }
+        checked = checked.saturating_add(assert_toml_selector_array(
+            &directory,
+            "infrastructure.toml",
+            &["runtime"],
+            "kind",
+            RuntimeKind::ALL.iter().map(|kind| kind.id()).collect::<Vec<_>>().as_slice(),
+        ));
+        checked = checked.saturating_add(assert_toml_selector_array(
+            &directory,
+            "infrastructure.toml",
+            &["check"],
+            "missing_severity",
+            crate::model::Severity::ALL.iter().map(|severity| severity.id()).collect::<Vec<_>>().as_slice(),
+        ));
+        checked = checked.saturating_add(assert_toml_selector_array(
+            &directory,
+            "diagnostics.toml",
+            &["log"],
+            "severity",
+            crate::model::Severity::ALL.iter().map(|severity| severity.id()).collect::<Vec<_>>().as_slice(),
+        ));
+        checked = checked.saturating_add(assert_toml_selector_array(
+            &directory,
+            "hazards.toml",
+            &["rule"],
+            "kind",
+            HazardRuleKind::ALL.iter().map(|kind| kind.id()).collect::<Vec<_>>().as_slice(),
+        ));
+        let rules_path = directory.join("compatibility-rules.json");
+        if rules_path.is_file()
+        {
+            let text = fs::read_to_string(&rules_path).expect("read compatibility rules");
+            let parsed: serde_json::Value = serde_json::from_str(&text).expect("parse compatibility rules");
+            for rule in parsed.get("rules").and_then(serde_json::Value::as_array).into_iter().flatten()
+            {
+                if let Some(kind) = rule.get("kind").and_then(serde_json::Value::as_str)
+                {
+                    assert!(
+                        CompatRuleKind::ALL.iter().any(|known| known.id() == kind),
+                        "{} compatibility rule kind `{kind}` is unsupported",
+                        rules_path.display()
+                    );
+                    checked = checked.saturating_add(1);
+                }
+                if let Some(severity) = rule.get("severity").and_then(serde_json::Value::as_str)
+                {
+                    assert!(
+                        crate::model::Severity::ALL.iter().any(|known| known.id() == severity),
+                        "{} compatibility severity `{severity}` is unsupported",
+                        rules_path.display()
+                    );
+                    checked = checked.saturating_add(1);
+                }
+                if let Some(kind) = rule
+                    .get("fix")
+                    .and_then(|fix| fix.get("kind"))
+                    .and_then(serde_json::Value::as_str)
+                {
+                    assert!(
+                        CompatRuleFixKind::ALL.iter().any(|known| known.id() == kind),
+                        "{} compatibility fix kind `{kind}` is unsupported",
+                        rules_path.display()
+                    );
+                    checked = checked.saturating_add(1);
+                }
+            }
+        }
+    }
+    assert!(checked >= SAMPLE_BUNDLED_SELECTOR_COUNT, "checked {checked} bundled selectors");
+}
+
+/// Fixture value: the bundled packages declare dozens of typed selector values.
+const SAMPLE_BUNDLED_SELECTOR_COUNT: usize = 50;
+
+fn read_toml_file(path: &Path) -> Option<toml::Value>
+{
+    let text = fs::read_to_string(path).ok()?;
+    return Some(toml::from_str(&text).expect("parse bundled TOML policy file"));
+}
+
+fn assert_toml_selector_array(
+    directory: &Path,
+    file: &str,
+    sections: &[&str],
+    key: &str,
+    supported: &[&str],
+) -> usize
+{
+    let path = directory.join(file);
+    let Some(parsed) = read_toml_file(&path) else
+    {
+        return 0;
+    };
+    let mut entries = Vec::new();
+    for section in sections
+    {
+        if let Some(array) = parsed.get(*section).and_then(toml::Value::as_array)
+        {
+            entries.extend(array.iter());
+        }
+    }
+    let mut checked = 0usize;
+    for entry in entries
+    {
+        if let Some(value) = entry.get(key).and_then(toml::Value::as_str)
+        {
+            assert!(
+                supported.contains(&value),
+                "{} `{key}` value `{value}` is unsupported",
+                path.display()
+            );
+            checked = checked.saturating_add(1);
+        }
+    }
+    return checked;
+}
 
 #[test]
 fn package_store_validates_discovery_spec_names()
@@ -1401,4 +1560,1688 @@ fn cargo_test_package_environment_exposes_the_bundled_packages()
             .any(|record| matches!(&record.outcome, PackageOutcome::Loaded(_))),
         "the cargo package root provides loaded bundled packages"
     );
+}
+
+#[test]
+fn package_contributed_strategies_load_for_every_concern_and_report_their_ids()
+{
+    let root = temp_root("custom-strategies");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("seventh-custom");
+    fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"seventh-custom\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-custom-game\"\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\", \"plugins\", \"strategies\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(directory.join("plugins/strategy.wasm"), b"\0asm\x01\0\0\0")
+        .expect("write plugin module");
+    fs::write(
+        directory.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.strategy\"\nmodule = \"plugins/strategy.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_placement\", \"resolve_deployment\", \"resolve_launch\", \"resolve_conflicts\", \"resolve_load_order\", \"resolve_saves\", \"resolve_bootstrap\"]\n",
+    )
+    .expect("write plugins spec");
+    fs::write(
+        directory.join("strategies.toml"),
+        "[[strategy]]\nid = \"seventh-placement\"\nconcern = \"placement\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-copy\"\nconcern = \"deployment\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-launch\"\nconcern = \"launch\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-conflicts\"\nconcern = \"conflicts\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-order\"\nconcern = \"load-order\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-saves\"\nconcern = \"saves\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"seventh-bootstrap\"\nconcern = \"bootstrap\"\nplugin = \"seventh.strategy\"\n",
+    )
+    .expect("write strategies spec");
+    fs::write(
+        directory.join("placement.toml"),
+        "strategy = \"seventh-placement\"\n\n[destinations]\n",
+    )
+    .expect("write placement policy");
+    fs::write(
+        directory.join("saves.toml"),
+        "[saves]\nstrategy = \"seventh-saves\"\nsuffixes = [\".sav\"]\n",
+    )
+    .expect("write saves policy");
+    fs::write(
+        directory.join("bootstrap.toml"),
+        "strategy = \"seventh-bootstrap\"\n\n[[check]]\nid = \"game-executable\"\nlabel = \"Game\"\npath = \"Game.exe\"\n",
+    )
+    .expect("write bootstrap policy");
+    fs::write(
+        directory.join("deployment.toml"),
+        "[deployment]\nstrategy = \"seventh-copy\"\n",
+    )
+    .expect("write deployment policy");
+    fs::write(
+        directory.join("launch.toml"),
+        "[launch]\nstrategy = \"seventh-launch\"\ndirect_programs = [\"Game.exe\"]\n",
+    )
+    .expect("write launch policy");
+    fs::write(
+        directory.join("conflicts.toml"),
+        "[conflicts]\nstrategy = \"seventh-conflicts\"\n",
+    )
+    .expect("write conflicts policy");
+    fs::write(
+        directory.join("load-order.toml"),
+        "[load_order]\nstrategy = \"seventh-order\"\n",
+    )
+    .expect("write load-order policy");
+
+    let set = load_packages(&roots).expect("load packages");
+    let package = loaded_record(&set, "seventh-custom");
+    let strategies = package.strategies.as_ref().expect("strategies spec");
+    assert_eq!(strategies.strategies.len(), 7);
+    assert_eq!(
+        package.placement.as_ref().expect("placement").strategy,
+        Some(crate::game::PlacementStrategy::Custom("seventh-placement".to_string()))
+    );
+    assert_eq!(
+        package.saves.as_ref().expect("saves").strategy,
+        Some(crate::game::SaveStrategy::Custom("seventh-saves".to_string()))
+    );
+    assert_eq!(
+        package.bootstrap.as_ref().expect("bootstrap").strategy,
+        Some(crate::game::BootstrapStrategy::Custom("seventh-bootstrap".to_string()))
+    );
+    assert_eq!(
+        package.deployment.as_ref().expect("deployment").strategy,
+        crate::game::DeploymentStrategy::Custom("seventh-copy".to_string())
+    );
+    assert_eq!(
+        package.launch.as_ref().expect("launch").strategy,
+        Some(crate::game::LaunchStrategy::Custom("seventh-launch".to_string()))
+    );
+    assert_eq!(
+        package.conflicts.as_ref().expect("conflicts").strategy,
+        crate::game::ConflictStrategy::Custom("seventh-conflicts".to_string())
+    );
+    assert_eq!(
+        package.load_order.as_ref().expect("load-order").strategy,
+        crate::game::LoadOrderStrategy::Custom("seventh-order".to_string())
+    );
+    let selection = crate::game::StrategySelection::for_package(package);
+    assert_eq!(selection.placement, "seventh-placement");
+    assert_eq!(selection.saves, "seventh-saves");
+    assert_eq!(selection.bootstrap, "seventh-bootstrap");
+    assert_eq!(selection.deployment, "seventh-copy");
+    assert_eq!(selection.launch, "seventh-launch");
+    assert_eq!(selection.conflict, "seventh-conflicts");
+    assert_eq!(selection.load_order, "seventh-order");
+
+    // Dependency packages contribute their plugins and strategy declarations to
+    // the game package's resolved package.
+    let game_manifest = format!(
+        "id = \"seventh-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-game\"\ndepends = [\"seventh-custom\"]\ncapabilities = [\"placement\", \"deployment\", \"launch\", \"conflicts\", \"load-order\", \"saves\", \"bootstrap\"]\n"
+    );
+    let game_directory = roots.bundled.join("seventh-game");
+    fs::create_dir_all(&game_directory).expect("create game package directory");
+    fs::write(game_directory.join(PACKAGE_MANIFEST_NAME), game_manifest)
+        .expect("write game manifest");
+    fs::write(
+        game_directory.join("deployment.toml"),
+        "[deployment]\nstrategy = \"seventh-copy\"\n",
+    )
+    .expect("write game deployment policy");
+    fs::write(
+        game_directory.join("launch.toml"),
+        "[launch]\nstrategy = \"seventh-launch\"\ndirect_programs = [\"Game.exe\"]\n",
+    )
+    .expect("write game launch policy");
+    fs::write(
+        game_directory.join("conflicts.toml"),
+        "[conflicts]\nstrategy = \"seventh-conflicts\"\n",
+    )
+    .expect("write game conflicts policy");
+    fs::write(
+        game_directory.join("load-order.toml"),
+        "[load_order]\nstrategy = \"seventh-order\"\n",
+    )
+    .expect("write game load-order policy");
+    fs::write(
+        game_directory.join("placement.toml"),
+        "strategy = \"seventh-placement\"\n\n[destinations]\n",
+    )
+    .expect("write game placement policy");
+    fs::write(
+        game_directory.join("saves.toml"),
+        "[saves]\nstrategy = \"seventh-saves\"\nsuffixes = [\".sav\"]\n",
+    )
+    .expect("write game saves policy");
+    fs::write(
+        game_directory.join("bootstrap.toml"),
+        "strategy = \"seventh-bootstrap\"\n\n[[check]]\nid = \"game-executable\"\nlabel = \"Game\"\npath = \"Game.exe\"\n",
+    )
+    .expect("write game bootstrap policy");
+    let set = load_packages(&roots).expect("load game with contributed strategies");
+    let catalog = global_strategy_plugin_catalog(&set);
+    let saves_key = (
+        crate::model::StrategyConcern::Saves,
+        crate::model::StrategyId::parse("seventh-saves").expect("strategy id"),
+    );
+    assert!(
+        matches!(
+            catalog.get(&saves_key),
+            Some(Ok(claim)) if claim.owners.len() == 2
+        ),
+        "one dependency strategy resolved through two packages is the same plugin, not an ambiguity"
+    );
+    let resolved = set.resolved("seventh-game").expect("resolved game package");
+    assert_eq!(
+        resolved
+            .strategies
+            .as_ref()
+            .expect("merged strategies")
+            .strategies
+            .len(),
+        7
+    );
+    assert!(
+        resolved
+            .plugins
+            .as_ref()
+            .expect("merged plugins")
+            .plugins
+            .iter()
+            .any(|plugin| plugin.id.as_str() == "seventh.strategy")
+    );
+    let selection = crate::game::StrategySelection::for_package(&resolved);
+    assert_eq!(selection.placement, "seventh-placement");
+    assert_eq!(selection.saves, "seventh-saves");
+    assert_eq!(selection.bootstrap, "seventh-bootstrap");
+    assert_eq!(selection.deployment, "seventh-copy");
+    assert_eq!(selection.launch, "seventh-launch");
+    assert_eq!(selection.conflict, "seventh-conflicts");
+    assert_eq!(selection.load_order, "seventh-order");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_contributed_strategy_declarations_are_validated()
+{
+    let root = temp_root("bad-strategy");
+    let roots = roots_under(&root);
+    let cases = [
+        (
+            "missing-operation",
+            "[[plugin]]\nid = \"seventh.strategy\"\nmodule = \"strategy.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_launch\"]\n",
+            "[[strategy]]\nid = \"bad-op\"\nconcern = \"deployment\"\nplugin = \"seventh.strategy\"\n",
+            "[deployment]\nstrategy = \"bad-op\"\n",
+            "resolve_deployment",
+        ),
+        (
+            "missing-plugin",
+            "[[plugin]]\nid = \"seventh.strategy\"\nmodule = \"strategy.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_deployment\"]\n",
+            "[[strategy]]\nid = \"bad-plugin\"\nconcern = \"deployment\"\nplugin = \"seventh.missing\"\n",
+            "[deployment]\nstrategy = \"bad-plugin\"\n",
+            "seventh.missing",
+        ),
+        (
+            "duplicate-strategy",
+            "[[plugin]]\nid = \"seventh.strategy\"\nmodule = \"strategy.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_deployment\"]\n",
+            "[[strategy]]\nid = \"dup\"\nconcern = \"deployment\"\nplugin = \"seventh.strategy\"\n\n[[strategy]]\nid = \"dup\"\nconcern = \"deployment\"\nplugin = \"seventh.strategy\"\n",
+            "[deployment]\nstrategy = \"dup\"\n",
+            "declared twice",
+        ),
+        (
+            "unknown-concern",
+            "[[plugin]]\nid = \"seventh.strategy\"\nmodule = \"strategy.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_deployment\"]\n",
+            "[[strategy]]\nid = \"bad-concern\"\nconcern = \"teleport\"\nplugin = \"seventh.strategy\"\n",
+            "[deployment]\nstrategy = \"copy\"\n",
+            "not supported",
+        ),
+    ];
+    for (id, plugins, strategies, deployment, expected) in cases
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"deployment\", \"plugins\", \"strategies\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("strategy.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(directory.join("plugins.toml"), plugins).expect("write plugins spec");
+        fs::write(directory.join("strategies.toml"), strategies).expect("write strategies spec");
+        fs::write(directory.join("deployment.toml"), deployment)
+            .expect("write deployment policy");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (id, _, _, _, expected) in cases
+    {
+        let record = set
+            .records()
+            .iter()
+            .find(|record| record.id == id)
+            .expect("rejected package is listed");
+        match &record.outcome
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains(expected), "{id}: {reason}");
+            }
+            other => panic!("expected {id} to be rejected, got {other:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_shape_and_content_category_catalogues_parse_from_package_data()
+{
+    let root = temp_root("shapes-categories");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("seventh-catalogues");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"seventh-catalogues\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-catalogues\"\ncapabilities = [\"package-shapes\", \"content-categories\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("shapes.toml"),
+        "content_extensions = [\"pak\"]\n\n[[shape]]\nid = \"seventh-archive\"\nlabel = \"Seventh archive\"\nrule = \"any-extension\"\nreview_required = true\nextensions = [\"pak\"]\n",
+    )
+    .expect("write shapes spec");
+    fs::write(
+        directory.join("categories.toml"),
+        "[[category]]\nid = \"seventh\"\nlabel = \"Seventh\"\nshort_label = \"7TH\"\nviewer = \"grouped\"\ndescription = \"Seventh payloads\"\nmatch_extensions = [\"pak\"]\n\n[[category]]\nid = \"other\"\nlabel = \"Other\"\nshort_label = \"*\"\nfallback = true\n",
+    )
+    .expect("write categories spec");
+    let set = load_packages(&roots).expect("load packages");
+    let package = loaded_record(&set, "seventh-catalogues");
+    let shapes = package.shapes.as_ref().expect("shapes spec");
+    assert_eq!(shapes.content_extensions, vec!["pak".to_string()]);
+    let rule = shapes.rules.first().expect("shape rule");
+    assert_eq!(rule.id.as_str(), "seventh-archive");
+    assert!(rule.review_required);
+    assert_eq!(rule.kind, PackageShapeRuleKind::AnyExtension);
+    assert_eq!(rule.extensions, vec!["pak".to_string()]);
+    let entries = [PackageEntry {
+        path: "payload.pak".to_string(),
+        size: 0,
+        is_dir: false,
+    }];
+    let content_extensions: BTreeSet<String> = shapes
+        .content_extensions
+        .iter()
+        .cloned()
+        .collect();
+    let classified = crate::model::classify_package_shape_with(
+        &entries,
+        &shapes.rules,
+        &content_extensions,
+    );
+    assert_eq!(
+        classified.as_str(),
+        "seventh-archive",
+        "an external game's own archive extension is classified by its package shape rule"
+    );
+    let matched = shapes
+        .rules
+        .iter()
+        .find(|rule| rule.id == classified)
+        .expect("classified shape rule");
+    assert!(
+        matched.review_required,
+        "the external archive shape receives the review gate from package data"
+    );
+    let categories = package
+        .content_categories
+        .as_ref()
+        .expect("categories spec");
+    assert_eq!(categories.rules.len(), 2);
+    let category = categories.rules.first().expect("category rule");
+    assert_eq!(category.id.as_str(), "seventh");
+    assert_eq!(category.label, "Seventh");
+    assert_eq!(category.viewer, ContentViewerKind::Grouped);
+    assert_eq!(category.match_extensions, vec!["pak".to_string()]);
+    assert!(categories.rules.get(1).expect("fallback").fallback);
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_placement_aliases_and_roles_and_open_catalogue_ids_round_trip()
+{
+    let root = temp_root("placement-catalogues");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("seventh-placement");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"seventh-placement\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"seventh-placement\"\ncapabilities = [\"placement\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("placement.toml"),
+        "strategy = \"destination-map\"\n\n[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\"loader-route\" = \"loader/{package}\"\n\"script-route\" = \"scripts\"\n\n[readme_targets]\nloader = \"Loader\"\nscript = \"Scripts\"\n\n[readme_roles]\nloader = \"loader\"\nscript = \"script\"\n\n[aliases]\nlegacy-plugin = \"direct-managed\"\n",
+    )
+    .expect("write placement policy");
+    let set = load_packages(&roots).expect("load packages");
+    let spec = loaded_record(&set, "seventh-placement")
+        .placement
+        .as_ref()
+        .expect("placement spec");
+    assert_eq!(
+        spec.destination_aliases
+            .get("legacy-plugin")
+            .map(|id| return id.as_str()),
+        Some("direct-managed")
+    );
+    assert_eq!(
+        spec.readme_target_roles
+            .get("loader")
+            .map(|id| return id.as_str()),
+        Some("loader")
+    );
+    let map = crate::game_strategies::DestinationMap::from_spec(spec);
+    assert_eq!(map.canonical_destination_key("legacy-plugin"), "direct-managed");
+    assert_eq!(map.readme_target_for_role("loader"), Some("Loader"));
+    assert_eq!(map.readme_target_for_role("script"), Some("Scripts"));
+    assert_eq!(map.readme_target_for_role("unknown"), None);
+
+    let shape = PackageShape::from_str("img-pack").expect("bundled shape is declared");
+    assert!(shape.is_review_required());
+    assert_eq!(
+        serde_json::to_string(&shape).expect("shape serializes"),
+        "\"img-pack\""
+    );
+    assert_eq!(
+        serde_json::from_str::<PackageShape>("\"img-pack\"").expect("shape deserializes"),
+        shape
+    );
+    assert!(
+        PackageShape::from_str("seventh-archive").is_none(),
+        "an undeclared shape id is not trusted"
+    );
+    let pure_shape = PackageShape::parse("seventh-archive").expect("open shape id parses");
+    assert_eq!(
+        serde_json::to_string(&pure_shape).expect("open shape serializes"),
+        "\"seventh-archive\""
+    );
+
+    let category = ContentCategory::from_str("text").expect("bundled category is declared");
+    assert_eq!(category.label(), "Text / GXT");
+    assert_eq!(
+        serde_json::to_string(&category).expect("category serializes"),
+        "\"text\""
+    );
+    assert!(ContentCategory::from_str("seventh-category").is_none());
+    let pure_category =
+        ContentCategory::parse("seventh-category").expect("open category id parses");
+    assert_eq!(pure_category.as_str(), "seventh-category");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn global_plugin_operation_catalog_reports_two_packages_claiming_one_operation()
+{
+    let root = temp_root("global-plugin-ambiguity");
+    let roots = roots_under(&root);
+    for (id, plugin_id) in [("alpha-plugin", "seventh.alpha"), ("beta-plugin", "seventh.beta")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(
+            directory.join("plugins.toml"),
+            format!(
+                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n"
+            ),
+        )
+        .expect("write plugins spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    let catalog = global_plugin_operation_catalog(&set);
+    match catalog.get("validate_proposal")
+    {
+        Some(Err(owners)) =>
+        {
+            assert!(owners.contains(&"alpha-plugin".to_string()), "{owners:?}");
+            assert!(owners.contains(&"beta-plugin".to_string()), "{owners:?}");
+        }
+        other => panic!("expected an ambiguity between both packages, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_global_strategy()
+{
+    let root = temp_root("global-strategy-ambiguity");
+    let roots = roots_under(&root);
+    for (id, plugin_id) in [("alpha-strategy", "seventh.alpha"), ("beta-strategy", "seventh.beta")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\", \"strategies\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(
+            directory.join("plugins.toml"),
+            format!(
+                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_saves\"]\n"
+            ),
+        )
+        .expect("write plugins spec");
+        fs::write(
+            directory.join("strategies.toml"),
+            format!(
+                "[[strategy]]\nid = \"shared-saves\"\nconcern = \"saves\"\nplugin = \"{plugin_id}\"\n"
+            ),
+        )
+        .expect("write strategies spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-strategy", "beta-strategy"), ("beta-strategy", "alpha-strategy")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-saves"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting strategy declarations must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_game_lookup_refuses_two_packages_claiming_one_game()
+{
+    let root = temp_root("game-claim-ambiguity");
+    let roots = roots_under(&root);
+    for (id, manifest) in [
+        (
+            "alpha-game",
+            format!(
+                "id = \"alpha-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
+            ),
+        ),
+        (
+            "beta-game",
+            format!(
+                "id = \"beta-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"the-same-game\"\ncapabilities = [\"save-layout\"]\n"
+            ),
+        ),
+    ]
+    {
+        write_package(&roots.bundled, id, &manifest);
+    }
+    let set = load_packages(&roots).expect("load packages");
+    let game = GameId::parse("the-same-game").expect("game id");
+    assert!(
+        set.find_by_game(&game).is_none(),
+        "two packages claiming one game are not a first-match lookup"
+    );
+    for (own, other) in [("alpha-game", "beta-game"), ("beta-game", "alpha-game")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("more than one loaded package"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("a duplicate game claim must reject the package, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_plugin_operation_claims_within_one_package()
+{
+    let root = temp_root("duplicate-plugin-operation");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-ops");
+    fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-ops\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-ops-game\"\ncapabilities = [\"plugins\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(directory.join("plugins/one.wasm"), b"\0asm\x01\0\0\0")
+        .expect("write first plugin module");
+    fs::write(directory.join("plugins/two.wasm"), b"\0asm\x01\0\0\0")
+        .expect("write second plugin module");
+    fs::write(
+        directory.join("plugins.toml"),
+        "[[plugin]]\nid = \"seventh.one\"\nmodule = \"plugins/one.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n\n[[plugin]]\nid = \"seventh.two\"\nmodule = \"plugins/two.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n",
+    )
+    .expect("write plugins spec");
+    let set = load_packages(&roots).expect("load packages");
+    match &loaded_record_outcome(&set, "duplicate-ops")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("validate_proposal"), "{reason}");
+            assert!(reason.contains("seventh.one") && reason.contains("seventh.two"), "{reason}");
+        }
+        other => panic!("duplicate operation claims must be rejected, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_plugin_operation_claims_merged_from_dependencies()
+{
+    let root = temp_root("duplicate-dependency-operation");
+    let roots = roots_under(&root);
+    for id in ["shared-one", "shared-two"]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(
+            directory.join("plugins.toml"),
+            format!(
+                "[[plugin]]\nid = \"seventh.{id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n"
+            ),
+        )
+        .expect("write plugins spec");
+    }
+    let game = roots.bundled.join("merged-game");
+    fs::create_dir_all(&game).expect("create game package directory");
+    fs::write(
+        game.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"merged-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-game\"\ndepends = [\"shared-one\", \"shared-two\"]\ncapabilities = []\n"
+        ),
+    )
+    .expect("write game package manifest");
+    let set = load_packages(&roots).expect("load packages");
+    match &loaded_record_outcome(&set, "merged-game")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("validate_proposal"), "{reason}");
+        }
+        other => panic!("merged duplicate operation claims must be rejected, got {other:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+fn loaded_record_outcome<'a>(set: &'a PackageSet, id: &str) -> &'a PackageOutcome
+{
+    return &set
+        .records()
+        .iter()
+        .find(|record| record.id == id)
+        .expect("package record exists")
+        .outcome;
+}
+
+#[test]
+fn package_store_rejects_two_runtimes_of_one_kind()
+{
+    let root = temp_root("duplicate-runtime-kind");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-runtimes");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-runtimes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtimes-game\"\ncapabilities = [\"infrastructure\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("infrastructure.toml"),
+        "[[runtime]]\nname = \"First\"\nasi = \"modloader.asi\"\nfolder = \"modloader\"\nkind = \"modloader\"\n\n[[runtime]]\nname = \"Second\"\nasi = \"modloader2.asi\"\nfolder = \"modloader2\"\nkind = \"modloader\"\n",
+    )
+    .expect("write infrastructure spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-runtimes")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("modloader"), "{reason}");
+            assert!(reason.contains("First") && reason.contains("Second"), "{reason}");
+        }
+        outcome => panic!("duplicate runtime kinds must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_overlapping_builtin_codec_families()
+{
+    let root = temp_root("overlapping-codec-families");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("overlapping-codecs");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"overlapping-codecs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"overlapping-codecs-game\"\ncapabilities = [\"codecs\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(directory.join("codec.wasm"), b"\0asm\x01\0\0\0")
+        .expect("write codec module");
+    fs::write(
+        directory.join("codecs.toml"),
+        "[[builtin]]\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\nnamespace = \"seventh\"\nsuffix = \"-positions\"\ncapabilities = [\"source_identity\"]\n\n[[builtin]]\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\nnamespace = \"seventh\"\nsuffix = \"positions\"\ncapabilities = [\"source_identity\"]\n",
+    )
+    .expect("write codecs spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "overlapping-codecs")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("overlaps"), "{reason}");
+        }
+        outcome => panic!("overlapping codec families must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_asset_extension_claimed_by_two_families()
+{
+    let root = temp_root("duplicate-asset-family-extension");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-asset-families");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-asset-families\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-asset-families-game\"\ncapabilities = [\"compatibility\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("compatibility.toml"),
+        "[content]\n\n[[content.asset_family]]\nfamily = \"first\"\nextensions = [\".wtd\"]\n\n[[content.asset_family]]\nfamily = \"second\"\nextensions = [\".wtd\"]\n",
+    )
+    .expect("write compatibility spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-asset-families")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("first") && reason.contains("second"), "{reason}");
+        }
+        outcome => panic!("duplicate asset family extensions must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn save_layout_routing_refuses_two_packages_matching_one_save_file()
+{
+    let root = temp_root("ambiguous-save-layout-packages");
+    let roots = roots_under(&root);
+    for id in ["alpha-layout", "beta-layout"]
+    {
+        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), HOST_CONTRACT);
+        fs::write(
+            roots.bundled.join(id).join("save-layout.toml"),
+            "[[format]]\nid = \"shared\"\nmatch = { name_glob = \"*.bin\", size = 4 }\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n",
+        )
+        .expect("write shared save layout");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    let error = crate::capabilities::save_layout::unique_package_layout(&set, "save.bin", 4)
+        .expect_err("two matching package layouts are ambiguous");
+    assert!(error.to_string().contains("alpha-layout"), "{error}");
+    assert!(error.to_string().contains("beta-layout"), "{error}");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_asset_extension_conflict_merged_from_dependencies()
+{
+    let root = temp_root("merged-asset-family-conflict");
+    let roots = roots_under(&root);
+    for (id, family) in [("shared-family-one", "first"), ("shared-family-two", "second")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("compatibility.toml"),
+            format!(
+                "[content]\n\n[[content.asset_family]]\nfamily = \"{family}\"\nextensions = [\".wtd\"]\n"
+            ),
+        )
+        .expect("write compatibility spec");
+    }
+    let game = roots.bundled.join("merged-family-game");
+    fs::create_dir_all(&game).expect("create game package directory");
+    fs::write(
+        game.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"merged-family-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-family-game\"\ndepends = [\"shared-family-one\", \"shared-family-two\"]\ncapabilities = []\n"
+        ),
+    )
+    .expect("write game package manifest");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "merged-family-game")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("wtd"), "{reason}");
+            assert!(reason.contains("first") && reason.contains("second"), "{reason}");
+        }
+        outcome => panic!("merged asset family conflicts must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_runtime_kind_conflict_merged_from_dependencies()
+{
+    let root = temp_root("merged-runtime-kind-conflict");
+    let roots = roots_under(&root);
+    for (id, name) in [("shared-runtime-one", "First"), ("shared-runtime-two", "Second")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"infrastructure\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("infrastructure.toml"),
+            format!(
+                "[[runtime]]\nname = \"{name}\"\nasi = \"modloader.asi\"\nfolder = \"modloader\"\nkind = \"modloader\"\n"
+            ),
+        )
+        .expect("write infrastructure spec");
+    }
+    let game = roots.bundled.join("merged-runtime-game");
+    fs::create_dir_all(&game).expect("create game package directory");
+    fs::write(
+        game.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"merged-runtime-game\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"merged-runtime-game\"\ndepends = [\"shared-runtime-one\", \"shared-runtime-two\"]\ncapabilities = []\n"
+        ),
+    )
+    .expect("write game package manifest");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "merged-runtime-game")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("modloader"), "{reason}");
+            assert!(reason.contains("First") && reason.contains("Second"), "{reason}");
+        }
+        outcome => panic!("merged runtime kind conflicts must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_builtin_codec()
+{
+    let root = temp_root("cross-package-builtin-codec-conflict");
+    let roots = roots_under(&root);
+    for id in ["alpha-codec", "beta-codec"]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"codecs\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("codec.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write codec module");
+        fs::write(
+            directory.join("codecs.toml"),
+            "[[builtin]]\nid = \"seventh.save\"\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\ncapabilities = [\"decrypt_save\"]\n",
+        )
+        .expect("write codecs spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-codec", "beta-codec"), ("beta-codec", "alpha-codec")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("seventh.save"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting builtin codecs must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_shape_within_one_catalogue()
+{
+    let root = temp_root("duplicate-shape-catalogue");
+    let roots = roots_under(&root);
+    for id in ["alpha-shape", "beta-shape"]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"package-shapes\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("shapes.toml"),
+            "[[shape]]\nid = \"shared-shape\"\nlabel = \"Shared\"\nrule = \"any-extension\"\nextensions = [\"pak\"]\n",
+        )
+        .expect("write shapes spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-shape", "beta-shape"), ("beta-shape", "alpha-shape")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-shape"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("duplicate shape ids must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_more_than_one_fallback_shape_in_one_package()
+{
+    let root = temp_root("duplicate-fallback-shape");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("two-fallbacks");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"two-fallbacks\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"two-fallbacks-game\"\ncapabilities = [\"package-shapes\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("shapes.toml"),
+        "[[shape]]\nid = \"first-fallback\"\nlabel = \"First\"\nrule = \"fallback\"\n\n[[shape]]\nid = \"second-fallback\"\nlabel = \"Second\"\nrule = \"fallback\"\n",
+    )
+    .expect("write shapes spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "two-fallbacks")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("fallback shape"), "{reason}");
+        }
+        outcome => panic!("multiple fallback shapes must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_compatibility_rule()
+{
+    let root = temp_root("duplicate-compatibility-rule");
+    let roots = roots_under(&root);
+    for (id, message) in [("alpha-rule", "first"), ("beta-rule", "second")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"compatibility-rules\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("compatibility-rules.json"),
+            format!(
+                "{{\"version\":1,\"rules\":[{{\"id\":\"shared-rule\",\"kind\":\"warning\",\"severity\":\"warning\",\"message\":\"{message}\"}}]}}"
+            ),
+        )
+        .expect("write compatibility rules");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-rule", "beta-rule"), ("beta-rule", "alpha-rule")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-rule"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting compatibility rules must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_component()
+{
+    let root = temp_root("duplicate-component-rule");
+    let roots = roots_under(&root);
+    for (id, suffix) in [("alpha-component", ".one"), ("beta-component", ".two")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("components.toml"),
+            format!(
+                "[[component]]\nid = \"shared-comp\"\nsuffixes = [\"{suffix}\"]\n"
+            ),
+        )
+        .expect("write components spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [
+        ("alpha-component", "beta-component"),
+        ("beta-component", "alpha-component"),
+    ]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-comp"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting component rules must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_dependency_definition()
+{
+    let root = temp_root("duplicate-dependency-definition");
+    let roots = roots_under(&root);
+    for (id, file) in [("alpha-dependency", "alpha.dll"), ("beta-dependency", "beta.dll")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"dependencies\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("dependencies.toml"),
+            format!(
+                "[[dependency]]\nid = \"shared-dep\"\nname = \"Shared\"\nfiles = [\"{file}\"]\n"
+            ),
+        )
+        .expect("write dependencies spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [
+        ("alpha-dependency", "beta-dependency"),
+        ("beta-dependency", "alpha-dependency"),
+    ]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-dep"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting dependency definitions must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_component_role()
+{
+    let root = temp_root("duplicate-component-role");
+    let roots = roots_under(&root);
+    for (id, component) in [("alpha-role", "alpha-comp"), ("beta-role", "beta-comp")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"components\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("components.toml"),
+            format!(
+                "[[component]]\nid = \"{component}\"\nrole = \"plugin\"\nsuffixes = [\".asi\"]\n"
+            ),
+        )
+        .expect("write components spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-role", "beta-role"), ("beta-role", "alpha-role")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("plugin"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting component roles must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_category_match_kind()
+{
+    let root = temp_root("duplicate-category-match-kind");
+    let roots = roots_under(&root);
+    for (id, category) in [("alpha-category", "alpha-cat"), ("beta-category", "beta-cat")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"content-categories\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(
+            directory.join("categories.toml"),
+            format!(
+                "[[category]]\nid = \"{category}\"\nlabel = \"Category\"\nmatch_kinds = [\"modloader\"]\n"
+            ),
+        )
+        .expect("write categories spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [
+        ("alpha-category", "beta-category"),
+        ("beta-category", "alpha-category"),
+    ]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("modloader"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting category match kinds must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_plugin_implementation()
+{
+    let root = temp_root("duplicate-plugin-identity");
+    let roots = roots_under(&root);
+    for (id, module) in [("alpha-plugin", "one.wasm"), ("beta-plugin", "two.wasm")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("plugins").join(module), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(
+            directory.join("plugins.toml"),
+            format!(
+                "[[plugin]]\nid = \"seventh.shared\"\nmodule = \"plugins/{module}\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n"
+            ),
+        )
+        .expect("write plugins spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-plugin", "beta-plugin"), ("beta-plugin", "alpha-plugin")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("seventh.shared"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting plugin implementations must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_two_packages_claiming_one_strategy_with_different_plugins()
+{
+    let root = temp_root("duplicate-strategy-identity");
+    let roots = roots_under(&root);
+    for (id, plugin_id) in [("alpha-strategy", "seventh.alpha"), ("beta-strategy", "seventh.beta")]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\", \"strategies\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
+            .expect("write plugin module");
+        fs::write(
+            directory.join("plugins.toml"),
+            format!(
+                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_saves\"]\n"
+            ),
+        )
+        .expect("write plugins spec");
+        fs::write(
+            directory.join("strategies.toml"),
+            format!(
+                "[[strategy]]\nid = \"shared-save\"\nconcern = \"saves\"\nplugin = \"{plugin_id}\"\n"
+            ),
+        )
+        .expect("write strategies spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (own, other) in [("alpha-strategy", "beta-strategy"), ("beta-strategy", "alpha-strategy")]
+    {
+        match loaded_record_outcome(&set, own)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains("shared-save"), "{reason}");
+                assert!(reason.contains(other), "{reason}");
+            }
+            outcome => panic!("conflicting strategy declarations must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_overlapping_shape_patterns()
+{
+    let root = temp_root("overlapping-shape-patterns");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("overlapping-shapes");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"overlapping-shapes\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"overlapping-shapes-game\"\ncapabilities = [\"package-shapes\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("shapes.toml"),
+        "[[shape]]\nid = \"first-tree\"\nlabel = \"First\"\nrule = \"top-folder-any\"\nfolders = [\"data\"]\n\n[[shape]]\nid = \"second-tree\"\nlabel = \"Second\"\nrule = \"top-folder-any\"\nfolders = [\"data\"]\n",
+    )
+    .expect("write shapes spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "overlapping-shapes")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("data"), "{reason}");
+            assert!(reason.contains("first-tree") && reason.contains("second-tree"), "{reason}");
+        }
+        outcome => panic!("overlapping shape patterns must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_normalized_placement_aliases()
+{
+    let root = temp_root("duplicate-placement-alias");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-alias");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-alias\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-alias-game\"\ncapabilities = [\"placement\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("placement.toml"),
+        "[destinations]\n\"direct-managed\" = \"mods/{package}\"\n\n[aliases]\nLegacy = \"direct-managed\"\nlegacy = \"direct-managed\"\n",
+    )
+    .expect("write placement spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-alias")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("legacy"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate normalized aliases must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_readme_runtime_step_names()
+{
+    let root = temp_root("duplicate-runtime-step-names");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-runtime-steps");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-runtime-steps\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtime-steps-game\"\ncapabilities = [\"readme\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("readme.toml"),
+        "[loader]\nnames = []\nveto_phrases = []\nfree_phrases = []\n\n[[runtime_step]]\nlabel = \"First\"\nnames = [\"cleo\"]\nfiles = [\"CLEO.asi\"]\n\n[[runtime_step]]\nlabel = \"Second\"\nnames = [\"cleo\"]\nfiles = [\"CLEO5.asi\"]\n",
+    )
+    .expect("write readme spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-runtime-steps")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("cleo"), "{reason}");
+            assert!(reason.contains("First") && reason.contains("Second"), "{reason}");
+        }
+        outcome => panic!("duplicate runtime step names must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_readme_source_hint_targets()
+{
+    let root = temp_root("duplicate-source-hint-targets");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-source-hints");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-source-hints\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-source-hints-game\"\ncapabilities = [\"readme\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("readme.toml"),
+        "[loader]\nnames = []\nveto_phrases = []\nfree_phrases = []\n\n[[source_hint]]\ntarget = \"cleo_plugins\"\nextensions = [\"cleo\"]\n\n[[source_hint]]\ntarget = \"cleo_plugins\"\nnames = [\"plugins\"]\n",
+    )
+    .expect("write readme spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-source-hints")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("cleo_plugins"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate source hint targets must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_readme_layout_ids()
+{
+    let root = temp_root("duplicate-readme-layout-ids");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-layouts");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-layouts\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-layouts-game\"\ncapabilities = [\"readme\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("readme.toml"),
+        "[loader]\nnames = []\nveto_phrases = []\nfree_phrases = []\n\n[[layout]]\nid = \"same\"\nany_segment_names = [\"models\"]\ntext = \"First layout\"\n\n[[layout]]\nid = \"same\"\nany_segment_names = [\"textures\"]\ntext = \"Second layout\"\n",
+    )
+    .expect("write readme spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-layouts")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("same"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate layout ids must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_normalized_script_version_labels()
+{
+    let root = temp_root("duplicate-script-version-label");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-script-labels");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-script-labels\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-script-labels-game\"\ncapabilities = [\"infrastructure\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("infrastructure.toml"),
+        "[[runtime]]\nname = \"Runtime\"\nasi = \"runtime.asi\"\nfolder = \"runtime\"\nkind = \"cleo\"\nplugins_folder = \"plugins\"\nmodules_folder = \"modules\"\n\n[runtime.script_version_labels]\nCS = \"First\"\ncs = \"Second\"\n",
+    )
+    .expect("write infrastructure spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-script-labels")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("cs"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate normalized labels must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_saves_variants()
+{
+    let root = temp_root("duplicate-saves-variants");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-saves-variants");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-saves-variants\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-saves-variants-game\"\ncapabilities = [\"saves\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("saves.toml"),
+        "[saves]\nstrategy = \"rule-scan\"\n\n[[saves.variant]]\nvariant = \"IV\"\nfolders = [[\"Example Studio\", \"Example Game\"]]\n\n[[saves.variant]]\nvariant = \"iv\"\nfolders = [[\"Example Studio\", \"Example Game\"]]\n",
+    )
+    .expect("write saves policy");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-saves-variants")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("iv"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate saves variants must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_runtime_log_paths()
+{
+    let root = temp_root("duplicate-runtime-log-paths");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-runtime-logs");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-runtime-logs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-runtime-logs-game\"\ncapabilities = [\"diagnostics\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("diagnostics.toml"),
+        "[[runtime_log]]\npath = \"logs/game.log\"\nlines = 10\n\n[[runtime_log]]\npath = \"logs\\\\game.log\"\nlines = 10\n",
+    )
+    .expect("write diagnostics spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-runtime-logs")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("logs/game.log"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate runtime log paths must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+
+#[test]
+fn package_store_rejects_malformed_category_match_folders()
+{
+    let root = temp_root("malformed-category-match-folder");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("malformed-category-folder");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"malformed-category-folder\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"malformed-category-folder-game\"\ncapabilities = [\"content-categories\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("categories.toml"),
+        "[[category]]\nid = \"broken\"\nlabel = \"Broken\"\nmatch_folders = [\"data/nested\"]\n",
+    )
+    .expect("write categories spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "malformed-category-folder")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("data/nested"), "{reason}");
+        }
+        outcome => panic!("malformed category match folder must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_empty_component_patterns()
+{
+    let root = temp_root("empty-component-pattern");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("empty-component-pattern");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"empty-component-pattern\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"empty-component-pattern-game\"\ncapabilities = [\"components\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("components.toml"),
+        "[[component]]\nid = \"empty-pattern\"\nsuffixes = [\"\"]\n",
+    )
+    .expect("write components spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "empty-component-pattern")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("suffixes"), "{reason}");
+            assert!(reason.contains("empty pattern"), "{reason}");
+        }
+        outcome => panic!("empty component patterns must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_empty_readme_step_and_hint_values()
+{
+    let root = temp_root("empty-readme-values");
+    let roots = roots_under(&root);
+    for (id, text) in [
+        (
+            "empty-step",
+            "[loader]\nnames = []\nveto_phrases = []\nfree_phrases = []\n\n[[runtime_step]]\nlabel = \"Step\"\nnames = [\"\"]\nfiles = [\"step.dll\"]\n",
+        ),
+        (
+            "empty-hint",
+            "[loader]\nnames = []\nveto_phrases = []\nfree_phrases = []\n\n[[source_hint]]\ntarget = \"cleo\"\nextensions = [\".\"]\n",
+        ),
+    ]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"readme\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("readme.toml"), text).expect("write readme spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    for (id, expected) in [("empty-step", "runtime_step name"), ("empty-hint", "extension")]
+    {
+        match loaded_record_outcome(&set, id)
+        {
+            PackageOutcome::Rejected { reason } =>
+            {
+                assert!(reason.contains(expected), "{reason}");
+            }
+            outcome => panic!("empty readme values must be rejected, got {outcome:?}"),
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_launch_programs()
+{
+    let root = temp_root("duplicate-launch-programs");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-launch-programs");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-launch-programs\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-launch-programs-game\"\ncapabilities = [\"launch\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("launch.toml"),
+        "[launch]\nstrategy = \"exe\"\ndirect_programs = [\"Game.exe\"]\n\n[[launch.platform_launcher]]\nprogram = \"Launcher.exe\"\nfolder = \"Vendor\"\n\n[[launch.platform_launcher]]\nprogram = \"launcher.exe\"\nfolder = \"OtherVendor\"\n",
+    )
+    .expect("write launch spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-launch-programs")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("launcher.exe"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate launcher programs must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn package_store_rejects_duplicate_normalized_baseline_folders()
+{
+    let root = temp_root("duplicate-baseline-folders");
+    let roots = roots_under(&root);
+    let directory = roots.bundled.join("duplicate-baseline");
+    fs::create_dir_all(&directory).expect("create package directory");
+    fs::write(
+        directory.join(PACKAGE_MANIFEST_NAME),
+        format!(
+            "id = \"duplicate-baseline\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"duplicate-baseline-game\"\ncapabilities = [\"compatibility\"]\n"
+        ),
+    )
+    .expect("write package manifest");
+    fs::write(
+        directory.join("compatibility.toml"),
+        "[content.baseline]\nData = [\"dat\"]\ndata = [\"ide\"]\n",
+    )
+    .expect("write compatibility spec");
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "duplicate-baseline")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("baseline"), "{reason}");
+            assert!(reason.contains("more than once"), "{reason}");
+        }
+        outcome => panic!("duplicate baseline folders must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
 }

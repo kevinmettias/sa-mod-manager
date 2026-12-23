@@ -84,7 +84,7 @@ pub(super) fn handle_config_init_command(arguments: Vec<String>) -> Result<(), A
     let path = write_example_config(force)?;
     println!("wrote example config: {}", path.display());
     println!(
-        "edit it to set game root, mod roots, 7-Zip path, detection rules, readme thresholds, watch interval, modloader prefix, infrastructure checks, launch defaults, log level, and default profile"
+        "edit it to set game root, mod roots, 7-Zip path, detection rules, readme thresholds, watch interval, loader prefix, infrastructure checks, launch defaults, log level, and default profile"
     );
     return Ok(());
 }

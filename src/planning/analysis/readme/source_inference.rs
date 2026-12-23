@@ -30,8 +30,20 @@ pub(in crate::planning::analysis) fn infer_source_from_line(
         .collect::<Vec<_>>();
     if !path_matches.is_empty()
     {
-        path_matches.sort_by(|left, right| right.len().cmp(&left.len()).then_with(|| left.cmp(right)));
-        return path_matches.first().map(|candidate| (*candidate).clone());
+        path_matches.sort_by(|left, right| {
+            return right.len().cmp(&left.len()).then_with(|| left.cmp(right));
+        });
+        let longest = path_matches.first().map_or(0, |candidate| return candidate.len());
+        let best: Vec<&&String> = path_matches
+            .iter()
+            .filter(|candidate| return candidate.len() == longest)
+            .collect();
+        let first = **best.first()?;
+        if best.iter().any(|candidate| return **candidate != first)
+        {
+            return None;
+        }
+        return Some(first.clone());
     }
     // Among bare names, the folder the sentence names first is the source:
     // "Put GTA VEHICLE SOUNDS to modloader" names the payload before the
@@ -201,12 +213,26 @@ pub(in crate::planning::analysis) fn source_with_extensions(report: &PackageRepo
 
 pub(in crate::planning::analysis) fn source_named_like(report: &PackageReport, names: &[String]) -> Option<String>
 {
-    return package_source_candidates(report)
+    let mut matches: Vec<String> = package_source_candidates(report)
         .into_iter()
-        .find(|candidate| {
+        .filter(|candidate| {
             let name = file_name(&candidate.to_ascii_lowercase()).to_string();
-            names.iter().any(|expected| &name == expected)
+            return names.iter().any(|expected| return &name == expected);
         })
+        .collect();
+    let depth = |candidate: &str| return candidate.split('/').count();
+    matches.sort_by(|left, right| {
+        return depth(left).cmp(&depth(right)).then_with(|| left.cmp(right));
+    });
+    let first = matches.first()?;
+    let shallowest = depth(first);
+    if matches
+        .iter()
+        .any(|candidate| return candidate != first && depth(candidate) == shallowest)
+    {
+        return None;
+    }
+    return Some(first.clone());
 }
 
 pub(in crate::planning::analysis) fn package_source_candidates(report: &PackageReport) -> Vec<String>
@@ -301,7 +327,15 @@ pub(in crate::planning::analysis) fn top_level_or_parent_source(path: &str) -> S
 
 pub(in crate::planning::analysis) fn shortest_source(roots: BTreeSet<String>) -> Option<String>
 {
-    return roots
-        .into_iter()
-        .min_by(|left, right| left.len().cmp(&right.len()).then_with(|| left.cmp(right)))
+    let mut roots: Vec<String> = roots.into_iter().collect();
+    roots.sort_by(|left, right| {
+        return left.len().cmp(&right.len()).then_with(|| left.cmp(right));
+    });
+    let first = roots.first()?;
+    let length = first.len();
+    if roots.iter().any(|root| return root != first && root.len() == length)
+    {
+        return None;
+    }
+    return Some(first.clone());
 }

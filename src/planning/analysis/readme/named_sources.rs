@@ -235,5 +235,15 @@ pub(in crate::planning::analysis) fn listed_folder_source(
             .then_with(|| left_len.cmp(right_len))
             .then_with(|| left_path.cmp(right_path))
     });
-    return matches.into_iter().next().map(|(_, _, candidate)| candidate);
+    let Some((group, length, first)) = matches.first() else
+    {
+        return None;
+    };
+    if matches.iter().any(|(other_group, other_length, other)| {
+        return other_group == group && other_length == length && other != first;
+    })
+    {
+        return None;
+    }
+    return Some(first.clone());
 }

@@ -162,6 +162,7 @@ pub(in crate::cli) fn handle_conflicts_command(arguments: Vec<String>) -> Result
             "unreadable_manual_steps": step_targets.unreadable,
             "cross_kind_collisions": cross_kind,
             "bootstrap_collisions": bootstrap,
+            // domain-vocabulary: allow: stable conflict report JSON field
             "modloader_conflicts": modloader,
         });
         let text = serde_json::to_string_pretty(&document)

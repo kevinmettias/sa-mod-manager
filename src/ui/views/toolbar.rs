@@ -207,8 +207,9 @@ impl SanAndreasModUi
                     }
                 });
 
-            let install = discover_install_at(Path::new(&current_root));
-            let variant_options: Vec<(String, String)> = if let Some(install) = install
+            let context = crate::game::GameContext::resolve(Path::new(&current_root));
+            let variant_options: Vec<(String, String)> = if let Some(install) =
+                context.install.as_ref()
             {
                 install
                     .variants
@@ -216,8 +217,7 @@ impl SanAndreasModUi
                     .map(|variant| (variant.display_name.clone(), variant.id.clone()))
                     .collect()
             }
-            else if let Some(external) =
-                crate::game::GameContext::resolve(Path::new(&current_root)).external_install()
+            else if let Some(external) = context.external_install()
             {
                 external
                     .variants

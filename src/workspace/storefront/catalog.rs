@@ -1,6 +1,7 @@
 //! The persisted catalog of external discoveries, merged by provider and URL.
 
 use super::{Serialize, Deserialize, Path, AppError, read_capped, MAX_CONTROL_FILE_BYTES, ExternalPackageEntry, unix_now, fs, write_text_atomic, PathBuf, state_directory};
+use std::collections::BTreeSet;
 
 pub(crate) fn read_storefront_catalog(
     game_root: &Path,
@@ -21,6 +22,17 @@ pub(crate) fn read_storefront_catalog(
     if catalog.version == 0
     {
         catalog.version = 1;
+    }
+    let mut seen: BTreeSet<(String, String)> = BTreeSet::new();
+    for entry in &catalog.entries
+    {
+        if !seen.insert((entry.provider.clone(), entry.url.clone()))
+        {
+            return Err(AppError::Usage(format!(
+                "storefront catalog declares `{}` `{}` more than once",
+                entry.provider, entry.url
+            )));
+        }
     }
     return Ok(catalog);
 }

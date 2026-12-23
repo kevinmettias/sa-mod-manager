@@ -6,13 +6,19 @@ use super::SanAndreasModUi;
 impl SanAndreasModUi
 {
 
+    // ambiguity-entry: UI action runner
     pub(in crate::ui) fn run_action(
         &mut self,
         success_message: &str,
         action: impl FnOnce(&Path) -> Result<(), AppError>,
     )
     {
-        let result = action(&self.game_root());
+        let game_root = self.game_root();
+        let result = match crate::game::ensure_unambiguous_root(&game_root)
+        {
+            Ok(()) => action(&game_root),
+            Err(err) => Err(err),
+        };
         let status_result = result.map(|_| success_message.to_string());
         self.set_action_result(success_message, status_result);
     }

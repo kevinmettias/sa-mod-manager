@@ -66,7 +66,11 @@ pub(super) fn is_loaded_where_it_lies(game_root: &Path, config_path: &Path) -> b
         && !crate::reporting::is_in_state_directory(source, game_root);
     let outside_modloader = config.install_roots.iter().any(|root| {
         let target = normalize_path(&root.target).to_ascii_lowercase();
-        return root.enabled && target != "modloader" && !target.starts_with("modloader/");
+        let inside_loader = target
+            .split('/')
+            .next()
+            .is_some_and(crate::constants::is_loader_folder_word);
+        return root.enabled && !inside_loader;
     });
     return in_game && outside_modloader;
 }

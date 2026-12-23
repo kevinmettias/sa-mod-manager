@@ -109,57 +109,6 @@ fn range_limits(variants: &[&str], predicate: Option<&str>) -> GameVersionRange
 }
 
 #[test]
-fn readme_heuristic_reads_supported_and_unsupported_versions()
-{
-    let compatibility = compat_from_readme_text(
-        "gta-sa",
-        "readme.txt",
-        "This mod requires GTA San Andreas 1.0 US. Do not use with the Steam version.",
-    )
-    .fixture("compatibility");
-    assert_eq!(compatibility.origin, crate::model::GameCompatOrigin::Readme);
-    assert!(!compatibility.confirmed);
-    assert_eq!(compatibility.mode, crate::model::GameCompatMode::Warn);
-    assert!(compatibility
-        .supported
-        .iter()
-        .any(|range| range.adapter.as_deref() == Some("gta-sa")
-            && range.variants == vec!["sa-1.0-us"]));
-    assert!(compatibility
-        .unsupported
-        .iter()
-        .any(|range| range.variants == vec!["sa-steam"]));
-    assert!(!compatibility
-        .unsupported
-        .iter()
-        .any(|range| range.variants.contains(&"sa-1.0-us".to_string())));
-    assert!(compatibility.evidence.as_deref().unwrap_or("").contains("readme.txt line 1"));
-}
-
-#[test]
-fn readme_heuristic_ignores_other_software_and_games()
-{
-    assert!(compat_from_readme_text(
-        "gta-sa",
-        "readme.txt",
-        "Requires .NET 1.0 and GTA San Andreas.",
-    )
-    .is_none());
-    assert!(compat_from_readme_text(
-        "gta-sa",
-        "readme.txt",
-        "Requires GTA IV 1.0.",
-    )
-    .is_none());
-    assert!(compat_from_readme_text(
-        "gta-sa",
-        "readme.txt",
-        "Place the files in the game folder.",
-    )
-    .is_none());
-}
-
-#[test]
 fn refresh_persists_and_detects_a_change()
 {
     let root = std::env::temp_dir().join(format!(

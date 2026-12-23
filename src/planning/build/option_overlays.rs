@@ -85,7 +85,7 @@ pub(super) fn retarget_option_overlays(
         };
         let target_kind = tree.target_kind.clone();
         let note = format!(
-            "overlay of `{}`: the same file names land in its ModLoader folder",
+            "overlay of `{}`: the same file names land in its loader folder",
             tree.source_root
         );
         let Some(option) = operations.get_mut(small) else {

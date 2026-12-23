@@ -115,28 +115,26 @@ fn validate_rollback_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_rollback"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateRollback))
     {
         return Ok(());
     }
     let payload = serde_json::json!({
         "journal": journal_path.display().to_string(),
         "cleanup": cleanup,
+        // domain-vocabulary: allow: rollback plugin payload schema key
         "keep_modloader_ini": keep_modloader_ini,
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_rollback")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateRollback)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_rollback",
+            crate::capabilities::PluginOperation::ValidateRollback.id(),
             &payload,
         )?;
         let accepted = response

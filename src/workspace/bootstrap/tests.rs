@@ -252,7 +252,7 @@ fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
             missing_detail: "not large-address-aware (apply the patch)".to_string(),
         }],
     };
-    let report = collect_spec_bootstrap(&root, &spec, true);
+    let report = collect_spec_bootstrap(&root, &spec);
     assert_eq!(report.errors, 0);
     assert_eq!(
         report.warnings, 2,
@@ -288,4 +288,33 @@ fn missing_required_bootstrap_is_an_error()
     assert!(report.errors > 0);
     assert!(report.checks.iter().any(|check| check.id == "exe" && !check.ok));
     fs::remove_dir_all(&root).expect("remove the test fixture");
+}
+
+#[test]
+fn a_bootstrap_strategy_plugin_returns_validated_checks()
+{
+    let root = crate::test_support::test_fixture_root("bootstrap-plugin");
+    let plugin = crate::test_support::stub_plugin(
+        &root.join("plugin"),
+        "seventh.bootstrap",
+        &["resolve_bootstrap"],
+        r#"{"checks":[{"id":"runtime","label":"Runtime","path":"bin/plugin.dll","required":true,"present":true,"ok":true,"detail":"present"}]}"#,
+    );
+    let strategy_id = crate::model::StrategyId::parse("seventh-bootstrap").expect("valid strategy id");
+    let checks = collect_custom_bootstrap_with_plugin(&plugin, &root, &strategy_id)
+        .expect("bootstrap plugin returns checks");
+    assert_eq!(checks.len(), 1);
+    assert_eq!(checks[0].id, "runtime");
+    assert!(checks[0].ok);
+
+    let bad = crate::test_support::stub_plugin(
+        &root.join("bad-plugin"),
+        "seventh.bad-bootstrap",
+        &["resolve_bootstrap"],
+        r#"{"checks":[{"id":"runtime","label":"Runtime","path":"","required":"yes","present":true,"ok":true,"detail":""}]}"#,
+    );
+    let error = collect_custom_bootstrap_with_plugin(&bad, &root, &strategy_id)
+        .expect_err("malformed bootstrap check is refused");
+    assert!(error.to_string().contains("boolean `required`"), "{error}");
+    crate::test_support::remove_fixture_tree(&root);
 }

@@ -303,13 +303,14 @@ pub(super) fn is_unsafe_runtime_file(path: &str) -> bool
         .unwrap_or(path)
         .to_ascii_lowercase();
     let extension = name.rsplit('.').next().unwrap_or("");
+    // extension-vocabulary: allow: generic executable and script formats the host verifies in an environment
     return matches!(
         extension,
         "exe"
             | "dll"
             | "asi"
             | "cs"
-            | "cleo"
+            | "cleo" // domain-vocabulary: allow: runtime script extension rejected as an unexpected executable
             | "sf"
             | "lua"
             | "vbs"

@@ -177,7 +177,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let missing = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("missing effective file is reported");
-    assert!(missing.to_string().contains("codec sandbox"), "{missing}");
+    assert!(missing.to_string().contains("sandbox:"), "{missing}");
 
     let base = cts_text(&[("cds_sr2_city_01", 1.0, 2.0)]);
     let valid = pack(&[("cds_sr2_city.cts", base.as_bytes())]);
@@ -190,7 +190,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("compressed archive refused");
-    assert!(error.to_string().contains("codec sandbox"), "{error}");
+    assert!(error.to_string().contains("sandbox:"), "{error}");
 
     let mut compressed_entry = valid.clone();
     write_u32(&mut compressed_entry, 0x800usize.saturating_add(20), 12);
@@ -198,7 +198,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("compressed entry refused");
-    assert!(error.to_string().contains("codec sandbox"), "{error}");
+    assert!(error.to_string().contains("sandbox:"), "{error}");
 
     let mut wrong_version = valid.clone();
     write_u32(&mut wrong_version, 4, 3);
@@ -206,7 +206,7 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     let error = codecs
         .item_names("saints-row-2.cts-navpoints", &root, "cds_sr2_city.cts", "cds_sr2_city_")
         .expect_err("wrong version refused");
-    assert!(error.to_string().contains("codec sandbox"), "{error}");
+    assert!(error.to_string().contains("sandbox:"), "{error}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -319,7 +319,7 @@ fn sr2_codecs_decode_real_gekv_dxt1_map_texture()
     let missing_name = codecs
         .map_image("saints-row-2.peg-pc", &root, None, None)
         .expect_err("name is required");
-    assert!(missing_name.to_string().contains("codec sandbox"), "{missing_name}");
+    assert!(missing_name.to_string().contains("sandbox:"), "{missing_name}");
 
     write_test_range(&mut header, 0x20, &401u16.to_le_bytes());
     fs::write(
@@ -335,7 +335,7 @@ fn sr2_codecs_decode_real_gekv_dxt1_map_texture()
             Some("ui_map_world_city"),
         )
         .expect_err("unsupported pixel format");
-    assert!(unsupported.to_string().contains("codec sandbox"), "{unsupported}");
+    assert!(unsupported.to_string().contains("sandbox:"), "{unsupported}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

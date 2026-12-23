@@ -223,3 +223,52 @@ fn has_version_token(text: &str, token: &str) -> bool
         !(before_digit || before_dot_digit || after_digit || after_dot_digit)
     });
 }
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn reads_supported_and_unsupported_versions()
+    {
+        let compatibility = compat_from_readme_text(
+            "readme.txt",
+            "This mod requires GTA San Andreas 1.0 US. Do not use with the Steam version.",
+        )
+        .expect("readme compatibility");
+        assert!(compatibility
+            .supported
+            .iter()
+            .any(|range| range.variants == vec!["sa-1.0-us"]));
+        assert!(compatibility
+            .unsupported
+            .iter()
+            .any(|range| range.variants == vec!["sa-steam"]));
+        assert!(!compatibility
+            .unsupported
+            .iter()
+            .any(|range| range.variants.contains(&"sa-1.0-us".to_string())));
+        assert!(compatibility.evidence.contains("readme.txt line 1"));
+    }
+
+    #[test]
+    fn ignores_other_software_and_games()
+    {
+        assert!(compat_from_readme_text(
+            "readme.txt",
+            "Requires .NET 1.0 and GTA San Andreas.",
+        )
+        .is_none());
+        assert!(compat_from_readme_text(
+            "readme.txt",
+            "Requires GTA IV 1.0.",
+        )
+        .is_none());
+        assert!(compat_from_readme_text(
+            "readme.txt",
+            "Place the files in the game folder.",
+        )
+        .is_none());
+    }
+}

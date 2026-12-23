@@ -14,7 +14,7 @@ pub(in crate::ui::views) fn content_grouped(
     conflict_color: egui::Color32,
 )
 {
-    let groups = group_entries(category, rows);
+    let groups = group_entries(category.clone(), rows);
     // Open every section when there are only a handful, so small profiles read at
     // a glance; collapse by default once the list would get long.
     let default_open = groups.len() <= DEFAULT_OPEN_GROUP_LIMIT;

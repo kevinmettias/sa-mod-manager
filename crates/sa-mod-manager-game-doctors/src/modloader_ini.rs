@@ -3,7 +3,7 @@
 
 use crate::finding::{Finding, FindingDraft, Severity};
 use sa_mod_manager_modloader_ini::{modloader_active_profile, parse_modloader_priorities_for};
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 /// Stale manager-owned profile sections and an active profile reset the host
@@ -64,7 +64,7 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
         if context
             .asi_names
             .iter()
-            .any(|name| context.runtime_root.join(name).exists())
+            .any(|name| fs::exists(&context.runtime_root.join(name)))
         {
             FindingDraft::new(
                 "modloader",

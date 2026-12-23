@@ -47,18 +47,125 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
     {
         return finish_bootstrap_report(game_root, Vec::new());
     };
-    let Some(strategy) = spec.strategy else
+    let Some(strategy) = spec.strategy.as_ref() else
     {
         return finish_bootstrap_report(game_root, Vec::new());
     };
-    let compiled_version_detector = context.compiled_version_detector_enabled();
     return match strategy
     {
         crate::game::BootstrapStrategy::VerificationRules =>
         {
-            collect_spec_bootstrap(game_root, &spec, compiled_version_detector)
+            collect_spec_bootstrap(game_root, &spec)
+        }
+        crate::game::BootstrapStrategy::Custom(strategy_text) =>
+        {
+            let checks = (|| -> Result<Vec<BootstrapCheck>, AppError> {
+                let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
+                    return AppError::Usage(format!("bootstrap strategy `{strategy_text}`: {reason}"));
+                })?;
+                let plugin = context
+                    .strategy_plugin(crate::model::StrategyConcern::Bootstrap, &strategy_id)
+                    .ok_or_else(|| {
+                        return AppError::Usage(format!(
+                            "bootstrap strategy `{strategy_id}` has no plugin declared for the bootstrap concern"
+                        ));
+                    })?;
+                return collect_custom_bootstrap_with_plugin(plugin, game_root, &strategy_id);
+            })();
+            match checks
+            {
+                Ok(checks) => finish_bootstrap_report(game_root, checks),
+                Err(err) =>
+                {
+                    finish_bootstrap_report(
+                        game_root,
+                        vec![BootstrapCheck {
+                            id: "package-bootstrap-strategy".to_string(),
+                            label: format!("package bootstrap strategy `{strategy_text}`"),
+                            path: String::new(),
+                            required: true,
+                            present: false,
+                            ok: false,
+                            detail: err.to_string(),
+                        }],
+                    )
+                }
+            }
         }
     };
+}
+
+fn collect_custom_bootstrap_with_plugin(
+    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+    game_root: &Path,
+    strategy_id: &crate::model::StrategyId,
+) -> Result<Vec<BootstrapCheck>, AppError>
+{
+    if !plugin.declares_operation(crate::capabilities::PluginOperation::ResolveBootstrap)
+    {
+        return Err(AppError::Usage(format!(
+            "bootstrap strategy `{strategy_id}` plugin `{}` does not declare `resolve_bootstrap`",
+            plugin.id
+        )));
+    }
+    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+        plugin,
+        game_root,
+        crate::capabilities::PluginOperation::ResolveBootstrap.id(),
+        &serde_json::json!({ "strategy": strategy_id.as_str() }),
+    )?;
+    let invalid = |reason: String| {
+        return AppError::Usage(format!(
+            "plugin `{}` bootstrap strategy `{strategy_id}`: {reason}",
+            plugin.id
+        ));
+    };
+    let Some(entries) = response.get("checks").and_then(serde_json::Value::as_array) else
+    {
+        return Err(invalid("response must have a `checks` array".to_string()));
+    };
+    let mut checks = Vec::with_capacity(entries.len());
+    let mut seen = BTreeSet::new();
+    for entry in entries
+    {
+        let Some(object) = entry.as_object() else
+        {
+            return Err(invalid("each check must be an object".to_string()));
+        };
+        let text = |key: &str| -> Result<String, AppError> {
+            let Some(value) = object.get(key).and_then(serde_json::Value::as_str) else
+            {
+                return Err(invalid(format!("each check needs a string `{key}`")));
+            };
+            return Ok(value.to_string());
+        };
+        let boolean = |key: &str| -> Result<bool, AppError> {
+            let Some(value) = object.get(key).and_then(serde_json::Value::as_bool) else
+            {
+                return Err(invalid(format!("each check needs a boolean `{key}`")));
+            };
+            return Ok(value);
+        };
+        let id = text("id")?;
+        if id.trim().is_empty()
+        {
+            return Err(invalid("check `id` must not be empty".to_string()));
+        }
+        if !seen.insert(id.clone())
+        {
+            return Err(invalid(format!("duplicate check id `{id}`")));
+        }
+        checks.push(BootstrapCheck {
+            id,
+            label: text("label")?,
+            path: text("path")?,
+            required: boolean("required")?,
+            present: boolean("present")?,
+            ok: boolean("ok")?,
+            detail: text("detail")?,
+        });
+    }
+    return Ok(checks);
 }
 
 /// Run the checks a package's `bootstrap.toml` declares: file/folder checks
@@ -66,7 +173,6 @@ pub(crate) fn collect_bootstrap_report(game_root: &Path) -> BootstrapReport
 fn collect_spec_bootstrap(
     game_root: &Path,
     spec: &crate::capabilities::package_store::BootstrapSpec,
-    compiled_version_detector: bool,
 ) -> BootstrapReport
 {
     let mut checks = Vec::new();
@@ -91,14 +197,7 @@ fn collect_spec_bootstrap(
             });
             continue;
         };
-        let version = if compiled_version_detector
-        {
-            detect_game_version(&exe)
-        }
-        else
-        {
-            crate::prelude::GameVersion::Unreadable
-        };
+        let version = detect_game_version(game_root, &exe);
         let laa = pe_large_address_aware(&exe);
         let version_ok = !executable.require_cleo_supported_version || version.is_cleo_supported();
         let laa_ok = !executable.require_laa || laa.unwrap_or(false);

@@ -223,7 +223,7 @@ fn validate_mod_removal_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_mod_removal"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateModRemoval))
     {
         return Ok(());
     }
@@ -235,17 +235,14 @@ fn validate_mod_removal_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_mod_removal")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateModRemoval)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_mod_removal",
+            crate::capabilities::PluginOperation::ValidateModRemoval.id(),
             &payload,
         )?;
         let accepted = response

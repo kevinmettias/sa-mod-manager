@@ -1,73 +1,96 @@
-//! Compatibility facade for the extracted ModLoader sandbox path helpers.
+//! Loader sandbox path helpers through the package-declared `modloader_ini`
+//! plugin, with package-declared folder and extension vocabularies.
 
-#[cfg(feature = "modloader-ini")]
-pub(crate) use sa_mod_manager_modloader_ini::{
-    SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_modloader_folder, is_streamed_by_name,
-    modloader_folder, modloader_folder_from_target, modloader_virtual_asset,
-};
-
-#[cfg(not(feature = "modloader-ini"))]
-mod unavailable
+fn is_reserved_fallback(folder: &str) -> bool
 {
-    pub(crate) const SANDBOXED_ASSET_MIN_SEGMENTS: usize = 2;
+    return folder.starts_with('.') || folder == "(root)";
+}
 
-    pub(crate) fn modloader_folder(target: &str) -> String
+fn folder_fallback(target: &str, loader_words: &[String]) -> String
+{
+    let mut segments = target.split('/');
+    while let Some(segment) = segments.next()
     {
-        let mut segments = target.split('/');
-        while let Some(segment) = segments.next()
+        if loader_words.iter().any(|word| return word.eq_ignore_ascii_case(segment))
         {
-            if segment.eq_ignore_ascii_case("modloader")
-            {
-                return segments.next().unwrap_or("(root)").to_string();
-            }
+            return segments.next().unwrap_or("(root)").to_string();
         }
-        return "(root)".to_string();
     }
+    return "(root)".to_string();
+}
 
-    pub(crate) fn is_reserved_modloader_folder(folder: &str) -> bool
+fn folder_from_target_fallback(target: &str, loader_words: &[String]) -> Option<String>
+{
+    let mut segments = target.split('/').filter(|segment| return !segment.is_empty());
+    let mut found_root = false;
+    for segment in segments.by_ref()
     {
-        return folder.starts_with('.') || folder == "(root)";
+        if loader_words.iter().any(|word| return word.eq_ignore_ascii_case(segment))
+        {
+            found_root = true;
+            break;
+        }
     }
-
-    pub(crate) fn modloader_virtual_asset(_target: &str) -> Option<String>
+    if !found_root
     {
         return None;
     }
-
-    pub(crate) fn is_streamed_by_name(name: &str) -> bool
+    let folder = segments.next()?.to_string();
+    if is_reserved_fallback(&folder)
     {
-        return [".dff", ".txd", ".col", ".ifp"]
-            .iter()
-            .any(|extension| name.ends_with(extension));
+        return None;
     }
-
-    pub(crate) fn modloader_folder_from_target(target: &str) -> Option<String>
-    {
-        let mut segments = target.split('/').filter(|segment| !segment.is_empty());
-        let mut found = false;
-        for segment in segments.by_ref()
-        {
-            if segment.eq_ignore_ascii_case("modloader")
-            {
-                found = true;
-                break;
-            }
-        }
-        if !found
-        {
-            return None;
-        }
-        let folder = segments.next()?.to_string();
-        if is_reserved_modloader_folder(&folder)
-        {
-            return None;
-        }
-        return Some(folder);
-    }
+    return Some(folder);
 }
 
-#[cfg(not(feature = "modloader-ini"))]
-pub(crate) use self::unavailable::{
-    SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_modloader_folder, is_streamed_by_name,
-    modloader_folder, modloader_folder_from_target, modloader_virtual_asset,
-};
+pub(crate) fn modloader_folder(target: &str) -> String
+{
+    let loader_words = crate::constants::loader_component_words();
+    let mut payload = serde_json::json!({ "target": target, "loader_words": loader_words });
+    if let Some(response) = super::invoke_modloader_ini("sandbox_folder", &mut payload)
+        && let Some(folder) = response.get("folder").and_then(serde_json::Value::as_str)
+    {
+        return folder.to_string();
+    }
+    return folder_fallback(target, &loader_words);
+}
+
+pub(crate) fn is_reserved_modloader_folder(folder: &str) -> bool
+{
+    let mut payload = serde_json::json!({ "folder": folder });
+    if let Some(response) = super::invoke_modloader_ini("is_reserved_sandbox", &mut payload)
+        && let Some(reserved) = response.get("reserved").and_then(serde_json::Value::as_bool)
+    {
+        return reserved;
+    }
+    return is_reserved_fallback(folder);
+}
+
+pub(crate) fn modloader_virtual_asset(target: &str) -> Option<String>
+{
+    let mut payload = serde_json::json!({
+        "target": target,
+        "loader_words": crate::constants::loader_component_words(),
+        "archive_extensions": crate::settings::archive_extensions(),
+        "streamed_extensions": crate::settings::streamed_asset_extensions(),
+    });
+    let response = super::invoke_modloader_ini("sandbox_virtual_asset", &mut payload)?;
+    return response
+        .get("asset")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string);
+}
+
+pub(crate) fn modloader_folder_from_target(target: &str) -> Option<String>
+{
+    let loader_words = crate::constants::loader_component_words();
+    let mut payload = serde_json::json!({ "target": target, "loader_words": loader_words });
+    if let Some(response) = super::invoke_modloader_ini("sandbox_folder_from_target", &mut payload)
+    {
+        return response
+            .get("folder")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string);
+    }
+    return folder_from_target_fallback(target, &loader_words);
+}

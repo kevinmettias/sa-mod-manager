@@ -158,4 +158,5 @@ pub(super) fn merge_directory_into(from: &Path, into: &Path) -> Result<(), AppEr
 
 pub(super) const MAX_NESTED_DEPTH: usize = 3;
 
+// extension-vocabulary: allow: generic archive container formats the host unpacks itself
 pub(super) const NESTED_ARCHIVE_EXTENSIONS: [&str; 3] = ["zip", "7z", "rar"];

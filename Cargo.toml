@@ -31,15 +31,7 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["builtin-codecs", "cleo-runtime", "game-doctors", "game-strategies", "game-support", "gta-sa-save", "modloader-ini", "special-k"]
-builtin-codecs = ["dep:sa-mod-manager-builtin-codecs"]
-cleo-runtime = ["dep:sa-mod-manager-cleo-runtime"]
-game-strategies = ["dep:sa-mod-manager-game-strategies"]
-gta-sa-save = ["dep:sa-mod-manager-gta-sa-save"]
-modloader-ini = ["dep:sa-mod-manager-modloader-ini"]
-game-doctors = ["dep:sa-mod-manager-game-doctors"]
-game-support = ["dep:sa-mod-manager-gta-sa-img", "dep:sa-mod-manager-gta-sa-readme", "dep:sa-mod-manager-gta-sa-version", "dep:sa-mod-manager-gta-iv-save"]
-special-k = ["dep:sa-mod-manager-special-k"]
+default = []
 
 [workspace.lints.clippy]
 # House style, enforced by the lint gate: functions exit with explicit
@@ -85,18 +77,21 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
-sa-mod-manager-builtin-codecs = { path = "crates/sa-mod-manager-builtin-codecs", optional = true }
-sa-mod-manager-cleo-runtime = { path = "crates/sa-mod-manager-cleo-runtime", optional = true }
-sa-mod-manager-modloader-ini = { path = "crates/sa-mod-manager-modloader-ini", optional = true }
-sa-mod-manager-gta-sa-version = { path = "crates/sa-mod-manager-gta-sa-version", optional = true }
-sa-mod-manager-gta-sa-img = { path = "crates/sa-mod-manager-gta-sa-img", optional = true }
-sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save", optional = true }
-sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save", optional = true }
-sa-mod-manager-game-doctors = { path = "crates/sa-mod-manager-game-doctors", optional = true }
-sa-mod-manager-gta-sa-readme = { path = "crates/sa-mod-manager-gta-sa-readme", optional = true }
-sa-mod-manager-special-k = { path = "crates/sa-mod-manager-special-k", optional = true }
 sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
-sa-mod-manager-game-strategies = { path = "crates/sa-mod-manager-game-strategies", optional = true }
 
 [dev-dependencies]
 wat = "1"
+sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save" }
+sa-mod-manager-gta-v-codec = { path = "crates/sa-mod-manager-gta-v-codec" }
+sa-mod-manager-volition-codecs = { path = "crates/sa-mod-manager-volition-codecs" }
+sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save" }
+sa-mod-manager-game-doctors = { path = "crates/sa-mod-manager-game-doctors" }
+
+[profile.dev.package.wasmi]
+opt-level = 2
+
+[profile.dev.package.wasmi_ir]
+opt-level = 2
+
+[profile.dev.package.wasmi_core]
+opt-level = 2

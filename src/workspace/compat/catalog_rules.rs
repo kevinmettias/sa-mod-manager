@@ -30,7 +30,7 @@ pub(crate) struct CompatFix
 pub(crate) struct CompatFinding
 {
     pub(crate) rule: String,
-    pub(crate) kind: String,
+    pub(crate) kind: CompatRuleKind,
     pub(crate) severity: Severity,
     pub(crate) message: String,
     pub(crate) evidence: Vec<String>,

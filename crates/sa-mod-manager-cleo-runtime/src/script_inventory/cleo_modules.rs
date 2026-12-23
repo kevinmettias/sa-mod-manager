@@ -1,7 +1,7 @@
 //! The CLEO script modules folder and their SRTTR header check.
 
 use crate::{CleoLayout, has_extension_equal_to, list_matching};
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 /// SRTTR data files open with this five-byte signature.
@@ -18,12 +18,12 @@ pub(super) fn print_cleo_modules(layout: Option<&CleoLayout>)
     {
         return;
     };
-    if !dir.is_dir()
+    if !fs::is_dir(dir)
     {
         return;
     }
     let files = list_matching(dir, |_| true);
-    println!("CLEO modules   : {}", files.len());
+    inventory_println!("CLEO modules   : {}", files.len());
     for path in &files
     {
         let tag = if has_extension_equal_to(path, "s") && !is_cleo_module(path)
@@ -34,7 +34,7 @@ pub(super) fn print_cleo_modules(layout: Option<&CleoLayout>)
         {
             ""
         };
-        println!("  {}{tag}", path.display());
+        inventory_println!("  {}{tag}", path.display());
     }
 }
 

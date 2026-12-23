@@ -315,7 +315,11 @@ pub(crate) fn render_state_report_markdown(report: &StateReport) -> String
     }
     if !report.priorities.is_empty()
     {
-        out.push_str("\n## ModLoader priorities\n\n| Folder | Priority |\n|---|---|\n");
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
+        out.push_str(&format!("\n## {loader_label} priorities\n\n| Folder | Priority |\n|---|---|\n"));
         for (folder, priority) in &report.priorities
         {
             out.push_str(&format!("| `{folder}` | {priority} |\n"));

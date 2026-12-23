@@ -397,3 +397,52 @@ fn fixture_entry(target: &str, providers: &[&str]) -> ContentEntry
         claims: Vec::new(),
     };
 }
+
+#[test]
+fn custom_conflict_strategy_plugin_resolves_winner_and_mergeability()
+{
+    let root = crate::test_support::test_fixture_root("conflict-plugin");
+    let plugin = crate::test_support::stub_plugin(
+        &root.join("plugin"),
+        "seventh.conflicts",
+        &["resolve_conflicts"],
+        "{\"decisions\":[{\"target\":\"data/handling.cfg\",\"winner\":\"a\",\"mergeable\":true}]}",
+    );
+    let mut conflicts = vec![ProfileConflict {
+        target: "data/handling.cfg".to_string(),
+        providers: vec!["a".to_string(), "b".to_string()],
+        winner: "b".to_string(),
+        winner_override: None,
+        protected: None,
+        documentation: false,
+        mergeable: false,
+    }];
+    let strategy_id =
+        crate::model::StrategyId::parse("seventh-conflicts").expect("valid strategy id");
+    super::super::file_conflicts::apply_custom_conflict_strategy_with_plugin(
+        &plugin,
+        &root,
+        &strategy_id,
+        &mut conflicts,
+    )
+    .expect("custom conflict strategy applies");
+    assert_eq!(conflicts[0].winner, "a");
+    assert!(conflicts[0].mergeable);
+
+    let bad_plugin = crate::test_support::stub_plugin(
+        &root.join("bad-plugin"),
+        "seventh.bad-conflicts",
+        &["resolve_conflicts"],
+        "{\"decisions\":[{\"target\":\"data/handling.cfg\",\"winner\":\"missing\"}]}",
+    );
+    let bad_id = crate::model::StrategyId::parse("bad-conflicts").expect("valid strategy id");
+    let error = super::super::file_conflicts::apply_custom_conflict_strategy_with_plugin(
+        &bad_plugin,
+        &root,
+        &bad_id,
+        &mut conflicts,
+    )
+    .expect_err("winner outside the providers is refused");
+    assert!(error.to_string().contains("not one of its providers"), "{error}");
+    fs::remove_dir_all(&root).expect("remove fixture root");
+}

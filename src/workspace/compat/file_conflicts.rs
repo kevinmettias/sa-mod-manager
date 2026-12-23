@@ -1,5 +1,6 @@
 //! Files two or more enabled mods copy to one target: who wins, what each copy differs in, and the load-order actions behind them.
 
+use crate::model::{StrategyConcern, StrategyId};
 use super::{Serialize, Path, BTreeMap, AppError, state_directory, read_profile_json, indexed_mods, build_content_index, is_winner_pattern_match, ContentEntry, winner_claims, is_runtime_layer_file, is_readme_name, is_legal_document_name, is_system_metadata_name, suggest_step_choices, collect_cross_kind_collisions, collect_bootstrap_collisions, CrossKindCollision, BootstrapCollision, StepSuggestionReport, RuleClear, set_profile_mod_order_list, MIN_PROVIDERS_FOR_CONFLICT, LineAt, IndexedMod, locate_source_for_target, config_lines_unique_to, lines_unique_to, fs, read_text_keeping_lines, Explanation, BTreeSet, pair_lines_by_key, key_value_of_line};
 
 mod winner_overrides;
@@ -151,12 +152,130 @@ pub(crate) fn collect_profile_conflict_report(
             mergeable: context.has_game_resource_file_merge(&entry.target),
         });
     }
+    if let crate::game::ConflictStrategy::Custom(strategy_text) = context.conflict_strategy()
+    {
+        let strategy_id = StrategyId::parse(&strategy_text).map_err(|reason| {
+            AppError::Usage(format!("conflict strategy `{strategy_text}`: {reason}"))
+        })?;
+        apply_custom_conflict_strategy(&context, game_root, &strategy_id, &mut conflicts)?;
+    }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
     let shadowed = shadowed_mods(&index.entries, &winners, Some(&context));
     return Ok(ProfileConflictReport {
         conflicts,
         shadowed,
     });
+}
+
+/// Let a package-contributed conflict strategy's plugin resolve shared
+/// targets. The plugin receives every conflict and may return
+/// `{"decisions":[{"target":..., "winner":..., "mergeable":...}]}`; the host
+/// validates targets, winners and types before applying them.
+fn apply_custom_conflict_strategy(
+    context: &crate::game::GameContext,
+    game_root: &Path,
+    strategy_id: &StrategyId,
+    conflicts: &mut [ProfileConflict],
+) -> Result<(), AppError>
+{
+    let plugin = context
+        .strategy_plugin(StrategyConcern::Conflicts, strategy_id)
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "conflict strategy `{strategy_id}` has no plugin declared for the conflicts concern"
+            ))
+        })?;
+    return apply_custom_conflict_strategy_with_plugin(plugin, game_root, strategy_id, conflicts);
+}
+
+pub(super) fn apply_custom_conflict_strategy_with_plugin(
+    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+    game_root: &Path,
+    strategy_id: &StrategyId,
+    conflicts: &mut [ProfileConflict],
+) -> Result<(), AppError>
+{
+    if !plugin.declares_operation(crate::capabilities::PluginOperation::ResolveConflicts)
+    {
+        return Err(AppError::Usage(format!(
+            "conflict strategy `{strategy_id}` plugin `{}` does not declare `resolve_conflicts`",
+            plugin.id
+        )));
+    }
+    let conflicts_value = serde_json::to_value(&*conflicts).map_err(|err| {
+        AppError::Tool(format!("serialize conflicts for plugin `{}`: {err}", plugin.id))
+    })?;
+    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+        plugin,
+        game_root,
+        crate::capabilities::PluginOperation::ResolveConflicts.id(),
+        &serde_json::json!({
+            "strategy": strategy_id.as_str(),
+            "conflicts": conflicts_value,
+        }),
+    )?;
+    let Some(decisions) = response.get("decisions").and_then(serde_json::Value::as_array) else
+    {
+        return Err(AppError::Usage(format!(
+            "plugin `{}` returned no conflict `decisions` list for strategy `{strategy_id}`",
+            plugin.id
+        )));
+    };
+    for decision in decisions
+    {
+        let Some(object) = decision.as_object() else
+        {
+            return Err(AppError::Usage(format!(
+                "plugin `{}` conflict decision must be an object",
+                plugin.id
+            )));
+        };
+        let Some(target) = object.get("target").and_then(serde_json::Value::as_str) else
+        {
+            return Err(AppError::Usage(format!(
+                "plugin `{}` conflict decision is missing `target`",
+                plugin.id
+            )));
+        };
+        let Some(conflict) = conflicts.iter_mut().find(|conflict| conflict.target == target)
+        else
+        {
+            return Err(AppError::Usage(format!(
+                "plugin `{}` resolved unknown conflict target `{target}`",
+                plugin.id
+            )));
+        };
+        if let Some(mergeable) = object.get("mergeable")
+        {
+            let Some(mergeable) = mergeable.as_bool() else
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` conflict decision `mergeable` for `{target}` must be a boolean",
+                    plugin.id
+                )));
+            };
+            conflict.mergeable = mergeable;
+        }
+        if let Some(winner) = object.get("winner")
+        {
+            let Some(winner) = winner.as_str() else
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` conflict decision `winner` for `{target}` must be a string",
+                    plugin.id
+                )));
+            };
+            if !conflict.providers.iter().any(|provider| provider == winner)
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` chose winner `{winner}` for `{target}`, which is not one of its providers",
+                    plugin.id
+                )));
+            }
+            conflict.winner = winner.to_string();
+        }
+    }
+    return Ok(());
 }
 
 /// Preflight warnings for shared files: what a run would overwrite, and what it
@@ -188,17 +307,14 @@ fn conflict_plugin_warnings_with(
     let mut warnings = Vec::new();
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "analyze_conflict")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::AnalyzeConflict)
         {
             continue;
         }
         let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "analyze_conflict",
+            crate::capabilities::PluginOperation::AnalyzeConflict.id(),
             &serde_json::json!({ "conflicts": conflicts_value }),
         )
         {

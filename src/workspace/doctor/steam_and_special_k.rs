@@ -15,15 +15,16 @@ pub(super) fn collect_environment_integration_findings(
     let steam = collect_steam_status(&[(String::from("doctor"), game_root.to_path_buf())]);
     if let Some(status) = steam.first()
     {
-        let input = sa_mod_manager_game_doctors::SteamIntegrationInput {
-            library: status.library.as_deref(),
-            app_id: status.app_id.as_deref(),
-            name: status.name.as_deref(),
-            root: &status.root,
-            state_flags: status.state_flags,
-        };
-        findings.extend(super::map_game_doctor_findings(
-            sa_mod_manager_game_doctors::steam_integration_findings(&input),
+        findings.extend(super::doctor_findings(
+            "steam_integration",
+            Path::new("."),
+            serde_json::json!({
+                "library": status.library,
+                "app_id": status.app_id,
+                "name": status.name,
+                "root_value": status.root,
+                "state_flags": status.state_flags,
+            }),
         ));
     }
     let Some(root) = special_k_root else
@@ -35,20 +36,19 @@ pub(super) fn collect_environment_integration_findings(
     {
         return;
     };
-    let inputs: Vec<sa_mod_manager_game_doctors::SpecialKInstanceInput<'_>> = special_k
-        .instances
-        .iter()
-        .map(|instance| sa_mod_manager_game_doctors::SpecialKInstanceInput {
-            root: &instance.root,
-            profile: instance.profile.as_deref(),
-            crash_log: instance.crash_log.as_deref(),
-            blacklist_matches: &instance.blacklist_matches,
-        })
-        .collect();
-    findings.extend(super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::special_k_integration_findings(
-            &special_k.root,
-            &inputs,
-        ),
+    findings.extend(super::doctor_findings(
+        "special_k_integration",
+        Path::new("."),
+        serde_json::json!({
+            "special_k_root": special_k.root,
+            "instances": special_k.instances.iter().map(|instance| {
+                return serde_json::json!({
+                    "root": instance.root,
+                    "profile": instance.profile,
+                    "crash_log": instance.crash_log,
+                    "blacklist_matches": instance.blacklist_matches,
+                });
+            }).collect::<Vec<_>>(),
+        }),
     ));
 }

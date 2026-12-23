@@ -206,3 +206,4 @@ fn an_update_rollback_plugin_can_accept_or_reject_a_rollback()
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+

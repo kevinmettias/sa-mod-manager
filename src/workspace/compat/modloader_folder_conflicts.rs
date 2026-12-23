@@ -1,6 +1,6 @@
 //! Assets two or more of a profile's ModLoader folders provide, and the folder each one's run priority picks.
 
-use super::{Path, AppError, indexed_mods, build_content_index, ContentEntry, ContentCategory, profile_ignore_entries};
+use super::{Path, AppError, indexed_mods, build_content_index, ContentEntry, profile_ignore_entries};
 
 /// Assets two or more of the profile's ModLoader folders provide, each with
 /// the winner the profile's own run priorities pick. Every folder is its own
@@ -16,7 +16,7 @@ pub(crate) fn collect_profile_modloader_conflicts(
     let rows: Vec<&ContentEntry> = index
         .entries
         .iter()
-        .filter(|entry| entry.category == ContentCategory::ModLoader)
+        .filter(|entry| entry.category.groups_by_loader_folder())
         .collect();
     let priorities =
         super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name).unwrap_or_default();

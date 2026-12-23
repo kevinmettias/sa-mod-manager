@@ -27,8 +27,22 @@ pub(crate) fn settings_a_mount_leaves_out(game_root: &Path, profile_name: &str) 
         .unwrap_or(0);
     if ordered > 0
     {
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
+        let loader_config = crate::workspace::modloader_layout(game_root)
+            .and_then(|layout| layout.config_file)
+            .map(|path| {
+                return path
+                    .strip_prefix(game_root)
+                    .unwrap_or(&path)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+            })
+            .unwrap_or_else(|| format!("the {loader_label} config"));
         notes.push(format!(
-            "ModLoader orders the profile's {ordered} folder(s) by its own priorities in a VFS launch; a run writes the profile's order and pinned priorities into modloader.ini"
+            "{loader_label} orders the profile's {ordered} folder(s) by its own priorities in a VFS launch; a run writes the profile's order and pinned priorities into {loader_config}"
         ));
     }
     return notes;

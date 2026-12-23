@@ -1,0 +1,6 @@
+id = "package-shapes"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "package-shapes"
+capabilities = ["package-shapes"]
+depends = []

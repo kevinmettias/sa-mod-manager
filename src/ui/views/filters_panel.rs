@@ -5,7 +5,7 @@ use super::super::san_andreas_mod_ui::{
     ModStatusFilter, SanAndreasModUi,
 };
 use super::super::state::UiTab;
-use super::{UI_SMALL_GAP, discover_install_at, ContentCategory, GameInstall, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
+use super::{UI_SMALL_GAP, discover_install_at, ContentCategory, ContentViewerKind, GameInstall, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
 
 impl SanAndreasModUi
 {
@@ -16,32 +16,38 @@ impl SanAndreasModUi
     {
         ui.add_space(UI_SMALL_GAP);
         ui.strong("Game Setup");
-        let install = discover_install_at(&self.game_root());
-        let has_sa_runtime = if install.is_some()
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        if let Some(err) = context.ambiguity_error()
         {
-            crate::game::GameContext::resolve(&self.game_root()).has_modloader_runtime()
+            ui.colored_label(ui.visuals().warn_fg_color, err.to_string());
         }
         else
         {
-            false
-        };
-        match &install
-        {
-            Some(install) if !has_sa_runtime => {
-                game_descriptor_summary(ui, install);
-            }
-            Some(_) => game_setup_summary(ui, &self.state.infrastructure),
-            None =>
+            let install = context.install.as_ref();
+            let has_sa_runtime = if install.is_some()
             {
-                let game_root = self.game_root();
-                if let Some(external) =
-                    crate::game::GameContext::resolve(&game_root).external_install()
-                {
-                    game_external_summary(ui, &external);
+                context.has_modloader_runtime()
+            }
+            else
+            {
+                false
+            };
+            match install
+            {
+                Some(install) if !has_sa_runtime => {
+                    game_descriptor_summary(ui, install);
                 }
-                else
+                Some(_) => game_setup_summary(ui, &self.state.infrastructure),
+                None =>
                 {
-                    game_setup_summary(ui, &self.state.infrastructure);
+                    if let Some(external) = context.external_install()
+                    {
+                        game_external_summary(ui, &external);
+                    }
+                    else
+                    {
+                        game_setup_summary(ui, &self.state.infrastructure);
+                    }
                 }
             }
         }
@@ -96,7 +102,7 @@ impl SanAndreasModUi
         }
         for category in ContentCategory::all()
         {
-            let selected = self.filters.mod_category == Some(category);
+            let selected = self.filters.mod_category.as_ref() == Some(&category);
             if ui.selectable_label(selected, category.label()).clicked()
             {
                 self.filters.mod_category = Some(category);
@@ -230,55 +236,65 @@ impl SanAndreasModUi
             )
         });
         let warn = ui.visuals().warn_fg_color;
+        let loader_category = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders);
+        let loader_label = loader_category
+            .as_ref()
+            .map(|category| return category.label())
+            .unwrap_or_else(|| return "Loader".to_string());
+        let script_category = ContentCategory::for_viewer(ContentViewerKind::ScriptCompanions);
+        let script_label = script_category
+            .as_ref()
+            .map(|category| return category.label())
+            .unwrap_or_else(|| return "Scripts".to_string());
 
         let modloader_jump = match modloader {
             None => {
-                ui.weak("ModLoader: run Analyze");
+                ui.weak(format!("{loader_label}: run Analyze"));
                 false
             }
             Some((true, _, _)) => {
-                ui.weak("ModLoader: clean last run");
+                ui.weak(format!("{loader_label}: clean last run"));
                 false
             }
             Some((false, errors, warnings)) => ui
                 .selectable_label(
                     false,
-                    egui::RichText::new(format!("ModLoader: {errors} err · {warnings} warn"))
+                    egui::RichText::new(format!("{loader_label}: {errors} err · {warnings} warn"))
                         .color(warn),
                 )
-                .on_hover_text("Open the ModLoader viewer")
+                .on_hover_text(format!("Open the {loader_label} viewer"))
                 .clicked(),
         };
-        if modloader_jump
+        if modloader_jump && let Some(category) = loader_category
         {
-            self.content.category = Some(ContentCategory::ModLoader);
+            self.content.category = Some(category);
             self.tab = UiTab::Content;
         }
 
         let cleo_jump = match cleo {
             None => {
-                ui.weak("CLEO: run Analyze");
+                ui.weak(format!("{script_label}: run Analyze"));
                 false
             }
             Some((true, _)) => {
-                ui.weak("CLEO: healthy");
+                ui.weak(format!("{script_label}: healthy"));
                 false
             }
             Some((false, count)) => ui
                 .selectable_label(
                     false,
                     egui::RichText::new(format!(
-                        "CLEO: {count} issue{}",
+                        "{script_label}: {count} issue{}",
                         if count == 1 { "" } else { "s" }
                     ))
                     .color(warn),
                 )
-                .on_hover_text("Open the CLEO viewer")
+                .on_hover_text(format!("Open the {script_label} viewer"))
                 .clicked(),
         };
-        if cleo_jump
+        if cleo_jump && let Some(category) = script_category
         {
-            self.content.category = Some(ContentCategory::Cleo);
+            self.content.category = Some(category);
             self.tab = UiTab::Content;
         }
 

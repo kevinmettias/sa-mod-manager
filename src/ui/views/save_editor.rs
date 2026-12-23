@@ -49,7 +49,7 @@ pub(super) enum SaveEditorAction
     Open(String),
     Apply,
     SaveAs(String),
-    StageAddress(String, String),
+    StageAddress { address: String, value: String },
     StagePreset(String),
 }
 
@@ -103,7 +103,7 @@ impl SanAndreasModUi
                     self.save_editor_apply(Some(&destination));
                 }
             }
-            Some(SaveEditorAction::StageAddress(address, value)) =>
+            Some(SaveEditorAction::StageAddress { address, value }) =>
             {
                 self.save_editor_stage_address(&address, &value);
             }

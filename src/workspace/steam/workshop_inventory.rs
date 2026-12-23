@@ -156,6 +156,7 @@ pub(super) fn apply_workshop_field(item: Option<&mut WorkshopItem>, tokens: &[St
     {
         return;
     };
+    // dispatch-table: allow: steam workshop inventory field names
     match key.to_ascii_lowercase().as_str()
     {
         "size" => item.bytes = value.parse().unwrap_or(0),

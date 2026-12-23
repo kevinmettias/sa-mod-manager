@@ -52,8 +52,8 @@ impl SanAndreasModUi
                     ModStatusFilter::Disabled => !entry.enabled,
                 };
                 let mod_flags = flags.as_ref().and_then(|map| map.get(&entry.id));
-                let category_ok = self.filters.mod_category.is_none_or(|category| {
-                    mod_flags.is_some_and(|flags| flags.categories.contains(&category))
+                let category_ok = self.filters.mod_category.as_ref().is_none_or(|category| {
+                    mod_flags.is_some_and(|flags| flags.categories.contains(category))
                 });
                 let conflict_ok = !self.filters.mod_conflicts
                     || mod_flags.is_some_and(|flags| flags.overwrites_others || flags.overwritten);

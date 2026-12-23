@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::ContentCategory;
+use super::{ContentCategory, ContentViewerKind};
 
 pub(super) const MODLOADER_DEFAULT_PRIORITY: i32 = 50;
 
@@ -25,7 +25,7 @@ pub(super) fn modloader_folder_of(target: &str) -> Option<String>
     let mut segments = target.split('/');
     while let Some(segment) = segments.next()
     {
-        if segment.eq_ignore_ascii_case("modloader")
+        if crate::constants::is_loader_folder_word(segment)
         {
             let folder = segments.next()?;
             if folder.starts_with('.')
@@ -48,24 +48,23 @@ impl SanAndreasModUi
     /// scan to know which mods are ModLoader mods.
     pub(in crate::ui) fn modloader_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.heading("ModLoader Priority");
-        ui.label(
-            "Order and compare ModLoader mods for this profile. Higher priority wins file \
-             conflicts; priority 0 disables the mod in ModLoader — its files stay installed and it \
-             still shows in the in-game Mod Configuration menu. These override the load-order \
-             defaults and are applied automatically when you Play through the manager. Use Apply to \
-             also write them into your active ModLoader profile for playing outside the manager.",
-        );
+        let loader_label = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
+            .map(|category| return category.label())
+            .unwrap_or_else(|| return "Loader".to_string());
+        ui.heading(format!("{loader_label} priority"));
+        ui.label(format!(
+            "Order and compare {loader_label} mods for this profile. Higher priority wins file conflicts; priority 0 disables the mod in {loader_label} — its files stay installed and it still shows in the in-game Mod Configuration menu. These override the load-order defaults and are applied automatically when you Play through the manager. Use Apply to also write them into your active {loader_label} profile for playing outside the manager."
+        ));
         ui.separator();
 
         let Some(index) = &self.content.index else {
-            ui.weak("Run Analyze content (left panel) to list ModLoader mods.");
+            ui.weak(format!("Run Analyze content (left panel) to list {loader_label} mods."));
             return;
         };
         let mut folders: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
         for entry in &index.entries
         {
-            if entry.category == ContentCategory::ModLoader
+            if entry.category.groups_by_loader_folder()
             {
                 if let Some(folder) = modloader_folder_of(&entry.target)
                 {
@@ -75,7 +74,7 @@ impl SanAndreasModUi
         }
         if folders.is_empty()
         {
-            ui.label("No ModLoader mods found in this profile's content.");
+            ui.label(format!("No {loader_label} mods found in this profile's content."));
             return;
         }
 
@@ -100,8 +99,8 @@ impl SanAndreasModUi
         let mut apply = false;
         ui.horizontal(|ui| {
             if ui
-                .button("Apply ModLoader priorities")
-                .on_hover_text("Write these priorities into the active ModLoader profile")
+                .button(format!("Apply {loader_label} priorities"))
+                .on_hover_text(format!("Write these priorities into the active {loader_label} profile"))
                 .clicked()
             {
                 apply = true;
@@ -114,24 +113,24 @@ impl SanAndreasModUi
         });
         ui.separator();
 
-        egui::Grid::new("modloader_priority_grid")
+        egui::Grid::new("loader_priority_grid")
             .striped(true)
             .num_columns(MODLOADER_GRID_COLUMNS)
             .min_col_width(GRID_MIN_COL_WIDTH)
             .show(ui, |ui| {
                 ui.strong("On");
                 ui.strong("Priority");
-                ui.strong("ModLoader folder");
+                ui.strong(format!("{loader_label} folder"));
                 ui.end_row();
                 for (folder, priority) in &rows
                 {
                     let mut enabled = *priority > 0;
                     if ui
                         .checkbox(&mut enabled, "")
-                        .on_hover_text(
-                            "Enabled in ModLoader — uncheck to set priority 0 (disabled, but still \
-                             installed and shown in the in-game menu)",
-                        )
+                        .on_hover_text(format!(
+                            "Enabled in {loader_label} — uncheck to set priority 0 (disabled, but still \
+                             installed and shown in the in-game menu)"
+                        ))
                         .changed()
                     {
                         set_priority = Some((

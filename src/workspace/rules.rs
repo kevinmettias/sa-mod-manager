@@ -144,6 +144,19 @@ fn compat_rules_with(path: Option<&Path>) -> Vec<CompatRule>
         log_warn!("compatibility rules `{}` is not valid JSON", path.display());
         return rules;
     };
+    let mut seen_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for rule in &file.rules
+    {
+        let id = rule.id.trim().to_string();
+        if !seen_ids.insert(id.clone())
+        {
+            log_warn!(
+                "compatibility rules `{}` declares `{id}` more than once; ignoring the file",
+                path.display()
+            );
+            return rules;
+        }
+    }
     for rule in file.rules
     {
         if let Some(existing) = rules.iter_mut().find(|existing| existing.id == rule.id)
@@ -296,5 +309,25 @@ mod tests
         };
         assert!(generic.is_applicable_to("saints-row-2"));
         std::fs::remove_file(&path).fixture("remove catalog");
+    }
+
+    #[test]
+    fn user_rules_with_duplicate_ids_are_ignored()
+    {
+        let root = env::temp_dir().join(format!(
+            "sa-mod-manager-rules-duplicate-{}-{}",
+            std::process::id(),
+            unix_now()
+        ));
+        fs::create_dir_all(&root).fixture("create fixture");
+        let path = root.join("rules.json");
+        fs::write(
+            &path,
+            r#"{"version":1,"rules":[{"id":"duplicate","kind":"warning","severity":"info","message":"one","when":[]},{"id":"duplicate","kind":"warning","severity":"info","message":"two","when":[]}]}"#,
+        )
+        .fixture("write fixture");
+        let rules = compat_rules_with(Some(&path));
+        assert!(rules.iter().all(|rule| return rule.id != "duplicate"));
+        fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

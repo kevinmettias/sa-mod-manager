@@ -195,23 +195,26 @@ fn game_specific_host_crates_are_optional_and_feature_bound()
             );
         }
     }
-    for expected in [
+    assert!(
+        default.is_empty(),
+        "default features must stay empty; package data and plugin modules own domain behavior"
+    );
+    for package_driven in [
         "builtin-codecs",
         "cleo-runtime",
         "game-doctors",
         "game-strategies",
         "game-support",
         "gta-sa-save",
-        "modloader-ini",
         "special-k",
     ]
     {
         assert!(
-            default
+            !default
                 .iter()
                 .filter_map(toml::Value::as_str)
-                .any(|feature| feature == expected),
-            "default features enable `{expected}`"
+                .any(|feature| feature == package_driven),
+            "default features must not compile `{package_driven}`; package modules and data own it"
         );
     }
 }
@@ -247,17 +250,9 @@ fn compiled_fallback_flags_live_in_package_manifests()
         let manifest: toml::Table = toml::from_str(&text).expect("parse package manifest");
         for flag in FLAGS
         {
-            let expected = match (package.as_str(), flag)
-            {
-                ("gta-sa", "compiled_save_codec" | "compiled_img_archive" | "compiled_special_k"
-                    | "compiled_readme_heuristic" | "compiled_version_detector") => true,
-                ("gta-iv", "compiled_save_recency") => true,
-                _ => false,
-            };
-            assert_eq!(
-                manifest.get(flag).and_then(toml::Value::as_bool) == Some(true),
-                expected,
-                "{package} compiled fallback `{flag}` declaration matches its owner"
+            assert!(
+                manifest.get(flag).is_none(),
+                "{package} must declare domain behavior through package plugins, not compiled fallback `{flag}`"
             );
         }
     }
@@ -581,6 +576,10 @@ fn a_package_never_names_another_games_package()
         own_identifiers.sort_by(|left, right| right.len().cmp(&left.len()));
         for file in files_under(directory)
         {
+            if file.extension().and_then(|extension| extension.to_str()) == Some("wasm")
+            {
+                continue;
+            }
             let contents = fs::read(&file).expect("read package file");
             let text = String::from_utf8_lossy(&contents);
             // `package.toml` is where a package declares its dependencies; the
@@ -714,5 +713,325 @@ fn official_builtin_codecs_are_sandboxed_wasm_modules()
             "checked-in codec module {} is not WebAssembly",
             path.display()
         );
+    }
+}
+
+/// Bundled package plugin and codec manifests must declare checked-in WASM
+/// modules, never host-compiled native implementations, and every checked-in
+/// package module must be declared by a manifest.
+#[test]
+fn bundled_package_plugins_use_checked_in_wasm_modules()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let packages_root = root.join("packages");
+    let mut referenced: Vec<PathBuf> = Vec::new();
+    let mut package_dirs: Vec<PathBuf> = fs::read_dir(&packages_root)
+        .expect("packages directory exists")
+        .filter_map(|entry| return entry.ok())
+        .map(|entry| return entry.path())
+        .filter(|path| return path.is_dir())
+        .collect();
+    package_dirs.sort();
+    for directory in &package_dirs
+    {
+        for (manifest_name, section_name) in [("plugins.toml", "plugin"), ("codecs.toml", "builtin")]
+        {
+            let manifest_path = directory.join(manifest_name);
+            if !manifest_path.is_file()
+            {
+                continue;
+            }
+            let text = fs::read_to_string(&manifest_path)
+                .unwrap_or_else(|err| panic!("read {}: {err}", manifest_path.display()));
+            let manifest: toml::Table = toml::from_str(&text)
+                .unwrap_or_else(|err| panic!("parse {}: {err}", manifest_path.display()));
+            let Some(entries) = manifest.get(section_name).and_then(toml::Value::as_array) else
+            {
+                continue;
+            };
+            for entry in entries
+            {
+                let table = entry.as_table().expect("manifest entry is a table");
+                assert!(
+                    !table.contains_key("native"),
+                    "{} declares a native implementation; package behavior belongs in checked-in WASM modules",
+                    manifest_path.display()
+                );
+                let module = table
+                    .get("module")
+                    .and_then(toml::Value::as_str)
+                    .unwrap_or_else(|| panic!("{} entry has no module", manifest_path.display()));
+                assert_eq!(
+                    table.get("contract").and_then(toml::Value::as_str),
+                    Some("1.0"),
+                    "{} entry {} declares the host contract",
+                    manifest_path.display(),
+                    module
+                );
+                let module_path = directory.join(module);
+                let bytes = fs::read(&module_path)
+                    .unwrap_or_else(|err| panic!("read declared module {}: {err}", module_path.display()));
+                assert!(
+                    bytes.starts_with(b"\0asm"),
+                    "declared module {} is not WebAssembly",
+                    module_path.display()
+                );
+                referenced.push(fs::canonicalize(&module_path).expect("canonical module path"));
+                if section_name == "plugin"
+                {
+                    let operations = table
+                        .get("operations")
+                        .and_then(toml::Value::as_array)
+                        .expect("plugin entry has operations");
+                    assert!(!operations.is_empty(), "plugin entry in {} has no operations", manifest_path.display());
+                }
+                else
+                {
+                    let capabilities = table
+                        .get("capabilities")
+                        .and_then(toml::Value::as_array)
+                        .expect("builtin codec entry has capabilities");
+                    assert!(!capabilities.is_empty(), "codec entry in {} has no capabilities", manifest_path.display());
+                }
+            }
+        }
+    }
+    for file in files_under(&packages_root)
+    {
+        if file.extension().and_then(|extension| return extension.to_str()) != Some("wasm")
+        {
+            continue;
+        }
+        let canonical = fs::canonicalize(&file).expect("canonical package module path");
+        assert!(
+            referenced.contains(&canonical),
+            "package module {} is not declared by any plugins.toml or codecs.toml",
+            file.display()
+        );
+    }
+}
+
+/// Every strategy concern in this repo is package/plugin-extensible, so a
+/// strategy enum may not silence `strategy-catalogue-has-extension` with a
+/// `closed-strategy` allowance.
+#[test]
+fn strategy_selection_types_stay_package_extensible()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for relative in [
+        "src/game_strategies",
+        "crates/sa-mod-manager-game-strategies/src",
+    ]
+    {
+        for file in rust_files(&root.join(relative))
+        {
+            let text = fs::read_to_string(&file).expect("read strategy source");
+            for (index, line) in text.lines().enumerate()
+            {
+                if line.trim_start().starts_with("//") && line.contains("closed-strategy")
+                {
+                    panic!(
+                        "{}:{} declares a closed strategy catalogue; strategy selection types here must keep a package/plugin extension variant",
+                        file.display(),
+                        index.saturating_add(1)
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Every declared plugin operation must be reached by production source that
+/// also invokes a plugin, so the vocabulary cannot accumulate dead operations.
+#[test]
+fn every_plugin_operation_is_dispatched_by_production_source()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let contract = fs::read_to_string(root.join("src/capabilities/plugin_operations.rs"))
+        .expect("read plugin operation vocabulary");
+    let mut variants = Vec::new();
+    let mut in_enum = false;
+    for line in contract.lines()
+    {
+        let trimmed = line.trim();
+        if trimmed.starts_with("pub(crate) enum PluginOperation")
+        {
+            in_enum = true;
+            continue;
+        }
+        if !in_enum
+        {
+            continue;
+        }
+        if trimmed == "}"
+        {
+            break;
+        }
+        if trimmed.is_empty() || trimmed.starts_with("//")
+        {
+            continue;
+        }
+        let name = trimmed
+            .split(|character: char| return !character.is_ascii_alphanumeric() && character != '_')
+            .next()
+            .unwrap_or("");
+        if !name.is_empty()
+        {
+            variants.push(name.to_string());
+        }
+    }
+    assert!(!variants.is_empty(), "the plugin operation enum declares no variants");
+    let mut dispatched: Vec<String> = Vec::new();
+    for file in rust_files(&root.join("src"))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source under repository")
+            .to_string_lossy()
+            .replace('\\', "/");
+        if relative == "src/capabilities/plugin_operations.rs"
+            || relative.ends_with("/tests.rs")
+            || relative.ends_with("_tests.rs")
+            || relative.contains("/tests/")
+        {
+            continue;
+        }
+        let text = match fs::read_to_string(&file)
+        {
+            Ok(text) => text,
+            Err(_) => continue,
+        };
+        if !text.contains("invoke_plugin(") && !text.contains("invoke_package_plugin(")
+        {
+            continue;
+        }
+        for variant in &variants
+        {
+            if text.contains(&format!("PluginOperation::{variant}"))
+                && !dispatched.contains(variant)
+            {
+                dispatched.push(variant.clone());
+            }
+        }
+    }
+    let missing: Vec<&String> = variants
+        .iter()
+        .filter(|variant| return !dispatched.contains(variant))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "plugin operations are declared but never passed to a production invoke_plugin call: {missing:?}"
+    );
+}
+
+/// The UI must never call the first-match compiled discovery helper directly:
+/// ambiguous roots have to flow through ambiguity-aware `GameContext` or the
+/// explicit root guard.
+#[test]
+fn ui_uses_ambiguity_aware_resolution_not_first_match_discovery()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    for file in rust_files(&root.join("src/ui"))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source under repository")
+            .to_string_lossy()
+            .replace('\\', "/");
+        if relative.contains("/tests/")
+            || relative.ends_with("/tests.rs")
+            || relative.ends_with("_tests.rs")
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("read UI source");
+        assert!(
+            !text.contains("discover_install_at("),
+            "{} calls first-match discover_install_at directly; use ambiguity-aware GameContext or ensure_unambiguous_root",
+            relative
+        );
+    }
+}
+
+/// Critical UI/workspace/CLI resolution entry points must keep their ambiguity
+/// guard or entry markers so the nomos guard-coverage rule keeps judging them.
+#[test]
+fn critical_resolution_entry_points_keep_ambiguity_guards()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let requirements: [(&str, &[&str]); 8] = [
+        (
+            "src/game/resolution.rs",
+            &[
+                "// resolution-context: GameContext",
+                "// resolution-outcome: GameResolution",
+                "// ambiguity-guard: ensure_unambiguous_root",
+                "pub(crate) fn ambiguity_error",
+                "pub(crate) fn ensure_unambiguous",
+            ],
+        ),
+        (
+            "src/ui/san_andreas_mod_ui/action_status.rs",
+            &[
+                "// ambiguity-entry: UI action runner",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/ui/state.rs",
+            &[
+                "// ambiguity-entry: UI state reload",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/workspace/state.rs",
+            &[
+                "// ambiguity-entry: workspace state setup",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/workspace/instances.rs",
+            &[
+                "// ambiguity-entry: instance root resolution",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/game_launch/install_guard.rs",
+            &[
+                "// ambiguity-entry: supported install guard",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/cli/game_root.rs",
+            &[
+                "// ambiguity-guard: checked_game_root",
+                "// ambiguity-guard: existing_game_root",
+                "// ambiguity-entry: CLI game root arguments",
+                "ensure_unambiguous_root",
+            ],
+        ),
+        (
+            "src/cli/global_options.rs",
+            &[
+                "// ambiguity-entry: CLI global game flag",
+                "existing_game_root(",
+            ],
+        ),
+    ];
+    for (path, required) in requirements
+    {
+        let text = fs::read_to_string(root.join(path))
+            .unwrap_or_else(|err| panic!("read {path}: {err}"));
+        for needle in required
+        {
+            assert!(
+                text.contains(needle),
+                "{path} no longer contains `{needle}`; ambiguity guard coverage regressed"
+            );
+        }
     }
 }

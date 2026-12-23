@@ -101,5 +101,18 @@ pub(super) fn read_manifest(directory: &Path) -> Result<StateBackupManifest, App
             manifest.version
         )));
     }
+    let mut seen: std::collections::BTreeSet<(&str, &str)> = std::collections::BTreeSet::new();
+    for file in &manifest.files
+    {
+        if !seen.insert((file.scope.as_str(), file.path.as_str()))
+        {
+            return Err(AppError::Usage(format!(
+                "state backup {} declares entry {} `{}` more than once",
+                path.display(),
+                file.scope,
+                file.path
+            )));
+        }
+    }
     return Ok(manifest);
 }

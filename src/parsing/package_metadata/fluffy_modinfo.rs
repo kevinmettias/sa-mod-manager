@@ -31,6 +31,7 @@ pub(super) fn parse_fluffy_modinfo(text: &str, source: &str) -> Option<PackageMe
         {
             continue;
         }
+        // dispatch-table: allow: third-party metadata field names
         match key.as_str()
         {
             "name" => name = Some(value.to_string()),

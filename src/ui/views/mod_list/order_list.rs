@@ -35,27 +35,22 @@ impl SanAndreasModUi
             RUNNING_STATUS_BLUE,
         );
         let overwritten_color = ui.visuals().warn_fg_color;
-        // Subsystem badges (ModLoader / CLEO / ASI) derived from each mod's
-        // install-root kinds — always shown, no content scan required.
-        let subsystems: std::collections::BTreeMap<String, (bool, bool, bool)> = self
+        // Subsystem badges derived from each mod's install-root kinds through
+        // the package-declared content category catalogue.
+        let subsystems: std::collections::BTreeMap<String, Vec<crate::model::ContentCategory>> = self
             .state
             .mods
             .iter()
             .map(|item| {
-                let mut modloader = false;
-                let mut cleo = false;
-                let mut asi = false;
+                let mut categories = std::collections::BTreeSet::new();
                 for root in &item.config.install_roots
                 {
-                    match root.kind.to_ascii_lowercase().as_str()
+                    if let Some(category) = crate::model::ContentCategory::matching_kind(&root.kind)
                     {
-                        "modloader" => modloader = true,
-                        "cleo" | "cleo_text" | "cleo_plugin" => cleo = true,
-                        "asi" | "plugin" => asi = true,
-                        _ => {}
+                        categories.insert(category);
                     }
                 }
-                (item.config.id.clone(), (modloader, cleo, asi))
+                (item.config.id.clone(), categories.into_iter().collect())
             })
             .collect();
         // Per-mod color label + note presence, snapshotted so rows read them
@@ -373,41 +368,21 @@ impl SanAndreasModUi
                                         name.on_hover_text(hover);
                                     }
                                 });
-                                // Subsystem badges (always on): which loader systems
-                                // this mod installs into.
+                                // Subsystem badges (always on): the package-declared
+                                // categories this mod's install-root kinds belong to.
                                 table_cell(ui, SUBSYS_W, |ui| {
-                                    if let Some((modloader, cleo, asi)) =
-                                        subsystems.get(&entry.id).copied()
+                                    if let Some(categories) = subsystems.get(&entry.id)
                                     {
-                                        if modloader
+                                        for (index, category) in categories.iter().enumerate()
                                         {
-                                            let modloader_color = egui::Color32::from_rgb(
-                                                MODLOADER_BADGE_RED,
-                                                MODLOADER_BADGE_GREEN,
-                                                MODLOADER_BADGE_BLUE,
-                                            );
-                                            ui.colored_label(modloader_color, "M")
-                                                .on_hover_text("ModLoader mod");
-                                        }
-                                        if cleo
-                                        {
-                                            let cleo_color = egui::Color32::from_rgb(
-                                                RUNNING_STATUS_RED,
-                                                RUNNING_STATUS_GREEN,
-                                                RUNNING_STATUS_BLUE,
-                                            );
-                                            ui.colored_label(cleo_color, "C")
-                                                .on_hover_text("CLEO script");
-                                        }
-                                        if asi
-                                        {
-                                            let asi_color = egui::Color32::from_rgb(
-                                                ASI_BADGE_RED,
-                                                ASI_BADGE_GREEN,
-                                                ASI_BADGE_BLUE,
-                                            );
-                                            ui.colored_label(asi_color, "A")
-                                                .on_hover_text("ASI plugin");
+                                            let color = match index % 3
+                                            {
+                                                0 => ui.visuals().hyperlink_color,
+                                                1 => ui.visuals().warn_fg_color,
+                                                _ => ui.visuals().error_fg_color,
+                                            };
+                                            ui.colored_label(color, category.short_label())
+                                                .on_hover_text(category.label());
                                         }
                                     }
                                 });

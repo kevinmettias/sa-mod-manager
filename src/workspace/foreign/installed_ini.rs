@@ -57,6 +57,7 @@ pub(crate) fn parse_installed_ini(text: &str) -> Vec<ForeignInstalledMod>
             continue;
         };
         let value = value.trim();
+        // dispatch-table: allow: external manager ini field names
         match key.trim().to_ascii_lowercase().as_str()
         {
             "modname" => active.name = Some(value.to_string()),

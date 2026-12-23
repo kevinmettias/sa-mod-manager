@@ -20,7 +20,7 @@ use self::game_inventory::{bootstrap_and_root_asis, count_files, direct_changes}
 pub(crate) use self::adopted_profile::{AdoptApply, ProfileMerge, apply_adopt};
 use self::identity_overrides::{adopt_existing_matched, AdoptMatchRequest, identity_root_overrides};
 use self::local_packages::{local_package_configs, create_local_package};
-use self::live_folders::{AdoptRoots, live_folder, has_adapter_identity_roots};
+use self::live_folders::{AdoptRoots, adopt_roots_for, live_folder};
 
 /// Adopt confidence by evidence strength, strongest first.
 const CONFIDENCE_EXACT_ID: f32 = 0.9;
@@ -192,17 +192,17 @@ fn collect_modloader_adopt(
         .map_or(0, |folder| count_files(&game_root.join(folder)));
     let direct_changes = direct_changes(game_root, spec);
     let mut warnings = Vec::new();
+    let loader_label = crate::model::ContentCategory::viewer_label(ContentViewerKind::LoaderFolders, "Loader");
     if !crate::workspace::modloader_layout(game_root)
         .is_some_and(|layout| layout.folder.is_dir())
     {
-        warnings.push("No modloader/ folder found; nothing to adopt there.".to_string());
+        warnings.push(format!("No {loader_label} folder found; nothing to adopt there."));
     }
     if candidates.iter().any(|candidate| candidate.matched_mod.is_none())
     {
-        warnings.push(
-            "Some modloader folders do not match a manager mod; they are listed as local/unmatched."
-                .to_string(),
-        );
+        warnings.push(format!(
+            "Some {loader_label} folders do not match a manager mod; they are listed as local/unmatched."
+        ));
     }
     if !direct_changes.is_empty()
     {

@@ -3,7 +3,7 @@
 
 use crate::finding::{Finding, FindingDraft, Severity};
 use std::collections::BTreeSet;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 /// How many unmanaged folder names one finding lists as evidence.

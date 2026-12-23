@@ -71,9 +71,7 @@ pub(crate) fn badge_revision(game_root: &Path, profile: &str) -> Option<String>
 
 fn overrides_path(game_root: &Path, profile: &str) -> PathBuf
 {
-    return state_directory(game_root)
-        .join("modloader_priority")
-        .join(format!("{}.json", safe_name(profile)));
+    return super::modloader_priority::overrides_path(&state_directory(game_root), profile);
 }
 
 pub(crate) fn load_badge_cache(

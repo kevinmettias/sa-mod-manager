@@ -19,6 +19,7 @@ pub(crate) struct StorefrontFetchReport
     pub(crate) verified: Option<bool>,
 }
 
+// multi-match-resolution: storefront asset selection
 pub(super) fn selected_asset(
     assets: &[StorefrontAsset],
     name: Option<&str>,
@@ -26,13 +27,19 @@ pub(super) fn selected_asset(
 {
     if let Some(name) = name
     {
-        return assets
+        let matches: Vec<&StorefrontAsset> = assets
             .iter()
-            .find(|asset| asset.name.eq_ignore_ascii_case(name))
-            .cloned()
-            .ok_or_else(|| {
-                AppError::Usage(format!("release has no asset named `{name}`"))
-            });
+            .filter(|asset| return asset.name.eq_ignore_ascii_case(name))
+            .collect();
+        if matches.len() > 1
+        {
+            return Err(AppError::Usage(format!(
+                "release has more than one asset named `{name}`"
+            )));
+        }
+        return matches.first().map(|asset| return (*asset).clone()).ok_or_else(|| {
+            return AppError::Usage(format!("release has no asset named `{name}`"));
+        });
     }
     return match assets
     {

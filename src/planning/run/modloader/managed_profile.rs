@@ -153,6 +153,7 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
         game_root: context.game_root,
         backup_root: context.backup_root,
         journal,
+        deployment: crate::planning::DeploymentExecution::default(),
     };
     return apply_generated_bytes_with_journal(&bytes, &ini_path, &mut copy_context);
 }

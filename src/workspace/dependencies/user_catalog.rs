@@ -63,6 +63,19 @@ pub(super) fn dependency_catalog_with(path: Option<&Path>) -> Vec<Dependency>
         log_warn!("dependency catalog `{}` is not valid JSON", path.display());
         return catalog;
     };
+    let mut seen_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in &file.dependencies
+    {
+        let id = safe_name(&entry.id);
+        if !seen_ids.insert(id.clone())
+        {
+            log_warn!(
+                "dependency catalog `{}` declares `{id}` more than once; ignoring the catalog",
+                path.display()
+            );
+            return catalog;
+        }
+    }
     for entry in file.dependencies
     {
         let id = safe_name(&entry.id);

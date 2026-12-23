@@ -6,6 +6,7 @@ use crate::prelude::*;
 pub(crate) fn normalize_scheme_label(label: &str) -> Option<crate::model::VersionScheme>
 {
     let normalized = label.trim().to_ascii_lowercase();
+    // dispatch-table: allow: update scheme label vocabulary
     return match normalized.as_str()
     {
         "numeric" | "number" => Some(crate::model::VersionScheme::Numeric),

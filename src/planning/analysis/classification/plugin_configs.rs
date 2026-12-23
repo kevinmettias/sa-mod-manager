@@ -30,6 +30,7 @@ pub(in crate::planning::analysis) fn matching_plugin_stem(plugin_stems: &BTreeSe
 /// plugin is the shared stem; the container format is incidental (a patch may
 /// use `.ini`, `.toml`, `.json`, `.yaml` or `.xml`), so any known config
 /// format counts.
+// extension-vocabulary: allow: generic configuration file formats recognized beside plugins
 pub(in crate::planning::analysis) const PLUGIN_CONFIG_EXTENSIONS: [&str; 7] = ["ini", "cfg", "toml", "json", "yaml", "yml", "xml"];
 
 pub(crate) fn plugin_config_stem(name: &str) -> Option<&str>
@@ -235,7 +236,7 @@ pub(in crate::planning::analysis) fn mark_plugin_config_siblings(
         let mut notes = BTreeSet::new();
         if script_config
         {
-            notes.insert("CLEO config stays beside its script".to_string());
+            notes.insert("script config stays beside its script".to_string());
         }
         else if let Some(stem) = &stem
         {

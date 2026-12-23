@@ -37,6 +37,7 @@ fn copies_a_single_file_install_root_into_the_target_directory()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context)
         .expect("the test fixture is created before this assertion reads it");
@@ -87,6 +88,7 @@ fn single_file_root_is_incremental_like_a_tree()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
     apply_copy_tree_with_journal(&source, &game_root, &mut context)
         .expect("the test fixture is created before this assertion reads it");

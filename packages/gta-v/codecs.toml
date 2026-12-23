@@ -1,5 +1,7 @@
-# Codec implementations the host provides for GTA V package data.
+# Codec modules the GTA V package provides for its own data.
 
 [[builtin]]
 id = "gta-v.save"
-implementation = "gta-v.save"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["decrypt_save"]

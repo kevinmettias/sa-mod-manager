@@ -188,32 +188,56 @@ pub(crate) fn fetch_github_release_matching(
 
 /// Pick the release asset to download. An explicit pattern decides alone: a
 /// release with no asset it matches has none to download, since another
-/// archive (another game's build) would pass its own hash check. Without a
-/// pattern a zip, 7z or rar archive is preferred over source archives.
+/// archive (another game's build) would pass its own hash check. More than
+/// one matching asset is an ambiguity error, never a first-asset choice.
+/// Without a pattern a zip, 7z or rar archive is preferred over source
+/// archives; multiple preferred archives are also an ambiguity error.
+// multi-match-resolution: github release asset selection
 pub(crate) fn select_github_asset<'a>(
     release: &'a GitHubRelease,
     pattern: Option<&str>,
-) -> Option<&'a GitHubAsset>
+) -> Result<Option<&'a GitHubAsset>, String>
 {
     if let Some(pattern) = pattern.map(str::trim).filter(|pattern| !pattern.is_empty())
     {
         let pattern = pattern.to_ascii_lowercase();
-        return release
+        let matches: Vec<&GitHubAsset> = release
             .assets
             .iter()
-            .find(|asset| asset.name.to_ascii_lowercase().contains(&pattern));
+            .filter(|asset| return asset.name.to_ascii_lowercase().contains(&pattern))
+            .collect();
+        if matches.len() > 1
+        {
+            let names: Vec<&str> = matches.iter().map(|asset| return asset.name.as_str()).collect();
+            return Err(format!(
+                "asset pattern `{pattern}` matches more than one release asset ({}); use a more specific pattern",
+                names.join(", ")
+            ));
+        }
+        return Ok(matches.into_iter().next());
     }
     for extension in [".zip", ".7z", ".rar"]
     {
-        if let Some(asset) = release
+        let matches: Vec<&GitHubAsset> = release
             .assets
             .iter()
-            .find(|asset| asset.name.to_ascii_lowercase().ends_with(extension))
+            .filter(|asset| return asset.name.to_ascii_lowercase().ends_with(extension))
+            .collect();
+        if matches.len() > 1
         {
-            return Some(asset);
+            let names: Vec<&str> = matches.iter().map(|asset| return asset.name.as_str()).collect();
+            return Err(format!(
+                "release {} has more than one {extension} asset ({}); set an asset pattern",
+                release.tag,
+                names.join(", ")
+            ));
+        }
+        if let Some(asset) = matches.into_iter().next()
+        {
+            return Ok(Some(asset));
         }
     }
-    return release.assets.first();
+    return Ok(release.assets.first());
 }
 
 pub(super) fn github_get_json(owner: &str, repo: &str, suffix: &str) -> Result<serde_json::Value, AppError>

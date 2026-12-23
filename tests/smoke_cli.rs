@@ -2266,7 +2266,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         String::from_utf8_lossy(&inspected_save.stderr)
     );
     assert!(
-        inspected_save_text.contains("no loaded package enables the compiled GTA SA save codec"),
+        inspected_save_text.contains("no loaded package enables save metadata inspection"),
         "package-less save inspection reports the missing package capability: {inspected_save_text}"
     );
     let archive_fixture = root.join("gta3.img");
@@ -2283,7 +2283,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     assert!(
         inspected_archive_text
-            .contains("no loaded package enables the compiled GTA SA IMG archive codec"),
+            .contains("no loaded package enables the IMG archive plugin"),
         "package-less asset inspection reports the missing package capability: {inspected_archive_text}"
     );
     let special_k_local = run_failing_with_env(
@@ -2298,7 +2298,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     assert!(
         special_k_local_text
-            .contains("no loaded package enables the compiled Special K local wrapper"),
+            .contains("no loaded package enables the Special K plugin"),
         "package-less Special K local status reports the missing package capability: {special_k_local_text}"
     );
     let special_k_root = root.join("special-k");
@@ -2321,7 +2321,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         String::from_utf8_lossy(&special_k_status.stderr)
     );
     assert!(
-        special_k_status_text.contains("no loaded package enables the compiled Special K support"),
+        special_k_status_text.contains("no loaded package enables the Special K plugin"),
         "package-less Special K status reports the missing package capability: {special_k_status_text}"
     );
     let modloader_prune = run_failing_with_env(
@@ -2335,7 +2335,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
         String::from_utf8_lossy(&modloader_prune.stderr)
     );
     assert!(
-        modloader_prune_text.contains("ModLoader runtime is not declared by the loaded game package"),
+        modloader_prune_text.contains("runtime is not declared by the loaded game package"),
         "package-less ModLoader config operations report the missing package runtime: {modloader_prune_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");
@@ -2470,7 +2470,7 @@ fn removing_gta_sa_package_leaves_no_compiled_save_or_archive_support()
         String::from_utf8_lossy(&inspected_save.stderr)
     );
     assert!(
-        inspected_save_text.contains("no loaded package enables the compiled GTA SA save codec"),
+        inspected_save_text.contains("no loaded package enables save metadata inspection"),
         "removing the gta-sa package removes compiled save support even while other packages load: {inspected_save_text}"
     );
     let archive_fixture = root.join("gta3.img");
@@ -2487,7 +2487,7 @@ fn removing_gta_sa_package_leaves_no_compiled_save_or_archive_support()
     );
     assert!(
         inspected_archive_text
-            .contains("no loaded package enables the compiled GTA SA IMG archive codec"),
+            .contains("no loaded package enables the IMG archive plugin"),
         "removing the gta-sa package removes compiled archive support even while other packages load: {inspected_archive_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

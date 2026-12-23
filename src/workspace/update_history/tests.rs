@@ -282,3 +282,29 @@ fn fixture() -> PathBuf
     .fixture("write config");
     return root;
 }
+
+#[test]
+fn version_index_refuses_duplicate_version_keys()
+{
+    let root = fixture();
+    let entry = ModVersionEntry {
+        key: "same".to_string(),
+        captured_unix: 1,
+        reason: "test".to_string(),
+        release_version: None,
+        source_tree_sha256: None,
+        snapshot_tree_sha256: None,
+        files: 0,
+        bytes: 0,
+    };
+    let index = ModVersionIndex {
+        version: 1,
+        mod_id: "m".to_string(),
+        entries: vec![entry.clone(), entry],
+    };
+    write_index(&root, &index).fixture("write duplicate versions");
+    let error = read_index(&root, "m").expect_err("duplicate version keys are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    assert!(error.to_string().contains("same"), "{error}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

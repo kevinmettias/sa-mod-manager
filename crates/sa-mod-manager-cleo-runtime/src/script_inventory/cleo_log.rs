@@ -2,7 +2,7 @@
 
 use crate::CleoLayout;
 use sa_mod_manager_cleo_diagnostics::parse_cleo_log;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 
 /// Log samples and file signatures read by this part.
 pub(super) const ERROR_SAMPLE_LIMIT: usize = 10;
@@ -26,34 +26,34 @@ pub(super) fn print_cleo_log_diagnostics(layout: Option<&CleoLayout>)
     let summary = parse_cleo_log(&text);
     if summary.is_clean()
     {
-        println!(
+        inventory_println!(
             "{label:<16}: {} lines, no script load failures",
             summary.total_lines
         );
         return;
     }
-    println!("{label:<16}: {} lines", summary.total_lines);
+    inventory_println!("{label:<16}: {} lines", summary.total_lines);
     if !summary.failed_scripts.is_empty()
     {
-        println!(
+        inventory_println!(
             "  {} script(s) FAILED to load:",
             summary.failed_scripts.len()
         );
         for name in &summary.failed_scripts
         {
-            println!("    {name}");
+            inventory_println!("    {name}");
         }
     }
     if !summary.errors.is_empty()
     {
         let shown = summary.errors.len().min(ERROR_SAMPLE_LIMIT);
-        println!(
+        inventory_println!(
             "  {} error line(s) (showing {shown}):",
             summary.errors.len()
         );
         for line in summary.errors.iter().take(shown)
         {
-            println!("    {line}");
+            inventory_println!("    {line}");
         }
     }
 }

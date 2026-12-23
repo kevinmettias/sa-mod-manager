@@ -130,7 +130,7 @@ pub(super) fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppErro
     {
         println!("  {item}");
     }
-    println!("CLEO files: {}", report.cleo_files);
+    println!("Script files: {}", report.cleo_files);
     println!("direct candidates: {}", report.direct_changes.len());
     for change in &report.direct_changes
     {

@@ -158,3 +158,70 @@ fn an_edit_writes_back_to_the_profile_file_it_read()
     );
     remove_test_profile(&root);
 }
+
+#[test]
+fn profile_json_refuses_duplicate_mod_ids()
+{
+    let game_root = test_root("profile_duplicate_mods");
+    ensure_state(&game_root).expect("fixture state exists");
+    let mut profile = ProfileJson {
+        name: "duplicate".to_string(),
+        ..Default::default()
+    };
+    for _ in 0..2
+    {
+        profile.mods.push(ProfileModEntry {
+            id: "same-mod".to_string(),
+            enabled: true,
+            load_order: 0,
+            config: game_root
+                .join(".sa-mod-manager")
+                .join("mods")
+                .join("same-mod")
+                .join("mod.json"),
+            root_overrides: BTreeMap::new(),
+        });
+    }
+    write_profile_json(&game_root, &profile).expect("fixture profile written");
+    let error = load_profile_for_edit(&game_root, "duplicate").expect_err("duplicate mods are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    assert!(error.to_string().contains("same-mod"), "{error}");
+}
+
+#[test]
+fn profile_json_refuses_normalized_duplicate_root_overrides()
+{
+    let game_root = test_root("profile_duplicate_root_overrides");
+    ensure_state(&game_root).expect("fixture state exists");
+    let mut root_overrides = BTreeMap::new();
+    for source in ["CLEO", "cleo"]
+    {
+        root_overrides.insert(
+            source.to_string(),
+            ProfileRootOverride {
+                enabled: Some(true),
+                target: None,
+            },
+        );
+    }
+    let profile = ProfileJson {
+        name: "duplicate-root".to_string(),
+        mods: vec![ProfileModEntry {
+            id: "mod".to_string(),
+            enabled: true,
+            load_order: 0,
+            config: game_root
+                .join(".sa-mod-manager")
+                .join("mods")
+                .join("mod")
+                .join("mod.json"),
+            root_overrides,
+        }],
+        ..Default::default()
+    };
+    write_profile_json(&game_root, &profile).expect("fixture profile written");
+    let error = load_profile_for_edit(&game_root, "duplicate-root")
+        .expect_err("duplicate normalized root overrides are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    assert!(error.to_string().contains("cleo"), "{error}");
+}

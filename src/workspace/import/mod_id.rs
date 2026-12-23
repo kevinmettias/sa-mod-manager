@@ -74,6 +74,7 @@ pub(super) fn package_identity_name(path: &Path) -> String
         .extension()
         .and_then(|extension| extension.to_str())
         .map(|extension| {
+            // extension-vocabulary: allow: generic archive container formats the host imports
             matches!(
                 extension.to_ascii_lowercase().as_str(),
                 "zip" | "7z" | "rar" | "wrap"

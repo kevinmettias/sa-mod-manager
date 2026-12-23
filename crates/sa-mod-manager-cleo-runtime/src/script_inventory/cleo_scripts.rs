@@ -32,13 +32,13 @@ pub(super) fn print_cleo_subfolder_scripts(layout: Option<&CleoLayout>)
     {
         return;
     }
-    println!(
+    inventory_println!(
         "  WARNING: {} CLEO script(s) are in CLEO subfolders and will NOT load (CLEO scans CLEO/ non-recursively):",
         stray.len()
     );
     for path in stray
     {
-        println!("    {}", path.display());
+        inventory_println!("    {}", path.display());
     }
 }
 
@@ -96,11 +96,11 @@ fn is_script_in_stray_subfolder(cleo_dir: &Path, path: &Path, known: &BTreeSet<S
 
 pub(super) fn print_cleo_scripts(layout: Option<&CleoLayout>, cleo_scripts: &[PathBuf])
 {
-    println!("CLEO scripts   : {}", cleo_scripts.len());
+    inventory_println!("CLEO scripts   : {}", cleo_scripts.len());
     for path in cleo_scripts
     {
         let label = cleo_script_version(path, layout).unwrap_or("unknown");
-        println!("  {} [{label}]", path.display());
+        inventory_println!("  {} [{label}]", path.display());
     }
     let compat = cleo_scripts
         .iter()
@@ -110,7 +110,7 @@ pub(super) fn print_cleo_scripts(layout: Option<&CleoLayout>, cleo_scripts: &[Pa
         .count();
     if compat > 0
     {
-        println!(
+        inventory_println!(
             "  NOTE: {compat} script(s) run in CLEO3/CLEO4 compatibility mode (.cs4/.cs3); they need a CLEO build that still supports that mode"
         );
     }

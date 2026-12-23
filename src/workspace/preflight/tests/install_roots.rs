@@ -317,7 +317,7 @@ fn a_plugin_imported_for_cleo_5_on_a_cleo_4_game_is_named()
     let named = report
         .warnings
         .iter()
-        .any(|warning| warning.contains("CLEO 4") && warning.contains("profile-root-target p ini IniFiles.cleo CLEO"));
+        .any(|warning| warning.contains("loads plugins from") && warning.contains("profile-root-target p ini IniFiles.cleo CLEO"));
     assert!(named, "{:?}", report.warnings);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

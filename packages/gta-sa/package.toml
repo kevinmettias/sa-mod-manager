@@ -2,11 +2,7 @@ id = "gta-sa"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "gta-sa"
-capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibility", "compatibility-rules", "discovery", "game", "variants", "codecs", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "diagnostics", "bootstrap", "context-rules", "dependencies", "infrastructure"]
+capabilities = ["readme", "deployment", "conflicts", "load-order", "compatibility", "compatibility-rules", "discovery", "game", "variants", "codecs", "save-layout", "progress", "world-map", "adopt", "placement", "saves", "launch", "diagnostics", "bootstrap", "context-rules", "dependencies", "infrastructure", "plugins"]
+# compiled-domain: allow: package adapter identity flag
 compiled_adapter = true
-compiled_save_codec = true
-compiled_img_archive = true
-compiled_special_k = true
-compiled_readme_heuristic = true
-compiled_version_detector = true
 depends = ["patch-payloads >= 0.1.0", "openiv-payloads >= 0.1.0", "runtime-loaders >= 0.1.0", "readme-runtimes >= 0.1.0"]

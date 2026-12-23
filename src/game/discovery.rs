@@ -6,10 +6,16 @@ use crate::capabilities::package_store::{LoadedPackage, PackageSet};
 
 /// Inspect one directory as a game root (or a Steam wrapper containing a nested
 /// game root). Returns `None` when no loaded package declares a matching
-/// executable and variant.
+/// executable and variant, or when more than one package claims the root.
+// multi-match-resolution: single-install discovery
 pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
 {
-    return matching_installs(root).into_iter().next();
+    let mut installs = matching_installs(root);
+    if installs.len() == 1
+    {
+        return installs.pop();
+    }
+    return None;
 }
 
 /// Every loaded package whose discovery markers are present at `root`, in
@@ -30,7 +36,7 @@ type PackageSignature = Vec<(PathBuf, Option<std::time::SystemTime>)>;
 /// package directories and manifests are unchanged. Discovery runs often in
 /// one command or UI frame; re-parsing and hashing every package each time is
 /// needlessly expensive.
-fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
+pub(super) fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
 {
     static CACHE: std::sync::OnceLock<
         std::sync::Mutex<Option<(PackageSignature, std::sync::Arc<PackageSet>)>>,
@@ -89,15 +95,11 @@ pub(crate) fn matching_installs_with_packages(
         {
             continue;
         }
-        let Some(discovery) = package.discovery.as_ref() else
-        {
-            continue;
-        };
-        let Some((game_root, executable)) = discovery.matched_install(root) else
-        {
-            continue;
-        };
         let Some(resolved) = packages.resolved(&record.id) else
+        {
+            continue;
+        };
+        let Some((game_root, executable)) = package_matched_install(&resolved, root) else
         {
             continue;
         };
@@ -110,7 +112,136 @@ pub(crate) fn matching_installs_with_packages(
     return installs;
 }
 
-fn install_from_package(
+/// The game root and executable a loaded package claims for `root`: a
+/// package-contributed `discover_install` plugin runs first (it can recognise
+/// layouts the declarative discovery spec cannot express), then the package's
+/// `discovery.toml` markers.
+pub(crate) fn package_matched_install(
+    package: &LoadedPackage,
+    root: &Path,
+) -> Option<(PathBuf, String)>
+{
+    if let Some(plugins) = package.plugins.as_ref()
+    {
+        for plugin in &plugins.plugins
+        {
+            if !plugin.declares_operation(crate::capabilities::PluginOperation::DiscoverInstall)
+            {
+                continue;
+            }
+            match discover_install_with_plugin(plugin, root)
+            {
+                Ok(Some(matched)) => return Some(matched),
+                Ok(None) =>
+                {}
+                Err(err) =>
+                {
+                    log_warn!("discovery plugin `{}`: {err}", plugin.id);
+                }
+            }
+        }
+    }
+    return package
+        .discovery
+        .as_ref()
+        .and_then(|discovery| discovery.matched_install(root));
+}
+
+/// Invoke one package discovery plugin against `root` and validate the root
+/// and executable it names.
+pub(crate) fn discover_install_with_plugin(
+    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+    root: &Path,
+) -> Result<Option<(PathBuf, String)>, crate::prelude::AppError>
+{
+    let invalid = |reason: String| {
+        return crate::prelude::AppError::Usage(format!(
+            "plugin `{}` discovery: {reason}",
+            plugin.id
+        ));
+    };
+    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+        plugin,
+        root,
+        crate::capabilities::PluginOperation::DiscoverInstall.id(),
+        &serde_json::json!({ "root": "." }),
+    )?;
+    let Some(matched) = response.get("matched").and_then(serde_json::Value::as_bool) else
+    {
+        return Err(invalid("response must have a boolean `matched`".to_string()));
+    };
+    if !matched
+    {
+        return Ok(None);
+    }
+    let Some(executable_text) = response.get("executable").and_then(serde_json::Value::as_str) else
+    {
+        return Err(invalid("a match must name a string `executable`".to_string()));
+    };
+    let executable_relative = crate::parsing::path_from_package_root(executable_text)
+        .map_err(|reason| return invalid(format!("executable `{executable_text}`: {reason}")))?;
+    if executable_relative.as_os_str().is_empty()
+    {
+        return Err(invalid("executable must name a file under the game root".to_string()));
+    }
+    let game_root_relative = match response.get("game_root")
+    {
+        None | Some(serde_json::Value::Null) => PathBuf::new(),
+        Some(serde_json::Value::String(text)) =>
+        {
+            if text.trim().is_empty() || text.trim() == "."
+            {
+                PathBuf::new()
+            }
+            else
+            {
+                crate::parsing::path_from_package_root(text).map_err(|reason| {
+                    return invalid(format!("game_root `{text}`: {reason}"));
+                })?
+            }
+        }
+        Some(_) => return Err(invalid("`game_root` must be a string or null".to_string())),
+    };
+    let game_root = if game_root_relative.as_os_str().is_empty()
+    {
+        root.to_path_buf()
+    }
+    else
+    {
+        root.join(&game_root_relative)
+    };
+    let root_canonical = fs::canonicalize(root)
+        .map_err(|reason| return invalid(format!("root: {reason}")))?;
+    let game_root_canonical = fs::canonicalize(&game_root)
+        .map_err(|reason| return invalid(format!("game_root: {reason}")))?;
+    if !game_root_canonical.starts_with(&root_canonical)
+    {
+        return Err(invalid("game_root escapes the discovered root".to_string()));
+    }
+    if !game_root_canonical.is_dir()
+    {
+        return Err(invalid("game_root is not a directory".to_string()));
+    }
+    let executable_path = game_root.join(&executable_relative);
+    let executable_canonical = fs::canonicalize(&executable_path)
+        .map_err(|reason| return invalid(format!("executable `{executable_text}`: {reason}")))?;
+    if !executable_canonical.starts_with(&game_root_canonical)
+    {
+        return Err(invalid("executable escapes the game root".to_string()));
+    }
+    if !executable_canonical.is_file()
+    {
+        return Err(invalid(format!(
+            "executable `{executable_text}` is not a file under the game root"
+        )));
+    }
+    return Ok(Some((
+        game_root,
+        executable_relative.to_string_lossy().replace('\\', "/"),
+    )));
+}
+
+pub(super) fn install_from_package(
     package: &LoadedPackage,
     game_root: &Path,
     matched_executable: &str,
@@ -220,11 +351,12 @@ pub(crate) fn install_root_for(path: &Path) -> PathBuf
     // root: a relative one (`--game .`) read from another working folder named
     // other files, so a run prepared with it could not be cleaned up elsewhere.
     let path = crate::reporting::absolute_path(without_stray_quote(path));
-    if let Some(install) = discover_install_at(&path)
+    let context = crate::game::GameContext::resolve(&path);
+    if let Some(install) = context.install.as_ref()
     {
-        return PathBuf::from(install.root);
+        return PathBuf::from(&install.root);
     }
-    if let Some(external) = crate::game::GameContext::resolve(&path).external_install()
+    if let Some(external) = context.external_install()
     {
         return external.root;
     }
@@ -264,14 +396,31 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
 {
     let packages = platform_packages()
         .unwrap_or_else(|| std::sync::Arc::new(PackageSet::default()));
+    return discover_installs_with_packages(roots, packages.as_ref());
+}
 
+/// Discover installs under each root using a caller-supplied package registry.
+/// Ambiguous roots are omitted rather than assigned to the first package.
+// multi-match-resolution: bounded install discovery
+pub(super) fn discover_installs_with_packages(
+    roots: &[PathBuf],
+    packages: &PackageSet,
+) -> Vec<GameInstall>
+{
     let mut installs = Vec::new();
     for root in roots
     {
-        if let Some(install) =
-            matching_installs_with_packages(root, packages.as_ref()).into_iter().next()
+        if !matches!(
+            super::resolution::resolve_game_at(root, packages),
+            super::GameResolution::Ambiguous(_)
+        )
         {
-            installs.push(install);
+            let mut matched = matching_installs_with_packages(root, packages);
+            if matched.len() == 1
+                && let Some(install) = matched.pop()
+            {
+                installs.push(install);
+            }
         }
         let Ok(entries) = fs::read_dir(root) else
         {
@@ -283,9 +432,17 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
             {
                 continue;
             }
-            if let Some(install) = matching_installs_with_packages(&entry.path(), packages.as_ref())
-                .into_iter()
-                .next()
+            if matches!(
+                super::resolution::resolve_game_at(&entry.path(), packages),
+                super::GameResolution::Ambiguous(_)
+            )
+            {
+                continue;
+            }
+            let mut matched =
+                matching_installs_with_packages(&entry.path(), packages);
+            if matched.len() == 1
+                && let Some(install) = matched.pop()
             {
                 installs.push(install);
             }
@@ -299,4 +456,62 @@ pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
 pub(super) fn install_id(game: &GameId, root: &Path) -> String
 {
     return safe_name(&format!("{}-{}", game.as_str(), root.display()));
+}
+
+#[cfg(test)]
+mod plugin_tests
+{
+    use super::*;
+    use crate::test_support::{remove_fixture_tree, stub_plugin, test_fixture_root};
+
+    #[test]
+    fn a_discovery_plugin_can_recognise_a_nested_install_root()
+    {
+        let root = test_fixture_root("discovery-plugin");
+        fs::create_dir_all(root.join("nested")).expect("create nested root");
+        fs::write(root.join("nested/Game.exe"), b"exe").expect("write executable");
+        let plugin = stub_plugin(
+            &root.join("plugin"),
+            "seventh.discovery",
+            &["discover_install"],
+            r#"{"matched":true,"game_root":"nested","executable":"Game.exe"}"#,
+        );
+        let matched = discover_install_with_plugin(&plugin, &root)
+            .expect("discovery plugin matches")
+            .expect("nested install");
+        assert_eq!(matched.0, root.join("nested"));
+        assert_eq!(matched.1, "Game.exe");
+
+        let abstain = stub_plugin(
+            &root.join("abstain"),
+            "seventh.abstain",
+            &["discover_install"],
+            r#"{"matched":false}"#,
+        );
+        assert!(
+            discover_install_with_plugin(&abstain, &root)
+                .expect("abstaining plugin is valid")
+                .is_none()
+        );
+
+        let escaping = stub_plugin(
+            &root.join("escaping"),
+            "seventh.escaping",
+            &["discover_install"],
+            r#"{"matched":true,"game_root":"../outside","executable":"Game.exe"}"#,
+        );
+        let error = discover_install_with_plugin(&escaping, &root)
+            .expect_err("escaping discovery game root is refused");
+        assert!(error.to_string().contains("unsafe"), "{error}");
+        let missing = stub_plugin(
+            &root.join("missing"),
+            "seventh.missing",
+            &["discover_install"],
+            r#"{"matched":true,"executable":"Missing.exe"}"#,
+        );
+        let error = discover_install_with_plugin(&missing, &root)
+            .expect_err("missing executable is refused");
+        assert!(error.to_string().contains("executable"), "{error}");
+        remove_fixture_tree(&root);
+    }
 }

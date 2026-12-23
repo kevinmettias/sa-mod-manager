@@ -21,30 +21,26 @@ pub(super) fn collect_saints_row_doctor(
     {
         Some(spec) =>
         {
-            (spec.runtime_patch_names.as_slice(), spec.runtime_patch_prefixes.as_slice())
+            (spec.runtime_patch_names.clone(), spec.runtime_patch_prefixes.clone())
         }
-        None => (empty_names.as_slice(), empty_names.as_slice()),
+        None => (empty_names.clone(), empty_names),
     };
-    let read_text = |path: &Path| read_text_any_encoding(path);
-    let read_capped = |path: &Path, limit: u64| {
-        return crate::prelude::read_capped(path, limit).map_err(|error| error.to_string());
-    };
-    let pe_large_address_aware =
-        |path: &Path| super::super::bootstrap::pe_large_address_aware(path);
-    let context = sa_mod_manager_game_doctors::SaintsRowContext {
-        game_root,
-        install_root: Path::new(&install.root),
-        variant_executables: &variant_executables,
-        runtime_patch_names,
-        runtime_patch_prefixes,
-        max_log_tail_bytes: MAX_LOG_TAIL_BYTES,
-        max_control_file_bytes: MAX_CONTROL_FILE_BYTES,
-        read_text: &read_text,
-        read_capped: &read_capped,
-        pe_large_address_aware: &pe_large_address_aware,
-    };
-    let mut findings = super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::collect_saints_row_findings(&context, doctor_profile),
+    let install_root = Path::new(&install.root);
+    let root = super::plugin_root(&[game_root, install_root]);
+    let mut findings = super::doctor_findings(
+        "saints_row",
+        &root,
+        serde_json::json!({
+            "root": super::slash_path(&root),
+            "game_root": super::slash_path(game_root),
+            "install_root": super::slash_path(install_root),
+            "variant_executables": variant_executables,
+            "runtime_patch_names": runtime_patch_names,
+            "runtime_patch_prefixes": runtime_patch_prefixes,
+            "max_log_tail_bytes": MAX_LOG_TAIL_BYTES,
+            "max_control_file_bytes": MAX_CONTROL_FILE_BYTES,
+            "doctor_profile": doctor_profile,
+        }),
     );
     let run = collect_run_findings(game_root, &mut findings);
     let latest_journal = run.latest_journal;

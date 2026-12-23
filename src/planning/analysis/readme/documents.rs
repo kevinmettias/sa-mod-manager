@@ -40,8 +40,8 @@ pub(in crate::planning::analysis) fn collect_readme_documents(report: &mut Packa
     for readme in injectable
     {
         report.risks.insert(format!(
-            "readme `{readme}` contains data-table lines; ModLoader's std.data scans .txt files \
-             and may inject them as game data — review before installing as ModLoader content"
+            "readme `{readme}` contains data-table lines; a loader configuration may scan .txt files \
+             and inject them as game data — review before installing as loader content"
         ));
     }
     report.readme_documents = documents;
@@ -111,13 +111,13 @@ pub(in crate::planning::analysis) fn add_readme_context_hints(text: &str, hints:
         .iter()
         .any(|word| lower.contains(word))
     {
-        hints.insert("readme mentions CLEO install requirements".to_string());
+        hints.insert("readme mentions script install requirements".to_string());
     }
     if crate::constants::loader_component_words()
         .iter()
         .any(|word| lower.contains(word))
     {
-        hints.insert("readme mentions Mod Loader install support".to_string());
+        hints.insert("readme mentions loader install support".to_string());
     }
     if lower.contains("asi loader")
         || crate::constants::component_suffix_mentioned(&lower, "plugin")

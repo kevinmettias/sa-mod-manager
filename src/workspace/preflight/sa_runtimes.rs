@@ -189,6 +189,10 @@ pub(super) fn push_inherited_modloader_skip_warning(
     {
         return;
     }
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
     let cause = if rules.is_excluding()
     {
         format!(
@@ -208,14 +212,14 @@ pub(super) fn push_inherited_modloader_skip_warning(
                     .to_string_lossy()
                     .replace('\\', "/");
             })
-            .unwrap_or_else(|| "the ModLoader config".to_string());
+            .unwrap_or_else(|| format!("the {loader_label} config"));
         format!(
             "lists them under [Profiles.{parent}.IgnoreMods] as `{}`, and an inherited ignore cannot be undone; remove those entries from {ini_display} to load them",
             entries.join("`, `")
         )
     };
     outcome.warnings.push(format!(
-        "ModLoader will not load {} during a run: your ModLoader profile `{parent}`, which the run's profile inherits, {cause}",
+        "{loader_label} will not load {} during a run: your {loader_label} profile `{parent}`, which the run's profile inherits, {cause}",
         labels.join(", ")
     ));
 }

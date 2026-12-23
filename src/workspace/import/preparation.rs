@@ -109,7 +109,8 @@ pub(super) fn prepare_import_with_id(
         &mod_id,
         &report.option_groups,
     );
-    let plan = build_install_plan_with_id(&report, &effective_options, id_override);
+    let mut plan = build_install_plan_with_id(&report, &effective_options, id_override);
+    crate::planning::add_plugin_proposed_operations(&options.game_root, &report, &mut plan)?;
     return Ok(PreparedImport { report, plan });
 }
 
@@ -170,29 +171,39 @@ pub(super) fn standalone_tool(report: &PackageReport, game_root: &Path) -> Optio
     });
 }
 
-pub(super) const INSTALLER: [&str; 5] = ["exe", "msi", "mmrc", "bat", "cmd"];
-
-pub(super) const CONTENT: [&str; 38] = [
-    "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
-    "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
-    "esm", "bsa", // audio, video and raw texture payloads are content too
-    "wav", "ogg", "mp3", "flac", "aac", "opus", "wma", "bik", "avi", "mp4", "wmv",
-    "mkv", "dds", "tga",
-];
-
 pub(super) fn is_installer_payload(entries: &[PackageEntry]) -> bool
 {
+    let installer_extensions: std::collections::BTreeSet<String> = crate::settings::package_shape_rules()
+        .iter()
+        .flat_map(|rule| return rule.installer_extensions.iter().cloned())
+        .collect();
+    let mut content_extensions: std::collections::BTreeSet<String> =
+        crate::settings::package_shape_content_extensions()
+            .iter()
+            .map(|extension| return extension.trim_start_matches('.').to_ascii_lowercase())
+            .collect();
+    for rule in crate::settings::component_rules()
+    {
+        for suffix in &rule.suffixes
+        {
+            let suffix = suffix.trim_start_matches('.').to_ascii_lowercase();
+            if let Some(extension) = suffix.rsplit('.').next().filter(|extension| return !extension.is_empty())
+            {
+                content_extensions.insert(extension.to_string());
+            }
+        }
+    }
     let mut has_installer = false;
     let mut has_content = false;
-    for entry in entries.iter().filter(|entry| !entry.is_dir)
+    for entry in entries.iter().filter(|entry| return !entry.is_dir)
     {
         let extension = Path::new(&entry.path)
             .extension()
             .and_then(OsStr::to_str)
             .unwrap_or("")
             .to_ascii_lowercase();
-        has_installer |= INSTALLER.contains(&extension.as_str());
-        has_content |= CONTENT.contains(&extension.as_str());
+        has_installer |= installer_extensions.contains(&extension);
+        has_content |= content_extensions.contains(&extension);
     }
     return has_installer && !has_content;
 }

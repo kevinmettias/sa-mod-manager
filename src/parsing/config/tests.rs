@@ -111,6 +111,66 @@ fn mod_config_rejects_newer_versions_and_normalizes_shape_review()
 }
 
 #[test]
+fn legacy_mod_json_selectors_parse_and_serialize_to_the_same_strings()
+{
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-modconfig-legacy-selectors-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let dir = root.join("mods").join("m");
+    fs::create_dir_all(&dir).fixture("create fixture");
+    let legacy = r#"{
+        "version": 1,
+        "id": "m",
+        "package": "x",
+        "shape": "img-pack",
+        "review": "needs-review",
+        "version_scheme": "build-id",
+        "update_source": {"kind": "nexus", "nexus_game": "gtasanandreas", "nexus_mod_id": 1, "confirmed": true},
+        "update_policy": {"mode": "ignored"},
+        "game_compatibility": {"mode": "block", "origin": "readme", "confirmed": false},
+        "readme_order": [{"kind": "after", "target": "other", "evidence": "readme line 1"}],
+        "install_roots": []
+    }"#;
+    fs::write(dir.join("mod.json"), legacy).fixture("write fixture");
+    let config = read_mod_config_json(&dir.join("mod.json")).fixture("read mod config");
+    assert_eq!(config.shape, Some(crate::model::PackageShape::ImgPack));
+    assert_eq!(config.review, Some(crate::model::ReviewState::NeedsReview));
+    assert_eq!(config.version_scheme, Some(crate::model::VersionScheme::BuildId));
+    let source = config.update_source.expect("update source");
+    assert_eq!(source.kind, crate::model::UpdateSourceKind::Nexus);
+    assert_eq!(
+        serde_json::to_value(source).fixture("source json")["kind"],
+        serde_json::json!("nexus")
+    );
+    let policy = config.update_policy.expect("update policy");
+    assert_eq!(policy.mode, crate::model::UpdatePolicyMode::Pinned);
+    assert_eq!(
+        serde_json::to_value(policy).fixture("policy json")["mode"],
+        serde_json::json!("pinned")
+    );
+    let compatibility = config.game_compatibility.expect("compatibility");
+    assert_eq!(compatibility.mode, crate::model::GameCompatMode::Block);
+    assert_eq!(compatibility.origin, crate::model::GameCompatOrigin::Readme);
+    assert_eq!(
+        serde_json::to_value(compatibility).fixture("compatibility json")["origin"],
+        serde_json::json!("readme")
+    );
+    let order = config.readme_order.first().fixture("readme order");
+    assert_eq!(order.kind, crate::model::ReadmeOrderKind::After);
+    assert_eq!(
+        serde_json::to_value(order).fixture("order json")["kind"],
+        serde_json::json!("after")
+    );
+    assert_eq!(
+        serde_json::to_value(config.shape).fixture("shape json"),
+        serde_json::json!("img-pack")
+    );
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn reads_available_options_and_notes_from_mod_config()
 {
     let root = env::temp_dir().join(format!(

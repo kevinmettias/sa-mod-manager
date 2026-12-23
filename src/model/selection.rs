@@ -2,11 +2,13 @@
 //! how adoption reads the live folder, and what a runtime entry represents.
 
 use crate::prelude::*;
+use std::borrow::Cow;
 use std::fmt;
 
 /// How serious a finding a package policy or compatibility rule declares is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: Severity
 pub(crate) enum Severity
 {
@@ -48,51 +50,55 @@ impl fmt::Display for Severity
     }
 }
 
-/// Which compiled doctor family a package's `game.toml` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-// typed-selection-type: DoctorProfile
-pub(crate) enum DoctorProfile
-{
-    Modloader,
-    RageIv,
-    RageV,
-    VolitionJuiced,
-    VolitionLegacy,
-    VolitionRemastered,
-}
+/// The doctor profile id a package's `game.toml` names. This is an open,
+/// validated identifier: compiled or plugin doctor implementations resolve it
+/// outside the core host.
+/// open-identity: DoctorProfile
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct DoctorProfile(Cow<'static, str>);
 
 impl DoctorProfile
 {
-    pub(crate) const ALL: [DoctorProfile; 6] = [
-        DoctorProfile::Modloader,
-        DoctorProfile::RageIv,
-        DoctorProfile::RageV,
-        DoctorProfile::VolitionJuiced,
-        DoctorProfile::VolitionLegacy,
-        DoctorProfile::VolitionRemastered,
-    ];
-
-    pub(crate) fn id(self) -> &'static str
+    pub(crate) fn parse(value: &str) -> Result<Self, String>
     {
-        return match self
-        {
-            DoctorProfile::Modloader => "modloader",
-            DoctorProfile::RageIv => "rage-iv",
-            DoctorProfile::RageV => "rage-v",
-            DoctorProfile::VolitionJuiced => "volition-juiced",
-            DoctorProfile::VolitionLegacy => "volition-legacy",
-            DoctorProfile::VolitionRemastered => "volition-remastered",
-        };
+        let trimmed = value.trim();
+        super::identifiers::validate_identifier("doctor profile id", trimmed)?;
+        return Ok(Self(Cow::Owned(trimmed.to_string())));
     }
 
     pub(crate) fn from_id(id: &str) -> Option<Self>
     {
-        return Self::ALL.into_iter().find(|profile| profile.id() == id);
+        return Self::parse(id).ok();
+    }
+
+    pub(crate) fn as_str(&self) -> &str
+    {
+        return self.0.as_ref();
+    }
+
+    pub(crate) fn id(&self) -> &str
+    {
+        return self.0.as_ref();
+    }
+
+    pub(crate) fn key(&self) -> String
+    {
+        return self.0.to_string();
+    }
+}
+
+impl fmt::Display for DoctorProfile
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.0.as_ref());
     }
 }
 
 /// How a package's `adopt.toml` reads the live game folder in place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: AdoptStyle
 pub(crate) enum AdoptStyle
 {
@@ -111,7 +117,7 @@ impl AdoptStyle
         return match self
         {
             AdoptStyle::Loose => "loose",
-            AdoptStyle::Modloader => "modloader",
+            AdoptStyle::Modloader => "modloader", // domain-vocabulary: allow: host mechanism id selected by package data
             AdoptStyle::ModsTree => "mods-tree",
         };
     }
@@ -123,7 +129,9 @@ impl AdoptStyle
 }
 
 /// What one runtime entry in `infrastructure.toml` represents.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: RuntimeKind
 pub(crate) enum RuntimeKind
 {
@@ -139,8 +147,8 @@ impl RuntimeKind
     {
         return match self
         {
-            RuntimeKind::Modloader => "modloader",
-            RuntimeKind::Cleo => "cleo",
+            RuntimeKind::Modloader => "modloader", // domain-vocabulary: allow: host mechanism id selected by package data
+            RuntimeKind::Cleo => "cleo", // domain-vocabulary: allow: host mechanism id selected by package data
         };
     }
 
@@ -151,7 +159,9 @@ impl RuntimeKind
 }
 
 /// Which content hazard a package's `hazards.toml` rule evaluates.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: HazardRuleKind
 pub(crate) enum HazardRuleKind
 {
@@ -199,6 +209,7 @@ impl HazardRuleKind
 /// What a compatibility catalog rule in `compatibility-rules.json` reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: CompatRuleKind
 pub(crate) enum CompatRuleKind
 {
@@ -240,6 +251,7 @@ impl CompatRuleKind
 /// What a compatibility rule's fix applies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: CompatRuleFixKind
 pub(crate) enum CompatRuleFixKind
 {
@@ -270,6 +282,7 @@ impl CompatRuleFixKind
 /// How one file entered a copy-on-write environment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: CowEntryKind
 pub(crate) enum CowEntryKind
 {
@@ -321,6 +334,7 @@ impl fmt::Display for CowEntryKind
 
 /// One recorded deploy-history transition of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: DeployEventKind
 pub(crate) enum DeployEventKind
 {
@@ -361,6 +375,7 @@ impl fmt::Display for DeployEventKind
 /// Where a mod's release information comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: UpdateSourceKind
 pub(crate) enum UpdateSourceKind
 {
@@ -415,6 +430,7 @@ impl fmt::Display for UpdateSourceKind
 /// What the manager may do when a newer release exists.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: UpdatePolicyMode
 pub(crate) enum UpdatePolicyMode
 {
@@ -470,6 +486,7 @@ impl fmt::Display for UpdatePolicyMode
 /// Which direction a readme load-order statement places this mod in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: ReadmeOrderKind
 pub(crate) enum ReadmeOrderKind
 {
@@ -507,6 +524,7 @@ impl fmt::Display for ReadmeOrderKind
 /// Whether a declared game-version incompatibility warns or blocks.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: GameCompatMode
 pub(crate) enum GameCompatMode
 {
@@ -545,6 +563,7 @@ impl fmt::Display for GameCompatMode
 /// Who declared a mod's game-version compatibility.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: GameCompatOrigin
 pub(crate) enum GameCompatOrigin
 {
@@ -586,6 +605,7 @@ impl fmt::Display for GameCompatOrigin
 /// Where an imported mod sits in the review gate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: ReviewState
 pub(crate) enum ReviewState
 {
@@ -626,6 +646,7 @@ impl fmt::Display for ReviewState
 /// How a release version is compared.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: VersionScheme
 pub(crate) enum VersionScheme
 {
@@ -678,6 +699,7 @@ impl fmt::Display for VersionScheme
 /// What a package's own metadata declares about one dependency.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: DeclaredDependencyKind
 pub(crate) enum DeclaredDependencyKind
 {
@@ -729,6 +751,7 @@ impl fmt::Display for DeclaredDependencyKind
 
 /// Which well-known metadata format a package's own document uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+// closed-catalogue: allow: fixed host selection vocabulary
 // typed-selection-type: MetadataFormat
 pub(crate) enum MetadataFormat
 {
@@ -777,6 +800,254 @@ impl MetadataFormat
 }
 
 impl fmt::Display for MetadataFormat
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+macro_rules! display_via_id
+{
+    ($($ty:ty),* $(,)?) =>
+    {
+        $(
+            impl fmt::Display for $ty
+            {
+                fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+                {
+                    return formatter.write_str(self.id());
+                }
+            }
+        )*
+    };
+}
+
+display_via_id!(
+    AdoptStyle,
+    RuntimeKind,
+    HazardRuleKind,
+    CompatRuleKind,
+    CompatRuleFixKind,
+);
+
+#[cfg(test)]
+mod tests;
+
+/// One stage of a copy-on-write environment build reported to progress.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// closed-catalogue: allow: fixed host selection vocabulary
+// typed-selection-type: CowBuildPhase
+pub(crate) enum CowBuildPhase
+{
+    #[default]
+    Base,
+    Overlay,
+    Finalizing,
+}
+
+impl CowBuildPhase
+{
+    pub(crate) const ALL: [CowBuildPhase; 3] = [
+        CowBuildPhase::Base,
+        CowBuildPhase::Overlay,
+        CowBuildPhase::Finalizing,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            CowBuildPhase::Base => "base",
+            CowBuildPhase::Overlay => "overlay",
+            CowBuildPhase::Finalizing => "finalizing",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|phase| phase.id() == id);
+    }
+}
+
+impl fmt::Display for CowBuildPhase
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// Which policy axis a package-contributed strategy extends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
+// typed-selection-type: StrategyConcern
+// strategy-concern: StrategyConcern
+pub(crate) enum StrategyConcern
+{
+    Deployment,
+    Launch,
+    Conflicts,
+    LoadOrder,
+    Placement,
+    Saves,
+    Bootstrap,
+}
+
+impl StrategyConcern
+{
+    pub(crate) const ALL: [StrategyConcern; 7] = [
+        StrategyConcern::Deployment,
+        StrategyConcern::Launch,
+        StrategyConcern::Conflicts,
+        StrategyConcern::LoadOrder,
+        StrategyConcern::Placement,
+        StrategyConcern::Saves,
+        StrategyConcern::Bootstrap,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            StrategyConcern::Deployment => "deployment",
+            StrategyConcern::Launch => "launch",
+            StrategyConcern::Conflicts => "conflicts",
+            StrategyConcern::LoadOrder => "load-order",
+            StrategyConcern::Placement => "placement",
+            StrategyConcern::Saves => "saves",
+            StrategyConcern::Bootstrap => "bootstrap",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|concern| concern.id() == id);
+    }
+
+    /// The plugin operation a contributed strategy for this concern must
+    /// declare and the host invokes.
+    pub(crate) fn operation(self) -> &'static str
+    {
+        return match self
+        {
+            StrategyConcern::Deployment => "resolve_deployment",
+            StrategyConcern::Launch => "resolve_launch",
+            StrategyConcern::Conflicts => "resolve_conflicts",
+            StrategyConcern::LoadOrder => "resolve_load_order",
+            StrategyConcern::Placement => "resolve_placement",
+            StrategyConcern::Saves => "resolve_saves",
+            StrategyConcern::Bootstrap => "resolve_bootstrap",
+        };
+    }
+}
+
+impl fmt::Display for StrategyConcern
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// How a content category's entries are presented by the host.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
+// typed-selection-type: ContentViewerKind
+pub(crate) enum ContentViewerKind
+{
+    LoaderFolders,
+    ScriptCompanions,
+    PluginLoaders,
+    Grouped,
+}
+
+impl ContentViewerKind
+{
+    pub(crate) const ALL: [ContentViewerKind; 4] = [
+        ContentViewerKind::LoaderFolders,
+        ContentViewerKind::ScriptCompanions,
+        ContentViewerKind::PluginLoaders,
+        ContentViewerKind::Grouped,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            ContentViewerKind::LoaderFolders => "loader-folders",
+            ContentViewerKind::ScriptCompanions => "script-companions",
+            ContentViewerKind::PluginLoaders => "plugin-loaders",
+            ContentViewerKind::Grouped => "grouped",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|viewer| viewer.id() == id);
+    }
+}
+
+impl fmt::Display for ContentViewerKind
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.write_str(self.id());
+    }
+}
+
+/// How a package shape rule classifies a package's entries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
+// typed-selection-type: PackageShapeRuleKind
+pub(crate) enum PackageShapeRuleKind
+{
+    InstallerWithoutContent,
+    TopFolderRole,
+    RootRole,
+    AnyExtension,
+    TopFolderAny,
+    SingleTopFolder,
+    Fallback,
+}
+
+impl PackageShapeRuleKind
+{
+    pub(crate) const ALL: [PackageShapeRuleKind; 7] = [
+        PackageShapeRuleKind::InstallerWithoutContent,
+        PackageShapeRuleKind::TopFolderRole,
+        PackageShapeRuleKind::RootRole,
+        PackageShapeRuleKind::AnyExtension,
+        PackageShapeRuleKind::TopFolderAny,
+        PackageShapeRuleKind::SingleTopFolder,
+        PackageShapeRuleKind::Fallback,
+    ];
+
+    pub(crate) fn id(self) -> &'static str
+    {
+        return match self
+        {
+            PackageShapeRuleKind::InstallerWithoutContent => "installer-without-content",
+            PackageShapeRuleKind::TopFolderRole => "top-folder-role",
+            PackageShapeRuleKind::RootRole => "root-role",
+            PackageShapeRuleKind::AnyExtension => "any-extension",
+            PackageShapeRuleKind::TopFolderAny => "top-folder-any",
+            PackageShapeRuleKind::SingleTopFolder => "single-top-folder",
+            PackageShapeRuleKind::Fallback => "fallback",
+        };
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|rule| rule.id() == id);
+    }
+}
+
+impl fmt::Display for PackageShapeRuleKind
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
     {

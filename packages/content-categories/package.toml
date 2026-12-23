@@ -1,0 +1,6 @@
+id = "content-categories"
+version = "0.1.0"
+contract = "1.0-draft"
+adapter = "content-categories"
+capabilities = ["content-categories"]
+depends = []

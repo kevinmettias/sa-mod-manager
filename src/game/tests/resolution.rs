@@ -250,3 +250,91 @@ fn a_loaded_compiled_package_resolves_through_its_declared_discovery()
     );
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_game_context_refuses_an_ambiguous_root_instead_of_taking_the_first_package()
+{
+    let root = resolution_root("context-ambiguous");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("Seventh.exe"), b"exe").expect("write first fixture");
+    fs::write(game.join("Eighth.exe"), b"exe").expect("write second fixture");
+    let _ = packages_with_external(&root);
+    let eighth = root.join("bundled").join("eighth-game");
+    fs::create_dir_all(&eighth).expect("create second package directory");
+    fs::write(
+        eighth.join("package.toml"),
+        "id = \"eighth-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-eighth-game\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write second package manifest");
+    fs::write(
+        eighth.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Eighth.exe\"]\n",
+    )
+    .expect("write second discovery spec");
+    let packages = load_packages(&PackageRoots {
+        configured: Vec::new(),
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
+    let context = GameContext::resolve_with_packages(&game, &packages);
+    assert!(context.is_ambiguous(), "two packages claiming one root is ambiguous");
+    let games = context.ambiguous_games();
+    assert!(games.contains(&GameId::parse("the-seventh-game").expect("valid id")), "{games:?}");
+    assert!(games.contains(&GameId::parse("the-eighth-game").expect("valid id")), "{games:?}");
+    assert_eq!(context.resolution(), GameResolution::Ambiguous(games.to_vec()));
+    assert!(
+        context.external_install().is_none(),
+        "an ambiguous context never picks the first external package"
+    );
+    assert!(
+        !context.has_resolved_game(),
+        "an ambiguous context has no single resolved game"
+    );
+    let error = context.ensure_unambiguous().expect_err("ambiguous context is refused");
+    assert!(error.to_string().contains("matches more than one game"), "{error}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
+fn discovery_listings_omit_ambiguous_roots()
+{
+    let root = resolution_root("listing-ambiguous");
+    let game = root.join("gta");
+    fs::create_dir_all(&game).expect("create game root");
+    fs::write(game.join("Seventh.exe"), b"exe").expect("write first fixture");
+    fs::write(game.join("Eighth.exe"), b"exe").expect("write second fixture");
+    let _ = packages_with_external(&root);
+    let eighth = root.join("bundled").join("eighth-game");
+    fs::create_dir_all(&eighth).expect("create second package directory");
+    fs::write(
+        eighth.join("package.toml"),
+        "id = \"eighth-game\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"the-eighth-game\"\ncapabilities = [\"discovery\"]\ndepends = []\n",
+    )
+    .expect("write second package manifest");
+    fs::write(
+        eighth.join("discovery.toml"),
+        "[discovery]\nexecutables = [\"Eighth.exe\"]\n",
+    )
+    .expect("write second discovery spec");
+    let packages = load_packages(&PackageRoots {
+        configured: Vec::new(),
+        installed: root.join("installed"),
+        bundled: root.join("bundled"),
+    })
+    .expect("load packages");
+    assert!(
+        discover_external_installs(std::slice::from_ref(&game), &packages).is_empty(),
+        "an ambiguous root is not listed as normal external installs"
+    );
+    assert!(
+        crate::game::discovery::discover_installs_with_packages(
+            std::slice::from_ref(&game),
+            &packages,
+        )
+        .is_empty(),
+        "an ambiguous root is not listed as a normal discovered install"
+    );
+    fs::remove_dir_all(&root).expect("remove fixture");
+}

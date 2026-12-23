@@ -10,9 +10,69 @@ pub(crate) fn read_save_set_index(
     let path = index_path(game_root, name);
     let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read save-set index {}", path.display()))?;
-    return serde_json::from_str(&text).map_err(|err| {
+    let index: SaveSetIndex = serde_json::from_str(&text).map_err(|err| {
         AppError::Usage(format!("invalid save-set index {}: {err}", path.display()))
-    });
+    })?;
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for revision in &index.revisions
+    {
+        if !seen.insert(revision.id.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "invalid save-set index {}: revision `{}` is declared more than once",
+                path.display(),
+                revision.id
+            )));
+        }
+        let mut labels: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for root in &revision.roots
+        {
+            if !labels.insert(root.label.as_str())
+            {
+                return Err(AppError::Usage(format!(
+                    "invalid save-set index {}: revision `{}` declares root label `{}` more than once",
+                    path.display(),
+                    revision.id,
+                    root.label
+                )));
+            }
+            let mut file_paths: std::collections::BTreeSet<&str> =
+                std::collections::BTreeSet::new();
+            for file in &root.files
+            {
+                if !file_paths.insert(file.path.as_str())
+                {
+                    return Err(AppError::Usage(format!(
+                        "invalid save-set index {}: revision `{}` root `{}` declares file `{}` more than once",
+                        path.display(),
+                        revision.id,
+                        root.label,
+                        file.path
+                    )));
+                }
+            }
+        }
+        let mut artifacts: std::collections::BTreeSet<(&str, &str, Option<&str>)> =
+            std::collections::BTreeSet::new();
+        for artifact in &revision.linked_artifacts
+        {
+            if !artifacts.insert((
+                artifact.provider.as_str(),
+                artifact.path.as_str(),
+                artifact.format.as_deref(),
+            ))
+            {
+                return Err(AppError::Usage(format!(
+                    "invalid save-set index {}: revision `{}` links artifact `{}` of provider `{}` more than once",
+                    path.display(),
+                    revision.id,
+                    artifact.path,
+                    artifact.provider
+                )));
+            }
+        }
+    }
+    return Ok(index);
 }
 
 pub(crate) fn write_save_set_index(

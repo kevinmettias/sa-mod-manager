@@ -76,6 +76,8 @@ fn selects_one_release_asset_or_requires_a_name()
             .name,
         "source.tar.gz"
     );
+    let duplicate = [one[0].clone(), one[0].clone()];
+    assert!(selected_asset(&duplicate, Some("mod.zip")).is_err());
 }
 
 #[test]
@@ -248,4 +250,37 @@ fn a_storefront_install_never_takes_over_an_unrelated_mods_id()
     );
     assert!(!library.join("modloader").join("hd").join("car.dff").exists());
     fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn storefront_catalog_refuses_duplicate_provider_and_url_entries()
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-catalog-duplicate-{}-{}",
+        std::process::id(),
+        unix_now()
+    ));
+    let entry = ExternalPackageEntry {
+        provider: "github".to_string(),
+        name: "example/mod".to_string(),
+        description: None,
+        url: "https://github.com/example/mod".to_string(),
+        version: None,
+        author: None,
+        stars: 0,
+        downloads: 0,
+        updated_at: None,
+        license: None,
+    };
+    let encoded = serde_json::to_string(&entry).expect("serialize entry");
+    let path = super::catalog::catalog_path(&root);
+    fs::create_dir_all(path.parent().expect("catalog parent")).expect("create fixture");
+    fs::write(
+        &path,
+        format!("{{\"version\":1,\"updated_unix\":0,\"entries\":[{encoded},{encoded}]}}"),
+    )
+    .expect("write duplicate catalog");
+    let error = read_storefront_catalog(&root).expect_err("duplicate entries are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    fs::remove_dir_all(&root).expect("remove fixture");
 }

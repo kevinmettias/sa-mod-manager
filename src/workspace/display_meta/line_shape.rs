@@ -187,6 +187,9 @@ pub(super) fn is_prose_shaped(line: &str, minimum_chars: usize) -> bool
         return false;
     }
     let lower = line.to_lowercase();
+    let mentions_loader_path = crate::constants::loader_component_words().iter().any(|word| {
+        return lower.contains(&format!("{word}/")) || lower.contains(&format!("{word}\\"));
+    });
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if lower.contains("://")
         || lower.contains("youtube.com")
@@ -199,8 +202,7 @@ pub(super) fn is_prose_shaped(line: &str, minimum_chars: usize) -> bool
         || lower.contains("qiwi")
         || lower.contains(".asi")
         || lower.contains(".dll")
-        || lower.contains("modloader\\")
-        || lower.contains("modloader/")
+        || mentions_loader_path
     {
         return false;
     }

@@ -19,7 +19,7 @@ pub(super) fn build_items(
             codecs,
             install_root,
         };
-        return build_codec_items(items, &input);
+        return validate_items(category_id, build_codec_items(items, &input)?);
     }
     let Some(count) = items.count else
     {
@@ -53,6 +53,27 @@ pub(super) fn build_items(
             ))
         })?;
         items.push(ProgressItem { id, name });
+    }
+    return validate_items(category_id, items);
+}
+
+// multi-match-resolution: progress item id uniqueness
+pub(super) fn validate_items(
+    category_id: &str,
+    items: Vec<ProgressItem>,
+) -> Result<Vec<ProgressItem>, AppError>
+{
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for item in &items
+    {
+        let duplicate = !seen.insert(item.id.as_str());
+        if duplicate
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{category_id}` declares duplicate item id `{}`",
+                item.id
+            )));
+        }
     }
     return Ok(items);
 }

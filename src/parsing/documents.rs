@@ -261,6 +261,7 @@ fn is_escaped_literal(byte: u8) -> bool
 
 fn push_control_text(word: &str, output: &mut String)
 {
+    // dispatch-table: allow: readme control markup vocabulary
     match word
     {
         "par" | "line" | "row" => output.push('\n'),

@@ -1,6 +1,6 @@
 //! `launch-active`: launch the active profile through its deployment mode.
 
-use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, prepare_environment_for_launch, profile_deployment, read_active_profile, read_profile_json, safe_name, state_directory};
+use crate::prelude::{AppError, Command, DeploymentMode, ErrorContext, effective_deployment_mode, prepare_environment_for_launch, read_active_profile, read_profile_json, safe_name, state_directory};
 use super::{parse_game_root_from_arguments, default_game_root_path, usage_error, print_json_report};
 use crate::ui::{BuildProgressRequest, run_with_build_progress};
 use crate::workspace::{CowBuildReport, is_environment_build_due, prepare_environment_for_launch_with_progress};
@@ -41,7 +41,7 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
         )));
     }
     let profile_json = read_profile_json(&profile_path)?;
-    let mode = profile_deployment(&profile_json);
+    let mode = effective_deployment_mode(&game_root, &profile_json);
     let executable = std::env::current_exe()?;
     let mut command = Command::new(&executable);
     let mut child_arguments: Vec<String> = Vec::new();

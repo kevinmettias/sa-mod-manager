@@ -23,7 +23,8 @@ pub(super) fn handle_config_new_command(arguments: Vec<String>) -> Result<(), Ap
     {
         options.includes.extend(detected_option_sources(&report));
     }
-    let plan = build_install_plan(&report, &options);
+    let mut plan = build_install_plan(&report, &options);
+    crate::planning::add_plugin_proposed_operations(&options.game_root, &report, &mut plan)?;
     return write_mod_config_json(&report, &plan);
 }
 

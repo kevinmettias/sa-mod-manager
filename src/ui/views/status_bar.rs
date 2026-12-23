@@ -1,6 +1,7 @@
 //! The bottom status bar: task progress, readiness and the latest status line.
 
 use eframe::egui;
+use crate::prelude::{ContentCategory, ContentViewerKind};
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
 use super::super::widgets::selected_profile_entries;
 use super::{readiness_label, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
@@ -84,18 +85,19 @@ impl SanAndreasModUi
                 let warn = ui.visuals().warn_fg_color;
                 ui.colored_label(warn, format!("⚠ {pending} to clean"));
             }
-            // Post-scan reality checks: what ModLoader logged last run and CLEO
-            // health. Only shown when there is something to flag.
+            // Post-scan reality checks: what the loader logged last run and
+            // script health. Labels come from the package-declared categories.
             if let Some(log) = &self.modloader_log
             {
                 if !log.is_clean()
                 {
                     ui.separator();
                     let warn = ui.visuals().warn_fg_color;
-                    ui.colored_label(warn, format!("ML {} err", log.errors.len()))
-                        .on_hover_text(
-                            "ModLoader reported errors last run — see the ModLoader viewer",
-                        );
+                    let label = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
+                        .map(|category| return category.short_label())
+                        .unwrap_or_else(|| return "Loader".to_string());
+                    ui.colored_label(warn, format!("{label} {} err", log.errors.len()))
+                        .on_hover_text("The loader reported errors last run — see its viewer");
                 }
             }
             if let Some(diag) = &self.cleo_diagnostics
@@ -109,8 +111,17 @@ impl SanAndreasModUi
                 {
                     ui.separator();
                     let warn = ui.visuals().warn_fg_color;
-                    ui.colored_label(warn, format!("CLEO {issues}"))
-                        .on_hover_text("CLEO health issues — see the CLEO viewer");
+                    let category = ContentCategory::for_viewer(ContentViewerKind::ScriptCompanions);
+                    let label = category
+                        .as_ref()
+                        .map(|category| return category.short_label())
+                        .unwrap_or_else(|| return "Scripts".to_string());
+                    let viewer = category
+                        .as_ref()
+                        .map(|category| return category.label())
+                        .unwrap_or_else(|| return "Scripts".to_string());
+                    ui.colored_label(warn, format!("{label} {issues}"))
+                        .on_hover_text(format!("{viewer} health issues — see its viewer"));
                 }
             }
 

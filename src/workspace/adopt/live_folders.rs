@@ -2,39 +2,28 @@
 
 use super::{AdoptCandidate, Path};
 
-/// Whether an adapter points adopted roots at the live folders themselves.
-#[derive(Clone, Copy)]
+/// Where adopted roots point for the loaded package.
+#[derive(Clone)]
 pub(super) enum AdoptRoots
 {
     Identity,
-    ModLoader,
+    Loader
+    {
+        folder: String,
+        kind: String,
+    },
 }
 
 impl AdoptRoots
 {
-    pub(super) fn is_identity(self) -> bool
+    pub(super) fn is_identity(&self) -> bool
     {
         return matches!(self, AdoptRoots::Identity);
     }
 }
 
-/// The game-relative folder an adoption candidate lives in. Identity adapters
-/// list game-relative folders (`plugins`, `Mods/<name>`); SA lists the names of
-/// folders under `modloader/`.
-pub(super) fn live_folder(candidate: &AdoptCandidate, roots: AdoptRoots) -> String
-{
-    let identity = roots.is_identity();
-    if identity
-    {
-        return candidate.folder.clone();
-    }
-    return format!("modloader/{}", candidate.folder);
-}
-
-/// Adopted roots keep pointing at the live folder. On the identity adapters
-/// that is the folder itself (`plugins/`, `scripts/`, `mods/`, `lml/`,
-/// `Mods/<name>`), not a ModLoader sandbox that does not exist there.
-pub(super) fn has_adapter_identity_roots(game_root: &Path) -> bool
+/// Resolve adopt roots from the loaded package's adopt and placement data.
+pub(super) fn adopt_roots_for(game_root: &Path) -> AdoptRoots
 {
     let context = crate::game::GameContext::resolve(game_root);
     let package_adopt = if context.install.is_some()
@@ -45,9 +34,32 @@ pub(super) fn has_adapter_identity_roots(game_root: &Path) -> bool
     {
         context.adopt_spec()
     };
-    if let Some(spec) = package_adopt
+    let uses_loader_layout = package_adopt
+        .as_ref()
+        .is_some_and(|spec| return spec.style == Some(crate::model::AdoptStyle::Modloader));
+    if !uses_loader_layout
     {
-        return spec.style != Some(crate::model::AdoptStyle::Modloader);
+        return AdoptRoots::Identity;
     }
-    return false;
+    let folder = context
+        .loader_destination_folder()
+        .or_else(|| return crate::constants::loader_component_words().into_iter().next())
+        .unwrap_or_default();
+    let kind = context
+        .placement_spec()
+        .and_then(|spec| return spec.loader_destination.as_ref())
+        .map(|destination| return destination.as_str().to_string())
+        .unwrap_or_else(|| return crate::model::TargetKind::DIRECT_MANAGED.key().to_string());
+    return AdoptRoots::Loader { folder, kind };
+}
+
+/// The game-relative folder an adoption candidate lives in.
+pub(super) fn live_folder(candidate: &AdoptCandidate, roots: &AdoptRoots) -> String
+{
+    return match roots
+    {
+        AdoptRoots::Identity => candidate.folder.clone(),
+        AdoptRoots::Loader { folder, .. } if folder.is_empty() => candidate.folder.clone(),
+        AdoptRoots::Loader { folder, .. } => format!("{folder}/{}", candidate.folder),
+    };
 }

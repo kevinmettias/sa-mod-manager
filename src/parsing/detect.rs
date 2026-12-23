@@ -128,6 +128,7 @@ pub(crate) fn detect_install_candidate_with_context(
     // it creates. Nested mod ASIs are not named `modloader.asi`, so they still
     // route to loader content below.
     let mut candidate = detect_loader_proxy_candidate(&detection)
+        // fixed-chain: allow: built-in ordered fallback after package-declared detect_install_candidate plugins
         .or_else(|| detect_modloader_candidate(&detection))
         .or_else(|| detect_routed_component_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))

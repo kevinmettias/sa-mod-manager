@@ -1,6 +1,6 @@
 //! Detects the installed game version from the install's adapter, executable and Steam manifest.
 
-use super::{Path, fs, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now, detect_game_version, GameVersion, sa_variant};
+use super::{Path, fs, GameVersionInfo, AppError, game_executable_path_for_launch, collect_steam_status, unix_now};
 
 pub(super) fn exe_fingerprint(path: &Path) -> Option<String>
 {
@@ -70,7 +70,9 @@ pub(crate) fn detect_game_version_info(
         .metadata()
         .and_then(|metadata| metadata.modloader_runtime)
         .unwrap_or(false);
-    let compiled_version_detector = context.compiled_version_detector_enabled();
+    let version_detector = context
+        .plugin_for_operation(crate::capabilities::PluginOperation::DetectGameVersion)
+        .is_some();
     let install = context.install.ok_or_else(|| {
         AppError::Usage(format!(
             "no supported game install was detected under {}",
@@ -114,17 +116,15 @@ pub(crate) fn detect_game_version_info(
         generation: 1,
         evidence: install.evidence.clone(),
     };
-    if modloader_runtime && compiled_version_detector
+    if modloader_runtime && version_detector
+        && let Some(exe_path) = exe_path.as_deref()
+        && let Some(detected) =
+            super::super::game_version::detect_game_version_with_variant(game_root, exe_path)
     {
-        let version = exe_path
-            .as_deref()
-            .map(detect_game_version)
-            .unwrap_or(GameVersion::Unreadable);
-        let variant = sa_variant(version);
-        info.variant = variant.id.to_string();
-        info.numeric_version = variant.numeric.map(str::to_string);
-        info.display = variant.display;
-        info.evidence.push(format!("executable version: {version}"));
+        info.variant = detected.variant.id;
+        info.numeric_version = detected.variant.numeric;
+        info.display = detected.variant.display;
+        info.evidence.push(format!("executable version: {}", detected.version));
     }
     return Ok(info);
 }

@@ -48,14 +48,18 @@ impl SanAndreasModUi
     /// to by id later (`games --register` from the UI).
     pub(in crate::ui) fn register_current_install(&mut self)
     {
-        let game_root = self.game_root();
-        let registered = if let Some(install) = discover_install_at(&game_root)
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        if let Some(err) = context.ambiguity_error()
         {
-            register_installs(std::slice::from_ref(&install))
-                .map(|path| (install.display_name, path))
+            self.record_error(err);
+            return;
         }
-        else if let Some(external) =
-            crate::game::GameContext::resolve(&game_root).external_install()
+        let registered = if let Some(install) = context.install.as_ref()
+        {
+            register_installs(std::slice::from_ref(install))
+                .map(|path| (install.display_name.clone(), path))
+        }
+        else if let Some(external) = context.external_install()
         {
             register_external_installs(std::slice::from_ref(&external))
                 .map(|path| (external.display_name, path))

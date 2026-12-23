@@ -118,7 +118,7 @@ pub(in crate::workspace::compat) fn rule_finding(rule: &super::super::super::rul
 {
     return CompatFinding {
         rule: rule.id.clone(),
-        kind: rule.kind.id().to_string(),
+        kind: rule.kind,
         severity: rule.severity,
         message: rule.message.clone(),
         evidence,

@@ -13,6 +13,7 @@ mod readme;
 mod option_overlays;
 mod cleo_plugin_placement;
 mod plan_assembly;
+mod proposed_operations;
 
 use self::source_stats::SourceStatsIndex;
 use self::path_relations::{
@@ -30,6 +31,7 @@ use self::target_placement::{
     package_component_target_root, target_kind, target_root_for,
 };
 pub(crate) use self::apply_order::sort_operations_for_apply;
+pub(crate) use self::proposed_operations::{add_plugin_proposed_operations, propose_operations_with_plugins};
 use self::manifest_operations::{ManifestPlanContext, add_manifest_operations};
 use self::candidate_operations::add_candidate_operations;
 use self::modloader_containers::{LOADER_EXTRA_PARTS, collapse_modloader_source, loader_folder_children};

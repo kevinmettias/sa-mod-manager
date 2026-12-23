@@ -75,9 +75,9 @@ pub(super) fn compat_finding_line(finding: &super::super::compat::CompatFinding,
     {
         line.push_str(&format!(" ({})", finding.evidence.join("; ")));
     }
-    match finding.kind.as_str()
+    match finding.kind
     {
-        "ignore_file" => {
+        crate::model::CompatRuleKind::IgnoreFile => {
             if let Some(file) = finding.fix.as_ref().and_then(|fix| fix.file.as_deref())
             {
                 line.push_str(&format!(
@@ -88,7 +88,7 @@ pub(super) fn compat_finding_line(finding: &super::super::compat::CompatFinding,
         }
         // A conflict rule has no single safe automatic fix: the owner picks
         // which side to keep, and the evidence above names both mod ids.
-        "conflict" => {
+        crate::model::CompatRuleKind::Conflict => {
             line.push_str(&format!(
                 " — fix: disable one of them with `profile-disable {profile_name} <id>`"
             ));

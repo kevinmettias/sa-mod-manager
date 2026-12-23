@@ -45,9 +45,19 @@ pub(super) fn is_modloader_segment(part: &str) -> bool
     });
 }
 
+fn loader_content_label() -> String
+{
+    let folder = crate::constants::loader_component_words()
+        .first()
+        .cloned()
+        .unwrap_or_else(|| return "loader".to_string());
+    return format!("{folder} content");
+}
+
 pub(super) fn modloader_content_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
-    let target = component_target_for_role("loader", Some("modloader content"))?;
+    let label = loader_content_label();
+    let target = component_target_for_role("loader", Some(&label))?;
     let mut component_paths = BTreeSet::new();
     component_paths.insert(component_for_role("loader-content")?);
     let notes = BTreeSet::new();
@@ -82,7 +92,8 @@ pub(super) fn nested_modloader_content_candidate(
     index: usize,
 ) -> Option<InstallCandidate>
 {
-    let target = component_target_for_role("loader", Some("modloader content"))?;
+    let label = loader_content_label();
+    let target = component_target_for_role("loader", Some(&label))?;
     let mut component_paths = BTreeSet::new();
     component_paths.insert(component_for_role("loader-content")?);
     let notes = BTreeSet::new();

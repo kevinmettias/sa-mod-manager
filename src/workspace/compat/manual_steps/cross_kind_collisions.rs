@@ -53,7 +53,13 @@ pub(crate) fn collect_cross_kind_collisions(
     let copies: Vec<(String, Vec<String>)> = index
         .entries
         .iter()
-        .filter(|entry| !entry.target.to_ascii_lowercase().starts_with("modloader/"))
+        .filter(|entry| {
+            return !entry
+                .target
+                .split('/')
+                .next()
+                .is_some_and(crate::constants::is_loader_folder_word);
+        })
         .map(|entry| (entry.target.clone(), entry.providers.clone()))
         .collect();
     let mut collisions = cross_kind_collisions_from(&copies, &inventory.targets);

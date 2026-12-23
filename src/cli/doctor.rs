@@ -68,7 +68,11 @@ pub(super) fn apply_sa_safe_fixes(game_root: &Path, run_lock: &RunLock) -> Resul
     let fixes = apply_safe_doctor_fixes(game_root, &profile, run_lock)?;
     if let Some(journal) = &fixes.prune_journal
     {
-        println!("fixed: pruned stale ModLoader profiles (journal {})", journal.display());
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
+        println!("fixed: pruned stale {loader_label} profiles (journal {})", journal.display());
     }
     if fixes.fixed.is_empty() && fixes.removed_profiles.is_empty()
     {

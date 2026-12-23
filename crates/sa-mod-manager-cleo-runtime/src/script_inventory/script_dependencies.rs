@@ -3,7 +3,7 @@
 use crate::{CleoLayout, CleoRuntime, detect_cleo_runtime, plugin_stem_lower};
 use sa_mod_manager_cleo_deps::{analyze_script, load_opcode_db};
 use std::collections::BTreeSet;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::{Path, PathBuf};
 
 /// Per-script plugin dependency analysis: disassemble each CLEO script and, using
@@ -23,14 +23,14 @@ pub(super) fn print_cleo_script_dependencies(
     }
     let Some(sa_json) = layout.and_then(|layout| layout.opcode_database.as_deref()) else
     {
-        println!(
+        inventory_println!(
             "CLEO script dependencies: skipped (package runtime does not declare an opcode_bytes database)"
         );
         return;
     };
     let Some(db) = load_opcode_db(sa_json) else
     {
-        println!(
+        inventory_println!(
             "CLEO script dependencies: skipped (opcode_bytes database {} not found or unreadable)",
             sa_json.display()
         );
@@ -63,14 +63,14 @@ pub(super) fn print_cleo_script_dependencies(
         }
         if !reported
         {
-            println!("CLEO script dependencies (via {}):", sa_json.display());
+            inventory_println!("CLEO script dependencies (via {}):", sa_json.display());
             reported = true;
         }
         print_one_script_dependencies(script, &deps, &missing);
     }
     if !reported
     {
-        println!("CLEO script dependencies: none detected");
+        inventory_println!("CLEO script dependencies: none detected");
     }
 }
 
@@ -123,5 +123,5 @@ pub(super) fn print_one_script_dependencies(
     {
         parts.push("partial: undecodable bytecode, dependencies may be incomplete".to_string());
     }
-    println!("  {name}: {}", parts.join("; "));
+    inventory_println!("  {name}: {}", parts.join("; "));
 }

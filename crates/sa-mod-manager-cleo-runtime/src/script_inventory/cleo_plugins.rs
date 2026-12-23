@@ -16,19 +16,19 @@ pub(super) fn print_cleo_blacklisted_plugins(layout: Option<&CleoLayout>, cleo_p
     {
         return;
     }
-    println!(
+    inventory_println!(
         "  WARNING: {} installed plugin(s) are blacklisted by CLEO5 (legacy, superseded by SA.* — will not load):",
         blocked.len()
     );
     for path in blocked
     {
-        println!("    {}", path.display());
+        inventory_println!("    {}", path.display());
     }
 }
 
 pub(super) fn print_cleo_plugins(layout: Option<&CleoLayout>, cleo_plugins: &[PathBuf])
 {
-    println!("CLEO plugins   : {}", cleo_plugins.len());
+    inventory_println!("CLEO plugins   : {}", cleo_plugins.len());
     let Some(layout) = layout else
     {
         return;
@@ -36,7 +36,7 @@ pub(super) fn print_cleo_plugins(layout: Option<&CleoLayout>, cleo_plugins: &[Pa
     let cleo_plugins_dir = &layout.plugins;
     for path in cleo_plugins
     {
-        println!("  {}", path.display());
+        inventory_println!("  {}", path.display());
     }
     // CLEO5 still loads .cleo modules from the CLEO/ root as a *legacy* location,
     // but plugins in cleo_plugins/ load last and win, so cleo_plugins/ is
@@ -47,7 +47,7 @@ pub(super) fn print_cleo_plugins(layout: Option<&CleoLayout>, cleo_plugins: &[Pa
         .count();
     if loose > 0 && detect_cleo_runtime(Some(layout)) == CleoRuntime::Cleo5
     {
-        println!(
+        inventory_println!(
             "  NOTE: {loose} .cleo plugin(s) sit in CLEO/ (legacy location); CLEO5 prefers CLEO/cleo_plugins/"
         );
     }
@@ -74,10 +74,10 @@ pub(super) fn print_cleo_bundled_plugin_checklist(layout: Option<&CleoLayout>, c
         .iter()
         .map(|path| plugin_stem_lower(path))
         .collect();
-    println!("CLEO5 bundled plugins:");
+    inventory_println!("CLEO5 bundled plugins:");
     for (name, present) in bundled_plugin_status(&installed, &layout.bundled_plugins)
     {
-        println!("  [{}] {name}", if present { "x" } else { " " });
+        inventory_println!("  [{}] {name}", if present { "x" } else { " " });
     }
 }
 

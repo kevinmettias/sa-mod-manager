@@ -23,6 +23,7 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
             detection.game_directories,
         );
         let metadata = CandidateMetadata { component_paths, notes };
+        // domain-vocabulary: allow: candidate report label for the package-declared loader route
         let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {

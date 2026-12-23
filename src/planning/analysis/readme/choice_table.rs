@@ -134,16 +134,23 @@ pub(in crate::planning::analysis) fn parse_choice_row(raw: &str) -> Option<Choic
 pub(in crate::planning::analysis) fn match_entry_by_name(report: &PackageReport, name: &str) -> Option<String>
 {
     let name = name.to_ascii_lowercase();
-    return report
+    let mut matches: Vec<String> = report
         .entries
         .iter()
-        .filter(|entry| !entry.is_dir)
-        .map(|entry| normalize_path(&entry.path))
-        .find(|path| {
+        .filter(|entry| return !entry.is_dir)
+        .map(|entry| return normalize_path(&entry.path))
+        .filter(|path| {
             let file_name = path.rsplit('/').next().unwrap_or(path);
-            file_name.eq_ignore_ascii_case(&name)
-                || path.eq_ignore_ascii_case(&name)
-        });
+            return file_name.eq_ignore_ascii_case(&name) || path.eq_ignore_ascii_case(&name);
+        })
+        .collect();
+    matches.sort();
+    matches.dedup();
+    if matches.len() == 1
+    {
+        return matches.pop();
+    }
+    return None;
 }
 
 pub(in crate::planning::analysis) fn has_choice_marker_mention(name: &str, description: &str) -> bool

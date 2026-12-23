@@ -62,7 +62,7 @@ pub(super) fn handle_review_queue_command(arguments: Vec<String>) -> Result<(), 
         println!(
             "{} ({}, {} root(s), {} step(s)){shadow_note}",
             entry.id,
-            entry.shape.map(|shape| shape.as_str()).unwrap_or("unknown shape"),
+            entry.shape.as_ref().map(|shape| shape.as_str()).unwrap_or("unknown shape"),
             entry.roots.len(),
             entry.manual_steps
         );

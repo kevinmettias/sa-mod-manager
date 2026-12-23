@@ -6,3 +6,5 @@ description = "GTA IV save name matching and in-game recency key parsing"
 
 [lints]
 workspace = true
+
+[dependencies]

@@ -122,7 +122,7 @@ pub(super) fn validate_state_restore_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_state_restore"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateStateRestore))
     {
         return Ok(());
     }
@@ -132,17 +132,14 @@ pub(super) fn validate_state_restore_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_state_restore")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateStateRestore)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_state_restore",
+            crate::capabilities::PluginOperation::ValidateStateRestore.id(),
             &payload,
         )?;
         let accepted = response

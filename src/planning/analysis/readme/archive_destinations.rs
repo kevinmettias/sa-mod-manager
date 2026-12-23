@@ -138,12 +138,20 @@ pub(in crate::planning::analysis) fn archive_target_path(path: &str) -> Option<S
     {
         prefix.push(segment);
         let lower = segment.trim().to_ascii_lowercase();
-        if lower.ends_with(".img") || lower.ends_with(".rpf")
+        if has_archive_extension(&lower)
         {
             return Some(prefix.join("/"));
         }
     }
     return None;
+}
+
+fn has_archive_extension(lower: &str) -> bool
+{
+    return crate::settings::archive_extensions().iter().any(|extension| {
+        let extension = extension.trim_start_matches('.').to_ascii_lowercase();
+        return !extension.is_empty() && lower.ends_with(&format!(".{extension}"));
+    });
 }
 
 /// The readme token naming an archive destination (`update.rpf`,
@@ -153,7 +161,10 @@ pub(in crate::planning::analysis) fn archive_destination_token(line: &str) -> Op
 {
     let token = line.split_whitespace().find(|token| {
         let lower = token.to_ascii_lowercase();
-        lower.contains(".rpf") || lower.contains(".img")
+        return crate::settings::archive_extensions().iter().any(|extension| {
+            let extension = extension.trim_start_matches('.').to_ascii_lowercase();
+            return !extension.is_empty() && lower.contains(&format!(".{extension}"));
+        });
     })?;
     let token = token.trim_matches(|character: char| {
         matches!(

@@ -46,7 +46,7 @@ pub(super) fn validate_import_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_import"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateImport))
     {
         return Ok(());
     }
@@ -58,17 +58,14 @@ pub(super) fn validate_import_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_import")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateImport)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_import",
+            crate::capabilities::PluginOperation::ValidateImport.id(),
             &payload,
         )?;
         let accepted = response
@@ -218,8 +215,13 @@ pub(super) fn import_package_with_options_as_inner(
                     .includes
                     .extend(detected_option_sources(&refreshed));
             }
-            let refreshed_plan =
+            let mut refreshed_plan =
                 build_install_plan_with_id(&refreshed, &refreshed_options, as_id);
+            crate::planning::add_plugin_proposed_operations(
+                &options.game_root,
+                &refreshed,
+                &mut refreshed_plan,
+            )?;
             (refreshed, refreshed_plan)
         }
         else

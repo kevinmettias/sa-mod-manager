@@ -118,7 +118,7 @@ const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 /// those calls on the host stack.
 const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
 /// Fuel granted to one module invocation.
-const SANDBOX_FUEL: u64 = 200_000_000;
+const SANDBOX_FUEL: u64 = 5_000_000_000;
 /// Largest contained file range `host.find_sha256_window` reads.
 const MAX_WINDOW_SCAN_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -484,7 +484,19 @@ fn list_contained_directory(
             .file_type()
             .map(|kind| kind.is_dir())
             .unwrap_or(false);
-        entries.push(serde_json::json!({ "name": name, "dir": is_dir }));
+        let metadata = entry.metadata().ok();
+        let len = metadata.as_ref().map_or(0, |metadata| metadata.len());
+        let modified_unix = metadata
+            .as_ref()
+            .and_then(|metadata| metadata.modified().ok())
+            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+            .map_or(0, |duration| duration.as_secs());
+        entries.push(serde_json::json!({
+            "name": name,
+            "dir": is_dir,
+            "len": len,
+            "modified_unix": modified_unix,
+        }));
     }
     entries.sort_by(|left, right| {
         let left = left.get("name").and_then(serde_json::Value::as_str).unwrap_or("");

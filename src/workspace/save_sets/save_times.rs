@@ -13,44 +13,100 @@
 
 use super::{Path, PathBuf, SaveFileManifest, BTreeMap, AppError, ErrorContext, Duration, UNIX_EPOCH, fs};
 
-#[cfg(feature = "game-support")]
-use sa_mod_manager_gta_iv_save::SaveRecencyKey;
-#[cfg(all(test, feature = "game-support"))]
+#[cfg(test)]
 pub(crate) use sa_mod_manager_gta_iv_save::sample_save_bytes as sample_gta_iv_save_bytes;
 
-#[cfg(not(feature = "game-support"))]
 type SaveRecencyKey = (u64, u64);
 
-#[cfg(feature = "game-support")]
+fn save_recency_plugin() -> Result<
+    Option<crate::capabilities::package_store::ExternalPluginSpec>,
+    AppError,
+>
+{
+    return crate::capabilities::global_plugin_for_operation(
+        crate::capabilities::PluginOperation::SaveRecency.id(),
+    );
+}
+
 fn is_save_name(name: &str) -> bool
 {
-    if !crate::capabilities::compiled_save_recency_declared()
+    let Some(plugin) = (match save_recency_plugin()
+    {
+        Ok(plugin) => plugin,
+        Err(error) =>
+        {
+            crate::logging::log_warn!("{error}");
+            return false;
+        }
+    })
+    else
     {
         return false;
-    }
-    return sa_mod_manager_gta_iv_save::is_save_name(name);
+    };
+    let payload = serde_json::json!({ "name": name });
+    let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+        &plugin,
+        Path::new("."),
+        crate::capabilities::PluginOperation::SaveRecency.id(),
+        &payload,
+    )
+    {
+        Ok(response) => response,
+        Err(error) =>
+        {
+            crate::logging::log_warn!("save recency plugin `{}` failed: {error}", plugin.id);
+            return false;
+        }
+    };
+    return response
+        .get("is_save_name")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
 }
 
-#[cfg(not(feature = "game-support"))]
-fn is_save_name(_name: &str) -> bool
-{
-    return false;
-}
-
-#[cfg(feature = "game-support")]
 fn recency_key(path: &Path, name: &str) -> Option<SaveRecencyKey>
 {
-    if !crate::capabilities::compiled_save_recency_declared()
+    let Some(plugin) = (match save_recency_plugin()
+    {
+        Ok(plugin) => plugin,
+        Err(error) =>
+        {
+            crate::logging::log_warn!("{error}");
+            return None;
+        }
+    })
+    else
     {
         return None;
-    }
-    return sa_mod_manager_gta_iv_save::recency_key(path, name);
-}
-
-#[cfg(not(feature = "game-support"))]
-fn recency_key(_path: &Path, _name: &str) -> Option<SaveRecencyKey>
-{
-    return None;
+    };
+    let install_root = path.parent().unwrap_or(Path::new("."));
+    let relative = path
+        .strip_prefix(install_root)
+        .unwrap_or(path)
+        .to_string_lossy()
+        .replace('\\', "/");
+    let payload = serde_json::json!({
+        "name": name,
+        "path": relative,
+    });
+    let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
+        &plugin,
+        install_root,
+        crate::capabilities::PluginOperation::SaveRecency.id(),
+        &payload,
+    )
+    {
+        Ok(response) => response,
+        Err(error) =>
+        {
+            crate::logging::log_warn!("save recency plugin `{}` failed: {error}", plugin.id);
+            return None;
+        }
+    };
+    let key = response.get("key")?.as_array()?;
+    let timer = key.first()?.as_u64()?;
+    let date = key.get(1)?.as_u64()?;
+    return Some((timer, date));
 }
 
 /// How far the newest save is placed above another save holding the same

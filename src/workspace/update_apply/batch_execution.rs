@@ -68,7 +68,7 @@ pub(super) fn validate_update_apply_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_update_apply"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateUpdateApply))
     {
         return Ok(());
     }
@@ -82,17 +82,14 @@ pub(super) fn validate_update_apply_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_update_apply")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateUpdateApply)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_update_apply",
+            crate::capabilities::PluginOperation::ValidateUpdateApply.id(),
             &payload,
         )?;
         let accepted = response

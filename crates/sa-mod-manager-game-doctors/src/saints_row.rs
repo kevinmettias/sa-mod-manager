@@ -5,7 +5,7 @@ use crate::dump_timestamp::format_dump_timestamp;
 use crate::files::{collect_files_recursive, count_files};
 use crate::finding::{Finding, FindingDraft, Severity};
 use crate::juiced_log::collect_saints_row_juiced_log_findings;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 /// Inputs the host resolves before inspecting a Saints Row install.
@@ -36,7 +36,7 @@ pub fn collect_saints_row_findings(
     for executable in context.variant_executables
     {
         let path = context.install_root.join(executable);
-        if path.is_file()
+        if fs::is_file(&path)
         {
             FindingDraft::new(
                 "bootstrap",
@@ -49,7 +49,7 @@ pub fn collect_saints_row_findings(
         }
     }
     let packfiles = game_root.join("packfiles").join("pc");
-    if packfiles.is_dir()
+    if fs::is_dir(&packfiles)
     {
         let archives = collect_files_recursive(&packfiles)
             .map(|files| {
@@ -76,7 +76,7 @@ pub fn collect_saints_row_findings(
         .push(&mut findings);
     }
     let remastered_cache = game_root.join("cache");
-    if remastered_cache.is_dir()
+    if fs::is_dir(&remastered_cache)
     {
         let archives = collect_files_recursive(&remastered_cache)
             .map(|files| {
@@ -147,13 +147,13 @@ pub fn collect_saints_row_findings(
                 .any(|prefix| lower.starts_with(prefix));
     };
     let mods = game_root.join("mods");
-    if mods.is_dir()
+    if fs::is_dir(&mods)
     {
         let folder_names: Vec<String> = fs::read_dir(&mods)
             .map(|entries| {
                 entries
                     .filter_map(|entry| entry.ok())
-                    .filter(|entry| entry.path().is_dir())
+                    .filter(|entry| fs::is_dir(&entry.path()))
                     .map(|entry| entry.file_name().to_string_lossy().to_string())
                     .collect()
             })
@@ -180,9 +180,9 @@ pub fn collect_saints_row_findings(
     // Juiced is the SR2 patch that loads Mods/<folder> content.
     if doctor_profile == "volition-juiced"
     {
-        let juiced = game_root.join("Juiced").is_dir()
-            || game_root.join("JuicedPatch.exe").is_file()
-            || game_root.join("JuicedSteamXDel.bat").is_file();
+        let juiced = fs::is_dir(&game_root.join("Juiced"))
+            || fs::is_file(&game_root.join("JuicedPatch.exe"))
+            || fs::is_file(&game_root.join("JuicedSteamXDel.bat"));
         if juiced
         {
             FindingDraft::new(
@@ -194,8 +194,8 @@ pub fn collect_saints_row_findings(
             .detail("SR2 loads Mods/<folder> content through Juiced.")
             .push(&mut findings);
         }
-        let unpatched_backup = game_root.join("SR2_pc.exe.bak").is_file()
-            || game_root.join("sr2_pc_unpatched.exe").is_file();
+        let unpatched_backup = fs::is_file(&game_root.join("SR2_pc.exe.bak"))
+            || fs::is_file(&game_root.join("sr2_pc_unpatched.exe"));
         if unpatched_backup
         {
             FindingDraft::new(
@@ -211,7 +211,7 @@ pub fn collect_saints_row_findings(
         }
         let xdelta = game_root.join("patches").join("xdelta3.exe");
         // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        if xdelta.is_file() || game_root.join("patches").is_dir()
+        if fs::is_file(&xdelta) || fs::is_dir(&game_root.join("patches"))
         {
             FindingDraft::new(
                 "bootstrap",
@@ -254,7 +254,7 @@ pub fn collect_saints_row_findings(
             }
         }
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-        if mods.is_dir() && !juiced && count_files(&mods) > 0
+        if fs::is_dir(&mods) && !juiced && count_files(&mods) > 0
         {
             FindingDraft::new(
                 "content",
@@ -321,7 +321,7 @@ pub fn collect_saints_row_findings(
         for exe in ["SaintsRowTheThird.exe", "SaintsRowTheThird_DX11.exe"]
         {
             let path = game_root.join(exe);
-            if !path.is_file()
+            if !fs::is_file(&path)
             {
                 continue;
             }
@@ -360,7 +360,7 @@ pub fn collect_saints_row_findings(
     }
     for proxy in ["d3d9.dll", "JuicedPatch.exe", "JuicedPatch.dll"]
     {
-        if game_root.join(proxy).is_file()
+        if fs::is_file(&game_root.join(proxy))
         {
             FindingDraft::new(
                 "bootstrap",

@@ -95,32 +95,12 @@ pub(in crate::planning::build) fn resolve_readme_target(placement: &PlanPlacemen
     }));
 }
 
-/// A readme target word normalized to the destination key a package's
-/// placement map would declare. Canonical spelling aliases are protocol-level
-/// names; whether the key is a destination comes only from package data.
-fn readme_target_key(target: &str) -> String
-{
-    let normalized = normalize_path(target).to_ascii_lowercase();
-    return match normalized.as_str()
-    {
-        "cleo_plugin" => "cleo_plugins".to_string(),
-        "cleo_module" => "cleo_modules".to_string(),
-        "cleo_save" => "cleo_saves".to_string(),
-        "cleo/cleo_text" => "cleo_text".to_string(),
-        "cleo/cleo_plugins" => "cleo_plugins".to_string(),
-        "cleo/cleo_modules" => "cleo_modules".to_string(),
-        "cleo/cleo_saves" => "cleo_saves".to_string(),
-        "script" => "scripts".to_string(),
-        "." => "direct-managed".to_string(),
-        _ => normalized,
-    };
-}
-
 /// Target words that name a destination kind rather than a literal path, so
-/// they resolve through the loaded package's placement map.
+/// they resolve through the loaded package's placement map. Package data owns
+/// any legacy spelling aliases.
 pub(in crate::planning::build) fn is_canonical_readme_target(placement: &PlanPlacement, target: &str) -> bool
 {
-    return placement.has_destination(&readme_target_key(target));
+    return placement.has_destination(&placement.canonical_readme_target_key(target));
 }
 
 pub(in crate::planning::build) fn overlay_readme_target(
@@ -181,7 +161,7 @@ pub(in crate::planning::build) fn readme_target_kind(
     target: &str,
 ) -> TargetKind
 {
-    let key = readme_target_key(target);
+    let key = placement.canonical_readme_target_key(target);
     if placement.has_destination(&key)
         && let Ok(id) = crate::prelude::DestinationId::parse(&key)
     {

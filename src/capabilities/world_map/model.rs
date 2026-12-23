@@ -4,8 +4,10 @@ use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{
     ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, parse_progress_with_codecs,
 };
-use crate::capabilities::package_store::{PackageOutcome, load_packages, platform_package_roots};
-use crate::capabilities::save_layout::{UsedPackage, parse_save_layout};
+use crate::capabilities::package_store::{
+    PackageOutcome, load_packages, platform_package_roots,
+};
+use crate::capabilities::save_layout::{UsedPackage, unique_package_layout};
 use crate::prelude::*;
 use super::schema::{ImageSource, WorldMapLayout, parse_world_map};
 use super::MapImage;
@@ -96,6 +98,7 @@ pub(crate) struct WorldMapLoadRequest<'a>
 }
 
 /// Load the package world-map and progress data matching one save file.
+// multi-match-resolution: package save layout routing
 pub(crate) fn load_world_map_model(
     request: &WorldMapLoadRequest<'_>,
 ) -> Result<Option<WorldMapModel>, AppError>
@@ -112,75 +115,66 @@ pub(crate) fn load_world_map_model(
         .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
     let roots = platform_package_roots()?;
     let packages = load_packages(&roots)?;
-    for record in packages.records()
+    let Some((record, layout)) = unique_package_layout(&packages, &file_name, size)? else
     {
-        let PackageOutcome::Loaded(package) = &record.outcome else
+        return Ok(None);
+    };
+    let PackageOutcome::Loaded(package) = &record.outcome else
+    {
+        return Ok(None);
+    };
+    if let Some(resolved) = packages.resolved(&record.id)
+        && let Some(spec) = &resolved.codecs
+    {
+        for external in &spec.codecs
         {
-            continue;
-        };
-        if let Some(resolved) = packages.resolved(&record.id)
-            && let Some(spec) = &resolved.codecs
-        {
-            for external in &spec.codecs
-            {
-                codecs.declare_external(external);
-            }
+            codecs.declare_external(external);
         }
-        let layout_path = record.directory.join("save-layout.toml");
-        if !layout_path.is_file()
-        {
-            continue;
-        }
-        let layout_text = fs::read_to_string(&layout_path)
-            .map_err(|err| AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
-        let layout = parse_save_layout(&layout_text)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let Some(save_format) = layout.match_file(&file_name, size) else
-        {
-            continue;
-        };
-        let progress_text = read_package_text(&record.directory.join("progress.toml"), &record.id)?;
-        let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let world_map_text = read_package_text(&record.directory.join("world-map.toml"), &record.id)?;
-        let world_map = parse_world_map(&world_map_text)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let mut annotated = save_format
-            .interpret_with_codecs(bytes, codecs, install_root)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let used = UsedPackage {
-            id: record.id.clone(),
-            version: package.version.clone(),
-            content_identity: package.content_identity.clone(),
-        };
-        annotated.package = Some(used.clone());
-        let report = evaluate_progress(&progress, &annotated, marks);
-        let context = MarkerContext {
-            package_id: &record.id,
-            layout: &world_map,
-            progress: &progress,
-            report: &report,
-            codecs,
-            install_root,
-        };
-        let markers = build_markers(&context)?;
-        let image = match &world_map.image
-        {
-            ImageSource::OwnerFile => None,
-            ImageSource::Codec { codec, grid, name } =>
-            {
-                codecs.map_image(codec, install_root, *grid, name.as_deref())?
-            }
-        };
-        return Ok(Some(WorldMapModel {
-            package: used,
-            layout: world_map,
-            progress: report,
-            markers,
-            image,
-        }));
     }
-    return Ok(None);
+    let Some(save_format) = layout.match_file(&file_name, size) else
+    {
+        return Ok(None);
+    };
+    let progress_text = read_package_text(&record.directory.join("progress.toml"), &record.id)?;
+    let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    let world_map_text = read_package_text(&record.directory.join("world-map.toml"), &record.id)?;
+    let world_map = parse_world_map(&world_map_text)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    let mut annotated = save_format
+        .interpret_with_codecs(bytes, codecs, install_root)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    let used = UsedPackage {
+        id: record.id.clone(),
+        version: package.version.clone(),
+        content_identity: package.content_identity.clone(),
+    };
+    annotated.package = Some(used.clone());
+    let report = evaluate_progress(&progress, &annotated, marks);
+    let context = MarkerContext {
+        package_id: &record.id,
+        layout: &world_map,
+        progress: &progress,
+        report: &report,
+        codecs,
+        install_root,
+    };
+    let markers = build_markers(&context)?;
+    let image = match &world_map.image
+    {
+        ImageSource::OwnerFile => None,
+        ImageSource::Codec { codec, grid, name } =>
+        {
+            codecs.map_image(codec, install_root, *grid, name.as_deref())?
+        }
+    };
+    return Ok(Some(WorldMapModel {
+        package: used,
+        layout: world_map,
+        progress: report,
+        markers,
+        image,
+    }));
 }
 
 fn read_package_text(path: &Path, package_id: &str) -> Result<String, AppError>

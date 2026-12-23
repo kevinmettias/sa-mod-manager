@@ -88,20 +88,13 @@ pub(crate) struct ExternalContainer
 }
 
 /// Known archive/package formats the manager never imports, keyed by file
-/// extension. These are format facts (what consumes the container), not
-/// per-mod rules, so any package carrying one gets the same guidance.
+/// extension. Game packages may declare tool-specific containers through
+/// `manual_payload` rules; this remains the generic fallback for wholesale
+/// packfile containers.
 pub(crate) fn external_container(extension: &str) -> Option<ExternalContainer>
 {
     return match extension.to_ascii_lowercase().as_str()
     {
-        "oiv" => Some(ExternalContainer {
-            tool: "OpenIV",
-            guidance: "an OpenIV package is applied inside OpenIV, not installed as loose files",
-        }),
-        "rpf" | "img" => Some(ExternalContainer {
-            tool: "OpenIV",
-            guidance: "game archives are edited with OpenIV",
-        }),
         "vpp_pc" => Some(ExternalContainer {
             tool: "the game's own packfile tools",
             guidance: "packfiles are replaced with the game's own tools",
@@ -130,10 +123,8 @@ mod tests
     use super::*;
 
     #[test]
-    fn known_external_containers_name_their_tool()
+    fn generic_external_container_names_its_tool()
     {
-        assert_eq!(external_container("oiv").map(|container| container.tool), Some("OpenIV"));
-        assert_eq!(external_container("RPF").map(|container| container.tool), Some("OpenIV"));
         assert_eq!(
             external_container("vpp_pc").map(|container| container.tool),
             Some("the game's own packfile tools")

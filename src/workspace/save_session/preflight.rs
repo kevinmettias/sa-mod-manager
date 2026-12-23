@@ -65,13 +65,27 @@ pub(crate) fn preflight_save_session(
     // of line, not a change made outside the manager: that set already
     // captured them, and this session swaps its own in.
     if !external_changes.is_empty()
-        && let Some(holder) = other_set_holding_live(game_root, save_set, &actual_manifests)
     {
-        external_changes.clear();
-        live_owned = true;
-        warnings.push(format!(
-            "the save folder holds save set `{holder}`'s saves; this session swaps in `{save_set}`'s (`{holder}` keeps its own)"
-        ));
+        let holders = other_sets_holding_live(game_root, save_set, &actual_manifests);
+        if !holders.is_empty()
+        {
+            external_changes.clear();
+            live_owned = true;
+            if holders.len() == 1
+            {
+                let holder = holders.first().map(String::as_str).unwrap_or("");
+                warnings.push(format!(
+                    "the save folder holds save set `{holder}`'s saves; this session swaps in `{save_set}`'s (`{holder}` keeps its own)"
+                ));
+            }
+            else
+            {
+                warnings.push(format!(
+                    "the save folder holds saves from save sets `{}`; this session swaps in `{save_set}`'s (each keeps its own)",
+                    holders.join("`, `")
+                ));
+            }
+        }
     }
     let mod_configuration_warnings_value = mod_configuration_warnings(game_root, save_set, profile);
     warnings.extend(mod_configuration_warnings_value);
@@ -260,23 +274,27 @@ pub(super) fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<Str
     return warnings;
 }
 
-/// Another save set of this game whose recorded live saves are exactly what the
-/// save folder holds now: the set whose session last left its saves there.
-fn other_set_holding_live(
+/// Every other save set of this game whose recorded live saves are exactly what
+/// the save folder holds now: sets whose sessions last left their saves there.
+fn other_sets_holding_live(
     game_root: &Path,
     save_set: &str,
     actual: &[super::super::save_sets::SaveRootManifest],
-) -> Option<String>
+) -> Vec<String>
 {
-    let sets = super::super::save_sets::list_save_sets(game_root).ok()?;
+    let Ok(sets) = super::super::save_sets::list_save_sets(game_root) else
+    {
+        return Vec::new();
+    };
     return sets
         .into_iter()
         .filter(|set| set.name != save_set)
-        .find(|set| {
-            read_save_set_index(game_root, &set.name)
+        .filter(|set| {
+            return read_save_set_index(game_root, &set.name)
                 .ok()
                 .and_then(|index| index.last_live)
-                .is_some_and(|recorded| manifest_differences(&recorded, actual).is_empty())
+                .is_some_and(|recorded| manifest_differences(&recorded, actual).is_empty());
         })
-        .map(|set| set.name);
+        .map(|set| set.name)
+        .collect();
 }

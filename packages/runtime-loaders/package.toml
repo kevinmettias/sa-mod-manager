@@ -2,5 +2,5 @@ id = "runtime-loaders"
 version = "0.1.0"
 contract = "1.0-draft"
 adapter = "runtime-loaders"
-capabilities = ["discovery"]
+capabilities = ["discovery", "plugins"]
 depends = []

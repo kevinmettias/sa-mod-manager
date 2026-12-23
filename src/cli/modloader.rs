@@ -27,10 +27,14 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
             }
         }
     }
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
     if subcommand != "prune"
     {
         return Err(usage_error(&format!(
-            "unknown modloader subcommand `{subcommand}`; expected prune"
+            "unknown subcommand `{subcommand}`; expected prune"
         )));
     }
     let Some(ini) =
@@ -38,7 +42,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     else
     {
         return Err(AppError::Usage(
-            "ModLoader runtime is not declared by the loaded game package".to_string(),
+            format!("{loader_label} runtime is not declared by the loaded game package"),
         ));
     };
     // Held before modloader.ini is read, so a run cannot deploy its own copy
@@ -54,7 +58,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let prune = prune_stale_managed_profiles(&game_root)?;
     if prune.removed_profiles.is_empty() && !prune.reset_active_profile
     {
-        println!("ModLoader config has no stale managed profiles");
+        println!("{loader_label} config has no stale managed profiles");
         return Ok(());
     }
     for profile in &prune.removed_profiles
@@ -68,7 +72,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
     let Some(run_lock) = run_lock
     else
     {
-        println!("dry run: ModLoader config not changed");
+        println!("dry run: {loader_label} config not changed");
         return Ok(());
     };
     let content = prune
@@ -80,6 +84,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
             game_root: &game_root,
             path: &ini,
             content: &content,
+            // domain-vocabulary: allow: stable journal operation key
             description: "modloader-prune",
         },
     )?;

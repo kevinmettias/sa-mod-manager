@@ -5,7 +5,7 @@ use super::super::super::san_andreas_mod_ui::{
     ConfirmAction, PendingConfirm, SanAndreasModUi,
     TaskResult,
 };
-use super::{CowVerifyReport, environment_status, CowBuildOptions, ForceMode, CowBuildProgress, rebuild_environment_with_options_and_progress, build_environment_with_options_and_progress, CowBuildReport, AppError, human_bytes, verify_environment, DeploymentMode, profile_deployment, set_profile_deployment, CowLaunchReport, launch_environment, LaunchWait, delete_environment};
+use super::{CowVerifyReport, environment_status, CowBuildOptions, ForceMode, CowBuildProgress, rebuild_environment_with_options_and_progress, build_environment_with_options_and_progress, CowBuildReport, AppError, human_bytes, verify_environment, DeploymentMode, set_profile_deployment, CowLaunchReport, launch_environment, LaunchWait, delete_environment};
 
 impl SanAndreasModUi
 {
@@ -195,7 +195,7 @@ impl SanAndreasModUi
             .state
             .selected_profile
             .as_ref()
-            .map(profile_deployment)
+            .map(|profile| crate::workspace::effective_deployment_mode(&self.game_root(), profile))
             .unwrap_or(DeploymentMode::Native);
     }
 }

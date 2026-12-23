@@ -40,7 +40,7 @@ pub(super) fn validate_bootstrap_install_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_bootstrap_install"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateBootstrapInstall))
     {
         return Ok(());
     }
@@ -59,17 +59,14 @@ pub(super) fn validate_bootstrap_install_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_bootstrap_install")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateBootstrapInstall)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_bootstrap_install",
+            crate::capabilities::PluginOperation::ValidateBootstrapInstall.id(),
             &payload,
         )?;
         let accepted = response

@@ -1,10 +1,14 @@
-# Codec implementations the host provides for GTA San Andreas package data.
+# Codec modules the GTA San Andreas package provides for its own data.
 
 [[builtin]]
 id = "gta-sa.radar-tiles"
-implementation = "gta-sa.radar-tiles"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "map_image"]
 
 [[builtin]]
 namespace = "gta-sa"
 suffix = "-positions"
-implementation = "gta-sa.positions"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "marker_positions"]

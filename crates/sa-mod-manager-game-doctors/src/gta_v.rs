@@ -1,5 +1,6 @@
 //! Game-specific findings for a GTA V install.
 
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use crate::DoctorContext;
 use crate::files::collect_files_recursive;
 use crate::finding::{Finding, FindingDraft, Severity};
@@ -9,8 +10,8 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
 {
     let game_root = context.game_root;
     let mut findings = Vec::new();
-    let legacy = game_root.join("GTA5.exe").is_file();
-    let enhanced = game_root.join("GTA5_Enhanced.exe").is_file();
+    let legacy = fs::is_file(&game_root.join("GTA5.exe"));
+    let enhanced = fs::is_file(&game_root.join("GTA5_Enhanced.exe"));
     if legacy
     {
         FindingDraft::new(
@@ -45,7 +46,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         .push(&mut findings);
     }
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if game_root.join("BattlEye").is_dir() || game_root.join("GTA5_BE.exe").is_file()
+    if fs::is_dir(&game_root.join("BattlEye")) || fs::is_file(&game_root.join("GTA5_BE.exe"))
     {
         FindingDraft::new(
             "bootstrap",
@@ -59,7 +60,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         )
         .push(&mut findings);
     }
-    if game_root.join("GTAVLauncher.exe").is_file()
+    if fs::is_file(&game_root.join("GTAVLauncher.exe"))
     {
         FindingDraft::new(
             "launch",
@@ -73,7 +74,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
     let asi_loader = ["dinput8.dll", "version.dll"]
         .into_iter()
         .map(|name| game_root.join(name))
-        .find(|path| path.is_file());
+        .find(|path| fs::is_file(&path));
     match asi_loader
     {
         Some(path) =>
@@ -103,7 +104,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             .push(&mut findings);
         }
     }
-    if game_root.join("ScriptHookV.dll").is_file()
+    if fs::is_file(&game_root.join("ScriptHookV.dll"))
     {
         FindingDraft::new(
             "bootstrap",
@@ -150,7 +151,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         })
         .count();
     // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-    if net_scripts > 0 && !game_root.join("ScriptHookVDotNet.asi").is_file()
+    if net_scripts > 0 && !fs::is_file(&game_root.join("ScriptHookVDotNet.asi"))
     {
         FindingDraft::new(
             "scripts",
@@ -165,7 +166,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         .fix("Install ScriptHookVDotNet.asi in the game root (it also needs ScriptHookV).")
         .push(&mut findings);
     }
-    if game_root.join("mods").is_dir()
+    if fs::is_dir(&game_root.join("mods"))
     {
         let mods_update_rpf = game_root.join("mods").join("update").join("update.rpf");
         FindingDraft::new(
@@ -174,7 +175,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
             Severity::Info,
             "mods/ folder present",
         )
-        .detail(if mods_update_rpf.is_file()
+        .detail(if fs::is_file(&mods_update_rpf)
         {
             "OpenIV mods folder is active (mods/update/update.rpf); the game loads it over update/."
                 .to_string()
@@ -185,7 +186,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         })
         .push(&mut findings);
     }
-    if game_root.join("update").is_dir()
+    if fs::is_dir(&game_root.join("update"))
     {
         FindingDraft::new(
             "layout",
@@ -196,7 +197,7 @@ pub fn collect_gta_v_findings(context: &DoctorContext<'_>) -> Vec<Finding>
         .detail(game_root.join("update").display().to_string())
         .push(&mut findings);
     }
-    if game_root.join("x64").is_dir()
+    if fs::is_dir(&game_root.join("x64"))
     {
         FindingDraft::new(
             "layout",

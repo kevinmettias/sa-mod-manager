@@ -5,7 +5,7 @@ pub(crate) enum UiTab
     Profiles,
     Mods,
     Content,
-    ModLoader,
+    Loader,
     Import,
     Run,
     Telemetry,
@@ -18,6 +18,23 @@ pub(crate) enum UiTab
 
 impl UiTab
 {
+    pub(crate) const ALL: [UiTab; 13] =
+    [
+        UiTab::Home,
+        UiTab::Profiles,
+        UiTab::Mods,
+        UiTab::Content,
+        UiTab::Loader,
+        UiTab::Import,
+        UiTab::Run,
+        UiTab::Telemetry,
+        UiTab::Health,
+        UiTab::Saves,
+        UiTab::Completion,
+        UiTab::Map,
+        UiTab::Game,
+    ];
+
     /// Stable identifier used when persisting the last-open tab between sessions.
     pub(crate) fn as_key(self) -> &'static str
     {
@@ -26,7 +43,7 @@ impl UiTab
             UiTab::Profiles => "profiles",
             UiTab::Mods => "mods",
             UiTab::Content => "content",
-            UiTab::ModLoader => "modloader",
+            UiTab::Loader => "loader",
             UiTab::Import => "import",
             UiTab::Run => "run",
             UiTab::Telemetry => "telemetry",
@@ -41,21 +58,8 @@ impl UiTab
     /// Restore a tab from its persisted key, ignoring anything unrecognized.
     pub(crate) fn from_key(key: &str) -> Option<Self>
     {
-        return match key {
-            "home" => Some(UiTab::Home),
-            "profiles" => Some(UiTab::Profiles),
-            "mods" => Some(UiTab::Mods),
-            "content" => Some(UiTab::Content),
-            "modloader" => Some(UiTab::ModLoader),
-            "import" => Some(UiTab::Import),
-            "run" => Some(UiTab::Run),
-            "telemetry" => Some(UiTab::Telemetry),
-            "health" => Some(UiTab::Health),
-            "saves" => Some(UiTab::Saves),
-            "completion" => Some(UiTab::Completion),
-            "map" => Some(UiTab::Map),
-            "game" => Some(UiTab::Game),
-            _ => None,
-        };
+        return Self::ALL
+            .into_iter()
+            .find(|tab| return tab.as_key() == key);
     }
 }

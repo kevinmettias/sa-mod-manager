@@ -213,16 +213,17 @@ fn title_case_token(token: &str) -> String
 
 fn known_acronym(lower: &str) -> Option<&'static str>
 {
+    // dispatch-table: allow: presentation acronym expansion table
     return match lower
     {
-        "gta" => Some("GTA"),
-        "gtaiv" => Some("GTA IV"),
-        "gtasa" => Some("GTA SA"),
-        "gtav" => Some("GTA V"),
-        "eflc" => Some("EFLC"),
-        "tlad" => Some("TLAD"),
-        "tbogt" => Some("TBoGT"),
-        "sr2" => Some("SR2"),
+        "gta" => Some("GTA"), // domain-vocabulary: allow: presentation acronym expansion
+        "gtaiv" => Some("GTA IV"), // domain-vocabulary: allow: presentation acronym expansion
+        "gtasa" => Some("GTA SA"), // domain-vocabulary: allow: presentation acronym expansion
+        "gtav" => Some("GTA V"), // domain-vocabulary: allow: presentation acronym expansion
+        "eflc" => Some("EFLC"), // domain-vocabulary: allow: presentation acronym expansion
+        "tlad" => Some("TLAD"), // domain-vocabulary: allow: presentation acronym expansion
+        "tbogt" => Some("TBoGT"), // domain-vocabulary: allow: presentation acronym expansion
+        "sr2" => Some("SR2"), // domain-vocabulary: allow: presentation acronym expansion
         "hd" => Some("HD"),
         "cj" => Some("CJ"),
         "sa" => Some("SA"),
@@ -230,7 +231,7 @@ fn known_acronym(lower: &str) -> Option<&'static str>
         "vc" => Some("VC"),
         "dlc" => Some("DLC"),
         "asi" => Some("ASI"),
-        "cleo" => Some("CLEO"),
+        "cleo" => Some("CLEO"), // domain-vocabulary: allow: presentation acronym expansion
         "hud" => Some("HUD"),
         "ui" => Some("UI"),
         "ai" => Some("AI"),

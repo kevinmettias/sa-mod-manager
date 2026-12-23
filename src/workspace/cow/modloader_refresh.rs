@@ -45,8 +45,12 @@ pub(crate) fn refresh_environment_modloader(
         game_root,
         profile_name,
     };
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
     let entry = activate_environment_modloader(&environment, &currency.ignore_folders)?.ok_or_else(
-        || AppError::Tool("could not render the ModLoader profile".to_string()),
+        || return AppError::Tool(format!("could not render the {loader_label} profile")),
     )?;
     record_overlay_entry(game_root, profile_name, &entry)?;
     if currency.rebuild_reason.is_none()

@@ -165,17 +165,17 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         .saturating_add(plan.placements.len())
         .saturating_add(1);
     let mut done_files = 0usize;
-    let report_progress = |phase: &str, done: usize| {
+    let report_progress = |phase: crate::model::CowBuildPhase, done: usize| {
         if let Some(callback) = progress
         {
             callback(CowBuildProgress {
-                phase: phase.to_string(),
+                phase,
                 files_done: done,
                 files_total: total_files,
             });
         }
     };
-    report_progress("base", 0);
+    report_progress(crate::model::CowBuildPhase::Base, 0);
     for source in base_files
     {
         let Ok(relative) = source.strip_prefix(game_root) else {
@@ -233,16 +233,16 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         done_files = done_files.saturating_add(1);
         if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
-            report_progress("base", done_files);
+            report_progress(crate::model::CowBuildPhase::Base, done_files);
         }
     }
-    report_progress("base", done_files);
+    report_progress(crate::model::CowBuildPhase::Base, done_files);
     // Any remaining hardlink means an in-place write through the environment
     // can reach the install; clones and copies are independent.
     manifest.write_isolated = manifest.stats.base.linked == 0;
     let mut overlay_paths: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
-    report_progress("overlay", done_files);
+    report_progress(crate::model::CowBuildPhase::Overlay, done_files);
     for placement in &plan.placements
     {
         let Ok(relative) = placement.destination.strip_prefix(game_root) else {
@@ -258,7 +258,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
             done_files = done_files.saturating_add(1);
             if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
-                report_progress("overlay", done_files);
+                report_progress(crate::model::CowBuildPhase::Overlay, done_files);
             }
             continue;
         };
@@ -282,7 +282,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
             done_files = done_files.saturating_add(1);
             if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
             {
-                report_progress("overlay", done_files);
+                report_progress(crate::model::CowBuildPhase::Overlay, done_files);
             }
             continue;
         }
@@ -315,7 +315,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         done_files = done_files.saturating_add(1);
         if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
-            report_progress("overlay", done_files);
+            report_progress(crate::model::CowBuildPhase::Overlay, done_files);
         }
     }
     // A run patches after every mod copy and before ModLoader's priorities.
@@ -332,7 +332,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         manifest.overlay.push(entry);
         done_files = done_files.saturating_add(1);
     }
-    report_progress("finalizing", done_files.max(total_files));
+    report_progress(crate::model::CowBuildPhase::Finalizing, done_files.max(total_files));
     // An overlay replaces its base file; the base entry would otherwise claim a
     // link that the copy intentionally broke. The overlay entry owns the path.
     manifest

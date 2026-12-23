@@ -63,6 +63,7 @@ pub(crate) fn is_readme_name(name: &str) -> bool
 /// parser understands, plus plain-text notes.
 pub(super) fn is_text_document_extension(extension: &str) -> bool
 {
+    // extension-vocabulary: allow: generic plain-text and document formats the readme parser reads
     return matches!(
         extension,
         "txt" | "text" | "md" | "markdown" | "rtf" | "html" | "htm" | "nfo" | "url"

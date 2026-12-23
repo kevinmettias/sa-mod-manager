@@ -84,7 +84,8 @@ impl Default for CowBuildOptions
 pub(crate) struct CowBuildProgress
 {
     /// `base`, `overlay` or `finalizing`.
-    pub(crate) phase: String,
+    // typed-selection: phase
+    pub(crate) phase: crate::model::CowBuildPhase,
     pub(crate) files_done: usize,
     pub(crate) files_total: usize,
 }

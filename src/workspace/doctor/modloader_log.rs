@@ -9,7 +9,14 @@ pub(super) fn collect_modloader_log_findings(game_root: &Path, findings: &mut Ve
     {
         return;
     };
-    findings.extend(super::map_game_doctor_findings(
-        sa_mod_manager_game_doctors::collect_modloader_log_findings(&summary),
+    findings.extend(super::doctor_findings(
+        "modloader_log", // domain-vocabulary: allow: game-doctors plugin action id
+        Path::new("."),
+        serde_json::json!({
+            "version": summary.version,
+            "errors": summary.errors,
+            "warnings": summary.warnings,
+            "truncated": summary.truncated,
+        }),
     ));
 }

@@ -2,6 +2,7 @@ use crate::prelude::*;
 
 mod install_root_layout;
 mod copy_policy;
+mod deployment;
 mod tree_copy;
 mod single_file_copy;
 mod protected_files;
@@ -17,6 +18,7 @@ pub(crate) use self::install_root_layout::{install_root_destination, install_roo
 pub(crate) use self::copy_policy::{
     CopyPolicy, WinnerFiles, WinnerProvides, has_destination_winner_allowance, winner_claims, winner_destination_key,
 };
+pub(crate) use self::deployment::DeploymentExecution;
 pub(super) use self::tree_copy::{apply_copy_tree_with_journal, apply_copy_tree_with_journal_and_policy};
 #[cfg(test)]
 use self::tree_copy::{PARALLEL_COPY_TEST_FILE_COUNT, PARALLEL_COPY_TEST_NESTING_MODULUS};
@@ -34,7 +36,7 @@ use self::original_backup::journal_destination_state;
 #[cfg(test)]
 use self::original_backup::backup_original;
 pub(crate) use self::staged_copy::temporary_sibling;
-use self::staged_copy::{copy_and_hash, replace_destination};
+use self::staged_copy::replace_destination;
 pub(super) use self::generated_file::apply_generated_bytes_with_journal;
 pub(crate) use self::content_hash::destination_is_identical;
 pub(super) use self::content_hash::{file_hash, file_hashes};

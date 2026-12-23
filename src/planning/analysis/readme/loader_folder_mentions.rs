@@ -13,24 +13,57 @@ pub(in crate::planning::analysis) fn cleo_subfolder_mention(
 ) -> Option<String>
 {
     let placement = context.placement_spec()?;
-    return placement
+    let script_key = placement
+        .readme_target_roles
+        .get("script")?
+        .as_str()
+        .to_string();
+    let subfolder_prefix = format!("{script_key}_");
+    let mut best: Option<(usize, &str)> = None;
+    for folder in placement
         .destinations
         .keys()
-        .map(|key| key.as_str())
-        .filter(|key| key.starts_with("cleo_") && *key != "cleo")
-        .find(|folder| {
-            let spaced = folder.replace('_', " ");
-            return [*folder, spaced.as_str()].iter().any(|name| {
-                let phrases = [
-                    format!("{name} folder"),
-                    format!("{name} directory"),
-                    format!("folder {name}"),
-                    format!("/{name}"),
-                ];
-                return phrases.iter().any(|phrase| line.contains(phrase.as_str()));
-            });
-        })
-        .map(str::to_string);
+        .map(|key| return key.as_str())
+        .filter(|key| return *key != script_key && key.starts_with(&subfolder_prefix))
+    {
+        let spaced = folder.replace('_', " ");
+        let mut found: Option<usize> = None;
+        for name in [folder, spaced.as_str()]
+        {
+            let phrases = [
+                format!("{name} folder"),
+                format!("{name} directory"),
+                format!("folder {name}"),
+                format!("/{name}"),
+            ];
+            for phrase in phrases
+            {
+                if let Some(position) = line.find(phrase.as_str())
+                {
+                    found = Some(found.map_or(position, |current| return current.min(position)));
+                }
+            }
+        }
+        let Some(position) = found else
+        {
+            continue;
+        };
+        match best
+        {
+            None => best = Some((position, folder)),
+            Some((best_position, _)) if position < best_position =>
+            {
+                best = Some((position, folder));
+            }
+            Some((best_position, _)) if position == best_position =>
+            {
+                return None;
+            }
+            Some(_) =>
+            {}
+        }
+    }
+    return best.map(|(_, folder)| return folder.to_string());
 }
 
 pub(in crate::planning::analysis) fn has_cleo_mention(line: &str) -> bool

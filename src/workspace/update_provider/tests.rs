@@ -41,10 +41,21 @@ fn an_asset_pattern_that_matches_nothing_selects_no_asset()
         assets: vec![asset("Mod-VC.zip"), asset("Mod_SA.zip")],
     };
 
-    assert!(select_github_asset(&release, Some("mod-sa")).is_none());
+    assert!(
+        select_github_asset(&release, Some("mod-sa"))
+            .expect("no match is not an error")
+            .is_none()
+    );
     assert_eq!(
-        select_github_asset(&release, Some("mod_sa")).map(|asset| asset.name.as_str()),
+        select_github_asset(&release, Some("mod_sa"))
+            .expect("one match")
+            .map(|asset| asset.name.as_str()),
         Some("Mod_SA.zip")
+    );
+    assert!(
+        select_github_asset(&release, Some("mod"))
+            .expect_err("two matching assets are ambiguous")
+            .contains("Mod-VC.zip")
     );
 }
 
@@ -56,9 +67,13 @@ fn parses_release_and_prefers_an_archive()
     assert_eq!(release.page_url.as_deref(), Some("https://github.com/owner/repo/releases/tag/v1.2.3")); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(release.assets.len(), SAMPLE_ASSET_COUNT);
     assert_eq!(release.assets.get(1).fixture("the second asset").sha256.as_deref(), Some("abc123"));
-    let asset = select_github_asset(&release, None).fixture("asset");
+    let asset = select_github_asset(&release, None)
+        .expect("one archive asset")
+        .expect("asset selected");
     assert_eq!(asset.name, "mod-1.2.3.zip"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
-    let selected = select_github_asset(&release, Some("source")).fixture("pattern");
+    let selected = select_github_asset(&release, Some("source"))
+        .expect("one matching asset")
+        .expect("pattern selected");
     assert_eq!(selected.name, "source.tar.gz");
 }
 
@@ -110,9 +125,18 @@ fn parses_nexus_files_and_picks_the_main_file()
         ]
     }));
     assert_eq!(files.len(), SAMPLE_FILE_COUNT);
-    let main = select_nexus_main_file(&files).fixture("main");
+    let main = select_nexus_main_file(&files)
+        .expect("unique primary main file")
+        .expect("main file selected");
     assert_eq!(main.name, "main.zip");
     assert_eq!(main.size, Some(SAMPLE_MAIN_SIZE_KB * BYTES_PER_KIB));
+    let two_primaries = parse_nexus_files(&serde_json::json!({
+        "files": [
+            { "file_id": 1, "file_name": "one.zip", "category_name": "MAIN", "size_kb": SAMPLE_MAIN_SIZE_KB, "is_primary": true },
+            { "file_id": 2, "file_name": "two.zip", "category_name": "MAIN", "size_kb": SAMPLE_MAIN_SIZE_KB, "is_primary": true }
+        ]
+    }));
+    assert!(select_nexus_main_file(&two_primaries).is_err());
 }
 
 
@@ -297,4 +321,18 @@ fn page_cache_roundtrips()
     assert_eq!(loaded.version, "1.2.3"); // test-values: allow: the compared values are strings (versions, settings text) containing digits, not floats
     assert_eq!(loaded.etag.as_deref(), Some("abc"));
     std::fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn nexus_file_selection_refuses_duplicate_file_ids()
+{
+    let files = parse_nexus_files(&serde_json::json!({
+        "files": [
+            { "file_id": 1, "file_name": "one.zip", "category_name": "MAIN", "size_kb": SAMPLE_MAIN_SIZE_KB, "is_primary": true },
+            { "file_id": 1, "file_name": "two.zip", "category_name": "MAIN", "size_kb": SAMPLE_MAIN_SIZE_KB }
+        ]
+    }));
+    let error = select_nexus_main_file(&files).expect_err("duplicate file ids are refused");
+    assert!(error.contains("more than once"), "{error}");
+    assert!(error.contains("file id 1"), "{error}");
 }

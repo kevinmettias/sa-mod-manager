@@ -1,8 +1,9 @@
 //! Reads and validates a `.wrap` manifest's install roots before the package is classified.
 
 use crate::prelude::{
-    AppError, Deserialize, ManifestInstallRoot, PackageKind, PackageReport, Path, TargetKind, normalize_path,
-    path_from_package_root, read_package_text_file, refuse_content_for_another_game,
+    AppError, BTreeMap, Deserialize, DestinationId, ManifestInstallRoot, PackageKind, PackageReport,
+    Path, TargetKind, normalize_path, path_from_package_root, read_package_text_file,
+    refuse_content_for_another_game,
 };
 
 pub(super) const MANIFEST_README_MAX_BYTES: usize = 64 * 1024;
@@ -41,7 +42,9 @@ pub(super) fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<
     }
     let manifest = parsed
         .map_err(|err| AppError::Usage(format!("invalid .wrap manifest {manifest_path}: {err}")))?;
-    validate_wrap_manifest(report, &manifest_path, &manifest)?;
+    let context = crate::game::GameContext::resolve(&report.game_root);
+    let aliases = context.placement_spec().map(|spec| return &spec.destination_aliases);
+    validate_wrap_manifest(report, &manifest_path, &manifest, aliases)?;
     refuse_content_for_another_game(manifest.game.as_deref(), &report.game_root, ".wrap package")?;
     if matches!(report.kind, PackageKind::Wrap)
     {
@@ -55,7 +58,7 @@ pub(super) fn collect_wrap_manifest_roots(report: &mut PackageReport) -> Result<
     let roots = manifest
         .install_roots
         .into_iter()
-        .map(manifest_install_root_from_json)
+        .map(|root| return manifest_install_root_from_json(root, aliases))
         .collect();
     report.manifest_roots = roots;
     if !report.manifest_roots.is_empty()
@@ -94,6 +97,7 @@ pub(super) fn validate_wrap_manifest(
     report: &PackageReport,
     manifest_path: &str,
     manifest: &WrapManifestFile,
+    aliases: Option<&BTreeMap<String, DestinationId>>,
 ) -> Result<(), AppError>
 {
     if manifest.install_roots.is_empty()
@@ -104,7 +108,7 @@ pub(super) fn validate_wrap_manifest(
     }
     for (idx, root) in manifest.install_roots.iter().enumerate()
     {
-        validate_wrap_install_root(report, manifest_path, idx, root)?;
+        validate_wrap_install_root(report, manifest_path, idx, root, aliases)?;
     }
     return Ok(());
 }
@@ -114,13 +118,14 @@ pub(super) fn validate_wrap_install_root(
     manifest_path: &str,
     idx: usize,
     root: &WrapInstallRootFile,
+    aliases: Option<&BTreeMap<String, DestinationId>>,
 ) -> Result<(), AppError>
 {
     let source = normalize_path(&root.source);
     let target = normalize_path(&root.target);
     validate_wrap_relative_path(WrapRelativePathField { manifest_path, idx, field: "source", value: &source })?;
     validate_wrap_relative_path(WrapRelativePathField { manifest_path, idx, field: "target", value: &target })?;
-    validate_wrap_kind(manifest_path, idx, &root.kind)?;
+    validate_wrap_kind(manifest_path, idx, &root.kind, aliases)?;
     path_from_package_root(&target).map_err(|err| {
         AppError::Usage(format!(
             ".wrap manifest {manifest_path} install_roots[{idx}].target is invalid: {err}"
@@ -171,9 +176,14 @@ pub(super) fn has_parent_segment(value: &str) -> bool
     return value.split('/').any(|part| part == "..");
 }
 
-pub(super) fn validate_wrap_kind(manifest_path: &str, idx: usize, kind: &str) -> Result<(), AppError>
+pub(super) fn validate_wrap_kind(
+    manifest_path: &str,
+    idx: usize,
+    kind: &str,
+    aliases: Option<&BTreeMap<String, DestinationId>>,
+) -> Result<(), AppError>
 {
-    return if target_kind_from_manifest(kind).is_some()
+    return if target_kind_from_manifest(kind, aliases).is_some()
     {
         Ok(())
     }
@@ -199,7 +209,7 @@ pub(super) fn has_wrap_source(report: &PackageReport, source: &str) -> bool
 
 pub(super) fn default_manifest_kind() -> String
 {
-    return "modloader".to_string();
+    return TargetKind::DIRECT_MANAGED.key().to_string();
 }
 
 #[derive(Deserialize)]
@@ -232,39 +242,33 @@ pub(super) fn is_default_manifest_enabled() -> bool
     return true;
 }
 
-pub(super) fn manifest_install_root_from_json(root: WrapInstallRootFile) -> ManifestInstallRoot
+pub(super) fn manifest_install_root_from_json(
+    root: WrapInstallRootFile,
+    aliases: Option<&BTreeMap<String, DestinationId>>,
+) -> ManifestInstallRoot
 {
     return ManifestInstallRoot {
         source: normalize_path(&root.source),
         target: normalize_path(&root.target),
-        kind: target_kind_from_manifest(&root.kind).unwrap_or_else(|| {
-            crate::prelude::DestinationId::parse("modloader")
-                .map(TargetKind::custom)
-                .unwrap_or(TargetKind::DIRECT_MANAGED)
-        }),
+        kind: target_kind_from_manifest(&root.kind, aliases)
+            .unwrap_or(TargetKind::DIRECT_MANAGED),
         optional: root.optional,
         enabled: root.enabled,
         notes: root.notes,
     };
 }
 
-pub(super) fn target_kind_from_manifest(kind: &str) -> Option<TargetKind>
+pub(super) fn target_kind_from_manifest(
+    kind: &str,
+    aliases: Option<&BTreeMap<String, DestinationId>>,
+) -> Option<TargetKind>
 {
-    let lower = kind.to_ascii_lowercase();
-    // Legacy .wrap manifests spell a few destinations with accepted aliases;
-    // every other kind is an open destination id.
-    let canonical = match lower.as_str()
-    {
-        "cleo_plugin" => "cleo_plugins",
-        "cleo_module" => "cleo_modules",
-        "cleo_save" => "cleo_saves",
-        "plugin" => "asi",
-        "script" => "scripts",
-        "runtime" => "bootstrap",
-        "direct" | "directmanaged" | "direct_managed" => "direct-managed",
-        _ => lower.as_str(),
-    };
-    return crate::prelude::DestinationId::parse(canonical)
+    let lower = kind.trim().to_ascii_lowercase().replace('\\', "/");
+    let canonical = aliases
+        .and_then(|map| return map.get(&lower))
+        .map(|destination| return destination.as_str().to_string())
+        .unwrap_or(lower);
+    return DestinationId::parse(&canonical)
         .ok()
         .map(TargetKind::custom);
 }

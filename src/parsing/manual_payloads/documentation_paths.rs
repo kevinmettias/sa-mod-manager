@@ -56,6 +56,7 @@ pub(super) fn is_documentation_name(name: &str) -> bool
     let Some((_, extension)) = lower.rsplit_once('.') else {
         return false;
     };
+    // extension-vocabulary: allow: generic documentation and link file formats recognized by the host
     return matches!(
         extension,
         "txt" | "md" | "html" | "htm" | "url" | "lnk" | "pdf" | "doc" | "docx" | "rtf" | "jpg"
@@ -73,6 +74,7 @@ pub(super) fn is_package_artifact_name(name: &str) -> bool
     {
         return false;
     };
+    // extension-vocabulary: allow: generic image, debug and project artifact formats recognized by the host
     return matches!(
         extension,
         "png"

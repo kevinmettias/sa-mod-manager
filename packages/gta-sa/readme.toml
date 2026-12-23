@@ -73,12 +73,14 @@ text = "root mirror: archive contains direct game-folder names"
 
 [[layout]]
 id = "streaming-nodes"
-trigger = "streaming_nodes"
+file_prefix = "nodes"
+file_suffix = ".dat"
+numeric_rest_after_prefix = true
 text = "streaming nodes: nodesN.dat load only inside an *.img folder — place under modloader/<mod>/gta3.img/"
 
 [[layout]]
 id = "clothing"
-trigger = "player_img"
+any_segment_names = ["player.img", "player_img"]
 text = "clothing: new clothes must sit in a folder named player.img — modloader/<mod>/player.img/"
 
 [[runtime_step]]

@@ -98,7 +98,8 @@ pub(crate) fn set_mod_option(
     // Under the mod's own id: a mod imported `--as` another id (updates, the
     // storefront) has a package whose file name is not its id, and the plan
     // writes the config, and names the ModLoader folder, by the plan's id.
-    let plan = build_install_plan_with_id(&report, &options, Some(&mod_id));
+    let mut plan = build_install_plan_with_id(&report, &options, Some(&mod_id));
+    crate::planning::add_plugin_proposed_operations(game_root, &report, &mut plan)?;
     if enabled
     {
         reject_conflicting_selection(&mod_id, &normalized_option, &report, &plan)?;

@@ -78,12 +78,10 @@ pub(super) fn should_link(relative: &Path, bytes: u64) -> bool
         .unwrap_or("")
         .to_ascii_lowercase();
     // Anything the game or a tool commonly rewrites stays a copy, even when
-    // large (data tables, configs, executables, loaders, scripts).
-    if matches!(
-        extension.as_str(),
-        "ini" | "cfg" | "dat" | "log" | "txt" | "json" | "xml" | "set" | "exe" | "dll" | "asi"
-            | "cs" | "lua" | "b" | "md"
-    )
+    // large; package data declares both vocabularies.
+    if crate::settings::copy_only_extensions()
+        .iter()
+        .any(|known| return known.eq_ignore_ascii_case(&extension))
     {
         return false;
     }
@@ -91,11 +89,9 @@ pub(super) fn should_link(relative: &Path, bytes: u64) -> bool
     {
         return true;
     }
-    return matches!(
-        extension.as_str(),
-        "img" | "txd" | "dff" | "ipl" | "ide" | "col" | "ifp" | "gxt" | "wav" | "mp3" | "ogg"
-            | "rpf" | "vpp_pc" | "bnk" | "awc" | "wad" | "bsa"
-    );
+    return crate::settings::linkable_extensions()
+        .iter()
+        .any(|known| return known.eq_ignore_ascii_case(&extension));
 }
 
 /// Base ModLoader folders not requested by the profile are left out of the
@@ -115,8 +111,10 @@ pub(super) fn is_skipping_base_modloader(relative: &Path) -> bool
     let Some(second) = parts.next() else {
         return false;
     };
-    let name = second.as_os_str().to_string_lossy();
-    if name.eq_ignore_ascii_case(".data") || name.eq_ignore_ascii_case(".profiles")
+    let name = second.as_os_str().to_string_lossy().to_ascii_lowercase();
+    if crate::settings::loader_state_folders()
+        .iter()
+        .any(|folder| return folder.eq_ignore_ascii_case(&name))
     {
         return false;
     }

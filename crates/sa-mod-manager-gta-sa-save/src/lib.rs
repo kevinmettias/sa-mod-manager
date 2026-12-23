@@ -13,10 +13,21 @@ pub use self::editor::{
     SaSaveDump, SaSaveFile, SaveBlock, copy_state, dump_save, edit_save, enumerate, preset_edits,
     preset_list, read_save, resolve, sample_save_for_editing,
 };
+pub use self::editor::copy::copy_state_bytes;
 pub use self::inspect::{
     SaSaveDocument, SaSaveEditReport, SaSaveInfo, SaveMetadata, inspect_save_file,
-    inspect_save_metadata, open_save_document, sample_save_bytes,
+    inspect_save_file_bytes, inspect_save_metadata, inspect_save_metadata_bytes,
+    open_save_document, open_save_document_bytes, sample_save_bytes,
 };
+
+/// Apply address edits to parsed save bytes, refreshing the checksum.
+pub fn edit_save_bytes(
+    save: &mut SaSaveFile,
+    edits: &[(String, String)],
+) -> Result<Vec<EditChange>, AppError>
+{
+    return self::editor::edit::apply_edits(save, edits);
+}
 
 use self::prelude::*;
 use std::time::{SystemTime, UNIX_EPOCH};

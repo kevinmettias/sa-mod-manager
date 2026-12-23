@@ -18,6 +18,16 @@ pub(crate) fn game_executable_path_for_launch(
     launcher: Option<&str>,
 ) -> Result<Option<PathBuf>, AppError>
 {
+    let context = crate::game::GameContext::resolve(game_root);
+    if matches!(
+        context.launch_strategy(),
+        Some(crate::game::LaunchStrategy::Custom(_))
+    )
+    {
+        return Ok(Some(super::custom_launch_executable(
+            &context, game_root, variant, launcher,
+        )?));
+    }
     if let Some(launcher) = launcher.map(str::trim).filter(|value| !value.is_empty())
     {
         let as_path = Path::new(launcher);
@@ -75,6 +85,15 @@ fn game_executable_path_for_variant_impl(
 ) -> Result<Option<PathBuf>, AppError>
 {
     let context = crate::game::GameContext::resolve(game_root);
+    if matches!(
+        context.launch_strategy(),
+        Some(crate::game::LaunchStrategy::Custom(_))
+    )
+    {
+        return Ok(Some(super::custom_launch_executable(
+            &context, game_root, variant, None,
+        )?));
+    }
     if let Some(install) = context.install.as_ref()
         && context.launch_strategy() == Some(crate::game::LaunchStrategy::Exe)
     {

@@ -145,7 +145,7 @@ fn materialize_profile_rejects_duplicate_enabled_mod_ids()
         .unwrap_err()
         .to_string();
 
-    assert!(err.contains("duplicate enabled mod id"));
+    assert!(err.contains("dup") && err.contains("more than once"), "{err}");
     assert!(!game_root.join("modloader").join("dup").exists());
     remove_directory_if_exists(&game_root).expect("the test fixture is created before this assertion reads it");
 }

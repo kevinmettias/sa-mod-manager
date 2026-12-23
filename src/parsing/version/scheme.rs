@@ -58,6 +58,7 @@ pub(super) fn is_single_build_number(text: &str) -> bool
 
 pub(crate) fn version_scheme_from_label(label: &str) -> VersionScheme
 {
+    // dispatch-table: allow: version scheme label vocabulary
     return match label.trim().to_ascii_lowercase().as_str()
     {
         "numeric" | "number" => VersionScheme::Numeric,

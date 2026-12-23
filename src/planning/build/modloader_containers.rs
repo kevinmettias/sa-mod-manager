@@ -73,9 +73,11 @@ pub(super) fn collapse_modloader_source(report: &PackageReport, placement: &Plan
     }
     if loader_names.len() == 1 && loader_covered == files
     {
+        let folder = loader_folder
+            .or_else(|| loader_words.first().cloned())
+            .unwrap_or_default();
         return format!(
-            "{source}/{}/{}",
-            loader_folder.unwrap_or_else(|| "modloader".to_string()),
+            "{source}/{folder}/{}",
             loader_names.into_iter().next().unwrap_or_default()
         );
     }

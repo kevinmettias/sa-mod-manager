@@ -12,6 +12,7 @@ mod validation;
 mod tests;
 
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::{PackageOutcome, PackageRecord, PackageSet};
 use crate::prelude::*;
 use self::schema::{FormatSchema, parse_and_validate};
 
@@ -40,13 +41,27 @@ impl SaveLayout
         return &self.formats;
     }
 
-    /// The first format whose match rule accepts the file name and byte size.
+    /// The one format whose match rule accepts the file name and byte size.
+    /// More than one matching format is ambiguous and resolves to `None`.
+    // multi-match-resolution: save format matching
     pub(crate) fn match_file(&self, file_name: &str, size: u64) -> Option<&SaveFormat>
     {
-        return self
+        let matches: Vec<&SaveFormat> = self
             .formats
             .iter()
-            .find(|format| format.matches(file_name, size));
+            .filter(|format| return format.matches(file_name, size))
+            .collect();
+        if matches.len() == 1
+        {
+            return matches.first().copied();
+        }
+        if matches.len() > 1
+        {
+            crate::logging::log_warn!(
+                "save file `{file_name}` matches more than one format in one save layout; refusing to choose the first"
+            );
+        }
+        return None;
     }
 }
 
@@ -137,6 +152,48 @@ pub(crate) fn parse_save_layout(text: &str) -> Result<SaveLayout, AppError>
         .map(|schema| SaveFormat { schema })
         .collect();
     return Ok(SaveLayout { formats });
+}
+
+/// The loaded package whose save layout has one unique format matching a file.
+/// More than one matching package is an ambiguity error, never a first-package
+/// choice.
+// multi-match-resolution: package save layout routing
+pub(crate) fn unique_package_layout<'a>(
+    packages: &'a PackageSet,
+    file_name: &str,
+    size: u64,
+) -> Result<Option<(&'a PackageRecord, SaveLayout)>, AppError>
+{
+    let mut matches: Vec<(&PackageRecord, SaveLayout)> = Vec::new();
+    for record in packages.records()
+    {
+        if !matches!(&record.outcome, PackageOutcome::Loaded(_))
+        {
+            continue;
+        }
+        let layout_path = record.directory.join("save-layout.toml");
+        if !layout_path.is_file()
+        {
+            continue;
+        }
+        let layout_text = fs::read_to_string(&layout_path)
+            .map_err(|err| return AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
+        let layout = parse_save_layout(&layout_text)
+            .map_err(|err| return AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+        if layout.match_file(file_name, size).is_some()
+        {
+            matches.push((record, layout));
+        }
+    }
+    if matches.len() > 1
+    {
+        let ids: Vec<&str> = matches.iter().map(|(record, _)| return record.id.as_str()).collect();
+        return Err(AppError::Usage(format!(
+            "save file `{file_name}` matches more than one package layout ({}); it is ambiguous, so select the package explicitly",
+            ids.join(", ")
+        )));
+    }
+    return Ok(matches.into_iter().next());
 }
 
 fn glob_matches(pattern: &str, name: &str) -> bool

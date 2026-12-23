@@ -195,7 +195,12 @@ pub(in crate::planning::analysis) fn package_file_for_name(entries: &[PackageEnt
         })
         .collect::<Vec<_>>();
     matches.sort();
-    return matches.into_iter().next();
+    matches.dedup();
+    if matches.len() == 1
+    {
+        return matches.pop();
+    }
+    return None;
 }
 
 /// Package files the line names by file name, at any depth.
@@ -212,21 +217,18 @@ pub(in crate::planning::analysis) fn multi_folder_target(
     {
         return MultiFolderTarget::KeepFolderName;
     }
-    let readme_target = |key: &str| -> Option<String> {
-        return game_context
-            .placement_spec()?
-            .readme_targets
-            .iter()
-            .find(|(declared, _)| declared.as_str() == key)
-            .map(|(_, target)| target.clone());
+    let readme_target = |role: &str| -> Option<String> {
+        let spec = game_context.placement_spec()?;
+        let key = spec.readme_target_roles.get(role)?;
+        return spec.readme_targets.get(key).cloned();
     };
     if game_context.readme_loader_named(line)
-        && let Some(target) = readme_target("modloader")
+        && let Some(target) = readme_target("loader")
     {
         return MultiFolderTarget::Named(target);
     }
     if has_cleo_mention(line)
-        && let Some(target) = readme_target("cleo")
+        && let Some(target) = readme_target("script")
     {
         return MultiFolderTarget::Named(target);
     }

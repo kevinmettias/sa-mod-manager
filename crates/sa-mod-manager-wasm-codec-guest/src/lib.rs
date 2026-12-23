@@ -7,6 +7,12 @@
 
 use serde_json::{Value, json};
 
+mod modloader_ini;
+mod domain_plugins;
+mod save_codec;
+mod img_archive;
+mod game_doctors;
+
 const POSITION_FILE: &str = "data/script/main.scm";
 const SAINTS_ROW_2_CDS_FILE: &str = "cds_sr2_city.cts";
 const SAINTS_ROW_2_CDS_PREFIX: &str = "cds_sr2_city_";
@@ -1202,6 +1208,26 @@ fn handle(request: &Value) -> Value
         .get("operation")
         .and_then(Value::as_str)
         .unwrap_or_default();
+    if operation == "modloader_ini" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return modloader_ini::handle(request);
+    }
+    if operation == "save_codec" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return save_codec::handle(request);
+    }
+    if operation == "img_archive" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return img_archive::handle(request);
+    }
+    if operation == "game_doctors" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return game_doctors::handle(request);
+    }
+    if let Some(response) = domain_plugins::handle(operation, request)
+    {
+        return response;
+    }
     if knows_saints_row_2_cts(codec_id) || knows_saints_row_2_cds(codec_id)
     {
         return match operation

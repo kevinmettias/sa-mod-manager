@@ -58,10 +58,14 @@ impl SanAndreasModUi
             ui.separator();
         }
 
-        let Some(install) = discover_install_at(&self.game_root()) else {
-            let game_root = self.game_root();
-            if let Some(external) =
-                crate::game::GameContext::resolve(&game_root).external_install()
+        let context = crate::game::GameContext::resolve(&self.game_root());
+        let Some(install) = context.install.as_ref() else {
+            if let Some(err) = context.ambiguity_error()
+            {
+                ui.colored_label(ui.visuals().warn_fg_color, err.to_string());
+                return;
+            }
+            if let Some(external) = context.external_install()
             {
                 ui.strong(&external.display_name);
                 ui.monospace(format!("game: {}", external.game));

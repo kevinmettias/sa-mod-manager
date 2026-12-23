@@ -184,6 +184,117 @@ pub fn copy_state(
     });
 }
 
+/// Copy selected state between two saves into derived bytes.
+pub fn copy_state_bytes(
+    source_bytes: &[u8],
+    target_bytes: &[u8],
+    blocks: &[usize],
+    address_prefixes: &[String],
+) -> Result<(Vec<u8>, Vec<String>, Vec<String>), AppError>
+{
+    if blocks.is_empty() && address_prefixes.is_empty()
+    {
+        return Err(AppError::Usage(
+            "saves copy needs at least one --block or --address selector".to_string(),
+        ));
+    }
+    let source_save = SaSaveFile::parse(source_bytes.to_vec())?;
+    let target_save = SaSaveFile::parse(target_bytes.to_vec())?;
+    for block in blocks
+    {
+        let exists_in = |save: &SaSaveFile| save.blocks.get(*block).is_some();
+        if !exists_in(&source_save) || !exists_in(&target_save)
+        {
+            return Err(AppError::Usage(format!(
+                "the save has no block {block}; the table has {} blocks",
+                target_save.blocks.len()
+            )));
+        }
+    }
+    let mut copied = Vec::new();
+    let mut notes = Vec::new();
+    let mut bytes = target_bytes.to_vec();
+    let resized = blocks.iter().any(|block| {
+        return source_save.payload(*block).len() != target_save.payload(*block).len();
+    });
+    if resized
+    {
+        bytes = rebuild_with_blocks(&source_save, &target_save, blocks, &mut notes)?;
+    }
+    else
+    {
+        for block in blocks
+        {
+            let Some(entry) = target_save.blocks.get(*block) else
+            {
+                return Err(AppError::Usage(format!("the target has no block {block}")));
+            };
+            let payload = source_save.payload(*block);
+            let range = entry.payload_offset..entry.payload_offset.saturating_add(entry.length);
+            let Some(slot) = bytes.get_mut(range) else
+            {
+                return Err(AppError::Tool(format!(
+                    "block {block} lies outside the target save bytes"
+                )));
+            };
+            slot.copy_from_slice(payload);
+        }
+        refresh_checksum(&mut bytes)?;
+    }
+    for block in blocks
+    {
+        copied.push(format!("block.{block}"));
+    }
+    let mut working = SaSaveFile::parse(bytes)?;
+    let mut edits: BTreeMap<String, String> = BTreeMap::new();
+    for prefix in address_prefixes
+    {
+        let stem = prefix.trim_end_matches('.');
+        if stem.is_empty()
+        {
+            return Err(AppError::Usage(format!("`{prefix}` is not a usable address prefix")));
+        }
+        let dot_prefix = format!("{stem}.");
+        let mut matched = 0usize;
+        for entry in enumerate(&source_save)
+        {
+            let is_match = entry.address == stem || entry.address.starts_with(&dot_prefix);
+            if !is_match
+            {
+                continue;
+            }
+            matched = matched.saturating_add(1);
+            if resolve(&working, &entry.address).is_err()
+            {
+                notes.push(format!("target has no address {}; skipped", entry.address));
+                continue;
+            }
+            edits.insert(entry.address, entry.value);
+        }
+        if matched == 0
+        {
+            notes.push(format!("address prefix `{prefix}` matched no named field"));
+        }
+    }
+    if !edits.is_empty()
+    {
+        let batch: Vec<(String, String)> = edits.into_iter().collect();
+        let changes = apply_edits(&mut working, &batch)?;
+        for change in changes
+        {
+            copied.push(format!("{}={}", change.address, change.new));
+        }
+    }
+    let edited = working.bytes.clone();
+    let reparsed = SaSaveFile::parse(edited.clone())?;
+    if !reparsed.checksum_ok()
+    {
+        return Err(AppError::Tool("the copied save checksum does not verify".to_string()));
+    }
+    notes.extend(reparsed.notes);
+    return Ok((edited, copied, notes));
+}
+
 /// Rebuild the save block by block with the selected source payloads, then
 /// regenerate the echo padding and checksum.
 fn rebuild_with_blocks(

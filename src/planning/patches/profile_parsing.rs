@@ -63,6 +63,7 @@ pub(super) fn parse_line_patch(value: &serde_json::Value) -> Result<LinePatch, S
         .and_then(serde_json::Value::as_str)
         .map(normalize_section_name)
         .filter(|section| !section.is_empty());
+    // dispatch-table: allow: patch operation schema vocabulary
     let operation = match operation
     {
         "replace-line" => PatchOperation::ReplaceLine,

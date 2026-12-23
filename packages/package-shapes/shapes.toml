@@ -1,0 +1,64 @@
+# Shared package layout shapes and their review gate. A game package may extend
+# this catalogue with its own shape ids or archive extensions.
+content_extensions = [
+    "asi", "dll", "cs", "cs4", "cs3", "cleo", "dff", "txd", "col", "img", "rpf",
+    "vpp_pc", "scm", "ifp", "ide", "ipl", "dat", "gxt", "wtd", "wdr", "wdd", "esp",
+    "esm", "bsa", "wav", "ogg", "mp3", "flac", "aac", "opus", "wma", "bik", "avi",
+    "mp4", "wmv", "mkv", "dds", "tga",
+]
+
+[[shape]]
+id = "installer-payload"
+label = "Installer payload"
+rule = "installer-without-content"
+review_required = true
+installer_extensions = ["exe", "msi", "mmrc", "bat", "cmd"]
+
+[[shape]]
+id = "modloader-archive-root"
+label = "Loader archive root"
+rule = "top-folder-role"
+role = "loader"
+
+[[shape]]
+id = "modloader-folder"
+label = "Loader folder"
+rule = "top-folder-any"
+folders = ["modloader"]
+
+[[shape]]
+id = "cleo-package"
+label = "Script package"
+rule = "top-folder-role"
+role = "script"
+
+[[shape]]
+id = "root-asi"
+label = "Root plugin"
+rule = "root-role"
+role = "plugin"
+
+[[shape]]
+id = "img-pack"
+label = "Archive pack"
+rule = "any-extension"
+review_required = true
+extensions = ["img", "rpf", "vpp_pc"]
+
+[[shape]]
+id = "direct-game-tree"
+label = "Direct game tree"
+rule = "top-folder-any"
+review_required = true
+folders = ["data", "models", "text", "anim", "audio"]
+
+[[shape]]
+id = "wrapper-folder"
+label = "Wrapper folder"
+rule = "single-top-folder"
+strips_wrapper_source = true
+
+[[shape]]
+id = "mixed"
+label = "Mixed"
+rule = "fallback"

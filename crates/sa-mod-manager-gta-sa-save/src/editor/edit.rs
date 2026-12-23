@@ -10,7 +10,7 @@ use super::layout::{CHECKSUM_OFFSET, SaSaveFile, additive_checksum};
 use super::rebuild::structural_edit;
 
 /// One field that changed during an edit.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EditChange
 {
     pub address: String,

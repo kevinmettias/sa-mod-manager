@@ -28,8 +28,8 @@ pub use self::priorities::{
 };
 pub use self::log_summary::{MAX_LOG_LINES, MAX_MODLOADER_LOG_BYTES, ModLoaderLogSummary, parse_modloader_log};
 pub use self::sandbox_paths::{
-    SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_modloader_folder, is_streamed_by_name,
-    modloader_folder, modloader_folder_from_target, modloader_virtual_asset,
+    SANDBOXED_ASSET_MIN_SEGMENTS, is_reserved_sandbox_folder, sandbox_folder_for,
+    sandbox_folder_from_target_for, sandbox_virtual_asset_for,
 };
 pub use self::managed_profile::{
     ModLoaderManagedProfileRender, modloader_managed_parent, modloader_managed_profile_name,

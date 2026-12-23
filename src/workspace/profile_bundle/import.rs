@@ -136,11 +136,15 @@ pub(super) fn import_bundle(
         .ok_or_else(|| AppError::Usage("bundle has no profile".to_string()))?;
     // A bundle written before priorities travelled has no such key and says
     // nothing about them; one that has it, even empty, is authoritative.
+    let loader_label = crate::model::ContentCategory::viewer_label(
+        crate::model::ContentViewerKind::LoaderFolders,
+        "Loader",
+    );
     let priorities: Option<BTreeMap<String, i32>> = bundle
-        .get("modloader_priority")
+        .get(super::super::modloader_priority::BUNDLE_PRIORITY_KEY)
         .map(|value| {
             return serde_json::from_value(value.clone()).map_err(|err| {
-                AppError::Usage(format!("invalid ModLoader priorities in profile bundle: {err}"))
+                AppError::Usage(format!("invalid {loader_label} priorities in profile bundle: {err}"))
             });
         })
         .transpose()?;
@@ -189,6 +193,7 @@ pub(super) fn import_bundle(
         .and_then(serde_json::Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let mut seen_mod_ids: BTreeSet<String> = BTreeSet::new();
     for entry in entries
     {
         let id = safe_name(
@@ -197,6 +202,12 @@ pub(super) fn import_bundle(
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or("mod"),
         );
+        if !seen_mod_ids.insert(id.clone())
+        {
+            return Err(AppError::Usage(format!(
+                "profile bundle declares mod `{id}` more than once"
+            )));
+        }
         let Some(mut config) = entry.get("config").cloned() else {
             continue;
         };

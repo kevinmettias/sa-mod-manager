@@ -32,9 +32,20 @@ pub(crate) struct GameLaunch<'a>
     pub(crate) env: &'a BTreeMap<String, String>,
 }
 
-pub(crate) fn launch_game_executable_with_launcher(
-    request: GameLaunch<'_>,
-) -> Result<std::process::Child, AppError>
+/// A fully resolved launch: the executable path, final arguments and merged
+/// environment. Built-in `exe` launches keep the request's arguments and
+/// environment; a package-contributed launch strategy's plugin may choose the
+/// program and adjust them, validated by the host before anything spawns.
+#[derive(Debug)]
+pub(crate) struct ResolvedLaunch
+{
+    pub(crate) executable: PathBuf,
+    pub(crate) args: Vec<String>,
+    pub(crate) env: BTreeMap<String, String>,
+}
+
+/// Resolve a launch request through the game's selected launch strategy.
+pub(crate) fn resolve_game_launch(request: GameLaunch<'_>) -> Result<ResolvedLaunch, AppError>
 {
     let GameLaunch {
         game_root,
@@ -43,17 +54,251 @@ pub(crate) fn launch_game_executable_with_launcher(
         args,
         env,
     } = request;
+    let context = crate::game::GameContext::resolve(game_root);
+    if let Some(crate::game::LaunchStrategy::Custom(strategy_text)) = context.launch_strategy()
+    {
+        let strategy_id = parse_selected_strategy_id(&strategy_text)?;
+        return invoke_custom_launch(
+            &context,
+            game_root,
+            &strategy_id,
+            variant,
+            launcher,
+            args,
+            env,
+        );
+    }
     let executable = game_executable_path_for_launch(game_root, variant, launcher)?.ok_or_else(|| {
         AppError::Usage(format!(
             "game executable not found under {}",
             game_root.display()
         ))
     })?;
-    validate_launch(game_root, &executable, variant, launcher, args)?;
-    let child = Command::new(&executable)
+    return Ok(ResolvedLaunch {
+        executable,
+        args: args.to_vec(),
+        env: env.clone(),
+    });
+}
+
+/// Resolve the executable program a package-contributed launch strategy
+/// selects, using an empty request for callers that only need the program
+/// path (preflight, save-session boundaries, executable discovery).
+pub(crate) fn custom_launch_executable(
+    context: &crate::game::GameContext,
+    game_root: &Path,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+) -> Result<PathBuf, AppError>
+{
+    let Some(crate::game::LaunchStrategy::Custom(strategy_text)) = context.launch_strategy()
+    else
+    {
+        return Err(AppError::Usage(
+            "no package-contributed launch strategy is selected".to_string(),
+        ));
+    };
+    let strategy_id = parse_selected_strategy_id(&strategy_text)?;
+    let empty = Vec::new();
+    let environment = BTreeMap::new();
+    let resolved = invoke_custom_launch(
+        context,
+        game_root,
+        &strategy_id,
+        variant,
+        launcher,
+        &empty,
+        &environment,
+    )?;
+    return Ok(resolved.executable);
+}
+
+fn parse_selected_strategy_id(text: &str) -> Result<StrategyId, AppError>
+{
+    return StrategyId::parse(text).map_err(|reason| {
+        AppError::Usage(format!("launch strategy `{text}`: {reason}"))
+    });
+}
+
+fn invoke_custom_launch(
+    context: &crate::game::GameContext,
+    game_root: &Path,
+    strategy_id: &StrategyId,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+    args: &[String],
+    env: &BTreeMap<String, String>,
+) -> Result<ResolvedLaunch, AppError>
+{
+    let plugin = context
+        .strategy_plugin(StrategyConcern::Launch, strategy_id)
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "launch strategy `{strategy_id}` has no plugin declared for the launch concern"
+            ))
+        })?;
+    return resolve_launch_with_plugin(
+        plugin,
+        game_root,
+        strategy_id,
+        variant,
+        launcher,
+        args,
+        env,
+    );
+}
+
+fn resolve_launch_with_plugin(
+    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
+    game_root: &Path,
+    strategy_id: &StrategyId,
+    variant: Option<&str>,
+    launcher: Option<&str>,
+    args: &[String],
+    env: &BTreeMap<String, String>,
+) -> Result<ResolvedLaunch, AppError>
+{
+    if !plugin.declares_operation(crate::capabilities::PluginOperation::ResolveLaunch)
+    {
+        return Err(AppError::Usage(format!(
+            "launch strategy `{strategy_id}` plugin `{}` does not declare `resolve_launch`",
+            plugin.id
+        )));
+    }
+    let payload = serde_json::json!({
+        "strategy": strategy_id.as_str(),
+        "variant": variant,
+        "launcher": launcher,
+        "args": args,
+        "env": env,
+    });
+    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+        plugin,
+        game_root,
+        crate::capabilities::PluginOperation::ResolveLaunch.id(),
+        &payload,
+    )?;
+    let program_text = response
+        .get("program")
+        .or_else(|| response.get("executable"))
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| {
+            AppError::Usage(format!(
+                "plugin `{}` returned no launch program for strategy `{strategy_id}`",
+                plugin.id
+            ))
+        })?;
+    let trimmed = program_text.trim();
+    let relative = crate::parsing::path_from_package_root(trimmed).map_err(|reason| {
+        AppError::Usage(format!(
+            "plugin `{}` launch program `{program_text}`: {reason}",
+            plugin.id
+        ))
+    })?;
+    if relative.as_os_str().is_empty()
+        || relative.components().any(|component| {
+            matches!(
+                component,
+                std::path::Component::Prefix(_) | std::path::Component::RootDir
+            )
+        })
+    {
+        return Err(AppError::Usage(format!(
+            "plugin `{}` launch program `{program_text}` must be a game-relative executable",
+            plugin.id
+        )));
+    }
+    let executable = game_root.join(&relative);
+    if !executable.is_file()
+    {
+        return Err(AppError::Usage(format!(
+            "plugin `{}` launch program `{program_text}` is not a file under {}",
+            plugin.id,
+            game_root.display()
+        )));
+    }
+    let final_args = match response.get("args")
+    {
+        None | Some(serde_json::Value::Null) => args.to_vec(),
+        Some(value) =>
+        {
+            let Some(array) = value.as_array() else
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` launch args must be an array of strings",
+                    plugin.id
+                )));
+            };
+            let mut resolved = Vec::with_capacity(array.len());
+            for item in array
+            {
+                let Some(text) = item.as_str() else
+                {
+                    return Err(AppError::Usage(format!(
+                        "plugin `{}` launch args must be an array of strings",
+                        plugin.id
+                    )));
+                };
+                resolved.push(text.to_string());
+            }
+            resolved
+        }
+    };
+    let mut final_env = env.clone();
+    match response.get("env")
+    {
+        None | Some(serde_json::Value::Null) => {}
+        Some(value) =>
+        {
+            let Some(object) = value.as_object() else
+            {
+                return Err(AppError::Usage(format!(
+                    "plugin `{}` launch env must be an object of strings",
+                    plugin.id
+                )));
+            };
+            for (key, item) in object
+            {
+                let Some(text) = item.as_str() else
+                {
+                    return Err(AppError::Usage(format!(
+                        "plugin `{}` launch env value for `{key}` must be a string",
+                        plugin.id
+                    )));
+                };
+                final_env.insert(key.clone(), text.to_string());
+            }
+        }
+    }
+    return Ok(ResolvedLaunch {
+        executable,
+        args: final_args,
+        env: final_env,
+    });
+}
+
+pub(crate) fn launch_game_executable_with_launcher(
+    request: GameLaunch<'_>,
+) -> Result<std::process::Child, AppError>
+{
+    let GameLaunch {
+        game_root,
+        variant,
+        launcher,
+        ..
+    } = request;
+    let resolved = resolve_game_launch(request)?;
+    validate_launch(
+        game_root,
+        &resolved.executable,
+        variant,
+        launcher,
+        &resolved.args,
+    )?;
+    let child = Command::new(&resolved.executable)
         .current_dir(game_root)
-        .args(args)
-        .envs(env)
+        .args(&resolved.args)
+        .envs(&resolved.env)
         .spawn()?;
     return Ok(child);
 }
@@ -106,17 +351,14 @@ fn validate_launch_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_launch")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateLaunch)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_launch",
+            crate::capabilities::PluginOperation::ValidateLaunch.id(),
             &payload,
         )?;
         let accepted = response

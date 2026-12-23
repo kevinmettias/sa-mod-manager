@@ -29,3 +29,24 @@ modloader = "modloader"
 [overlay]
 folders = ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"]
 root_aliases = ["gtav", "gta v", "gta 5", "grand theft auto v"]
+
+[readme_roles]
+loader = "modloader"
+script = "cleo"
+scripts = "scripts"
+plugins = "plugins"
+
+[aliases]
+cleo_plugin = "cleo_plugins"
+cleo_module = "cleo_modules"
+cleo_save = "cleo_saves"
+"cleo/cleo_text" = "cleo_text"
+"cleo/cleo_plugins" = "cleo_plugins"
+"cleo/cleo_modules" = "cleo_modules"
+"cleo/cleo_saves" = "cleo_saves"
+script = "scripts"
+plugin = "asi"
+runtime = "bootstrap"
+direct = "direct-managed"
+directmanaged = "direct-managed"
+direct_managed = "direct-managed"

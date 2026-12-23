@@ -30,7 +30,7 @@ pub(crate) fn write_example_config(force: bool) -> Result<PathBuf, AppError>
         pending_run_watch_secs: Some(DEFAULT_PENDING_RUN_WATCH_SECS),
         modloader_order_prefix: Some(DEFAULT_MODLOADER_ORDER_PREFIX),
         component_rules: vec![ComponentRuleFile {
-            component: "cleo".to_string(),
+            component: "example-script".to_string(),
             contains: vec!["cleoplus".to_string()],
             prefixes: Vec::new(),
             suffixes: vec![".cs4".to_string()],
@@ -84,7 +84,7 @@ pub(super) fn example_mod_roots() -> Vec<String>
     let configured = default_mod_roots();
     if configured.is_empty()
     {
-        return vec!["C:\\Mods\\GTA San Andreas".to_string()];
+        return vec!["C:\\Mods\\Example Game".to_string()];
     }
     return configured
         .iter()

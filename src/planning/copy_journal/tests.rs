@@ -10,3 +10,4 @@ mod destination_replacement;
 mod destination_containment;
 mod tree_copy;
 mod single_file_copy;
+mod deployment;

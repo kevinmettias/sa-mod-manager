@@ -29,7 +29,7 @@ impl StrategySelection
         let placement = package
             .placement
             .as_ref()
-            .and_then(|spec| spec.strategy)
+            .and_then(|spec| spec.strategy.as_ref())
             .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let deployment = package
@@ -50,19 +50,19 @@ impl StrategySelection
         let launch = package
             .launch
             .as_ref()
-            .and_then(|spec| spec.strategy)
+            .and_then(|spec| spec.strategy.as_ref())
             .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let saves = package
             .saves
             .as_ref()
-            .and_then(|spec| spec.strategy)
+            .and_then(|spec| spec.strategy.as_ref())
             .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         let bootstrap = package
             .bootstrap
             .as_ref()
-            .and_then(|spec| spec.strategy)
+            .and_then(|spec| spec.strategy.as_ref())
             .map(|strategy| strategy.id().to_string())
             .unwrap_or_default();
         return Self {

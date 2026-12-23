@@ -1,29 +1,83 @@
-//! Compatibility facade for the extracted CLEO runtime script inventory crate.
+//! Package-plugin facade for the CLEO script inventory.
 
-#[cfg(feature = "cleo-runtime")]
-use super::cleo_runtime::cleo_layout;
+use super::cleo_runtime::{CleoLayout, cleo_layout, invoke_cleo_plugin, slash_path};
 use super::{AppError, Path};
+use std::collections::BTreeSet;
 
-#[cfg(feature = "cleo-runtime")]
-pub(crate) use sa_mod_manager_cleo_runtime::script_inventory::{
-    SAMPLE_SRTTR_FILE, bundled_plugin_status, cleo_script_version, is_cleo_module, is_pe_image,
-};
+/// A valid SRTTR header followed by two payload bytes.
+pub(crate) const SAMPLE_SRTTR_FILE: [u8; 7] = [0xFF, 0x7F, 0xFE, 0x00, 0x00, 0x01, 0x02];
 
-#[cfg(feature = "cleo-runtime")]
+/// For each packaged bundled plugin, whether a matching module is installed.
+/// Keyed on the lowercased file stem (`SA.Audio.cleo` → `sa.audio`).
+pub(crate) fn bundled_plugin_status<'a>(
+    installed_stems: &BTreeSet<String>,
+    bundled: &'a [String],
+) -> Vec<(&'a str, bool)>
+{
+    return bundled
+        .iter()
+        .map(|name| {
+            (
+                name.as_str(),
+                installed_stems.contains(&name.to_ascii_lowercase()),
+            )
+        })
+        .collect();
+}
+
+/// The runtime label the package declares for a script's extension.
+pub(crate) fn cleo_script_version<'a>(
+    path: &Path,
+    layout: Option<&'a CleoLayout>,
+) -> Option<&'a str>
+{
+    let layout = layout?;
+    let extension = path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(str::to_ascii_lowercase)?;
+    if let Some(label) = layout.script_version_labels.get(extension.as_str())
+    {
+        return Some(label.as_str());
+    }
+    return layout.script_version_default.as_deref();
+}
+
+fn file_check(path: &Path, action: &str) -> bool
+{
+    let root = path.parent().unwrap_or(Path::new("."));
+    let payload = serde_json::json!({
+        "root": slash_path(root),
+        "path": slash_path(path),
+    });
+    return invoke_cleo_plugin(root, action, None, payload)
+        .ok()
+        .and_then(|response| response.get("result").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false);
+}
+
+pub(crate) fn is_cleo_module(path: &Path) -> bool
+{
+    return file_check(path, "is_cleo_module");
+}
+
+pub(crate) fn is_pe_image(path: &Path) -> bool
+{
+    return file_check(path, "is_pe_image");
+}
+
 pub(super) fn print_game_script_inventory(game_root: &Path) -> Result<(), AppError>
 {
     let layout = cleo_layout(game_root);
-    sa_mod_manager_cleo_runtime::script_inventory::print_game_script_inventory(
+    let response = invoke_cleo_plugin(
         game_root,
+        "script_inventory",
         layout.as_ref(),
-    );
+        serde_json::Value::Null,
+    )?;
+    if let Some(text) = response.get("text").and_then(serde_json::Value::as_str)
+    {
+        print!("{text}");
+    }
     return Ok(());
-}
-
-#[cfg(not(feature = "cleo-runtime"))]
-pub(super) fn print_game_script_inventory(_game_root: &Path) -> Result<(), AppError>
-{
-    return Err(AppError::Usage(
-        "CLEO runtime support is not available in this build".to_string(),
-    ));
 }

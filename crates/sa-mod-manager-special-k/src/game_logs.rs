@@ -2,8 +2,8 @@
 
 use crate::profile_lookup::{profile_folder_names, profile_for_instance};
 use crate::{SpecialKError, SteamInstanceNames};
-use serde::Serialize;
-use std::fs;
+use serde::{Deserialize, Serialize};
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
 /// Crash logs quote ten trailing lines; 1 MiB is the read cap.
@@ -13,7 +13,7 @@ const MAX_LOG_BYTES: u64 = 1_048_576;
 
 /// Special K's own log files for one game profile. The manager reads them for
 /// diagnosis; it never edits, rotates or deletes them.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialKGameLogs
 {
     pub instance_id: String,
@@ -24,7 +24,7 @@ pub struct SpecialKGameLogs
     pub crash_tail: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SpecialKLogFile
 {
     pub name: String,
@@ -39,7 +39,7 @@ pub fn collect_special_k_logs(
     instances: &[SteamInstanceNames],
 ) -> Result<Vec<SpecialKGameLogs>, SpecialKError>
 {
-    if !special_k_root.is_dir()
+    if !fs::is_dir(special_k_root)
     {
         return Err(SpecialKError::usage(format!(
             "Special K folder not found: {}",
@@ -55,7 +55,7 @@ pub fn collect_special_k_logs(
             continue;
         };
         let logs_folder = special_k_root.join("Profiles").join(&profile).join("logs");
-        if !logs_folder.is_dir()
+        if !fs::is_dir(&logs_folder)
         {
             continue;
         }
@@ -78,7 +78,7 @@ fn log_files(logs_folder: &Path) -> Vec<SpecialKLogFile>
     };
     let mut files: Vec<SpecialKLogFile> = entries
         .flatten()
-        .filter(|entry| entry.path().is_file())
+        .filter(|entry| fs::is_file(&entry.path()))
         .filter_map(|entry| {
             let metadata = entry.metadata().ok()?;
             return Some(SpecialKLogFile {

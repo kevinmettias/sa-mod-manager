@@ -1,11 +1,11 @@
 //! Recursive file collection for the game doctor checks.
 
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::{Path, PathBuf};
 
 pub(crate) fn collect_files_recursive(root: &Path) -> Result<Vec<PathBuf>, std::io::Error>
 {
-    if root.is_file()
+    if fs::is_file(&root)
     {
         return Ok(vec![root.to_path_buf()]);
     }

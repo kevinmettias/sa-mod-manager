@@ -220,3 +220,31 @@ fn test_fixture(name: &str) -> PathBuf
     fs::create_dir_all(&root).fixture("create fixture");
     return root;
 }
+
+#[test]
+fn emulator_launch_refuses_duplicate_profile_ids()
+{
+    let root = test_fixture("duplicate_profile");
+    let state_root = state_directory(&root);
+    fs::create_dir_all(&state_root).expect("create state directory");
+    let profile = serde_json::json!({
+        "id": "same",
+        "core_id": "pcsx2",
+        "executable": "emulator.exe",
+        "arguments": [],
+        "notes": [],
+    });
+    fs::write(
+        emulator_store_path(&state_root),
+        serde_json::json!({"version": 1, "profiles": [profile, profile]}).to_string(),
+    )
+    .expect("write duplicate profiles");
+    let error = launch_emulator_state(
+        &root,
+        &root.join("state-file"),
+        Some("same"),
+        DryRun::Check,
+    )
+    .expect_err("duplicate profile ids are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+}

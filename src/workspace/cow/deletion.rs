@@ -32,7 +32,7 @@ pub(super) fn validate_environment_delete_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_environment_delete"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateEnvironmentDelete))
     {
         return Ok(());
     }
@@ -42,17 +42,14 @@ pub(super) fn validate_environment_delete_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_environment_delete")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateEnvironmentDelete)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_environment_delete",
+            crate::capabilities::PluginOperation::ValidateEnvironmentDelete.id(),
             &payload,
         )?;
         let accepted = response

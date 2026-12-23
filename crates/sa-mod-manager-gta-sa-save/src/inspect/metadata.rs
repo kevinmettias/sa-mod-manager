@@ -43,11 +43,22 @@ pub fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
 {
     let bytes = fs::read(path)
         .with_context(|| format!("read save file {}", path.display()))?;
+    let file = path.display().to_string();
+    let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    return inspect_save_file_bytes(&bytes, &file, file_name);
+}
+
+/// Inspect a GTA SA save from its file bytes.
+pub fn inspect_save_file_bytes(
+    bytes: &[u8],
+    file: &str,
+    file_name: &str,
+) -> Result<SaSaveInfo, AppError>
+{
     if bytes.len() > SA_SAVE_MAX_BYTES
     {
         return Err(AppError::Usage(format!(
-            "{} is {} bytes, too large for a GTA SA save",
-            path.display(),
+            "{file} is {} bytes, too large for a GTA SA save",
             bytes.len()
         )));
     }
@@ -130,8 +141,8 @@ pub fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
     });
 
     return Ok(SaSaveInfo {
-        file: path.display().to_string(),
-        slot: slot_from_name(path),
+        file: file.to_string(),
+        slot: slot_from_file_name(file_name),
         bytes: bytes.len(),
         checksum_ok,
         block_markers: payloads.len(),
@@ -159,7 +170,11 @@ fn save_name_at(bytes: &[u8], block_0: usize) -> String
 
 pub(super) fn slot_from_name(path: &Path) -> Option<u8>
 {
-    let name = path.file_name()?.to_str()?;
+    return slot_from_file_name(path.file_name()?.to_str()?);
+}
+
+fn slot_from_file_name(name: &str) -> Option<u8>
+{
     let slot = name.strip_prefix("GTASAsf")?.strip_suffix(".b")?;
     return slot.parse::<u8>().ok();
 }
@@ -168,7 +183,20 @@ pub(super) fn slot_from_name(path: &Path) -> Option<u8>
 /// checksum-valid SA save, so history never records guessed values.
 pub fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
 {
-    let info = inspect_save_file(path).ok()?;
+    let bytes = fs::read(path).ok()?;
+    let file = path.display().to_string();
+    let file_name = path.file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    return inspect_save_metadata_bytes(&bytes, &file, file_name);
+}
+
+/// Metadata from a save file's bytes when the save verifies.
+pub fn inspect_save_metadata_bytes(
+    bytes: &[u8],
+    file: &str,
+    file_name: &str,
+) -> Option<SaveMetadata>
+{
+    let info = inspect_save_file_bytes(bytes, file, file_name).ok()?;
     if !info.checksum_ok
     {
         return None;

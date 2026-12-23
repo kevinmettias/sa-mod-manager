@@ -135,4 +135,4 @@ pub(super) use self::choice_table::{add_readme_choice_insights, has_choice_marke
 pub(super) use self::language_packs::{LANGUAGE_PACK_MAX_CONFIDENCE, add_language_insights};
 pub(super) use self::layout_templates::add_layout_insights;
 #[cfg(test)]
-pub(super) use self::layout_templates::is_streaming_nodes;
+pub(super) use self::layout_templates::layout_file_name_matches;

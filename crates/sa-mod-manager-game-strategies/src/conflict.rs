@@ -2,7 +2,9 @@
 //! same asset, selected by the variant's `StrategySelection.conflict` id.
 
 /// The conflict policy a variant's `StrategySelection.conflict` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Built-in strategies are host-executed; `Custom` names a strategy a package
+/// contributes through its `strategies.toml` and plugin operations.
+#[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: ConflictStrategy
 pub enum ConflictStrategy
 {
@@ -11,19 +13,23 @@ pub enum ConflictStrategy
     ModLoaderVirtual,
     /// Copying places files at one path; the higher-priority copy wins.
     Path,
+    /// A package-contributed conflict strategy executed by a plugin.
+    Custom(String),
 }
 
 impl ConflictStrategy
 {
+    /// The built-in strategies; `Custom` ids come from package data.
     pub const ALL: [ConflictStrategy; 2] =
         [ConflictStrategy::ModLoaderVirtual, ConflictStrategy::Path];
 
-    pub fn id(self) -> &'static str
+    pub fn id(&self) -> &str
     {
         return match self
         {
             ConflictStrategy::ModLoaderVirtual => "modloader-virtual",
             ConflictStrategy::Path => "path",
+            ConflictStrategy::Custom(id) => id.as_str(),
         };
     }
 
@@ -34,8 +40,8 @@ impl ConflictStrategy
 
     /// Whether the loader merges shared game-resource files instead of one
     /// copy winning by path.
-    pub fn merges_game_resources(self) -> bool
+    pub fn merges_game_resources(&self) -> bool
     {
-        return self == ConflictStrategy::ModLoaderVirtual;
+        return matches!(self, ConflictStrategy::ModLoaderVirtual);
     }
 }

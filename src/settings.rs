@@ -44,8 +44,11 @@ pub(crate) use self::save_and_backup_policy::{
     environment_trash_keep, configured_save_policy,
 };
 pub(crate) use self::detection_rules::{
-    extra_infrastructure_checks, configured_dependency_catalog, configured_compat_rules, component_rules,
-    context_rules,
+    archive_extensions, content_category_rule, content_category_rules, context_rules, copy_only_extensions,
+    component_rules, configured_compat_rules, configured_dependency_catalog,
+    extra_infrastructure_checks, linkable_extensions, package_shape_content_extensions,
+    package_shape_rule, package_shape_rules, loader_state_folders, streamed_asset_extensions,
+    vortex_game_aliases,
 };
 use self::detection_rules::{component_rule_from_file, context_rule_from_file};
 pub(crate) use self::config_file::{manager_config_directory, config_file_path, update_user_config};

@@ -230,7 +230,8 @@ pub(super) fn external_step_matches(
 pub(super) fn modloader_folder_for_target(target: &str) -> Option<String>
 {
     let mut segments = target.split('/');
-    if !segments.next()?.eq_ignore_ascii_case("modloader")
+    let first = segments.next()?;
+    if !crate::constants::is_loader_folder_word(first)
     {
         return None;
     }

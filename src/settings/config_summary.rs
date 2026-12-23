@@ -23,6 +23,7 @@ pub(crate) fn config_summary() -> serde_json::Value
         "readme_auto_confidence": settings.readme_auto_confidence,
         "readme_review_confidence": settings.readme_review_confidence,
         "pending_run_watch_secs": settings.pending_run_watch_secs,
+        // domain-vocabulary: allow: configuration schema field key
         "modloader_order_prefix": settings.modloader_order_prefix,
         "update_check_scope": settings.update.scope,
         "update_check_on_start": settings.update.on_start,

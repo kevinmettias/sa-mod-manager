@@ -1,6 +1,7 @@
 //! The ModLoader viewer: one section per sandboxed folder in ModLoader's own priority order, and the last-run log summary.
 
 use eframe::egui;
+use crate::prelude::ContentViewerKind;
 use super::{ModLoaderPriorities, ModLoaderLogSummary, UI_SMALL_GAP, ContentEntry, modloader_conflicts, CONTENT_GRID_COLUMNS, group_entries, ContentCategory, MODLOADER_DEFAULT_PRIORITY, DEFAULT_OPEN_GROUP_LIMIT, content_table};
 
 #[derive(Clone, Copy)]
@@ -20,11 +21,12 @@ pub(in crate::ui::views) fn content_modloader_log_summary(
     conflict_color: egui::Color32,
 )
 {
+    let loader_label = loader_label();
     let version = log
         .version
         .as_deref()
-        .map(|version| format!("Mod Loader {version}"))
-        .unwrap_or_else(|| "Mod Loader".to_string());
+        .map(|version| format!("{loader_label} {version}"))
+        .unwrap_or_else(|| loader_label.clone());
     if log.is_clean()
     {
         ui.weak(format!(
@@ -40,13 +42,13 @@ pub(in crate::ui::views) fn content_modloader_log_summary(
         if log.truncated { " (truncated)" } else { "" }
     );
     egui::CollapsingHeader::new(header)
-        .id_salt("modloader_log_summary")
+        .id_salt("loader_log_summary")
         .default_open(!log.errors.is_empty())
         .show(ui, |ui| {
-            ui.weak(
-                "Scraped from the package-declared ModLoader log — what ModLoader reported on the last \
-                 launch. Free-text, so treat as a hint, not a guarantee.",
-            );
+            ui.weak(format!(
+                "Scraped from the package-declared {loader_label} log — what {loader_label} reported on the last \
+                 launch. Free-text, so treat as a hint, not a guarantee."
+            ));
             for line in &log.errors
             {
                 ui.colored_label(conflict_color, line);
@@ -68,6 +70,7 @@ pub(in crate::ui::views) fn content_modloader_view(
     context: ModLoaderViewContext<'_>,
 )
 {
+    let loader_label = loader_label();
     if let Some(log) = context.modloader_log
     {
         content_modloader_log_summary(ui, log, context.conflict_color);
@@ -75,16 +78,16 @@ pub(in crate::ui::views) fn content_modloader_view(
     match context.priorities
     {
         Some(_) => {
-            ui.weak(
-                "ModLoader applies these folders by its own priority (higher = later = wins), \
-                 from its config — separate from the profile load order.",
-            );
+            ui.weak(format!(
+                "{loader_label} applies these folders by its own priority (higher = later = wins), \
+                 from its config — separate from the profile load order."
+            ));
     }
         None => {
-            ui.weak(
-                "ModLoader config not found, so its per-folder priority is unknown — it will \
-                 use its default. Run ModLoader once to generate it.",
-            );
+            ui.weak(format!(
+                "{loader_label} config not found, so its per-folder priority is unknown — it will \
+                 use its default. Run {loader_label} once to generate it."
+            ));
 }
     }
 
@@ -120,16 +123,16 @@ pub(in crate::ui::views) fn content_modloader_view(
         }
         let header = format!("Cross-folder conflicts — {}", parts.join(", "));
         egui::CollapsingHeader::new(header)
-            .id_salt("modloader_virtual_conflicts")
+            .id_salt("loader_virtual_conflicts")
             .default_open(override_count > 0)
             .show(ui, |ui| {
-                ui.weak(
+                ui.weak(format!(
                     "Same file provided by more than one folder. Override: the highest-priority \
-                     folder wins the whole file. Mergeable: ModLoader combines entries, so folders \
+                     folder wins the whole file. Mergeable: {loader_label} combines entries, so folders \
                      clash only where they edit the same entry. Tied priorities are \
-                     non-deterministic — give them distinct priorities to pin the winner.",
-                );
-                egui::Grid::new("modloader_conflict_grid")
+                     non-deterministic — give them distinct priorities to pin the winner."
+                ));
+                egui::Grid::new("loader_conflict_grid")
                     .striped(true)
                     .num_columns(CONTENT_GRID_COLUMNS)
                     .show(ui, |ui| {
@@ -149,10 +152,10 @@ pub(in crate::ui::views) fn content_modloader_view(
                                 .unwrap_or_default();
                             if conflict.mergeable
                             {
-                                ui.weak("merge").on_hover_text(
-                                    "ModLoader merges this file entry-by-entry; only entries edited \
-                                     by more than one folder actually conflict.",
-                                );
+                                ui.weak("merge").on_hover_text(format!(
+                                    "{loader_label} merges this file entry-by-entry; only entries edited \
+                                     by more than one folder actually conflict."
+                                ));
                                 ui.label("combined").on_hover_text(
                                     "All folders' entries are kept; overlapping entries resolve by \
                                      priority.",
@@ -165,10 +168,10 @@ pub(in crate::ui::views) fn content_modloader_view(
                                     context.conflict_color,
                                     format!("{winner} (priority {winner_priority}, tied)"),
                                 )
-                                .on_hover_text(
-                                    "Two folders share the top priority; ModLoader's winner here \
-                                     is not guaranteed.",
-                                );
+                                .on_hover_text(format!(
+                                    "Two folders share the top priority; {loader_label}'s winner here \
+                                     is not guaranteed."
+                                ));
                             }
                             else
                             {
@@ -196,8 +199,10 @@ pub(in crate::ui::views) fn content_modloader_view(
 
     // Attach each folder its effective priority (when known) and order by it,
     // so the list reads top-to-bottom the way ModLoader will apply them.
+    let loader_category = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
+        .unwrap_or_else(ContentCategory::fallback);
     let mut groups: Vec<(Option<i32>, String, Vec<&ContentEntry>)> =
-        group_entries(ContentCategory::ModLoader, rows)
+        group_entries(loader_category, rows)
             .into_iter()
             .map(|(folder, folder_rows)| {
                 let priority = context.priorities.map(|table| table.for_folder(&folder));
@@ -234,15 +239,22 @@ pub(in crate::ui::views) fn content_modloader_view(
             format!("{folder} — {priority_label} — {} files", folder_rows.len())
         };
         egui::CollapsingHeader::new(header)
-            .id_salt(format!("modloader_folder_{folder}"))
+            .id_salt(format!("loader_folder_{folder}"))
             .default_open(default_open)
             .show(ui, |ui| {
                 content_table(
                     ui,
-                    &format!("modloader_grid_{folder}"),
+                    &format!("loader_grid_{folder}"),
                     &folder_rows,
                     context.conflict_color,
                 );
             });
     }
+}
+
+fn loader_label() -> String
+{
+    return ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
+        .map(|category| return category.label())
+        .unwrap_or_else(|| return "Loader".to_string());
 }

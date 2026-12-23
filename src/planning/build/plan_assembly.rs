@@ -122,6 +122,7 @@ pub(super) fn is_documentation_file_name(name: &str) -> bool
     let Some((_, extension)) = lower.rsplit_once('.') else {
         return false;
     };
+    // extension-vocabulary: allow: generic documentation file formats recognized by the host planner
     return matches!(
         extension,
         "txt" | "md" | "html" | "htm" | "url" | "lnk" | "jpg" | "jpeg" | "png" | "nfo"

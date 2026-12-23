@@ -35,7 +35,7 @@ pub(super) fn push_version_finding(
         return;
     }
     let line = format!("{mod_id} is outside the installed game version {display}: {}", evaluation.reason);
-    if evaluation.policy.eq_ignore_ascii_case("block") && evaluation.explicit
+    if evaluation.policy == crate::model::GameCompatMode::Block && evaluation.explicit
     {
         outcome.blockers.push(line);
     }

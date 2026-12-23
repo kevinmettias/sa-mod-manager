@@ -1,7 +1,7 @@
 //! Test harness for the GTA V save codec now owned by the builtin-codecs crate.
 
 use crate::prelude::*;
-pub(crate) use sa_mod_manager_builtin_codecs::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_checksum};
+pub(crate) use sa_mod_manager_gta_v_codec::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_checksum};
 
 fn read_u32_be(bytes: &[u8], offset: usize) -> Option<u32>
 {

@@ -34,7 +34,9 @@ pub(super) fn print_game_version(
 )
 {
     use super::super::game_version::detect_game_version;
-    if !context.compiled_version_detector_enabled()
+    if context
+        .plugin_for_operation(crate::capabilities::PluginOperation::DetectGameVersion)
+        .is_none()
     {
         return;
     }
@@ -47,7 +49,7 @@ pub(super) fn print_game_version(
     {
         return;
     };
-    let version = detect_game_version(&exe);
+    let version = detect_game_version(game_root, &exe);
     println!("{:28} {version}", "game version");
     if !version.is_cleo_supported()
     {

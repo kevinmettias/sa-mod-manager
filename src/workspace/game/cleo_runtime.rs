@@ -1,82 +1,129 @@
-//! Package-driven CLEO layout resolution and the runtime/detection facade over
-//! the extracted CLEO runtime crate.
-//!
-//! With the default `cleo-runtime` feature the crate evaluates the layout and
-//! diagnostics. A generic core build without it reports no CLEO runtime
-//! instead of compiling the game runtime crate.
+//! Package-driven CLEO layout resolution and the package-plugin facade for
+//! CLEO runtime detection, inventory and health findings.
 
 use super::{Path, PathBuf};
 use crate::model::RuntimeKind;
+use std::collections::BTreeMap;
+use std::fmt;
 
-#[cfg(feature = "cleo-runtime")]
-pub(crate) use sa_mod_manager_cleo_runtime::CleoRuntime;
-#[cfg(feature = "cleo-runtime")]
-pub(crate) use sa_mod_manager_cleo_runtime::CleoLayout;
-
-#[cfg(not(feature = "cleo-runtime"))]
-mod unavailable
+/// Package- and placement-resolved CLEO paths and runtime metadata.
+#[derive(Clone, Debug, serde::Serialize)]
+pub(crate) struct CleoLayout
 {
-    use std::collections::BTreeMap;
-    use std::fmt;
-    use std::path::PathBuf;
+    pub(crate) game_root: PathBuf,
+    pub(crate) folder: PathBuf,
+    pub(crate) plugins: PathBuf,
+    pub(crate) modules: PathBuf,
+    pub(crate) text: Option<PathBuf>,
+    pub(crate) saves: Option<PathBuf>,
+    pub(crate) config_file: Option<PathBuf>,
+    pub(crate) opcode_database: Option<PathBuf>,
+    pub(crate) log: Option<PathBuf>,
+    pub(crate) asi_names: Vec<String>,
+    pub(crate) cleo5_markers: Vec<String>,
+    pub(crate) cleo5_plugin_prefix: Option<String>,
+    pub(crate) cleo5_plugin_extension: Option<String>,
+    pub(crate) blacklisted_plugins: Vec<String>,
+    pub(crate) bundled_plugins: Vec<String>,
+    pub(crate) script_extensions: Vec<String>,
+    pub(crate) config_highlights: BTreeMap<String, String>,
+    pub(crate) script_version_labels: BTreeMap<String, String>,
+    pub(crate) script_version_default: Option<String>,
+}
 
-    /// Package- and placement-resolved CLEO paths and runtime metadata.
-    pub(crate) struct CleoLayout
-    {
-        pub(crate) game_root: PathBuf,
-        pub(crate) folder: PathBuf,
-        pub(crate) plugins: PathBuf,
-        pub(crate) modules: PathBuf,
-        pub(crate) text: Option<PathBuf>,
-        pub(crate) saves: Option<PathBuf>,
-        pub(crate) config_file: Option<PathBuf>,
-        pub(crate) opcode_database: Option<PathBuf>,
-        pub(crate) log: Option<PathBuf>,
-        pub(crate) asi_names: Vec<String>,
-        pub(crate) cleo5_markers: Vec<String>,
-        pub(crate) cleo5_plugin_prefix: Option<String>,
-        pub(crate) cleo5_plugin_extension: Option<String>,
-        pub(crate) blacklisted_plugins: Vec<String>,
-        pub(crate) bundled_plugins: Vec<String>,
-        pub(crate) script_extensions: Vec<String>,
-        pub(crate) config_highlights: BTreeMap<String, String>,
-        pub(crate) script_version_labels: BTreeMap<String, String>,
-        pub(crate) script_version_default: Option<String>,
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CleoRuntime
+{
+    Absent,
+    Present,
+    Cleo4,
+    Cleo5,
+}
 
-    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-    pub(crate) enum CleoRuntime
+impl fmt::Display for CleoRuntime
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
     {
-        Absent,
-        Present,
-        Cleo4,
-        Cleo5,
-    }
-
-    impl fmt::Display for CleoRuntime
-    {
-        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+        return match self
         {
-            return match self
-            {
-                CleoRuntime::Absent => formatter.write_str("not installed"),
-                CleoRuntime::Present => formatter.write_str("installed (version unknown)"),
-                CleoRuntime::Cleo4 => formatter.write_str("CLEO 4"),
-                CleoRuntime::Cleo5 => formatter.write_str("CLEO 5"),
-            };
-        }
+            CleoRuntime::Absent => formatter.write_str("not installed"),
+            CleoRuntime::Present => formatter.write_str("installed (version unknown)"),
+            CleoRuntime::Cleo4 => formatter.write_str("CLEO 4"),
+            CleoRuntime::Cleo5 => formatter.write_str("CLEO 5"),
+        };
     }
 }
 
-#[cfg(not(feature = "cleo-runtime"))]
-pub(crate) use self::unavailable::{CleoLayout, CleoRuntime};
+pub(crate) fn slash_path(path: &Path) -> String
+{
+    return path.to_string_lossy().replace('\\', "/");
+}
 
-#[cfg(feature = "cleo-runtime")]
+fn optional_slash_path(path: Option<&Path>) -> Option<String>
+{
+    return path.map(slash_path);
+}
+
+fn layout_payload(layout: &CleoLayout) -> serde_json::Value
+{
+    return serde_json::json!({
+        "game_root": slash_path(&layout.game_root),
+        "folder": slash_path(&layout.folder),
+        "plugins": slash_path(&layout.plugins),
+        "modules": slash_path(&layout.modules),
+        "text": optional_slash_path(layout.text.as_deref()),
+        "saves": optional_slash_path(layout.saves.as_deref()),
+        "config_file": optional_slash_path(layout.config_file.as_deref()),
+        "opcode_database": optional_slash_path(layout.opcode_database.as_deref()),
+        "log": optional_slash_path(layout.log.as_deref()),
+        "asi_names": layout.asi_names,
+        "cleo5_markers": layout.cleo5_markers,
+        "cleo5_plugin_prefix": layout.cleo5_plugin_prefix,
+        "cleo5_plugin_extension": layout.cleo5_plugin_extension,
+        "blacklisted_plugins": layout.blacklisted_plugins,
+        "bundled_plugins": layout.bundled_plugins,
+        "script_extensions": layout.script_extensions,
+        "config_highlights": layout.config_highlights,
+        "script_version_labels": layout.script_version_labels,
+        "script_version_default": layout.script_version_default,
+    });
+}
+
+pub(super) fn invoke_cleo_plugin(
+    install_root: &Path,
+    action: &str,
+    layout: Option<&CleoLayout>,
+    mut extra: serde_json::Value,
+) -> Result<serde_json::Value, crate::prelude::AppError>
+{
+    let mut payload = serde_json::Map::new();
+    payload.insert(
+        "action".to_string(),
+        serde_json::Value::String(action.to_string()),
+    );
+    if let Some(layout) = layout
+    {
+        payload.insert("layout".to_string(), layout_payload(layout));
+    }
+    if let Some(entries) = extra.as_object_mut()
+    {
+        for (key, value) in entries
+        {
+            payload.insert(key.clone(), value.clone());
+        }
+    }
+    return crate::capabilities::invoke_package_plugin(
+        crate::capabilities::PluginOperation::CleoRuntime,
+        &serde_json::Value::Object(payload),
+        install_root,
+    );
+}
+
 pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let spec = context.infrastructure_spec()?;
-    let runtime = spec.runtimes.iter().find(|runtime| runtime.kind == RuntimeKind::Cleo)?;
+    let runtime = spec.runtime_for_kind(RuntimeKind::Cleo)?;
     let placement = context.placement_spec();
     let destination = |key: &str| -> Option<String> {
         return placement?
@@ -140,34 +187,49 @@ pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
     });
 }
 
-#[cfg(not(feature = "cleo-runtime"))]
-pub(crate) fn cleo_layout(_game_root: &Path) -> Option<CleoLayout>
-{
-    return None;
-}
-
-#[cfg(feature = "cleo-runtime")]
 pub(crate) fn detect_cleo_runtime(game_root: &Path) -> CleoRuntime
 {
-    let layout = cleo_layout(game_root);
-    return sa_mod_manager_cleo_runtime::detect_cleo_runtime(layout.as_ref());
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return CleoRuntime::Absent;
+    };
+    let Ok(response) = invoke_cleo_plugin(
+        game_root,
+        "detect",
+        Some(&layout),
+        serde_json::Value::Null,
+    )
+    else
+    {
+        return CleoRuntime::Absent;
+    };
+    return match response.get("runtime").and_then(serde_json::Value::as_str)
+    {
+        Some("present") => CleoRuntime::Present,
+        Some("cleo4") => CleoRuntime::Cleo4,
+        Some("cleo5") => CleoRuntime::Cleo5,
+        _ => CleoRuntime::Absent,
+    };
 }
 
-#[cfg(not(feature = "cleo-runtime"))]
-pub(crate) fn detect_cleo_runtime(_game_root: &Path) -> CleoRuntime
-{
-    return CleoRuntime::Absent;
-}
-
-#[cfg(feature = "cleo-runtime")]
 pub(crate) fn is_legacy_cleo_runtime(game_root: &Path) -> bool
 {
-    let layout = cleo_layout(game_root);
-    return sa_mod_manager_cleo_runtime::is_legacy_cleo_runtime(layout.as_ref());
-}
-
-#[cfg(not(feature = "cleo-runtime"))]
-pub(crate) fn is_legacy_cleo_runtime(_game_root: &Path) -> bool
-{
-    return false;
+    let Some(layout) = cleo_layout(game_root) else
+    {
+        return false;
+    };
+    let Ok(response) = invoke_cleo_plugin(
+        game_root,
+        "legacy",
+        Some(&layout),
+        serde_json::Value::Null,
+    )
+    else
+    {
+        return false;
+    };
+    return response
+        .get("legacy")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false);
 }

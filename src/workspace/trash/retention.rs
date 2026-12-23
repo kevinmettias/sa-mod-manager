@@ -121,7 +121,7 @@ pub(super) fn validate_trash_delete_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_trash_delete"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateTrashDelete))
     {
         return Ok(());
     }
@@ -131,17 +131,14 @@ pub(super) fn validate_trash_delete_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_trash_delete")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateTrashDelete)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_trash_delete",
+            crate::capabilities::PluginOperation::ValidateTrashDelete.id(),
             &payload,
         )?;
         let accepted = response

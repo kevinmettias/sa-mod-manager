@@ -10,7 +10,7 @@ mod session_injection;
 mod status;
 mod text_report;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub use self::game_logs::{SpecialKGameLogs, SpecialKLogFile, collect_special_k_logs};
 pub use self::local::{

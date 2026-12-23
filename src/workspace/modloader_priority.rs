@@ -1,6 +1,9 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
+/// Stable profile-bundle JSON field carrying a profile's loader priority overrides.
+pub(crate) const BUNDLE_PRIORITY_KEY: &str = "modloader_priority";
+
 /// ModLoader's default folder priority and the lowest priority this manager
 /// will write.
 const DEFAULT_PRIORITY: i32 = 100;

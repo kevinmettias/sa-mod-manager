@@ -200,3 +200,22 @@ extract = "percent"
     assert_eq!(report.game_percent, Some(serde_json::json!(20.5)));
     assert!(parse_progress("[game_percent]\nfield = \"x\"\nextract = \"bogus\"").is_err());
 }
+
+#[test]
+fn progress_refuses_duplicate_item_ids()
+{
+    let items = vec![
+        crate::capabilities::progress::schema::ProgressItem {
+            id: "same".to_string(),
+            name: "First".to_string(),
+        },
+        crate::capabilities::progress::schema::ProgressItem {
+            id: "same".to_string(),
+            name: "Second".to_string(),
+        },
+    ];
+    let error = super::items::validate_items("demo", items)
+        .expect_err("duplicate item ids are refused");
+    assert!(error.to_string().contains("duplicate item id"), "{error}");
+    assert!(error.to_string().contains("same"), "{error}");
+}

@@ -90,6 +90,7 @@ fn a_mod_never_writes_into_the_managers_own_state()
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
+        deployment: DeploymentExecution::default(),
     };
 
     apply_copy_tree_with_journal(&source, &game_root, &mut context).fixture("deploy");

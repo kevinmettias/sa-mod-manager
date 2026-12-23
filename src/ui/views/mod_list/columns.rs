@@ -41,7 +41,7 @@ pub(in crate::ui::views) fn profile_table_header(ui: &mut egui::Ui, name_w: f32)
             ui.strong("Mod");
         });
         table_cell(ui, SUBSYS_W, |ui| {
-            ui.strong("Subsys").on_hover_text("ModLoader / CLEO / ASI");
+            ui.strong("Subsys").on_hover_text("Content category");
         });
         table_cell(ui, FLAGS_W, |ui| {
             ui.strong("Flags");

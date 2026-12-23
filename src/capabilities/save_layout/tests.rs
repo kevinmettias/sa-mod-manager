@@ -65,6 +65,14 @@ fn save_layout_interprets_basic_fields_with_literals_and_unmapped_ranges()
     assert!(layout.match_file("player-1.demo", 15).is_none());
     assert!(layout.match_file("player-1.other", 16).is_none());
 
+    let ambiguous = parse_layout(
+        "[[format]]\nid = \"first\"\nmatch = { name_glob = \"*.demo\" }\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n\n[[format]]\nid = \"second\"\nmatch = { size = 16 }\nendian = \"little\"\n\n[[format.field]]\npath = \"b\"\nat = 0\ntype = \"u8\"\n",
+    );
+    assert!(
+        ambiguous.match_file("player-1.demo", 16).is_none(),
+        "two formats claiming one file is ambiguous, not a first-match choice"
+    );
+
     let bytes = vec![
         0, 0, 0, 0, 5, 0, 0, 0, 1, 0xFE, 0, 0, 0, 0, 0, 0,
     ];
@@ -636,4 +644,20 @@ position = "after"
         "{header}\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"a\" }} ] }}\ntype = \"u32\"\n"
     );
     assert!(parse_error_message(&self_reference).contains("not resolved before"));
+}
+
+#[test]
+fn save_layout_refuses_duplicate_field_paths()
+{
+    let text = "[[format]]\nid = \"dup\"\nmatch = { name_glob = \"*.dup\" }\nendian = \"little\"\n\n[[format.field]]\npath = \"same\"\nat = 0\ntype = \"u8\"\n\n[[format.field]]\npath = \"same\"\nat = 1\ntype = \"u8\"\n";
+    let message = parse_error_message(text);
+    assert!(message.contains("declared twice"), "{message}");
+}
+
+#[test]
+fn save_layout_refuses_duplicate_format_match_rules()
+{
+    let text = "[[format]]\nid = \"first\"\nmatch = { name_glob = \"*.dup\" }\nendian = \"little\"\n\n[[format.field]]\npath = \"a\"\nat = 0\ntype = \"u8\"\n\n[[format]]\nid = \"second\"\nmatch = { name_glob = \"*.DUP\" }\nendian = \"little\"\n\n[[format.field]]\npath = \"b\"\nat = 0\ntype = \"u8\"\n";
+    let message = parse_error_message(text);
+    assert!(message.contains("same match rule"), "{message}");
 }

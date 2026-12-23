@@ -195,3 +195,36 @@ pub(super) fn a_bundle_keeps_every_entry_the_profile_deploys_cases() -> Vec<&'st
 {
     return vec!["probe", "skygfx"];
 }
+
+#[test]
+fn profile_bundle_refuses_duplicate_mod_ids()
+{
+    let root = bundle_root("duplicate-mods");
+    fs::create_dir_all(&root).fixture("create fixture");
+    let path = root.join("duplicate.json");
+    fs::write(
+        &path,
+        serde_json::json!({
+            "kind": "samm-profile",
+            "version": 1,
+            "profile": {"version": 1, "name": "duplicate", "mods": []},
+            "mods": [
+                {"id": "probe", "config": {"version": 1, "id": "probe"}},
+                {"id": "probe", "config": {"version": 1, "id": "probe"}},
+            ],
+        })
+        .to_string(),
+    )
+    .fixture("write duplicate bundle");
+    let error = import_profile_bundle(BundleImportRequest {
+        game_root: &root,
+        bundle_path: Path::new(&path),
+        name_override: Some("restored"),
+        force: false,
+        activate: false,
+    })
+    .expect_err("duplicate mod ids are refused");
+    assert!(error.to_string().contains("more than once"), "{error}");
+    assert!(error.to_string().contains("probe"), "{error}");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

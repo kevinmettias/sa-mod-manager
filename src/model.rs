@@ -1,5 +1,6 @@
 mod app_error;
 mod config;
+mod content_category;
 mod display;
 mod identifiers;
 mod install;
@@ -16,7 +17,8 @@ pub(crate) use display::{
     DisplayThumbnail, EffectiveDisplay, ModDisplayRecord, humanize_mod_name, repair_mojibake,
     summarize_text,
 };
-pub(crate) use identifiers::{CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, VariantId};
+pub(crate) use identifiers::{CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, StrategyId, VariantId};
+pub(crate) use content_category::{ContentCategory, ContentCategoryRule};
 pub(crate) use config::{
     ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
 };
@@ -28,9 +30,9 @@ pub(crate) use mode::{Activation, DryRun, ForceMode, HashDepth, RootShape};
 pub(crate) use package::{
     ArchiveEntryFields, DeclaredDependency, EntryClassificationState, ManifestInstallRoot,
     ManualPayload, PackageMetadata,
-    NestedArchiveInfo, PackageEntry, PackageKind, PackageRef, PackageReport, PackageShape, PackageSummary,
+    NestedArchiveInfo, PackageEntry, PackageKind, PackageRef, PackageReport, PackageShape, PackageShapeRule, PackageSummary,
     ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,
-    classify_package_shape, external_container, multi_volume_part, MultiVolumePart,
+    classify_package_shape, classify_package_shape_with, external_container, multi_volume_part, MultiVolumePart,
 };
 pub(crate) use profile::{
     CommandOptions, ProfileDisplay, ProfileJson, ProfileModActivation, ProfileModEntry,
@@ -44,7 +46,8 @@ pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRules,
 pub(crate) use selection::{
     AdoptStyle, CompatRuleFixKind, CompatRuleKind, CowEntryKind, DeployEventKind, DoctorProfile,
     GameCompatMode, GameCompatOrigin, HazardRuleKind, ReadmeOrderKind, ReviewState, RuntimeKind,
-    DeclaredDependencyKind, MetadataFormat, Severity, UpdatePolicyMode, UpdateSourceKind,
+    ContentViewerKind, CowBuildPhase, DeclaredDependencyKind, MetadataFormat, PackageShapeRuleKind,
+    Severity, StrategyConcern, UpdatePolicyMode, UpdateSourceKind,
     VersionScheme,
 };
 pub(crate) use update::{

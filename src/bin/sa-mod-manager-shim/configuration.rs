@@ -109,6 +109,7 @@ pub(super) fn parse_configuration(arguments: Vec<String>) -> Result<Configuratio
 
 pub(super) fn parse_choice(value: &str) -> Result<Choice, String>
 {
+    // dispatch-table: allow: fixed CLI choice parser for the platform shim binary
     return match value
     {
         "no-mods" | "vanilla" => Ok(Choice::NoMods),

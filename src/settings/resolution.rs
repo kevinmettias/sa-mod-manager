@@ -31,6 +31,10 @@ pub(super) fn component_rules_from_packages(
             {
                 continue;
             };
+            if rules.iter().any(|existing: &ComponentRule| return existing.component == component)
+            {
+                continue;
+            }
             rules.push(ComponentRule {
                 component,
                 contains: rule.contains.clone(),

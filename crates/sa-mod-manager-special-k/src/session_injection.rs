@@ -1,6 +1,7 @@
 //! Whether Special K injected into a launch that failed: the evidence a failed run's report names.
 
 use crate::{SteamInstanceNames, collect_special_k_status};
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::{Path, PathBuf};
 
 /// The profile log Special K wrote during the launch, for an install it does
@@ -23,7 +24,7 @@ pub fn injected_log(
 
 fn is_written_since(path: &Path, unix: u64) -> bool
 {
-    return std::fs::metadata(path)
+    return fs::metadata(path)
         .and_then(|metadata| metadata.modified())
         .ok()
         .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())

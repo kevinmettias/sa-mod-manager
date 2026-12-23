@@ -103,10 +103,15 @@ let owner = source
                             return SourceLookup::Failed(format!("{}: {err}", config.id));
                         }
                     };
-                    let asset = super::super::update_provider::select_github_asset(
+                    let asset = match super::super::update_provider::select_github_asset(
                         &release,
                         source.asset_pattern.as_deref(),
-                    );
+                    ) {
+                        Ok(asset) => asset,
+                        Err(reason) => {
+                            return SourceLookup::Failed(format!("{}: {reason}", config.id));
+                        }
+                    };
                     if asset.is_none()
                         && let Some(pattern) = source.asset_pattern.as_deref().map(str::trim).filter(|pattern| !pattern.is_empty())
                     {

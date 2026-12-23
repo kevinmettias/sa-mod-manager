@@ -9,8 +9,25 @@ pub const LOG_FINDING_LIMIT: usize = 25;
 
 pub fn collect_modloader_log_findings(summary: &ModLoaderLogSummary) -> Vec<Finding>
 {
+    return collect_modloader_log_fields(
+        summary.version.as_deref(),
+        &summary.errors,
+        &summary.warnings,
+        summary.truncated,
+    );
+}
+
+/// Same findings from the summary's fields, for callers that received the log
+/// through a plugin response instead of the compiled summary type.
+pub fn collect_modloader_log_fields(
+    version: Option<&str>,
+    errors: &[String],
+    warnings: &[String],
+    truncated: bool,
+) -> Vec<Finding>
+{
     let mut findings = Vec::new();
-    if let Some(version) = &summary.version
+    if let Some(version) = version
     {
         FindingDraft::new(
             "modloader",
@@ -21,15 +38,14 @@ pub fn collect_modloader_log_findings(summary: &ModLoaderLogSummary) -> Vec<Find
         .detail("Read from the current modloader.log banner.")
         .push(&mut findings);
     }
-    for line in summary
-        .errors
+    for line in errors
         .iter()
-        .chain(summary.warnings.iter())
+        .chain(warnings.iter())
         .take(LOG_FINDING_LIMIT)
     {
         let classification = classify_log_line(
             line,
-            if summary.errors.contains(line)
+            if errors.contains(line)
             {
                 LogLineRole::Error
             }
@@ -48,7 +64,7 @@ pub fn collect_modloader_log_findings(summary: &ModLoaderLogSummary) -> Vec<Find
         .suppressed(classification.suppressed)
         .push(&mut findings);
     }
-    if summary.truncated
+    if truncated
     {
         FindingDraft::new(
             "modloader",

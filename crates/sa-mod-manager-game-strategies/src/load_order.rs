@@ -2,7 +2,9 @@
 //! selected by the variant's `StrategySelection.load_order` id.
 
 /// The load-order policy a variant's `StrategySelection.load_order` names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Built-in strategies are host-executed; `Custom` names a strategy a package
+/// contributes through its `strategies.toml` and plugin operations.
+#[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: LoadOrderStrategy
 pub enum LoadOrderStrategy
 {
@@ -14,23 +16,27 @@ pub enum LoadOrderStrategy
     AsiAlpha,
     /// No game-specific ordering; the manager's generic profile order applies.
     None,
+    /// A package-contributed load-order strategy executed by a plugin.
+    Custom(String),
 }
 
 impl LoadOrderStrategy
 {
+    /// The built-in strategies; `Custom` ids come from package data.
     pub const ALL: [LoadOrderStrategy; 3] = [
         LoadOrderStrategy::ModLoaderPriority,
         LoadOrderStrategy::AsiAlpha,
         LoadOrderStrategy::None,
     ];
 
-    pub fn id(self) -> &'static str
+    pub fn id(&self) -> &str
     {
         return match self
         {
             LoadOrderStrategy::ModLoaderPriority => "modloader-priority",
             LoadOrderStrategy::AsiAlpha => "asi-alpha",
             LoadOrderStrategy::None => "none",
+            LoadOrderStrategy::Custom(id) => id.as_str(),
         };
     }
 
@@ -40,13 +46,14 @@ impl LoadOrderStrategy
     }
 
     /// The package policy id (`load-order.toml`) this strategy executes as.
-    pub fn policy_id(self) -> &'static str
+    pub fn policy_id(&self) -> &str
     {
         return match self
         {
             LoadOrderStrategy::ModLoaderPriority => "profile",
             LoadOrderStrategy::AsiAlpha => "alphabetical",
             LoadOrderStrategy::None => "none",
+            LoadOrderStrategy::Custom(id) => id.as_str(),
         };
     }
 }

@@ -23,6 +23,7 @@ pub(crate) fn is_readme_shaped(path: &Path) -> bool
     return name.contains("readme")
         || name.contains("install")
         || name.contains("changelog")
+        // extension-vocabulary: allow: generic readme document formats recognized by the host
         || matches!(
             extension.as_str(),
             "txt" | "md" | "html" | "htm" | "nfo" | "rtf"

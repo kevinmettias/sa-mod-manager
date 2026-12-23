@@ -27,5 +27,5 @@ pub(crate) use readme_instruction::{
 };
 pub(crate) use reference::Reference as PackageRef; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes
 pub(crate) use report::Report as PackageReport; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes
-pub(crate) use shape::{PackageShape, classify_package_shape};
+pub(crate) use shape::{PackageShape, PackageShapeRule, classify_package_shape, classify_package_shape_with};
 pub(crate) use summary::Summary as PackageSummary; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes

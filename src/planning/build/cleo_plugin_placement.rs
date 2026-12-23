@@ -55,7 +55,7 @@ pub(super) fn place_cleo_plugins_for_runtime(placement: &CleoPluginPlacement<'_>
         let cleo_target = cleo.strip_prefix(&layout.game_root).unwrap_or(cleo).display();
         let plugins_target = plugins.strip_prefix(&layout.game_root).unwrap_or(plugins).display();
         warnings.push(format!(
-            "this game runs CLEO 4, which loads plugins from {cleo_target}/ only: {moved} plugin root(s) install there instead of {plugins_target}"
+            "this game's script runtime loads plugins from {cleo_target}/ only: {moved} plugin root(s) install there instead of {plugins_target}"
         ));
     }
 }

@@ -39,6 +39,7 @@ pub(super) const ERROR_SHORT_FLAG: &str = "-qq";
 /// Rewrite the value of every `--game <path>` to the install's own root, so a
 /// wrapper folder (Steam's GTA IV CE) names the folder the game runs from no
 /// matter which command parses the flag.
+// ambiguity-entry: CLI global game flag
 pub(super) fn normalize_game_flag_arguments(arguments: &mut [String]) -> Result<(), AppError>
 {
     let mut words = arguments.iter_mut();

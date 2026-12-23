@@ -2,10 +2,9 @@
 
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::save_layout::annotated::Endian;
-use crate::capabilities::save_layout::{SaveFormat, SaveLayout};
+use crate::capabilities::save_layout::{SaveFormat, SaveLayout, unique_package_layout};
 use crate::capabilities::{
-    AnnotatedLayout, PackageOutcome, UsedPackage, load_packages, parse_save_layout,
-    platform_package_roots,
+    AnnotatedLayout, PackageOutcome, UsedPackage, load_packages, platform_package_roots,
 };
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::{print_json_report, usage_error};
@@ -94,6 +93,7 @@ fn codec_root_for_saves() -> PathBuf
 }
 
 /// Load the package layouts and return the route whose format matches the file.
+// multi-match-resolution: package save layout routing
 pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>, AppError>
 {
     let file_name = path
@@ -103,41 +103,33 @@ pub(super) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>,
         .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
     let roots = platform_package_roots()?;
     let packages = load_packages(&roots)?;
-    for record in packages.records()
+    let Some((record, layout)) = unique_package_layout(&packages, &file_name, size)? else
     {
-        let PackageOutcome::Loaded(package) = &record.outcome else
+        return Ok(None);
+    };
+    let PackageOutcome::Loaded(package) = &record.outcome else
+    {
+        return Ok(None);
+    };
+    let used = UsedPackage {
+        id: record.id.clone(),
+        version: package.version.clone(),
+        content_identity: package.content_identity.clone(),
+    };
+    let Some(mut route) = route_from_layout(layout, &file_name, size, used) else
+    {
+        return Ok(None);
+    };
+    route.codec_root = codec_root_for_saves();
+    if let Some(resolved) = packages.resolved(&record.id)
+        && let Some(spec) = &resolved.codecs
+    {
+        for external in &spec.codecs
         {
-            continue;
-        };
-        let layout_path = record.directory.join("save-layout.toml");
-        if !layout_path.is_file()
-        {
-            continue;
-        }
-        let text = fs::read_to_string(&layout_path)
-            .map_err(|err| AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
-        let layout = parse_save_layout(&text)
-            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-        let used = UsedPackage {
-            id: record.id.clone(),
-            version: package.version.clone(),
-            content_identity: package.content_identity.clone(),
-        };
-        if let Some(mut route) = route_from_layout(layout, &file_name, size, used)
-        {
-            route.codec_root = codec_root_for_saves();
-            if let Some(resolved) = packages.resolved(&record.id)
-                && let Some(spec) = &resolved.codecs
-            {
-                for external in &spec.codecs
-                {
-                    route.codecs.declare_external(external);
-                }
-            }
-            return Ok(Some(route));
+            route.codecs.declare_external(external);
         }
     }
-    return Ok(None);
+    return Ok(Some(route));
 }
 
 pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), AppError>

@@ -159,7 +159,6 @@ pub(in crate::planning::analysis) fn is_distinctive_option_label(token: &str) ->
             | "folder"
             | "folders"
             | "game"
-            | "gta"
             | "mod"
             | "mods"
             | "option"
@@ -219,7 +218,8 @@ pub(in crate::planning::analysis) fn is_source_of_another_option(
         .collect();
     let Some(owner) = options
         .iter()
-        .find(|option| is_path_under_folder(&document, option))
+        .filter(|option| return is_path_under_folder(&document, option))
+        .max_by_key(|option| return option.len())
     else
     {
         return false;

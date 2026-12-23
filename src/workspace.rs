@@ -206,7 +206,7 @@ pub(crate) use game_compat::{
     evaluate_all_game_compat, evaluate_mod_game_compat, read_game_version_info,
     refresh_game_version,
 };
-pub(crate) use game_version::{GameVersion, detect_game_version, sa_variant};
+pub(crate) use game_version::{GameVersion, detect_game_version};
 pub(crate) use gc::{DEFAULT_GC_KEEP, GcOptions, GcReport, run_gc, run_gc_with};
 pub(crate) use infrastructure::{
     infrastructure_provider_files, infrastructure_requirement, inspect_infrastructure,
@@ -276,7 +276,7 @@ pub(crate) use credentials::{
     clear_nexus_api_key, nexus_api_key, set_nexus_api_key,
 };
 pub(crate) use deployment::{
-    DeploymentMode, profile_deployment, set_profile_deployment,
+    DeploymentMode, effective_deployment_mode, profile_deployment, set_profile_deployment,
 };
 pub(crate) use overwrite::collect_overwrite_files;
 pub(crate) use vfs_engine::{
@@ -395,6 +395,7 @@ pub(crate) use save_sets::{
 };
 pub(crate) use saves::{
     SaveFile, SavePolicyOverrides, discover_save_root_for_policy, discover_save_root_for_rules,
+    match_save_name_with_plugin, save_spec_matches_file_name,
     observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
     scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
 };

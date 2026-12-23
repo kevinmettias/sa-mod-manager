@@ -71,17 +71,14 @@ pub(crate) fn validate_save_write_with_plugins(
 {
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_save_restore")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateSaveRestore)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_save_restore",
+            crate::capabilities::PluginOperation::ValidateSaveRestore.id(),
             payload,
         )?;
         let verdict_action = if action == "save restore"

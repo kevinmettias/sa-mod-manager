@@ -5,6 +5,7 @@ use super::super::copy_journal::{
 };
 use super::super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_supported_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, profile_skip_files, extract_profile_winners, winner_provided_destinations, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, state_directory, read_profile_json, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
+use crate::planning::DeploymentExecution;
 
 #[cfg(test)]
 pub(crate) fn materialize_profile_for_run(
@@ -97,6 +98,23 @@ pub(super) fn materialize_profile_for_run_inner(
     }
     super::deployment_plan::validate_deployment_plan(game_root, profile_name, false)?;
     let profile = read_enabled_profile(game_root, profile_name)?;
+    let context = crate::game::GameContext::resolve(game_root);
+    let deployment_strategy = context
+        .deployment_strategy()
+        .unwrap_or(crate::game::DeploymentStrategy::Copy);
+    if !deployment_strategy.supports_journaled_materialization()
+    {
+        let name = context
+            .game_identity()
+            .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
+            .unwrap_or_else(|| "game".to_string());
+        return Err(AppError::Usage(format!(
+            "adapter {} selects deployment strategy `{}` this run cannot materialize; launch it through the VFS overlay",
+            name,
+            deployment_strategy.id()
+        )));
+    }
+    let deployment = DeploymentExecution::for_strategy(game_root, deployment_strategy)?;
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;
     write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name, game_root })?;
@@ -142,7 +160,11 @@ pub(super) fn materialize_profile_for_run_inner(
         &profile.mods,
         RunPaths { game_root, backup_root: &run_state.backup_root },
         &mut journal,
-        RunRules { skip_files: &skip_files, winners: &winner_rules },
+        RunRules {
+            skip_files: &skip_files,
+            winners: &winner_rules,
+            deployment: &deployment,
+        },
     );
     if let Err(err) = materialize_result
     {
@@ -179,19 +201,6 @@ pub(super) fn materialize_profile_for_run_inner(
     // prior modloader.ini.
     // ModLoader priorities are an SA-specific runtime mechanism; other games use
     // their own load-order/overlay strategies.
-    let context = crate::game::GameContext::resolve(game_root);
-    if let Some(strategy) = context.deployment_strategy()
-        && !strategy.supports_copy_materialization()
-    {
-        let name = context
-            .game_identity()
-            .or_else(|| context.metadata().and_then(|metadata| metadata.name.clone()))
-            .unwrap_or_else(|| "game".to_string());
-        return Err(AppError::Usage(format!(
-            "adapter {} selects a deployment strategy this run cannot materialize",
-            name
-        )));
-    }
     let sa_runtime = context.has_modloader_runtime();
     if sa_runtime
     {

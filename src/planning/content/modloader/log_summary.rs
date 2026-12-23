@@ -1,43 +1,37 @@
-//! ModLoader log reader and compatibility re-exports for the extracted parser.
+//! ModLoader log reading through the package-declared `modloader_ini` plugin.
 
 use super::{Path, read_text_any_encoding_capped};
-#[cfg(feature = "modloader-ini")]
-pub(crate) use sa_mod_manager_modloader_ini::{
-    MAX_MODLOADER_LOG_BYTES, ModLoaderLogSummary, parse_modloader_log,
-};
 
-#[cfg(not(feature = "modloader-ini"))]
-mod unavailable
+pub(crate) const MAX_MODLOADER_LOG_BYTES: u64 = 8 * 1024 * 1024;
+
+#[derive(Clone, Debug, Default, serde::Deserialize)]
+pub(crate) struct ModLoaderLogSummary
 {
-    pub(crate) const MAX_MODLOADER_LOG_BYTES: u64 = 8 * 1024 * 1024;
+    pub(crate) version: Option<String>,
+    pub(crate) errors: Vec<String>,
+    pub(crate) warnings: Vec<String>,
+    pub(crate) truncated: bool,
+}
 
-    #[derive(Clone, Default)]
-    pub(crate) struct ModLoaderLogSummary
+impl ModLoaderLogSummary
+{
+    pub(crate) fn is_clean(&self) -> bool
     {
-        pub(crate) version: Option<String>,
-        pub(crate) errors: Vec<String>,
-        pub(crate) warnings: Vec<String>,
-        pub(crate) truncated: bool,
-    }
-
-    impl ModLoaderLogSummary
-    {
-        pub(crate) fn is_clean(&self) -> bool
-        {
-            return self.errors.is_empty() && self.warnings.is_empty();
-        }
-    }
-
-    pub(crate) fn parse_modloader_log(_text: &str) -> ModLoaderLogSummary
-    {
-        return ModLoaderLogSummary::default();
+        return self.errors.is_empty() && self.warnings.is_empty();
     }
 }
 
-#[cfg(not(feature = "modloader-ini"))]
-pub(crate) use self::unavailable::{
-    MAX_MODLOADER_LOG_BYTES, ModLoaderLogSummary, parse_modloader_log,
-};
+pub(crate) fn parse_modloader_log(text: &str) -> ModLoaderLogSummary
+{
+    let mut payload = serde_json::json!({ "text": text });
+    if let Some(response) = super::invoke_modloader_ini("parse_log", &mut payload)
+        && let Some(summary) = response.get("summary")
+        && let Ok(parsed) = serde_json::from_value::<ModLoaderLogSummary>(summary.clone())
+    {
+        return parsed;
+    }
+    return ModLoaderLogSummary::default();
+}
 
 /// Read and summarize `<game_root>/modloader/modloader.log`, if present.
 pub(crate) fn read_modloader_log(game_root: &Path) -> Option<ModLoaderLogSummary>

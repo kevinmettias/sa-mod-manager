@@ -18,7 +18,7 @@ pub use self::field_listing::FieldEntry;
 pub use self::field_listing::enumerate;
 
 /// The value representation of one addressable field.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FieldKind
 {
     U8,
@@ -60,7 +60,7 @@ impl FieldKind
 }
 
 /// A resolved field in a concrete save.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ResolvedField
 {
     pub address: String,

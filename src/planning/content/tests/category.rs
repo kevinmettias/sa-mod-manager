@@ -37,7 +37,7 @@ fn kinds_and_paths_route_to_the_right_viewers()
             .entries
             .iter()
             .find(|entry| entry.target == target)
-            .map(|entry| entry.category)
+            .map(|entry| entry.category.clone())
     };
     assert_eq!(category_of("cleo/script.cs"), Some(ContentCategory::Cleo));
     assert_eq!(category_of("plugin.asi"), Some(ContentCategory::Asi));

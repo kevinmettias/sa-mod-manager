@@ -17,18 +17,21 @@ pub(in crate::ui::views) struct ContentViewContext<'a>
 
 pub(in crate::ui::views) fn content_group_view(
     ui: &mut egui::Ui,
-    category: ContentCategory,
+    category: &ContentCategory,
     rows: &[&ContentEntry],
     context: ContentViewContext<'_>,
 )
 {
-    match category
+    match category.viewer()
     {
-        ContentCategory::Cleo => {
+        crate::model::ContentViewerKind::ScriptCompanions => {
             content_cleo_view(ui, rows, context.conflict_color, context.cleo_diagnostics)
-    }
-        ContentCategory::Asi => content_asi_view(ui, rows, context.conflict_color),
-        ContentCategory::ModLoader => content_modloader_view(
+        }
+        crate::model::ContentViewerKind::PluginLoaders =>
+        {
+            content_asi_view(ui, rows, context.conflict_color)
+        }
+        crate::model::ContentViewerKind::LoaderFolders => content_modloader_view(
             ui,
             rows,
             ModLoaderViewContext {
@@ -37,6 +40,9 @@ pub(in crate::ui::views) fn content_group_view(
                 modloader_log: context.modloader_log,
             },
         ),
-        _ => content_grouped(ui, category, rows, context.conflict_color),
+        crate::model::ContentViewerKind::Grouped =>
+        {
+            content_grouped(ui, category.clone(), rows, context.conflict_color)
+        }
     }
 }

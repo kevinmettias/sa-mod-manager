@@ -1,6 +1,6 @@
 //! Local packages for unmatched folders, whose source is the live game folder itself.
 
-use super::{log_info, Path, BTreeMap, PathBuf, state_directory, fs, read_capped, MAX_CONTROL_FILE_BYTES, AdoptCandidate, AppError, safe_name, unix_now, write_text_atomic, has_adapter_identity_roots, AdoptRoots, live_folder};
+use super::{log_info, Path, BTreeMap, PathBuf, state_directory, fs, read_capped, MAX_CONTROL_FILE_BYTES, AdoptCandidate, AppError, safe_name, unix_now, write_text_atomic, AdoptRoots, adopt_roots_for, live_folder};
 
 /// A clashing profile name is first suffixed with this number.
 pub(super) const FIRST_SUFFIX: usize = 2;
@@ -40,7 +40,7 @@ pub(super) fn local_package_configs(game_root: &Path) -> BTreeMap<String, PathBu
 pub(super) struct LocalPackageRoot
 {
     pub(super) target: String,
-    pub(super) kind: &'static str,
+    pub(super) kind: String,
 }
 
 pub(super) fn create_local_package(
@@ -78,20 +78,16 @@ pub(super) fn create_local_package(
 
     let config_dir = state.join("mods").join(&id);
     fs::create_dir_all(&config_dir)?;
-    let identity = has_adapter_identity_roots(game_root);
-    let roots = if identity
-    {
-        AdoptRoots::Identity
-    }
-    else
-    {
-        AdoptRoots::ModLoader
-    };
-    let package_root = local_package_root(candidate, roots);
+    let context = crate::game::GameContext::resolve(game_root);
+    let roots = adopt_roots_for(game_root);
+    let package_root = local_package_root(&context, candidate, &roots);
     let target = package_root.target;
     let kind = package_root.kind;
-    // "modloader-folder" is an SA shape; an adopted GTA folder is a mixed tree.
-    let shape = if identity { "mixed" } else { "modloader-folder" };
+    let shape = context
+        .compiled_adopt_spec()
+        .and_then(|spec| return spec.shape)
+        .or_else(|| return context.adopt_spec().and_then(|spec| return spec.shape))
+        .or_else(crate::model::PackageShape::fallback);
     let config = serde_json::json!({
         "version": 1,
         "id": id,
@@ -120,21 +116,21 @@ pub(super) fn create_local_package(
 /// Where an adopted live folder should materialize. It is an identity root (the
 /// source already is the destination), so a run skips identical files instead
 /// of copying them.
-pub(super) fn local_package_root(candidate: &AdoptCandidate, roots: AdoptRoots) -> LocalPackageRoot
+pub(super) fn local_package_root(
+    context: &crate::game::GameContext,
+    candidate: &AdoptCandidate,
+    roots: &AdoptRoots,
+) -> LocalPackageRoot
 {
-    let identity = roots.is_identity();
-    let kind = if !identity
+    let kind = match roots
     {
-        "modloader"
-    }
-    else
-    {
-        match candidate.folder.as_str()
-        {
-            "plugins" => "plugin",
-            "scripts" => "scripts",
-            _ => "direct_managed",
-        }
+        AdoptRoots::Loader { kind, .. } => kind.clone(),
+        AdoptRoots::Identity => context
+            .destination_kind_for_folder(&candidate.folder)
+            .unwrap_or_else(|| return crate::model::TargetKind::DIRECT_MANAGED.key().to_string()),
     };
-    return LocalPackageRoot { target: live_folder(candidate, roots), kind };
+    return LocalPackageRoot {
+        target: live_folder(candidate, roots),
+        kind,
+    };
 }

@@ -13,11 +13,13 @@ pub(super) use thumbnail_cache::ThumbnailCache;
 pub(super) use ui_state::UiState;
 pub(super) use ui_tab::UiTab;
 
+// ambiguity-entry: UI state reload
 pub(super) fn load_ui_state(
     game_root: &Path,
     selected_profile_name: &str,
 ) -> Result<UiState, AppError>
 {
+    crate::game::ensure_unambiguous_root(game_root)?;
     ensure_state(game_root)?;
     let profiles = list_profile_names(game_root)?;
     let active_profile = read_active_profile(game_root);

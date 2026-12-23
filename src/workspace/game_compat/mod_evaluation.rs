@@ -1,6 +1,7 @@
 //! Evaluates each mod's declared supported and unsupported version ranges against the installed version.
 
 use super::{Serialize, Deserialize, Path, GameVersionInfo, state_directory, fs, PathBuf, read_mod_config_json, ModConfigJson, GameVersionRange};
+use crate::model::GameCompatMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -16,7 +17,7 @@ pub(crate) enum GameCompatStatus
 pub(crate) struct GameCompatEvaluation
 {
     pub(crate) status: GameCompatStatus,
-    pub(crate) policy: String,
+    pub(crate) policy: GameCompatMode,
     pub(crate) explicit: bool,
     pub(crate) reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -60,13 +61,13 @@ pub(crate) fn evaluate_mod_game_compat(
     let Some(compatibility) = config.game_compatibility.as_ref() else {
         return GameCompatEvaluation {
             status: GameCompatStatus::NotDeclared,
-            policy: "warn".to_string(),
+            policy: GameCompatMode::Warn,
             explicit: false,
             reason: "no game-version compatibility metadata".to_string(),
             evidence: None,
         };
     };
-    let policy = compatibility.mode.id().to_string();
+    let policy = compatibility.mode;
     let mut unsupported_match = false;
     for range in &compatibility.unsupported
     {

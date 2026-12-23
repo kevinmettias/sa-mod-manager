@@ -4,11 +4,11 @@
 //! is no global or static lookup.
 
 mod sandbox;
-#[cfg(all(test, feature = "builtin-codecs"))]
+#[cfg(test)]
 mod gta_v;
-#[cfg(all(test, feature = "builtin-codecs"))]
+#[cfg(test)]
 mod saints_row_2;
-#[cfg(all(test, feature = "builtin-codecs"))]
+#[cfg(test)]
 mod saints_row_3;
 
 use crate::capabilities::world_map::MapImage;
@@ -73,24 +73,29 @@ pub(crate) trait MarkerProvider
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>;
 }
 
-/// Host-compiled official codec invoked through the same JSON plugin contract
-/// and host validation as a sandboxed package codec module.
+/// Package-declared official codec executed as a sandboxed WebAssembly module.
 struct BuiltinPluginCodec
 {
-    plugin: Box<dyn sa_mod_manager_plugin_host::NativePlugin>,
+    module_path: PathBuf,
+    contract: String,
 }
 
-#[cfg(feature = "builtin-codecs")]
 impl BuiltinPluginCodec
 {
-    fn new(implementation: &str) -> Result<Self, String>
+    fn from_module(module_path: PathBuf, contract: &str) -> Self
     {
-        let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
-        {
-            return Err(format!("unknown built-in codec implementation `{implementation}`"));
+        return Self {
+            module_path,
+            contract: contract.to_string(),
         };
-        return Ok(Self {
-            plugin: metadata.plugin(),
+    }
+
+    fn codec(&self, codec_id: &str) -> Result<ExternalCodec, AppError>
+    {
+        return Ok(ExternalCodec {
+            codec_id: CodecId::parse(codec_id).map_err(AppError::Usage)?,
+            module_path: self.module_path.clone(),
+            contract: self.contract.clone(),
         });
     }
 }
@@ -105,13 +110,8 @@ impl ItemNamesCodec for BuiltinPluginCodec
         prefix: &str,
     ) -> Result<Option<Vec<(String, String)>>, AppError>
     {
-        return sandbox::native_item_names(
-            self.plugin.as_ref(),
-            codec_id,
-            install_root,
-            file,
-            prefix,
-        );
+        let codec = self.codec(codec_id)?;
+        return sandbox::item_names(&codec, install_root, file, prefix);
     }
 }
 
@@ -125,13 +125,8 @@ impl SourceIdentityCodec for BuiltinPluginCodec
         name: Option<&str>,
     ) -> Result<Option<String>, AppError>
     {
-        return sandbox::native_source_identity(
-            self.plugin.as_ref(),
-            codec_id,
-            install_root,
-            grid,
-            name,
-        );
+        let codec = self.codec(codec_id)?;
+        return sandbox::source_identity(&codec, install_root, grid, name);
     }
 }
 
@@ -145,13 +140,8 @@ impl MapDecoder for BuiltinPluginCodec
         name: Option<&str>,
     ) -> Result<Option<MapImage>, AppError>
     {
-        return sandbox::native_map_image(
-            self.plugin.as_ref(),
-            codec_id,
-            install_root,
-            grid,
-            name,
-        );
+        let codec = self.codec(codec_id)?;
+        return sandbox::map_image(&codec, install_root, grid, name);
     }
 }
 
@@ -164,12 +154,8 @@ impl SaveDecoder for BuiltinPluginCodec
         bytes: &[u8],
     ) -> Result<Option<Vec<u8>>, AppError>
     {
-        return sandbox::native_decrypt_save(
-            self.plugin.as_ref(),
-            codec_id,
-            install_root,
-            bytes,
-        );
+        let codec = self.codec(codec_id)?;
+        return sandbox::decrypt_save(&codec, install_root, bytes);
     }
 }
 
@@ -181,11 +167,8 @@ impl MarkerProvider for BuiltinPluginCodec
         install_root: &Path,
     ) -> Result<Option<Vec<[f64; 2]>>, AppError>
     {
-        return sandbox::native_marker_positions(
-            self.plugin.as_ref(),
-            codec_id,
-            install_root,
-        );
+        let codec = self.codec(codec_id)?;
+        return sandbox::marker_positions(&codec, install_root);
     }
 }
 
@@ -205,6 +188,13 @@ impl CodecPattern
             && id.name().ends_with(self.suffix.as_str())
             && id.name().len() > self.suffix.len();
     }
+}
+
+fn patterns_overlap(left: &CodecPattern, right: &CodecPattern) -> bool
+{
+    return left.namespace == right.namespace
+        && (left.suffix.ends_with(right.suffix.as_str())
+            || right.suffix.ends_with(left.suffix.as_str()));
 }
 
 fn validate_exact_id<'a>(
@@ -348,15 +338,20 @@ impl CodecRegistry
             namespace: namespace.to_string(),
             suffix: suffix.to_string(),
         };
-        if self
+        if let Some((existing, _)) = self
             .source_identity_patterns
             .iter()
-            .any(|(existing, _)| {
-                existing.namespace == namespace && existing.suffix == suffix
-            })
+            .find(|(existing, _)| return patterns_overlap(existing, &pattern))
         {
+            if existing.namespace == namespace && existing.suffix == suffix
+            {
+                return Err(format!(
+                    "codec pattern `{namespace}.*{suffix}` is registered twice"
+                ));
+            }
             return Err(format!(
-                "codec pattern `{namespace}.*{suffix}` is registered twice"
+                "codec pattern `{namespace}.*{suffix}` overlaps registered pattern `{}.*{}`",
+                existing.namespace, existing.suffix
             ));
         }
         if let Some(id) = self.source_identities.keys().find(|id| pattern.matches(id))
@@ -380,15 +375,20 @@ impl CodecRegistry
             namespace: namespace.to_string(),
             suffix: suffix.to_string(),
         };
-        if self
+        if let Some((existing, _)) = self
             .marker_patterns
             .iter()
-            .any(|(existing, _)| {
-                existing.namespace == namespace && existing.suffix == suffix
-            })
+            .find(|(existing, _)| return patterns_overlap(existing, &pattern))
         {
+            if existing.namespace == namespace && existing.suffix == suffix
+            {
+                return Err(format!(
+                    "codec pattern `{namespace}.*{suffix}` is registered twice"
+                ));
+            }
             return Err(format!(
-                "codec pattern `{namespace}.*{suffix}` is registered twice"
+                "codec pattern `{namespace}.*{suffix}` overlaps registered pattern `{}.*{}`",
+                existing.namespace, existing.suffix
             ));
         }
         if let Some(id) = self.marker_providers.keys().find(|id| pattern.matches(id))
@@ -402,129 +402,117 @@ impl CodecRegistry
     }
 }
 
-/// Register one compiled codec implementation a package declared active.
+/// Register one package-declared codec module under its exact id or family.
 fn register_declared_builtin(
     registry: &mut CodecRegistry,
     spec: &crate::capabilities::package_store::BuiltinCodecSpec,
 ) -> Result<(), String>
 {
-    use crate::capabilities::package_store::BuiltinCodecSpec;
-    let implementation = match spec
+    use crate::capabilities::package_store::{BuiltinCodecCapability, BuiltinCodecSpec};
+    let (id, namespace, suffix, module_path, contract, capabilities) = match spec
     {
-        BuiltinCodecSpec::Exact { implementation, .. } => implementation,
-        BuiltinCodecSpec::Family { implementation, .. } => implementation,
+        BuiltinCodecSpec::Exact {
+            id,
+            module_path,
+            contract,
+            capabilities,
+            ..
+        } => (Some(id), None, None, module_path, contract, capabilities),
+        BuiltinCodecSpec::Family {
+            namespace,
+            suffix,
+            module_path,
+            contract,
+            capabilities,
+            ..
+        } => (
+            None,
+            Some(namespace),
+            Some(suffix),
+            module_path,
+            contract,
+            capabilities,
+        ),
     };
-    #[cfg(not(feature = "builtin-codecs"))]
+    let codec = |_capability: BuiltinCodecCapability| -> BuiltinPluginCodec {
+        return BuiltinPluginCodec::from_module(module_path.clone(), contract);
+    };
+    for capability in capabilities
     {
-        let _ = registry;
-        return Err(format!(
-            "built-in codec implementation `{implementation}` is not available in this build"
-        ));
-    }
-    #[cfg(feature = "builtin-codecs")]
-    {
-        use sa_mod_manager_builtin_codecs::BuiltinCapability;
-        let (id, namespace, suffix, family) = match spec
+        match capability
         {
-            BuiltinCodecSpec::Exact { id, .. } => (Some(id), None, None, false),
-            BuiltinCodecSpec::Family { namespace, suffix, .. } =>
+            BuiltinCodecCapability::ItemNames =>
             {
-                (None, Some(namespace), Some(suffix), true)
+                let Some(id) = id else
+                {
+                    return Err("codec family cannot register item names".to_string());
+                };
+                registry.register_item_names(
+                    id.as_str(),
+                    Box::new(codec(*capability)),
+                )?;
             }
-        };
-        let Some(metadata) = sa_mod_manager_builtin_codecs::lookup(implementation) else
-        {
-            return Err(format!("unknown built-in codec implementation `{implementation}`"));
-        };
-        if metadata.family != family
-        {
-            return Err(format!(
-                "built-in codec implementation `{implementation}` has the wrong registration scope"
-            ));
-        }
-        for capability in metadata.capabilities
-        {
-            match capability
+            BuiltinCodecCapability::SourceIdentity =>
             {
-                BuiltinCapability::ItemNames =>
+                if let Some(id) = id
                 {
-                    let Some(id) = id else
-                    {
-                        return Err(format!(
-                            "built-in codec implementation `{implementation}` cannot register item names as a family"
-                        ));
-                    };
-                    registry.register_item_names(
+                    registry.register_source_identity(
                         id.as_str(),
-                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                        Box::new(codec(*capability)),
                     )?;
                 }
-                BuiltinCapability::SourceIdentity =>
+                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
                 {
-                    if let Some(id) = id
-                    {
-                        registry.register_source_identity(
-                            id.as_str(),
-                            Box::new(BuiltinPluginCodec::new(implementation)?),
-                        )?;
-                    }
-                    else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
-                    {
-                        registry.register_source_identity_pattern(
-                            namespace,
-                            suffix,
-                            Box::new(BuiltinPluginCodec::new(implementation)?),
-                        )?;
-                    }
-                }
-                BuiltinCapability::MapImage =>
-                {
-                    let Some(id) = id else
-                    {
-                        return Err(format!(
-                            "built-in codec implementation `{implementation}` cannot register map images as a family"
-                        ));
-                    };
-                    registry.register_map_decoder(
-                        id.as_str(),
-                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                    registry.register_source_identity_pattern(
+                        namespace,
+                        suffix,
+                        Box::new(codec(*capability)),
                     )?;
                 }
-                BuiltinCapability::DecryptSave =>
+            }
+            BuiltinCodecCapability::MapImage =>
+            {
+                let Some(id) = id else
                 {
-                    let Some(id) = id else
-                    {
-                        return Err(format!(
-                            "built-in codec implementation `{implementation}` cannot register save decryption as a family"
-                        ));
-                    };
-                    registry.register_save_decoder(
+                    return Err("codec family cannot register map images".to_string());
+                };
+                registry.register_map_decoder(
+                    id.as_str(),
+                    Box::new(codec(*capability)),
+                )?;
+            }
+            BuiltinCodecCapability::DecryptSave =>
+            {
+                let Some(id) = id else
+                {
+                    return Err("codec family cannot register save decryption".to_string());
+                };
+                registry.register_save_decoder(
+                    id.as_str(),
+                    Box::new(codec(*capability)),
+                )?;
+            }
+            BuiltinCodecCapability::MarkerPositions =>
+            {
+                if let Some(id) = id
+                {
+                    registry.register_marker_provider(
                         id.as_str(),
-                        Box::new(BuiltinPluginCodec::new(implementation)?),
+                        Box::new(codec(*capability)),
                     )?;
                 }
-                BuiltinCapability::MarkerPositions =>
+                else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
                 {
-                    if let Some(id) = id
-                    {
-                        registry.register_marker_provider(
-                            id.as_str(),
-                            Box::new(BuiltinPluginCodec::new(implementation)?),
-                        )?;
-                    }
-                    else if let (Some(namespace), Some(suffix)) = (namespace, suffix)
-                    {
-                        registry.register_marker_pattern(
-                            namespace,
-                            suffix,
-                            Box::new(BuiltinPluginCodec::new(implementation)?),
-                        )?;
-                    }
+                    registry.register_marker_pattern(
+                        namespace,
+                        suffix,
+                        Box::new(codec(*capability)),
+                    )?;
                 }
             }
         }
-        return Ok(());
     }
+    return Ok(());
 }
 
 /// Built-in codec declarations from all loaded packages, cached while the
@@ -826,7 +814,7 @@ impl CodecSet
     }
 }
 
-#[cfg(all(test, feature = "builtin-codecs"))]
+#[cfg(test)]
 mod tests
 {
     use super::*;
@@ -928,7 +916,7 @@ mod tests
         let error = CodecSet::invoke_plugin(
             &plugin,
             Path::new("."),
-            "validate_proposal",
+            crate::capabilities::PluginOperation::ValidateProposal.id(),
             &serde_json::json!({}),
         )
         .expect_err("an incompatible plugin contract is refused before execution");
@@ -953,7 +941,7 @@ mod tests
         let response = CodecSet::invoke_plugin(
             &plugin,
             &root,
-            "validate_proposal",
+            crate::capabilities::PluginOperation::ValidateProposal.id(),
             &serde_json::json!({ "proposal": { "plan_digest": "abc" } }),
         )
         .expect("plugin executes in the sandbox");
@@ -1017,7 +1005,7 @@ mod tests
         let response = CodecSet::invoke_plugin(
             &allowed,
             &root,
-            "validate_proposal",
+            crate::capabilities::PluginOperation::ValidateProposal.id(),
             &serde_json::json!({ "proposal": {} }),
         )
         .expect("a contained read succeeds");
@@ -1029,7 +1017,7 @@ mod tests
         let error = CodecSet::invoke_plugin(
             &denied,
             &root,
-            "validate_proposal",
+            crate::capabilities::PluginOperation::ValidateProposal.id(),
             &serde_json::json!({ "proposal": {} }),
         )
         .expect_err("a path outside the install root is refused");
@@ -1231,65 +1219,111 @@ mod tests
     }
 
     #[test]
-    fn bundled_packages_declare_the_available_builtin_codecs()
+    fn bundled_packages_declare_the_available_codec_modules()
     {
         use crate::capabilities::package_store::BuiltinCodecSpec;
         let declared = package_builtin_codecs();
+        let mut exact_ids: Vec<String> = Vec::new();
+        let mut families: Vec<(String, String)> = Vec::new();
         for declaration in &declared
         {
-            let implementation = match declaration
+            let (module_path, contract, capabilities) = match declaration
             {
-                BuiltinCodecSpec::Exact { implementation, .. }
-                | BuiltinCodecSpec::Family { implementation, .. } => implementation,
+                BuiltinCodecSpec::Exact {
+                    id,
+                    module_path,
+                    contract,
+                    capabilities,
+                    ..
+                } =>
+                {
+                    exact_ids.push(id.as_str().to_string());
+                    (module_path, contract, capabilities)
+                }
+                BuiltinCodecSpec::Family {
+                    namespace,
+                    suffix,
+                    module_path,
+                    contract,
+                    capabilities,
+                    ..
+                } =>
+                {
+                    families.push((namespace.clone(), suffix.clone()));
+                    (module_path, contract, capabilities)
+                }
             };
-            let metadata = sa_mod_manager_builtin_codecs::lookup(implementation)
-                .unwrap_or_else(|| panic!("package built-in codec {declaration:?} has no implementation"));
-            assert_eq!(
-                metadata.family,
-                matches!(declaration, BuiltinCodecSpec::Family { .. }),
-                "package built-in codec {declaration:?} declares the implementation's scope"
+            assert!(
+                module_path.is_file(),
+                "package codec module {} exists",
+                module_path.display()
+            );
+            assert_eq!(contract, "1.0", "package codec module declares host contract");
+            assert!(
+                !capabilities.is_empty(),
+                "package codec module declares its capabilities"
             );
         }
-        for implementation in sa_mod_manager_builtin_codecs::implementations()
+        for expected in [
+            "gta-sa.radar-tiles",
+            "gta-v.save",
+            "saints-row-2.cts-navpoints",
+            "saints-row-2.cds-positions",
+            "saints-row-2.peg-pc",
+            "saints-row-3.vbm-pc",
+        ]
         {
             assert!(
-                declared.iter().any(|declaration| {
-                    let name = match declaration
-                    {
-                        BuiltinCodecSpec::Exact { implementation, .. }
-                        | BuiltinCodecSpec::Family { implementation, .. } => implementation,
-                    };
-                    name == implementation.name
-                }),
-                "bundled package data declares built-in codec implementation `{}`",
-                implementation.name
+                exact_ids.iter().any(|id| id == expected),
+                "bundled package data declares codec module `{expected}`"
             );
         }
+        assert!(
+            families
+                .iter()
+                .any(|(namespace, suffix)| namespace == "gta-sa" && suffix == "-positions"),
+            "bundled package data declares the GTA SA positions codec family"
+        );
     }
 
     #[test]
     fn invalid_and_duplicate_codec_registrations_are_rejected()
     {
+        let declared = package_builtin_codecs();
+        let module_path = declared
+            .first()
+            .map(|declaration| match declaration
+            {
+                crate::capabilities::package_store::BuiltinCodecSpec::Exact {
+                    module_path,
+                    ..
+                }
+                | crate::capabilities::package_store::BuiltinCodecSpec::Family {
+                    module_path,
+                    ..
+                } => module_path.clone(),
+            })
+            .expect("bundled packages declare codec modules");
         let mut registry = CodecRegistry::new();
         register_package_builtin_codecs(&mut registry).expect("built-in codecs register");
         let error = registry
             .register_save_decoder(
                 "gta-v.save",
-                Box::new(BuiltinPluginCodec::new("gta-v.save").expect("builtin codec")),
+                Box::new(BuiltinPluginCodec::from_module(module_path.clone(), "1.0")),
             )
             .expect_err("duplicate exact registration is rejected");
         assert!(error.contains("registered twice"), "{error}");
         let error = registry
             .register_save_decoder(
                 "Not A Codec Id",
-                Box::new(BuiltinPluginCodec::new("gta-v.save").expect("builtin codec")),
+                Box::new(BuiltinPluginCodec::from_module(module_path.clone(), "1.0")),
             )
             .expect_err("malformed codec id is rejected");
         assert!(error.contains("codec id"), "{error}");
         let error = registry
             .register_source_identity(
                 "gta-sa.foo-positions",
-                Box::new(BuiltinPluginCodec::new("gta-sa.positions").expect("builtin codec")),
+                Box::new(BuiltinPluginCodec::from_module(module_path.clone(), "1.0")),
             )
             .expect_err("exact id overlapping a pattern family is rejected");
         assert!(error.contains("family"), "{error}");
@@ -1297,9 +1331,17 @@ mod tests
             .register_marker_pattern(
                 "gta-sa",
                 "-positions",
-                Box::new(BuiltinPluginCodec::new("gta-sa.positions").expect("builtin codec")),
+                Box::new(BuiltinPluginCodec::from_module(module_path.clone(), "1.0")),
             )
             .expect_err("duplicate pattern is rejected");
         assert!(error.contains("registered twice"), "{error}");
+        let error = registry
+            .register_marker_pattern(
+                "gta-sa",
+                "positions",
+                Box::new(BuiltinPluginCodec::from_module(module_path, "1.0")),
+            )
+            .expect_err("overlapping pattern is rejected");
+        assert!(error.contains("overlaps registered pattern"), "{error}");
     }
 }

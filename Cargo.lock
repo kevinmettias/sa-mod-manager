@@ -2641,21 +2641,15 @@ dependencies = [
  "eframe",
  "image",
  "rfd",
- "sa-mod-manager-builtin-codecs",
- "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-doctors",
- "sa-mod-manager-game-strategies",
  "sa-mod-manager-gta-iv-save",
- "sa-mod-manager-gta-sa-img",
- "sa-mod-manager-gta-sa-readme",
  "sa-mod-manager-gta-sa-save",
- "sa-mod-manager-gta-sa-version",
- "sa-mod-manager-modloader-ini",
+ "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
- "sa-mod-manager-special-k",
+ "sa-mod-manager-volition-codecs",
  "serde",
  "serde_json",
  "sha2",
@@ -2692,6 +2686,8 @@ version = "0.1.0"
 dependencies = [
  "sa-mod-manager-cleo-deps",
  "sa-mod-manager-cleo-diagnostics",
+ "sa-mod-manager-file-system",
+ "serde",
 ]
 
 [[package]]
@@ -2705,12 +2701,16 @@ dependencies = [
 [[package]]
 name = "sa-mod-manager-file-system"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
 
 [[package]]
 name = "sa-mod-manager-game-doctors"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-cleo-runtime",
+ "sa-mod-manager-file-system",
  "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-script-logs",
@@ -2737,7 +2737,9 @@ name = "sa-mod-manager-gta-sa-img"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
  "serde",
+ "serde_json",
  "sha2",
 ]
 
@@ -2797,6 +2799,7 @@ dependencies = [
 name = "sa-mod-manager-script-logs"
 version = "0.1.0"
 dependencies = [
+ "sa-mod-manager-file-system",
  "serde",
 ]
 
@@ -2822,8 +2825,18 @@ name = "sa-mod-manager-wasm-codec-guest"
 version = "0.1.0"
 dependencies = [
  "image",
+ "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-gta-iv-save",
+ "sa-mod-manager-gta-sa-img",
+ "sa-mod-manager-gta-sa-readme",
+ "sa-mod-manager-gta-sa-save",
+ "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-modloader-ini",
+ "sa-mod-manager-special-k",
  "serde_json",
 ]
 

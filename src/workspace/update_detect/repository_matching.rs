@@ -10,9 +10,9 @@ pub(super) const MIN_MATCH_CHARS: usize = 5;
 /// Tokens used to decide whether a linked repository could be the mod's own.
 /// Generic words are dropped so a shared "pack"/"mod" never creates a match.
 /// Words that never identify a mod on their own.
-pub(super) const STOPWORDS: [&str; 14] = [
+pub(super) const STOPWORDS: [&str; 12] = [
     "the", "and", "for", "with", "from", "pack", "packs", "mod", "mods", "final",
-    "version", "manual", "gta", "gtasa",
+    "version", "manual",
 ];
 
 pub(super) fn mod_tokens(config: &ModConfigJson) -> BTreeSet<String>

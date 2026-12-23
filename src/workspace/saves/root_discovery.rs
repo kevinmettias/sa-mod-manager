@@ -58,14 +58,33 @@ pub(crate) fn discover_save_root_for_rules(
     }
     let homes = DocumentHomes::current();
     let own = variant_save_candidates_for_rules(Some(rules), variant, &homes);
-    if let Some(folder) = own.iter().find(|candidate| {
-        candidate.is_dir()
-            && scan_saves_for_rules(candidate, Some(rules))
-                .is_ok_and(|saves| !saves.is_empty())
-    })
+    let custom = match rules
     {
-        return Ok(folder.clone());
-    }
+        SaveRules::Package(spec) =>
+        {
+            match &spec.strategy
+            {
+                Some(crate::game::SaveStrategy::Custom(strategy_text)) =>
+                {
+                    let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
+                        return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
+                    })?;
+                    let plugin = crate::capabilities::global_strategy_plugin(
+                        crate::model::StrategyConcern::Saves,
+                        &strategy_id,
+                    )?
+                    .ok_or_else(|| {
+                        return AppError::Usage(format!(
+                            "saves strategy `{strategy_id}` has no plugin declared for the saves concern"
+                        ));
+                    })?;
+                    Some((plugin, strategy_id))
+                }
+                _ => None,
+            }
+        }
+    };
+    let own_count = own.len();
     let mut candidates = own;
     candidates.extend(save_root_candidates_for_rules_from(Some(rules), &homes));
     let mut seen: BTreeSet<String> = BTreeSet::new();
@@ -76,6 +95,56 @@ pub(crate) fn discover_save_root_for_rules(
                 .to_ascii_lowercase(),
         )
     });
+    if let Some((plugin, strategy_id)) = custom
+    {
+        let offered: Vec<super::SaveRootCandidate> = candidates
+            .iter()
+            .map(|path| {
+                let exists = path.is_dir();
+                let save_count = if exists
+                {
+                    scan_saves_for_rules(path, Some(rules))
+                        .map(|saves| return saves.len())
+                        .unwrap_or(0)
+                }
+                else
+                {
+                    0
+                };
+                return super::SaveRootCandidate {
+                    path: path.clone(),
+                    exists,
+                    save_count,
+                };
+            })
+            .collect();
+        return super::select_save_root_with_plugin(&plugin, &strategy_id, &offered);
+    }
+    let own_with_saves: Vec<&PathBuf> = candidates
+        .iter()
+        .take(own_count)
+        .filter(|candidate| {
+            return candidate.is_dir()
+                && scan_saves_for_rules(candidate, Some(rules))
+                    .is_ok_and(|saves| return !saves.is_empty());
+        })
+        .collect();
+    if let Some(first) = own_with_saves.first()
+    {
+        if own_with_saves.len() > 1
+        {
+            log_warn!(
+                "several save folders for the selected variant contain saves ({}); using {} — set save_root to choose",
+                own_with_saves
+                    .iter()
+                    .map(|path| path.display().to_string())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                first.display()
+            );
+        }
+        return Ok((*first).clone());
+    }
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
         .filter(|candidate| candidate.is_dir())

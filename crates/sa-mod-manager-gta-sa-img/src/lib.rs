@@ -14,17 +14,25 @@ mod error;
 mod layout;
 mod listing;
 mod directory;
-mod derived_output;
 mod entry_range;
-mod replacement;
-mod removal;
-mod extraction;
 mod verification;
+pub mod plan;
+#[cfg(not(target_arch = "wasm32"))]
+mod derived_output;
+#[cfg(not(target_arch = "wasm32"))]
+mod replacement;
+#[cfg(not(target_arch = "wasm32"))]
+mod removal;
+#[cfg(not(target_arch = "wasm32"))]
+mod extraction;
 
 pub use self::error::{ImgContext, ImgError};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::extraction::{ImgEntryReport, extract_img_entry};
 pub use self::listing::{ImgEntry, ImgInfo, inspect_img_archive};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::removal::{ImgRemoveReport, remove_img_entry};
+#[cfg(not(target_arch = "wasm32"))]
 pub use self::replacement::{ImgTransformReport, replace_img_entry};
 pub use self::verification::{ImgVerification, verify_img_archive};
 
@@ -34,6 +42,7 @@ use self::layout::{
     u16_le, u32_le,
 };
 use self::directory::{DirectoryEntry, find_entry, read_directory, read_directory_lenient};
+#[cfg(not(target_arch = "wasm32"))]
 use self::derived_output::{copy_range, new_output_path, temporary_sibling};
 use self::entry_range::{entry_range_sha256, read_entry_bytes};
 use crate::error::{ImgContext as ErrorContext, ImgError as AppError};
@@ -41,7 +50,7 @@ use crate::error::{ImgContext as ErrorContext, ImgError as AppError};
 mod prelude
 {
     pub(crate) use std::ffi::OsStr;
-    pub(crate) use std::fs;
+    pub(crate) use sa_mod_manager_file_system::sandbox_fs as fs;
     pub(crate) use std::path::{Path, PathBuf};
     pub(crate) use serde::Serialize;
 }

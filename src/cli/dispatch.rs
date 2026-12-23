@@ -131,6 +131,7 @@ pub(super) fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<
         "gc" => handle_garbage_collection_command(arguments),
         "trash" => handle_trash_command(arguments),
         "baseline" => handle_baseline_command(arguments),
+        // domain-vocabulary: allow: stable CLI subcommand name
         "modloader" => handle_modloader_command(arguments),
         "mod" => handle_mod_command(arguments),
         "wrap" => handle_wrap_command(arguments),

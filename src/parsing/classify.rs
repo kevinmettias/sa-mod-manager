@@ -29,21 +29,33 @@ pub(crate) fn component_routing_strategy(component: &Component) -> Option<Target
 }
 
 /// The open placement strategy the loaded package selected for `role`.
+// multi-match-resolution: component role strategy lookup
 pub(crate) fn component_routing_strategy_for_role(role: &str) -> Option<TargetStrategy>
 {
-    return component_rules()
+    let matching: Vec<&ComponentRule> = component_rules()
         .iter()
-        .filter(|rule| rule.role.as_deref() == Some(role))
-        .find_map(|rule| rule.strategy.clone());
+        .filter(|rule| return rule.role.as_deref() == Some(role))
+        .collect();
+    if matching.len() == 1
+    {
+        return matching.first().and_then(|rule| return rule.strategy.clone());
+    }
+    return None;
 }
 
 /// The component id the loaded package declared for `role`.
+// multi-match-resolution: component role lookup
 pub(crate) fn component_for_role(role: &str) -> Option<Component>
 {
-    return component_rules()
+    let matching: Vec<&ComponentRule> = component_rules()
         .iter()
-        .find(|rule| rule.role.as_deref() == Some(role))
-        .map(|rule| rule.component.clone());
+        .filter(|rule| return rule.role.as_deref() == Some(role))
+        .collect();
+    if matching.len() == 1
+    {
+        return matching.first().map(|rule| return rule.component.clone());
+    }
+    return None;
 }
 
 /// Whether any loaded package rule with `role` recognizes `lower`.

@@ -82,7 +82,7 @@ fn refuses_a_stale_or_incapable_bridge()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-#[cfg(feature = "gta-sa-save")]
+#[cfg(test)]
 #[test]
 fn a_cooperative_hook_serves_a_capture_request()
 {
@@ -133,7 +133,7 @@ fn a_cooperative_hook_serves_a_capture_request()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-#[cfg(feature = "gta-sa-save")]
+#[cfg(test)]
 #[test]
 fn requests_and_ingests_a_runtime_capture_from_its_own_staging_directory()
 {

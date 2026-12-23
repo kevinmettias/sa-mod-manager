@@ -9,3 +9,4 @@ workspace = true
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
+sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }

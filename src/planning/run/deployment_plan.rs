@@ -52,7 +52,7 @@ pub(super) fn validate_deployment_plan_with_plugins(
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_deployment_plan",
+            crate::capabilities::PluginOperation::ValidateDeploymentPlan.id(),
             &serde_json::json!({ "plan": &plan_value }),
         )?;
         let accepted = response
@@ -81,10 +81,7 @@ pub(super) fn validate_deployment_plan_with_plugins(
 
 fn validates_deployment_plan_plugin(plugin: &ExternalPluginSpec) -> bool
 {
-    return plugin
-        .operations
-        .iter()
-        .any(|operation| operation == "validate_deployment_plan");
+    return plugin.declares_operation(crate::capabilities::PluginOperation::ValidateDeploymentPlan);
 }
 
 /// The serialized plan a plugin inspects: the preview fields plus the per-file

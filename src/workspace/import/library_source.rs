@@ -14,10 +14,7 @@ pub(super) fn transform_source_with_plugins(
     };
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "transform_archive_entry")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::TransformArchiveEntry)
         {
             continue;
         }
@@ -33,7 +30,7 @@ pub(super) fn transform_source_with_plugins(
             let response = crate::adapter_codecs::CodecSet::invoke_plugin(
                 plugin,
                 game_root,
-                "transform_archive_entry",
+                crate::capabilities::PluginOperation::TransformArchiveEntry.id(),
                 &serde_json::json!({
                     "entry": relative,
                     "bytes_hex": crate::adapter_codecs::CodecSet::encode_plugin_hex(&bytes),

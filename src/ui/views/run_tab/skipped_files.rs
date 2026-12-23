@@ -46,7 +46,17 @@ impl SanAndreasModUi
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.inputs.skip_pattern)
-                        .hint_text("script.cs or CLEO/optional/*"),
+                        .hint_text(format!(
+                            "script.{} or {}/optional/*",
+                            crate::constants::script_extensions()
+                                .first()
+                                .cloned()
+                                .unwrap_or_else(|| return "ext".to_string()),
+                            crate::constants::script_component_words()
+                                .first()
+                                .cloned()
+                                .unwrap_or_else(|| return "scripts".to_string())
+                        )),
                 );
                 if ui.button("Skip file").clicked()
                 {

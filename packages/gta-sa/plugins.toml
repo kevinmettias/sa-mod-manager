@@ -1,0 +1,35 @@
+[[plugin]]
+id = "gta-sa.readme-heuristic"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["readme_compatibility"]
+
+[[plugin]]
+id = "gta-sa.version-detector"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["detect_game_version"]
+
+[[plugin]]
+id = "gta-sa.cleo-runtime"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["cleo_runtime"]
+
+[[plugin]]
+id = "gta-sa.save-codec"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["save_metadata", "save_codec"]
+
+[[plugin]]
+id = "gta-sa.img-archive"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["img_archive"]
+
+[[plugin]]
+id = "gta-sa.special-k"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["special_k"]

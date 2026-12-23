@@ -97,8 +97,21 @@ pub(super) fn read_plan(game_root: &Path, plan_id: &str) -> Result<UpdatePlan, A
     let path = plan_path(game_root, plan_id);
     let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read update plan {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid update plan {}: {err}", path.display())));
+    let plan: UpdatePlan = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid update plan {}: {err}", path.display())))?;
+    let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for item in &plan.items
+    {
+        if !seen.insert(item.mod_id.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "invalid update plan {}: mod `{}` is declared more than once",
+                path.display(),
+                item.mod_id
+            )));
+        }
+    }
+    return Ok(plan);
 }
 
 /// Every readable update batch, newest first.

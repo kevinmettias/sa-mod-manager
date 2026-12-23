@@ -17,11 +17,15 @@ pub(super) fn manager_mod_folders(game_root: &Path) -> BTreeMap<String, (String,
         };
         for root in &config.install_roots
         {
-            if !root.target.starts_with("modloader/")
+            let mut segments = root.target.split('/');
+            let Some(loader) = segments.next() else {
+                continue;
+            };
+            if !crate::constants::is_loader_folder_word(loader)
             {
                 continue;
             }
-            let Some(folder) = root.target.split('/').nth(1) else {
+            let Some(folder) = segments.next() else {
                 continue;
             };
             if folder.is_empty() || folder.starts_with('.')

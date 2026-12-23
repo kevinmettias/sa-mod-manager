@@ -33,6 +33,7 @@ pub(super) fn validate_layout(layout: &LayoutFile) -> Result<(), AppError>
         ));
     }
     let mut ids = BTreeSet::new();
+    let mut match_rules: BTreeMap<(Option<String>, Option<u64>), &str> = BTreeMap::new();
     for format in &layout.formats
     {
         if format.id.is_empty()
@@ -47,6 +48,21 @@ pub(super) fn validate_layout(layout: &LayoutFile) -> Result<(), AppError>
             )));
         }
         validate_format(format)?;
+        let key = (
+            format
+                .match_rule
+                .name_glob
+                .as_ref()
+                .map(|glob| return glob.to_ascii_lowercase()),
+            format.match_rule.size,
+        );
+        if let Some(other) = match_rules.insert(key, format.id.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "formats `{other}` and `{}` declare the same match rule",
+                format.id
+            )));
+        }
     }
     return Ok(());
 }
@@ -97,6 +113,7 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
         }
     }
     let field_types = collect_field_types(format);
+    let mut paths: BTreeSet<&str> = BTreeSet::new();
     if let Some(checksum) = &format.checksum
     {
         validate_checksum(format, checksum, &anchor_ids)?;
@@ -110,6 +127,13 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
     {
         let context = format!("field `{}`", field.path);
         validate_path(format, &field.path)?;
+        if !paths.insert(field.path.as_str())
+        {
+            return Err(format_error(
+                format,
+                &format!("path `{}` is declared twice", field.path),
+            ));
+        }
         validate_field_common(format, &context, &field_shape(field))?;
         validate_location_ref(format, &field.at, &anchor_ids, &context)?;
         let scope = AddScope {
@@ -121,12 +145,26 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
     for array in &format.array
     {
         validate_array(format, array, &anchor_ids, &field_types)?;
+        if !paths.insert(array.path.as_str())
+        {
+            return Err(format_error(
+                format,
+                &format!("path `{}` is declared twice", array.path),
+            ));
+        }
     }
     for region in &format.region
     {
         if region.path.is_empty()
         {
             return Err(format_error(format, "a region has an empty path"));
+        }
+        if !paths.insert(region.path.as_str())
+        {
+            return Err(format_error(
+                format,
+                &format!("path `{}` is declared twice", region.path),
+            ));
         }
         if region.from > region.to
         {

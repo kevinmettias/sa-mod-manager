@@ -88,7 +88,7 @@ pub(super) fn validate_trash_restore_with_plugins(
 {
     if !plugins
         .iter()
-        .any(|plugin| plugin.operations.iter().any(|operation| operation == "validate_trash_restore"))
+        .any(|plugin| plugin.declares_operation(crate::capabilities::PluginOperation::ValidateTrashRestore))
     {
         return Ok(());
     }
@@ -99,17 +99,14 @@ pub(super) fn validate_trash_restore_with_plugins(
     });
     for plugin in plugins
     {
-        if !plugin
-            .operations
-            .iter()
-            .any(|operation| operation == "validate_trash_restore")
+        if !plugin.declares_operation(crate::capabilities::PluginOperation::ValidateTrashRestore)
         {
             continue;
         }
         let response = crate::adapter_codecs::CodecSet::invoke_plugin(
             plugin,
             game_root,
-            "validate_trash_restore",
+            crate::capabilities::PluginOperation::ValidateTrashRestore.id(),
             &payload,
         )?;
         let accepted = response
@@ -144,8 +141,27 @@ pub(super) fn preflight_trash_restore(
 ) -> Result<(), AppError>
 {
     let force = force.is_forced();
+    let mut trashed_paths: std::collections::BTreeSet<&str> =
+        std::collections::BTreeSet::new();
+    let mut original_paths: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
     for entry in &manifest.entries
     {
+        if !trashed_paths.insert(entry.trashed.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "trash manifest declares entry `{}` more than once",
+                entry.trashed
+            )));
+        }
+        let original_key = crate::reporting::normalize_path(&entry.original).to_ascii_lowercase();
+        if !original_paths.insert(original_key)
+        {
+            return Err(AppError::Usage(format!(
+                "trash manifest restores `{}` more than once",
+                entry.original
+            )));
+        }
         let relative = Path::new(&entry.trashed);
         if !crate::reporting::is_contained_relative_path(&entry.trashed)
         {

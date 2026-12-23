@@ -10,6 +10,60 @@ pub(crate) const ADAPTER_ROW_2: &str = "saints-row-2";
 pub(crate) const ADAPTER_ROW_3: &str = "saints-row-3";
 pub(crate) const ADAPTER_ROW_3_REMASTERED: &str = "saints-row-3-remastered";
 
+/// Build a tiny WebAssembly plugin module that always returns `response` for
+/// its exported `run`, and wrap it in the manifest spec the host invokes. The
+/// fixture exercises real sandbox execution without a compiler toolchain.
+#[cfg(test)]
+pub(crate) fn stub_plugin(
+    root: &Path,
+    plugin_id: &str,
+    operations: &[&str],
+    response: &str,
+) -> crate::capabilities::package_store::ExternalPluginSpec
+{
+    fs::create_dir_all(root).fixture("create plugin fixture root");
+    let escaped = response.replace('\\', "\\\\").replace('"', "\\\"");
+    let wat = format!(
+        r#"(module
+            (memory (export "memory") 1)
+            (global $next (mut i32) (i32.const 4096))
+            (func (export "alloc") (param $len i32) (result i32)
+                (local $ptr i32)
+                (local.set $ptr (global.get $next))
+                (global.set $next (i32.add (local.get $ptr) (local.get $len)))
+                (local.get $ptr))
+            (data (i32.const 0) "{escaped}")
+            (func (export "run") (param i32 i32) (result i64)
+                (i64.const {})))"#,
+        response.len()
+    );
+    let module_path = root.join("plugin.wasm");
+    fs::write(&module_path, wat::parse_str(&wat).expect("compile stub plugin"))
+        .fixture("write stub plugin");
+    return crate::capabilities::package_store::ExternalPluginSpec {
+        id: CodecId::parse(plugin_id).expect("valid stub plugin id"),
+        module: "plugin.wasm".to_string(),
+        contract: crate::capabilities::package_store::EXTERNAL_PLUGIN_CONTRACT.to_string(),
+        operations: operations.iter().map(|operation| operation.to_string()).collect(),
+        module_path,
+    };
+}
+
+/// A unique temporary directory for one test fixture.
+#[cfg(test)]
+pub(crate) fn test_fixture_root(name: &str) -> PathBuf
+{
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_nanos());
+    let root = env::temp_dir().join(format!(
+        "sa-mod-manager-{name}-{}-{nanos}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&root).fixture("create test fixture root");
+    return root;
+}
+
 /// Tests wait up to five polls fifty milliseconds apart.
 const WAIT_ATTEMPTS: usize = 5;
 const WAIT_POLL_MS: u64 = 50;

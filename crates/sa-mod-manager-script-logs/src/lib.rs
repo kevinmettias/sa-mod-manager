@@ -2,7 +2,7 @@
 //! exist, how large they are, and the error lines worth surfacing.
 
 use serde::Serialize;
-use std::fs;
+use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::io::Read;
 use std::path::Path;
 
@@ -39,7 +39,7 @@ pub fn collect_script_log_summary(game_root: &Path, names: &[&str]) -> ScriptLog
     for name in names
     {
         let path = game_root.join(name);
-        if !path.is_file()
+        if !fs::is_file(&path)
         {
             continue;
         }

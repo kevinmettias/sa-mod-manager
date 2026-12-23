@@ -11,7 +11,7 @@ pub(in crate::ui::views) fn save_editor_controls(
     action: &mut Option<SaveEditorAction>,
 )
 {
-    let blocks: Vec<(usize, &'static str)> = editor
+    let blocks: Vec<(usize, String)> = editor
         .loaded
         .as_ref()
         .map(|loaded| {
@@ -19,7 +19,7 @@ pub(in crate::ui::views) fn save_editor_controls(
                 .save
                 .blocks
                 .iter()
-                .map(|block| (block.number, block.name))
+                .map(|block| (block.number, block.name.clone()))
                 .collect()
         })
         .unwrap_or_default();
@@ -115,10 +115,10 @@ pub(in crate::ui::views) fn save_editor_new_address(
         );
         if ui.button("Stage").clicked()
         {
-            *action = Some(SaveEditorAction::StageAddress(
-                editor.new_address.trim().to_string(),
-                editor.new_value.trim().to_string(),
-            ));
+            *action = Some(SaveEditorAction::StageAddress {
+                address: editor.new_address.trim().to_string(),
+                value: editor.new_value.trim().to_string(),
+            });
         }
     });
 }
@@ -135,7 +135,7 @@ pub(in crate::ui::views) fn save_editor_preset(
     let Some(selected) = presets.get(choice) else {
         return;
     };
-    let selected_name = selected.name;
+    let selected_name = selected.name.clone();
     ui.horizontal(|ui| {
         ui.label("Preset");
         egui::ComboBox::from_id_salt("save_editor_preset")
@@ -152,7 +152,7 @@ pub(in crate::ui::views) fn save_editor_preset(
             });
         if ui.button("Stage preset").clicked()
         {
-            *action = Some(SaveEditorAction::StagePreset(selected_name.to_string()));
+            *action = Some(SaveEditorAction::StagePreset(selected_name));
         }
     });
 }

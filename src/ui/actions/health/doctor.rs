@@ -125,9 +125,13 @@ impl SanAndreasModUi
         let sa_install = context.has_modloader_runtime();
         if !sa_install
         {
-            self.status = "no SA-specific safe fixes apply to this install".to_string();
+            self.status = "no game-specific safe fixes apply to this install".to_string();
             return;
         }
+        let loader_label = crate::model::ContentCategory::viewer_label(
+            crate::model::ContentViewerKind::LoaderFolders,
+            "Loader",
+        );
         let profile = read_active_profile(&game_root);
         // The same locked steps as `doctor --fix`: the lock is held from before
         // modloader.ini is read through the profile edits.
@@ -137,7 +141,7 @@ impl SanAndreasModUi
             if let Some(journal) = &fixes.prune_journal
             {
                 notes.push(format!(
-                    "pruned stale ModLoader profiles (journal {})",
+                    "pruned stale {loader_label} profiles (journal {})",
                     journal.display()
                 ));
             }

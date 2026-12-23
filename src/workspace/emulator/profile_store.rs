@@ -52,6 +52,17 @@ pub(crate) fn register_emulator(
     }
     let state_root = state_directory(game_root);
     let mut profiles = read_emulator_profiles(&state_root);
+    let mut seen_ids: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for existing in &profiles
+    {
+        if !seen_ids.insert(existing.id.as_str())
+        {
+            return Err(AppError::Usage(format!(
+                "emulator profile `{}` is registered more than once",
+                existing.id
+            )));
+        }
+    }
     profiles.retain(|existing| existing.id != id);
     profiles.push(EmulatorProfile {
         id: id.clone(),
