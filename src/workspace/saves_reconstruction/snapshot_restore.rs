@@ -1,12 +1,16 @@
 //! Restoring a verified save snapshot into the save root behind a pre-restore safety snapshot.
 
+use crate::workspace::save_sets::{SaveFileManifest, SaveRecency, effective_mtimes, set_file_mtime_nanos};
 use crate::workspace::saves::{SaveSnapshot, SnapshotRequest, snapshot_saves_keeping};
 use crate::prelude::{
     AppError, ErrorContext, MAX_CONTROL_FILE_BYTES, ForceMode, Path,
-    ResolvedSavePolicy, Serialize, copy_file_atomic, fs, read_capped,
+    ResolvedSavePolicy, SaveBackupMode, Serialize, copy_file_atomic, fs, read_capped,
     sha256_file, unix_now,
 };
-use super::{provenance_path, append_jsonl};
+use super::{SnapshotOrigin, provenance_path, append_jsonl};
+use super::snapshot_into_set::{restore_into_set, set_away_from_folder};
+
+const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
 /// Let package-declared executable plugins validate a snapshot restore before
 /// the safety snapshot or any live save is touched.
@@ -120,15 +124,21 @@ pub(crate) struct SaveRestoreResult
     pub(crate) snapshot: String,
     pub(crate) restored: usize,
     pub(crate) safety_snapshot: Option<String>,
+    /// The save set that has the saves as its newest revision, when the save
+    /// folder holds another set's and was left as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) save_set: Option<String>,
 }
 
 /// Restore a named snapshot (directory name or full path) into the save root.
-/// Refuses when a live save is newer than the snapshot unless `force`.
+/// Refuses when a live save is newer than the snapshot unless `force`, and
+/// when the snapshot is of another save folder unless `origin` accepts any.
 pub(crate) fn restore_save_snapshot(
     game_root: &Path,
     policy: &ResolvedSavePolicy,
     selector: &str,
     force: ForceMode,
+    origin: SnapshotOrigin,
 ) -> Result<SaveRestoreResult, AppError>
 {
     let force = force.is_forced();
@@ -144,6 +154,7 @@ pub(crate) fn restore_save_snapshot(
         .with_context(|| format!("read snapshot {}", manifest_path.display()))?;
     let snapshot: SaveSnapshot = serde_json::from_str(&text)
         .map_err(|err| AppError::Usage(format!("invalid snapshot manifest: {err}")))?;
+    origin.ensure_accepts(&policy.backup_dir, save_root, &snapshot)?;
 
     // Verify every snapshot file before changing anything: a corrupt or missing
     // snapshot must never partially overwrite the live saves.
@@ -180,6 +191,12 @@ pub(crate) fn restore_save_snapshot(
         )));
     }
 
+    if let Some(set) = set_away_from_folder(game_root, &snapshot, save_root)?
+    {
+        validate_save_restore(game_root, &snapshot, save_root, force)?;
+        return restore_into_set(game_root, &snapshot, &directory, &set);
+    }
+
     if !force
     {
         for file in &snapshot.files
@@ -206,23 +223,13 @@ pub(crate) fn restore_save_snapshot(
 
     validate_save_restore(game_root, &snapshot, save_root, force)?;
 
-    // Keep a safety copy of whatever is live right now before overwriting it.
-    // Its retention prune must not remove the snapshot being restored.
-    let safety = snapshot_saves_keeping(SnapshotRequest {
-        game_root,
-        profile_name: &snapshot.profile,
-        policy,
-        reason: "pre-restore",
-        keep: Some(&directory),
-    })
-    .map_err(|err| err.context("create the pre-restore safety snapshot"))?
-    .map(|snapshot| snapshot.id);
+    let safety = copy_live_saves_first(game_root, policy, &snapshot, &directory)?;
     // Record the intent before the first byte is copied: if the restore is
     // interrupted, the history still names the safety snapshot that holds the
     // pre-restore saves.
-        let provenance_path_value_3 = provenance_path(game_root, "restores.jsonl");
+    let history = provenance_path(game_root, "restores.jsonl");
     append_jsonl(
-        &provenance_path_value_3,
+        &history,
         &serde_json::json!({
             "version": 1,
             "kind": "restore-started",
@@ -233,38 +240,18 @@ pub(crate) fn restore_save_snapshot(
             "started_unix": unix_now(),
         }),
     )?;
-    let mut restored = 0usize;
-    for file in &snapshot.files
-    {
-        let source = directory.join(&file.name);
-        // Every file was verified present above; one missing now was removed
-        // underneath the restore. Reporting success with fewer files would
-        // hide that the live saves are only partly restored.
-        if !source.is_file()
+    let restored = copy_snapshot_files(game_root, &snapshot, &directory, save_root).map_err(|err| {
+        let way_back = match &safety
         {
-            return Err(AppError::Tool(format!(
-                "snapshot file {} disappeared during the restore after {restored} file(s); the pre-restore saves are in safety snapshot {}",
-                source.display(),
-                safety.as_deref().unwrap_or("(none taken)")
-            )));
-        }
-        let destination = save_root.join(&file.name);
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        copy_file_atomic(&source, &destination).with_context(|| {
-            format!(
-                "restore {} to {}",
-                source.display(),
-                destination.display()
-            )
-        })?;
-        restored = restored.saturating_add(1);
-    }
-        let provenance_path_value_2 = provenance_path(game_root, "restores.jsonl");
+            Some(safety) => format!(
+                "the saves from before it are in snapshot {safety}, and `saves restore {safety} --yes --force` puts them back"
+            ),
+            None => "there were no saves to copy before it".to_string(),
+        };
+        return err.context(format!("the restore of snapshot {} stopped part way; {way_back}", snapshot.id));
+    })?;
     append_jsonl(
-        &provenance_path_value_2,
+        &history,
         &serde_json::json!({
             "version": 1,
             "kind": "restored",
@@ -279,7 +266,122 @@ pub(crate) fn restore_save_snapshot(
         snapshot: snapshot.id,
         restored,
         safety_snapshot: safety,
+        save_set: None,
     });
+}
+
+/// Snapshot whatever is live right now before a restore overwrites it, and
+/// name that snapshot. The save backup mode says whether a launch takes a
+/// snapshot; a restore replaces saves, so it takes one in every mode. `None`
+/// when the save folder holds no saves.
+fn copy_live_saves_first(
+    game_root: &Path,
+    policy: &ResolvedSavePolicy,
+    snapshot: &SaveSnapshot,
+    directory: &Path,
+) -> Result<Option<String>, AppError>
+{
+    let save_root = policy.required_save_root()?;
+    if !save_root.try_exists().with_context(|| format!("look for {}", save_root.display()))?
+    {
+        return Ok(None);
+    }
+    let policy = ResolvedSavePolicy { mode: SaveBackupMode::Snapshot, ..policy.clone() };
+    // Its retention prune must not remove the snapshot being restored.
+    let safety = snapshot_saves_keeping(SnapshotRequest {
+        game_root,
+        profile_name: &snapshot.profile,
+        policy: &policy,
+        reason: "pre-restore",
+        keep: Some(directory),
+    })
+    .map_err(|err| err.context("create the pre-restore safety snapshot"))?;
+    return Ok(safety.map(|safety| safety.id));
+}
+
+/// Copy every file of a verified snapshot into the save folder and give each
+/// the modification time it had there. Returns how many were copied.
+pub(super) fn copy_snapshot_files(
+    game_root: &Path,
+    snapshot: &SaveSnapshot,
+    directory: &Path,
+    save_root: &Path,
+) -> Result<usize, AppError>
+{
+    let mut restored = 0usize;
+    for file in &snapshot.files
+    {
+        let source = directory.join(&file.name);
+        // Every file was verified present before; one missing now was removed
+        // underneath the restore. Reporting success with fewer files would
+        // hide that the live saves are only partly restored.
+        if !source.is_file()
+        {
+            return Err(AppError::Tool(format!(
+                "snapshot file {} disappeared during the restore after {restored} file(s)",
+                source.display()
+            )));
+        }
+        let destination = save_root.join(&file.name);
+        if let Some(parent) = destination.parent()
+        {
+            fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
+        }
+        // Players mark saves read-only to keep them; Windows refuses to
+        // replace such a file, and the restore would stop half way.
+        sa_mod_manager_file_system::clear_read_only(&destination)
+            .with_context(|| format!("make {} writable", destination.display()))?;
+        copy_file_atomic(&source, &destination).with_context(|| {
+            format!(
+                "restore {} to {}",
+                source.display(),
+                destination.display()
+            )
+        })?;
+        restored = restored.saturating_add(1);
+    }
+    date_restored_files(game_root, snapshot, directory, save_root)?;
+    return Ok(restored);
+}
+
+/// Put each restored file's modification time back where the snapshot
+/// recorded it: GTA IV loads the newest file it finds. The snapshot records
+/// whole seconds, so saves that share the newest second are ordered by what
+/// was played, as a save set orders them.
+fn date_restored_files(
+    game_root: &Path,
+    snapshot: &SaveSnapshot,
+    directory: &Path,
+    save_root: &Path,
+) -> Result<(), AppError>
+{
+    let files: Vec<SaveFileManifest> = snapshot
+        .files
+        .iter()
+        .map(|file| {
+            return SaveFileManifest {
+                path: file.name.clone(),
+                sha256: file.sha256.clone(),
+                bytes: file.bytes,
+                // Zero is what a snapshot records when the time could not be read.
+                mtime_unix_nanos: (file.mtime_unix > 0)
+                    .then(|| return file.mtime_unix.saturating_mul(NANOS_PER_SECOND)),
+            };
+        })
+        .collect();
+    let listed: Vec<&SaveFileManifest> = files.iter().collect();
+    let times = effective_mtimes(
+        &SaveRecency::for_game(game_root),
+        &listed,
+        |_| return None,
+        |file| return Some(directory.join(&file.path)),
+        None,
+    );
+    for (name, nanos) in times
+    {
+        set_file_mtime_nanos(&save_root.join(&name), nanos)?;
+    }
+    return Ok(());
 }
 
 #[cfg(test)]
@@ -328,6 +430,7 @@ mod plugin_tests
     fn sample_snapshot() -> SaveSnapshot
     {
         return SaveSnapshot {
+            saves_of: None,
             version: 1,
             id: "snap-1".to_string(),
             created_unix: 1,

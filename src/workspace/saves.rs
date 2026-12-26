@@ -19,12 +19,12 @@ use self::document_homes::DocumentHomes;
 pub(crate) use self::document_homes::DocumentsAt;
 pub(crate) use self::slot_scan::{SaveFile, scan_saves_for_rules};
 use self::slot_scan::modified_unix;
-pub(crate) use self::snapshot::{SaveSnapshot, SnapshotRequest, SnapshotScope, snapshot_saves, snapshot_saves_keeping};
+pub(crate) use self::snapshot::{SaveSnapshot, SavesOf, SnapshotRequest, SnapshotScope, snapshot_saves, snapshot_saves_keeping};
 pub(crate) use self::snapshot_retention::prune_save_snapshots;
 pub(crate) use self::run_snapshot::RunSnapshot;
 use self::snapshot_retention::{prune_snapshots, snapshot_recency};
 pub(crate) use self::journal_observation::observe_saves_for_journal;
-pub(crate) use self::default_save::{DefaultSave, DefaultSaveOrigin, resolve_default_save};
+pub(crate) use self::default_save::{DefaultSave, DefaultSaveOrigin, resolve_default_save, resolve_profile_default_save};
 
 #[cfg(test)]
 mod tests;

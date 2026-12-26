@@ -5,7 +5,8 @@ use super::{Path, PathBuf, fs};
 use crate::cli::saves::beside::{read_beside_default_save, read_beside_file};
 use crate::prelude::{AppError, SaveRootLookup};
 use crate::workspace::{
-    DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, resolve_default_save, resolve_save_policy,
+    DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, read_active_profile, resolve_profile_default_save,
+    resolve_save_policy,
 };
 
 /// Which save the panels show. `revision` grows whenever a panel that already
@@ -70,7 +71,17 @@ impl SaveSource
     {
         return SaveRequest {
             install_root: install_root.to_path_buf(),
+            profile: self.opened_for.as_ref().map(|(_, profile)| return profile.clone()),
             picked: self.picked.clone(),
+        };
+    }
+
+    /// The same without the user's pick: the save the panels follow.
+    pub(in crate::ui) fn newest(&self, install_root: &Path) -> SaveRequest
+    {
+        return SaveRequest {
+            picked: None,
+            ..self.request(install_root)
         };
     }
 }
@@ -80,6 +91,8 @@ impl SaveSource
 pub(in crate::ui) struct SaveRequest
 {
     pub(in crate::ui) install_root: PathBuf,
+    /// The profile the window shows; the active one before it shows any.
+    profile: Option<String>,
     picked: Option<PathBuf>,
 }
 
@@ -112,6 +125,8 @@ pub(in crate::ui) struct SaveLabel
 {
     pub(in crate::ui) path: PathBuf,
     pub(in crate::ui) origin: String,
+    /// The user chose this file; it is not the save the panels would follow.
+    pub(in crate::ui) is_picked: bool,
 }
 
 impl SaveLabel
@@ -137,20 +152,29 @@ impl SaveRequest
                 label: SaveLabel {
                     path: path.clone(),
                     origin: "picked by hand".to_string(),
+                    is_picked: true,
                 },
                 bytes,
                 default: None,
             });
         }
-        let save = resolve_default_save(&self.install_root).map_err(|err| return err.to_string())?;
+        let active = read_active_profile(&self.install_root);
+        let profile = self.profile.as_ref().unwrap_or(&active);
+        let save = resolve_profile_default_save(&self.install_root, profile).map_err(|err| return err.to_string())?;
         let Some(save) = save else
         {
-            return Err(no_save_found(&self.install_root));
+            return Err(no_save_found(&self.install_root, profile));
         };
+        let mut origin = origin_text(&save.origin, profile);
+        if *profile != active
+        {
+            origin.push_str(&format!("; profile `{profile}`, not the active `{active}`"));
+        }
         return Ok(OpenedSave {
             label: SaveLabel {
                 path: save.path.clone(),
-                origin: origin_text(&save.origin),
+                origin,
+                is_picked: false,
             },
             bytes: save.bytes.clone(),
             default: Some(save),
@@ -158,11 +182,18 @@ impl SaveRequest
     }
 }
 
-fn origin_text(origin: &DefaultSaveOrigin) -> String
+fn origin_text(origin: &DefaultSaveOrigin, profile: &str) -> String
 {
     return match origin
     {
-        DefaultSaveOrigin::LiveSession => "newest save of the running game session".to_string(),
+        DefaultSaveOrigin::LiveSession { profile: played } if played == profile =>
+        {
+            "newest save of the running game session".to_string()
+        }
+        DefaultSaveOrigin::LiveSession { profile: played } =>
+        {
+            format!("newest save in the game's save folder, where profile `{played}` is being played")
+        }
         DefaultSaveOrigin::Vault { set, revision } =>
         {
             format!("newest save of the profile's save set `{set}`, revision {revision}")
@@ -171,10 +202,9 @@ fn origin_text(origin: &DefaultSaveOrigin) -> String
     };
 }
 
-fn no_save_found(install_root: &Path) -> String
+fn no_save_found(install_root: &Path, profile: &str) -> String
 {
-    let profile = crate::workspace::read_active_profile(install_root);
-    let policy = resolve_save_policy(install_root, &profile, &SavePolicyOverrides::default());
+    let policy = resolve_save_policy(install_root, profile, &SavePolicyOverrides::default());
     return match policy.save_root
     {
         SaveRootLookup::Failed(reason) => reason,

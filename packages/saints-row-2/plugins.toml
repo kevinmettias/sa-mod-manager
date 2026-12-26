@@ -1,3 +1,11 @@
+# Which of several equally dated saves was written last. The game puts the date
+# at the end of the file name.
+[[plugin]]
+id = "saints-row-2.save-recency"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["save_recency"]
+
 [[plugin]]
 id = "saints-row-2.diagnose"
 module = "codecs.wasm"

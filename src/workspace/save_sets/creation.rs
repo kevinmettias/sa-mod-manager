@@ -1,6 +1,6 @@
 //! Creating a save set from live saves, empty roots or another set's revision, and branching a set from one revision.
 
-use super::{Path, SaveRootSource, SaveSetIndex, AppError, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, SaveRootManifest, read_save_set_index, find_revision, revision_directory, revision_id, unix_now, SaveSetSummary, safe_name, is_save_set_present, ensure_state, write_save_set_index, write_meta, SaveSetMeta, read_summary};
+use super::{FolderHolder, HoldingSet, Path, SaveRootSource, SaveSetIndex, AppError, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, SaveRootManifest, read_save_set_index, find_revision, revision_directory, revision_id, unix_now, SaveSetSummary, safe_name, is_save_set_present, ensure_state, write_save_set_index, write_meta, SaveSetMeta, read_summary};
 
 /// Create the first revision of a set from the live save folders.
 pub(super) fn create_live_revision(
@@ -28,8 +28,19 @@ pub(super) fn create_live_revision(
             copy_from: None,
         },
     )?;
-    index.active = Some(revision.id.clone());
+    let id = revision.id.clone();
+    index.active = Some(id.clone());
     index.revisions.push(revision);
+    // The saves nobody held are this set's from now on. Saves another set holds
+    // stay that set's, and during a session they are that session's: this set
+    // has a copy of them.
+    let set = HoldingSet::new(game_root, name);
+    let holder = FolderHolder::find(game_root, name, roots, &manifests);
+    if holder.set.is_none_or(|holder| return holder == set)
+        && super::super::save_session::active_session(game_root).is_none()
+    {
+        FolderHolder::record(game_root, roots, Some(&set), Some(&id), &manifests)?;
+    }
     index.last_live = Some(manifests);
 
     return Ok(());
@@ -150,6 +161,8 @@ pub(crate) fn create_save_set(
         )));
     }
     ensure_state(game_root)?;
+    // A set of this name that was removed held its own saves, not this one's.
+    FolderHolder::release(game_root, &name)?;
     let mut index = SaveSetIndex {
         version: 1,
         name: name.clone(),

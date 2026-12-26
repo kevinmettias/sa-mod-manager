@@ -21,7 +21,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-1"
+marker = "GTA-V-PROGRESS-2"
 position = "after"
 
 [[format.field]]
@@ -151,6 +151,15 @@ category = "progress"
 description = "Flights under bridges done, counted as the game counts them; -1 when not recorded."
 confidence = "verified"
 source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.mission_golds"
+at = { anchor = "table", plus = 0x28 }
+type = "i32"
+category = "counters"
+description = "Missions, strangers and rampages the game has given a gold medal for, by its own counter; -1 when not recorded."
+confidence = "verified"
+source = "script save member iMissionGolds; equals the golds in the results of the owner's saves 2026-12-26"
 
 [[format.field]]
 path = "counters.missions_completed"
@@ -496,6 +505,78 @@ source = "progress table written by the gta-v.save codec"
 
 # The game's own 100% list, read from the save itself. Entries keep the game's
 # order; the sections below pick them out by label.
+[[format.field]]
+path = "table.mission_results_count"
+at = { anchor = "table", plus = 0xdc }
+type = "u32"
+category = "table"
+description = "Items recorded in the mission results section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.stranger_results_count"
+at = { anchor = "table", plus = 0xe0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the stranger results section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.medals_count"
+at = { anchor = "table", plus = 0xe4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the medals section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.places_count"
+at = { anchor = "table", plus = 0xe8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the places section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.property_owners_count"
+at = { anchor = "table", plus = 0xec }
+type = "u32"
+category = "table"
+description = "Items recorded in the property owners section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.peyotes_count"
+at = { anchor = "table", plus = 0xf0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the peyote plants section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.murder_mystery_count"
+at = { anchor = "table", plus = 0xf4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the murder mystery section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.sale_signs_count"
+at = { anchor = "table", plus = 0xf8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the for-sale signs section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
 [[format.array]]
 path = "completion.list"
 at = { anchor = "table", add = [{ field = "table.list_at" }] }
@@ -745,6 +826,106 @@ count = { field = "table.monkey_mosaics_count" }
 type = "bool8"
 category = "collectibles"
 description = "Monkey mosaic photographed, by the game's own index."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "results.missions"
+at = { anchor = "table", plus = 0x1a50 }
+count = { field = "table.mission_results_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
+    { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the mission is passed.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold, 51 to 99 silver, less is bronze.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+]
+
+[[format.array]]
+path = "results.strangers"
+at = { anchor = "table", plus = 0x21d0 }
+count = { field = "table.stranger_results_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
+    { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the mission is passed.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best result in percent: 100 is gold. It stays 0 for a mission without objectives.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+]
+
+[[format.array]]
+path = "results.medals"
+at = { anchor = "table", plus = 0x27b8 }
+count = { field = "table.medals_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
+    { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when there is a medal.", confidence = "verified", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best medal of the three characters: 1 bronze, 2 silver, 3 gold.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
+]
+
+[[format.array]]
+path = "results.places"
+at = { anchor = "table", plus = 0x2b60 }
+count = { field = "table.places_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "results" },
+    { path = "done", at = 0x10, type = "u32", category = "results", description = "1 when the race was finished.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
+    { path = "result", at = 0x14, type = "i32", category = "results", description = "Best place in the race; 0 before the first finish.", confidence = "documented", source = "docs/formats/gta-v-save.md" },
+]
+
+[[format.array]]
+path = "properties.owners"
+at = { anchor = "table", plus = 0x2c38 }
+count = { field = "table.property_owners_count" }
+
+[format.array.element]
+type = "u8"
+category = "properties"
+description = "Who owns the property: 0 nobody, 1 Michael, 2 Franklin, 3 Trevor."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.peyotes"
+at = { anchor = "table", plus = 0x2c48 }
+count = { field = "table.peyotes_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Peyote plant eaten: 15 on land, 6 as a bird, 6 in the sea."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.murder_mystery"
+at = { anchor = "table", plus = 0x2c63 }
+count = { field = "table.murder_mystery_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Step of the murder mystery found."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.sale_signs"
+at = { anchor = "table", plus = 0x2c6a }
+count = { field = "table.sale_signs_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "For-sale sign destroyed."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
 

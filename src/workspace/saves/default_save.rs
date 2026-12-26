@@ -1,23 +1,28 @@
 //! The one default-save rule shared by `progress`, `map` and both panels:
-//! the newest save in the live folder while a managed session runs, otherwise
-//! the newest save of the profile's bound save set active revision (read from
-//! the object store without materializing it), otherwise the newest live save.
+//! the newest save in the live folder while a managed session of the profile
+//! runs or while the folder has progress the profile's save set does not have
+//! yet, otherwise the newest save of that set's active revision (read from the
+//! object store without materializing it), otherwise the newest live save.
+//! That is the save the profile's next launch goes on from.
 
 use crate::capabilities::SaveMatcher;
 use crate::prelude::*;
 use crate::workspace::save_sets::{
-    profile_save_set, read_save_set_index, save_objects_root,
+    DatedSave, SaveRecency, SaveRootSource, profile_save_set, read_save_set_index, save_objects_root,
 };
-use crate::workspace::save_session::active_session;
+use crate::workspace::save_session::{active_session, has_outside_progress};
 use crate::workspace::content_store::ContentStore;
 use super::{SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
+
+const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
 /// Where the default save was read from.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum DefaultSaveOrigin
 {
-    /// The live save folder while a managed session is running.
-    LiveSession,
+    /// The live save folder while a managed session is running, and the
+    /// profile that session plays: the saves there are that profile's.
+    LiveSession { profile: String },
     /// The active revision of a bound save set, read from the object store.
     Vault { set: String, revision: String },
     /// The newest save in the live save root.
@@ -38,8 +43,17 @@ pub(crate) struct DefaultSave
 pub(crate) fn resolve_default_save(game_root: &Path) -> Result<Option<DefaultSave>, AppError>
 {
     let profile_name = crate::workspace::read_active_profile(game_root);
-    let policy = resolve_save_policy(game_root, &profile_name, &SavePolicyOverrides::default());
-    return resolve_default_save_with_policy(game_root, &profile_name, &policy);
+    return resolve_profile_default_save(game_root, &profile_name);
+}
+
+/// Resolve the default save for one profile, the active one or another.
+pub(crate) fn resolve_profile_default_save(
+    game_root: &Path,
+    profile_name: &str,
+) -> Result<Option<DefaultSave>, AppError>
+{
+    let policy = resolve_save_policy(game_root, profile_name, &SavePolicyOverrides::default());
+    return resolve_default_save_with_policy(game_root, profile_name, &policy);
 }
 
 pub(super) fn resolve_default_save_with_policy(
@@ -50,8 +64,8 @@ pub(super) fn resolve_default_save_with_policy(
 {
     let rules = policy.save_rules();
 
-    if let Some(session) = active_session(game_root)
-        && session.state == "materialized"
+    let session = active_session(game_root).filter(|session| return session.state == "materialized");
+    if let Some(session) = session.as_ref().filter(|session| return session.profile == profile_name)
     {
         let root = session
             .roots
@@ -64,51 +78,80 @@ pub(super) fn resolve_default_save_with_policy(
             None => policy.save_root.folder()?.map(Path::to_path_buf),
         };
         if let Some(root) = root
-            && let Some(path) = newest_live_save(&root, rules.as_ref())?
+            && let Some(path) = newest_live_save(game_root, &root, rules.as_ref())?
         {
             let bytes = fs::read(&path)
                 .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
             return Ok(Some(DefaultSave {
                 path,
                 bytes,
-                origin: DefaultSaveOrigin::LiveSession,
+                origin: DefaultSaveOrigin::LiveSession { profile: session.profile.clone() },
             }));
         }
     }
 
-    if let Some(save) = vault_default_save(game_root, profile_name, policy)?
+    if !is_played_outside(game_root, profile_name, policy)?
+        && let Some(save) = vault_default_save(game_root, profile_name, policy)?
     {
         return Ok(Some(save));
     }
 
     if let Some(root) = policy.save_root.folder()?
-        && let Some(path) = newest_live_save(root, rules.as_ref())?
+        && let Some(path) = newest_live_save(game_root, root, rules.as_ref())?
     {
         let bytes = fs::read(&path)
             .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
         return Ok(Some(DefaultSave {
             path,
             bytes,
-            origin: DefaultSaveOrigin::LiveRoot,
+            // The folder is shared: while another profile is played, what lies
+            // there is what that one is playing.
+            origin: session.map_or(DefaultSaveOrigin::LiveRoot, |session| {
+                return DefaultSaveOrigin::LiveSession { profile: session.profile };
+            }),
         }));
     }
 
     return Ok(None);
 }
 
-fn newest_live_save(root: &Path, rules: Option<&SaveRules>) -> Result<Option<PathBuf>, AppError>
+/// Whether the save folder is ahead of the profile's save set: it holds that
+/// set's saves, and they were changed without the manager.
+fn is_played_outside(
+    game_root: &Path,
+    profile_name: &str,
+    policy: &ResolvedSavePolicy,
+) -> Result<bool, AppError>
+{
+    let set = crate::workspace::load_profile_for_edit(game_root, profile_name)
+        .ok()
+        .and_then(|profile| return profile_save_set(&profile));
+    let (Some(set), Some(root)) = (set, policy.save_root.folder()?) else {
+        return Ok(false);
+    };
+    let roots = [SaveRootSource { label: "saves", path: root }];
+    let adapter = policy.adapter.as_ref().map(|adapter| return adapter.as_str());
+    return has_outside_progress(game_root, &set, &roots, adapter);
+}
+
+fn newest_live_save(
+    game_root: &Path,
+    root: &Path,
+    rules: Option<&SaveRules>,
+) -> Result<Option<PathBuf>, AppError>
 {
     let saves = scan_saves_for_rules(root, rules)
         .map_err(|err| return AppError::Usage(format!("scan save folder {}: {err}", root.display())))?;
-    let newest = saves
+    let saves: Vec<DatedSave> = saves
         .into_iter()
-        .max_by(|left, right| {
-            return left
-                .mtime_unix
-                .cmp(&right.mtime_unix)
-                .then_with(|| return left.path.cmp(&right.path));
-        });
-    return Ok(newest.map(|save| return PathBuf::from(save.path)));
+        .map(|save| return DatedSave {
+            written_unix: save.mtime_unix,
+            content: PathBuf::from(&save.path),
+            path: save.path,
+        })
+        .collect();
+    let newest = SaveRecency::for_game(game_root).newest(&saves);
+    return Ok(newest.map(|save| return save.content.clone()));
 }
 
 fn vault_default_save(
@@ -142,7 +185,8 @@ fn vault_default_save(
         return Ok(None);
     };
     let matcher = SaveMatcher::resolve(spec)?;
-    let mut newest: Option<(u64, String, String)> = None;
+    let store = ContentStore::new(save_objects_root(game_root));
+    let mut saves = Vec::new();
     for root in &revision.roots
     {
         for file in &root.files
@@ -152,28 +196,24 @@ fn vault_default_save(
             {
                 continue;
             }
-            let time = file.mtime_unix_nanos.unwrap_or(0);
-            if newest
-                .as_ref()
-                .is_none_or(|(current, _, _)| return time > *current)
-            {
-                newest = Some((time, file.sha256.clone(), file.path.clone()));
-            }
+            saves.push(DatedSave {
+                path: file.path.clone(),
+                written_unix: file.mtime_unix_nanos.unwrap_or(0) / NANOS_PER_SECOND,
+                content: store.object_path(&file.sha256),
+            });
         }
     }
-    let Some((_, sha256, relative)) = newest else
+    let Some(DatedSave { path: relative, content: object, .. }) = SaveRecency::for_game(game_root).newest(&saves) else
     {
         return Ok(None);
     };
-    let store = ContentStore::new(save_objects_root(game_root));
-    let object = store.object_path(&sha256);
-    let bytes = fs::read(&object)
+    let bytes = fs::read(object)
         .map_err(|err| return AppError::Tool(format!("read save object {}: {err}", object.display())))?;
     // The bytes come from the store; the live folder only completes the path
     // the save is shown under, so the save is found without it too.
     let path = match policy.save_root.as_ref()
     {
-        Some(root) => root.join(&relative),
+        Some(root) => root.join(relative),
         None => PathBuf::from(relative.rsplit('/').next().unwrap_or(relative.as_str())),
     };
     return Ok(Some(DefaultSave {
@@ -277,7 +317,54 @@ mod tests
     }
 
     #[test]
-    fn default_save_prefers_the_active_vault_revision_over_a_newer_live_save()
+    fn the_newest_save_of_older_revisions_is_the_one_the_game_dated_last()
+    {
+        // Revisions of an earlier version recorded no times. The first name in
+        // the list was then shown as the newest save.
+        let root = fixture();
+        fs::write(root.join("SR2_pc.exe"), b"exe").fixture("a Saints Row 2 install");
+        let live = root.join("live");
+        fs::create_dir_all(&live).fixture("create live saves");
+        let names = [
+            "_1080000010000000000001020126080910.bbsave",
+            "_1080000020000000000002020126213040.bbsave",
+            "_1080000030000000000003123125235959.bbsave",
+        ];
+        for name in names
+        {
+            fs::write(live.join(name), name).fixture("write save");
+            set_modified_offset(&live.join(name), -60);
+        }
+        write_profile(&root, "p");
+        let roots = [SaveRootSource { label: "saves", path: live.as_path() }];
+        crate::workspace::create_save_set(&root, "main", None, crate::workspace::NewSaveSetSource::Live(&roots))
+            .fixture("create save set");
+        crate::workspace::set_profile_save_set(&root, "p", Some("main")).fixture("bind save set");
+        let mut index = read_save_set_index(&root, "main").fixture("read save set index");
+        let revisions = index.revisions.iter_mut().flat_map(|revision| return revision.roots.iter_mut());
+        for file in revisions.flat_map(|root| return root.files.iter_mut())
+        {
+            file.mtime_unix_nanos = None;
+        }
+        crate::workspace::save_sets::write_save_set_index(&root, &index).fixture("drop the times");
+        let policy = ResolvedSavePolicy {
+            package_saves: Some(SaveSpec {
+                strategy: Some(crate::game::SaveStrategy::RuleScan),
+                suffixes: vec![".bbsave".to_string()],
+                ..SaveSpec::default()
+            }),
+            ..gta_sa_policy(&live, &root.join("backups"))
+        };
+
+        let save = resolve_default_save_with_policy(&root, "p", &policy)
+            .fixture("resolve default save")
+            .expect("the set's newest save");
+        assert_eq!(String::from_utf8_lossy(&save.bytes), names[1]);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn default_save_is_the_one_the_next_launch_goes_on_from()
     {
         let root = fixture();
         let live = root.join("live");
@@ -302,9 +389,24 @@ mod tests
             .fixture("read save set index");
         let active = index.active.clone().expect("active revision");
 
+        let policy = gta_sa_policy(&live, &root.join("backups"));
+        fs::write(&save_path, b"played without the manager").fixture("change live save");
+        let save = resolve_default_save_with_policy(&root, "p", &policy)
+            .fixture("resolve default save")
+            .expect("live default save");
+        assert_eq!(save.origin, DefaultSaveOrigin::LiveRoot, "the set's next launch keeps it");
+        assert_eq!(save.bytes, b"played without the manager");
+
+        // Now the folder holds another set's saves.
+        fs::write(&save_path, b"vault revision").fixture("the set's save again");
+        crate::workspace::create_save_set(&root, "other", None, crate::workspace::NewSaveSetSource::Live(&roots))
+            .fixture("create another save set");
+        let other = crate::workspace::save_sets::HoldingSet::new(&root, "other");
+        let held = &index.revisions.first().fixture("the first revision").roots;
+        crate::workspace::save_sets::FolderHolder::record(&root, &roots, Some(&other), None, held)
+            .fixture("the other set was played last");
         fs::write(&save_path, b"live after session").fixture("change live save");
         set_modified_offset(&save_path, 120);
-        let policy = gta_sa_policy(&live, &root.join("backups"));
         let save = resolve_default_save_with_policy(&root, "p", &policy)
             .fixture("resolve default save")
             .expect("vault default save");
@@ -333,6 +435,7 @@ mod tests
         let save_path = live.join("GTASAsf1.b");
         fs::write(&save_path, b"live session bytes").fixture("write live save");
         write_profile(&root, "p");
+        write_profile(&root, "q");
         let sessions = crate::reporting::state_directory(&root).join("sessions");
         fs::create_dir_all(&sessions).fixture("create sessions directory");
         let session = serde_json::json!({
@@ -367,9 +470,18 @@ mod tests
         let save = resolve_default_save_with_policy(&root, "p", &policy)
             .fixture("resolve default save")
             .expect("live session default save");
-        assert_eq!(save.origin, DefaultSaveOrigin::LiveSession);
+        assert_eq!(save.origin, DefaultSaveOrigin::LiveSession { profile: "p".to_string() });
         assert_eq!(save.path, save_path);
         assert_eq!(save.bytes, b"live session bytes");
+
+        let shared = resolve_default_save_with_policy(&root, "q", &policy)
+            .fixture("resolve another profile's default save")
+            .expect("the shared live folder holds a save");
+        assert_eq!(
+            shared.origin,
+            DefaultSaveOrigin::LiveSession { profile: "p".to_string() },
+            "the save says which profile is being played"
+        );
         fs::remove_dir_all(&root).fixture("remove fixture");
     }
 }

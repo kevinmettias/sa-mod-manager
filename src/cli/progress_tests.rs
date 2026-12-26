@@ -243,11 +243,13 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         ("cribs", (2, 9, 0, 11)),
         ("territories", (6, 39, 0, 45)),
         ("diversion_levels", (0, 0, 76, 76)),
+        ("race_golds", (1, 26, 0, 27)),
+        ("optional_activities", (0, 2, 0, 2)),
     ]
     {
         assert_eq!(figures(category(&alone, id)), expected, "{id}");
     }
-    assert_eq!(alone.categories.len(), 14);
+    assert_eq!(alone.categories.len(), 16);
     let left_out: Vec<&str> = alone
         .categories
         .iter()
@@ -256,7 +258,7 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         .collect();
     assert_eq!(
         left_out,
-        ["dlc04", "dlc05", "atv_mall", "SB_Aisha", "Ultor_Yacht", "Ultor_Phillips"],
+        ["dlc04", "dlc05", "atv_mall", "SB_Aisha", "Ultor_Yacht", "Ultor_Phillips", "gold-atv_mall"],
         "a stock save has no record of what a mod adds"
     );
     assert_eq!(
@@ -307,12 +309,9 @@ const IV_PIGEON_STAT: usize = 4401;
 /// the given live pickups, as index and object, and the stat of killed pigeons.
 fn synthetic_iv_save(pickups: &[(i32, i16)], pigeons_killed: u32) -> Vec<u8>
 {
-    let mut bytes = vec![0u8; 0x200];
     let size = usize::try_from(IV_BLOCK_BYTES).expect("block size fits");
-    for block in 0..IV_BLOCKS
-    {
+    return framed_iv_save(0, |block| {
         let mut data = vec![0u8; size];
-        write_test_range(&mut data, 0, &IV_BLOCK_BYTES.to_le_bytes());
         if block == IV_PICKUP_BLOCK
         {
             let (_, records) = data.split_at_mut(8);
@@ -328,10 +327,26 @@ fn synthetic_iv_save(pickups: &[(i32, i16)], pigeons_killed: u32) -> Vec<u8>
             let stat = size.checked_sub(IV_PIGEON_STAT).expect("the stat lies in its block");
             write_test_range(&mut data, stat, &pigeons_killed.to_le_bytes());
         }
+        return data;
+    });
+}
+
+/// The header with the size of the script globals, the blocks and the checksum.
+/// Every block starts with its own size.
+fn framed_iv_save(globals_size: u32, block_data: impl Fn(usize) -> Vec<u8>) -> Vec<u8>
+{
+    let mut bytes = vec![0u8; 0x200];
+    write_test_range(&mut bytes, 8, &globals_size.to_le_bytes());
+    let mut last_block = 0usize;
+    for block in 0..IV_BLOCKS
+    {
+        let mut data = block_data(block);
+        let size = u32::try_from(data.len()).expect("block size fits");
+        write_test_range(&mut data, 0, &size.to_le_bytes());
         bytes.extend_from_slice(b"BLOCK");
+        last_block = bytes.len();
         bytes.extend_from_slice(&data);
     }
-    let last_block = bytes.len().checked_sub(size).expect("the save has blocks");
     let store = last_block.checked_add(4).expect("the checksum offset fits");
     let sum = bytes.iter().take(store).fold(0u32, |sum, byte| return sum.wrapping_add(u32::from(*byte)));
     write_test_range(&mut bytes, store, &sum.to_le_bytes());
@@ -361,4 +376,70 @@ fn iv_progress_counts_a_pigeon_as_done_once_its_pickup_is_gone()
     let without_pigeons = package_report("gta-iv", "SGTA407", &synthetic_iv_save(&[], 0));
     let pigeons = category(&without_pigeons, "pigeons");
     assert_eq!((pigeons.missing, pigeons.unknown), (0, 200), "an episode save has no pigeons to miss");
+}
+
+/// A base game save whose script globals hold `words` and whose statistics say
+/// that one Exotic Export is delivered.
+fn iv_save_with_globals(words: &[(usize, u32)]) -> Vec<u8>
+{
+    const BASE_GAME: u32 = 65055;
+    const SCRIPT_BLOCK: usize = 3;
+    const EXPORTS_STAT: usize = 3969;
+    return framed_iv_save(BASE_GAME, |block| {
+        let mut data = vec![0u8; if block == SCRIPT_BLOCK { 0x5_0000 } else { 0xE000 }];
+        if block == SCRIPT_BLOCK
+        {
+            for (offset, word) in words
+            {
+                write_test_range(&mut data, *offset, &word.to_le_bytes());
+            }
+        }
+        if block == IV_STATS_BLOCK
+        {
+            let stat = data.len().checked_sub(EXPORTS_STAT).expect("the stat lies in its block");
+            write_test_range(&mut data, stat, &1u32.to_le_bytes());
+        }
+        return data;
+    });
+}
+
+#[test]
+fn iv_progress_names_missions_exports_and_assassinations()
+{
+    // Offsets inside the script block: see docs/formats/gta-iv-save.md. A mission
+    // is 112 bytes: number at 8, flags at 108.
+    const PASSED: u32 = 12;
+    let first_mission = [(127_120, 1), (127_220, PASSED)];
+    let not_chosen = [(127_232, 91), (127_332, 4)];
+    let chosen = [(127_344, 92), (127_444, PASSED)];
+    let missions_done = (151_568, 2);
+    let banshee_delivered = (278_272, 2);
+    let first_job_done = (92_484, 1);
+    let first_target = (92_552, 7);
+    let second_target = (92_556, 3);
+    let mut words = Vec::new();
+    words.extend(first_mission);
+    words.extend(not_chosen);
+    words.extend(chosen);
+    words.extend([missions_done, banshee_delivered, first_job_done, first_target, second_target]);
+    let report = package_report("gta-iv", "SGTA407", &iv_save_with_globals(&words));
+
+    let story = category(&report, "story_missions");
+    let missing = |id: &str| return story.missing_items.iter().any(|item| return item.id == id);
+    assert_eq!(figures(story), (2, 84, 0, 86), "the count settles the missions without a record");
+    assert!(!missing("mission-91"), "either end of the story finishes it");
+    let exports = category(&report, "exotic_exports");
+    assert_eq!(figures(exports), (1, 9, 0, 10));
+    assert_eq!(exports.item_states.first().copied().flatten(), Some(true), "the Banshee");
+    let assassinations = category(&report, "assassinations");
+    assert_eq!(figures(assassinations), (1, 8, 0, 9));
+    assert_eq!(
+        assassinations.item_states.get(7).copied().flatten(),
+        Some(true),
+        "the job at the first place is that of target 7"
+    );
+    assert_eq!(figures(category(&report, "random_characters_met")), (0, 14, 0, 14));
+
+    let nothing_started = package_report("gta-iv", "SGTA407", &iv_save_with_globals(&[]));
+    assert_eq!(figures(category(&nothing_started, "assassinations")), (0, 9, 0, 9));
 }

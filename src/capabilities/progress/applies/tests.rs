@@ -85,7 +85,7 @@ fn the_completion_figure_is_the_one_kept_by_the_saves_own_game()
 }
 
 #[test]
-fn a_count_names_the_items_only_when_it_is_none_or_all()
+fn a_count_says_how_many_are_left()
 {
     let states = |first: f32| {
         let annotated = save(1, first, 0.0);
@@ -96,7 +96,7 @@ fn a_count_names_the_items_only_when_it_is_none_or_all()
     };
     assert_eq!(states(0.0), (0, 40, 0));
     assert_eq!(states(40.0), (40, 0, 0));
-    assert_eq!(states(11.0), (11, 0, 40));
+    assert_eq!(states(11.0), (11, 29, 0));
 }
 
 #[test]

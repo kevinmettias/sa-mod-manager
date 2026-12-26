@@ -6,7 +6,8 @@ use crate::prelude::*;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ImageSource
 {
-    OwnerFile,
+    /// A picture of the user's own; none until they supply it.
+    OwnerFile(Option<PathBuf>),
     Codec
     {
         codec: String,
@@ -50,11 +51,21 @@ impl TransformSpec
 }
 
 /// One marker layer bound to a progress category.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LayerSpec
 {
     pub category: String,
-    pub position_codec: String,
+    pub positions: PositionSource,
+}
+
+/// Where the places of a layer's items come from.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum PositionSource
+{
+    /// The installed game's files, read by this codec.
+    Codec(String),
+    /// The user's own map file, in checklist order.
+    Own(Vec<[f64; 2]>),
 }
 
 /// Validated world-map data for one package.
@@ -171,7 +182,7 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         }
         layers.push(LayerSpec {
             category: schema.category.clone(),
-            position_codec: codec.to_string(),
+            positions: PositionSource::Codec(codec.to_string()),
         });
     }
     let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
@@ -209,7 +220,7 @@ fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppErro
 {
     match (&schema.codec, schema.grid, &schema.name, schema.owner_file)
     {
-        (None, None, None, Some(true)) => return Ok(ImageSource::OwnerFile),
+        (None, None, None, Some(true)) => return Ok(ImageSource::OwnerFile(None)),
         (None, _, _, Some(false)) =>
         {
             return Err(AppError::Usage(

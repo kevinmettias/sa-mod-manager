@@ -4,6 +4,7 @@ use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumer
 use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
+use crate::workspace::save_write::OpenedSave;
 
 pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -162,7 +163,8 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         {}
     }
     let codec = SaveCodec::for_save(&path, game.as_deref())?;
-    let report = edit_save(&codec, &path, output.as_deref(), backup_dir.as_deref(), &edits)?;
+    let opened = OpenedSave { path: &path, bytes: &bytes };
+    let report = edit_save(&codec, opened, output.as_deref(), backup_dir.as_deref(), &edits)?;
     let summary = PatchSummary {
         source: report.source,
         source_sha256: report.source_sha256,

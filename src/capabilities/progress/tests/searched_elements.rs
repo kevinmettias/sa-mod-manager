@@ -140,6 +140,7 @@ fn progress_settles_unknown_items_when_the_saves_own_count_leaves_one_reading()
     );
     let too_few = jobs(0);
     assert_eq!(too_few.item_states, vec![None; 4], "a count below the done items refutes the states");
+    assert_eq!((too_few.done, too_few.missing, too_few.unknown), (0, 0, 4));
 }
 
 const OPTIONAL_PROGRESS: &str = r#"
@@ -194,4 +195,62 @@ fn progress_reads_an_item_as_done_once_its_element_is_gone()
     assert_eq!(tracked(76, 1), vec![Some(true), Some(false), Some(true)], "77 is still there");
     assert_eq!(tracked(76, 2), vec![Some(true); 3], "number 77 now belongs to something else");
     assert_eq!(tracked(4, 2), vec![Some(true), None, Some(true)], "two records hold number 5");
+}
+
+#[test]
+fn progress_reads_an_item_as_done_once_any_of_its_records_is()
+{
+    let state_of = |values: &str, level: i64| {
+        let text = format!(
+            "[[category]]\nid = \"c\"\nname = \"C\"\nitem = [ {{ id = \"x\", name = \"X\", state = {{ array = \"record\", where = {{ field = \"hash\", any = [{values}] }}, field = \"level\", equals = {level} }} }} ]\n"
+        );
+        return category_named(&searched_report_of(&text, &[]), "c").item_states.first().copied().flatten();
+    };
+    assert_eq!(state_of("77, 4000000001", 3), Some(true), "either of two records decides");
+    assert_eq!(state_of("5", 2), Some(true), "two records may hold the same value");
+    assert_eq!(state_of("77, 5", 3), Some(false));
+    assert_eq!(state_of("78", 1), Some(false), "a value the save has not written yet is still to do");
+}
+
+/// The finds and the four records are two arrays that belong together: the
+/// place of a find is the place of its record.
+#[test]
+fn progress_finds_a_place_by_the_value_a_second_array_holds()
+{
+    let text = r#"
+[[category]]
+id = "c"
+name = "C"
+item = [
+    { id = "third", name = "Third", state = { array = "record", where = { array = "found", any = [30] }, field = "level", at_least = 1 } },
+    { id = "second", name = "Second", state = { array = "found", where = { array = "record", field = "hash", equals = 4000000001 }, equals = 20 } },
+    { id = "absent", name = "Absent", state = { array = "record", where = { array = "found", any = [40] }, field = "level" } },
+    { id = "unread", name = "Unread", state = { array = "record", where = { array = "nowhere", any = [30] }, field = "level" } },
+]
+"#;
+    let report = searched_report_of(text, &[10, 20, 30]);
+    assert_eq!(
+        category_named(&report, "c").item_states,
+        vec![Some(true), Some(true), Some(false), None]
+    );
+}
+
+#[test]
+fn progress_counts_numbered_items_off_in_order_when_the_data_says_so()
+{
+    let deliveries = |state: &str| {
+        let text = format!(
+            "[[category]]\nid = \"c\"\nname = \"C\"\nitems = {{ count = 4, id_format = \"{{}}\" }}\nstate = {{ {state} }}\n"
+        );
+        return category_named(&searched_report_of(&text, &[1, 1]), "c").clone();
+    };
+    let in_order = deliveries("count_field = \"found_count\", in_order = true");
+    assert_eq!(in_order.item_states, vec![Some(true), Some(true), Some(false), Some(false)]);
+    assert_eq!((in_order.done, in_order.missing, in_order.unknown), (2, 2, 0));
+    assert_eq!(in_order.unknown_reason, None);
+    let any_order = deliveries("count_field = \"found_count\"");
+    assert_eq!(any_order.item_states, vec![None; 4]);
+    assert_eq!((any_order.done, any_order.missing, any_order.unknown), (2, 2, 0));
+    let unread = deliveries("count_field = \"no_such_field\", in_order = true");
+    assert_eq!((unread.done, unread.missing, unread.unknown), (0, 0, 4), "no count at all tells nothing");
 }

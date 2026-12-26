@@ -2,6 +2,7 @@
 //! from, one expression per item, and how it is evaluated against a save.
 
 use crate::prelude::*;
+use super::element_state::ElementState;
 use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
 
 /// A literal condition value declared in package data.
@@ -171,7 +172,7 @@ pub(crate) enum ItemState
     },
     /// Done when the stored handle no longer names a live element.
     Handle(HandleState),
-    /// Decided by the one element that holds `key`.
+    /// Decided by an array element found by a value it holds.
     Element(ElementState),
     /// Done when any element of a scalar array holds `value`.
     Contains
@@ -179,23 +180,6 @@ pub(crate) enum ItemState
         array: String,
         value: ElementKey,
     },
-}
-
-/// An item tracked by an array element found by a value it holds, for a save
-/// that keeps records in no fixed order. The item is done when the one element
-/// meets the condition; no such element, or several, leaves it unknown.
-///
-/// With `gone` the element is the item for as long as it is still to be had:
-/// the item is done when no element holds the value and meets the condition.
-#[derive(Clone, Debug)]
-pub(crate) struct ElementState
-{
-    pub(crate) array: String,
-    pub(crate) key_field: String,
-    pub(crate) key: ElementKey,
-    pub(crate) field: String,
-    pub(crate) condition: StateCondition,
-    pub(crate) gone: bool,
 }
 
 /// An item tracked by a stored handle to an array element. The low 16 bits of
@@ -216,10 +200,13 @@ pub(crate) struct HandleState
 #[derive(Clone, Debug)]
 pub(crate) enum StateSpec
 {
-    /// The save stores only how many items are done.
+    /// The save stores only how many items are done. With `in_order` the items
+    /// are numbered as they are done, so the count tells which; without it they
+    /// can be done in any order, and the count does not say which are left.
     Count
     {
         field: String,
+        in_order: bool,
     },
     /// One state per item, in item order. `verify_count` names the save's own
     /// count of done items, which must agree with the states.
@@ -239,7 +226,7 @@ impl StateSpec
         {
             return false;
         };
-        return matches!(states.get(index), Some(ItemState::Element(element)) if !element.gone);
+        return matches!(states.get(index), Some(ItemState::Element(element)) if element.can_lack_record());
     }
 }
 
@@ -264,8 +251,7 @@ impl ItemState
         {
             return false;
         };
-        return !element.gone
-            && fields.find_element(element.index(), &element.key) == ElementMatch::Absent;
+        return element.has_no_record(fields);
     }
 
     /// The item's state, or `None` when the save lacks a field it needs.
@@ -296,29 +282,6 @@ impl ItemState
                 }
             }
         };
-    }
-}
-
-impl ElementState
-{
-    fn index(&self) -> ElementIndexKey<'_>
-    {
-        return (self.array.as_str(), Some(self.key_field.as_str()));
-    }
-
-    fn is_done(&self, fields: &SaveFields<'_>) -> Option<bool>
-    {
-        let matched = match fields.find_element(self.index(), &self.key)
-        {
-            ElementMatch::One(element) =>
-            {
-                let path = element_path(&self.array, element, Some(&self.field));
-                self.condition.evaluate(fields.value(&path)?)?
-            }
-            ElementMatch::Absent if self.gone => false,
-            ElementMatch::Absent | ElementMatch::Several | ElementMatch::Unread => return None,
-        };
-        return Some(matched != self.gone);
     }
 }
 

@@ -1,12 +1,14 @@
 //! Ending a managed session: capture the progress, restore the pre-session live saves and finalize the journal.
 
 use super::super::save_sets::{
-    CaptureOptions, CaptureRequest, SaveRootManifest, capture_save_set_with_options,
-    manifest_for_roots, read_save_set_index, replace_root_from_manifest, write_save_set_index,
+    CaptureOptions, CaptureRequest, FolderHolder, HoldingSet, SaveRootManifest, SaveRootSource, SaveSetIndex,
+    capture_save_set_with_options, manifest_for_roots, read_save_set_index, write_save_set_index,
     apply_manifest_timestamps,
 };
 use super::super::transaction::is_process_alive_with_identity;
-use super::{log_warn, Serialize, SaveSessionDiff, Path, SaveSession, SaveSetRevision, AppError, SessionState, write_session, active_session, read_session, PathBuf, source_roots, safe_name, unix_now, captured_diff, pre_root_directory, manifests_for_session_roots, fs, state_directory, release_root_locks};
+use super::outside_changes::SaveFiles;
+use super::put_back::{LaterSaves, put_saves_back};
+use super::{log_warn, Serialize, SaveSessionDiff, Path, SaveSession, SaveSetRevision, AppError, SessionState, write_session, active_session, read_session, PathBuf, source_roots, safe_name, unix_now, captured_diff, session_directory, manifests_for_session_roots, fs, state_directory, release_root_locks};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct SaveSessionEnd
@@ -42,6 +44,7 @@ pub(super) fn record_restore_failure(
     let captured = failure.captured;
     let err = failure.error;
             session.transition(SessionState::RestoreFailed)?;
+            session.given_up = true;
             session
                 .notes
                 .push(format!("restore failed: {err}"));
@@ -114,13 +117,14 @@ pub(crate) fn end_save_session(
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
     }
+    let is_lost = is_save_folder_lost(game_root, &session, &sources);
     let captured = match capture_save_set_with_options(CaptureRequest {
         game_root,
         name: &session.save_set,
         roots: &sources,
         reason: "managed session end",
         source: "session",
-        make_active: true,
+        make_active: !is_lost,
         options: CaptureOptions {
             parent_override: Some(&session.revision),
             revision_id: Some(&capture_id),
@@ -130,6 +134,7 @@ pub(crate) fn end_save_session(
         Ok(captured) => captured,
         Err(err) =>
         {
+            session.given_up = true;
             session
                 .notes
                 .push(format!("capture failed: {err}"));
@@ -139,6 +144,10 @@ pub(crate) fn end_save_session(
             )));
         }
     };
+    if is_lost
+    {
+        session.notes.push(LOST_FOLDER_NOTE.to_string());
+    }
     // Persist the capture before touching live saves: an interruption during
     // restoration must be recognized as "progress already captured", not as a
     // new mixture to capture.
@@ -156,35 +165,25 @@ pub(crate) fn end_save_session(
         session.transition(SessionState::Restoring)?;
         session.updated_unix = unix_now();
         write_session(game_root, &session)?;
-        for (index, root) in session.roots.iter().enumerate()
+        match put_saves_back(game_root, &session, LaterSaves::Yield)
         {
-            let manifest = SaveRootManifest {
-                label: root.label.clone(),
-                files: root.pre_files.clone(),
-                total_bytes: root.pre_bytes,
-            };
-                let pre_root_directory_value_2 = pre_root_directory(game_root, &session_id, index);
-            match replace_root_from_manifest(
-                game_root,
-                Path::new(&root.path),
-                &pre_root_directory_value_2,
-                &manifest,
-            )
+            Ok(done) =>
             {
-                Ok(files) => restored_files = restored_files.saturating_add(files),
-                Err(err) => return record_restore_failure(SessionRestoreFailure {
-                    game_root,
-                    session_id: &session_id,
-                    session: &mut session,
-                    captured: &captured,
-                    error: err,
-                }),
+                restored_files = done.restored;
+                for remark in &done.remarks
+                {
+                    log_warn!("{remark}");
+                }
+                session.notes.push(done.note());
             }
+            Err(err) => return record_restore_failure(SessionRestoreFailure {
+                game_root,
+                session_id: &session_id,
+                session: &mut session,
+                captured: &captured,
+                error: err,
+            }),
         }
-        session.notes.push(format!(
-            "restored the pre-session live saves ({} file(s))",
-            restored_files
-        ));
     }
     else
     {
@@ -206,19 +205,30 @@ pub(crate) fn end_save_session(
         session
             .notes
             .push("left the session's saves in place: the save folder holds the set's line".to_string());
+        if !session.live_owned && session.roots.iter().any(|root| return !root.pre_files.is_empty())
+        {
+            session.notes.push(format!(
+                "the saves that were there before, which no save set has, are in {}",
+                session_directory(game_root, &session_id).join("pre").display()
+            ));
+        }
     }
 
-    // Record what the live roots look like now, so the next session can detect
-    // changes made outside the manager.
+    // Record whose saves the folder holds now, so the next session can tell
+    // what changed outside the manager and which set that belongs to. That is
+    // what was captured: a save written since is such a change. A folder that
+    // got its pre-session saves back is as its record says.
     let mut index = read_save_set_index(game_root, &session.save_set)?;
-    index.last_live = Some(if live_restored
+    if live_restored
     {
-        manifests_for_session_roots(&session)
+        index.last_live = Some(manifests_for_session_roots(&session));
     }
     else
     {
-        manifest_for_roots(game_root, &sources)?
-    });
+        let set = HoldingSet::new(game_root, &session.save_set);
+        FolderHolder::record(game_root, &sources, Some(&set), Some(&captured.id), &captured.roots)?;
+        index.last_live = Some(captured.roots.clone());
+    }
     write_save_set_index(game_root, &index)?;
 
     session.pending_capture_id = None;
@@ -235,6 +245,35 @@ pub(crate) fn end_save_session(
         restored_files,
         save_diff,
     });
+}
+
+/// What a session notes when it leaves its set on the revision it had.
+pub(super) const LOST_FOLDER_NOTE: &str =
+    "the save folder holds no save any more; the set goes on from the revision it had";
+
+/// Whether the session's saves are gone from their folder: it was emptied or
+/// cannot be reached. The next session then starts from what the set had.
+fn is_save_folder_lost(game_root: &Path, session: &SaveSession, sources: &[SaveRootSource<'_>]) -> bool
+{
+    let look = || -> Result<bool, AppError> {
+        let index = read_save_set_index(game_root, &session.save_set)?;
+        let files = SaveFiles::of(game_root, session.adapter.as_deref());
+        return files.is_folder_lost(revision_roots(&index, &session.revision), &manifest_for_roots(game_root, sources)?);
+    };
+    return look().unwrap_or_else(|err| {
+        log_warn!("could not tell whether the save folder was emptied: {err}");
+        return false;
+    });
+}
+
+/// What a revision holds; nothing when the set does not have it.
+pub(super) fn revision_roots<'a>(index: &'a SaveSetIndex, id: &str) -> &'a [SaveRootManifest]
+{
+    return index
+        .revisions
+        .iter()
+        .find(|revision| return revision.id == id)
+        .map_or(&[], |revision| return revision.roots.as_slice());
 }
 
 /// Whether ending a session leaves the live saves in place or restores them.

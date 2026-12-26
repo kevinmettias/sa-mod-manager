@@ -45,12 +45,22 @@ confidence = "inferred"
 source = "owner saves 2026-12-14"
 
 [[format.field]]
-path = "header.date_time"
+path = "header.time"
 at = 0x4E
 type = "utf16le"
-length = 0x20
+length = 0x12
 category = "header"
-description = "Date and time as wide digits (10:14:4012.10.2...)."
+description = "Time of day the save was written."
+confidence = "verified"
+source = "every save; SR2-Decomp 13"
+
+[[format.field]]
+path = "header.date"
+at = 0x60
+type = "utf16le"
+length = 0x12
+category = "header"
+description = "Date the save was written, as month.day.year."
 confidence = "verified"
 source = "every save; SR2-Decomp 13"
 

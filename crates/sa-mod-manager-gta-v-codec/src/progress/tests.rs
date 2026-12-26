@@ -1,7 +1,9 @@
 //! The progress table on synthetic saves in the real framing. The offsets are
 //! written out here on purpose: they are the contract with the package data.
 
+mod best_results;
 mod fixture;
+mod saved_results;
 
 use self::fixture::Fixture;
 use super::*;
@@ -36,7 +38,7 @@ const BRIDGES: Section = Section { index: 15, at: 0x19c6, count: 53 };
 const KNIFE_FLIGHTS: Section = Section { index: 16, at: 0x19fb, count: 15 };
 const WILDLIFE: Section = Section { index: 17, at: 0x1a0a, count: 20 };
 const MOSAICS: Section = Section { index: 18, at: 0x1a1e, count: 50 };
-const TABLE_END: usize = 0x1a50;
+const TABLE_END: usize = 0x2c79;
 
 struct Section
 {

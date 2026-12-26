@@ -327,6 +327,11 @@ pub(super) fn handle_recover_command(arguments: Vec<String>) -> Result<(), AppEr
     }
     for report in recover_save_sessions(&game_root)?
     {
+        if !report.finished
+        {
+            println!("save session {} was left open: {}", report.session_id, report.notes.join("; "));
+            continue;
+        }
         println!(
             "recovered save session {} (set {}, captured {}{})",
             report.session_id,

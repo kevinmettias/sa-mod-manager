@@ -2,7 +2,7 @@
 # World bounds and why there are no positions: docs/formats/gta-v-save.md,
 # "World bounds" and "Marker positions".
 
-no_markers = "GTA V keeps the places of its collectibles in encrypted scripts, and the installed game does not hold the key to them."
+no_markers = "GTA V keeps the places of its collectibles in encrypted scripts, and the installed game does not hold the key to them. A map file of your own can supply them."
 
 [image]
 source = { codec = "gta-v.map-tiles" }

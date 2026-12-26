@@ -7,7 +7,9 @@ No real save, script or map file is committed.
 Measured on 2026-12-23 with:
 
 - the owner's two saves, copies of `GTASAsf1.b` and `GTASAsf2.b` (202,752 bytes
-  each). Below they are save 1 (16 points) and save 2 (2 points);
+  each). Below they are save 1 (16 points) and save 2 (2 points). Save 1 has been
+  played on since: on 2026-12-26 it holds 21 points and 19 missions, and still
+  adds up;
 - the owner's installed `data/script/main.scm` (Steam; 3,079,599 bytes, SHA-256
   `601def3baae766ce6a23e2f0b9b48f6b33c9a64e2fc32eb4f22ddea8b868b0fa`) and
   `data/script/script.img`, read only.
@@ -165,10 +167,22 @@ the positions in this order. The map gives them to the checklist items only when
 the counts are equal. A script or level without the collectible is an error that
 names the file.
 
+## Girlfriends
+
+They award no point, so their category is outside the game's percentage. Statistics
+252 to 257 (`stats.int[132]` to `[137]`) are the progress with Denise, Michelle,
+Helena, Barbara, Katie and Millie, 0 to 100. The names are the game's own
+(`STAT252` to `STAT257` in `text/american.gxt`). Both saves hold 0 in all six, so
+that 100 is the end is *documented* and not measured. A girlfriend who is dumped or
+killed can no longer reach it.
+
 ## Not in the checklist
 
-- **Girlfriends, Burger Shot deliveries, the triathlons and arcade records** award
-  no point and have no proven state here.
+- **The triathlons, arcade records and gold medals of the four schools** award no
+  point of their own and have no proven state here.
+- **Burger Shot deliveries** were listed here by mistake: to our knowledge they are
+  the Las Venturas courier missions, which count and are in the checklist. The
+  script has not been read to confirm it.
 - **Rampages (stat 168) and hidden packages (stat 321)**: the stats exist, but
   the script has no command that creates either.
 - **Tags sprayed (stat 322)** reads 0 in save 1, where all 100 tags are done, so

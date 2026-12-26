@@ -155,6 +155,11 @@ pub(in crate::cli) fn save_session_recover(options: SaveSessionCommandOptions) -
             }
             for report in reports
             {
+                if !report.finished
+                {
+                    println!("{}: left open: {}", report.session_id, report.notes.join("; "));
+                    continue;
+                }
                 println!(
                     "{}: restored={} recovered={}{}",
                     report.session_id,

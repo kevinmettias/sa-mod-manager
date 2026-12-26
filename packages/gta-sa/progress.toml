@@ -753,3 +753,17 @@ item = [
     { id = "lind2b", name = "Willowfield (LIND2B)", state = { field = "zone.pop[108].gang_1", exceeds = ["zone.pop[108].gang_0", "zone.pop[108].gang_2"] } },
     { id = "lind3", name = "Willowfield (LIND3)", state = { field = "zone.pop[374].gang_1", exceeds = ["zone.pop[374].gang_0", "zone.pop[374].gang_2"] } },
 ]
+
+# The girlfriends give no point. The game keeps the progress with each as a
+# statistic from 0 to 100.
+[[category]]
+id = "girlfriends"
+name = "Not counted by the game: girlfriends at 100%"
+item = [
+    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", at_least = 100 } },
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", at_least = 100 } },
+    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", at_least = 100 } },
+    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", at_least = 100 } },
+    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", at_least = 100 } },
+    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", at_least = 100 } },
+]

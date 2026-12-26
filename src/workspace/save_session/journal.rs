@@ -57,6 +57,16 @@ pub(crate) struct SaveSession
     /// recorded read as `false`: their saves are put back, as then.
     #[serde(default)]
     pub(crate) live_owned: bool,
+    /// Beginning or ending the session failed part way. The process that began
+    /// it has given it up, though it may still run: the next launch recovers
+    /// the session, also one from that very process.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) given_up: bool,
+    /// Recovery could not do anything yet: the save folder cannot be reached,
+    /// or another session uses it. Every launch tries again, and the session
+    /// does not stop launches that use another folder.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) waiting: bool,
     pub(crate) notes: Vec<String>,
 }
 
@@ -170,7 +180,7 @@ impl SessionState
 
 impl SaveSession
 {
-    pub(super) fn is_finalized(&self) -> bool
+    pub(crate) fn is_finalized(&self) -> bool
     {
         return self.session_state() == Some(SessionState::Finalized);
     }

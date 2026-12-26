@@ -179,7 +179,7 @@ impl SanAndreasModUi
         else if let Some(save) = loaded.save.as_ref()
         {
             let result =
-                edit_save(&save.codec, &source, output.map(PathBuf::as_path), None, &edits);
+                edit_save(&save.codec, save.opened(&source), output.map(PathBuf::as_path), None, &edits);
             result.map(|report| {
                 let summary = format!(
                     "wrote {} change(s) to {}; backup {}; checksum {}",
@@ -877,6 +877,28 @@ mod tests
             .expect("GTA SA built-in save editor loads");
         assert!(loaded.save.is_some(), "GTA SA keeps the built-in editor");
         assert!(loaded.package.is_none());
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn save_editor_does_not_apply_edits_to_a_save_written_after_it_was_opened()
+    {
+        let root = fixture_root("gta-sa-written-meanwhile");
+        let path = root.join("GTASAsf1.b");
+        std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing())
+            .expect("write GTA SA sample save");
+        let mut ui = SanAndreasModUi::new(root.clone(), crate::ui::preferences::UiPreferences::default());
+        ui.save_editor.path_input = path.display().to_string();
+        ui.save_editor_load_path();
+        assert!(ui.save_editor.loaded.is_some(), "{:?}", ui.save_editor.error);
+        ui.save_editor.edits.insert("player_info.money".to_string(), "7".to_string());
+        std::fs::write(&path, b"the game saved").expect("the game saves");
+
+        ui.save_editor_apply(None);
+
+        let error = ui.save_editor.error.clone().unwrap_or_default();
+        assert!(error.contains("changed after it was opened"), "{error}");
+        assert_eq!(std::fs::read(&path).expect("read"), b"the game saved");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

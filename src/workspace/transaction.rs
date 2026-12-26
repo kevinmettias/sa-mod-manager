@@ -23,7 +23,7 @@ pub(crate) use self::lock_staleness::is_lock_stale;
 pub(crate) use self::process_identity::{
     is_process_alive, is_process_alive_with_identity, process_start_ticks, try_terminate_process,
 };
-pub(crate) use self::resource_overlap::{has_resource_overlap, normalized_resource, overlapping_lock};
+pub(crate) use self::resource_overlap::{LockHolder, has_resource_overlap, normalized_resource, overlapping_lock};
 
 #[cfg(test)]
 mod tests;

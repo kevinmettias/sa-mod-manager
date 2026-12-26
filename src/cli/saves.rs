@@ -119,6 +119,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
     let mut overrides = SavePolicyOverrides::default();
     let mut positional = Vec::new();
     let mut force = false;
+    let mut from_other_folder = false;
     let mut yes = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -126,6 +127,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         match argument.as_str()
         {
             "--force" => force = true,
+            "--from-other-folder" => from_other_folder = true,
             "--yes" => yes = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
@@ -204,6 +206,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
             positional: &positional,
             yes,
             force,
+            from_other_folder,
         }),
 
         "prune" => {

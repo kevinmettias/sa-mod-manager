@@ -7,6 +7,7 @@ use crate::capabilities::{
     PluginOperation, PluginScope, require_operation_plugin, sole_operation_plugin,
 };
 use crate::prelude::*;
+use super::save_write::{OpenedSave, damaged_save_error, refuse_existing};
 use std::cell::RefCell;
 
 #[cfg(test)]
@@ -381,15 +382,22 @@ impl SaveCodec
     /// Returns the codec's notes about it.
     fn verify(&self, bytes: &[u8]) -> Result<Vec<String>, AppError>
     {
+        let (is_sound, notes) = self.checksum(bytes)?;
+        if !is_sound
+        {
+            return Err(AppError::Tool("the edited save checksum does not verify".to_string()));
+        }
+        return Ok(notes);
+    }
+
+    /// Whether the save's own checksum matches its bytes, and the codec's notes.
+    fn checksum(&self, bytes: &[u8]) -> Result<(bool, Vec<String>), AppError>
+    {
         let response = self.invoke(serde_json::json!({
             "action": "verify_bytes",
             "bytes_hex": CodecSet::encode_plugin_hex(bytes),
         }))?;
-        if !answer_field::<bool>(&response, "checksum_ok")?
-        {
-            return Err(AppError::Tool("the edited save checksum does not verify".to_string()));
-        }
-        return answer_field(&response, "notes");
+        return Ok((answer_field(&response, "checksum_ok")?, answer_field(&response, "notes")?));
     }
 }
 
@@ -422,6 +430,12 @@ pub(crate) struct SaSaveFile
 
 impl SaSaveFile
 {
+    /// These bytes as the state an edit of `path` starts from.
+    pub(crate) fn opened<'a>(&'a self, path: &'a Path) -> OpenedSave<'a>
+    {
+        return OpenedSave { path, bytes: &self.bytes };
+    }
+
     pub(crate) fn parse(codec: SaveCodec, bytes: Vec<u8>) -> Result<Self, AppError>
     {
         let response = codec.invoke(serde_json::json!({
@@ -579,43 +593,11 @@ pub(super) fn answer_bytes(response: &serde_json::Value) -> Result<Vec<u8>, AppE
     return CodecSet::decode_plugin_hex(&text).map_err(AppError::Usage);
 }
 
-fn unix_now() -> u64
-{
-    return std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_secs())
-        .unwrap_or(0);
-}
-
-fn default_backup_directory() -> PathBuf
-{
-    let base = crate::settings::manager_config_directory()
-        .unwrap_or_else(std::env::temp_dir);
-    return base.join("save-editor-backups");
-}
-
-fn backup_path(source: &Path, directory: &Path) -> PathBuf
-{
-    let stem = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("save");
-    let stamp = unix_now();
-    let mut candidate = directory.join(format!("{stem}-{stamp}.b"));
-    let mut counter = 1u32;
-    while candidate.exists()
-    {
-        candidate = directory.join(format!("{stem}-{stamp}-{counter}.b"));
-        counter = counter.saturating_add(1);
-    }
-    return candidate;
-}
-
 /// Apply edits to a save with the codec that reads it, either to `output` or in
 /// place after a verified backup.
 pub(crate) fn edit_save(
     codec: &SaveCodec,
-    source: &Path,
+    opened: OpenedSave<'_>,
     output: Option<&Path>,
     backup_dir: Option<&Path>,
     edits: &[(String, String)],
@@ -625,61 +607,38 @@ pub(crate) fn edit_save(
     {
         return Err(AppError::Usage("no edits were given".to_string()));
     }
-    let original = fs::read(source)?;
-    let source_sha256 = sha256_file(source)?;
+    let source = opened.path;
+    let source_sha256 = opened.sha256();
+    let (is_sound, _) = codec.checksum(opened.bytes)?;
+    if !is_sound
+    {
+        return Err(damaged_save_error(source));
+    }
     let response = codec.invoke(serde_json::json!({
         "action": "apply_edits",
-        "bytes_hex": CodecSet::encode_plugin_hex(&original),
+        "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
         "edits": edits,
     }))?;
     let edited = answer_bytes(&response)?;
     let changes: Vec<EditChange> = answer_field(&response, "changes")?;
     let notes = codec.verify(&edited)?;
-    let (destination, backup, backup_sha256) = match output
+    let destination = output.unwrap_or(source);
+    let backup = if output.is_some()
     {
-        Some(output) =>
-        {
-            let source_now = sha256_file(source)?;
-            if source_now != source_sha256
-            {
-                return Err(AppError::Tool(format!(
-                    "source save {} changed while the derived save was prepared",
-                    source.display()
-                )));
-            }
-            sa_mod_manager_file_system::write_bytes_atomic(output, &edited)
-                .map_err(|err| return AppError::Io(err))?;
-            (output.to_path_buf(), None, None)
-        }
-        None =>
-        {
-            let directory = backup_dir
-                .map(Path::to_path_buf)
-                .unwrap_or_else(default_backup_directory);
-            fs::create_dir_all(&directory)?;
-            let backup = backup_path(source, &directory);
-            sa_mod_manager_file_system::write_bytes_atomic(&backup, &original)
-                .map_err(|err| return AppError::Io(err))?;
-            let backup_sha = sha256_file(&backup)?;
-            if backup_sha != source_sha256
-            {
-                return Err(AppError::Tool(format!(
-                    "the backup {} does not match the original save hash",
-                    backup.display()
-                )));
-            }
-            sa_mod_manager_file_system::write_bytes_atomic(source, &edited)
-                .map_err(|err| return AppError::Io(err))?;
-            (source.to_path_buf(), Some(backup), Some(backup_sha))
-        }
+        opened.write_derived(destination, &edited)?;
+        None
+    }
+    else
+    {
+        Some(opened.replace(destination, &edited, backup_dir)?)
     };
     return Ok(EditReport {
         source: source.display().to_string(),
         source_sha256,
         output: destination.display().to_string(),
-        output_sha256: sha256_file(&destination)?,
-        backup: backup.map(|path| path.display().to_string()),
-        backup_sha256,
+        output_sha256: sha256_file(destination)?,
+        backup: backup.as_ref().map(|backup| backup.path.display().to_string()),
+        backup_sha256: backup.map(|backup| backup.sha256),
         checksum_ok: true,
         changes,
         notes,
@@ -703,6 +662,7 @@ pub(crate) fn copy_state(
             "saves copy needs at least one --block or --address selector".to_string(),
         ));
     }
+    refuse_existing(output_path)?;
     if output_path == source_path || output_path == target_path
     {
         return Err(AppError::Usage(
@@ -712,6 +672,13 @@ pub(crate) fn copy_state(
     }
     let source_bytes = fs::read(source_path)?;
     let target_bytes = fs::read(target_path)?;
+    for (path, bytes) in [(source_path, &source_bytes), (target_path, &target_bytes)]
+    {
+        if !codec.checksum(bytes)?.0
+        {
+            return Err(damaged_save_error(path));
+        }
+    }
     let response = codec.invoke(serde_json::json!({
         "action": "copy_state",
         "source_hex": CodecSet::encode_plugin_hex(&source_bytes),
@@ -763,7 +730,7 @@ mod tests
         let presets = preset_edits(&save, "money-rich").expect("preset edits");
         let edited = root.join("edited.b");
         let report =
-            edit_save(&save.codec, &source, Some(&edited), None, &presets).expect("edit save");
+            edit_save(&save.codec, save.opened(&source), Some(&edited), None, &presets).expect("edit save");
         assert!(report.checksum_ok);
         assert!(read_save(&edited, None).expect("reparse edited").checksum_ok());
         let copy = root.join("copy.b");

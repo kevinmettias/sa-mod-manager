@@ -125,6 +125,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  preflight [profile] [--force] [--verify] [--json]  Check review/compat/library blockers before materializing",
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
+    "  saves restore <snapshot-id> --yes [--force] [--from-other-folder] [--game]   Put a snapshot back after copying the current saves; --force overwrites saves newer than it, --from-other-folder accepts a snapshot of another save folder (this game's folder moved)",
     "  saves inspect <save-file> [--game FOLDER] [--json]   Read-only GTA SA save metadata (size/checksum, version, name, money, missions)",
     "  saves layout <save-file> [--game FOLDER] [--json]   Interpret a save with the loaded package save-layout data and print the annotated layout",
     "  saves raw <save-file> [--diff <other>] [--html <out.html>] [--game FOLDER] [--json]   Hex and text raw view with coloured field ranges, search and diff; optional self-contained HTML",

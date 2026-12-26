@@ -102,6 +102,7 @@ pub(in crate::cli) fn save_set_capture(options: SaveSetCommandOptions) -> Result
             let (roots, _adapter, _profile_name) =
                 save_roots_for_command(&game_root, profile.as_deref(), &save_roots)?;
             let sources = save_root_sources(&roots);
+            let holder = crate::workspace::FolderHolder::other_than(&game_root, name, &sources)?;
             let captured = capture_save_set(CaptureRequest {
                 game_root: &game_root,
                 name,
@@ -120,6 +121,14 @@ pub(in crate::cli) fn save_set_capture(options: SaveSetCommandOptions) -> Result
                 "captured {} ({} file(s))",
                 captured.id, captured.file_count
             );
+            if let Some(holder) = holder
+            {
+                println!(
+                    "note: the save folder holds save set `{}`'s saves, so those are what `{name}` goes on from now; \
+                     `saves set activate {name} <revision>` goes back",
+                    holder.name
+                );
+            }
             return Ok(());
 
 }

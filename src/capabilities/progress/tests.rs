@@ -98,8 +98,7 @@ fn progress_evaluates_categories_unknown_items_and_manual_marks()
 
     let snapshots = report.categories.get(1).expect("snapshots category");
     assert_eq!(snapshots.done, 3);
-    assert_eq!(snapshots.missing, 0);
-    assert_eq!(snapshots.unknown, 5);
+    assert_eq!((snapshots.missing, snapshots.unknown), (2, 0), "how many are left is known, which ones is not");
     assert_eq!(snapshots.total, 5);
     assert_eq!(snapshots.count, Some(3));
     assert_eq!(
@@ -376,7 +375,7 @@ fn progress_reports_items_unknown_when_the_saves_own_count_disagrees()
     let report = tracked_report(1.0, 2, 3);
     let relics = category_named(&report, "relics");
     assert_eq!(relics.item_states, vec![None, None, None]);
-    assert_eq!((relics.done, relics.missing, relics.unknown), (3, 0, 3));
+    assert_eq!((relics.done, relics.missing, relics.unknown), (3, 0, 0), "the count is the game's own");
     assert_eq!(
         relics.unknown_reason.as_deref(),
         Some("the save counts 3 done, but 2 items read as done")
@@ -426,6 +425,10 @@ fn progress_refuses_contradictory_item_states()
         "handles state needs",
     );
     refused(
+        "items = { count = 1, id_format = \"{}\" }\nstate = { field = \"n\", in_order = true }",
+        "`in_order` belongs to a `count_field` state",
+    );
+    refused(
         "items = { count = 1, id_format = \"{}\" }\nstate = { count_field = \"n\", verify_count = \"n\" }",
         "count_field state takes no other state keys",
     );
@@ -434,7 +437,7 @@ fn progress_refuses_contradictory_item_states()
     };
     refused_state(
         "array = \"a\", where = { field = \"k\", equals = 1 }",
-        "`where` needs the `field` to read",
+        "`where` needs its own `field` and the `field` to read",
     );
     refused_state(
         "field = \"f\", where = { field = \"k\", equals = 1 }",
@@ -457,7 +460,15 @@ fn progress_refuses_contradictory_item_states()
     );
     refused(
         "items = { count = 2, id_format = \"{}\" }\nstate = { array = \"a\", field = \"f\", where = { field = \"k\" } }",
-        "needs either `equals` or `first`",
+        "`where` needs one of `equals`, `any`",
+    );
+    refused_state(
+        "array = \"a\", field = \"f\", where = { field = \"k\", any = [1] }, gone = true",
+        "`where` needs one of `equals`, `any`",
+    );
+    refused_state(
+        "array = \"a\", field = \"f\", where = { field = \"k\", any = [] }",
+        "`where` needs one of `equals`, `any`",
     );
     refused(
         "item = [ { id = \"x\", name = \"X\", state = { field = \"f\" }, optional = true } ]",

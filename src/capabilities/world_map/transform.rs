@@ -26,13 +26,9 @@ impl MapTransform
         image_height: f64,
     ) -> Result<Self, AppError>
     {
-        if spec.calibration.len() >= 3
+        if spec.calibration.len() >= 2
         {
-            return fit_affine(&spec.calibration);
-        }
-        if spec.calibration.len() == 2
-        {
-            return fit_two_points(&spec.calibration);
+            return Self::from_pairs(&spec.calibration);
         }
         let Some((minimum, maximum)) = spec.bounds else
         {
@@ -69,6 +65,14 @@ impl MapTransform
             (e, -min_y * e)
         };
         return Ok(Self { a, b: 0.0, c, d: 0.0, e, f });
+    }
+
+    /// Build the transform from calibration pairs alone: scale and offset from
+    /// two, a full affine fit from more. Pairs that do not span the map in both
+    /// directions fit no transform.
+    pub(crate) fn from_pairs(pairs: &[CalibrationPoint]) -> Result<Self, AppError>
+    {
+        return if pairs.len() >= 3 { fit_affine(pairs) } else { fit_two_points(pairs) };
     }
 
     /// Project a world point to image pixel coordinates.

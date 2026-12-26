@@ -75,6 +75,14 @@ impl<T: Send + 'static> PanelLoad<T>
         return self.receiver.is_some();
     }
 
+    /// Drop a read that still runs: what it finds belongs to a game or profile
+    /// the panel no longer shows. The next read starts without waiting for it.
+    pub(in crate::ui) fn abandon(&mut self)
+    {
+        self.receiver = None;
+        self.answered = None;
+    }
+
     /// Read again at the next chance, whatever revision was answered.
     pub(in crate::ui) fn forget(&mut self)
     {
@@ -120,6 +128,24 @@ mod tests
         load.forget();
         load.start_if_behind(&context, 2, || return Ok(21));
         assert_eq!(wait_for(&mut load), Ok(21));
+    }
+
+    #[test]
+    fn an_abandoned_read_is_never_shown_and_does_not_hold_up_the_next_one()
+    {
+        let context = egui::Context::default();
+        let mut load = PanelLoad::default();
+        let (release, wait) = channel::<()>();
+        load.start_if_behind(&context, 1, move || {
+            let _ = wait.recv_timeout(Duration::from_secs(20));
+            return Ok(1);
+        });
+        load.abandon();
+        assert!(!load.is_running());
+        load.start_if_behind(&context, 1, || return Ok(2));
+        let _ = release.send(());
+        assert_eq!(wait_for(&mut load), Ok(2));
+        assert!(load.take_finished().is_none(), "the abandoned read has nowhere to go");
     }
 
     #[test]

@@ -24,13 +24,23 @@ pub(crate) fn has_resource_overlap(left: &str, right: &str) -> bool
         || right.starts_with(&format!("{left}/"));
 }
 
+/// The session that has locked a resource.
+#[derive(Clone, Debug)]
+pub(crate) struct LockHolder
+{
+    pub(crate) resource: PathBuf,
+    /// The install the session is of.
+    pub(crate) game_root: PathBuf,
+    pub(crate) session_id: String,
+}
+
 /// A live lock in `lock_dir` whose resource overlaps `resource`.
 pub(crate) fn overlapping_lock(
     lock_dir: &Path,
     resource: &Path,
     // callers pass different closures, so the callback is type-erased on purpose to keep one call signature
     session_state: &dyn Fn(&Path, &str) -> Option<String>,
-) -> Option<(PathBuf, String)>
+) -> Option<LockHolder>
 {
     let entries = fs::read_dir(lock_dir).ok()?;
     let current = normalized_resource(resource);
@@ -59,7 +69,11 @@ pub(crate) fn overlapping_lock(
         {
             continue;
         }
-        return Some((other_resource.to_path_buf(), record.session_id));
+        return Some(LockHolder {
+            resource: other_resource.to_path_buf(),
+            game_root: other_game_root.to_path_buf(),
+            session_id: record.session_id,
+        });
     }
     return None;
 }

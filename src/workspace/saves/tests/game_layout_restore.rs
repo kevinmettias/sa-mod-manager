@@ -1,7 +1,7 @@
 //! Tests that snapshots of each game's save layout restore to the same places.
 
 use crate::prelude::FixtureValue;
-use crate::workspace::saves_reconstruction::restore_save_snapshot;
+use crate::workspace::saves_reconstruction::{SnapshotOrigin, restore_save_snapshot};
 use super::*;
 
 #[test]
@@ -34,7 +34,7 @@ fn saints_row3_snapshots_restore_remote_saves()
         .any(|file| file.name == "sr3save_00.sr3s_pc"));
 
     fs::write(&save, b"changed").fixture("change save");
-    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).fixture("restore");
+    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced, SnapshotOrigin::CurrentFolder).fixture("restore");
     assert_eq!(fs::read(&save).fixture("read restored"), b"save-data");
     let history = crate::workspace::saves_reconstruction::restore_history(&root);
     assert_eq!(history.len(), SAMPLE_COUNT);
@@ -84,7 +84,7 @@ fn saints_row2_snapshots_restore_bbsave_files()
         .any(|file| file.name == "settings.dat"));
 
     fs::write(&save, b"changed").fixture("change save");
-    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).fixture("restore");
+    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced, SnapshotOrigin::CurrentFolder).fixture("restore");
     assert_eq!(fs::read(&save).fixture("read restored"), b"save-data");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -119,7 +119,7 @@ fn gta_v_snapshots_restore_profile_subfolders()
         .any(|file| file.name == "Profiles/abc123/SGTA50015"));
 
     fs::write(&save, b"changed").fixture("change save");
-    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).fixture("restore");
+    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced, SnapshotOrigin::CurrentFolder).fixture("restore");
     assert_eq!(fs::read(&save).fixture("read restored"), b"save-data");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -154,7 +154,7 @@ fn gta_iv_snapshots_preserve_profile_subfolders()
         .any(|file| file.name == "Profiles/ABC123/SGTA410"));
 
     fs::write(&save, b"changed").fixture("change save");
-    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced).fixture("restore");
+    restore_save_snapshot(&root, &policy, &snapshot.id, ForceMode::Forced, SnapshotOrigin::CurrentFolder).fixture("restore");
     assert_eq!(fs::read(&save).fixture("read restored"), b"save-data");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

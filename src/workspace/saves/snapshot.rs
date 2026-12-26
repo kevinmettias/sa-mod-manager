@@ -1,6 +1,7 @@
 //! Taking a save snapshot: its manifest types, the copy into the backup folder, and reusing an unchanged automatic snapshot.
 
 use crate::workspace::saves_reconstruction::{append_jsonl, provenance_path};
+use super::super::save_sets::{FolderHolder, manifest_for_root};
 use super::super::saves_reconstruction::snapshot_candidates_for_rules;
 use std::sync::atomic::{AtomicU64, Ordering};
 use super::{Serialize, Deserialize, log_warn, log_info, safe_name, Path, ResolvedSavePolicy, AppError, PathBuf, SaveBackupMode, fs, sha256_file, modified_unix, unix_now, ErrorContext, prune_snapshots, snapshot_recency, BTreeMap};
@@ -46,6 +47,20 @@ pub(crate) struct SaveSnapshot
     /// apart. Absent from snapshots taken before it was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) save_root: Option<String>,
+    /// Whose saves they were. Absent from snapshots taken before it was
+    /// recorded, and when they were another install's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) saves_of: Option<SavesOf>,
+}
+
+/// Whose saves a snapshot has.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum SavesOf
+{
+    /// The player's own: no save set had them.
+    Nobody,
+    SaveSet(String),
 }
 
 /// The snapshots one profile's retention and reuse consider: its own, of its
@@ -181,6 +196,7 @@ pub(super) fn snapshot_files(
     {
         let latest = SnapshotScope { backup_dir: &policy.backup_dir, profile: profile_name, save_root: Some(save_root) };
         if let Some(existing) = latest_snapshot_if_unchanged(&latest, &candidates)
+            && (existing.saves_of.is_none() || existing.saves_of == saves_of_folder(game_root, save_root)?)
         {
             log_info!(
                 "save snapshot unchanged: {} (reusing)",
@@ -227,6 +243,7 @@ pub(super) fn snapshot_files(
         files: snapshot_files,
         total_bytes,
         save_root: Some(save_root.display().to_string()),
+        saves_of: saves_of_folder(game_root, save_root)?,
     };
     write_snapshot_manifest(&snapshot)?;
         let provenance_path_value = provenance_path(game_root, "saves.jsonl");
@@ -248,6 +265,28 @@ pub(super) fn snapshot_files(
     prune_snapshots(&retained, policy.retention, keep)?;
     log_info!("save snapshot: {}", directory.display());
     return Ok(Some(snapshot));
+}
+
+/// Whose saves the save folder has now: those of the session that is open in it,
+/// or of the set that holds it.
+fn saves_of_folder(game_root: &Path, save_root: &Path) -> Result<Option<SavesOf>, AppError>
+{
+    let is_here = |root: &str| -> bool {
+        let same = |path: &Path| return fs::canonicalize(path).unwrap_or_else(|_| return path.to_path_buf());
+        return same(Path::new(root)) == same(save_root);
+    };
+    if let Some(session) = crate::workspace::active_session(game_root)
+        && session.roots.iter().any(|root| return is_here(&root.path))
+    {
+        return Ok(Some(SavesOf::SaveSet(session.save_set)));
+    }
+    let actual = manifest_for_root(game_root, save_root, "saves")?;
+    return Ok(match FolderHolder::of_folder(game_root, save_root, &actual)
+    {
+        None => Some(SavesOf::Nobody),
+        Some(set) if set.is(game_root, &set.name) => Some(SavesOf::SaveSet(set.name)),
+        Some(_) => None,
+    });
 }
 
 /// Snapshots taken automatically before a session; an identical one is reused

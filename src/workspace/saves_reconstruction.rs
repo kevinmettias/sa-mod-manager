@@ -1,6 +1,8 @@
 mod profile_lookup;
 mod archive_ranking;
 mod snapshot_listing;
+mod snapshot_origin;
+mod snapshot_into_set;
 mod snapshot_restore;
 mod provenance_log;
 mod snapshot_candidates;
@@ -8,6 +10,7 @@ mod snapshot_candidates;
 pub(crate) use self::profile_lookup::{SaveProfileRecord, profile_for_save};
 pub(crate) use self::archive_ranking::{SaveReconstruction, reconstruct_save};
 pub(crate) use self::snapshot_listing::{SaveSnapshotSummary, list_save_snapshots};
+pub(crate) use self::snapshot_origin::SnapshotOrigin;
 pub(crate) use self::snapshot_restore::{
     restore_save_snapshot, validate_save_write_with_plugins,
 };

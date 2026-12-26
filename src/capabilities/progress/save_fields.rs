@@ -22,8 +22,8 @@ pub(super) enum ElementMatch
 /// Which array is searched, by which subfield (`None`: the element itself).
 pub(super) type ElementIndexKey<'a> = (&'a str, Option<&'a str>);
 
-/// The first element that holds each value, or `None` once a second one does.
-type ElementIndex = BTreeMap<String, Option<usize>>;
+/// The elements that hold each value, in order.
+type ElementIndex = BTreeMap<String, Vec<usize>>;
 
 pub(super) struct SaveFields<'a>
 {
@@ -72,16 +72,25 @@ impl<'a> SaveFields<'a>
     /// The element of an indexed array that holds `key`.
     pub(super) fn find_element(&self, index: ElementIndexKey<'_>, key: &ElementKey) -> ElementMatch
     {
-        let Some(elements) = self.indexes.get(&index) else
+        return match self.elements_holding(index, key)
         {
-            return ElementMatch::Unread;
+            None => ElementMatch::Unread,
+            Some([]) => ElementMatch::Absent,
+            Some([element]) => ElementMatch::One(*element),
+            Some(_) => ElementMatch::Several,
         };
-        return match elements.get(key.as_json_text())
-        {
-            None => ElementMatch::Absent,
-            Some(Some(element)) => ElementMatch::One(*element),
-            Some(None) => ElementMatch::Several,
-        };
+    }
+
+    /// Every element of an indexed array that holds `key`, or `None` when the
+    /// save has no such array.
+    pub(super) fn elements_holding<'f>(
+        &'f self,
+        index: ElementIndexKey<'f>,
+        key: &ElementKey,
+    ) -> Option<&'f [usize]>
+    {
+        let elements = self.indexes.get(&index)?;
+        return Some(elements.get(key.as_json_text()).map_or(&[], Vec::as_slice));
     }
 
     fn index_elements(&self, array: &AnnotatedArray, key_field: Option<&str>) -> Option<ElementIndex>
@@ -91,10 +100,7 @@ impl<'a> SaveFields<'a>
         {
             let path = element_path(&array.path, element, key_field);
             let value = self.value(&path)?;
-            index
-                .entry(value.to_string())
-                .and_modify(|first| *first = None)
-                .or_insert(Some(element));
+            index.entry(value.to_string()).or_default().push(element);
         }
         return Some(index);
     }

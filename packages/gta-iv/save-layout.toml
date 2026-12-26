@@ -607,6 +607,198 @@ count = 3
 stride = 8
 element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count; 0 until the friendship starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 4 boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12 shows, 13 strip club. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
 
+# Every mission, passed or not, by the number the game gives it.
+[[format.array]]
+path = "completion.missions"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 127112 }
+count = 210
+stride = 112
+element = { fields = [ { path = "number", at = 8, type = "u32", category = "completion", description = "Number of the mission in the game; 0 in an unused place. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "counts", at = 104, type = "u32", category = "completion", description = "1 when the mission counts toward 100%. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "flags", at = 108, type = "u32", category = "completion", description = "Bit 3 is set once the mission is passed. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# The ten Exotic Exports, in the order of the list the script holds.
+[[format.array]]
+path = "completion.exotic_exports"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 278272 }
+count = 10
+stride = 4
+element = { type = "u32", category = "completion", description = "State of one export: 2 once it is delivered. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+# The Fixer's nine assassinations in the order this game offers them, which is drawn
+# at the start of the series. The next array says which target has which place.
+[[format.array]]
+path = "completion.assassinations_done"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 92484 }
+count = 9
+stride = 4
+element = { type = "u32", category = "completion", description = "1 once the assassination at this place is done. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+[[format.array]]
+path = "completion.assassination_targets"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 92552 }
+count = 9
+stride = 4
+element = { type = "u32", category = "completion", description = "Target at this place of the order, 0 to 8; all 0 before the series starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+# How the episode counts toward 100%, the same way as the base game: story,
+# services, minigames, friends, special abilities, random characters, odd jobs
+# (none) and collectibles.
+[[format.array]]
+path = "completion.tlad.category"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 126928 }
+count = 8
+stride = 12
+element = { fields = [ { path = "total", at = 0, type = "u32", category = "completion", description = "Entries that count in this category. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Entries done. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" }, { path = "weight", at = 8, type = "f32", category = "completion", description = "Share of the 100%. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Every mission, passed or not, by the number the game gives it.
+[[format.array]]
+path = "completion.tlad.missions"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 103732 }
+count = 200
+stride = 112
+element = { fields = [ { path = "number", at = 8, type = "u32", category = "completion", description = "Number of the mission in the game; 0 in an unused place. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" }, { path = "counts", at = 104, type = "u32", category = "completion", description = "1 when the mission counts toward 100%. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" }, { path = "flags", at = 108, type = "u32", category = "completion", description = "Bit 3 is set once the mission is passed. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Angus' bike thefts, Stubbs' dirty laundry.
+[[format.array]]
+path = "completion.tlad.services"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175180 }
+count = 2
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the whole series is done. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Pool, darts, air hockey, arm wrestling.
+[[format.array]]
+path = "completion.tlad.minigames"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175208 }
+count = 4
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the minigame is beaten. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Terry and Clay, who are one entry.
+[[format.array]]
+path = "completion.tlad.friends"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175284 }
+count = 1
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once every activity with the friends is done. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# The activities with them, one bit each, in the table of protected variables.
+[[format.array]]
+path = "completion.tlad.friend_activities"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 177316 }
+count = 1
+stride = 8
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Lost and Damned only.", confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 10 darts, 11 drinking, 12 eating, 18 pool, 20 shows, 21 strip club. The Lost and Damned only.", confidence = "verified", source = "friend activity scripts; SGTA401 save 2026-12-26" } ] }
+
+[[format.array]]
+path = "completion.tlad.friend_abilities"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175312 }
+count = 1
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the special ability is unlocked. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Dave Grossman and Malc.
+[[format.array]]
+path = "completion.tlad.random_characters"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175364 }
+count = 2
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the random character is finished. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# Seagulls, gang wars, bike races.
+[[format.array]]
+path = "completion.tlad.collectibles"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 175420 }
+count = 3
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the series is complete. The Lost and Damned only.", confidence = "verified", source = "SGTA401 save 2026-12-26" } ] }
+
+# How the episode counts toward 100%, the same way as the base game: story,
+# services, minigames, friends, special abilities, random characters, odd jobs
+# (none) and collectibles.
+[[format.array]]
+path = "completion.tbogt.category"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 135200 }
+count = 8
+stride = 12
+element = { fields = [ { path = "total", at = 0, type = "u32", category = "completion", description = "Entries that count in this category. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Entries done. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "weight", at = 8, type = "f32", category = "completion", description = "Share of the 100%. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Every mission, passed or not, by the number the game gives it.
+[[format.array]]
+path = "completion.tbogt.missions"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 111920 }
+count = 200
+stride = 112
+element = { fields = [ { path = "number", at = 8, type = "u32", category = "completion", description = "Number of the mission in the game; 0 in an unused place. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "counts", at = 104, type = "u32", category = "completion", description = "1 when the mission counts toward 100%. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "flags", at = 108, type = "u32", category = "completion", description = "Bit 3 is set once the mission is passed. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Club management.
+[[format.array]]
+path = "completion.tbogt.services"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192184 }
+count = 1
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the whole series is done. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Pool, darts, air hockey, golf, champagne drinking, dancing, cage fighting.
+[[format.array]]
+path = "completion.tbogt.minigames"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192200 }
+count = 7
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the minigame is beaten. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Armando and Henrique, who are one entry.
+[[format.array]]
+path = "completion.tbogt.friends"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192312 }
+count = 1
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once every activity with the friends is done. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# The activities with them, one bit each, in plain globals.
+[[format.array]]
+path = "completion.tbogt.friend_activities"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192328 }
+count = 1
+stride = 8
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count. The Ballad of Gay Tony only.", confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 6 air hockey, 11 darts, 12 drinking, 13 eating, 15 golf, 20 pool, 23 strip club. The Ballad of Gay Tony only.", confidence = "verified", source = "dominicanfriend.sco; SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Arnaud, Daisie and Margot.
+[[format.array]]
+path = "completion.tbogt.random_characters"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192368 }
+count = 3
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the random character is finished. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
+# Seagulls, drug wars, triathlons, base jumps.
+[[format.array]]
+path = "completion.tbogt.collectibles"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 3, plus = 192436 }
+count = 4
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the series is complete. The Ballad of Gay Tony only.", confidence = "verified", source = "SGTA402, SGTA403 and SGTA414 saves 2026-12-26" } ] }
+
 [[format.field]]
 path = "stats.block_size"
 at = { anchor = "block", index = 13, plus = 0x0 }
@@ -1325,3 +1517,273 @@ category = "stats"
 description = "Night club missions completed (ID 244). The Ballad of Gay Tony only."
 confidence = "verified"
 source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.exotic_exports_done"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -3969, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Exotic Exports delivered (ID 469). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.i_luv_lc"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5089, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission I Luv LC, 0 to 100; -1 before it is scored (ID 189). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.chinese_takeout"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5085, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Chinese Takeout, 0 to 100; -1 before it is scored (ID 190). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.practice_swing"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5073, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Practice Swing, 0 to 100; -1 before it is scored (ID 193). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.blog_this_first_part"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5069, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Blog This!, first part, 0 to 100; -1 before it is scored (ID 194). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.blog_this_second_part"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4961, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Blog This!, second part, 0 to 100; -1 before it is scored (ID 221). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.boulevard_baby"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4957, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Boulevard Baby, 0 to 100; -1 before it is scored (ID 222). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.bang_bang"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4965, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Bang Bang, 0 to 100; -1 before it is scored (ID 220). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.frosting_on_the_cake"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4897, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Frosting on the Cake, 0 to 100; -1 before it is scored (ID 237). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.not_so_fast"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4953, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Not So Fast, 0 to 100; -1 before it is scored (ID 223). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.ladies_night"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4949, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Ladies' Night, 0 to 100; -1 before it is scored (ID 224). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.ladies_half_price"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4917, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Ladies Half Price, 0 to 100; -1 before it is scored (ID 232). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.departure_time"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4909, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Departure Time, 0 to 100; -1 before it is scored (ID 234). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.kibbutz_number_one"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4981, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Kibbutz Number One, 0 to 100; -1 before it is scored (ID 216). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.this_aint_checkers"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4977, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission This Ain't Checkers, 0 to 100; -1 before it is scored (ID 217). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.no_3"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4945, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission No. 3, 0 to 100; -1 before it is scored (ID 225). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.sexy_time"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4993, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Sexy Time, 0 to 100; -1 before it is scored (ID 213). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.high_dive"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4989, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission High Dive, 0 to 100; -1 before it is scored (ID 214). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.caught_with_your_pants_down"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4985, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Caught With Your Pants Down, 0 to 100; -1 before it is scored (ID 215). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.for_the_man_who_has_everything"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4921, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission For the Man Who Has Everything, 0 to 100; -1 before it is scored (ID 231). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.corner_kids"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4973, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Corner Kids, 0 to 100; -1 before it is scored (ID 218). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.clocking_off"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4969, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Clocking Off, 0 to 100; -1 before it is scored (ID 219). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.mommas_boy"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -5037, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Momma's Boy, 0 to 100; -1 before it is scored (ID 202). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.going_deep"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4941, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Going Deep, 0 to 100; -1 before it is scored (ID 226). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.dropping_in"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4937, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Dropping In, 0 to 100; -1 before it is scored (ID 227). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.in_the_crosshairs"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4925, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission In the Crosshairs, 0 to 100; -1 before it is scored (ID 230). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+[[format.field]]
+path = "stats.tbogt.best_score.partys_over"
+when = { field = "header.globals_size", equals = 43847 }
+at = { anchor = "block", index = 13, plus = -4913, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Best score of the mission Party's Over, 0 to 100; -1 before it is scored (ID 233). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"

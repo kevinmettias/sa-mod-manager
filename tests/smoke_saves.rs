@@ -183,3 +183,63 @@ fn saves_inspect_refuses_bbsave_when_no_loaded_package_matches_it()
 
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn saves_restore_takes_a_snapshot_of_a_moved_folder_only_when_told_to()
+{
+    let root = temp_root("save-restore-moved");
+    let game = root.join("game");
+    fs::create_dir_all(&game).expect("create the game folder");
+    fs::write(game.join("gta_sa.exe"), b"exe").expect("write the executable");
+    let [before, after] = ["saves-before", "saves-after"].map(|name| return root.join(name));
+    for (folder, body) in [(&before, b"one"), (&after, b"two")]
+    {
+        fs::create_dir_all(folder).expect("create a save folder");
+        fs::write(folder.join("GTASAsf1.b"), body).expect("write a save");
+    }
+    let packages = repo_packages().display().to_string();
+    let config = root.join("manager-config.json").display().to_string();
+    let env = [
+        ("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()),
+        ("SA_MOD_MANAGER_CONFIG", config.as_str()),
+    ];
+    let game = game.display().to_string();
+    let backups = root.join("backups").display().to_string();
+    let [before_arg, after_arg] = [&before, &after].map(|folder| return folder.display().to_string());
+    let folders = ["--game", game.as_str(), "--save-backup-dir", backups.as_str(), "--save-root"];
+
+    let taken = run_with_env(&root, &[&["saves", "snapshot"], &folders[..], &[before_arg.as_str()]].concat(), &env);
+    let taken = String::from_utf8_lossy(&taken.stdout).to_string();
+    let snapshot = taken
+        .lines()
+        .find_map(|line| return line.strip_prefix("snapshot: "))
+        .expect("the snapshot is named")
+        .trim();
+    let restore = [
+        &["saves", "restore", snapshot, "--yes", "--force", "--save-backup", "off"],
+        &folders[..],
+        &[after_arg.as_str()],
+    ]
+    .concat();
+
+    let refused = run_failing_with_env(&root, &restore, &env);
+    let refused = String::from_utf8_lossy(&refused.stderr).to_string();
+    for named in [before_arg.as_str(), after_arg.as_str(), "--from-other-folder"]
+    {
+        assert!(refused.contains(named), "{named} is named: {refused}");
+    }
+    assert_eq!(fs::read(after.join("GTASAsf1.b")).expect("read the live save"), b"two");
+
+    let restored = run_with_env(&root, &[&restore[..], &["--from-other-folder"]].concat(), &env);
+    let restored = String::from_utf8_lossy(&restored.stdout).to_string();
+    assert_eq!(fs::read(after.join("GTASAsf1.b")).expect("read the restored save"), b"one");
+    // Save backups are off, and the saves it replaced are copied all the same.
+    let copy = restored
+        .lines()
+        .find_map(|line| return line.strip_prefix("pre-restore copy : "))
+        .expect("the copy taken first is named")
+        .trim();
+    let copied = root.join("backups").join(copy).join("GTASAsf1.b");
+    assert_eq!(fs::read(copied).expect("read the copy"), b"two");
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}

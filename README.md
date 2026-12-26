@@ -128,7 +128,11 @@ cargo run -- saves policy
 cargo run -- saves snapshot
 cargo run -- saves history
 cargo run -- saves record
+# A restore copies the current saves first, whatever the backup mode, and gives each save back the
+# time it was last changed. Slots the snapshot does not hold stay as they are.
 cargo run -- saves restore <snapshot-id> --yes
+# A snapshot of another save folder is refused. If this game's save folder moved, say so:
+cargo run -- saves restore <snapshot-id> --yes --from-other-folder
 cargo run -- saves artifact inspect trace.toml --provider input-lab
 cargo run -- saves replay trace.toml --output trace.jsonl --simulate --check <sha256>
 cargo run -- emulator status

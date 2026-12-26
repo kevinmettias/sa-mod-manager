@@ -1,10 +1,10 @@
 //! The profile's save backup policy and save snapshots: refreshing, editing the policy, snapshotting and restoring.
 
 use super::super::super::san_andreas_mod_ui::{
-    ConfirmAction, PendingConfirm, SanAndreasModUi, SaveSource,
+    ConfirmAction, PendingConfirm, SanAndreasModUi,
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
-use crate::prelude::scan_saves_for_rules;
+use crate::prelude::{SnapshotOrigin, scan_saves_for_rules};
 
 impl SanAndreasModUi
 {
@@ -52,11 +52,13 @@ impl SanAndreasModUi
         saves.sort_by(|left, right| {
             return right.mtime_unix.cmp(&left.mtime_unix).then_with(|| return left.name.cmp(&right.name));
         });
-        self.save_panel.snapshots = list_save_snapshots(&policy.backup_dir);
+        // Only this game's: a restore refuses a snapshot of another folder.
+        self.save_panel.snapshots =
+            list_save_snapshots(&policy.backup_dir, policy.save_root.as_ref().map(PathBuf::as_path));
         self.save_panel.files = saves;
         self.save_panel.files_error = failure.as_ref().map(ToString::to_string);
         self.save_panel.provenance = save_history(&game_root);
-        self.save_panel.newest = Some(SaveSource::default().request(&game_root).read().map(|save| return save.label));
+        self.save_panel.newest = Some(self.save_source.newest(&game_root).read().map(|save| return save.label));
         // A list that could not be read looks like an empty folder, so the
         // reason is shown with it.
         if let Some(error) = failure
@@ -163,15 +165,22 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let force = self.save_panel.force_restore;
         let result = acquire_run_lock(&game_root)
-            .and_then(|_lock| restore_save_snapshot(&game_root, &policy, snapshot, ForceMode::from_force(force)));
+            .and_then(|_lock| {
+                let force = ForceMode::from_force(force);
+                return restore_save_snapshot(&game_root, &policy, snapshot, force, SnapshotOrigin::CurrentFolder);
+            });
         match result
         {
             Ok(result) => {
                 self.last_error = None;
-                self.status = format!(
-                    "restored {} file(s) from {}",
-                    result.restored, result.snapshot
-                );
+                self.status = match &result.save_set
+                {
+                    Some(set) => format!(
+                        "restored {} file(s) from {} into save set {set}, whose next launch starts from them; the save folder holds other saves",
+                        result.restored, result.snapshot
+                    ),
+                    None => format!("restored {} file(s) from {}", result.restored, result.snapshot),
+                };
                 self.refresh_saves();
             }
             Err(err) => self.record_error(err),

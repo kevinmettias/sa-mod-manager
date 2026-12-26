@@ -1,6 +1,6 @@
 //! Building the window's initial state: form defaults, game-version re-evaluation and save-session recovery.
 
-use super::{PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
+use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
 use super::{CompletionPanelState, MapPanelState, SaveSource, SaveEditorState, SanAndreasModUi, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, OivInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
@@ -15,10 +15,12 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn new(game_root: PathBuf, preferences: UiPreferences) -> Self
     {
-        let selected_profile = if preferences.profile.trim().is_empty() {
-            "default".to_string()
+        // The profile looked at last, when this is the game it belonged to.
+        let last_profile = preferences.profile.trim();
+        let selected_profile = if last_profile.is_empty() || PathBuf::from(preferences.game_root.trim()) != game_root {
+            read_active_profile(&game_root)
         } else {
-            preferences.profile.trim().to_string()
+            last_profile.to_string()
         };
         let mut ui = Self {
             inputs: UiInputs {
@@ -77,6 +79,7 @@ impl SanAndreasModUi
                 },
             },
             selected_profile,
+            profile_game: game_root,
             status: String::new(),
             state: UiState::default(),
             tab: preferences.tab(),

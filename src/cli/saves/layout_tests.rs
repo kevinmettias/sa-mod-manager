@@ -143,8 +143,8 @@ fn sr2_save_layout_interprets_the_fixture_with_literal_values()
     assert_eq!(checksum.covers.to, 0x3AC00);
     assert_eq!(checksum.store.from, 0x0);
     assert_eq!(checksum.store.to, 0x4);
-    assert_eq!(checksum.stored, 0x9B2A_A0F8);
-    assert_eq!(checksum.recomputed, 0x9B2A_A0F8);
+    assert_eq!(checksum.stored, 0x79BB_1FB2);
+    assert_eq!(checksum.recomputed, 0x79BB_1FB2);
     assert!(checksum.verified);
 
     assert_eq!(
@@ -152,8 +152,8 @@ fn sr2_save_layout_interprets_the_fixture_with_literal_values()
         serde_json::json!(108)
     );
     assert_eq!(
-        annotated_field(&annotated, "header.date_time").value,
-        serde_json::json!("10:14:4012.10.20")
+        annotated_field(&annotated, "header.date").value,
+        serde_json::json!("12.10.26")
     );
     assert_eq!(
         annotated_field(&annotated, "header.zone_name").value,
@@ -258,11 +258,11 @@ fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
 
     let edited = fs::read(&source).expect("read patched save");
     assert_eq!(edited.len(), 240_472);
-    assert_eq!(edited.get(..4), Some([0xDC, 0xEE, 0x4F, 0xFD].as_slice()));
+    assert_eq!(edited.get(..4), Some([0x96, 0x51, 0xDE, 0x1F].as_slice()));
     let annotated = route.interpret(&edited).expect("reinterpret patched save");
     let checksum = annotated.checksum.as_ref().expect("patched checksum");
-    assert_eq!(checksum.stored, 0xFD4F_EEDC);
-    assert_eq!(checksum.recomputed, 0xFD4F_EEDC);
+    assert_eq!(checksum.stored, 0x1FDE_5196);
+    assert_eq!(checksum.recomputed, 0x1FDE_5196);
     assert!(checksum.verified);
     let cash = annotated_field(&annotated, "player.cash");
     assert_eq!(
@@ -277,8 +277,8 @@ fn sr2_save_layout_patches_cash_with_literal_crc_backup_and_boundary_checks()
         serde_json::json!(36)
     );
     assert_eq!(
-        annotated_field(&annotated, "header.date_time").value,
-        serde_json::json!("10:14:4012.10.20")
+        annotated_field(&annotated, "header.date").value,
+        serde_json::json!("12.10.26")
     );
     fs::remove_dir_all(&root).expect("remove test root");
 }

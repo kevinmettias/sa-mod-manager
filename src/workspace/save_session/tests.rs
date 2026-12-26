@@ -8,6 +8,8 @@ mod recovery;
 mod locks;
 mod game_process;
 mod abandoned;
+mod folder_holder;
+mod interrupted_play;
 
 /// Fixture values: the save session under judgment is what these name.
 const SAMPLE_ROOT_COUNT: usize = 2;
@@ -64,6 +66,8 @@ fn session_record(
 {
     return SaveSession {
         live_owned: false,
+        given_up: false,
+        waiting: false,
         version: 1,
         session_id: session_id.to_string(),
         state: state.to_string(),

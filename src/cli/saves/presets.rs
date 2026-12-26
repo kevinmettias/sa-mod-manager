@@ -71,7 +71,7 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
     let save = read_save(&path, game.as_deref())?;
     let edits = preset_edits(&save, &name)?;
     let report =
-        edit_save(&save.codec, &path, output.as_deref(), backup_dir.as_deref(), &edits)?;
+        edit_save(&save.codec, save.opened(&path), output.as_deref(), backup_dir.as_deref(), &edits)?;
     if json
     {
         print_json_report(&serde_json::json!({

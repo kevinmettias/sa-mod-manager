@@ -41,7 +41,8 @@ per-section headers: every field sits at a fixed offset.
 | 0x4 | u32 | version, 0x6C (108) | verified | every save; SR2-Decomp 13 |
 | 0x8 | u32 | 0xFA0 | observed | every save; meaning unknown |
 | 0xC | char[] | zone name, `sr2_city` | observed | every save |
-| 0x4E..0x6E | utf16le | date and time as wide digits (`10:14:4012.10.2…`) | verified | every save; SR2-Decomp 13 |
+| 0x4E..0x60 | utf16le | time the save was written (`10:14:40`) | verified | every save; SR2-Decomp 13 |
+| 0x60..0x72 | utf16le | date the save was written, month.day.year (`12.10.26`) | verified | every save; SR2-Decomp 13 |
 | 0x74 | u32 | name hash of a story mission, the current or last one | verified | the load function looks it up by hash (`0x6947E0`); in all 24 saves it is the mission whose table position is file-name field 2 |
 | 0x78 | i32 | **completion %**, also file-name field 3 | verified | recomputed from the progress records, see [Completion percentage](#completion-percentage) |
 | 0xB4 | i32 | **cash in cents**, clamped to ±2,000,000,000 | documented | SR2-Decomp 55; owner's saves decode to $42,622.75 … $85,600.50 |
@@ -126,8 +127,12 @@ Details:
   Read off the hoods still in their table owner's hands. 45 hoods are listed
   under a mission's or stronghold's `Hood`; the Saints own such a hood exactly
   when that mission is completed (1,080 of 1,080 cases).
-- **Activities:** 26 records. 23 have six levels and count. Zombie Uprising,
-  the special derby and the racing placeholder do not (`0x53D020` skips them).
+- **Activities:** 26 records. 23 have six levels and count. Zombie Uprising
+  (`zombie`), the special derby (`demoderby_sp`) and the racing placeholder
+  (`racing`) do not (`0x53D020` skips them). The first two have one level each
+  (`zombie.xtbl`, `demoderby_sp.xtbl`) and are in the checklist outside the
+  game's percentage. All three records are 0 in every save here, so that a win
+  shows in them is inferred from the other 23.
 - **Script triggers:** 257 records are written, 2,056 bytes into a 2,000-byte
   area, and the crib section then overwrites the end. Only the first 250
   survive. The seven lost ones are secret areas: `exploration_chunk175`, `209`,
@@ -195,8 +200,10 @@ as 36.*
 (998, 740 and 216 here). The third is the options. The first two are one list of
 **statistics**, written by `stats_flush_pending` (`0x6B56A0`): a u8 length, then
 the value, in the order of the name table at `0xE94F90` (398 names, the ones in
-`stats.xtbl`). They count every playthrough and every reload together, so they
-are not the state of any one save.
+`stats.xtbl`). There is one file for all slots, and loading a save does not put its
+statistics back: after a reload they still hold what was done before it. So they are
+not the state of any one save, but what the file held when it was last written.
+Whether a new game sets them back to 0 has not been tried.
 
 - A statistic is written only if its type has a save function (type table
   `0x27DA820`, filled by `0x6B3BB0`). That is all 329 plain ones and 16 of the 69

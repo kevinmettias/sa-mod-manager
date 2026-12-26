@@ -3,7 +3,7 @@
 //! apart from save-derived state.
 
 use eframe::egui;
-use super::{BTreeSet, PathBuf, fs};
+use super::{BTreeSet, PathBuf};
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::adapter_codecs::CodecSet;
@@ -11,7 +11,7 @@ use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
     ManualMarks, ProgressReport, SaveChecklist, SaveToCheck, load_checklist,
 };
-use crate::capabilities::world_map::schema::parse_world_map;
+use crate::capabilities::world_map::model::load_map_layout;
 use std::path::Path;
 
 /// One save's checklist, with what is needed to evaluate it again after a mark.
@@ -45,7 +45,7 @@ impl Checklist
             .annotated
             .package
             .as_ref()
-            .map(|package| return mapped_categories(&package.id))
+            .map(|package| return mapped_categories(&package.id, &request.install_root))
             .unwrap_or_default();
         return Ok(Self {
             save: opened.label,
@@ -67,12 +67,11 @@ pub(in crate::ui) fn no_package_reads(save: &SaveLabel) -> String
     return format!("No loaded game package can read the save {}.", save.path.display());
 }
 
-/// The map layers of one loaded package; none when it has no map.
-fn mapped_categories(package_id: &str) -> BTreeSet<String>
+/// The map layers of one loaded package and of the user's own map file; none
+/// when the package has no map.
+fn mapped_categories(package_id: &str, install_root: &Path) -> BTreeSet<String>
 {
-    return package_file(package_id, "world-map.toml")
-        .and_then(|path| return fs::read_to_string(path).ok())
-        .and_then(|text| return parse_world_map(&text).ok())
+    return load_map_layout(package_id, install_root)
         .map(|layout| return layout.layers.into_iter().map(|layer| return layer.category).collect())
         .unwrap_or_default();
 }
@@ -112,6 +111,8 @@ pub(in crate::ui) struct CompletionPanelState
     /// The categories whose items are listed.
     pub(in crate::ui) expanded: BTreeSet<String>,
     load: PanelLoad<Checklist>,
+    /// An item was marked while a read runs that does not know of it.
+    is_read_behind_marks: bool,
 }
 
 impl CompletionPanelState
@@ -125,8 +126,13 @@ impl CompletionPanelState
         }
         let request = source.request(install_root);
         let marks = self.marks.clone();
+        let was_running = self.load.is_running();
         self.load
             .start_if_behind(context, source.revision(), move || return Checklist::read(&request, &marks));
+        if !was_running
+        {
+            self.is_read_behind_marks = false;
+        }
     }
 
     pub(in crate::ui) fn is_loading(&self) -> bool
@@ -140,8 +146,12 @@ impl CompletionPanelState
     {
         match result
         {
-            Ok(checklist) =>
+            Ok(mut checklist) =>
             {
+                if self.is_read_behind_marks
+                {
+                    checklist.evaluate_again(&self.marks);
+                }
                 self.checklist = Some(checklist);
                 self.error = None;
             }
@@ -156,6 +166,7 @@ impl CompletionPanelState
     /// Drop everything read for the previous game and take up this one's marks.
     pub(in crate::ui) fn open_game(&mut self, game_root: &Path)
     {
+        self.load.abandon();
         self.checklist = None;
         self.error = None;
         self.expanded.clear();
@@ -173,6 +184,7 @@ impl CompletionPanelState
     pub(in crate::ui) fn mark(&mut self, category: &str, item: &str, done: bool) -> Result<(), String>
     {
         self.marks.mark(category, item, done);
+        self.is_read_behind_marks = self.load.is_running();
         if let Some(checklist) = &mut self.checklist
         {
             checklist.evaluate_again(&self.marks);
@@ -191,6 +203,7 @@ impl CompletionPanelState
 mod tests
 {
     use super::*;
+    use crate::prelude::fs;
 
     /// The package fixture's checklist, read the way the panel's worker does.
     fn fixture_checklist(marks: &ManualMarks) -> Checklist
@@ -272,6 +285,91 @@ mod tests
         again.open_game(&game);
         assert_eq!(again.marks.get("bridges", "bridge-02"), Some(true));
         fs::remove_dir_all(&game).expect("remove the game folder");
+    }
+
+    /// The Saints Row 2 fixture without the file the game keeps beside it, so
+    /// some items are unknown.
+    fn checklist_with_unknown_items(marks: &ManualMarks) -> Checklist
+    {
+        let folder = crate::test_support::test_fixture_root("panel-unknown-items");
+        fs::create_dir_all(&folder).expect("folder");
+        let save = folder.join("progress_fixture.bbsave");
+        fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages/saints-row-2/fixtures/progress_fixture.bbsave"),
+            &save,
+        )
+        .expect("copy the save");
+        let mut source = SaveSource::default();
+        source.pick(save);
+        let checklist = Checklist::read(&source.request(Path::new("X:/no-such-game")), marks);
+        fs::remove_dir_all(&folder).expect("clean up");
+        return checklist.expect("the fixture has a checklist");
+    }
+
+    fn state_of(checklist: &Checklist, category: usize, item: usize) -> Option<bool>
+    {
+        return *checklist.report.categories.get(category)?.item_states.get(item)?;
+    }
+
+    #[test]
+    fn a_mark_made_while_a_save_is_read_still_counts_after_it()
+    {
+        let context = egui::Context::default();
+        let read = checklist_with_unknown_items(&ManualMarks::default());
+        let (category, item) = read
+            .report
+            .categories
+            .iter()
+            .enumerate()
+            .find_map(|(index, report)| {
+                return report.item_states.iter().position(Option::is_none).map(|item| return (index, item));
+            })
+            .expect("an item the save does not record");
+        let definition = read.data.progress.categories.get(category).expect("its category");
+        let (category_id, item_id) = (definition.id.clone(), definition.items.get(item).expect("the item").id.clone());
+
+        let mut panel = CompletionPanelState::default();
+        panel.load.start_if_behind(&context, 1, move || return Ok(read));
+        let _ = panel.mark(&category_id, &item_id, true);
+        let started = std::time::Instant::now();
+        while panel.checklist.is_none()
+        {
+            assert!(started.elapsed() < std::time::Duration::from_secs(20), "the read never ended");
+            if let Some(result) = panel.load.take_finished()
+            {
+                panel.show(result);
+            }
+        }
+        let shown = panel.checklist.as_ref().expect("the checklist");
+        assert_eq!(state_of(shown, category, item), Some(true), "{category_id}/{item_id}");
+    }
+
+    #[test]
+    fn opening_another_game_drops_the_read_that_still_runs()
+    {
+        let context = egui::Context::default();
+        let mut panel = CompletionPanelState::default();
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        panel.load.start_if_behind(&context, 1, move || {
+            let _ = wait.recv_timeout(std::time::Duration::from_secs(20));
+            return Err("the first game's answer".to_string());
+        });
+        panel.open_game(Path::new("X:/second-game"));
+        let _ = release.send(());
+        assert!(!panel.is_loading());
+        assert!(panel.load.take_finished().is_none());
+    }
+
+    #[test]
+    fn a_category_of_the_users_own_map_file_leads_to_the_map()
+    {
+        let game = crate::test_support::test_fixture_root("panel-own-map-layer");
+        let path = crate::capabilities::world_map::own_files::own_map_path(&game);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+        fs::write(&path, "[[layer]]\ncategory = \"schools\"\npositions = [[1.0, 2.0]]\n").expect("write the map file");
+        let mapped = mapped_categories("gta-sa", &game);
+        assert!(mapped.contains("schools") && mapped.contains("tags"), "{mapped:?}");
+        fs::remove_dir_all(&game).expect("clean up");
     }
 
     #[test]

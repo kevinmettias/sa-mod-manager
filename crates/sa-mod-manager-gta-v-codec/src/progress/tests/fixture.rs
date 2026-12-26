@@ -2,6 +2,7 @@
 //! content: `PSIN` data, `PMAP` block map, `PSCH` schema, `CHKS` checksum.
 
 use super::super::{INT_STAT, WIDE_STAT, items};
+use super::saved_results::SavedResults;
 use crate::HEADER_SIZE;
 use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
 use crate::pso::{CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE};
@@ -25,6 +26,8 @@ pub(super) struct Fixture
     pub(super) int_stats: Vec<(&'static str, i32)>,
     pub(super) wide_stats: Vec<(&'static str, u64)>,
     pub(super) skipped_label: Option<&'static str>,
+    /// `None` for a save without any result record.
+    pub(super) results: Option<SavedResults>,
 }
 
 impl Default for Fixture
@@ -43,6 +46,7 @@ impl Default for Fixture
                 ("SP_PSTAT_BOOL2", 0),
             ],
             skipped_label: None,
+            results: None,
         };
     }
 }
@@ -66,8 +70,21 @@ impl Fixture
     pub(super) fn save(&self) -> Vec<u8>
     {
         let labels = self.labels();
+        let mut structures = structures(&labels);
+        let mut script = self.script_block(&labels);
+        if let Some(results) = &self.results
+        {
+            let (bytes, members, definitions) = results.members(script.len());
+            script.extend_from_slice(&bytes);
+            let block = structures.first_mut().expect("the script block");
+            block.size = script.len();
+            block.members.extend(members);
+            structures.extend(definitions.into_iter().map(|(name, size, members)| {
+                return Structure { name, size, members };
+            }));
+        }
         let blocks = [
-            Block { name: SCRIPT_BLOCK, bytes: self.script_block(&labels) },
+            Block { name: SCRIPT_BLOCK, bytes: script },
             Block { name: INT_STAT, bytes: self.int_stat_block() },
             Block { name: WIDE_STAT, bytes: self.wide_stat_block() },
         ];
@@ -89,7 +106,7 @@ impl Fixture
             map.extend_from_slice(&entries);
             map
         });
-        push_chunk(&mut body, *b"PSCH", &schema(&structures(&labels)));
+        push_chunk(&mut body, *b"PSCH", &schema(&structures));
         push_checksum(&mut body);
         let padding = body.len().next_multiple_of(16);
         body.resize(padding, 0x70);

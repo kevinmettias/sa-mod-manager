@@ -4,6 +4,7 @@
 
 mod cts;
 mod peg;
+pub mod save_name;
 pub mod vpp;
 
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};

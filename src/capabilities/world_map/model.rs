@@ -7,7 +7,7 @@ use crate::capabilities::progress::{
 };
 use crate::capabilities::save_layout::UsedPackage;
 use crate::prelude::*;
-use super::schema::{ImageSource, TransformSpec, WorldMapLayout, parse_world_map};
+use super::schema::{ImageSource, PositionSource, TransformSpec, WorldMapLayout, parse_world_map};
 use super::transform::MapTransform;
 use super::{MapImage, MarkerPosition};
 
@@ -106,6 +106,9 @@ pub(crate) struct WorldMapLoadRequest<'a>
     pub codecs: &'a CodecSet,
     pub install_root: &'a Path,
     pub marks: &'a ManualMarks,
+    /// The size of the picture the caller already holds from an earlier load of
+    /// this game's map. It is then not read again, and the model has none.
+    pub held_picture: Option<[u32; 2]>,
 }
 
 /// Load the package world-map and progress data matching one save file.
@@ -124,9 +127,7 @@ pub(crate) fn load_world_map_model(
     {
         return Ok(None);
     };
-    let mut world_map = package_world_map(&used.id)?;
-    let user_pairs = super::calibration::load(request.game_root);
-    apply_user_calibration(&mut world_map, &user_pairs);
+    let mut world_map = load_map_layout(&used.id, request.game_root)?;
     let report = evaluate_progress(&progress, &annotated, request.marks);
     let context = MarkerContext {
         package_id: &used.id,
@@ -138,18 +139,23 @@ pub(crate) fn load_world_map_model(
     };
     let mut notes = Vec::new();
     let markers = build_markers(&context, &mut notes);
-    let (image, image_source_identity) = match load_picture(&context)
+    let (image, image_source_identity) = if request.held_picture.is_some()
     {
-        Ok(picture) => picture,
-        Err(reason) =>
-        {
+        (None, None)
+    }
+    else
+    {
+        load_picture(&context).unwrap_or_else(|reason| {
             notes.push(format!("No map picture: {reason}"));
-            (None, None)
-        }
+            return (None, None);
+        })
     };
-    if let Some(image) = &image
+    let size = request.held_picture.or_else(|| return image.as_ref().map(|image| return [image.width, image.height]));
+    if let Some(size) = size
     {
-        notes.extend(outside_picture(&world_map.transform, &markers, [image.width, image.height]));
+        let user_pairs = super::calibration::load(request.game_root, size);
+        apply_user_calibration(&mut world_map, &user_pairs);
+        notes.extend(outside_picture(&world_map.transform, &markers, size));
     }
     world_map.notes.extend(notes);
     return Ok(Some(WorldMapModel {
@@ -164,15 +170,30 @@ pub(crate) fn load_world_map_model(
 
 /// Replace the package calibration with the user's saved pairs once at least
 /// two have been recorded; a single pair is not enough to fit a transform.
+/// Pairs that fit none leave the package's own in place.
 pub(crate) fn apply_user_calibration(
     layout: &mut super::schema::WorldMapLayout,
     user_pairs: &[super::schema::CalibrationPoint],
 )
 {
-    if user_pairs.len() >= 2
+    if user_pairs.len() < 2
     {
-        layout.transform.calibration = user_pairs.to_vec();
+        return;
     }
+    match MapTransform::from_pairs(user_pairs)
+    {
+        Ok(_) => layout.transform.calibration = user_pairs.to_vec(),
+        Err(reason) => layout.notes.push(format!("The markers you placed were not used: {reason}")),
+    }
+}
+
+/// The map data of the loaded package `package_id`, with the user's own map
+/// file for the game folder on top.
+pub(crate) fn load_map_layout(package_id: &str, game_root: &Path) -> Result<WorldMapLayout, AppError>
+{
+    let mut layout = package_world_map(package_id)?;
+    super::own_files::apply_own_files(game_root, &mut layout);
+    return Ok(layout);
 }
 
 /// The map data of the loaded package `package_id`.
@@ -207,12 +228,20 @@ struct MarkerContext<'a>
 fn load_picture(context: &MarkerContext<'_>)
 -> Result<(Option<MapImage>, Option<String>), AppError>
 {
-    let ImageSource::Codec { codec, grid, name } = &context.layout.image else
+    let (codec, grid, name) = match &context.layout.image
     {
-        return Err(AppError::Usage(
-            "the package expects a picture file of yours, which the manager cannot load yet"
-                .to_string(),
-        ));
+        ImageSource::Codec { codec, grid, name } => (codec, grid, name),
+        ImageSource::OwnerFile(Some(path)) =>
+        {
+            let (image, identity) = super::own_files::load_own_picture(path)?;
+            return Ok((Some(image), Some(identity)));
+        }
+        ImageSource::OwnerFile(None) =>
+        {
+            return Err(AppError::Usage(
+                "this game's map needs a picture of yours in its `.sa-mod-manager\\map` folder".to_string(),
+            ));
+        }
     };
     let name = name.as_deref();
     let Some(image) = context.codecs.map_image(codec, context.install_root, *grid, name)? else
@@ -247,7 +276,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
             continue;
         };
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
-        let places = match read_positions(context, &layer.position_codec)
+        let places = match read_positions(context, &layer.positions)
         {
             Ok(positions) => place_items(&ids, &positions),
             Err(reason) => ItemPlaces::unknown(reason.to_string()),
@@ -285,8 +314,19 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
     return markers;
 }
 
-fn read_positions(context: &MarkerContext<'_>, codec: &str) -> Result<Vec<MarkerPosition>, AppError>
+fn read_positions(
+    context: &MarkerContext<'_>,
+    source: &PositionSource,
+) -> Result<Vec<MarkerPosition>, AppError>
 {
+    let codec = match source
+    {
+        PositionSource::Codec(codec) => codec,
+        PositionSource::Own(places) =>
+        {
+            return Ok(places.iter().map(|world| return MarkerPosition { id: None, world: *world }).collect());
+        }
+    };
     return context
         .codecs
         .marker_positions(codec, context.install_root)?
@@ -329,7 +369,7 @@ pub(super) fn place_items(ids: &[&str], positions: &[MarkerPosition]) -> ItemPla
         if positions.len() != ids.len()
         {
             return ItemPlaces::unknown(format!(
-                "the game files hold {} positions for {} checklist items, so none can be matched",
+                "there are {} positions for {} checklist items, so none can be matched",
                 positions.len(),
                 ids.len()
             ));

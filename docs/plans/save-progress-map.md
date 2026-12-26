@@ -30,10 +30,10 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 
 | Game | Fields that can be edited | Checklist | Map |
 |---|---|---|---|
-| GTA San Andreas | money, and everything in the built-in editor | 22 categories, 560 items; the 187 points of the game's own percentage are all listed | 1536 × 1536, 320 markers |
-| Saints Row 2 | cash | 14 categories, 676 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 247 markers |
-| GTA IV | money, displayed money, health, armor and their maximums (app only) | 9 categories for the base game, 6 for The Lost and Damned, 5 for The Ballad of Gay Tony | 6144 × 6144, 280 markers for the base game, none for the episodes |
-| GTA V (Legacy and Enhanced) | none | 18 categories, 562 items | 2048 × 3072, no markers (OD3) |
+| GTA San Andreas | money, and everything in the built-in editor | 23 categories, 566 items; the 187 points of the game's own percentage are all listed | 1536 × 1536, 320 markers |
+| Saints Row 2 | cash | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 247 markers |
+| GTA IV | money, displayed money, health, armor and their maximums (app only) | 15 categories, 504 items for the base game; 11 and 182 for The Lost and Damned; 11 and 211 for The Ballad of Gay Tony; each complete exactly when the game says 100% | 6144 × 6144, 280 markers for the base game, none for the episodes |
+| GTA V (Legacy and Enhanced) | none | 30 categories, 859 items in the owner's save, gold medals and extra content included | 2048 × 3072, no markers (OD3) |
 | Saints Row: The Third | cash (app only) | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
 
 Marker counts are items whose position the installed game's files give.
@@ -47,7 +47,7 @@ In the app these are the Saves, Completion and Map tabs. On the command line:
 | `saves raw <save> [--diff <other>] [--html <file>]` | raw view, comparison of two saves, self-contained HTML |
 | `saves inspect`, `saves get`, `saves patch` | summary, one field, edit with a verified backup; see `route` below for the games they serve |
 | `progress [<save>]` | the checklist |
-| `map [<save>] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows one in the app |
+| `map [<save>] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
 | `ui [game-root] --screenshot <file.png> --tab <name>` | draws a tab off the screen, to check the interface |
 
 ## How it is built
@@ -236,21 +236,31 @@ of it. It needs a `where` state without `gone`.
 | `{ field, exceeds = ["a", "b"] }` | the field is greater than the sum of the others |
 | `{ array, where = { field = "key", equals = V }, field }` | the one element whose key holds `V` meets the condition. For the state of a whole category use `where.first = N`: its items hold consecutive numbers. No match, or several, is unknown |
 | the same with `gone = true` | no element with that key meets the condition any more |
+| `{ array, where = { field = "key", any = [V, W] }, field }` | any element whose key holds one of the values meets the condition; missing when none does. For an item that one of two records finishes, and for records the game writes only later |
+| `{ array, where = { array = "keys", … } }` | as above, but the keys are in a second array, place for place; `where.field` and `field` can then be left out |
 | `{ array, contains = V }` | the array holds `V` |
 | `{ handles, first, into, generation, removed = { field, … } }` | the stored handle no longer names a live element of `into` |
 | `{ count_field = "path" }` | the save holds only a number (see below) |
 
 - One condition can replace "not zero": `equals`, `at_least`, or `bit` (0 to 63).
-- `where.equals` and `contains` name one item, so they belong to an item's own
-  state. `count_field`, `verify_count` and `where.first` belong to the category's.
-- **`count_field`:** the category reports the number, and its items are unknown. A
-  count of 0, or of every item, settles them all.
+- `where.equals`, `where.any` and `contains` name one item, so they belong to an
+  item's own state. `count_field`, `verify_count` and `where.first` belong to the
+  category's.
+- **`count_field`:** the save has only a number. With `in_order = true` the items have
+  no more identity than their number ("Drug delivery 4"), so the first ones are done
+  and the rest missing. Without it they are particular things that can be had in any
+  order, such as seagulls: the category reports how many are done and how many
+  missing, and says that it cannot tell which. A count of 0, or of every item,
+  settles them all.
 - **`verify_count`:** the save's own total for the category. If the states cannot
   add up to it, they are all reported unknown. If only one reading fits, it settles
   the items the save does not name.
 
-The report gives done, missing and unknown per category, a reason for what is
-unknown, the true percentage by item and by category, and the game's own figure.
+The report gives done, missing and unknown per category, which always add up to its
+total, a reason for what is unknown, the true percentage by item and by category, and
+the game's own figure. A category that the game does not count says so in its name.
+Where the weights are the game's own (GTA IV), such a category weighs 0: the
+percentage by category then follows the game's, and the one by item covers everything.
 In the app an item can be marked by hand only when the save leaves it unknown. A
 category that has only a count ignores such marks. The app keeps them for each game in
 `<game>/.sa-mod-manager/checklist-marks.json`; the command line does not read them.
@@ -275,9 +285,8 @@ position = { codec = "saints-row-2.cds-positions" }
 ```
 
 - The image source takes `grid = [columns, rows]` for a picture made of tiles, or
-  `name` for a texture, not both. The parser also accepts
-  `source = { owner_file = true }`, but the app cannot load the user's own picture
-  yet.
+  `name` for a texture, not both. `source = { owner_file = true }` is for a game
+  whose files hold no map: the user supplies the picture, as below.
 - A map without a layer must say why in a top-level `no_markers = "…"`. A map with
   layers must not have it. The text is shown to the user.
 - A transform needs bounds with a cited source, or calibration pairs that are not
@@ -290,15 +299,42 @@ position = { codec = "saints-row-2.cds-positions" }
   are never shipped or committed (OD3).
 - A user can calibrate a map in the app. The pairs are stored in
   `<game>\.sa-mod-manager\cache\map\calibration.toml` and replace the package's
-  once there are two.
+  once there are two. A marker placed again moves; pairs that cannot place the map
+  are refused, and pairs placed on a picture of another size are not used.
+
+**A user's own picture and places.** `<game>\.sa-mod-manager\map\map.toml` puts a
+sharper picture or places the installed game cannot give in place of the package's.
+It works for every game, stays on that PC and is never package data:
+
+```toml
+[picture]
+file = "map.png"                 # PNG or JPEG in the same folder, at most 8192 pixels a side
+world_min = [-3000.0, -3000.0]   # the area it shows; leave both out when it is
+world_max = [3000.0, 3000.0]     # the area of the game's own map
+
+[[layer]]
+category = "letter-scraps"       # a checklist category
+positions = [[1026.7, -3026.1]]  # one place for each item, in checklist order
+```
+
+A picture given without an area needs a package that states its bounds, or a
+calibration in the app. A file that cannot be used changes nothing, and the map says
+why.
 
 ### Which save is read, and live sync
 
-The checklist and the map read the newest live save while a managed session runs;
-otherwise the active revision of the profile's save set, read from the vault
-without copying it out; otherwise the newest live save. The app says which one it
-shows and lets the user pick another. It watches the save folders and the vault,
-and reads a save again one second after the last change to it.
+The checklist and the map read the newest live save while a managed session of the
+profile runs. Otherwise they read the save the next launch goes on from: the active
+revision of the profile's save set, read from the vault without copying it out, or the
+live save when the set's folder was played without the manager since. A profile without
+a set uses the newest live save. "Newest" is by file time. Saves with the same time, or
+with none, are ordered by the package's `save_recency` plugin: the in-game date in GTA
+IV, the date in the file name in Saints Row 2. The profile is the one selected in the
+window, which opens on the active one, and the active one on the command line. The app says which
+save it shows, names the profile when that is not the active one, and lets the user
+pick another save. It watches the save folders, the vault and a picked save, and
+reads a save again one second after the last change to it. A changed save folder,
+save set or active profile is read at once.
 
 ### Raw view
 
@@ -325,8 +361,8 @@ the game, save, compare.
 | | Question | State |
 |---|---|---|
 | OD1 | How codecs run | Decided: sandboxed WebAssembly, one module per package (`crates/package-modules`) |
-| OD2 | A sharper map image for GTA San Andreas | Open. The map uses the radar tiles of the install, which are 1536 pixels wide together |
-| OD3 | Game data in this public repository | Decided: no saves, images, textures or game files. Positions come from the install; hand-written names and structure are committed. Open for GTA V: its marker positions exist only in published decompiled scripts, so markers would mean committing coordinates |
+| OD2 | A sharper map image for GTA San Andreas | Closed: the radar tiles of the install are 1536 pixels wide together; a user's own picture can replace them |
+| OD3 | Game data in this public repository | Decided: no saves, images, textures or game files. Positions come from the install; hand-written names and structure are committed. GTA V's marker positions exist only in published decompiled scripts, so they are not committed; a user's own map file can hold them |
 | OD4 | GTA V's save key | Decided: found at run time in the user's own executable; only a fingerprint is committed |
 | OD5 | Editing the Saints Row 2 percentage | Closed: the game recomputes it and never reads it back, so the field stays read-only |
 | OD6 | The Saints Row 2 map transform | Closed: taken from the game's own code ([packfiles page](../formats/saints-row-2-packfiles.md)) |
@@ -335,14 +371,14 @@ the game, save, compare.
 
 ## What is left
 
-- **One codec module per package**, so that a game's fix ships only with that game
-  (OD1).
-- **GTA V markers** (OD3).
-- **GTA IV:** the checklist covers everything the game counts toward 100%. The story
-  is listed by contact, not by mission, and Exotic Exports and the assassinations
-  are one item each.
+- **GTA IV:** the checklist covers everything the base game and both episodes count
+  toward 100%, mission by mission. Not told apart: which seagulls and base jumps are
+  left, and which of the four random characters that do not count.
+- **GTA V:** the save does not prove gold in the stunt plane time trials or the seven
+  secret peyote plants, so the checklist leaves them out
+  ([format page](../formats/gta-v-save.md#results-medals-and-extra-content)).
+- **GTA San Andreas:** the gold medals of the four schools and the triathlons have no
+  proven place in the save.
 - **Saints Row 2, in the game:** crack one safe between two saves, and save after
   the last story mission. The [format page](../formats/saints-row-2-save.md) says
   what each would settle.
-- **Unused code:** the disk tile cache in `src/capabilities/world_map/cache.rs`; the
-  app keeps its tiles in memory.

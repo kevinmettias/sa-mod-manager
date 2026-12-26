@@ -1,6 +1,6 @@
 //! Reading and writing a set's index and metadata files, listing sets and finding a revision in an index.
 
-use super::{Path, SaveSetIndex, AppError, index_path, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, fs, write_text_atomic, SaveSetMeta, meta_path, SaveSetSummary, save_sets_root, SaveSetRevision};
+use super::{Path, safe_name, SaveSetIndex, AppError, index_path, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, fs, write_text_atomic, SaveSetMeta, meta_path, SaveSetSummary, save_sets_root, SaveSetRevision};
 
 pub(crate) fn read_save_set_index(
     game_root: &Path,
@@ -10,9 +10,13 @@ pub(crate) fn read_save_set_index(
     let path = index_path(game_root, name);
     let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read save-set index {}", path.display()))?;
-    let index: SaveSetIndex = serde_json::from_str(&text).map_err(|err| {
+    let mut index: SaveSetIndex = serde_json::from_str(&text).map_err(|err| {
         AppError::Usage(format!("invalid save-set index {}: {err}", path.display()))
     })?;
+    if !is_same_set_folder(&index.name, name)
+    {
+        index.name = name.to_string();
+    }
     let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
     for revision in &index.revisions
     {
@@ -127,9 +131,14 @@ pub(crate) fn list_save_sets(
         let Ok(text) = read_capped(&index_path, MAX_CONTROL_FILE_BYTES) else {
             continue;
         };
-        let Ok(index) = serde_json::from_str::<SaveSetIndex>(&text) else {
+        let Ok(mut index) = serde_json::from_str::<SaveSetIndex>(&text) else {
             continue;
         };
+        if let Some(name) = path.file_name().and_then(|name| return name.to_str())
+            && !is_same_set_folder(&index.name, name)
+        {
+            index.name = name.to_string();
+        }
         let meta = read_meta(game_root, &index.name).ok();
         sets.push(SaveSetSummary {
             name: index.name.clone(),
@@ -152,8 +161,21 @@ pub(super) fn read_meta(game_root: &Path, name: &str) -> Result<SaveSetMeta, App
     let path = meta_path(game_root, name);
     let text = read_capped(&path, MAX_CONTROL_FILE_BYTES)
         .with_context(|| format!("read save-set metadata {}", path.display()))?;
-    return serde_json::from_str(&text)
-        .map_err(|err| AppError::Usage(format!("invalid save-set metadata: {err}")));
+    let mut meta: SaveSetMeta = serde_json::from_str(&text)
+        .map_err(|err| AppError::Usage(format!("invalid save-set metadata: {err}")))?;
+    if !is_same_set_folder(&meta.name, name)
+    {
+        meta.name = name.to_string();
+    }
+    return Ok(meta);
+}
+
+/// Whether a set that calls itself `stored` lies in the folder of `name`. One
+/// whose folder was renamed goes by the new name: by the old one it would be
+/// written back to a folder of its own.
+fn is_same_set_folder(stored: &str, name: &str) -> bool
+{
+    return safe_name(stored).eq_ignore_ascii_case(&safe_name(name));
 }
 
 pub(crate) fn find_revision<'a>(

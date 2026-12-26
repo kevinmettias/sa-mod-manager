@@ -2,9 +2,9 @@
 
 use sha2::{Digest, Sha256};
 use super::super::save_sets::{
-    SaveRootSource, manifest_differences,
+    FolderHolder, SaveRootSource,
     manifest_for_roots, read_save_set_index,
-    is_revision_present,
+    is_reachable, is_revision_present,
 };
 use super::{SaveSession, Serialize, AppError, active_session, find_reparse_points, Path, list_sessions, state_directory, fs, read_profile_json};
 
@@ -37,6 +37,10 @@ pub(crate) fn preflight_save_session(
     {
         return Err(AppError::Usage(busy_session_message(&active)));
     }
+    if let Some(root) = roots.iter().find(|root| return !is_reachable(root.path))
+    {
+        return Err(AppError::Usage(format!("the save folder {} cannot be reached", root.path.display())));
+    }
     // Cloud-sync clients materialize placeholders as reparse points even when
     // the path itself has no cloud-specific name, so inspect the trees too.
     let mut cloud_sync = roots
@@ -51,48 +55,44 @@ pub(crate) fn preflight_save_session(
         });
     }
     let actual_manifests = manifest_for_roots(game_root, roots)?;
-    let mut external_changes = index
-        .last_live
-        .as_ref()
-        .map(|expected| manifest_differences(expected, &actual_manifests))
-        .unwrap_or_default();
-    // The folder holds this set's line when it holds what the set last left
-    // there; a set never played (created empty or from another set) owns none.
-    let mut live_owned = index.last_live.is_some() && external_changes.is_empty();
+    // The folder's record names the set whose saves it holds. Changes since then
+    // are that set's progress, whichever set is being launched.
+    let holder = FolderHolder::find(game_root, save_set, roots, &actual_manifests);
+    let changes = holder.changes(&actual_manifests);
+    let mut external_changes = Vec::new();
     let mut warnings = game_version_warnings(game_root, save_set);
-    // A session leaves its saves in the save folder, so the folder holds the
-    // line of whichever set played last. Exactly that set's saves are a switch
-    // of line, not a change made outside the manager: that set already
-    // captured them, and this session swaps its own in.
-    if !external_changes.is_empty()
+    match &holder.set
     {
-        let holders = other_sets_holding_live(game_root, save_set, &actual_manifests);
-        if !holders.is_empty()
+        Some(set) if set.is(game_root, save_set) => external_changes = changes,
+        Some(other) =>
         {
-            external_changes.clear();
-            live_owned = true;
-            if holders.len() == 1
+            let name = &other.name;
+            let install = if other.is(game_root, name) { String::new() } else { format!(" of {}", other.game_root.display()) };
+            warnings.push(if other.is_install_gone()
             {
-                let holder = holders.first().map(String::as_str).unwrap_or("");
-                warnings.push(format!(
-                    "the save folder holds save set `{holder}`'s saves; this session swaps in `{save_set}`'s (`{holder}` keeps its own)"
-                ));
+                format!("the save folder holds save set `{name}`{install}'s saves, and that install is not there now; `{save_set}` keeps them as a revision it does not go on from")
+            }
+            else if changes.is_empty()
+            {
+                format!("the save folder holds save set `{name}`{install}'s saves; this session swaps in `{save_set}`'s (`{name}` keeps its own)")
             }
             else
             {
-                warnings.push(format!(
-                    "the save folder holds saves from save sets `{}`; this session swaps in `{save_set}`'s (each keeps its own)",
-                    holders.join("`, `")
-                ));
-            }
+                format!("the save folder holds save set `{name}`{install}'s saves, changed since its last session; `{name}` keeps them as its newest revision and this session swaps in `{save_set}`'s")
+            });
         }
+        None => warnings.push(format!(
+            "the save folder holds saves that no save set has; they come back when the session ends, and what is played goes to `{save_set}` only"
+        )),
     }
+    let live_owned = holder.set.is_some();
     let mod_configuration_warnings_value = mod_configuration_warnings(game_root, save_set, profile);
     warnings.extend(mod_configuration_warnings_value);
     return Ok(SaveSessionPreflight {
         revision: revision.id.clone(),
         cloud_sync,
         external_changes,
+        holder,
         live_owned,
         warnings,
     });
@@ -144,6 +144,9 @@ pub(crate) struct SaveSessionPreflight
     pub(crate) revision: String,
     pub(crate) cloud_sync: bool,
     pub(crate) external_changes: Vec<String>,
+    /// The record the changes were compared with.
+    #[serde(skip)]
+    pub(crate) holder: FolderHolder,
     /// Non-blocking compatibility warnings: the set was last used with a
     /// different game variant or executable revision.
     pub(crate) warnings: Vec<String>,
@@ -272,29 +275,4 @@ pub(super) fn game_version_warnings(game_root: &Path, save_set: &str) -> Vec<Str
         ));
     }
     return warnings;
-}
-
-/// Every other save set of this game whose recorded live saves are exactly what
-/// the save folder holds now: sets whose sessions last left their saves there.
-fn other_sets_holding_live(
-    game_root: &Path,
-    save_set: &str,
-    actual: &[super::super::save_sets::SaveRootManifest],
-) -> Vec<String>
-{
-    let Ok(sets) = super::super::save_sets::list_save_sets(game_root) else
-    {
-        return Vec::new();
-    };
-    return sets
-        .into_iter()
-        .filter(|set| set.name != save_set)
-        .filter(|set| {
-            return read_save_set_index(game_root, &set.name)
-                .ok()
-                .and_then(|index| index.last_live)
-                .is_some_and(|recorded| manifest_differences(&recorded, actual).is_empty());
-        })
-        .map(|set| set.name)
-        .collect();
 }

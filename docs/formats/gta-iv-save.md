@@ -134,7 +134,7 @@ Sources:
   club management (8). *Confidence: verified on SGTA402, SGTA403 and SGTA414,
   all 100% saves.* *Source: GTAMods List of statistics (GTA4).*
 
-## How the game counts 100% (script globals, base game)
+## How the game counts 100% (script globals)
 
 The base game's scripts keep their own table of what counts. The script globals
 start at the block 3 anchor + 20076, so global *g* is at anchor + 20076 + 4*g*. An
@@ -170,8 +170,91 @@ saves 2026-12-26.*
   boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12
   shows and 13 strip club. The required mask is 0 until the friendship starts, then
   14784 for Little Jacob, 13232 for Brucie and 14560 for Packie.
-- The save keeps no list of the cars exported or the targets killed that has been
-  found; each series is one entry.
+- **Exotic Exports:** global 64548 is an array of ten words, one per car, in the
+  order Banshee, Cavalcade, Feltzer, Intruder, Patriot, PMP 600, Sabre GT, NRG 900,
+  PCJ 600, Sanchez. 2 means delivered. All are 2 in SGTA400, where statistic 469
+  ("Number of Exotic Exports done") is 10, and 0 in the two early saves, where it is
+  0. *Source: `roman10m.sco` for the order.*
+- **Assassinations:** global 15946 is an array of 57 contacts of 111 words. Contact 19
+  is the Fixer. Words 46 to 54 are 1 for each job done, in the order of play, and
+  words 63 to 71 say which target has that place. The order is drawn for every game;
+  before the series starts all are 0. So target *k* is done when a place that holds
+  *k* is done. *Verified on SGTA400 (nine done) and as zeros in 404 and 412.*
+
+### Missions
+
+Each of the three games has a table of all its missions, passed or not: a count, then
+records of 28 words. *Confidence: verified. Source: SGTA400 to 404, 412 and 414 saves
+2026-12-26; the titles are the games' own text.*
+
+| | Global of the count | Records | First record, from the block 3 anchor |
+|---|---|---|---|
+| Base game | 26758 | 210 | 127112 |
+| The Lost and Damned | 20913 | 200 | 103732 |
+| The Ballad of Gay Tony | 22960 | 200 | 111920 |
+
+- Word 2 is the number of the mission, words 5 to 8 the text key of its title, and
+  words 9 to 16 its script. Word 25 is the number of attempts.
+- Word 26 is 1 when the mission counts toward 100%. It is the same in every save of
+  a game, so it is not a count of times passed.
+- Bit 3 of word 27 is set once the mission is passed.
+- Counting and passed together give 86, 15 and 21 missions in SGTA400, 404 and 412,
+  22 in SGTA401 and 25 in SGTA402 and 403: the game's own number each time.
+- 87 missions of the base game are marked as counting, but "If the Price is Right" (91)
+  and "A Dish Served Cold" (92) are the two ways to go on, so 86 can be done. The
+  last mission has one record, 50094, whichever of the two endings it was.
+- A mission in two parts counts once: the first parts 40, 48 and 69 of the base game
+  and 124 of The Ballad of Gay Tony do not count.
+
+### The episodes
+
+The two episodes keep the same tables at other places. *Confidence: verified for the
+totals, the weights and the sum, on SGTA401, 402, 403 and 414, all at 100%. As every
+entry is done in them, the order inside a table is **inferred** from the scripts, and
+that a 0 means missing from the base game.*
+
+| Category | The Lost and Damned | The Ballad of Gay Tony |
+|---|---|---|
+| Table of the eight categories, from the anchor | 126928 | 135200 |
+| Story missions | 22 of weight 60 | 25 of weight 60 |
+| Services | 10: Angus' bike thefts, Stubbs' dirty laundry | 10: club management |
+| Minigames | 5: pool, darts, air hockey, arm wrestling | 10: pool, darts, air hockey, golf, champagne drinking, dancing, cage fighting |
+| Friends | 5: Terry and Clay | 5: Armando and Henrique |
+| Special abilities | 5: one entry | none |
+| Random characters | 5: Dave Grossman, Malc | 5: Arnaud, Daisie, Margot |
+| Collectibles | 10: seagulls, gang wars, bike races | 10: seagulls, drug wars, triathlons, base jumps |
+
+- Bowling and QUB3D stand in the minigame table of both episodes and do not count.
+- The friends of an episode are one entry, done after seven activities. The checklist
+  lists the seven. Each is one bit, and the friend scripts name every number:
+
+  | Activity | The Lost and Damned | The Ballad of Gay Tony |
+  |---|---|---|
+  | Air hockey | 6 | 6 |
+  | Darts | 10 | 11 |
+  | Drinking | 11 | 12 |
+  | Eating | 12 | 13 |
+  | Golf | | 15 |
+  | Pool | 18 | 20 |
+  | Shows | 20 | |
+  | Strip club | 21 | 23 |
+
+  The Lost and Damned holds the required and the done mask in protected variables, at
+  anchor + 177200 + handle, with handles 116 and 120. The Ballad of Gay Tony holds them
+  in the plain globals 43063 and 43064.
+- The 50 unique stunt jumps of block 15 exist in the episodes too, with their own
+  flags: all 50 are done in SGTA401 and SGTA402 and none in SGTA403 and SGTA414. The
+  episodes do not count them.
+- The Ballad of Gay Tony keeps the best score of each mission as a float statistic,
+  from 0 to 100, and -1 before there is one: 189, 190, 193, 194, 202, 213 to 227, 230
+  to 234 and 237. "Blog This!" has two, one for each part, which makes 26.
+  SGTA402 holds 26 times 100; SGTA403 and 414 hold 17 lower scores and nine times -1.
+
+### Random characters
+
+Statistic 286 counts the random characters met: 13 in SGTA400, 1 in the two early
+saves. The game has fourteen and counts ten. The other four are Cherise, Clarence,
+Ivan and Jeff; no state for one of them has been found, only the count.
 
 ## Save selection at startup and in-game recency
 

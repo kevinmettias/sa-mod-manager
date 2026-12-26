@@ -1,7 +1,9 @@
 # GTA IV progress checklist data for the base game and its two episodes. The
 # three share one save format; the size of the saved script data, in
 # header.globals_size, tells them apart. Sources: docs/formats/gta-iv-save.md.
-# The weights of the base game's categories are the shares its own 100% gives them.
+# The weights are the shares the games' own 100% gives the categories. A category
+# the game does not count says so in its name and weighs 0, so that only the
+# percentage by item includes it.
 
 [[game_percent]]
 field = "stats.game_progress"
@@ -15,33 +17,101 @@ when = { field = "header.globals_size", equals = 39279 }
 field = "stats.tbogt.game_progress"
 when = { field = "header.globals_size", equals = 43847 }
 
-# One item per contact: the game keeps a percentage for each and the item is
-# done at 100. The contact progress in the save layout shows partial progress.
 [[category]]
-id = "story_contacts"
-name = "Story missions, by contact"
+id = "story_missions"
+name = "Story missions"
 weight = 60
 when = { field = "header.globals_size", equals = 65055 }
+# The missions the game counts, each once even when it has two parts. The end of the
+# story has one of two missions, whichever was chosen.
+state = { verify_count = "completion.category[0].done" }
 item = [
-    { id = "contact-roman", name = "Roman Bellic", state = { field = "stats.contact.roman", at_least = 100.0 } },
-    { id = "contact-vlad", name = "Vlad Glebov", state = { field = "stats.contact.vlad", at_least = 100.0 } },
-    { id = "contact-jacob", name = "Little Jacob", state = { field = "stats.contact.jacob", at_least = 100.0 } },
-    { id = "contact-faustin", name = "Mikhail Faustin", state = { field = "stats.contact.faustin", at_least = 100.0 } },
-    { id = "contact-manny", name = "Manny Escuela", state = { field = "stats.contact.manny", at_least = 100.0 } },
-    { id = "contact-elizabeta", name = "Elizabeta Torres", state = { field = "stats.contact.elizabeta", at_least = 100.0 } },
-    { id = "contact-dwayne", name = "Dwayne Forge", state = { field = "stats.contact.dwayne", at_least = 100.0 } },
-    { id = "contact-brucie", name = "Brucie Kibbutz", state = { field = "stats.contact.brucie", at_least = 100.0 } },
-    { id = "contact-playboy", name = "Playboy X", state = { field = "stats.contact.playboy", at_least = 100.0 } },
-    { id = "contact-francis", name = "Francis McReary", state = { field = "stats.contact.francis", at_least = 100.0 } },
-    { id = "contact-ulpaper", name = "United Liberty Paper", state = { field = "stats.contact.ulpaper", at_least = 100.0 } },
-    { id = "contact-packie", name = "Patrick McReary", state = { field = "stats.contact.packie", at_least = 100.0 } },
-    { id = "contact-ray", name = "Ray Boccino", state = { field = "stats.contact.ray", at_least = 100.0 } },
-    { id = "contact-gerry", name = "Gerald McReary", state = { field = "stats.contact.gerry", at_least = 100.0 } },
-    { id = "contact-derrick", name = "Derrick McReary", state = { field = "stats.contact.derrick", at_least = 100.0 } },
-    { id = "contact-bernie", name = "Bernie Crane", state = { field = "stats.contact.bernie", at_least = 100.0 } },
-    { id = "contact-bell", name = "Phil Bell", state = { field = "stats.contact.bell", at_least = 100.0 } },
-    { id = "contact-gambetti", name = "Jon Gravelli", state = { field = "stats.contact.gambetti", at_least = 100.0 } },
-    { id = "contact-jimmy", name = "Jimmy Pegorino", state = { field = "stats.contact.jimmy", at_least = 100.0 } },
+    { id = "mission-1", name = "Roman: The Cousins Bellic", state = { array = "completion.missions", where = { field = "number", equals = 1 }, field = "flags", bit = 3 } },
+    { id = "mission-2", name = "Roman: It's Your Call", state = { array = "completion.missions", where = { field = "number", equals = 2 }, field = "flags", bit = 3 } },
+    { id = "mission-3", name = "Roman: Three's a Crowd", state = { array = "completion.missions", where = { field = "number", equals = 3 }, field = "flags", bit = 3 } },
+    { id = "mission-4", name = "Roman: Bleed Out", state = { array = "completion.missions", where = { field = "number", equals = 4 }, field = "flags", bit = 3 } },
+    { id = "mission-5", name = "Roman: Easy Fare", state = { array = "completion.missions", where = { field = "number", equals = 5 }, field = "flags", bit = 3 } },
+    { id = "mission-6", name = "Roman: Jamaican Heat", state = { array = "completion.missions", where = { field = "number", equals = 6 }, field = "flags", bit = 3 } },
+    { id = "mission-7", name = "Roman: Uncle Vlad", state = { array = "completion.missions", where = { field = "number", equals = 7 }, field = "flags", bit = 3 } },
+    { id = "mission-9", name = "Roman: Logging On", state = { array = "completion.missions", where = { field = "number", equals = 9 }, field = "flags", bit = 3 } },
+    { id = "mission-11", name = "Roman: Roman's Sorrow", state = { array = "completion.missions", where = { field = "number", equals = 11 }, field = "flags", bit = 3 } },
+    { id = "mission-12", name = "Roman: Hostile Negotiation", state = { array = "completion.missions", where = { field = "number", equals = 12 }, field = "flags", bit = 3 } },
+    { id = "mission-13", name = "Roman: Weekend at Florian's", state = { array = "completion.missions", where = { field = "number", equals = 13 }, field = "flags", bit = 3 } },
+    { id = "mission-14", name = "Roman: That Special Someone", state = { array = "completion.missions", where = { field = "number", equals = 14 }, field = "flags", bit = 3 } },
+    { id = "mission-15", name = "Vlad: Bull in a China Shop", state = { array = "completion.missions", where = { field = "number", equals = 15 }, field = "flags", bit = 3 } },
+    { id = "mission-16", name = "Vlad: Hung Out to Dry", state = { array = "completion.missions", where = { field = "number", equals = 16 }, field = "flags", bit = 3 } },
+    { id = "mission-17", name = "Vlad: Clean Getaway", state = { array = "completion.missions", where = { field = "number", equals = 17 }, field = "flags", bit = 3 } },
+    { id = "mission-18", name = "Vlad: Ivan the Not So Terrible", state = { array = "completion.missions", where = { field = "number", equals = 18 }, field = "flags", bit = 3 } },
+    { id = "mission-96", name = "Michelle: First Date", state = { array = "completion.missions", where = { field = "number", equals = 96 }, field = "flags", bit = 3 } },
+    { id = "mission-19", name = "Little Jacob: Concrete Jungle", state = { array = "completion.missions", where = { field = "number", equals = 19 }, field = "flags", bit = 3 } },
+    { id = "mission-20", name = "Little Jacob: Shadow", state = { array = "completion.missions", where = { field = "number", equals = 20 }, field = "flags", bit = 3 } },
+    { id = "mission-22", name = "Faustin: Crime and Punishment", state = { array = "completion.missions", where = { field = "number", equals = 22 }, field = "flags", bit = 3 } },
+    { id = "mission-23", name = "Faustin: Do You Have Protection?", state = { array = "completion.missions", where = { field = "number", equals = 23 }, field = "flags", bit = 3 } },
+    { id = "mission-24", name = "Faustin: Final Destination", state = { array = "completion.missions", where = { field = "number", equals = 24 }, field = "flags", bit = 3 } },
+    { id = "mission-25", name = "Faustin: No Love Lost", state = { array = "completion.missions", where = { field = "number", equals = 25 }, field = "flags", bit = 3 } },
+    { id = "mission-26", name = "Faustin: Rigged to Blow", state = { array = "completion.missions", where = { field = "number", equals = 26 }, field = "flags", bit = 3 } },
+    { id = "mission-27", name = "Faustin: The Master and the Molotov", state = { array = "completion.missions", where = { field = "number", equals = 27 }, field = "flags", bit = 3 } },
+    { id = "mission-28", name = "Faustin: Russian Revolution", state = { array = "completion.missions", where = { field = "number", equals = 28 }, field = "flags", bit = 3 } },
+    { id = "mission-29", name = "Manny: Escuela of the Streets", state = { array = "completion.missions", where = { field = "number", equals = 29 }, field = "flags", bit = 3 } },
+    { id = "mission-30", name = "Manny: Street Sweeper", state = { array = "completion.missions", where = { field = "number", equals = 30 }, field = "flags", bit = 3 } },
+    { id = "mission-31", name = "Manny: The Puerto Rican Connection", state = { array = "completion.missions", where = { field = "number", equals = 31 }, field = "flags", bit = 3 } },
+    { id = "mission-32", name = "Elizabeta: Luck of the Irish", state = { array = "completion.missions", where = { field = "number", equals = 32 }, field = "flags", bit = 3 } },
+    { id = "mission-33", name = "Elizabeta: Blow Your Cover", state = { array = "completion.missions", where = { field = "number", equals = 33 }, field = "flags", bit = 3 } },
+    { id = "mission-34", name = "Elizabeta: The Snow Storm", state = { array = "completion.missions", where = { field = "number", equals = 34 }, field = "flags", bit = 3 } },
+    { id = "mission-35", name = "Elizabeta: Have a Heart", state = { array = "completion.missions", where = { field = "number", equals = 35 }, field = "flags", bit = 3 } },
+    { id = "mission-36", name = "Dwayne: Ruff Rider", state = { array = "completion.missions", where = { field = "number", equals = 36 }, field = "flags", bit = 3 } },
+    { id = "mission-37", name = "Dwayne: Undress to Kill", state = { array = "completion.missions", where = { field = "number", equals = 37 }, field = "flags", bit = 3 } },
+    { id = "mission-38", name = "Brucie: Search and Delete", state = { array = "completion.missions", where = { field = "number", equals = 38 }, field = "flags", bit = 3 } },
+    { id = "mission-39", name = "Brucie: Easy as Can Be", state = { array = "completion.missions", where = { field = "number", equals = 39 }, field = "flags", bit = 3 } },
+    { id = "mission-41", name = "Brucie: Out of the Closet", state = { array = "completion.missions", where = { field = "number", equals = 41 }, field = "flags", bit = 3 } },
+    { id = "mission-42", name = "Brucie: No. 1", state = { array = "completion.missions", where = { field = "number", equals = 42 }, field = "flags", bit = 3 } },
+    { id = "mission-44", name = "Playboy X: Photo Shoot", state = { array = "completion.missions", where = { field = "number", equals = 44 }, field = "flags", bit = 3 } },
+    { id = "mission-45", name = "Playboy X: Deconstruction for Beginners", state = { array = "completion.missions", where = { field = "number", equals = 45 }, field = "flags", bit = 3 } },
+    { id = "mission-46", name = "Playboy X: The Holland Play", state = { array = "completion.missions", where = { field = "number", equals = 46 }, field = "flags", bit = 3 } },
+    { id = "mission-47", name = "Francis: Call and Collect", state = { array = "completion.missions", where = { field = "number", equals = 47 }, field = "flags", bit = 3 } },
+    { id = "mission-49", name = "Francis: Final Interview", state = { array = "completion.missions", where = { field = "number", equals = 49 }, field = "flags", bit = 3 } },
+    { id = "mission-50", name = "Francis: Holland Nights", state = { array = "completion.missions", where = { field = "number", equals = 50 }, field = "flags", bit = 3 } },
+    { id = "mission-51", name = "Francis: Lure", state = { array = "completion.missions", where = { field = "number", equals = 51 }, field = "flags", bit = 3 } },
+    { id = "mission-52", name = "Francis: Blood Brothers", state = { array = "completion.missions", where = { field = "number", equals = 52 }, field = "flags", bit = 3 } },
+    { id = "mission-53", name = "Francis: Undertaker", state = { array = "completion.missions", where = { field = "number", equals = 53 }, field = "flags", bit = 3 } },
+    { id = "mission-54", name = "United Liberty Paper: Wrong is Right", state = { array = "completion.missions", where = { field = "number", equals = 54 }, field = "flags", bit = 3 } },
+    { id = "mission-55", name = "United Liberty Paper: Portrait of a Killer", state = { array = "completion.missions", where = { field = "number", equals = 55 }, field = "flags", bit = 3 } },
+    { id = "mission-56", name = "United Liberty Paper: Dust Off", state = { array = "completion.missions", where = { field = "number", equals = 56 }, field = "flags", bit = 3 } },
+    { id = "mission-57", name = "United Liberty Paper: Paper Trail", state = { array = "completion.missions", where = { field = "number", equals = 57 }, field = "flags", bit = 3 } },
+    { id = "mission-58", name = "Packie: Harboring a Grudge", state = { array = "completion.missions", where = { field = "number", equals = 58 }, field = "flags", bit = 3 } },
+    { id = "mission-59", name = "Packie: Waste Not Want Knots", state = { array = "completion.missions", where = { field = "number", equals = 59 }, field = "flags", bit = 3 } },
+    { id = "mission-60", name = "Packie: Three Leaf Clover", state = { array = "completion.missions", where = { field = "number", equals = 60 }, field = "flags", bit = 3 } },
+    { id = "mission-61", name = "Ray: A Long Way to Fall", state = { array = "completion.missions", where = { field = "number", equals = 61 }, field = "flags", bit = 3 } },
+    { id = "mission-62", name = "Ray: Taking in the Trash", state = { array = "completion.missions", where = { field = "number", equals = 62 }, field = "flags", bit = 3 } },
+    { id = "mission-63", name = "Ray: Meltdown", state = { array = "completion.missions", where = { field = "number", equals = 63 }, field = "flags", bit = 3 } },
+    { id = "mission-64", name = "Ray: Museum Piece", state = { array = "completion.missions", where = { field = "number", equals = 64 }, field = "flags", bit = 3 } },
+    { id = "mission-65", name = "Ray: No Way on the Subway", state = { array = "completion.missions", where = { field = "number", equals = 65 }, field = "flags", bit = 3 } },
+    { id = "mission-66", name = "Ray: Late Checkout", state = { array = "completion.missions", where = { field = "number", equals = 66 }, field = "flags", bit = 3 } },
+    { id = "mission-67", name = "Gerald: Actions Speak Louder than Words", state = { array = "completion.missions", where = { field = "number", equals = 67 }, field = "flags", bit = 3 } },
+    { id = "mission-68", name = "Gerald: I Need Your Clothes, Your Boots, and Your Motorcycle", state = { array = "completion.missions", where = { field = "number", equals = 68 }, field = "flags", bit = 3 } },
+    { id = "mission-70", name = "Gerald: I'll Take Her", state = { array = "completion.missions", where = { field = "number", equals = 70 }, field = "flags", bit = 3 } },
+    { id = "mission-71", name = "Gerald: She's a Keeper", state = { array = "completion.missions", where = { field = "number", equals = 71 }, field = "flags", bit = 3 } },
+    { id = "mission-72", name = "Gerald: Diamonds are a Girl's Best Friend", state = { array = "completion.missions", where = { field = "number", equals = 72 }, field = "flags", bit = 3 } },
+    { id = "mission-73", name = "Derrick: Smackdown", state = { array = "completion.missions", where = { field = "number", equals = 73 }, field = "flags", bit = 3 } },
+    { id = "mission-74", name = "Derrick: Babysitting", state = { array = "completion.missions", where = { field = "number", equals = 74 }, field = "flags", bit = 3 } },
+    { id = "mission-75", name = "Derrick: Tunnel of Death", state = { array = "completion.missions", where = { field = "number", equals = 75 }, field = "flags", bit = 3 } },
+    { id = "mission-76", name = "Bernie: Hating the Haters", state = { array = "completion.missions", where = { field = "number", equals = 76 }, field = "flags", bit = 3 } },
+    { id = "mission-77", name = "Bernie: Union Drive", state = { array = "completion.missions", where = { field = "number", equals = 77 }, field = "flags", bit = 3 } },
+    { id = "mission-78", name = "Bernie: Buoys Ahoy", state = { array = "completion.missions", where = { field = "number", equals = 78 }, field = "flags", bit = 3 } },
+    { id = "mission-79", name = "Phil Bell: Catch the Wave", state = { array = "completion.missions", where = { field = "number", equals = 79 }, field = "flags", bit = 3 } },
+    { id = "mission-81", name = "Phil Bell: Trespass", state = { array = "completion.missions", where = { field = "number", equals = 81 }, field = "flags", bit = 3 } },
+    { id = "mission-82", name = "Phil Bell: Truck Hustle", state = { array = "completion.missions", where = { field = "number", equals = 82 }, field = "flags", bit = 3 } },
+    { id = "mission-83", name = "Phil Bell: To Live and Die in Alderney", state = { array = "completion.missions", where = { field = "number", equals = 83 }, field = "flags", bit = 3 } },
+    { id = "mission-84", name = "Pegorino: Pegorino's Pride", state = { array = "completion.missions", where = { field = "number", equals = 84 }, field = "flags", bit = 3 } },
+    { id = "mission-85", name = "Pegorino: Payback", state = { array = "completion.missions", where = { field = "number", equals = 85 }, field = "flags", bit = 3 } },
+    { id = "mission-86", name = "Pegorino: Flatline", state = { array = "completion.missions", where = { field = "number", equals = 86 }, field = "flags", bit = 3 } },
+    { id = "mission-87", name = "Pegorino: Pest Control", state = { array = "completion.missions", where = { field = "number", equals = 87 }, field = "flags", bit = 3 } },
+    { id = "mission-88", name = "Gravelli: Entourage", state = { array = "completion.missions", where = { field = "number", equals = 88 }, field = "flags", bit = 3 } },
+    { id = "mission-89", name = "Gravelli: Dining Out", state = { array = "completion.missions", where = { field = "number", equals = 89 }, field = "flags", bit = 3 } },
+    { id = "mission-90", name = "Gravelli: Liquidize the Assets", state = { array = "completion.missions", where = { field = "number", equals = 90 }, field = "flags", bit = 3 } },
+    { id = "mission-91", name = "Finale: If the Price is Right or A Dish Served Cold", state = { array = "completion.missions", where = { field = "number", any = [91, 92] }, field = "flags", bit = 3 } },
+    { id = "mission-93", name = "Finale: Mr. and Mrs. Bellic", state = { array = "completion.missions", where = { field = "number", equals = 93 }, field = "flags", bit = 3 } },
+    { id = "mission-50094", name = "Finale: Out of Commission or A Revenger's Tragedy", state = { array = "completion.missions", where = { field = "number", equals = 50094 }, field = "flags", bit = 3 } },
 ]
 
 [[category]]
@@ -77,14 +147,41 @@ item = [
 ]
 
 [[category]]
-id = "exports_and_assassinations"
-name = "Exotic Exports and assassinations"
-weight = 4
+id = "exotic_exports"
+name = "Exotic Exports"
+weight = 2
 when = { field = "header.globals_size", equals = 65055 }
-# The save keeps one flag for each series, not which cars or targets are done.
+state = { array = "completion.exotic_exports", equals = 2, verify_count = "stats.exotic_exports_done" }
 item = [
-    { id = "exotic_exports", name = "Exotic Exports: all ten cars", state = { field = "completion.services[1].done", equals = 1 } },
-    { id = "assassinations", name = "The Fixer: all nine assassinations", state = { field = "completion.services[2].done", equals = 1 } },
+    { id = "export-banshee", name = "Banshee" },
+    { id = "export-cavalcade", name = "Cavalcade" },
+    { id = "export-feltzer", name = "Feltzer" },
+    { id = "export-intruder", name = "Intruder" },
+    { id = "export-patriot", name = "Patriot" },
+    { id = "export-pmp_600", name = "PMP 600" },
+    { id = "export-sabre_gt", name = "Sabre GT" },
+    { id = "export-nrg_900", name = "NRG 900" },
+    { id = "export-pcj_600", name = "PCJ 600" },
+    { id = "export-sanchez", name = "Sanchez" },
+]
+
+[[category]]
+id = "assassinations"
+name = "The Fixer: assassinations"
+weight = 2
+when = { field = "header.globals_size", equals = 65055 }
+# Every game draws its own order. Before the first job no target has a place, and
+# none is done.
+item = [
+    { id = "assassination-1", name = "Water Hazard", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [0] }, equals = 1 } },
+    { id = "assassination-2", name = "Hook, Line and Sinker", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [1] }, equals = 1 } },
+    { id = "assassination-3", name = "Migration Control", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [2] }, equals = 1 } },
+    { id = "assassination-4", name = "R.U.B. Down", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [3] }, equals = 1 } },
+    { id = "assassination-5", name = "Dead End", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [4] }, equals = 1 } },
+    { id = "assassination-6", name = "Industrial Action", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [5] }, equals = 1 } },
+    { id = "assassination-7", name = "Derelict Target", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [6] }, equals = 1 } },
+    { id = "assassination-8", name = "Taken Out", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [7] }, equals = 1 } },
+    { id = "assassination-9", name = "Bailing Out for Good", state = { array = "completion.assassinations_done", where = { array = "completion.assassination_targets", any = [8] }, equals = 1 } },
 ]
 
 [[category]]
@@ -153,7 +250,7 @@ name = "Vigilante missions"
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
-state = { count_field = "stats.vigilante_levels_done" }
+state = { count_field = "stats.vigilante_levels_done", in_order = true }
 
 [[category]]
 id = "drug_deliveries"
@@ -161,7 +258,7 @@ name = "Drug deliveries for Little Jacob"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 10, id_format = "drug_deliveries-{:02}", name_format = "Drug delivery {n}" }
-state = { count_field = "stats.drug_packages_delivered" }
+state = { count_field = "stats.drug_packages_delivered", in_order = true }
 
 [[category]]
 id = "car_thefts"
@@ -169,7 +266,7 @@ name = "Car thefts for Stevie"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 30, id_format = "car_thefts-{:02}", name_format = "Car theft {n}" }
-state = { count_field = "stats.cars_sold_to_stevie" }
+state = { count_field = "stats.cars_sold_to_stevie", in_order = true }
 
 [[category]]
 id = "unique_stunt_jumps"
@@ -231,89 +328,302 @@ item = [
 ]
 
 [[category]]
-id = "tlad_contacts"
-name = "Story missions, by contact"
+id = "random_characters_met"
+name = "Not counted by the game: random characters met"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+# The game has fourteen and counts ten of them. The other four are Cherise, Clarence,
+# Ivan and Jeff; the first three live only when the story spared them.
+items = { count = 14, id_format = "character_met-{:02}", name_format = "Random character {n}" }
+state = { count_field = "stats.random_characters_met", in_order = true }
+
+[[category]]
+id = "tlad_story_missions"
+name = "Story missions"
+weight = 60
 when = { field = "header.globals_size", equals = 39279 }
+# The missions the episode counts, each once even when it has two parts.
+state = { verify_count = "completion.tlad.category[0].done" }
 item = [
-    { id = "tlad-billy", name = "Billy Grey", state = { field = "stats.tlad.contact.billy", at_least = 100.0 } },
-    { id = "tlad-jim", name = "Jim Fitzgerald", state = { field = "stats.tlad.contact.jim", at_least = 100.0 } },
-    { id = "tlad-stubbs", name = "Thomas Stubbs", state = { field = "stats.tlad.contact.stubbs", at_least = 100.0 } },
-    { id = "tlad-ashley", name = "Ashley Butler", state = { field = "stats.tlad.contact.ashley", at_least = 100.0 } },
-    { id = "tlad-elizabeta", name = "Elizabeta Torres", state = { field = "stats.tlad.contact.elizabeta", at_least = 100.0 } },
-    { id = "tlad-ray", name = "Ray Boccino", state = { field = "stats.tlad.contact.ray", at_least = 100.0 } },
+    { id = "tlad-mission-97", name = "Billy: Clean and Serene", state = { array = "completion.tlad.missions", where = { field = "number", equals = 97 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-98", name = "Billy: Angels in America", state = { array = "completion.tlad.missions", where = { field = "number", equals = 98 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-99", name = "Billy: It's War", state = { array = "completion.tlad.missions", where = { field = "number", equals = 99 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-100", name = "Billy: Action/Reaction", state = { array = "completion.tlad.missions", where = { field = "number", equals = 100 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-101", name = "Billy: Buyer's Market", state = { array = "completion.tlad.missions", where = { field = "number", equals = 101 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-102", name = "Billy: This Shit's Cursed", state = { array = "completion.tlad.missions", where = { field = "number", equals = 102 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-103", name = "Jim: Liberty City Choppers", state = { array = "completion.tlad.missions", where = { field = "number", equals = 103 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-104", name = "Jim: Bad Cop Drop", state = { array = "completion.tlad.missions", where = { field = "number", equals = 104 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-106", name = "Jim: Hit the Pipe", state = { array = "completion.tlad.missions", where = { field = "number", equals = 106 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-107", name = "Jim: End of Chapter", state = { array = "completion.tlad.missions", where = { field = "number", equals = 107 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-108", name = "Jim: Bad Standing", state = { array = "completion.tlad.missions", where = { field = "number", equals = 108 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-109", name = "Stubbs: Politics", state = { array = "completion.tlad.missions", where = { field = "number", equals = 109 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-110", name = "Stubbs: Off Route", state = { array = "completion.tlad.missions", where = { field = "number", equals = 110 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-112", name = "Stubbs: Get Lost", state = { array = "completion.tlad.missions", where = { field = "number", equals = 112 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-113", name = "Ashley: Coming Down", state = { array = "completion.tlad.missions", where = { field = "number", equals = 113 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-114", name = "Ashley: Roman's Holiday", state = { array = "completion.tlad.missions", where = { field = "number", equals = 114 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-115", name = "Elizabeta: Heavy Toll", state = { array = "completion.tlad.missions", where = { field = "number", equals = 115 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-116", name = "Elizabeta: Marta Full of Grace", state = { array = "completion.tlad.missions", where = { field = "number", equals = 116 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-117", name = "Elizabeta: Shifting Weight", state = { array = "completion.tlad.missions", where = { field = "number", equals = 117 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-118", name = "Ray: Diamonds in the Rough", state = { array = "completion.tlad.missions", where = { field = "number", equals = 118 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-119", name = "Ray: Collector's Item", state = { array = "completion.tlad.missions", where = { field = "number", equals = 119 }, field = "flags", bit = 3 } },
+    { id = "tlad-mission-120", name = "Ray: Was It Worth It?", state = { array = "completion.tlad.missions", where = { field = "number", equals = 120 }, field = "flags", bit = 3 } },
 ]
-
-[[category]]
-id = "tlad_gang_wars"
-name = "Gang wars"
-when = { field = "header.globals_size", equals = 39279 }
-items = { count = 25, id_format = "tlad_gang_wars-{:02}", name_format = "Gang war {n}" }
-state = { count_field = "stats.tlad.gang_wars" }
-
-[[category]]
-id = "tlad_bike_races"
-name = "Bike races"
-when = { field = "header.globals_size", equals = 39279 }
-items = { count = 12, id_format = "tlad_bike_races-{:02}", name_format = "Bike race {n}" }
-state = { count_field = "stats.tlad.bike_race_wins" }
 
 [[category]]
 id = "tlad_bike_thefts"
 name = "Bikes delivered for Angus"
+weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 10, id_format = "tlad_bike_thefts-{:02}", name_format = "Bike delivery {n}" }
-state = { count_field = "stats.tlad.bikes_delivered" }
+state = { count_field = "stats.tlad.bikes_delivered", in_order = true }
 
 [[category]]
 id = "tlad_dirty_laundry"
 name = "Stubbs' dirty laundry"
+weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 5, id_format = "tlad_dirty_laundry-{:02}", name_format = "Dirty laundry {n}" }
-state = { count_field = "stats.tlad.dirty_laundry" }
+state = { count_field = "stats.tlad.dirty_laundry", in_order = true }
+
+[[category]]
+id = "tlad_minigames"
+name = "Minigames"
+weight = 5
+when = { field = "header.globals_size", equals = 39279 }
+state = { array = "completion.tlad.minigames", field = "done", equals = 1 }
+item = [
+    { id = "tlad-pool", name = "Pool" },
+    { id = "tlad-darts", name = "Darts" },
+    { id = "tlad-air_hockey", name = "Air hockey" },
+    { id = "tlad-arm_wrestling", name = "Arm wrestling" },
+]
+
+[[category]]
+id = "tlad_friend_activities"
+name = "Activities with friends"
+weight = 5
+when = { field = "header.globals_size", equals = 39279 }
+item = [
+    { id = "tlad-terry_and_clay-airhockey", name = "Terry and Clay: air hockey", state = { field = "completion.tlad.friend_activities[0].done", bit = 6 } },
+    { id = "tlad-terry_and_clay-darts", name = "Terry and Clay: darts", state = { field = "completion.tlad.friend_activities[0].done", bit = 10 } },
+    { id = "tlad-terry_and_clay-drinking", name = "Terry and Clay: drinking", state = { field = "completion.tlad.friend_activities[0].done", bit = 11 } },
+    { id = "tlad-terry_and_clay-eating", name = "Terry and Clay: eating", state = { field = "completion.tlad.friend_activities[0].done", bit = 12 } },
+    { id = "tlad-terry_and_clay-pool", name = "Terry and Clay: pool", state = { field = "completion.tlad.friend_activities[0].done", bit = 18 } },
+    { id = "tlad-terry_and_clay-show", name = "Terry and Clay: watch a show", state = { field = "completion.tlad.friend_activities[0].done", bit = 20 } },
+    { id = "tlad-terry_and_clay-strip_club", name = "Terry and Clay: strip club", state = { field = "completion.tlad.friend_activities[0].done", bit = 21 } },
+]
+
+[[category]]
+id = "tlad_friend_abilities"
+name = "Friends' special abilities"
+weight = 5
+when = { field = "header.globals_size", equals = 39279 }
+state = { array = "completion.tlad.friend_abilities", field = "done", equals = 1 }
+item = [
+    { id = "tlad-ability", name = "Terry and Clay: special ability" },
+]
+
+[[category]]
+id = "tlad_random_characters"
+name = "Random characters"
+weight = 5
+when = { field = "header.globals_size", equals = 39279 }
+state = { array = "completion.tlad.random_characters", field = "done", equals = 1 }
+item = [
+    { id = "tlad-character-dave", name = "Dave Grossman" },
+    { id = "tlad-character-malc", name = "Malc" },
+]
 
 [[category]]
 id = "tlad_seagulls"
 name = "Seagulls"
+weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 50, id_format = "tlad_seagulls-{:02}", name_format = "Seagull {n}" }
 state = { count_field = "stats.tlad.seagulls" }
 
 [[category]]
-id = "tbogt_contacts"
-name = "Story missions, by contact"
+id = "tlad_gang_wars"
+name = "Gang wars"
+weight = 3.3333333333333335
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 25, id_format = "tlad_gang_wars-{:02}", name_format = "Gang war {n}" }
+state = { count_field = "stats.tlad.gang_wars", in_order = true }
+
+[[category]]
+id = "tlad_bike_races"
+name = "Bike races"
+weight = 3.3333333333333335
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 12, id_format = "tlad_bike_races-{:02}", name_format = "Bike race {n}" }
+state = { count_field = "stats.tlad.bike_race_wins", in_order = true }
+
+[[category]]
+id = "tlad_unique_stunt_jumps"
+name = "Not counted by the game: unique stunt jumps"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 50, id_format = "tlad_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
+state = { array = "stunt_jump", field = "completed" }
+
+[[category]]
+id = "tbogt_story_missions"
+name = "Story missions"
+weight = 60
+when = { field = "header.globals_size", equals = 43847 }
+# The missions the episode counts, each once even when it has two parts.
+state = { verify_count = "completion.tbogt.category[0].done" }
+item = [
+    { id = "tbogt-mission-121", name = "Tony: I Luv LC", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 121 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-122", name = "Tony: Chinese Takeout", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 122 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-123", name = "Tony: Practice Swing", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 123 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-126", name = "Tony: Blog This!", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 126 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-125", name = "Tony: Boulevard Baby", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 125 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-127", name = "Tony: Bang Bang", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 127 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-128", name = "Tony: Frosting on the Cake", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 128 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-129", name = "Tony: Not So Fast", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 129 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-130", name = "Tony: Ladies' Night", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 130 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-131", name = "Tony: Ladies Half Price", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 131 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-132", name = "Tony: Departure Time", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 132 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-133", name = "Mori: Kibbutz Number One", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 133 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-134", name = "Mori: This Ain't Checkers", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 134 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-135", name = "Mori: No. 3", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 135 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-137", name = "Yusuf: Sexy Time", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 137 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-138", name = "Yusuf: High Dive", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 138 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-139", name = "Yusuf: Caught With Your Pants Down", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 139 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-140", name = "Yusuf: For the Man Who Has Everything", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 140 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-141", name = "Armando and Henrique: Corner Kids", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 141 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-142", name = "Armando and Henrique: Clocking Off", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 142 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-143", name = "Luis' mother: Momma's Boy", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 143 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-144", name = "Bulgarin: Going Deep", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 144 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-145", name = "Bulgarin: Dropping In", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 145 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-146", name = "Bulgarin: In the Crosshairs", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 146 }, field = "flags", bit = 3 } },
+    { id = "tbogt-mission-147", name = "Rocco: Party's Over", state = { array = "completion.tbogt.missions", where = { field = "number", equals = 147 }, field = "flags", bit = 3 } },
+]
+
+[[category]]
+id = "tbogt_club_management"
+name = "Club management"
+weight = 10
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 8, id_format = "tbogt_club_management-{:02}", name_format = "Club shift {n}" }
+state = { count_field = "stats.tbogt.club_management", in_order = true }
+
+[[category]]
+id = "tbogt_minigames"
+name = "Minigames"
+weight = 10
+when = { field = "header.globals_size", equals = 43847 }
+state = { array = "completion.tbogt.minigames", field = "done", equals = 1 }
+item = [
+    { id = "tbogt-pool", name = "Pool" },
+    { id = "tbogt-darts", name = "Darts" },
+    { id = "tbogt-air_hockey", name = "Air hockey" },
+    { id = "tbogt-golf", name = "Golf" },
+    { id = "tbogt-champagne", name = "Champagne drinking" },
+    { id = "tbogt-dancing", name = "Dancing" },
+    { id = "tbogt-cage_fighting", name = "Cage fighting" },
+]
+
+[[category]]
+id = "tbogt_friend_activities"
+name = "Activities with friends"
+weight = 5
 when = { field = "header.globals_size", equals = 43847 }
 item = [
-    { id = "tbogt-tony", name = "Tony Prince", state = { field = "stats.tbogt.contact.tony", at_least = 100.0 } },
-    { id = "tbogt-yusuf", name = "Yusuf Amir", state = { field = "stats.tbogt.contact.yusuf", at_least = 100.0 } },
-    { id = "tbogt-mori", name = "Mori Kibbutz", state = { field = "stats.tbogt.contact.mori", at_least = 100.0 } },
-    { id = "tbogt-bulgarin", name = "Ray Bulgarin", state = { field = "stats.tbogt.contact.bulgarin", at_least = 100.0 } },
-    { id = "tbogt-rocco", name = "Rocco Pelosi", state = { field = "stats.tbogt.contact.rocco", at_least = 100.0 } },
+    { id = "tbogt-armando_and_henrique-airhockey", name = "Armando and Henrique: air hockey", state = { field = "completion.tbogt.friend_activities[0].done", bit = 6 } },
+    { id = "tbogt-armando_and_henrique-darts", name = "Armando and Henrique: darts", state = { field = "completion.tbogt.friend_activities[0].done", bit = 11 } },
+    { id = "tbogt-armando_and_henrique-drinking", name = "Armando and Henrique: drinking", state = { field = "completion.tbogt.friend_activities[0].done", bit = 12 } },
+    { id = "tbogt-armando_and_henrique-eating", name = "Armando and Henrique: eating", state = { field = "completion.tbogt.friend_activities[0].done", bit = 13 } },
+    { id = "tbogt-armando_and_henrique-golf", name = "Armando and Henrique: golf", state = { field = "completion.tbogt.friend_activities[0].done", bit = 15 } },
+    { id = "tbogt-armando_and_henrique-pool", name = "Armando and Henrique: pool", state = { field = "completion.tbogt.friend_activities[0].done", bit = 20 } },
+    { id = "tbogt-armando_and_henrique-strip_club", name = "Armando and Henrique: strip club", state = { field = "completion.tbogt.friend_activities[0].done", bit = 23 } },
 ]
+
+[[category]]
+id = "tbogt_random_characters"
+name = "Random characters"
+weight = 5
+when = { field = "header.globals_size", equals = 43847 }
+state = { array = "completion.tbogt.random_characters", field = "done", equals = 1 }
+item = [
+    { id = "tbogt-character-arnaud", name = "Arnaud" },
+    { id = "tbogt-character-daisie", name = "Daisie" },
+    { id = "tbogt-character-margot", name = "Margot" },
+]
+
+[[category]]
+id = "tbogt_seagulls"
+name = "Seagulls"
+weight = 2.5
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
+state = { count_field = "stats.tbogt.seagulls" }
 
 [[category]]
 id = "tbogt_drug_wars"
 name = "Drug wars"
+weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 25, id_format = "tbogt_drug_wars-{:02}", name_format = "Drug war {n}" }
-state = { count_field = "stats.tbogt.drug_wars" }
+state = { count_field = "stats.tbogt.drug_wars", in_order = true }
+
+[[category]]
+id = "tbogt_triathlons"
+name = "Triathlons"
+weight = 2.5
+when = { field = "header.globals_size", equals = 43847 }
+item = [
+    { id = "tbogt-triathlons", name = "All three triathlons won", state = { field = "completion.tbogt.collectibles[2].done", equals = 1 } },
+]
 
 [[category]]
 id = "tbogt_base_jumps"
 name = "Base jumps"
+weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 15, id_format = "tbogt_base_jumps-{:02}", name_format = "Base jump {n}" }
 state = { count_field = "stats.tbogt.base_jumps" }
 
 [[category]]
-id = "tbogt_club_management"
-name = "Club management"
+id = "tbogt_unique_stunt_jumps"
+name = "Not counted by the game: unique stunt jumps"
+weight = 0
 when = { field = "header.globals_size", equals = 43847 }
-items = { count = 8, id_format = "tbogt_club_management-{:02}", name_format = "Club shift {n}" }
-state = { count_field = "stats.tbogt.club_management" }
+items = { count = 50, id_format = "tbogt_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
+state = { array = "stunt_jump", field = "completed" }
 
 [[category]]
-id = "tbogt_seagulls"
-name = "Seagulls"
+id = "tbogt_full_scores"
+name = "Not counted by the game: missions with a score of 100%"
+weight = 0
 when = { field = "header.globals_size", equals = 43847 }
-items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
-state = { count_field = "stats.tbogt.seagulls" }
+# The best score of each mission, which the game shows as a percentage after it.
+item = [
+    { id = "tbogt-score-121", name = "I Luv LC", state = { field = "stats.tbogt.best_score.i_luv_lc", at_least = 100.0 } },
+    { id = "tbogt-score-122", name = "Chinese Takeout", state = { field = "stats.tbogt.best_score.chinese_takeout", at_least = 100.0 } },
+    { id = "tbogt-score-123", name = "Practice Swing", state = { field = "stats.tbogt.best_score.practice_swing", at_least = 100.0 } },
+    { id = "tbogt-score-124", name = "Blog This!, first part", state = { field = "stats.tbogt.best_score.blog_this_first_part", at_least = 100.0 } },
+    { id = "tbogt-score-126", name = "Blog This!, second part", state = { field = "stats.tbogt.best_score.blog_this_second_part", at_least = 100.0 } },
+    { id = "tbogt-score-125", name = "Boulevard Baby", state = { field = "stats.tbogt.best_score.boulevard_baby", at_least = 100.0 } },
+    { id = "tbogt-score-127", name = "Bang Bang", state = { field = "stats.tbogt.best_score.bang_bang", at_least = 100.0 } },
+    { id = "tbogt-score-128", name = "Frosting on the Cake", state = { field = "stats.tbogt.best_score.frosting_on_the_cake", at_least = 100.0 } },
+    { id = "tbogt-score-129", name = "Not So Fast", state = { field = "stats.tbogt.best_score.not_so_fast", at_least = 100.0 } },
+    { id = "tbogt-score-130", name = "Ladies' Night", state = { field = "stats.tbogt.best_score.ladies_night", at_least = 100.0 } },
+    { id = "tbogt-score-131", name = "Ladies Half Price", state = { field = "stats.tbogt.best_score.ladies_half_price", at_least = 100.0 } },
+    { id = "tbogt-score-132", name = "Departure Time", state = { field = "stats.tbogt.best_score.departure_time", at_least = 100.0 } },
+    { id = "tbogt-score-133", name = "Kibbutz Number One", state = { field = "stats.tbogt.best_score.kibbutz_number_one", at_least = 100.0 } },
+    { id = "tbogt-score-134", name = "This Ain't Checkers", state = { field = "stats.tbogt.best_score.this_aint_checkers", at_least = 100.0 } },
+    { id = "tbogt-score-135", name = "No. 3", state = { field = "stats.tbogt.best_score.no_3", at_least = 100.0 } },
+    { id = "tbogt-score-137", name = "Sexy Time", state = { field = "stats.tbogt.best_score.sexy_time", at_least = 100.0 } },
+    { id = "tbogt-score-138", name = "High Dive", state = { field = "stats.tbogt.best_score.high_dive", at_least = 100.0 } },
+    { id = "tbogt-score-139", name = "Caught With Your Pants Down", state = { field = "stats.tbogt.best_score.caught_with_your_pants_down", at_least = 100.0 } },
+    { id = "tbogt-score-140", name = "For the Man Who Has Everything", state = { field = "stats.tbogt.best_score.for_the_man_who_has_everything", at_least = 100.0 } },
+    { id = "tbogt-score-141", name = "Corner Kids", state = { field = "stats.tbogt.best_score.corner_kids", at_least = 100.0 } },
+    { id = "tbogt-score-142", name = "Clocking Off", state = { field = "stats.tbogt.best_score.clocking_off", at_least = 100.0 } },
+    { id = "tbogt-score-143", name = "Momma's Boy", state = { field = "stats.tbogt.best_score.mommas_boy", at_least = 100.0 } },
+    { id = "tbogt-score-144", name = "Going Deep", state = { field = "stats.tbogt.best_score.going_deep", at_least = 100.0 } },
+    { id = "tbogt-score-145", name = "Dropping In", state = { field = "stats.tbogt.best_score.dropping_in", at_least = 100.0 } },
+    { id = "tbogt-score-146", name = "In the Crosshairs", state = { field = "stats.tbogt.best_score.in_the_crosshairs", at_least = 100.0 } },
+    { id = "tbogt-score-147", name = "Party's Over", state = { field = "stats.tbogt.best_score.partys_over", at_least = 100.0 } },
+]

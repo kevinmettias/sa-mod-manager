@@ -8,18 +8,21 @@
 //! does not record is -1 (or NaN), so nothing unrecorded reads as "not done".
 
 use super::items;
+use super::results::{ResultRecord, Results};
 use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit};
 use crate::HEADER_SIZE;
 use crate::pso::Container;
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-1";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-2";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
 /// The container was read.
 const STATUS_READ: u32 = 1;
 const NOT_RECORDED: i32 = -1;
+/// A label and two words.
+const RECORD_SIZE: usize = 24;
 
 const COUNTERS_AT: usize = 0x30;
 const SECTION_COUNTS_AT: usize = 0x90;
@@ -33,6 +36,14 @@ const NUCLEAR_WASTE: PackedRange = PackedRange { first: 815, count: 30 };
 const SUBMARINE_PIECES: PackedRange = PackedRange { first: 845, count: 30 };
 const STUNT_JUMPS: u32 = 50;
 const MOSAICS: u32 = 50;
+/// Rampages, flight school lessons and shooting range rounds.
+const MEDALS: usize = 39;
+/// Triathlons and off-road races.
+const PLACES: usize = 9;
+const PEYOTE_PLANTS: u32 = 27;
+/// The game shows the murder mystery as solved when these bits are all set.
+const MURDER_MYSTERY_STEPS: u32 = 7;
+const SALE_SIGNS: u32 = 15;
 /// The game counts any used bridge bit up to this one.
 const BRIDGE_WORD_BITS: u32 = 96;
 
@@ -116,6 +127,7 @@ fn write_numbers(numbers: &mut Vec<u8>, progress: &Progress, origin: usize)
     put_u32(numbers, list_count);
     put_i32(numbers, progress.random_events_done().unwrap_or(NOT_RECORDED));
     put_i32(numbers, progress.bridges_done().unwrap_or(NOT_RECORDED));
+    put_i32(numbers, progress.results.mission_golds.unwrap_or(NOT_RECORDED));
     numbers.resize(COUNTERS_AT, 0);
     for counter in &progress.counters
     {
@@ -156,6 +168,19 @@ fn write_sections(sections: &mut Sections, progress: &Progress)
         return wide_bit(u64::from(progress.wildlife?), bit);
     });
     sections.flags(MOSAICS, |index| return progress.mosaic_flag(index));
+    write_results(sections, &progress.results);
+}
+
+fn write_results(sections: &mut Sections, results: &Results)
+{
+    sections.records(results.missions.as_deref(), items::MISSION_RESULTS.len());
+    sections.records(results.strangers.as_deref(), items::STRANGER_RESULTS.len());
+    sections.records(results.medals.as_deref(), MEDALS);
+    sections.records(results.places.as_deref(), PLACES);
+    sections.values(results.property_owners.as_deref(), items::PROPERTIES.len());
+    sections.flags(PEYOTE_PLANTS, |plant| return results.peyote_flag(plant));
+    sections.flags(MURDER_MYSTERY_STEPS, |step| return results.murder_mystery_flag(step));
+    sections.flags(SALE_SIGNS, |sign| return results.sale_sign_flag(sign));
 }
 
 /// The sections in table order. Each keeps its place whether or not the save
@@ -207,9 +232,38 @@ impl Sections
             .iter()
             .map(|bit| return flag(*bit).map(u8::from))
             .collect();
-        self.counts.push(states.as_ref().map_or(0, |states| return count_u32(states.len())));
-        let filler = vec![0u8; bits.len()];
-        self.bytes.extend_from_slice(states.as_ref().unwrap_or(&filler));
+        self.values(states.as_deref(), bits.len());
+    }
+
+    /// A section of one byte per item.
+    fn values(&mut self, values: Option<&[u8]>, items: usize)
+    {
+        let values = values.filter(|values| return values.len() == items);
+        self.counts.push(values.map_or(0, |values| return count_u32(values.len())));
+        let filler = vec![0u8; items];
+        self.bytes.extend_from_slice(values.unwrap_or(&filler));
+    }
+
+    /// A section of 24-byte records: the label, a done flag and the best
+    /// result. An empty label marks a record this save cannot reach.
+    fn records(&mut self, records: Option<&[ResultRecord]>, items: usize)
+    {
+        let records = records.filter(|records| return records.len() == items);
+        self.counts.push(records.map_or(0, |records| return count_u32(records.len())));
+        let Some(records) = records else
+        {
+            let size = items.saturating_mul(RECORD_SIZE);
+            self.bytes.resize(self.bytes.len().saturating_add(size), 0);
+            return;
+        };
+        for record in records
+        {
+            let mut label = record.label.as_bytes().to_vec();
+            label.resize(LABEL_SIZE, 0);
+            self.bytes.extend_from_slice(&label);
+            put_u32(&mut self.bytes, u32::from(record.done));
+            put_i32(&mut self.bytes, record.result);
+        }
     }
 }
 
@@ -229,6 +283,7 @@ impl Progress
             stunt_jumps_completed: None,
             packed: [None; 3],
             counters: vec![None; items::COUNTERS.len()],
+            results: Results::default(),
         };
     }
 

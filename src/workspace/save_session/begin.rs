@@ -2,9 +2,12 @@
 
 use super::super::save_sets::{
     CaptureOptions, CaptureRequest, SaveRootSource,
-    capture_save_set, manifest_for_root, materialize_revision,
+    FolderHolder, HoldingSet, SaveRootManifest, capture_save_set, manifest_for_root, materialize_revision,
 };
-use super::{recover_abandoned_sessions, Path, SaveSession, AppError, profile_launch_executable, launch_variant, game_executable_path_for_variant, preflight_save_session, SessionPreflight, new_session_id, SaveSessionLock, SaveRootLocks, root_lock_directory, session_directory, fs, pre_root_directory, SaveSessionRoot, profile_manifest_hash, unix_now, SessionGame, SessionRevisions, profile_configuration_hash, write_session, OsStr, SessionState};
+use super::manifests_for_session_roots;
+use super::outside_changes::{OutsideChanges, SaveFiles, keep_outside_changes};
+use super::put_back::{LaterSaves, put_saves_back};
+use super::{gone_user, log_warn, other_user, recover_abandoned_sessions, Path, SaveSession, AppError, profile_launch_executable, launch_variant, game_executable_path_for_variant, preflight_save_session, SessionPreflight, new_session_id, SaveSessionLock, SaveRootLocks, root_lock_directory, session_directory, fs, pre_root_directory, SaveSessionRoot, profile_manifest_hash, unix_now, SessionGame, SessionRevisions, profile_configuration_hash, write_session, OsStr, SessionState};
 
 pub(crate) struct BeginSaveSession<'a>
 {
@@ -68,7 +71,15 @@ pub(crate) fn begin_save_session(
     }
     // A launch killed between the game's exit and the end of its session
     // (Steam's Stop, a closed prompt) leaves the session open with nobody to
-    // end it. Recover such a session now rather than refuse every later launch.
+    // end it. Recover such a session now rather than refuse every later launch,
+    // also one of another install that uses the same save folder.
+    let folders: Vec<&Path> = request.roots.iter().map(|root| return root.path).collect();
+    if let Some(user) = other_user(game_root, "", &folders)
+        && user.game_root != game_root
+        && let Err(err) = recover_abandoned_sessions(&user.game_root)
+    {
+        log_warn!("could not recover save session {} of {}: {err}", user.session_id, user.game_root.display());
+    }
     recover_abandoned_sessions(game_root)?;
     let preflight = preflight_save_session(SessionPreflight {
         game_root,
@@ -96,10 +107,7 @@ pub(crate) fn begin_save_session(
     // file made a launch adopt the whole folder's older saves as the line.
     // Other outside changes are kept in the set's history and do not stop the
     // launch. Only a launch of a chosen revision is refused over them.
-    let continues_line = !external_changes.is_empty() && request.revision.is_none();
-    let continues_outside_progress = continues_line
-        && has_outside_save_changes(game_root, request.save_set, request.roots, request.adapter)?;
-    if !external_changes.is_empty() && !request.accept_external && !continues_line
+    if !external_changes.is_empty() && !request.accept_external && request.revision.is_some()
     {
         return Err(AppError::Usage(format!(
             "live saves changed outside the manager:\n  {}\n\
@@ -108,9 +116,10 @@ pub(crate) fn begin_save_session(
         )));
     }
     let warnings = preflight.warnings.clone();
-    let mut revision_id = preflight.revision;
-    let live_owned = preflight.live_owned || continues_line;
+    let revision_id = preflight.revision;
+    let live_owned = preflight.live_owned;
 
+    let gone_install = gone_user(game_root, &folders);
     let session_id = new_session_id();
     let lock = SaveSessionLock::acquire(game_root, &session_id)?;
     let root_locks = SaveRootLocks::acquire(
@@ -119,6 +128,7 @@ pub(crate) fn begin_save_session(
         &session_id,
         request.roots,
     )?;
+    preflight.holder.remember(game_root, request.roots)?;
     let directory = session_directory(game_root, &session_id);
     fs::create_dir_all(&directory)?;
 
@@ -175,7 +185,7 @@ pub(crate) fn begin_save_session(
         session_id: session_id.clone(),
         state: "prepared".to_string(),
         save_set: request.save_set.to_string(),
-        revision: revision_id.clone(),
+        revision: revision_id,
         profile: request.profile.to_string(),
         game: SessionGame {
             root: game_root.display().to_string(),
@@ -203,46 +213,25 @@ pub(crate) fn begin_save_session(
         owner_pid: Some(std::process::id()),
         owner_pid_start: crate::game_launch::current_program_start_ticks(),
         live_owned,
+        given_up: false,
+        waiting: false,
         notes: warnings,
     };
-    if !external_changes.is_empty()
+    // What the snapshot holds, not what was there at the first look: the game
+    // or a cloud client can write until now.
+    let before = manifests_for_session_roots(&session);
+    if let Some(set) = &preflight.holder.set
+        && (set.is_install_gone() || !preflight.holder.changes(&before).is_empty())
+        && let Err(err) =
+            keep_changes_before_swap(&request, &mut session, &preflight.holder, set, &before, gone_install.as_deref())
     {
-        match capture_save_set(CaptureRequest {
+        return give_session_up("changes made outside the manager could not be preserved", SessionFailureHandoff {
             game_root,
-            name: request.save_set,
-            roots: request.roots,
-            reason: "live changes found before a managed session",
-            source: "external",
-            make_active: continues_outside_progress,
-            options: CaptureOptions::default(),
-        })
-        {
-            Ok(captured) =>
-            {
-                if continues_outside_progress
-                {
-                    revision_id = captured.id.clone();
-                    session.revision = captured.id.clone();
-                }
-                session.notes.push(format!(
-                    "preserved {} external change(s) as revision {}",
-                    external_changes.len(),
-                    captured.id
-                ));
-            }
-                        Err(err) =>
-            {
-                return record_external_capture_failure(SessionFailureHandoff {
-                    game_root,
-                    session_id: &session_id,
-                    session,
-                    lock,
-                    root_locks,
-                    error: err,
-                });
-            }
-
-        }
+            session,
+            lock,
+            root_locks,
+            error: err,
+        });
     }
 
     // Journal before modifying live saves.
@@ -251,7 +240,7 @@ pub(crate) fn begin_save_session(
     let materialized = materialize_revision(
         game_root,
         request.save_set,
-        &revision_id,
+        &session.revision,
         request.roots,
     );
     return match materialized
@@ -264,9 +253,8 @@ pub(crate) fn begin_save_session(
                     files,
                 }),
 
-        Err(err) => record_materialize_failure(SessionFailureHandoff {
+        Err(err) => give_session_up("the save set could not be put into the save folder", SessionFailureHandoff {
                     game_root,
-                    session_id: &session_id,
                     session,
                     lock,
                     root_locks,
@@ -292,38 +280,131 @@ pub(super) fn is_direct_game_launcher(launcher: &str, direct: Option<&Path>) -> 
     return !direct_name.is_empty() && launcher_name.eq_ignore_ascii_case(direct_name);
 }
 
-/// Keep the locks and leave the session recoverable when pre-session live
-/// changes cannot be captured.
+/// A session that could not begin.
 pub(super) struct SessionFailureHandoff<'a>
 {
     pub(super) game_root: &'a Path,
-    pub(super) session_id: &'a str,
     pub(super) session: SaveSession,
     pub(super) lock: SaveSessionLock,
     pub(super) root_locks: SaveRootLocks,
     pub(super) error: AppError,
 }
 
-pub(super) fn record_external_capture_failure(
-    handoff: SessionFailureHandoff<'_>,
-) -> Result<SaveSession, AppError>
+/// Keep saves that changed since the folders were recorded, before the swap
+/// removes them, with the set that holds the folders. When that is the launched
+/// set and a save changed, the session continues from them.
+fn keep_changes_before_swap(
+    request: &BeginSaveSession<'_>,
+    session: &mut SaveSession,
+    holder: &FolderHolder,
+    set: &HoldingSet,
+    before: &[SaveRootManifest],
+    gone_install: Option<&Path>,
+) -> Result<(), AppError>
 {
-    let game_root = handoff.game_root;
-    let mut session = handoff.session;
-    let SessionFailureHandoff {
-        session_id, lock, root_locks, error: err, ..
-    } = handoff;
-    let _ = session_id;
-    lock.keep();
-    root_locks.keep();
-    session.transition(SessionState::RestoreFailed)?;
-    session
-        .notes
-        .push(format!("could not preserve external changes: {err}"));
-    write_session(game_root, &session)?;
-    return Err(AppError::Tool(format!(
-        "external changes could not be preserved; session {session_id} was left for recovery: {err}"
-    )));
+    if let Some(install) = gone_install.or_else(|| return set.is_install_gone().then_some(&set.game_root))
+    {
+        let whose = format!("the install at {}, which played here last, is not there now", install.display());
+        return keep_with_launched_set(request, session, &whose);
+    }
+    let is_own = set.is(request.game_root, request.save_set);
+    let is_progress = SaveFiles::of(request.game_root, request.adapter).is_progress(&holder.live, before)?;
+    let is_continued = is_progress && (!is_own || request.revision.is_none());
+    let kept = keep_outside_changes(OutsideChanges {
+        game_root: request.game_root,
+        set,
+        roots: request.roots,
+        reason: if is_own
+        {
+            "live changes found before a managed session"
+        }
+        else
+        {
+            "changed in the save folder before another set's session"
+        },
+        is_progress: is_continued,
+    });
+    let captured = match kept
+    {
+        Ok(captured) => captured,
+        // The other set cannot take them, but they are not lost for that.
+        Err(err) if !is_own =>
+        {
+            let why = format!("save set `{}` could not keep its changed saves ({err})", set.name);
+            return keep_with_launched_set(request, session, &why);
+        }
+        Err(err) => return Err(err),
+    };
+    if is_own && is_continued
+    {
+        session.revision.clone_from(&captured.id);
+    }
+    session.notes.push(format!(
+        "preserved {} external change(s) as revision {} of save set `{}`",
+        holder.changes(before).len(),
+        captured.id,
+        set.name
+    ));
+    return Ok(());
+}
+
+/// Keep the saves of a set that cannot take them as an inactive revision of the
+/// set that is launched.
+fn keep_with_launched_set(
+    request: &BeginSaveSession<'_>,
+    session: &mut SaveSession,
+    why: &str,
+) -> Result<(), AppError>
+{
+    let captured = capture_save_set(CaptureRequest {
+        game_root: request.game_root,
+        name: request.save_set,
+        roots: request.roots,
+        reason: "saves of another set, which could not keep them",
+        source: "external",
+        make_active: false,
+        options: CaptureOptions::default(),
+    })?;
+    session.notes.push(format!(
+        "{why}; the saves that were here are revision {} of `{}`, which does not go on from them",
+        captured.id, request.save_set
+    ));
+    return Ok(());
+}
+
+/// End a session that could not begin: the saves from before it go back at
+/// once, so that whatever is played next is an ordinary outside change. Only
+/// when that fails as well is the session left for recovery.
+fn give_session_up(what: &str, handoff: SessionFailureHandoff<'_>) -> Result<SaveSession, AppError>
+{
+    let SessionFailureHandoff { game_root, mut session, lock, root_locks, error } = handoff;
+    session.notes.push(format!("{what}: {error}"));
+    session.updated_unix = unix_now();
+    match put_saves_back(game_root, &session, LaterSaves::Stay)
+    {
+        Ok(done) =>
+        {
+            session.notes.push(done.note());
+            session.transition(SessionState::Finalized)?;
+            write_session(game_root, &session)?;
+            drop(lock);
+            drop(root_locks);
+            return Err(AppError::Tool(format!("{what}, and the save folder is as it was: {error}")));
+        }
+        Err(undo) =>
+        {
+            lock.keep();
+            root_locks.keep();
+            session.given_up = true;
+            session.notes.push(format!("the pre-session saves could not be put back: {undo}"));
+            session.transition(SessionState::RestoreFailed)?;
+            write_session(game_root, &session)?;
+            return Err(AppError::Tool(format!(
+                "{what}; session {} was left for recovery: {error}",
+                session.session_id
+            )));
+        }
+    }
 }
 
 pub(super) fn finish_materialization(
@@ -353,102 +434,4 @@ pub(super) struct SessionMaterializedHandoff<'a>
     pub(super) lock: SaveSessionLock,
     pub(super) root_locks: SaveRootLocks,
     pub(super) files: usize,
-}
-
-/// Keep the locks and leave the session recoverable when materialization fails.
-pub(super) fn record_materialize_failure(
-    handoff: SessionFailureHandoff<'_>,
-) -> Result<SaveSession, AppError>
-{
-    let game_root = handoff.game_root;
-    let mut session = handoff.session;
-    let SessionFailureHandoff {
-        session_id, lock, root_locks, error: err, ..
-    } = handoff;
-    lock.keep();
-    root_locks.keep();
-    session
-        .notes
-        .push(format!("materialize failed: {err}"));
-    write_session(game_root, &session)?;
-    return Err(AppError::Tool(format!(
-        "the save set could not be materialized; session {session_id} was left for recovery: {err}"
-    )));
-
-}
-
-/// Whether a save file of this game differs between the saves the set last
-/// left in the folder and what the folder holds now.
-fn recorded_save_spec(adapter: Option<&str>) -> Option<crate::prelude::SaveSpec>
-{
-    let key = adapter?.trim();
-    if key.is_empty()
-    {
-        return None;
-    }
-    let packages = crate::capabilities::package_store::platform_packages()?;
-    for record in packages.records()
-    {
-        let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        if package.game.as_str().eq_ignore_ascii_case(key)
-        {
-            return packages.resolved(&record.id)?.saves;
-        }
-    }
-    return None;
-}
-
-fn has_outside_save_changes(
-    game_root: &Path,
-    save_set: &str,
-    roots: &[SaveRootSource<'_>],
-    adapter: Option<&str>,
-) -> Result<bool, AppError>
-{
-    use std::collections::BTreeMap;
-    let context = crate::game::GameContext::resolve(game_root);
-    let package_saves = context
-        .save_spec()
-        .or_else(|| recorded_save_spec(adapter));
-    // Without save rules every owned file counts as a save. A save strategy
-    // that cannot answer is an error: guessing would adopt or ignore progress.
-    let matcher = package_saves
-        .as_ref()
-        .map(crate::capabilities::SaveMatcher::resolve)
-        .transpose()?;
-    let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)
-        .ok()
-        .and_then(|index| index.last_live)
-    else {
-        return Ok(false);
-    };
-    let Ok(actual) = super::super::save_sets::manifest_for_roots(game_root, roots) else {
-        return Ok(false);
-    };
-    let saves = |manifests: &[super::super::save_sets::SaveRootManifest]| -> Result<BTreeMap<String, String>, AppError> {
-        let mut found = BTreeMap::new();
-        for root in manifests
-        {
-            for file in &root.files
-            {
-                let path = format!("{}/{}", root.label, file.path);
-                if super::super::save_sets::is_unowned_save_path(&path)
-                {
-                    continue;
-                }
-                let name = path.rsplit('/').next().unwrap_or(&path);
-                if let Some(matcher) = &matcher
-                    && !matcher.matches_file_name(game_root, name)?
-                {
-                    continue;
-                }
-                found.insert(path, file.sha256.clone());
-            }
-        }
-        return Ok(found);
-    };
-    return Ok(saves(&recorded)? != saves(&actual)?);
 }

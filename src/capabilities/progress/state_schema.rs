@@ -7,17 +7,21 @@
 //! - `{ array, where = { field, equals }, field }`: the one element that holds a
 //!   value. A category whose items hold consecutive numbers gives `first`.
 //! - the same with `gone = true`: done when no such element meets the condition.
+//! - `where = { field, any = [...] }`: done when any element that holds one of
+//!   the values meets the condition, and missing when none does.
+//! - `where = { array, ... }`: the values are in a second array, place for place.
 //! - `{ array, contains }`: done when the array holds the value.
 //! - `{ handles, first, into, generation, removed }`: done when the stored
 //!   handle no longer names a live element.
-//! - `{ count_field }`: the save has only a count. `verify_count` beside another
-//!   form names the save's own count, which checks and completes the states.
+//! - `{ count_field }`: the save has only a count. With `in_order = true` the
+//!   items are numbered as they are done, so the first ones are done. `verify_count`
+//!   beside another form names the save's own count, which checks and completes
+//!   the states.
 
 use crate::prelude::*;
+use super::element_state::{ElementSearch, ElementState};
 use super::save_fields::element_path;
-use super::state::{
-    ConditionValue, ElementKey, ElementState, HandleState, ItemState, StateCondition, StateSpec,
-};
+use super::state::{ConditionValue, ElementKey, HandleState, ItemState, StateCondition, StateSpec};
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -27,6 +31,9 @@ pub(super) struct StateSchema
     array: Option<String>,
     first: Option<usize>,
     count_field: Option<String>,
+    /// The items of a `count_field` state are numbered in the order they are done.
+    #[serde(default)]
+    in_order: bool,
     verify_count: Option<String>,
     equals: Option<ConditionValue>,
     at_least: Option<ConditionValue>,
@@ -44,14 +51,17 @@ pub(super) struct StateSchema
     removed: Option<RemovedSchema>,
 }
 
-/// The value that names the array element to read: `equals` for one item, or
-/// `first` for a category whose items hold consecutive numbers.
+/// The value that names the array element to read: `equals` or `any` for one
+/// item, or `first` for a category whose items hold consecutive numbers. The
+/// value is in `field` of the element, or at the same place of `array`.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ElementSchema
 {
-    field: String,
+    array: Option<String>,
+    field: Option<String>,
     equals: Option<ConditionValue>,
+    any: Option<Vec<ConditionValue>>,
     first: Option<i64>,
 }
 
@@ -82,7 +92,12 @@ pub(super) fn resolve_states(
         }
         return Ok(StateSpec::Count {
             field: non_empty(category_id, "count_field", count_field)?,
+            in_order: state.in_order,
         });
+    }
+    if category_state.into_iter().chain(item_states.iter().flatten()).any(|state| return state.in_order)
+    {
+        return Err(invalid(category_id, "`in_order` belongs to a `count_field` state"));
     }
     let mut states = Vec::with_capacity(item_states.len());
     for (index, item_state) in item_states.iter().enumerate()
@@ -111,12 +126,12 @@ pub(super) fn resolve_states(
             let names_one_item = state
                 .element
                 .as_ref()
-                .is_some_and(|element| return element.equals.is_some());
+                .is_some_and(|element| return element.equals.is_some() || element.any.is_some());
             if names_one_item || state.contains.is_some()
             {
                 return Err(invalid(
                     category_id,
-                    "`where.equals` and `contains` name one item, so they belong to that item's state",
+                    "`where.equals`, `where.any` and `contains` name one item, so they belong to that item's state",
                 ));
             }
             resolve_item_state(category_id, state, index)?
@@ -251,30 +266,52 @@ fn resolve_search_state(
             value: key(value)?,
         });
     }
-    let (Some(element), Some(field)) = (&state.element, &state.field) else
+    let Some(element) = &state.element else
     {
-        return Err(invalid(category_id, "`where` needs the `field` to read"));
+        return Err(invalid(category_id, "`where` or `contains` is missing"));
     };
-    let key = match (&element.equals, element.first)
+    if element.array.is_none() && (element.field.is_none() || state.field.is_none())
     {
-        (Some(equals), None) => key(equals)?,
-        (None, Some(first)) =>
+        return Err(invalid(
+            category_id,
+            "`where` needs its own `field` and the `field` to read, or a second `array`",
+        ));
+    }
+    let search = match (&element.equals, &element.any, element.first)
+    {
+        (Some(equals), None, None) if state.gone => ElementSearch::Gone(key(equals)?),
+        (Some(equals), None, None) => ElementSearch::One(key(equals)?),
+        (None, Some(values), None) if !values.is_empty() && !state.gone =>
+        {
+            ElementSearch::Any(values.iter().map(key).collect::<Result<_, _>>()?)
+        }
+        (None, None, Some(first)) =>
         {
             let number = i64::try_from(index)
                 .ok()
                 .and_then(|index| return first.checked_add(index))
                 .ok_or_else(|| return invalid(category_id, "`where.first` is too large"))?;
-            key(&ConditionValue::Integer(number))?
+            let key = key(&ConditionValue::Integer(number))?;
+            if state.gone { ElementSearch::Gone(key) } else { ElementSearch::One(key) }
         }
-        _ => return Err(invalid(category_id, "`where` needs either `equals` or `first`")),
+        _ =>
+        {
+            return Err(invalid(
+                category_id,
+                "`where` needs one of `equals`, `any` (some values, without `gone`) and `first`",
+            ));
+        }
+    };
+    let optional = |name: &str, text: &Option<String>| {
+        return text.as_ref().map(|text| return non_empty(category_id, name, text)).transpose();
     };
     return Ok(ItemState::Element(ElementState {
         array,
-        key_field: non_empty(category_id, "where.field", &element.field)?,
-        key,
-        field: non_empty(category_id, "field", field)?,
+        field: optional("field", &state.field)?,
+        key_array: optional("where.array", &element.array)?,
+        key_field: optional("where.field", &element.field)?,
+        search,
         condition,
-        gone: state.gone,
     }));
 }
 

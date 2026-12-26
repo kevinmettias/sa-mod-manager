@@ -16,6 +16,7 @@ mod restore;
 mod revision_diff;
 mod object_gc;
 mod profile_binding;
+mod folder_holder;
 mod save_times;
 
 pub(crate) use self::directory_layout::{save_sets_root, revision_directory};
@@ -28,10 +29,11 @@ pub(crate) use self::index_files::{read_save_set_index, write_save_set_index, is
 use self::index_files::{write_meta, read_meta, read_summary};
 pub(crate) use self::manifests::{is_cloud_sync_path, is_unowned_save_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences, manifests_content_equal};
 pub(crate) use self::save_times::{apply_manifest_timestamps, file_mtime_nanos, set_file_mtime_nanos};
-use self::save_times::{SaveRecency, effective_mtimes};
+pub(crate) use self::save_times::{DatedSave, SaveRecency, effective_mtimes};
 #[cfg(test)]
 pub(crate) use self::save_times::sample_gta_iv_save_bytes;
 use self::manifests::is_manifest_path_safe;
+pub(crate) use self::folder_holder::{is_reachable, FolderHolder, HoldingSet};
 pub(crate) use self::revision_store::is_revision_present;
 use self::revision_store::{revision_id, RevisionStore, save_metadata_from_roots, store_revision, revision_from_roots};
 pub(crate) use self::creation::{NewSaveSetSource, create_save_set, BranchSaveSet, branch_save_set};
@@ -40,9 +42,7 @@ pub(crate) use self::revision_import::{ImportSaveRevision, import_save_revision}
 pub(crate) use self::artifact_links::{SaveArtifactLink, SaveArtifactKey, link_save_artifact, unlink_save_artifact};
 pub(crate) use self::revision_labels::{RevisionLabel, label_save_revision};
 pub(crate) use self::revision_activation::activate_save_revision;
-#[cfg(test)]
-pub(crate) use self::restore::replace_root_from_sources;
-pub(crate) use self::restore::{replace_root_from_manifest, materialize_revision};
+pub(crate) use self::restore::{replace_root_from_sources, materialize_revision};
 pub(crate) use self::revision_diff::{SaveSetDiff, diff_save_revisions};
 pub(crate) use self::object_gc::prune_save_objects;
 pub(crate) use self::profile_binding::{profile_save_set, set_profile_save_set, default_vault_name, ensure_environment_vault};
@@ -155,7 +155,8 @@ pub(crate) struct SaveSetIndex
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) active: Option<String>,
     /// The live save roots as this manager left them after the last managed
-    /// session; used to detect changes made outside the manager.
+    /// session. Whose saves the folder holds, and what changed in it since, is
+    /// `FolderHolder`'s to say; this is where it looks without a record.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) last_live: Option<Vec<SaveRootManifest>>,
 }

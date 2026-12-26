@@ -2,7 +2,8 @@
 //! recomputation, verified backups and file-name updates.
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds};
-use crate::prelude::{AppError, Path, PathBuf, Serialize, fs, sha256_file, unix_now, write_bytes_atomic};
+use crate::prelude::{AppError, Path, PathBuf, Serialize, fs, sha256_file};
+use crate::workspace::save_write::{OpenedSave, damaged_save_error};
 use super::layout::{SaveRoute, display_field};
 use super::layout_value::encode_field_value;
 
@@ -71,54 +72,31 @@ pub(crate) fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<Layou
     {
         return Err(AppError::Usage("no edits were given".to_string()));
     }
-    let source_sha256 = sha256_file(request.source)?;
-    let applied = apply_layout_edits(request.route, request.original, request.edits)?;
+    let opened = OpenedSave { path: request.source, bytes: request.original };
+    let applied = apply_layout_edits(request)?;
     let base_destination = match &request.options.output
     {
         Some(output) => output.clone(),
         None => request.source.to_path_buf(),
     };
     let destination = renamed_destination(&base_destination, &applied.renames)?;
-    let (backup, backup_sha256) = if request.options.output.is_some()
+    let backup = if request.options.output.is_some()
     {
-        let source_now = sha256_file(request.source)?;
-        if source_now != source_sha256
-        {
-            return Err(AppError::Tool(format!(
-                "source save {} changed while the derived save was prepared",
-                request.source.display()
-            )));
-        }
-        write_bytes_atomic(&destination, &applied.bytes)?;
-        verify_written_layout(request.route, &destination)?;
-        (None, None)
+        opened.write_derived(&destination, &applied.bytes)?;
+        None
     }
     else
     {
-        let directory = request
-            .options
-            .backup_dir
-            .clone()
-            .unwrap_or_else(default_backup_directory);
-        let backup = write_verified_backup(request.source, &directory, request.original, &source_sha256)?;
-        let backup_sha = sha256_file(&backup)?;
-        write_bytes_atomic(&destination, &applied.bytes)?;
-        verify_written_layout(request.route, &destination)?;
-        if destination != request.source
-        {
-            fs::remove_file(request.source).map_err(|err| {
-                AppError::Usage(format!("remove original save {}: {err}", request.source.display()))
-            })?;
-        }
-        (Some(backup), Some(backup_sha))
+        Some(opened.replace(&destination, &applied.bytes, request.options.backup_dir.as_deref())?)
     };
+    verify_written_layout(request.route, &destination)?;
     return Ok(LayoutEditReport {
         source: request.source.display().to_string(),
-        source_sha256,
+        source_sha256: opened.sha256(),
         output: destination.display().to_string(),
         output_sha256: sha256_file(&destination)?,
-        backup: backup.map(|path| path.display().to_string()),
-        backup_sha256,
+        backup: backup.as_ref().map(|backup| backup.path.display().to_string()),
+        backup_sha256: backup.map(|backup| backup.sha256),
         checksum_ok: true,
         changes: applied.changes,
         notes: Vec::new(),
@@ -141,56 +119,6 @@ fn verify_written_layout(route: &SaveRoute, destination: &Path) -> Result<(), Ap
         }
     }
     return Ok(());
-}
-
-fn default_backup_directory() -> PathBuf
-{
-    let base = crate::settings::manager_config_directory()
-        .unwrap_or_else(std::env::temp_dir);
-    return base.join("save-editor-backups");
-}
-
-fn backup_path(source: &Path, directory: &Path) -> PathBuf
-{
-    let stem = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("save");
-    let extension = source
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or("save");
-    let stamp = unix_now();
-    let mut candidate = directory.join(format!("{stem}-{stamp}.{extension}"));
-    let mut counter = 1u32;
-    while candidate.exists()
-    {
-        candidate = directory.join(format!("{stem}-{stamp}-{counter}.{extension}"));
-        counter = counter.saturating_add(1);
-    }
-    return candidate;
-}
-
-fn write_verified_backup(
-    source: &Path,
-    directory: &Path,
-    original: &[u8],
-    source_sha256: &str,
-) -> Result<PathBuf, AppError>
-{
-    fs::create_dir_all(directory)
-        .map_err(|err| AppError::Usage(format!("create backup directory {}: {err}", directory.display())))?;
-    let backup = backup_path(source, directory);
-    write_bytes_atomic(&backup, original)?;
-    let backup_sha = sha256_file(&backup)?;
-    if backup_sha != source_sha256
-    {
-        return Err(AppError::Tool(format!(
-            "the backup {} does not match the original save hash",
-            backup.display()
-        )));
-    }
-    return Ok(backup);
 }
 
 fn renamed_destination(destination: &Path, renames: &[FieldRename]) -> Result<PathBuf, AppError>
@@ -240,13 +168,14 @@ fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
     return Ok(edit);
 }
 
-fn apply_layout_edits(
-    route: &SaveRoute,
-    original: &[u8],
-    edits: &[(String, String)],
-) -> Result<AppliedLayout, AppError>
+fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout, AppError>
 {
+    let LayoutPatchRequest { route, original, edits, .. } = *request;
     let annotated = route.interpret(original)?;
+    if annotated.checksum.as_ref().is_some_and(|checksum| !checksum.verified)
+    {
+        return Err(damaged_save_error(request.source));
+    }
     let mut bytes = original.to_vec();
     let mut previous = Vec::new();
     for (path, input) in edits

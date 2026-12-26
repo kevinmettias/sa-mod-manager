@@ -15,7 +15,7 @@ pub(crate) fn activate_save_revision(target: &SaveRevisionTarget<'_>) -> Result<
         set,
         revision_id,
     } = *target;
-    let mut index = read_save_set_index(game_root, set)?;
+    let index = read_save_set_index(game_root, set)?;
     let Some(revision) = index.revisions.iter().find(|revision| revision.id == revision_id).cloned() else {
         return Err(AppError::Usage(format!("save set `{set}` has no revision `{revision_id}`")));
     };
@@ -34,6 +34,8 @@ pub(crate) fn activate_save_revision(target: &SaveRevisionTarget<'_>) -> Result<
             "revision `{revision_id}` of save set `{set}` is missing its stored files"
         )));
     }
+    super::super::save_session::keep_play_before_moving(game_root, set)?;
+    let mut index = read_save_set_index(game_root, set)?;
     index.active = Some(revision.id.clone());
     write_save_set_index(game_root, &index)?;
     return Ok(revision);

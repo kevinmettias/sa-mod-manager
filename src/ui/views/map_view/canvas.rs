@@ -36,7 +36,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     painter.rect_filled(canvas, 0.0, BACKDROP);
     let Some(picture) = map.picture.clone() else
     {
-        note(&painter, canvas.center(), Align2::CENTER_CENTER, "The package has no map picture. The markers are listed on the left.");
+        note(&painter, canvas.center(), Align2::CENTER_CENTER, "There is no map picture. The text on the left says why.");
         return None;
     };
     let [width, height] = picture.size();
@@ -266,7 +266,7 @@ fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canv
     let has_markers = !map.model.markers.is_empty();
     if has_markers && !map.model.markers.iter().any(|marker| return marker.world.is_some())
     {
-        let text = "The game's files give no positions, so the markers are only listed.";
+        let text = "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.";
         note(painter, corner, Align2::LEFT_TOP, text);
     }
 }

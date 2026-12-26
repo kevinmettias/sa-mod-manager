@@ -20,9 +20,22 @@ struct MapArguments
     open: bool,
 }
 
+impl MapArguments
+{
+    /// What `--open` shows: the save and the marker this command names.
+    fn window(&self) -> crate::ui::MapOpening
+    {
+        return crate::ui::MapOpening {
+            save: self.save.clone().map(crate::reporting::absolute_path),
+            marker: self.marker.clone(),
+        };
+    }
+}
+
 pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let arguments = parse_map_arguments(arguments)?;
+    let opening = arguments.window();
     let (save, bytes) = match arguments.save
     {
         Some(save) =>
@@ -45,6 +58,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         codecs: &codecs,
         install_root: &codec_root,
         marks: &marks,
+        held_picture: None,
     };
     let Some(model) = load_world_map_model(&request)?
     else
@@ -57,24 +71,14 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     if let Some(spec) = &arguments.marker
     {
         marker_for_link(&model, spec)?;
-        if arguments.open
+        if !arguments.open
         {
-            crate::ui::run_ui(
-                Some(default_game_root_path()),
-                crate::ui::UiOpener::User,
-                Some(spec.clone()),
-            )?;
-            return Ok(());
+            return print_marker_link(&model, spec, arguments.json);
         }
-        return print_marker_link(&model, spec, arguments.json);
     }
     if arguments.open
     {
-        crate::ui::run_ui(
-            Some(default_game_root_path()),
-            crate::ui::UiOpener::User,
-            None,
-        )?;
+        crate::ui::run_ui(Some(install_root), crate::ui::UiOpener::User, Some(opening))?;
         return Ok(());
     }
     let filtered = filtered_markers(&model, arguments.search.as_deref(), arguments.only_missing);
@@ -359,6 +363,20 @@ mod tests
         assert!(parsed.json);
         assert!(parsed.open);
         assert_eq!(parsed.save.as_deref(), Some(Path::new("save.b")));
+    }
+
+    #[test]
+    fn the_window_opens_on_the_save_and_the_marker_the_command_names()
+    {
+        let parsed = parse_map_arguments(args(&["save.b", "--marker", "gta-sa:tags:tag-001", "--open"]))
+            .expect("map arguments parse");
+        let opening = parsed.window();
+        let save = opening.save.expect("the save goes to the window");
+        assert!(save.is_absolute() && save.ends_with("save.b"), "{}", save.display());
+        assert_eq!(opening.marker.as_deref(), Some("gta-sa:tags:tag-001"));
+
+        let newest = parse_map_arguments(args(&["--open"])).expect("map arguments parse");
+        assert_eq!(newest.window(), crate::ui::MapOpening::default());
     }
 
     fn sample_map_model() -> WorldMapModel

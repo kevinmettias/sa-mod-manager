@@ -55,7 +55,19 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn reload_state(&mut self) -> Result<(), AppError>
     {
-        let state = load_ui_state(&self.game_root(), &self.selected_profile)?;
+        let game_root = self.game_root();
+        let profile = if self.profile_game == game_root
+        {
+            self.selected_profile.clone()
+        }
+        else
+        {
+            read_active_profile(&game_root)
+        };
+        // A folder that cannot be opened leaves the selection as it is.
+        let state = load_ui_state(&game_root, &profile)?;
+        self.selected_profile = profile;
+        self.profile_game = game_root;
         if !state
             .profiles
             .iter()

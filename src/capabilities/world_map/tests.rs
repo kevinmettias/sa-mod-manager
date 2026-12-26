@@ -1,5 +1,4 @@
 use super::calibration;
-use super::cache::{TileCache, source_identity_for_file};
 use super::MarkerPosition;
 use super::model::{
     MapMarker, MarkerState, apply_user_calibration, outside_picture, place_items,
@@ -222,10 +221,11 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
             pixel: [50.0, 60.0],
         },
     ];
-    let path = calibration::store(&root, &points).expect("store calibration");
+    const PICTURE: [u32; 2] = [1536, 1536];
+    let path = calibration::store(&root, PICTURE, &points).expect("store calibration");
     assert_eq!(path, calibration::calibration_path(&root));
     assert!(path.starts_with(root.join(".sa-mod-manager").join("cache").join("map")));
-    assert_eq!(calibration::load(&root), points);
+    assert_eq!(calibration::load(&root, PICTURE), points);
 
     let parsed: toml::Value = fs::read_to_string(&path)
         .expect("read calibration file")
@@ -236,12 +236,27 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
         Some(2)
     );
 
+    assert!(
+        calibration::load(&root, [4096, 4096]).is_empty(),
+        "a pair names a pixel, which is another place on another picture"
+    );
+    fs::write(
+        &path,
+        "[[pair]]\nworld = [1.5, 2.5]\npixel = [7.0, 7.0]\n[[pair]]\nworld = [1.5, 2.5]\npixel = [9.0, 9.0]\n",
+    )
+    .expect("write the pairs of one marker clicked twice");
+    assert_eq!(
+        calibration::load(&root, PICTURE),
+        [CalibrationPoint { world: [1.5, 2.5], pixel: [9.0, 9.0] }]
+    );
+
     calibration::clear(&root).expect("clear calibration");
     assert!(!path.exists());
-    assert!(calibration::load(&root).is_empty());
+    assert!(calibration::load(&root, PICTURE).is_empty());
 
     calibration::store(
         &root,
+        PICTURE,
         &[CalibrationPoint {
             world: [1.0, 2.0],
             pixel: [3.0, 4.0],
@@ -251,41 +266,12 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
     fs::write(&path, "[[pair]]\nworld = [1, 2]\npixel = [3, 4]\n")
         .expect("write hand-edited integer calibration");
     assert_eq!(
-        calibration::load(&root),
+        calibration::load(&root, PICTURE),
         vec![CalibrationPoint {
             world: [1.0, 2.0],
             pixel: [3.0, 4.0],
         }]
     );
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
-fn world_map_tile_cache_key_changes_when_the_source_file_changes()
-{
-    let root = temp_root("cache");
-    let source = root.join("owner.png");
-    fs::write(&source, b"first image bytes").expect("write source");
-    let first_identity = source_identity_for_file(&source).expect("first identity");
-    let first_cache = TileCache::for_source_file(&root, &source).expect("first cache");
-
-    fs::write(&source, b"second image bytes").expect("edit source");
-    let second_identity = source_identity_for_file(&source).expect("second identity");
-    let second_cache = TileCache::for_source_file(&root, &source).expect("second cache");
-
-    assert_ne!(first_identity, second_identity);
-    assert_ne!(first_cache.root(), second_cache.root());
-    assert!(second_cache.root().starts_with(root.join(".sa-mod-manager").join("cache").join("map")));
-
-    let tile = second_cache
-        .store_tile(0, 1, 2, b"tile-bytes")
-        .expect("store tile");
-    assert!(tile.is_file());
-    assert_eq!(
-        second_cache.load_tile(0, 1, 2).expect("load tile"),
-        Some(b"tile-bytes".to_vec())
-    );
-    assert_eq!(second_cache.load_tile(0, 9, 9).expect("missing tile"), None);
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -312,6 +298,24 @@ fn world_map_save_watcher_waits_for_the_write_debounce()
         .expect("change after debounce");
     assert_eq!(change.changed_paths, vec![save]);
     assert!(save_watcher.poll().expect("quiet poll").is_none());
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn world_map_save_watcher_follows_one_file_and_not_its_neighbours()
+{
+    let root = temp_root("map-watch-file");
+    fs::create_dir_all(&root).expect("create the folder");
+    let save = root.join("picked.sav");
+    fs::write(&save, b"one").expect("write the save");
+    let mut watcher = SaveWatcher::with_debounce(vec![save.clone()], Duration::ZERO).expect("watcher");
+    fs::write(root.join("neighbour.sav"), b"other").expect("write a neighbour");
+    assert!(watcher.poll().expect("poll").is_none());
+    fs::write(&save, b"longer than before").expect("change the save");
+    let change = watcher.poll().expect("poll").expect("the file changed");
+    assert_eq!(change.changed_paths, [save.clone()]);
+    fs::remove_file(&save).expect("remove the save");
+    assert!(watcher.poll().expect("poll").is_some(), "a save that is gone is a change too");
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -608,6 +612,20 @@ fn world_map_user_calibration_replaces_package_pairs_only_when_two_or_more_exist
     let transform = MapTransform::fit(&layout.transform, 512.0, 512.0)
         .expect("two user pairs fit a transform");
     assert!(close(transform.world_to_pixel([25.0, 0.0]), [60.0, 10.0]));
+}
+
+#[test]
+fn world_map_user_pairs_that_fit_nothing_leave_the_package_pairs()
+{
+    let mut layout = parse_world_map(CALIBRATION_LAYOUT).expect("calibration layout parses");
+    let package_pairs = layout.transform.calibration.clone();
+    let above_each_other = [
+        CalibrationPoint { world: [5.0, 5.0], pixel: [50.0, 50.0] },
+        CalibrationPoint { world: [5.0, 9.0], pixel: [50.0, 90.0] },
+    ];
+    apply_user_calibration(&mut layout, &above_each_other);
+    assert_eq!(layout.transform.calibration, package_pairs);
+    assert!(layout.notes.iter().any(|note| note.contains("were not used")), "{:?}", layout.notes);
 }
 
 #[test]

@@ -6,6 +6,19 @@ use super::save_fields::SaveFields;
 use super::schema::{ProgressCategory, ProgressLayout};
 use super::state::StateSpec;
 
+/// How much of a category the save tells.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Recorded
+{
+    /// Each item has its own state, which may be unknown.
+    ByItem,
+    /// Only how many are done: the rest are missing, but not which.
+    AsCount,
+    /// The count and the states contradict each other, so the items that the
+    /// count leaves are unknown.
+    Contradictory,
+}
+
 /// One category's item states as the save records them, before manual marks.
 pub(super) struct SaveStates
 {
@@ -14,8 +27,7 @@ pub(super) struct SaveStates
     pub(super) left_out: BTreeSet<usize>,
     /// The save's own count of done items, when the category names one.
     pub(super) count: Option<usize>,
-    /// The items are known only as that count.
-    pub(super) count_only: bool,
+    pub(super) recorded: Recorded,
     pub(super) unknown_reason: Option<String>,
 }
 
@@ -28,7 +40,7 @@ impl SaveStates
             states: vec![None; category.items.len()],
             left_out: BTreeSet::new(),
             count: None,
-            count_only: false,
+            recorded: Recorded::ByItem,
             unknown_reason: Some(reason),
         };
     }
@@ -68,18 +80,18 @@ pub(super) fn save_states(
     let total = category.items.len();
     let (states, verify_count) = match &category.state
     {
-        StateSpec::Count { field } =>
+        StateSpec::Count { field, in_order } =>
         {
             let count = stored_count(fields, field).map(|count| return count.min(total));
-            // No item done, or every item done: the count names them all.
+            // No item done, or every item done, names them all in any order.
             if let Some(count) = count
-                && (count == 0 || count == total)
+                && (*in_order || count == 0 || count == total)
             {
                 return SaveStates {
-                    states: vec![Some(count == total); total],
+                    states: (0..total).map(|index| return Some(index < count)).collect(),
                     left_out: BTreeSet::new(),
                     count: Some(count),
-                    count_only: false,
+                    recorded: Recorded::ByItem,
                     unknown_reason: None,
                 };
             }
@@ -87,7 +99,7 @@ pub(super) fn save_states(
                 states: vec![None; total],
                 left_out: BTreeSet::new(),
                 count,
-                count_only: true,
+                recorded: Recorded::AsCount,
                 unknown_reason: Some("the save stores only a count".to_string()),
             };
         }
@@ -105,7 +117,7 @@ pub(super) fn save_states(
         states: states.iter().map(|state| return state.evaluate(fields)).collect(),
         left_out,
         count: None,
-        count_only: false,
+        recorded: Recorded::ByItem,
         unknown_reason: None,
     };
     let count = verify_count
@@ -131,7 +143,7 @@ fn verified_states(mut read: SaveStates, stored: usize) -> SaveStates
     if !(done..=possible).contains(&count)
     {
         read.states = vec![None; read.states.len()];
-        read.count_only = true;
+        read.recorded = Recorded::Contradictory;
         read.unknown_reason = Some(format!(
             "the save counts {count} done, but {done} items read as done"
         ));

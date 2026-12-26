@@ -320,9 +320,8 @@ item = [
     { id = "sh_bh_chinatown", name = "Imperial Square Pagodas", state = { array = "missions.records", where = { field = "name_hash", equals = 0x63FEBC97 }, field = "completed", at_least = 1 } },
 ]
 
-# The 23 six-level activities the game's percentage counts. Zombie Uprising, the
-# special derby and the racing placeholder are stored beside them and left out,
-# as the game leaves them out.
+# The 23 six-level activities the game's percentage counts. Zombie Uprising and the
+# special derby are stored beside them and are listed at the end of this file.
 [[category]]
 id = "activities"
 name = "Activity levels"
@@ -724,8 +723,9 @@ item = [
 ]
 
 # Levels of the diversions that have no record in the save. The game keeps them
-# in profile.dat, one file for all slots, so they are those of the last game
-# played when the file was written.
+# in profile.dat, one file for all slots, and loading a save does not put them
+# back. So every save shows the same levels, those the file had when it was last
+# written, and they may come from a later or another playthrough.
 [[category]]
 id = "diversion_levels"
 name = "Diversion levels"
@@ -807,4 +807,50 @@ item = [
     { id = "ho-ing-8", name = "Ho-ing, level 8", state = { field = "diversions.ho_ing_levels", at_least = 8 } },
     { id = "ho-ing-9", name = "Ho-ing, level 9", state = { field = "diversions.ho_ing_levels", at_least = 9 } },
     { id = "ho-ing-10", name = "Ho-ing, level 10", state = { field = "diversions.ho_ing_levels", at_least = 10 } },
+]
+
+# The rest is full success and extra content that the game's percentage leaves out.
+# Any medal finishes a race above; here it has to be gold.
+[[category]]
+id = "race_golds"
+name = "Not counted by the game: races won with gold"
+item = [
+    { id = "gold-bike_air", name = "Motorcycle race (Airport)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6F4ED749 }, field = "medal", equals = 1 } },
+    { id = "gold-bike_ht", name = "Motorcycle race (Hotels and Marina)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x4C647F34 }, field = "medal", equals = 1 } },
+    { id = "gold-bike_mu", name = "Motorcycle race (Museum)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x4614BBE7 }, field = "medal", equals = 1 } },
+    { id = "gold-bike_tp", name = "Motorcycle race (Trailer Park)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xAD7EE670 }, field = "medal", equals = 1 } },
+    { id = "gold-bike_un", name = "Motorcycle race (University)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x4E6AEA52 }, field = "medal", equals = 1 } },
+    { id = "gold-boat_ht", name = "Speedboat race (Hotels and Marina)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x3828B472 }, field = "medal", equals = 1 } },
+    { id = "gold-boat_pr", name = "Speedboat race (Prison)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x5350891E }, field = "medal", equals = 1 } },
+    { id = "gold-car_air1", name = "Car race (Airport) 1", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x07476F5E }, field = "medal", equals = 1 } },
+    { id = "gold-car_air2", name = "Car race (Airport) 2", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x9E4E3EE4 }, field = "medal", equals = 1 } },
+    { id = "gold-car_dt", name = "Car race (Downtown)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xDA1D3915 }, field = "medal", equals = 1 } },
+    { id = "gold-car_ht", name = "Car race (Hotels and Marina)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x76A87619 }, field = "medal", equals = 1 } },
+    { id = "gold-car_mu", name = "Car race (Museum)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x7CD8B2CA }, field = "medal", equals = 1 } },
+    { id = "gold-car_nu", name = "Car race (Nuclear Power Plant)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x57F5E109 }, field = "medal", equals = 1 } },
+    { id = "gold-car_pj", name = "Car race (Projects)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x0EBCD323 }, field = "medal", equals = 1 } },
+    { id = "gold-car_sr", name = "Car race (Saints Row)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x36FD18B6 }, field = "medal", equals = 1 } },
+    { id = "gold-car_sx", name = "Car race (Suburbs Expansion)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xD628F1A8 }, field = "medal", equals = 1 } },
+    { id = "gold-car_tp", name = "Car race (Trailer Park)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x97B2EF5D }, field = "medal", equals = 1 } },
+    { id = "gold-heli_dt", name = "Helicopter race (Downtown)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xCB95CCA5 }, field = "medal", equals = 1 } },
+    { id = "gold-heli_mu", name = "Helicopter race (Museum)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6D50477A }, field = "medal", equals = 1 } },
+    { id = "gold-heli_sr", name = "Helicopter race (Saints Row)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x2775ED06 }, field = "medal", equals = 1 } },
+    { id = "gold-jetski_cv", name = "Jet ski race (Stilwater Caverns)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xFC4D5587 }, field = "medal", equals = 1 } },
+    { id = "gold-jetski_fa", name = "Jet ski race (Factories)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x02E92405 }, field = "medal", equals = 1 } },
+    { id = "gold-jetski_nu", name = "Jet ski race (Nuclear Power Plant)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xD0EA7A70 }, field = "medal", equals = 1 } },
+    { id = "gold-jetski_pr", name = "Jet ski race (Prison)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x9ACFD00C }, field = "medal", equals = 1 } },
+    { id = "gold-jetski_sr", name = "Jet ski race (Saints Row)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xB1E283CF }, field = "medal", equals = 1 } },
+    { id = "gold-plane_air", name = "Airplane race (Airport)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0xE945D97A }, field = "medal", equals = 1 } },
+    { id = "gold-plane_un", name = "Airplane race (University)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x96B60D82 }, field = "medal", equals = 1 } },
+    { id = "gold-atv_mall", name = "ATV race (mall)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6E4B65CA }, field = "medal", equals = 1 }, optional = true },
+]
+
+# Two activities of one level each, in the game's own list of activities
+# (zombie.xtbl and demoderby_sp.xtbl). The game's percentage skips both.
+[[category]]
+id = "optional_activities"
+name = "Not counted by the game: activities"
+item = [
+    { id = "zombie", name = "Zombie Uprising", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBA23BB92 }, field = "levels_done", at_least = 1 } },
+    { id = "demoderby_sp", name = "Special demolition derby", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xA0E334CE }, field = "levels_done", at_least = 1 } },
 ]

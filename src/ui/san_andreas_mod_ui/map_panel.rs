@@ -60,19 +60,23 @@ pub(in crate::ui) struct ShownMap
 
 impl ShownMap
 {
-    /// Read the save, and the map unless `kept` already holds it: the picture
-    /// and the positions come from the game's files, not from the save, and
-    /// reading them takes far longer.
+    /// Read the save, and of the map what `kept` does not already hold: the
+    /// picture and the positions come from the game's files, not from the save,
+    /// and reading them takes far longer.
     fn read(request: &SaveRequest, marks: &ManualMarks, kept: Option<&Self>) -> Result<Self, String>
     {
         let files_root = crate::workspace::active_environment_root(&request.install_root);
-        if let Some(kept) = kept
-            && kept.files_root == files_root
+        let mut held_picture = None;
+        if let Some(kept) = kept.filter(|kept| return kept.files_root == files_root)
         {
             let checklist = Checklist::read(request, marks)?;
             if checklist.report.package.as_ref() == Some(&kept.model.package)
             {
-                return Ok(kept.with_checklist(checklist));
+                if kept.marks_the_items_of(&checklist.data.progress)
+                {
+                    return Ok(kept.with_checklist(checklist));
+                }
+                held_picture = kept.picture.clone();
             }
         }
         let opened = request.read()?;
@@ -85,6 +89,7 @@ impl ShownMap
             codecs: &codecs,
             install_root: &files_root,
             marks,
+            held_picture: held_picture.as_ref().map(|picture| return picture_size(picture)),
         });
         let mut model = match loaded
         {
@@ -92,7 +97,8 @@ impl ShownMap
             Ok(None) => return Err(no_package_reads(&opened.label)),
             Err(err) => return Err(explain_missing_map(request, marks).unwrap_or_else(|| return err.to_string())),
         };
-        let picture = model.image.take().as_ref().and_then(MapPicture::build).map(Arc::new);
+        let read_picture = model.image.take().as_ref().and_then(MapPicture::build).map(Arc::new);
+        let picture = held_picture.or(read_picture);
         return Ok(Self::new(opened.label, model, picture, files_root));
     }
 
@@ -119,6 +125,26 @@ impl ShownMap
         self.transform = self.picture.as_ref().and_then(|picture| {
             let [width, height] = picture.size();
             return MapTransform::fit(&self.model.layout.transform, side(width), side(height)).ok();
+        });
+    }
+
+    /// Whether the markers are those of this checklist. Games that share a
+    /// package and a map, such as GTA IV and its episodes, list other items.
+    fn marks_the_items_of(&self, progress: &ProgressLayout) -> bool
+    {
+        return self.model.layout.layers.iter().all(|layer| {
+            let marked = self
+                .model
+                .markers
+                .iter()
+                .filter(|marker| return marker.category == layer.category)
+                .map(|marker| return marker.item_id.as_str());
+            let listed = progress
+                .categories
+                .iter()
+                .filter(|category| return category.id == layer.category)
+                .flat_map(|category| return category.items.iter().map(|item| return item.id.as_str()));
+            return marked.eq(listed);
         });
     }
 
@@ -175,6 +201,29 @@ impl ShownMap
             .find(|category| return category.id == id)
             .map_or(id, |category| return category.name.as_str());
     }
+
+    /// Why the save does not tell this category's items apart, when it does
+    /// not. Hand marks do not count there.
+    pub(in crate::ui) fn count_only_reason(&self, category: &str) -> Option<&str>
+    {
+        let report = self.model.progress.categories.iter().find(|report| return report.id == category)?;
+        return report.unknown_reason.as_deref();
+    }
+
+    /// The pairs the user placed on this picture.
+    pub(in crate::ui) fn placed_pairs(&self, game_root: &Path) -> Vec<CalibrationPoint>
+    {
+        return self
+            .picture
+            .as_ref()
+            .map(|picture| return calibration::load(game_root, picture_size(picture)))
+            .unwrap_or_default();
+    }
+}
+
+fn picture_size(picture: &MapPicture) -> [u32; 2]
+{
+    return picture.size().map(|length| return u32::try_from(length).unwrap_or(u32::MAX));
 }
 
 /// Give every marker its item's state in a newer report. An item the report no
@@ -233,6 +282,9 @@ fn narrow(value: f64) -> f32
 pub(in crate::ui) struct MapPanelState
 {
     pub(in crate::ui) map: Option<Arc<ShownMap>>,
+    /// The last map read, kept while a save that cannot be read hides it, so
+    /// the next save finds its picture.
+    last_read: Option<Arc<ShownMap>>,
     pub(in crate::ui) error: Option<String>,
     /// The last answer to something the user did on the map.
     pub(in crate::ui) notice: Option<String>,
@@ -266,14 +318,15 @@ impl MapPanelState
         }
         let request = source.request(reading.install_root);
         let marks = reading.marks.clone();
-        let kept = if self.from_files { None } else { self.map.clone() };
+        let kept = if self.from_files { None } else { self.last_read.clone() };
         let was_running = self.load.is_running();
         self.load.start_if_behind(context, source.revision(), move || {
             return ShownMap::read(&request, &marks, kept.as_deref());
         });
-        if !was_running && self.load.is_running()
+        if !was_running && self.load.is_running() && self.from_files
         {
             self.from_files = false;
+            self.last_read = None;
         }
         self.open_link();
     }
@@ -290,6 +343,7 @@ impl MapPanelState
             Ok(map) =>
             {
                 self.map = Some(Arc::new(map));
+                self.last_read = self.map.clone();
                 self.error = None;
             }
             Err(message) =>
@@ -303,7 +357,9 @@ impl MapPanelState
     /// Drop everything read for the previous game.
     pub(in crate::ui) fn close_game(&mut self)
     {
+        self.load.abandon();
         self.map = None;
+        self.last_read = None;
         self.error = None;
         self.notice = None;
         self.search.clear();
@@ -371,11 +427,7 @@ impl MapPanelState
 
     fn open_link(&mut self)
     {
-        let Some(map) = self.map.clone() else
-        {
-            return;
-        };
-        let Some(link) = self.link.take() else
+        let (Some(map), Some(link)) = (self.map.clone(), self.link.clone()) else
         {
             return;
         };
@@ -385,6 +437,12 @@ impl MapPanelState
             [package, category, item] => map.model.find_marker(package, category, item),
             _ => None,
         };
+        if marker.is_none() && self.load.is_running()
+        {
+            // The save being read may be the one that has it.
+            return;
+        }
+        self.link = None;
         let Some(marker) = marker else
         {
             self.notice = Some(format!("This map has no marker `{link}`."));
@@ -413,7 +471,8 @@ impl MapPanelState
             self.notice = Some("Pick a marker in the list first, then click where it belongs.".to_string());
             return;
         };
-        let (Some(world), Some(pixel)) = (marker.world, map.pixel_at(point)) else
+        let (Some(world), Some(pixel), Some(picture)) = (marker.world, map.pixel_at(point), map.picture.as_ref())
+        else
         {
             self.notice = Some(format!(
                 "{} has no world position, so it cannot calibrate the map.",
@@ -421,9 +480,18 @@ impl MapPanelState
             ));
             return;
         };
-        let mut pairs = calibration::load(game_root);
-        pairs.push(CalibrationPoint { world, pixel });
-        if let Err(err) = calibration::store(game_root, &pairs)
+        let mut pairs = map.placed_pairs(game_root);
+        calibration::place(&mut pairs, CalibrationPoint { world, pixel });
+        if pairs.len() > 1 && MapTransform::from_pairs(&pairs).is_err()
+        {
+            self.notice = Some(format!(
+                "{} cannot place the map together with the markers you placed before. Nothing was saved. \
+                 Pick one that lies farther from them, both sideways and up or down.",
+                marker.item_name
+            ));
+            return;
+        }
+        if let Err(err) = calibration::store(game_root, picture_size(picture), &pairs)
         {
             self.notice = Some(err.to_string());
             return;
@@ -441,6 +509,12 @@ impl MapPanelState
             map.picture.clone(),
             map.files_root.clone(),
         )));
+        self.last_read = self.map.clone();
+        if self.load.is_running()
+        {
+            // The running read keeps the map as it was before this pair.
+            self.reload_from_files();
+        }
     }
 
     /// Forget the user's pairs; the package's own transform is read again.

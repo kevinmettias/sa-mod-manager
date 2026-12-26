@@ -17,6 +17,7 @@ pub(crate) struct SaveChange
 type Signature = BTreeMap<PathBuf, (u64, u128)>;
 
 /// Watches save roots and reports settled changes no faster than the debounce.
+/// A root is a folder with everything below it, or one file.
 pub(crate) struct SaveWatcher
 {
     roots: Vec<PathBuf>,
@@ -90,6 +91,12 @@ fn scan_signatures(roots: &[PathBuf]) -> Result<Signature, AppError>
     let mut signatures = BTreeMap::new();
     for root in roots
     {
+        if let Ok(metadata) = fs::metadata(root)
+            && metadata.is_file()
+        {
+            signatures.insert(root.clone(), signature_of(&metadata));
+            continue;
+        }
         collect_signatures(root, &mut signatures)?;
     }
     return Ok(signatures);
@@ -115,12 +122,18 @@ fn collect_signatures(directory: &Path, signatures: &mut Signature) -> Result<()
             collect_signatures(&path, signatures)?;
             continue;
         }
-        let modified = metadata
-            .modified()
-            .ok()
-            .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-            .map_or(0, |duration| duration.as_nanos());
-        signatures.insert(path, (metadata.len(), modified));
+        signatures.insert(path, signature_of(&metadata));
     }
     return Ok(());
+}
+
+/// A file's length and the time it was last written.
+fn signature_of(metadata: &fs::Metadata) -> (u64, u128)
+{
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |duration| duration.as_nanos());
+    return (metadata.len(), modified);
 }

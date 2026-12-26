@@ -480,6 +480,70 @@ fn two_sets_take_turns_with_the_save_folder()
 }
 
 #[test]
+fn an_edit_of_another_sets_save_stays_with_that_set()
+{
+    // The folder held `cheats`' save and its owner edited it. The next launch
+    // was of `main`, and it took the edited save as main's own progress.
+    let SessionFixture { root, live } = fixture();
+    let save = live.join("SGTA404");
+    fs::write(&save, b"start").fixture("a GTA IV save");
+    make_set(&root, &live);
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+    create_save_set(&root, "cheats", None, NewSaveSetSource::Live(&roots)).fixture("create cheats");
+    for (set, progress) in [("main", b"main progress".as_slice()), ("cheats", b"cheats progress".as_slice())]
+    {
+        let session = begin_set(&root, &live, set);
+        fs::write(&save, progress).fixture("the game saves");
+        end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end");
+    }
+    let main_before = read_save_set_index(&root, "main").fixture("main").active;
+    fs::write(&save, b"cheats edited").fixture("edit the save in the folder");
+
+    let session = begin_set(&root, &live, "main");
+
+    assert_eq!(fs::read(&save).fixture("read"), b"main progress", "main continues its own line");
+    assert_eq!(Some(session.revision.clone()), main_before, "and gains no revision from the edit");
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end main");
+    let session = begin_set(&root, &live, "cheats");
+    assert_eq!(fs::read(&save).fixture("read"), b"cheats edited", "cheats has its edit");
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end cheats");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
+fn saves_no_set_holds_come_back_after_every_session()
+{
+    // A set created empty gave the player's own saves back after its first
+    // session, then took the folder for its own and kept them out for good.
+    let SessionFixture { root, live } = fixture();
+    let save = live.join("GTASAsf1.b");
+    fs::write(&save, b"the player's own").fixture("own save");
+    let roots = [SaveRootSource {
+        label: "saves",
+        path: &live,
+    }];
+    create_save_set(&root, "fresh", None, NewSaveSetSource::Empty(&roots)).fixture("create fresh");
+    for run in ["first", "second", "third"]
+    {
+        let session = begin_set(&root, &live, "fresh");
+        fs::write(&save, format!("{run} run")).fixture("the game saves");
+        let ended = end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end");
+        assert!(ended.live_restored, "{run}");
+        assert_eq!(fs::read(&save).fixture("read"), b"the player's own", "{run}");
+    }
+    // Played on without the manager, they are still nobody's line.
+    fs::write(&save, b"the player's own, later").fixture("own progress");
+    let session = begin_set(&root, &live, "fresh");
+    assert_eq!(fs::read(&save).fixture("read"), b"third run");
+    end_save_session(&root, Some(&session.session_id), LiveSaves::Auto).fixture("end");
+    assert_eq!(fs::read(&save).fixture("read"), b"the player's own, later");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
+#[test]
 fn a_launcher_rewriting_a_profile_file_does_not_make_the_old_saves_the_line()
 {
     // GTA IV: the active revision held the newer autosave and the folder the

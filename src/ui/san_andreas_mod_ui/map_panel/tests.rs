@@ -35,6 +35,9 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
     };
 }
 
+/// Width and height of the sample map's picture.
+const SAMPLE_SIZE: [u32; 2] = [200, 200];
+
 /// A square map of 200 by 200 pixels whose middle is the world's origin, with
 /// one marker of every state and one without a position.
 pub(in crate::ui) fn sample_map() -> ShownMap
@@ -64,7 +67,7 @@ pub(in crate::ui) fn sample_map() -> ShownMap
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };
     return ShownMap::new(
-        SaveLabel { path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string() },
+        SaveLabel { path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string(), is_picked: false },
         model,
         MapPicture::build(&image).map(Arc::new),
         PathBuf::from("X:/game"),
@@ -216,11 +219,11 @@ fn two_placed_markers_move_the_map_and_undoing_them_reads_it_again()
     let mut panel = MapPanelState::default();
     panel.add_calibration_pair(&root, egui::pos2(0.5, 0.5));
     assert!(panel.notice.is_some(), "there is nothing to calibrate yet");
-    assert!(calibration::load(&root).is_empty());
+    assert!(calibration::load(&root, SAMPLE_SIZE).is_empty());
 
     panel.show(Ok(sample_map()));
     panel.add_calibration_pair(&root, egui::pos2(0.5, 0.5));
-    assert!(calibration::load(&root).is_empty(), "no marker was picked");
+    assert!(calibration::load(&root, SAMPLE_SIZE).is_empty(), "no marker was picked");
 
     let map = panel.map.clone().expect("the map");
     let first = map.model.markers.first().expect("the first marker");
@@ -242,5 +245,205 @@ fn two_placed_markers_move_the_map_and_undoing_them_reads_it_again()
     panel.clear_calibration(&root);
     assert!(!path.exists());
     assert!(panel.from_files, "the package's own transform has to be read again");
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+#[test]
+fn a_marker_placed_again_moves_and_does_not_break_the_map()
+{
+    let root = temp_root("placed-again");
+    let mut panel = MapPanelState::default();
+    panel.show(Ok(sample_map()));
+    let map = panel.map.clone().expect("the map");
+    let marker = |index: usize| return map.model.markers.get(index).expect("a marker").clone();
+    panel.select(&marker(0));
+    panel.add_calibration_pair(&root, egui::pos2(0.4, 0.4));
+    panel.add_calibration_pair(&root, egui::pos2(0.5, 0.5));
+    let placed = calibration::load(&root, SAMPLE_SIZE);
+    assert_eq!(placed.len(), 1, "the second click corrects the first");
+    assert_eq!(placed.first().map(|pair| return pair.pixel), Some([100.0, 100.0]));
+    assert!(panel.map.as_ref().is_some_and(|map| return map.can_place_markers()));
+
+    panel.select(&marker(1));
+    panel.add_calibration_pair(&root, egui::pos2(0.75, 0.25));
+    assert_eq!(calibration::load(&root, SAMPLE_SIZE).len(), 2);
+
+    // The third marker lies on the line through the first two.
+    panel.select(&marker(2));
+    panel.add_calibration_pair(&root, egui::pos2(0.25, 0.75));
+    assert!(panel.notice.as_ref().is_some_and(|notice| return notice.contains("Nothing was saved")), "{:?}", panel.notice);
+    assert_eq!(calibration::load(&root, SAMPLE_SIZE).len(), 2);
+    let map = panel.map.clone().expect("the map");
+    assert!(map.can_place_markers(), "the markers are still on the map");
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+/// The San Andreas fixture save, picked in a window on `game_root`.
+fn fixture_source() -> SaveSource
+{
+    let mut source = SaveSource::default();
+    source.pick(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages/gta-sa/fixtures/progress_fixture.b"),
+    );
+    return source;
+}
+
+fn read_fixture(game_root: &Path, kept: Option<&ShownMap>) -> ShownMap
+{
+    let request = fixture_source().request(game_root);
+    return match ShownMap::read(&request, &ManualMarks::default(), kept)
+    {
+        Ok(map) => map,
+        Err(message) => panic!("the fixture has a map: {message}"),
+    };
+}
+
+fn ids(map: &ShownMap) -> Vec<(String, String)>
+{
+    return map
+        .model
+        .markers
+        .iter()
+        .map(|marker| return (marker.category.clone(), marker.item_id.clone()))
+        .collect();
+}
+
+#[test]
+fn a_save_with_another_checklist_gets_its_own_markers_on_the_same_picture()
+{
+    let root = temp_root("other-checklist");
+    let fresh = read_fixture(&root, None);
+    assert!(!fresh.model.markers.is_empty());
+    let picture = sample_map().picture;
+
+    // What a GTA IV episode leaves behind: the package and the picture, but
+    // none of the base game's markers.
+    let mut kept = read_fixture(&root, None);
+    kept.picture = picture.clone();
+    kept.model.markers.clear();
+    kept.model.layout.notes = vec!["No markers for `tags`".to_string()];
+    let read = read_fixture(&root, Some(&kept));
+    assert_eq!(ids(&read), ids(&fresh));
+    assert!(!read.model.notes().iter().any(|note| return note.contains("No markers for")), "{:?}", read.model.notes());
+    let same = |map: &ShownMap| return map.picture.as_ref().zip(picture.as_ref()).is_some_and(|(left, right)| return Arc::ptr_eq(left, right));
+    assert!(same(&read), "the picture is not read again");
+    assert!(read.can_place_markers());
+
+    // And the other way: markers of items this save's checklist lacks.
+    let mut kept = read_fixture(&root, None);
+    kept.picture = picture.clone();
+    kept.model.markers.push(marker("tags", "of-another-game", "Elsewhere", MarkerState::Missing, None));
+    let read = read_fixture(&root, Some(&kept));
+    assert_eq!(ids(&read), ids(&fresh));
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+#[test]
+fn a_read_that_still_runs_never_reaches_the_next_game()
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    let (finished, done) = std::sync::mpsc::channel::<()>();
+    panel.load.start_if_behind(&context, 1, move || {
+        let _ = wait.recv_timeout(std::time::Duration::from_secs(20));
+        let _ = finished.send(());
+        return Ok(sample_map());
+    });
+    panel.close_game();
+    let _ = release.send(());
+    done.recv_timeout(std::time::Duration::from_secs(20)).expect("the old read ends");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert!(!panel.is_loading());
+    assert!(panel.load.take_finished().is_none(), "the old game's map is dropped");
+}
+
+#[test]
+fn a_link_the_shown_map_lacks_waits_for_the_save_being_read()
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let mut map = sample_map();
+    map.model.markers.clear();
+    panel.show(Ok(map));
+    panel.load.start_if_behind(&context, 1, || return Ok(sample_map()));
+    panel.follow_link("demo:tags:tag-2".to_string());
+    panel.open_link();
+    assert_eq!(panel.notice, None, "the save being read may have the marker");
+    let started = std::time::Instant::now();
+    while panel.map.as_ref().is_none_or(|map| return map.model.markers.is_empty())
+    {
+        assert!(started.elapsed() < std::time::Duration::from_secs(20), "the read never ended");
+        if let Some(result) = panel.load.take_finished()
+        {
+            panel.show(result);
+        }
+    }
+    panel.open_link();
+    assert_eq!(panel.selected.as_ref().map(|key| return key.item.as_str()), Some("tag-2"));
+}
+
+#[test]
+fn a_save_that_cannot_be_read_hides_the_map_and_keeps_its_picture()
+{
+    let mut panel = MapPanelState::default();
+    panel.show(Ok(sample_map()));
+    panel.show(Err("half written".to_string()));
+    assert!(panel.map.is_none(), "an older save's states are not shown for this one");
+    assert!(panel.last_read.as_ref().is_some_and(|map| return map.picture.is_some()));
+    panel.close_game();
+    assert!(panel.last_read.is_none(), "another game has another picture");
+}
+
+/// Let the panel read until nothing is left to read.
+fn follow(panel: &mut MapPanelState, source: &SaveSource, game_root: &Path)
+{
+    let context = egui::Context::default();
+    let marks = ManualMarks::default();
+    let started = std::time::Instant::now();
+    loop
+    {
+        panel.follow(&context, source, MapReading { install_root: game_root, marks: &marks });
+        if !panel.is_loading()
+        {
+            return;
+        }
+        assert!(started.elapsed() < std::time::Duration::from_secs(120), "the read never ended");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn reload_takes_up_a_changed_map_file_of_the_users()
+{
+    let root = temp_root("own-map-file");
+    let write_places = |first: &str| {
+        let path = crate::capabilities::world_map::own_files::own_map_path(&root);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+        fs::write(&path, format!("[[layer]]\ncategory = \"schools\"\npositions = [{first}, [2.0, 2.0], [3.0, 3.0]]\n"))
+            .expect("write the map file");
+    };
+    let first_school = |panel: &MapPanelState| {
+        let map = panel.map.clone().expect("a map");
+        return map
+            .model
+            .markers
+            .iter()
+            .find(|marker| return marker.category == "schools")
+            .and_then(|marker| return marker.world);
+    };
+    let mut source = fixture_source();
+    let mut panel = MapPanelState::default();
+    write_places("[1.0, 1.0]");
+    follow(&mut panel, &source, &root);
+    assert_eq!(first_school(&panel), Some([1.0, 1.0]));
+
+    write_places("[9.0, 9.0]");
+    source.read_again();
+    follow(&mut panel, &source, &root);
+    assert_eq!(first_school(&panel), Some([1.0, 1.0]), "a newer save keeps the map as it is");
+    panel.reload_from_files();
+    follow(&mut panel, &source, &root);
+    assert_eq!(first_school(&panel), Some([9.0, 9.0]));
     fs::remove_dir_all(&root).expect("remove the scratch game folder");
 }

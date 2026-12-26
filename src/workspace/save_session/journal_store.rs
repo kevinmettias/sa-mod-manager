@@ -68,7 +68,7 @@ pub(crate) fn active_session(game_root: &Path) -> Option<SaveSession>
 {
     let active: Vec<SaveSession> = list_sessions(game_root)
         .into_iter()
-        .filter(|session| return !session.is_finalized())
+        .filter(|session| return !session.is_finalized() && !session.waiting)
         .collect();
     if active.len() > 1
     {

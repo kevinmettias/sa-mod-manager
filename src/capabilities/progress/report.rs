@@ -6,7 +6,7 @@ use crate::prelude::*;
 use super::companions::Companions;
 use super::marks::ManualMarks;
 use super::save_fields::{ElementIndexKey, SaveFields};
-use super::save_states::{SaveStates, save_states, withhold_unconfirmed_awards};
+use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
 use super::schema::{GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout};
 use super::state::{ItemState, StateSpec};
 
@@ -212,15 +212,18 @@ fn category_progress(
             listed_items.push((index, item));
         }
     }
-    if evaluated.count_only
+    if evaluated.recorded != Recorded::ByItem
     {
         let done = evaluated.count.unwrap_or(0);
+        let left = total.saturating_sub(done);
+        let is_sure = evaluated.recorded == Recorded::AsCount && evaluated.count.is_some();
+        let (missing, unknown) = if is_sure { (left, 0) } else { (0, left) };
         return CategoryProgress {
             id: category.id.clone(),
             name: category.name.clone(),
             done,
-            missing: 0,
-            unknown: total,
+            missing,
+            unknown,
             total,
             percent: progress_percent(done, total),
             count: evaluated.count,

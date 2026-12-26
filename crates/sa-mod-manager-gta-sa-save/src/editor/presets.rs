@@ -41,7 +41,7 @@ pub const PRESETS: [PresetInfo; 7] = [
     },
     PresetInfo {
         name: "weapons-loadout",
-        description: "give every player a stocked 13-slot weapon loadout",
+        description: "give every player a weapon with ammunition in each of the slots 1 to 8",
     },
     PresetInfo {
         name: "stunt-jumps-complete",
@@ -49,21 +49,20 @@ pub const PRESETS: [PresetInfo; 7] = [
     },
 ];
 
-/// The standard loadout: `(weapon type, ammo)` for slots 0 through 12.
-const WEAPON_LOADOUT: [(u32, u32); 13] = [
-    (5, 0),
-    (24, 500),
-    (27, 500),
-    (29, 500),
-    (31, 500),
-    (34, 500),
-    (35, 500),
-    (16, 50),
-    (0, 0),
-    (0, 0),
-    (12, 0),
-    (0, 0),
-    (0, 0),
+/// The standard loadout: `(slot, weapon type, ammo)`. The game finds a weapon by
+/// the slot of its kind: 0 holds the fists, 1 melee, 2 pistols, 3 shotguns,
+/// 4 sub-machine guns, 5 assault rifles, 6 rifles, 7 heavy weapons, 8 thrown
+/// ones. The slots after those (camera, gifts, parachute, detonator) keep what
+/// the save has.
+const WEAPON_LOADOUT: [(usize, u32, u32); 8] = [
+    (1, 5, 1),
+    (2, 24, 500),
+    (3, 27, 500),
+    (4, 29, 500),
+    (5, 31, 500),
+    (6, 34, 500),
+    (7, 35, 500),
+    (8, 16, 50),
 ];
 
 /// List the presets with their descriptions.
@@ -89,7 +88,7 @@ pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String
             edits.push((format!("player.{which}.armor"), "100".to_string()));
         })?,
         "weapons-loadout" => player_edits(save, |which, edits| {
-            for (slot, (weapon, ammo)) in WEAPON_LOADOUT.iter().enumerate()
+            for (slot, weapon, ammo) in WEAPON_LOADOUT
             {
                 edits.push((
                     format!("player.{which}.weapon.{slot}.type"),

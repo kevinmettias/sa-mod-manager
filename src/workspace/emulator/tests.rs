@@ -247,4 +247,5 @@ fn emulator_launch_refuses_duplicate_profile_ids()
     )
     .expect_err("duplicate profile ids are refused");
     assert!(error.to_string().contains("more than once"), "{error}");
+    fs::remove_dir_all(&root).expect("remove the fixture");
 }

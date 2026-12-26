@@ -3,6 +3,7 @@ use crate::prelude::FixtureValue;
 use crate::prelude::unix_now;
 use crate::editor::copy::copy_state;
 use crate::editor::edit::{apply_edits, refresh_checksum};
+use crate::editor::address::resolve;
 use crate::editor::layout::{CHECKSUM_OFFSET, MARKER, SaSaveFile};
 use crate::editor::presets::preset_edits;
 
@@ -49,6 +50,42 @@ fn fixture_with_tags(count: usize) -> Vec<u8>
 }
 
 #[test]
+fn bytes_between_two_blocks_are_read_and_written_back_once()
+{
+    let save = SaSaveFile::parse(super::fixture::sample_save_for_editing()).fixture("parse");
+    let first = save.blocks.first().fixture("first block");
+    let end = first.payload_offset.saturating_add(first.length);
+    let mut bytes = save.bytes.clone();
+    bytes.splice(end..end, [7u8, 7, 7, 7]);
+    bytes.truncate(save.bytes.len());
+    refresh_checksum(&mut bytes).fixture("checksum");
+
+    let with_gap = SaSaveFile::parse(bytes.clone()).fixture("a save with extra bytes between blocks");
+    let block = with_gap.blocks.first().fixture("first block");
+    assert_eq!(block.length, first.length);
+    assert_eq!(block.gap_after, [7, 7, 7, 7]);
+    let payload = with_gap.payload(0).to_vec();
+    let rebuilt = crate::editor::rebuild::replace_block_payload(&with_gap, 0, &payload).fixture("rebuild");
+    assert_eq!(rebuilt.get(..with_gap.padding_start), bytes.get(..with_gap.padding_start));
+}
+
+#[test]
+fn the_weapons_loadout_uses_the_slot_of_each_weapon()
+{
+    let mut save = SaSaveFile::parse(super::fixture::sample_save_for_editing()).fixture("parse");
+    let loadout = preset_edits(&save, "weapons-loadout").fixture("loadout preset");
+    apply_edits(&mut save, &loadout).fixture("apply");
+    for (slot, weapon) in [(1, "5"), (2, "24"), (5, "31"), (8, "16")]
+    {
+        let field = resolve(&save, &format!("player.0.weapon.{slot}.type")).fixture("weapon field");
+        assert_eq!(field.read(&save.bytes).as_deref(), Some(weapon), "slot {slot}");
+    }
+    assert!(!loadout.iter().any(|(address, _)| address.contains(".weapon.0.") || address.contains(".weapon.9.")));
+    let not_a_number = [("player.0.health".to_string(), "NaN".to_string())];
+    assert!(apply_edits(&mut save, &not_a_number).is_err());
+}
+
+#[test]
 fn presets_expand_to_explicit_writes_and_apply()
 {
     let fixture = super::fixture::sample_save_for_editing();
@@ -57,7 +94,7 @@ fn presets_expand_to_explicit_writes_and_apply()
     assert_eq!(tags.len(), 5, "one write per tag");
     assert!(tags.iter().all(|(address, value)| address.starts_with("tags.") && value == "255"));
     let loadout = preset_edits(&save, "weapons-loadout").fixture("loadout preset");
-    assert_eq!(loadout.len(), 26, "two writes per weapon slot");
+    assert_eq!(loadout.len(), 16, "two writes for each of the slots 1 to 8");
     let jumps = preset_edits(&save, "stunt-jumps-complete").fixture("jumps preset");
     assert_eq!(jumps.len(), 4, "completed and found for both jumps");
     assert!(preset_edits(&save, "no-such-preset").is_err());

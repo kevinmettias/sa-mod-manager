@@ -1,0 +1,242 @@
+//! The made-up result records of a synthetic save, as the nested groups of
+//! named numbers the script save block keeps them in.
+
+use super::super::items;
+use crate::jooat::member_hash;
+use crate::pso::{KIND_FLOAT, KIND_INT, KIND_STRUCTURE};
+
+/// Hashes of the generated structures, apart from the fixture's own.
+const FIRST_STRUCTURE: u32 = 0xb100_0000;
+/// The game leaves a word free after each number.
+const NUMBER_SIZE: usize = 8;
+
+/// One saved value: a number, or a group of named values.
+enum Saved
+{
+    Int(i32),
+    Float(f32),
+    Group(Vec<(String, Saved)>),
+}
+
+/// A structure of the schema: its hash, its size and its members.
+pub(super) type Definition = (u32, usize, Vec<(u32, u8, usize, u32)>);
+
+/// The records a test sets; everything else is "not done".
+#[derive(Clone, Default)]
+pub(super) struct SavedResults
+{
+    /// Mission number, completed, best result in percent.
+    pub(super) missions: Vec<(u32, i32, f32)>,
+    pub(super) choices: Vec<(&'static str, i32)>,
+    /// Member name, `RC_FLAGS`, best result in percent.
+    pub(super) strangers: Vec<(&'static str, i32, f32)>,
+    pub(super) rampages: [i32; 5],
+    /// Character, lesson member, medal.
+    pub(super) lessons: Vec<(usize, &'static str, i32)>,
+    /// Character, round, medal.
+    pub(super) rounds: Vec<(usize, u32, i32)>,
+    pub(super) triathlons: [i32; 3],
+    pub(super) races: [i32; 7],
+    pub(super) owners: Vec<(&'static str, i32)>,
+    pub(super) peyotes: [i32; 4],
+    pub(super) murder_mystery: i32,
+    pub(super) sale_signs: i32,
+    pub(super) golds: i32,
+    /// A top-level member this save does not hold.
+    pub(super) without: Option<&'static str>,
+}
+
+fn group<Name: Into<String>>(values: impl IntoIterator<Item = (Name, Saved)>) -> Saved
+{
+    return Saved::Group(values.into_iter().map(|(name, value)| return (name.into(), value)).collect());
+}
+
+fn numbered(prefix: &str, first: usize, values: &[i32]) -> Saved
+{
+    return group(values.iter().enumerate().map(|(index, value)| {
+        return (format!("{prefix}{}", first + index), Saved::Int(*value));
+    }));
+}
+
+impl SavedResults
+{
+    /// The top-level members of the script block these records live in, each
+    /// with its bytes, and the structures they are made of. `start` is where
+    /// the first one is placed.
+    pub(super) fn members(
+        &self,
+        start: usize,
+    ) -> (Vec<u8>, Vec<(u32, u8, usize, u32)>, Vec<Definition>)
+    {
+        let mut bytes = Vec::new();
+        let mut definitions = Vec::new();
+        let mut members = Vec::new();
+        for (name, value) in self.top_level()
+        {
+            if Some(name) != self.without
+            {
+                let at = start + bytes.len();
+                let (kind, reference) = write(&value, &mut bytes, &mut definitions);
+                members.push((member_hash(name), kind, at, reference));
+            }
+        }
+        return (bytes, members, definitions);
+    }
+
+    fn top_level(&self) -> Vec<(&'static str, Saved)>
+    {
+        return vec![
+            ("FLOW_STRUCT", self.flow()),
+            ("FLOW_CUSTOM_STRUCT", group([("iMissionGolds", Saved::Int(self.golds))])),
+            ("SAVED_RANDOM_CHARACTERS", self.strangers()),
+            ("RAMPAGE_SAVED_ARRAY", group([("structRampagePlayerData", self.rampages())])),
+            ("PILOT_SCHOOL_SAVED_ARRAY", self.flight_school()),
+            ("SHOOTING_RANGE_SAVED_ARRAY", self.shooting_range()),
+            (
+                "TRIATHLON_SAVED_STRUCT",
+                group([("TRI_RANKS", numbered("TRI_RANKS_BestRank_", 0, &self.triathlons))]),
+            ),
+            (
+                "OFFROAD_SAVED_STRUCT",
+                group([("OFFROAD_RANKS", numbered("OFFROAD_RANKS_BestRank_", 0, &self.races))]),
+            ),
+            ("PROPERTIES_SAVED_DATA", group([("OwnershipData", self.properties())])),
+            (
+                "PEYOTE_PICKUP_OF_TYPE_FOUND",
+                numbered("PEYOTE_PICKUP_OF_TYPE_FOUND_", 0, &self.peyotes),
+            ),
+            ("MURDER_MYSTERY_PROGRESS", Saved::Int(self.murder_mystery)),
+            ("FOR_SALE_SIGN_DESTROYED_FLAGS", Saved::Int(self.sale_signs)),
+        ];
+    }
+
+    fn flow(&self) -> Saved
+    {
+        let missions = (0..100u32).map(|index| {
+            let (done, best) = self
+                .missions
+                .iter()
+                .find(|(mission, ..)| return *mission == index)
+                .map_or((0, 0.0), |(_, done, best)| return (*done, *best));
+            let record = group([
+                ("completed", Saved::Int(done)),
+                ("fStatCompletion", Saved::Float(best)),
+            ]);
+            return (format!("MF_MISSION_STRUCT_{index}"), record);
+        });
+        let names = [
+            "INT_HEIST_CHOICE_JEWEL", "INT_HEIST_CHOICE_DOCKS", "INT_HEIST_CHOICE_AGENCY",
+            "INT_HEIST_CHOICE_FINALE",
+        ];
+        let choices = names.map(|name| {
+            let chosen = self.choices.iter().find(|(choice, _)| return *choice == name);
+            return (name, Saved::Int(chosen.map_or(0, |(_, value)| return *value)));
+        });
+        return group([
+            ("MF_MISSION_ARRAY", group(missions)),
+            ("MF_CONTROLS_STRUCT", group([("MF_CONTROL_INTIDS", group(choices))])),
+        ]);
+    }
+
+    fn strangers(&self) -> Saved
+    {
+        return group(items::STRANGER_RESULTS.map(|name| {
+            let (flags, best) = self
+                .strangers
+                .iter()
+                .find(|(stranger, ..)| return *stranger == name)
+                .map_or((0, 0.0), |(_, flags, best)| return (*flags, *best));
+            let record = group([
+                ("RC_FLAGS", Saved::Int(flags)),
+                ("fStatCompletion", Saved::Float(best)),
+            ]);
+            return (name, record);
+        }));
+    }
+
+    fn rampages(&self) -> Saved
+    {
+        return group(self.rampages.iter().enumerate().map(|(index, medal)| {
+            let record = group([("MedalIndex", Saved::Int(*medal))]);
+            return (format!("Rampage{}", index + 1), record);
+        }));
+    }
+
+    fn flight_school(&self) -> Saved
+    {
+        return group((0..3usize).map(|character| {
+            let lessons = items::FLIGHT_LESSONS.map(|(lesson, _)| {
+                let medal = self
+                    .lessons
+                    .iter()
+                    .find(|(who, name, _)| return *who == character && *name == lesson)
+                    .map_or(0, |(.., medal)| return *medal);
+                return (lesson, group([("eMedal", Saved::Int(medal))]));
+            });
+            return (format!("structPilotSchool_p{character}"), group(lessons));
+        }));
+    }
+
+    fn shooting_range(&self) -> Saved
+    {
+        let names = ["RANGE_SAVED_MICHAEL", "RANGE_SAVED_FRANKLIN", "RANGE_SAVED_TREVOR"];
+        return group(names.into_iter().enumerate().map(|(character, name)| {
+            let rounds = (0..22u32).map(|round| {
+                let medal = self
+                    .rounds
+                    .iter()
+                    .find(|(who, number, _)| return *who == character && *number == round)
+                    .map_or(0, |(.., medal)| return *medal);
+                return (format!("SRANGE_ROUND{round}_MEDAL"), Saved::Int(medal));
+            });
+            return (name, group([("SRANGE_ROUND_ARRAY", group(rounds))]));
+        }));
+    }
+
+    fn properties(&self) -> Saved
+    {
+        return group(items::PROPERTIES.map(|name| {
+            let owner = self
+                .owners
+                .iter()
+                .find(|(property, _)| return *property == name)
+                .map_or(145, |(_, owner)| return *owner);
+            return (name, group([("propertyOwner", Saved::Int(owner))]));
+        }));
+    }
+}
+
+/// Append a value; the kind and the structure it refers to go in its member.
+fn write(value: &Saved, bytes: &mut Vec<u8>, definitions: &mut Vec<Definition>) -> (u8, u32)
+{
+    match value
+    {
+        Saved::Int(number) =>
+        {
+            bytes.extend_from_slice(&number.to_be_bytes());
+            bytes.resize(bytes.len() + NUMBER_SIZE - 4, 0);
+            return (KIND_INT, 0);
+        }
+        Saved::Float(number) =>
+        {
+            bytes.extend_from_slice(&number.to_be_bytes());
+            bytes.resize(bytes.len() + NUMBER_SIZE - 4, 0);
+            return (KIND_FLOAT, 0);
+        }
+        Saved::Group(values) =>
+        {
+            let start = bytes.len();
+            let mut members = Vec::with_capacity(values.len());
+            for (name, value) in values
+            {
+                let at = bytes.len() - start;
+                let (kind, reference) = write(value, bytes, definitions);
+                members.push((member_hash(name), kind, at, reference));
+            }
+            let number = u32::try_from(definitions.len()).expect("structure count");
+            let hash = FIRST_STRUCTURE + number;
+            definitions.push((hash, bytes.len() - start, members));
+            return (KIND_STRUCTURE, hash);
+        }
+    }
+}

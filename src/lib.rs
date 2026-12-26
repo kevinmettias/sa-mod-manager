@@ -330,7 +330,7 @@ mod prelude
         collect_special_k_logs, steam_instance_names,
         render_special_k_status, render_special_k_logs,
         sha256_file, snapshot_saves, SaveFile, SavePolicyOverrides, SaveSnapshotSummary,
-        list_save_snapshots,
+        SnapshotOrigin, list_save_snapshots,
         record_current_saves, restore_save_snapshot, set_profile_save_policy,
         collect_state_report, render_state_report_markdown,
         collect_provenance_report, render_provenance_markdown,

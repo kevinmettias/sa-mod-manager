@@ -87,6 +87,7 @@ mod save_inspect;
 mod sa_save;
 mod save_session;
 mod save_sets;
+pub(crate) mod save_write;
 mod snapshot_age;
 mod saves;
 mod saves_reconstruction;
@@ -381,11 +382,12 @@ pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
     LiveSaves, begin_save_session, end_save_session, list_sessions, preflight_save_session,
     SessionPreflight,
-    recover_save_sessions, record_session_game_exit, record_session_game_pid,
+    recover_abandoned_sessions, recover_save_sessions, record_session_game_exit, record_session_game_pid,
     run_managed_save_session, read_session,
     SaveSessionRecovery,
 };
 pub(crate) use save_sets::{
+    FolderHolder,
     NewSaveSetSource, SaveRootSource, SaveSetDiff, SaveSetIndex,
     SaveSetRevision, SaveSetSummary, branch_save_set,
     CaptureOptions, CaptureRequest, capture_save_set,
@@ -402,11 +404,11 @@ pub(crate) use save_sets::{
 pub(crate) use saves::DocumentsAt;
 pub(crate) use saves::{
     RunSnapshot, SaveFile, SavePolicyOverrides, discover_save_root_for_rules,
-    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save,
+    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save, resolve_profile_default_save,
     scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
 };
 pub(crate) use saves_reconstruction::{
-    SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, list_save_snapshots, profile_for_save, record_current_saves, save_history,
+    SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, SnapshotOrigin, list_save_snapshots, profile_for_save, record_current_saves, save_history,
     reconstruct_save, restore_history, restore_save_snapshot,
 };
 pub(crate) use scan::scan_roots;

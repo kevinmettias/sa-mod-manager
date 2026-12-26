@@ -107,3 +107,169 @@ pub(super) const COUNTERS: [&str; 19] = [
     "SP_UNDER_THE_BRIDGE_COUNT",
     "SP_KNIFE_FLIGHTS_COUNT",
 ];
+
+/// A mission that belongs to one way of doing a heist, and the saved choice
+/// that opens it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Approach
+{
+    pub(super) choice: &'static str,
+    pub(super) value: i32,
+}
+
+const JEWEL_SMART: Approach = Approach { choice: "INT_HEIST_CHOICE_JEWEL", value: 1 };
+const JEWEL_LOUD: Approach = Approach { choice: "INT_HEIST_CHOICE_JEWEL", value: 2 };
+const DOCKS_OFFSHORE: Approach = Approach { choice: "INT_HEIST_CHOICE_DOCKS", value: 4 };
+const AGENCY_FIRE_CREW: Approach = Approach { choice: "INT_HEIST_CHOICE_AGENCY", value: 6 };
+const FINALE_SUBTLE: Approach = Approach { choice: "INT_HEIST_CHOICE_FINALE", value: 8 };
+const FINALE_OBVIOUS: Approach = Approach { choice: "INT_HEIST_CHOICE_FINALE", value: 9 };
+
+/// A mission that has objectives, and so a medal. The index is the game's own
+/// mission number, the label its short code.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct MissionResult
+{
+    pub(super) index: u32,
+    pub(super) label: &'static str,
+    /// `None` when every game can play the mission.
+    pub(super) approach: Option<Approach>,
+}
+
+const fn mission(index: u32, label: &'static str) -> MissionResult
+{
+    return MissionResult { index, label, approach: None };
+}
+
+const fn on_approach(index: u32, label: &'static str, approach: Approach) -> MissionResult
+{
+    return MissionResult { index, label, approach: Some(approach) };
+}
+
+pub(super) const MISSION_RESULTS: [MissionResult; 80] = [
+    mission(0, "ARM1"),
+    mission(1, "ARM2"),
+    mission(2, "ARM3"),
+    mission(3, "ASS1"),
+    mission(4, "ASS2"),
+    mission(5, "ASS3"),
+    mission(6, "ASS4"),
+    mission(7, "ASS5"),
+    mission(8, "CAR1"),
+    mission(9, "CAR2"),
+    mission(10, "CAR3"),
+    mission(11, "CAR4"),
+    mission(12, "CHN1"),
+    mission(13, "CHN2"),
+    mission(14, "EXL1"),
+    mission(15, "EXL2"),
+    mission(16, "EXL3"),
+    mission(17, "FAM1"),
+    mission(18, "FAM2"),
+    mission(19, "FAM3"),
+    mission(20, "FAM4"),
+    mission(21, "FAM5"),
+    mission(22, "FAM6"),
+    mission(24, "FINA"),
+    mission(25, "FINB"),
+    mission(26, "FINC1"),
+    mission(29, "FIB1"),
+    mission(30, "FIB2"),
+    mission(31, "FIB3"),
+    mission(33, "FB4P1"),
+    mission(34, "FB4P2"),
+    mission(36, "FB4P4"),
+    mission(37, "FB4P5"),
+    mission(38, "FIB4"),
+    mission(39, "FIB5"),
+    mission(40, "FRA0"),
+    mission(41, "FRA1"),
+    mission(42, "FRA2"),
+    mission(43, "LM1"),
+    mission(44, "LS1"),
+    mission(45, "MAR1"),
+    mission(46, "MIC1"),
+    mission(47, "MIC2"),
+    mission(48, "MIC3"),
+    mission(49, "MIC4"),
+    mission(53, "PRO1"),
+    mission(59, "SOL1"),
+    mission(60, "SOL2"),
+    mission(61, "SOL3"),
+    mission(62, "TRV1"),
+    mission(63, "TRV2"),
+    mission(64, "TRV3"),
+    mission(65, "TRV4"),
+    mission(66, "AH1"),
+    mission(67, "AH2"),
+    on_approach(68, "AHP1", AGENCY_FIRE_CREW),
+    mission(69, "AH3a"),
+    mission(70, "AH3b"),
+    mission(71, "DH1"),
+    mission(72, "DHP1"),
+    on_approach(73, "DHP2B", DOCKS_OFFSHORE),
+    mission(74, "DH2A"),
+    mission(75, "DH2B"),
+    mission(76, "FH1"),
+    on_approach(78, "FHPRA", FINALE_SUBTLE),
+    on_approach(79, "FHPRB", FINALE_OBVIOUS),
+    on_approach(80, "FHPC1", FINALE_SUBTLE),
+    on_approach(81, "FHPC2", FINALE_SUBTLE),
+    on_approach(82, "FHPC3", FINALE_SUBTLE),
+    on_approach(83, "FHPD", FINALE_OBVIOUS),
+    mission(84, "FH2A"),
+    mission(85, "FH2B"),
+    mission(86, "JH1"),
+    on_approach(87, "JHP1A", JEWEL_SMART),
+    on_approach(88, "JHP2A", JEWEL_SMART),
+    on_approach(89, "JHP1B", JEWEL_LOUD),
+    mission(90, "JH2"),
+    mission(91, "RH1"),
+    mission(92, "RHP1"),
+    mission(93, "RH2"),
+];
+
+/// The strangers' missions, by the name of the save member.
+pub(super) const STRANGER_RESULTS: [&str; 63] = [
+    "RC_ABIGAIL_1", "RC_ABIGAIL_2", "RC_BARRY_1", "RC_BARRY_2", "RC_BARRY_3", "RC_BARRY_3A",
+    "RC_BARRY_3C", "RC_BARRY_4", "RC_DREYFUSS_1", "RC_EPSILON_1", "RC_EPSILON_2",
+    "RC_EPSILON_3", "RC_EPSILON_4", "RC_EPSILON_5", "RC_EPSILON_6", "RC_EPSILON_7",
+    "RC_EPSILON_8", "RC_EXTREME_1", "RC_EXTREME_2", "RC_EXTREME_3", "RC_EXTREME_4",
+    "RC_FANATIC_1", "RC_FANATIC_2", "RC_FANATIC_3", "RC_HAO_1", "RC_HUNTING_1", "RC_HUNTING_2",
+    "RC_JOSH_1", "RC_JOSH_2", "RC_JOSH_3", "RC_JOSH_4", "RC_MAUDE_1", "RC_MINUTE_1",
+    "RC_MINUTE_2", "RC_MINUTE_3", "RC_MRS_PHILIPS_1", "RC_MRS_PHILIPS_2", "RC_NIGEL_1",
+    "RC_NIGEL_1A", "RC_NIGEL_1B", "RC_NIGEL_1C", "RC_NIGEL_1D", "RC_NIGEL_2", "RC_NIGEL_3",
+    "RC_OMEGA_1", "RC_OMEGA_2", "RC_PAPARAZZO_1", "RC_PAPARAZZO_2", "RC_PAPARAZZO_3",
+    "RC_PAPARAZZO_3A", "RC_PAPARAZZO_3B", "RC_PAPARAZZO_4", "RC_RAMPAGE_1", "RC_RAMPAGE_2",
+    "RC_RAMPAGE_3", "RC_RAMPAGE_4", "RC_RAMPAGE_5", "RC_THELASTONE", "RC_TONYA_1", "RC_TONYA_2",
+    "RC_TONYA_3", "RC_TONYA_4", "RC_TONYA_5",
+];
+
+/// The flight school lessons: the save member, and the label in the table.
+pub(super) const FLIGHT_LESSONS: [(&str, &str); 12] = [
+    ("PSC_Takeoff", "FLIGHT_TAKEOFF"),
+    ("PSC_Landing", "FLIGHT_LANDING"),
+    ("PSC_Inverted", "FLIGHT_INVERTED"),
+    ("PSC_Knifing", "FLIGHT_KNIFE"),
+    ("PSC_loopTheLoop", "FLIGHT_LOOP"),
+    ("PSC_FlyLow", "FLIGHT_LOW"),
+    ("PSC_DaringLanding", "FLIGHT_TOUCHDOWN"),
+    ("PSC_planeCourse", "FLIGHT_COURSE"),
+    ("PSC_heliCourse", "HELI_COURSE"),
+    ("PSC_heliSpeedRun", "HELI_SPEED"),
+    ("PSC_parachuteOntoTarget", "SKYDIVING"),
+    ("PSC_chuteOntoMovingTarg", "DROP_ZONE"),
+];
+
+pub(super) const PROPERTIES: [&str; 16] = [
+    "PROPERTY_TOWING_IMPOUND", "PROPERTY_TAXI_LOT", "PROPERTY_ARMS_TRAFFICKING",
+    "PROPERTY_SONAR_COLLECTIONS", "PROPERTY_CAR_MOD_SHOP", "PROPERTY_CINEMA_VINEWOOD",
+    "PROPERTY_CINEMA_DOWNTOWN", "PROPERTY_CINEMA_MORNINGWOOD", "PROPERTY_GOLF_CLUB",
+    "PROPERTY_CAR_SCRAP_YARD", "PROPERTY_WEED_SHOP", "PROPERTY_BAR_TEQUILALA",
+    "PROPERTY_BAR_PITCHERS", "PROPERTY_BAR_HEN_HOUSE", "PROPERTY_BAR_HOOKIES",
+    "PROPERTY_BAR_STRIP_CLUB",
+];
+
+/// Plants that turn the player into a land animal, a bird or a sea animal. The
+/// secret plants after them are left out: the game stops recording once these
+/// are found.
+pub(super) const PEYOTE_PLANTS: [u32; 3] = [15, 6, 6];

@@ -1,5 +1,6 @@
 //! The card of the selected marker, over the top right corner of the map.
 
+use std::path::Path;
 use eframe::egui::{self, pos2};
 use super::MapAction;
 use super::super::state_marks::{state_color, state_word};
@@ -14,6 +15,7 @@ pub(super) fn marker_card(
     canvas: egui::Rect,
     map: &ShownMap,
     marker: &MapMarker,
+    game_root: &Path,
 ) -> Option<MapAction>
 {
     let mut action = None;
@@ -34,7 +36,12 @@ pub(super) fn marker_card(
                 Some([x, y]) => ui.monospace(format!("{x:.1}, {y:.1}")).on_hover_text("Position in the game world"),
                 None => ui.weak("The game's files give no position for it."),
             };
-            if marker.state == MarkerState::Unknown
+            // A mark counts only where the save knows items one by one.
+            if let Some(reason) = map.count_only_reason(&marker.category)
+            {
+                ui.weak(format!("Not known one by one: {reason}."));
+            }
+            else if marker.state == MarkerState::Unknown
             {
                 ui.weak("The save does not record this item. You can mark it yourself:");
                 ui.horizontal(|ui| {
@@ -51,10 +58,7 @@ pub(super) fn marker_card(
             ui.horizontal(|ui| {
                 if ui.button("Copy link").on_hover_text("The command that opens the map on this marker").clicked()
                 {
-                    ui.ctx().copy_text(format!(
-                        "sa-mod-manager map --marker {}:{}:{} --open",
-                        marker.package, marker.category, marker.item_id
-                    ));
+                    ui.ctx().copy_text(marker_command(game_root, map, marker));
                 }
                 if ui.button("Close").clicked()
                 {
@@ -65,3 +69,36 @@ pub(super) fn marker_card(
     });
     return action;
 }
+
+/// The command that opens this marker again: in this game, and in this save
+/// when the user picked it.
+fn marker_command(game_root: &Path, map: &ShownMap, marker: &MapMarker) -> String
+{
+    let save = if map.save.is_picked { format!(" {}", quoted(&map.save.path.display().to_string())) } else { String::new() };
+    return format!(
+        "sa-mod-manager map{save} --install {} --marker {} --open",
+        quoted(&game_root.display().to_string()),
+        quoted(&format!("{}:{}:{}", marker.package, marker.category, marker.item_id)),
+    );
+}
+
+/// One argument as PowerShell and Bash read it back unchanged. Between single
+/// quotes both leave everything alone, `$` too; they differ only on how a
+/// single quote itself is written there, so text with one is put between
+/// double quotes. When that text also has a `$` or a backtick, PowerShell's way
+/// is used.
+fn quoted(text: &str) -> String
+{
+    if !text.contains('\'')
+    {
+        return format!("'{text}'");
+    }
+    if text.contains(['$', '`', '"'])
+    {
+        return format!("'{}'", text.replace('\'', "''"));
+    }
+    return format!("\"{text}\"");
+}
+
+#[cfg(test)]
+mod tests;

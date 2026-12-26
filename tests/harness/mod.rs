@@ -31,6 +31,23 @@ fn test_log_root() -> &'static Path
         .as_path();
 }
 
+/// The settings folder of every manager command in this test process.
+pub fn test_settings_root() -> &'static Path
+{
+    static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    return ROOT
+        .get_or_init(|| {
+            let root = std::env::temp_dir().join(format!(
+                "sa-mod-manager-smoke-settings-{}",
+                std::process::id()
+            ));
+            fs::create_dir_all(&root).expect("create smoke settings root");
+            remove_at_exit(&root);
+            return root;
+        })
+        .as_path();
+}
+
 fn state_backup_root() -> &'static Path
 {
     static ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
@@ -98,6 +115,8 @@ fn manager_command(root: &Path) -> Command
     // Failed commands are expected here; their shared log entries must not
     // reach the owner's real log folder.
     command.env("SA_MOD_MANAGER_LOG_DIR", test_log_root());
+    // Nor may the locks and records of save folders reach the owner's settings.
+    command.env("APPDATA", test_settings_root());
     // Imports must not reach a real Nexus/GitHub host in tests.
     command.env("SA_MOD_MANAGER_NO_METADATA_FETCH", "1");
     return command;
@@ -117,6 +136,7 @@ pub fn temp_root(name: &str) -> PathBuf
     {
         fs::remove_dir_all(&root).expect("clear fixture");
     }
+    remove_at_exit(&root);
     fs::create_dir_all(&root).expect("create fixture");
     return root;
 }

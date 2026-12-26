@@ -1,5 +1,7 @@
 //! Per-user map calibration pairs, stored under
 //! `<game>/.sa-mod-manager/cache/map/calibration.toml`, never in a package.
+//! A pair names a pixel, so it holds only for a picture of the size it was
+//! placed on.
 
 use std::fmt::Write as _;
 use crate::prelude::*;
@@ -14,7 +16,9 @@ pub(crate) fn calibration_path(game_root: &Path) -> PathBuf
         .join("calibration.toml");
 }
 
-pub(crate) fn load(game_root: &Path) -> Vec<CalibrationPoint>
+/// The pairs placed on a picture of `size`; none when they were placed on one
+/// of another size. A file without a size is taken for any picture.
+pub(crate) fn load(game_root: &Path, size: [u32; 2]) -> Vec<CalibrationPoint>
 {
     let path = calibration_path(game_root);
     let Ok(text) = fs::read_to_string(&path) else
@@ -25,6 +29,10 @@ pub(crate) fn load(game_root: &Path) -> Vec<CalibrationPoint>
     {
         return Vec::new();
     };
+    if value.get("picture").is_some_and(|placed_on| return *placed_on != picture_size(size))
+    {
+        return Vec::new();
+    }
     let Some(pairs) = value.get("pair").and_then(toml::Value::as_array) else
     {
         return Vec::new();
@@ -49,7 +57,7 @@ pub(crate) fn load(game_root: &Path) -> Vec<CalibrationPoint>
         {
             continue;
         };
-        points.push(CalibrationPoint {
+        place(&mut points, CalibrationPoint {
             world: [world_x, world_y],
             pixel: [pixel_u, pixel_v],
         });
@@ -57,7 +65,28 @@ pub(crate) fn load(game_root: &Path) -> Vec<CalibrationPoint>
     return points;
 }
 
-pub(crate) fn store(game_root: &Path, points: &[CalibrationPoint]) -> Result<PathBuf, AppError>
+/// Add a pair. A place in the world has one pixel, so placing it again moves it.
+pub(crate) fn place(points: &mut Vec<CalibrationPoint>, point: CalibrationPoint)
+{
+    // Both come from the same marker, so the same place has the same bits.
+    let place = point.world.map(f64::to_bits);
+    points.retain(|placed| return placed.world.map(f64::to_bits) != place);
+    points.push(point);
+}
+
+fn picture_size([width, height]: [u32; 2]) -> toml::Value
+{
+    return toml::Value::Array(vec![
+        toml::Value::Integer(i64::from(width)),
+        toml::Value::Integer(i64::from(height)),
+    ]);
+}
+
+pub(crate) fn store(
+    game_root: &Path,
+    size: [u32; 2],
+    points: &[CalibrationPoint],
+) -> Result<PathBuf, AppError>
 {
     let path = calibration_path(game_root);
     if let Some(parent) = path.parent()
@@ -65,6 +94,7 @@ pub(crate) fn store(game_root: &Path, points: &[CalibrationPoint]) -> Result<Pat
         fs::create_dir_all(parent)?;
     }
     let mut text = String::from("# User map calibration pairs; per-user, never package data.\n");
+    let _ = writeln!(text, "picture = {}", picture_size(size));
     for point in points
     {
         let _ = writeln!(

@@ -160,13 +160,75 @@ item = [
     { id = "sc_rc_ton5", name = "Pulling One Last Favor" },
 ]
 
-# The game asks for any 14 of 60 random events, so only the count is checked.
-# Which events are done is listed under completion.random_events.
+# The game's 100% asks for any 14 of the 60 random events; the checklist lists them
+# all. The save names them by a code. Which event a code stands for comes from the
+# numbers the event scripts pass, and the names are descriptions, not game text.
 [[category]]
 id = "random-events"
-name = "Random events"
-items = { count = 14, id_format = "random-event-{:02}", name_format = "Random event {n}" }
-state = { count_field = "progress.random_events_done" }
+name = "Random events (the game asks for 14)"
+state = { array = "completion.random_events", field = "done", equals = 1, verify_count = "progress.random_events_done" }
+item = [
+    { id = "re8a", name = "Abandoned vehicle: Grand Senora Desert" },
+    { id = "re8b", name = "Abandoned vehicle: wind farm" },
+    { id = "re66", name = "Countryside gang fight" },
+    { id = "re28", name = "Gang intimidation" },
+    { id = "re32a", name = "Rogue Altruists" },
+    { id = "re35", name = "Luring a girl into an alley" },
+    { id = "re25", name = "Escape paparazzi" },
+    { id = "re44a", name = "Prisoner lift 1" },
+    { id = "re44b", name = "Prisoner lift 2" },
+    { id = "re1a", name = "Arrest: Grapeseed" },
+    { id = "re1b", name = "Arrest: Senora Freeway" },
+    { id = "re2a", name = "ATM robbery" },
+    { id = "re3a", name = "Bicycle thief 1" },
+    { id = "re3b", name = "Bicycle thief 2" },
+    { id = "re15a", name = "Border patrol: Grand Senora Desert" },
+    { id = "re15b", name = "Border patrol: Tataviam Mountains" },
+    { id = "re15c", name = "Border patrol: Raton Canyon" },
+    { id = "re6", name = "Burial" },
+    { id = "re7", name = "Bus tour" },
+    { id = "re11a", name = "Car theft: North Chumash" },
+    { id = "re11b", name = "Car theft: Los Santos International Airport" },
+    { id = "re12a", name = "Chase thieves: Hawick" },
+    { id = "re12b", name = "Chase thieves: Textile City" },
+    { id = "re13a", name = "Chase thieves: Grapeseed" },
+    { id = "re13b", name = "Chase thieves: Route 68" },
+    { id = "re14a", name = "Construction accident" },
+    { id = "re16", name = "Countryside robbery" },
+    { id = "re18", name = "Crash rescue" },
+    { id = "re20", name = "Drug shootout" },
+    { id = "re21", name = "Deal gone wrong" },
+    { id = "re4a", name = "Sport bike thief" },
+    { id = "re22", name = "Domestic" },
+    { id = "re24a", name = "Drunk driver: La Puerta" },
+    { id = "re24b", name = "Drunk driver: Sandy Shores" },
+    { id = "re29", name = "Getaway driver" },
+    { id = "re31a", name = "Hitchhiker: Banham Canyon" },
+    { id = "re31b", name = "Hitchhiker: Mount Chiliad" },
+    { id = "re31c", name = "Hitchhiker: East Joshua Road" },
+    { id = "re31e", name = "Hitchhiker: Great Chaparral" },
+    { id = "re62", name = "Snatched" },
+    { id = "re37a", name = "Mugging: Strawberry Avenue" },
+    { id = "re37b", name = "Mugging: Hawick" },
+    { id = "re37c", name = "Mugging: Pillbox Hill" },
+    { id = "re49a", name = "Security van: La Puerta" },
+    { id = "re49b", name = "Security van: Little Seoul, Vespucci Boulevard" },
+    { id = "re49d", name = "Security van: Paleto Bay" },
+    { id = "re49e", name = "Security van: Little Seoul, Adam's Apple Boulevard" },
+    { id = "re49f", name = "Security van: Vespucci Canals" },
+    { id = "re49g", name = "Security van: Little Seoul, San Andreas Avenue" },
+    { id = "re49h", name = "Security van: San Chianski Mountain Range" },
+    { id = "re49i", name = "Security van: Tongva Hills" },
+    { id = "re49j", name = "Security van: Cypress Flats" },
+    { id = "re49k", name = "Security van: La Mesa" },
+    { id = "re51a", name = "Shop robbery: Rockford Hills" },
+    { id = "re51b", name = "Shop robbery: Del Perro" },
+    { id = "re52", name = "Stag do running man" },
+    { id = "re9", name = "Simeon Yetarian" },
+    { id = "re67", name = "Duel" },
+    { id = "re68", name = "Sea plane" },
+    { id = "re69", name = "Monkey mosaic artist" },
+]
 
 [[category]]
 id = "miscellaneous"
@@ -217,13 +279,13 @@ name = "Stunt jumps"
 items = { count = 50, id_format = "stunt-jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "collectibles.stunt_jumps_completed", verify_count = "counters.stunt_jumps_completed" }
 
-# The game counts 50 flights and has 53 flags. Until it is proven which 50
-# count, only the number done is checked.
+# The game speaks of 50 bridges, but its script sets 53 flags for the places to fly
+# under, and it counts every one of them. Each flag is an item here.
 [[category]]
 id = "under-the-bridge"
 name = "Under the bridge"
-items = { count = 50, id_format = "under-the-bridge-{:02}", name_format = "Flight under a bridge {n}" }
-state = { count_field = "progress.bridges_done" }
+items = { count = 53, id_format = "under-the-bridge-{:02}", name_format = "Flight under a bridge {n}" }
+state = { array = "collectibles.bridges", verify_count = "progress.bridges_done" }
 
 [[category]]
 id = "knife-flights"
@@ -320,6 +382,12 @@ item = [
     { id = "sc_rc_mrs2", name = "Damaged Goods" },
     { id = "sc_rc_hun1", name = "Target Practice" },
     { id = "sc_rc_hun2", name = "Fair Game" },
+    # Not in the game's own list; the story of each stranger has the flag.
+    { id = "rc_abigail_2", name = "What Lies Beneath", state = { array = "results.strangers", where = { field = "label", equals = "RC_ABIGAIL_2" }, field = "done", equals = 1 } },
+    { id = "rc_barry_3a", name = "Grass Roots - The Pickup", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_3A" }, field = "done", equals = 1 } },
+    { id = "rc_barry_3c", name = "Grass Roots - The Drag", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_3C" }, field = "done", equals = 1 } },
+    { id = "rc_paparazzo_3a", name = "Paparazzo - The Meltdown", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_3A" }, field = "done", equals = 1 } },
+    { id = "rc_paparazzo_3b", name = "Paparazzo - The Highness", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_3B" }, field = "done", equals = 1 } },
 ]
 
 [[category]]
@@ -341,3 +409,327 @@ item = [
     { id = "sc_msc_wtv", name = "Watch TV" },
     { id = "sc_msc_stk", name = "Deal in Stocks" },
 ]
+
+# Entries of the game's own list in groups that its percentage leaves out.
+[[category]]
+id = "optional-jobs"
+name = "Side jobs (not counted by the game)"
+item = [
+    { id = "sc_ojbb3", name = "Bail Bonds: Quarry", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB3" }, field = "done", equals = 1 } },
+    { id = "sc_ojbb5", name = "Bail Bonds: Farm", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB5" }, field = "done", equals = 1 } },
+    { id = "sc_ojbb6", name = "Bail Bonds: Hobo", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB6" }, field = "done", equals = 1 } },
+    { id = "sc_ojbb7", name = "Bail Bonds: Mountain", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB7" }, field = "done", equals = 1 } },
+    { id = "ojda1", name = "Arms trafficking by air 1", state = { array = "completion.list", where = { field = "label", equals = "OJDA1" }, field = "done", equals = 1 } },
+    { id = "ojda2", name = "Arms trafficking by air 2", state = { array = "completion.list", where = { field = "label", equals = "OJDA2" }, field = "done", equals = 1 } },
+    { id = "ojda3", name = "Arms trafficking by air 3", state = { array = "completion.list", where = { field = "label", equals = "OJDA3" }, field = "done", equals = 1 } },
+    { id = "ojda4", name = "Arms trafficking by air 4", state = { array = "completion.list", where = { field = "label", equals = "OJDA4" }, field = "done", equals = 1 } },
+    { id = "ojda5", name = "Arms trafficking by air 5", state = { array = "completion.list", where = { field = "label", equals = "OJDA5" }, field = "done", equals = 1 } },
+    { id = "ojdg1", name = "Arms trafficking by ground 1", state = { array = "completion.list", where = { field = "label", equals = "OJDG1" }, field = "done", equals = 1 } },
+    { id = "ojdg2", name = "Arms trafficking by ground 2", state = { array = "completion.list", where = { field = "label", equals = "OJDG2" }, field = "done", equals = 1 } },
+    { id = "ojdg3", name = "Arms trafficking by ground 3", state = { array = "completion.list", where = { field = "label", equals = "OJDG3" }, field = "done", equals = 1 } },
+    { id = "ojdg4", name = "Arms trafficking by ground 4", state = { array = "completion.list", where = { field = "label", equals = "OJDG4" }, field = "done", equals = 1 } },
+    { id = "ojdg5", name = "Arms trafficking by ground 5", state = { array = "completion.list", where = { field = "label", equals = "OJDG5" }, field = "done", equals = 1 } },
+    { id = "ojhu", name = "Hunting", state = { array = "completion.list", where = { field = "label", equals = "OJHU" }, field = "done", equals = 1 } },
+    { id = "sc_rc_ram1", name = "Rampage 1", state = { array = "completion.list", where = { field = "label", equals = "SC_RC_RAM1" }, field = "done", equals = 1 } },
+    { id = "sc_rc_ram2", name = "Rampage 2", state = { array = "completion.list", where = { field = "label", equals = "SC_RC_RAM2" }, field = "done", equals = 1 } },
+    { id = "sc_rc_ram3", name = "Rampage 3", state = { array = "completion.list", where = { field = "label", equals = "SC_RC_RAM3" }, field = "done", equals = 1 } },
+    { id = "sc_rc_ram4", name = "Rampage 4", state = { array = "completion.list", where = { field = "label", equals = "SC_RC_RAM4" }, field = "done", equals = 1 } },
+    { id = "sc_rc_ram5", name = "Rampage 5", state = { array = "completion.list", where = { field = "label", equals = "SC_RC_RAM5" }, field = "done", equals = 1 } },
+]
+
+[[category]]
+id = "optional-friends"
+name = "Friend activities (not counted by the game)"
+item = [
+    { id = "sc_fr_gol", name = "Friends: Play Golf", state = { array = "completion.list", where = { field = "label", equals = "SC_FR_GOL" }, field = "done", equals = 1 } },
+    { id = "sc_fr_ten", name = "Friends: Play Tennis", state = { array = "completion.list", where = { field = "label", equals = "SC_FR_TEN" }, field = "done", equals = 1 } },
+]
+
+# Full success. A result of 100 is a gold medal: every objective the game counts
+# was met in one run. A mission without objectives has no entry, and a
+# preparation of another heist approach is left out until the save has it.
+[[category]]
+id = "gold-missions"
+name = "Gold medals: missions (not counted by the game)"
+item = [
+    { id = "gold-arm1", name = "Franklin and Lamar", state = { array = "results.missions", where = { field = "label", equals = "ARM1" }, field = "result", at_least = 100 } },
+    { id = "gold-arm2", name = "Repossession", state = { array = "results.missions", where = { field = "label", equals = "ARM2" }, field = "result", at_least = 100 } },
+    { id = "gold-arm3", name = "Complications", state = { array = "results.missions", where = { field = "label", equals = "ARM3" }, field = "result", at_least = 100 } },
+    { id = "gold-ass1", name = "The Hotel Assassination", state = { array = "results.missions", where = { field = "label", equals = "ASS1" }, field = "result", at_least = 100 } },
+    { id = "gold-ass2", name = "The Multi Target Assassination", state = { array = "results.missions", where = { field = "label", equals = "ASS2" }, field = "result", at_least = 100 } },
+    { id = "gold-ass3", name = "The Vice Assassination", state = { array = "results.missions", where = { field = "label", equals = "ASS3" }, field = "result", at_least = 100 } },
+    { id = "gold-ass4", name = "The Bus Assassination", state = { array = "results.missions", where = { field = "label", equals = "ASS4" }, field = "result", at_least = 100 } },
+    { id = "gold-ass5", name = "The Construction Assassination", state = { array = "results.missions", where = { field = "label", equals = "ASS5" }, field = "result", at_least = 100 } },
+    { id = "gold-car1", name = "I Fought the Law...", state = { array = "results.missions", where = { field = "label", equals = "CAR1" }, field = "result", at_least = 100 } },
+    { id = "gold-car2", name = "Eye in the Sky", state = { array = "results.missions", where = { field = "label", equals = "CAR2" }, field = "result", at_least = 100 } },
+    { id = "gold-car3", name = "Deep Inside", state = { array = "results.missions", where = { field = "label", equals = "CAR3" }, field = "result", at_least = 100 } },
+    { id = "gold-car4", name = "Pack Man", state = { array = "results.missions", where = { field = "label", equals = "CAR4" }, field = "result", at_least = 100 } },
+    { id = "gold-chn1", name = "Trevor Philips Industries", state = { array = "results.missions", where = { field = "label", equals = "CHN1" }, field = "result", at_least = 100 } },
+    { id = "gold-chn2", name = "Crystal Maze", state = { array = "results.missions", where = { field = "label", equals = "CHN2" }, field = "result", at_least = 100 } },
+    { id = "gold-exl1", name = "Minor Turbulence", state = { array = "results.missions", where = { field = "label", equals = "EXL1" }, field = "result", at_least = 100 } },
+    { id = "gold-exl2", name = "Predator", state = { array = "results.missions", where = { field = "label", equals = "EXL2" }, field = "result", at_least = 100 } },
+    { id = "gold-exl3", name = "Derailed", state = { array = "results.missions", where = { field = "label", equals = "EXL3" }, field = "result", at_least = 100 } },
+    { id = "gold-fam1", name = "Father/Son", state = { array = "results.missions", where = { field = "label", equals = "FAM1" }, field = "result", at_least = 100 } },
+    { id = "gold-fam2", name = "Daddy's Little Girl", state = { array = "results.missions", where = { field = "label", equals = "FAM2" }, field = "result", at_least = 100 } },
+    { id = "gold-fam3", name = "Marriage Counseling", state = { array = "results.missions", where = { field = "label", equals = "FAM3" }, field = "result", at_least = 100 } },
+    { id = "gold-fam4", name = "Fame or Shame", state = { array = "results.missions", where = { field = "label", equals = "FAM4" }, field = "result", at_least = 100 } },
+    { id = "gold-fam5", name = "Did Somebody Say Yoga?", state = { array = "results.missions", where = { field = "label", equals = "FAM5" }, field = "result", at_least = 100 } },
+    { id = "gold-fam6", name = "Reuniting the Family", state = { array = "results.missions", where = { field = "label", equals = "FAM6" }, field = "result", at_least = 100 } },
+    { id = "gold-ending", name = "Ending: Something Sensible, The Time's Come or The Third Way", state = { array = "results.missions", where = { field = "label", any = ["FINA", "FINB", "FINC1"] }, field = "result", at_least = 100 } },
+    { id = "gold-fib1", name = "Dead Man Walking", state = { array = "results.missions", where = { field = "label", equals = "FIB1" }, field = "result", at_least = 100 } },
+    { id = "gold-fib2", name = "Three's Company", state = { array = "results.missions", where = { field = "label", equals = "FIB2" }, field = "result", at_least = 100 } },
+    { id = "gold-fib3", name = "By the Book", state = { array = "results.missions", where = { field = "label", equals = "FIB3" }, field = "result", at_least = 100 } },
+    { id = "gold-fb4p1", name = "Trash Truck", state = { array = "results.missions", where = { field = "label", equals = "FB4P1" }, field = "result", at_least = 100 } },
+    { id = "gold-fb4p2", name = "Tow Truck", state = { array = "results.missions", where = { field = "label", equals = "FB4P2" }, field = "result", at_least = 100 } },
+    { id = "gold-fb4p4", name = "Masks", state = { array = "results.missions", where = { field = "label", equals = "FB4P4" }, field = "result", at_least = 100 } },
+    { id = "gold-fb4p5", name = "Boiler Suits", state = { array = "results.missions", where = { field = "label", equals = "FB4P5" }, field = "result", at_least = 100 } },
+    { id = "gold-fib4", name = "Blitz Play", state = { array = "results.missions", where = { field = "label", equals = "FIB4" }, field = "result", at_least = 100 } },
+    { id = "gold-fib5", name = "Monkey Business", state = { array = "results.missions", where = { field = "label", equals = "FIB5" }, field = "result", at_least = 100 } },
+    { id = "gold-fra0", name = "Chop", state = { array = "results.missions", where = { field = "label", equals = "FRA0" }, field = "result", at_least = 100 } },
+    { id = "gold-fra1", name = "Hood Safari", state = { array = "results.missions", where = { field = "label", equals = "FRA1" }, field = "result", at_least = 100 } },
+    { id = "gold-fra2", name = "Lamar Down", state = { array = "results.missions", where = { field = "label", equals = "FRA2" }, field = "result", at_least = 100 } },
+    { id = "gold-lm1", name = "The Long Stretch", state = { array = "results.missions", where = { field = "label", equals = "LM1" }, field = "result", at_least = 100 } },
+    { id = "gold-ls1", name = "Friend Request", state = { array = "results.missions", where = { field = "label", equals = "LS1" }, field = "result", at_least = 100 } },
+    { id = "gold-mar1", name = "Caida Libre", state = { array = "results.missions", where = { field = "label", equals = "MAR1" }, field = "result", at_least = 100 } },
+    { id = "gold-mic1", name = "Bury the Hatchet", state = { array = "results.missions", where = { field = "label", equals = "MIC1" }, field = "result", at_least = 100 } },
+    { id = "gold-mic2", name = "Fresh Meat", state = { array = "results.missions", where = { field = "label", equals = "MIC2" }, field = "result", at_least = 100 } },
+    { id = "gold-mic3", name = "The Wrap Up", state = { array = "results.missions", where = { field = "label", equals = "MIC3" }, field = "result", at_least = 100 } },
+    { id = "gold-mic4", name = "Meltdown", state = { array = "results.missions", where = { field = "label", equals = "MIC4" }, field = "result", at_least = 100 } },
+    { id = "gold-pro1", name = "Prologue", state = { array = "results.missions", where = { field = "label", equals = "PRO1" }, field = "result", at_least = 100 } },
+    { id = "gold-sol1", name = "Mr. Richards", state = { array = "results.missions", where = { field = "label", equals = "SOL1" }, field = "result", at_least = 100 } },
+    { id = "gold-sol2", name = "The Ballad of Rocco", state = { array = "results.missions", where = { field = "label", equals = "SOL2" }, field = "result", at_least = 100 } },
+    { id = "gold-sol3", name = "Legal Trouble", state = { array = "results.missions", where = { field = "label", equals = "SOL3" }, field = "result", at_least = 100 } },
+    { id = "gold-trv1", name = "Mr. Philips", state = { array = "results.missions", where = { field = "label", equals = "TRV1" }, field = "result", at_least = 100 } },
+    { id = "gold-trv2", name = "Nervous Ron", state = { array = "results.missions", where = { field = "label", equals = "TRV2" }, field = "result", at_least = 100 } },
+    { id = "gold-trv3", name = "Friends Reunited", state = { array = "results.missions", where = { field = "label", equals = "TRV3" }, field = "result", at_least = 100 } },
+    { id = "gold-trv4", name = "Hang Ten", state = { array = "results.missions", where = { field = "label", equals = "TRV4" }, field = "result", at_least = 100 } },
+    { id = "gold-ah1", name = "Cleaning out the Bureau", state = { array = "results.missions", where = { field = "label", equals = "AH1" }, field = "result", at_least = 100 } },
+    { id = "gold-ah2", name = "Architect's Plans", state = { array = "results.missions", where = { field = "label", equals = "AH2" }, field = "result", at_least = 100 } },
+    { id = "gold-ahp1", name = "Fire Truck", state = { array = "results.missions", where = { field = "label", equals = "AHP1" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-ah3", name = "The Bureau Raid", state = { array = "results.missions", where = { field = "label", any = ["AH3a", "AH3b"] }, field = "result", at_least = 100 } },
+    { id = "gold-dh1", name = "Scouting the Port", state = { array = "results.missions", where = { field = "label", equals = "DH1" }, field = "result", at_least = 100 } },
+    { id = "gold-dhp1", name = "Minisub", state = { array = "results.missions", where = { field = "label", equals = "DHP1" }, field = "result", at_least = 100 } },
+    { id = "gold-dhp2b", name = "Cargobob", state = { array = "results.missions", where = { field = "label", equals = "DHP2B" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-dh2", name = "The Merryweather Heist", state = { array = "results.missions", where = { field = "label", any = ["DH2A", "DH2B"] }, field = "result", at_least = 100 } },
+    { id = "gold-fh1", name = "Surveying the Score", state = { array = "results.missions", where = { field = "label", equals = "FH1" }, field = "result", at_least = 100 } },
+    { id = "gold-fhpra", name = "Stingers", state = { array = "results.missions", where = { field = "label", equals = "FHPRA" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fhprb", name = "Driller", state = { array = "results.missions", where = { field = "label", equals = "FHPRB" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fhpc1", name = "Gauntlet 1", state = { array = "results.missions", where = { field = "label", equals = "FHPC1" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fhpc2", name = "Gauntlet 2", state = { array = "results.missions", where = { field = "label", equals = "FHPC2" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fhpc3", name = "Gauntlet 3", state = { array = "results.missions", where = { field = "label", equals = "FHPC3" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fhpd", name = "Sidetracked", state = { array = "results.missions", where = { field = "label", equals = "FHPD" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-fh2", name = "The Big Score", state = { array = "results.missions", where = { field = "label", any = ["FH2A", "FH2B"] }, field = "result", at_least = 100 } },
+    { id = "gold-jh1", name = "Casing the Jewel Store", state = { array = "results.missions", where = { field = "label", equals = "JH1" }, field = "result", at_least = 100 } },
+    { id = "gold-jhp1a", name = "Bugstars Equipment", state = { array = "results.missions", where = { field = "label", equals = "JHP1A" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-jhp2a", name = "BZ Gas Grenades", state = { array = "results.missions", where = { field = "label", equals = "JHP2A" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-jhp1b", name = "Carbine Rifles", state = { array = "results.missions", where = { field = "label", equals = "JHP1B" }, field = "result", at_least = 100 }, optional = true },
+    { id = "gold-jh2", name = "The Jewel Store Job", state = { array = "results.missions", where = { field = "label", equals = "JH2" }, field = "result", at_least = 100 } },
+    { id = "gold-rh1", name = "Paleto Score Setup", state = { array = "results.missions", where = { field = "label", equals = "RH1" }, field = "result", at_least = 100 } },
+    { id = "gold-rhp1", name = "Military Hardware", state = { array = "results.missions", where = { field = "label", equals = "RHP1" }, field = "result", at_least = 100 } },
+    { id = "gold-rh2", name = "The Paleto Score", state = { array = "results.missions", where = { field = "label", equals = "RH2" }, field = "result", at_least = 100 } },
+]
+
+[[category]]
+id = "gold-strangers"
+name = "Gold medals: strangers and freaks (not counted by the game)"
+item = [
+    { id = "gold-rc_barry_1", name = "Grass Roots - Michael", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_barry_2", name = "Grass Roots - Trevor", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_barry_3a", name = "Grass Roots - The Pickup", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_3A" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_barry_3c", name = "Grass Roots - The Drag", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_3C" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_dreyfuss_1", name = "A Starlet in Vinewood", state = { array = "results.strangers", where = { field = "label", equals = "RC_DREYFUSS_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_epsilon_4", name = "Chasing The Truth", state = { array = "results.strangers", where = { field = "label", equals = "RC_EPSILON_4" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_epsilon_6", name = "Delivering The Truth", state = { array = "results.strangers", where = { field = "label", equals = "RC_EPSILON_6" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_epsilon_8", name = "Unknowing The Truth", state = { array = "results.strangers", where = { field = "label", equals = "RC_EPSILON_8" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_extreme_1", name = "Risk Assessment", state = { array = "results.strangers", where = { field = "label", equals = "RC_EXTREME_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_extreme_2", name = "Liquidity Risk", state = { array = "results.strangers", where = { field = "label", equals = "RC_EXTREME_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_extreme_3", name = "Targeted Risk", state = { array = "results.strangers", where = { field = "label", equals = "RC_EXTREME_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_extreme_4", name = "Uncalculated Risk", state = { array = "results.strangers", where = { field = "label", equals = "RC_EXTREME_4" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_fanatic_1", name = "Exercising Demons - Michael", state = { array = "results.strangers", where = { field = "label", equals = "RC_FANATIC_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_fanatic_2", name = "Exercising Demons - Trevor", state = { array = "results.strangers", where = { field = "label", equals = "RC_FANATIC_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_fanatic_3", name = "Exercising Demons - Franklin", state = { array = "results.strangers", where = { field = "label", equals = "RC_FANATIC_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_hao_1", name = "Shift Work", state = { array = "results.strangers", where = { field = "label", equals = "RC_HAO_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_hunting_1", name = "Target Practice", state = { array = "results.strangers", where = { field = "label", equals = "RC_HUNTING_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_hunting_2", name = "Fair Game", state = { array = "results.strangers", where = { field = "label", equals = "RC_HUNTING_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_josh_2", name = "Closing the Deal", state = { array = "results.strangers", where = { field = "label", equals = "RC_JOSH_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_josh_3", name = "Surreal Estate", state = { array = "results.strangers", where = { field = "label", equals = "RC_JOSH_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_josh_4", name = "Breach of Contract", state = { array = "results.strangers", where = { field = "label", equals = "RC_JOSH_4" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_minute_1", name = "The Civil Border Patrol", state = { array = "results.strangers", where = { field = "label", equals = "RC_MINUTE_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_minute_2", name = "An American Welcome", state = { array = "results.strangers", where = { field = "label", equals = "RC_MINUTE_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_minute_3", name = "Minute Man Blues", state = { array = "results.strangers", where = { field = "label", equals = "RC_MINUTE_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_1a", name = "Vinewood Souvenirs - Willie", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_1A" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_1b", name = "Vinewood Souvenirs - Tyler", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_1B" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_1c", name = "Vinewood Souvenirs - Kerry", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_1C" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_1d", name = "Vinewood Souvenirs - Mark", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_1D" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_2", name = "Vinewood Souvenirs - Al Di Napoli", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_nigel_3", name = "Vinewood Souvenirs - The Last Act", state = { array = "results.strangers", where = { field = "label", equals = "RC_NIGEL_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_paparazzo_1", name = "Paparazzo", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_paparazzo_2", name = "Paparazzo - The Sex Tape", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_paparazzo_3a", name = "Paparazzo - The Meltdown", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_3A" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_paparazzo_3b", name = "Paparazzo - The Highness", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_3B" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_paparazzo_4", name = "Paparazzo - Reality Check", state = { array = "results.strangers", where = { field = "label", equals = "RC_PAPARAZZO_4" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_thelastone", name = "The Last One", state = { array = "results.strangers", where = { field = "label", equals = "RC_THELASTONE" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_tonya_1", name = "Pulling Favors", state = { array = "results.strangers", where = { field = "label", equals = "RC_TONYA_1" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_tonya_2", name = "Pulling Another Favor", state = { array = "results.strangers", where = { field = "label", equals = "RC_TONYA_2" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_tonya_3", name = "Pulling Favors Again", state = { array = "results.strangers", where = { field = "label", equals = "RC_TONYA_3" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_tonya_4", name = "Still Pulling Favors", state = { array = "results.strangers", where = { field = "label", equals = "RC_TONYA_4" }, field = "result", at_least = 100 } },
+    { id = "gold-rc_tonya_5", name = "Pulling One Last Favor", state = { array = "results.strangers", where = { field = "label", equals = "RC_TONYA_5" }, field = "result", at_least = 100 } },
+]
+
+# Medals: 1 bronze, 2 silver, 3 gold. The array holds 5 rampages, 12 flight
+# school lessons and 22 shooting range rounds, in this order.
+[[category]]
+id = "gold-rampages"
+name = "Gold medals: rampages (not counted by the game)"
+state = { array = "results.medals", field = "result", equals = 3 }
+item = [
+    { id = "gold-rampage-1", name = "Rampage 1" },
+    { id = "gold-rampage-2", name = "Rampage 2" },
+    { id = "gold-rampage-3", name = "Rampage 3" },
+    { id = "gold-rampage-4", name = "Rampage 4" },
+    { id = "gold-rampage-5", name = "Rampage 5" },
+]
+
+[[category]]
+id = "gold-flight-school"
+name = "Gold medals: flight school (not counted by the game)"
+state = { array = "results.medals", first = 5, field = "result", equals = 3 }
+item = [
+    { id = "gold-flight-1", name = "Training Take Off" },
+    { id = "gold-flight-2", name = "Runway Landing" },
+    { id = "gold-flight-3", name = "Inverted Flight" },
+    { id = "gold-flight-4", name = "Knife Flight" },
+    { id = "gold-flight-5", name = "Loop the loop" },
+    { id = "gold-flight-6", name = "Flat Hatting" },
+    { id = "gold-flight-7", name = "Touch Down" },
+    { id = "gold-flight-8", name = "Earn Your Wings" },
+    { id = "gold-flight-9", name = "Helicopter Course" },
+    { id = "gold-flight-10", name = "Helicopter Speed Run" },
+    { id = "gold-flight-11", name = "Skydiving" },
+    { id = "gold-flight-12", name = "Drop Zone" },
+]
+
+# The rail gun came with a later version of the game, so its rounds are listed
+# once one of them has a medal.
+[[category]]
+id = "gold-shooting-range"
+name = "Gold medals: shooting range (not counted by the game)"
+state = { array = "results.medals", first = 17, field = "result", equals = 3 }
+item = [
+    { id = "gold-range-01", name = "Hand guns, round 1" },
+    { id = "gold-range-02", name = "Hand guns, round 2" },
+    { id = "gold-range-03", name = "Hand guns, round 3" },
+    { id = "gold-range-04", name = "Submachine guns, round 1" },
+    { id = "gold-range-05", name = "Submachine guns, round 2" },
+    { id = "gold-range-06", name = "Submachine guns, round 3" },
+    { id = "gold-range-07", name = "Assault rifles, round 1" },
+    { id = "gold-range-08", name = "Assault rifles, round 2" },
+    { id = "gold-range-09", name = "Assault rifles, round 3" },
+    { id = "gold-range-10", name = "Shotguns, round 1" },
+    { id = "gold-range-11", name = "Shotguns, round 2" },
+    { id = "gold-range-12", name = "Shotguns, round 3" },
+    { id = "gold-range-13", name = "Light machine guns, round 1" },
+    { id = "gold-range-14", name = "Light machine guns, round 2" },
+    { id = "gold-range-15", name = "Light machine guns, round 3" },
+    { id = "gold-range-16", name = "Heavy gun, round 1" },
+    { id = "gold-range-17", name = "Heavy gun, round 2" },
+    { id = "gold-range-18", name = "Heavy gun, round 3" },
+    { id = "gold-range-19", name = "Rail gun, round 1", state = { array = "results.medals", where = { field = "label", equals = "RANGE_18" }, field = "result", equals = 3 }, optional = true },
+    { id = "gold-range-20", name = "Rail gun, round 2", state = { array = "results.medals", where = { field = "label", equals = "RANGE_19" }, field = "result", equals = 3 }, optional = true },
+    { id = "gold-range-21", name = "Rail gun, round 3", state = { array = "results.medals", where = { field = "label", equals = "RANGE_20" }, field = "result", equals = 3 }, optional = true },
+    { id = "gold-range-22", name = "Rail gun, round 4", state = { array = "results.medals", where = { field = "label", equals = "RANGE_21" }, field = "result", equals = 3 }, optional = true },
+]
+
+[[category]]
+id = "first-places"
+name = "First places: triathlons and off-road races (not counted by the game)"
+state = { array = "results.places", field = "result", equals = 1 }
+item = [
+    { id = "first-tri1", name = "Triathlon 1: Trailer Park" },
+    { id = "first-tri2", name = "Triathlon 2: Muscle Beach" },
+    { id = "first-tri3", name = "Triathlon 3: Mountain Road" },
+    { id = "first-off1", name = "Off-road Race 1" },
+    { id = "first-off2", name = "Off-road Race 2" },
+    { id = "first-off3", name = "Off-road Race 3" },
+    { id = "first-off4", name = "Off-road Race 4" },
+    { id = "first-off5", name = "Off-road Race 5" },
+    { id = "first-off6", name = "Off-road Race 6" },
+]
+
+# Extra content.
+[[category]]
+id = "properties"
+name = "Properties (not counted by the game)"
+state = { array = "properties.owners", at_least = 1 }
+item = [
+    { id = "property-towing-impound", name = "LSPD Auto Impound" },
+    { id = "property-taxi-lot", name = "Downtown Cab Co." },
+    { id = "property-arms-trafficking", name = "McKenzie Field Hangar" },
+    { id = "property-sonar-collections", name = "Sonar Collections Dock" },
+    { id = "property-car-mod-shop", name = "Los Santos Customs, Grand Senora Desert" },
+    { id = "property-cinema-vinewood", name = "Cinema Doppler" },
+    { id = "property-cinema-downtown", name = "Ten Cent Theater" },
+    { id = "property-cinema-morningwood", name = "Tivoli Cinema" },
+    { id = "property-golf-club", name = "Los Santos Golf Club" },
+    { id = "property-car-scrap-yard", name = "Car Scrapyard" },
+    { id = "property-weed-shop", name = "Smoke on the Water" },
+    { id = "property-bar-tequilala", name = "Tequi-la-la" },
+    { id = "property-bar-pitchers", name = "Pitchers" },
+    { id = "property-bar-hen-house", name = "The Hen House" },
+    { id = "property-bar-hookies", name = "The Hookies" },
+    { id = "property-bar-strip-club", name = "Vanilla Unicorn" },
+]
+
+[[category]]
+id = "peyote-plants"
+name = "Peyote plants (not counted by the game)"
+state = { array = "collectibles.peyotes" }
+item = [
+    { id = "peyote-land-01", name = "Peyote plant on land 1" },
+    { id = "peyote-land-02", name = "Peyote plant on land 2" },
+    { id = "peyote-land-03", name = "Peyote plant on land 3" },
+    { id = "peyote-land-04", name = "Peyote plant on land 4" },
+    { id = "peyote-land-05", name = "Peyote plant on land 5" },
+    { id = "peyote-land-06", name = "Peyote plant on land 6" },
+    { id = "peyote-land-07", name = "Peyote plant on land 7" },
+    { id = "peyote-land-08", name = "Peyote plant on land 8" },
+    { id = "peyote-land-09", name = "Peyote plant on land 9" },
+    { id = "peyote-land-10", name = "Peyote plant on land 10" },
+    { id = "peyote-land-11", name = "Peyote plant on land 11" },
+    { id = "peyote-land-12", name = "Peyote plant on land 12" },
+    { id = "peyote-land-13", name = "Peyote plant on land 13" },
+    { id = "peyote-land-14", name = "Peyote plant on land 14" },
+    { id = "peyote-land-15", name = "Peyote plant on land 15" },
+    { id = "peyote-bird-1", name = "Peyote plant that makes you a bird 1" },
+    { id = "peyote-bird-2", name = "Peyote plant that makes you a bird 2" },
+    { id = "peyote-bird-3", name = "Peyote plant that makes you a bird 3" },
+    { id = "peyote-bird-4", name = "Peyote plant that makes you a bird 4" },
+    { id = "peyote-bird-5", name = "Peyote plant that makes you a bird 5" },
+    { id = "peyote-bird-6", name = "Peyote plant that makes you a bird 6" },
+    { id = "peyote-sea-1", name = "Peyote plant in the sea 1" },
+    { id = "peyote-sea-2", name = "Peyote plant in the sea 2" },
+    { id = "peyote-sea-3", name = "Peyote plant in the sea 3" },
+    { id = "peyote-sea-4", name = "Peyote plant in the sea 4" },
+    { id = "peyote-sea-5", name = "Peyote plant in the sea 5" },
+    { id = "peyote-sea-6", name = "Peyote plant in the sea 6" },
+]
+
+[[category]]
+id = "murder-mystery"
+name = "Murder mystery (not counted by the game)"
+state = { array = "collectibles.murder_mystery" }
+item = [
+    { id = "murder-mystery-clue-1", name = "Writing on a wall 1" },
+    { id = "murder-mystery-clue-2", name = "Writing on a wall 2" },
+    { id = "murder-mystery-clue-3", name = "Writing on a wall 3" },
+    { id = "murder-mystery-clue-4", name = "Writing on a wall 4" },
+    { id = "murder-mystery-drowned", name = "The drowned body" },
+    { id = "murder-mystery-letter", name = "The letter in Solomon Richards's office" },
+    { id = "murder-mystery-mine", name = "Isaac's body in the mine" },
+]
+
+[[category]]
+id = "sale-signs"
+name = "For-sale signs (not counted by the game)"
+items = { count = 15, id_format = "sale-sign-{:02}", name_format = "For-sale sign {n}" }
+state = { array = "collectibles.sale_signs" }

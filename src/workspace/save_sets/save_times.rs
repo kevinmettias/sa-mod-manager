@@ -32,6 +32,17 @@ pub(crate) struct SaveRecency
     plugin: Option<ExternalPluginSpec>,
 }
 
+/// One of several saves to choose the newest from.
+pub(crate) struct DatedSave
+{
+    /// Where the save is, or was in the save folder; it ends in the file name.
+    pub(crate) path: String,
+    /// Seconds since the Unix epoch; zero when nothing recorded it.
+    pub(crate) written_unix: u64,
+    /// The file that has its bytes.
+    pub(crate) content: PathBuf,
+}
+
 impl SaveRecency
 {
     /// The recency plugin of the game installed at `game_root`.
@@ -75,6 +86,24 @@ impl SaveRecency
         return key
             .inspect_err(|error| self.log_failure(&format!("the answer has a bad `key`: {error}")))
             .ok();
+    }
+
+    /// The save played last: the one dated latest. Saves of the same second say
+    /// nothing by their date (a restore or a cloud client wrote them together,
+    /// and older revisions recorded no times), so the game's own order decides,
+    /// then the name.
+    pub(crate) fn newest<'s>(&self, saves: &'s [DatedSave]) -> Option<&'s DatedSave>
+    {
+        let latest = saves.iter().map(|save| return save.written_unix).max()?;
+        let tied: Vec<&DatedSave> = saves.iter().filter(|save| return save.written_unix == latest).collect();
+        if let [only] = tied.as_slice()
+        {
+            return Some(only);
+        }
+        return tied.into_iter().max_by_key(|save| {
+            let name = save.path.rsplit(['/', '\\']).next().unwrap_or(&save.path);
+            return (self.key(&save.content, name), save.path.clone());
+        });
     }
 
     fn ask(&self, sandbox_root: &Path, payload: &serde_json::Value) -> Option<serde_json::Value>

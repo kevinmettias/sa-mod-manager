@@ -102,6 +102,25 @@ impl Checked<'_>
             .unwrap_or_else(|| panic!("{}: `{path}` is no number", self.save.display()));
     }
 
+    /// The numbers one field has over all elements of an array of the layout.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn elements(&self, array: &str, field: &str) -> Vec<i64>
+    {
+        let start = format!("{array}[");
+        let end = format!("].{field}");
+        return self
+            .layout["fields"]
+            .as_array()
+            .expect("layout fields")
+            .iter()
+            .filter(|entry| {
+                let path = entry["path"].as_str().unwrap_or_default();
+                return path.starts_with(&start) && path.ends_with(&end);
+            })
+            .filter_map(|entry| return entry["value"].as_i64())
+            .collect();
+    }
+
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn categories(&self) -> &Vec<Value>
     {
@@ -121,6 +140,18 @@ impl Checked<'_>
             .find(|entry| return entry["id"] == category)
             .and_then(|entry| return entry[figure].as_u64())
             .unwrap_or_else(|| panic!("{}: no `{figure}` for `{category}`", self.save.display()));
+    }
+
+    /// Every item of every category is done, missing or unknown, and only one of them.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_figures_add_up(&self)
+    {
+        for category in self.categories()
+        {
+            let id = category["id"].as_str().expect("a category id");
+            let sum: u64 = ["done", "missing", "unknown"].iter().map(|figure| return self.count(id, figure)).sum();
+            assert_eq!(sum, self.count(id, "total"), "{}: {id}", self.save.display());
+        }
     }
 
     /// The done items of a category are as many as the game itself counted.
@@ -149,6 +180,25 @@ impl Checked<'_>
         );
     }
 
+    /// The categories a game counts carry its own weights, so the checklist is
+    /// complete exactly when the game says 100%, and never before.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_complete_as_the_game_says(&self, stored: f64)
+    {
+        let ours = self.progress["true_percent_by_category"].as_f64().expect("a percentage by category");
+        assert_eq!(
+            ours > 99.999,
+            stored > 99.999,
+            "{}: the checklist is {ours}% done, the game says {stored}%",
+            self.save.display()
+        );
+        assert!(
+            ours > stored - 0.001,
+            "{}: the checklist is {ours}% done, below the {stored}% of the game",
+            self.save.display()
+        );
+    }
+
     /// Read the map and check its picture and that every marker has a place.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn assert_map(&self, smallest_side: u64, markers: usize)
@@ -161,10 +211,14 @@ impl Checked<'_>
             assert!(pixels >= smallest_side, "{save}: map {side} is {pixels}: {}", map["notes"]);
         }
         let shown = map["markers"].as_array().expect("map markers");
-        assert_eq!(shown.len(), markers, "{save}: {}", map["notes"]);
+        // A map file of the owner's own adds places the package does not have.
+        if !self.game_root.join(".sa-mod-manager/map/map.toml").is_file()
+        {
+            assert_eq!(shown.len(), markers, "{save}: {}", map["notes"]);
+        }
         let unplaced = shown.iter().filter(|marker| return !marker["world"].is_array()).count();
         assert_eq!(unplaced, 0, "{save}: markers without a place");
-        if markers == 0
+        if shown.is_empty()
         {
             let explains = map["notes"].as_array().is_some_and(|notes| return !notes.is_empty());
             assert!(explains, "{save}: a map without markers must say why");
@@ -223,13 +277,15 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
             // names, whatever the default game folder is.
             let named = game_root.display().to_string();
             scratch.command(&scratch.root, &["saves", "inspect", &argument, "--game", &named]);
-            check(&Checked {
+            let read = Checked {
                 scratch: &scratch,
                 game_root: &game_root,
                 save,
                 layout: scratch.command(&game_root, &["saves", "layout", &argument]),
                 progress: scratch.command(&game_root, &["progress", &argument]),
-            });
+            };
+            read.assert_figures_add_up();
+            check(&read);
             checked = checked.saturating_add(1);
         }
     }
@@ -281,34 +337,53 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
     check_saves("GTA_IV", |name| return name.starts_with("sgta4"), |save| {
         save.assert_checksum();
         let written_by = save.number("header.globals_size");
-        let is_base_game = (written_by - BASE_GAME).abs() < 0.5;
-        assert_eq!(save.has_category("story_contacts"), is_base_game, "{}", save.save.display());
-        if is_base_game
+        let is_from = |size: f64| return (written_by - size).abs() < 0.5;
+        let (statistics, table, story, missions) = if is_from(BASE_GAME)
         {
-            save.assert_game_percent(save.number("stats.game_progress"), 0.01);
+            ("stats", "completion", "story_missions", 86)
+        }
+        else if is_from(LOST_AND_DAMNED)
+        {
+            ("stats.tlad", "completion.tlad", "tlad_story_missions", 22)
+        }
+        else
+        {
+            ("stats.tbogt", "completion.tbogt", "tbogt_story_missions", 25)
+        };
+        for id in ["story_missions", "tlad_story_missions", "tbogt_story_missions"]
+        {
+            assert_eq!(save.has_category(id), id == story, "{}: {id}", save.save.display());
+        }
+        let stored = save.number(&format!("{statistics}.game_progress"));
+        save.assert_game_percent(stored, 0.01);
+        // The game's own table of what counts must add up to its percentage.
+        let own_table: f64 = (0..8)
+            .map(|index| {
+                let value = |name| save.number(&format!("{table}.category[{index}].{name}"));
+                let total = value("total");
+                return if total > 0.0 { value("weight") * value("done") / total } else { 0.0 };
+            })
+            .sum();
+        assert!(
+            (own_table - stored).abs() < 0.001,
+            "{}: the completion table gives {own_table}, the game says {stored}",
+            save.save.display()
+        );
+        assert_eq!(save.count(story, "total"), missions, "{}", save.save.display());
+        save.assert_done_equals(story, &format!("{table}.category[0].done"));
+        save.assert_complete_as_the_game_says(stored);
+        if is_from(BASE_GAME)
+        {
             save.assert_done_equals("most_wanted", "stats.most_wanted_completed");
             save.assert_done_equals("pigeons", "stats.pigeons_exterminated");
             save.assert_done_equals("unique_stunt_jumps", "stats.unique_stunt_jumps_completed");
             save.assert_done_equals("car_thefts", "stats.cars_sold_to_stevie");
-            // The game's own table of what counts must add up to its percentage.
-            let own_table: f64 = (0..8)
-                .map(|index| {
-                    let value = |name| save.number(&format!("completion.category[{index}].{name}"));
-                    return value("weight") * value("done") / value("total");
-                })
-                .sum();
-            let stored = save.number("stats.game_progress");
-            assert!(
-                (own_table - stored).abs() < 0.001,
-                "{}: the completion table gives {own_table}, the game says {stored}",
-                save.save.display()
-            );
+            save.assert_done_equals("exotic_exports", "stats.exotic_exports_done");
             save.assert_map(1024, 280);
             return;
         }
-        let episode = if (written_by - LOST_AND_DAMNED).abs() < 0.5 { "tlad" } else { "tbogt" };
-        save.assert_game_percent(save.number(&format!("stats.{episode}.game_progress")), 0.01);
-        save.assert_done_equals(&format!("{episode}_seagulls"), &format!("stats.{episode}.seagulls"));
+        let episode = if is_from(LOST_AND_DAMNED) { "tlad" } else { "tbogt" };
+        save.assert_done_equals(&format!("{episode}_seagulls"), &format!("{statistics}.seagulls"));
         save.assert_map(1024, 0);
     });
 }
@@ -323,11 +398,30 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
         let title = save.field("header.title").as_str().expect("a title");
         let percent = title_percentage(title).unwrap_or_else(|| panic!("no percentage in `{title}`"));
         save.assert_game_percent(percent, 0.051);
-        for (category, total) in [("missions", 69), ("hobbies", 42), ("strangers", 20)]
+        for (category, total) in [
+            ("missions", 69), ("hobbies", 42), ("strangers", 20), ("random-events", 60),
+            ("under-the-bridge", 53), ("optional-jobs", 20), ("optional-friends", 2),
+            ("optional-strangers", 38), ("gold-strangers", 41), ("gold-rampages", 5),
+            ("gold-flight-school", 12), ("first-places", 9), ("properties", 16),
+            ("peyote-plants", 27), ("murder-mystery", 7), ("sale-signs", 15),
+        ]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");
             assert_eq!(save.count(category, "unknown"), 0, "{category}");
         }
+        save.assert_done_equals("random-events", "progress.random_events_done");
+        save.assert_done_equals("under-the-bridge", "progress.bridges_done");
+        // The preparations of a heist approach are listed once the save has it.
+        assert!((64..=75).contains(&save.count("gold-missions", "total")));
+        assert_eq!(save.count("gold-missions", "unknown"), 0);
+        let missions = save.elements("results.missions", "result");
+        let strangers = save.elements("results.strangers", "result");
+        let rampages = save.elements("results.medals", "result").into_iter().take(5);
+        assert_eq!((missions.len(), strangers.len()), (80, 63));
+        let golds = missions.into_iter().chain(strangers).filter(|result| return *result >= 100).count();
+        let golds = golds.saturating_add(rampages.filter(|medal| return *medal == 3).count());
+        let golds = u64::try_from(golds).expect("a small count");
+        assert_same(golds, save.number("counters.mission_golds"), "gold medals");
         save.assert_map(2048, 0);
     });
 }

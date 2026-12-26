@@ -1,10 +1,10 @@
 #![cfg_attr(not(test), allow(dead_code))]
-//! The generic world-map engine (G9): world-to-image transforms, the
-//! content-addressed tile cache, marker models and the debounced save watcher.
+//! The generic world-map engine (G9): world-to-image transforms,
+//! marker models, a user's own map files and the debounced save watcher.
 
-pub(crate) mod cache;
 pub(crate) mod calibration;
 pub(crate) mod model;
+pub(crate) mod own_files;
 pub(crate) mod schema;
 pub(crate) mod transform;
 pub(crate) mod watcher;

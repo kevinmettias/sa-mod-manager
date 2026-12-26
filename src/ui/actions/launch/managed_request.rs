@@ -6,6 +6,7 @@ use super::super::super::san_andreas_mod_ui::{
     NativeLaunchSettings,
     PendingVaultChoice, SanAndreasModUi, VaultBackend,
 };
+use crate::workspace::recover_abandoned_sessions;
 use super::{PathBuf, AppError, resolve_save_policy, SavePolicyOverrides, is_save_set_present, ManagedLaunchPlan, default_vault_name, set_profile_save_set, SaveRootSource, NewSaveSetSource, create_save_set, preflight_save_session, SessionPreflight, update_user_config};
 
 pub(in crate::ui::actions) type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
@@ -390,6 +391,13 @@ impl SanAndreasModUi
             roots,
             target,
         } = plan;
+        // A session an earlier launch broke off, also one from this window, is
+        // recovered first. The check below would refuse the launch over it.
+        if let Err(err) = recover_abandoned_sessions(&self.game_root())
+        {
+            self.record_error(err);
+            return true;
+        }
         let sources: Vec<SaveRootSource<'_>> = roots
             .iter()
             .map(|(label, path)| SaveRootSource {

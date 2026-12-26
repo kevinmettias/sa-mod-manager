@@ -140,6 +140,10 @@ impl ResolvedField
                 let value = text.parse::<f32>().map_err(|err| {
                     AppError::Usage(format!("{} needs a number: {err}", self.address))
                 })?;
+                if !value.is_finite()
+                {
+                    return Err(AppError::Usage(format!("{} needs a finite number", self.address)));
+                }
                 slot.copy_from_slice(&value.to_le_bytes());
             }
             FieldKind::Bool =>

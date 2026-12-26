@@ -112,7 +112,17 @@ impl SteamHandoff
     }
 }
 
-pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marker: Option<String>) -> Result<UiClosed, AppError>
+/// The Map tab as a command asks for it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct MapOpening
+{
+    /// The save to show; without one the map follows the newest.
+    pub(crate) save: Option<PathBuf>,
+    /// The marker to go to, as `package:category:item`.
+    pub(crate) marker: Option<String>,
+}
+
+pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapOpening>) -> Result<UiClosed, AppError>
 {
     let preferences = UiPreferences::load();
     let game_root = resolve_initial_game_root(cli_game_root, &preferences);
@@ -134,9 +144,9 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marke
     let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
         let mut application = SanAndreasModUi::new(game_root, preferences);
         application.open_for_steam(window_handoff);
-        if let Some(marker) = map_marker
+        if let Some(map) = map
         {
-            application.open_map_marker(marker);
+            application.open_map(map);
         }
         let boxed_application: Box<dyn eframe::App> = Box::new(application);
         Ok(boxed_application)
@@ -152,6 +162,21 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marke
 
 impl SanAndreasModUi
 {
+    pub(super) fn open_map(&mut self, opening: MapOpening)
+    {
+        // The first look at a game drops a save picked before it.
+        self.follow_open_game();
+        if let Some(save) = opening.save
+        {
+            self.save_source.pick(save);
+        }
+        self.tab = UiTab::Map;
+        if let Some(marker) = opening.marker
+        {
+            self.open_map_marker(marker);
+        }
+    }
+
     /// Open the Map tab on one marker, given as `package:category:item`.
     pub(super) fn open_map_marker(&mut self, link: String)
     {
@@ -183,6 +208,9 @@ pub(super) struct SanAndreasModUi
 {
     pub(super) inputs: UiInputs,
     pub(super) selected_profile: String,
+    /// The game folder `selected_profile` was chosen for. Another game opens
+    /// with its own active profile, also when it has one of the same name.
+    pub(super) profile_game: PathBuf,
     pub(super) status: String,
     pub(super) state: UiState,
     pub(super) tab: UiTab,

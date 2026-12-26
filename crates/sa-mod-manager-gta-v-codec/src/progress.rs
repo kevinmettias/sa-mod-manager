@@ -1,9 +1,10 @@
 //! Reading the player's progress out of a decrypted save body.
 //!
-//! Three records are read, each found by name through the container's schema:
+//! Every value is found by name through the container's schema, in three places:
 //!
 //! - the script save block, which holds the game's own 100% list with one done
-//!   flag per entry, and the bridge, wildlife and mosaic flag words;
+//!   flag per entry, the bridge, wildlife and mosaic flag words, and the best
+//!   result of everything that has a medal;
 //! - the 64-bit stats, which hold the stunt jump masks and the packed
 //!   collectible flags;
 //! - the integer stats, which hold the game's own counters.
@@ -11,10 +12,12 @@
 //! A record the save does not hold is `None`, never "not done".
 
 mod items;
+mod results;
 mod table;
 
 pub use self::table::{TABLE_MARKER, append_progress_table};
 
+use self::results::Results;
 use crate::jooat::{member_hash, stat_hash};
 use crate::pso::{
     Block, Container, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, Member,
@@ -69,6 +72,7 @@ pub(crate) struct Progress
     /// `SP_PSTAT_BOOL0` to `SP_PSTAT_BOOL2`.
     pub(crate) packed: [Option<u64>; 3],
     pub(crate) counters: Vec<Option<i32>>,
+    pub(crate) results: Results,
 }
 
 impl Progress
@@ -107,6 +111,7 @@ impl Progress
                 .iter()
                 .map(|name| return int_stat(container, name))
                 .collect(),
+            results: script.as_ref().map(Results::read).unwrap_or_default(),
         };
     }
 

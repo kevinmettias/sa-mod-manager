@@ -2,6 +2,7 @@
 
 use crate::workspace::saves::SaveSnapshot;
 use crate::prelude::{Path, Serialize, fs};
+use super::snapshot_origin::is_snapshot_of_folder;
 
 /// A snapshot directory as listed in the UI/CLI.
 #[derive(Clone, Debug, Serialize)]
@@ -15,8 +16,10 @@ pub(crate) struct SaveSnapshotSummary
     pub(crate) directory: String,
 }
 
-/// Snapshots under `backup_dir`, newest first.
-pub(crate) fn list_save_snapshots(backup_dir: &Path) -> Vec<SaveSnapshotSummary>
+/// Snapshots of `save_root` under `backup_dir`, newest first. A backup folder
+/// can hold the snapshots of several games, and a restore refuses those of
+/// another folder. While the save folder is not known, all of them.
+pub(crate) fn list_save_snapshots(backup_dir: &Path, save_root: Option<&Path>) -> Vec<SaveSnapshotSummary>
 {
     let Ok(entries) = fs::read_dir(backup_dir) else {
         return Vec::new();
@@ -28,6 +31,10 @@ pub(crate) fn list_save_snapshots(backup_dir: &Path) -> Vec<SaveSnapshotSummary>
             let path = entry.path();
             let text = fs::read_to_string(path.join("snapshot.json")).ok()?;
             let snapshot: SaveSnapshot = serde_json::from_str(&text).ok()?;
+            if save_root.is_some_and(|save_root| return !is_snapshot_of_folder(backup_dir, save_root, &snapshot))
+            {
+                return None;
+            }
             Some(SaveSnapshotSummary {
                 id: snapshot.id,
                 created_unix: snapshot.created_unix,

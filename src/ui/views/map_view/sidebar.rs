@@ -6,7 +6,8 @@ use std::path::Path;
 use super::MapAction;
 use super::super::state_marks::{MarkShape, mark_icon, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, ShownMap};
-use crate::capabilities::world_map::{MarkerState, calibration};
+use crate::capabilities::world_map::MarkerState;
+use crate::capabilities::world_map::own_files::own_map_path;
 
 const ROW_HEIGHT: f32 = 22.0;
 
@@ -15,6 +16,23 @@ const COUNT_WIDTH: f32 = 84.0;
 
 /// The part of the sidebar the categories may take before they scroll.
 const CATEGORY_SHARE: f32 = 0.45;
+
+/// The height above the controls that the filters and the markers need together.
+const FILTERS_ROOM: f32 = 160.0;
+
+/// The panel at the bottom of the sidebar.
+const CONTROLS_PANEL: &str = "map_calibration";
+
+/// The part the controls at the bottom may take before they scroll.
+const CONTROLS_SHARE: f32 = 0.5;
+
+/// What a user's own map file can hold, shown over its path.
+const OWN_MAP_EXAMPLE: &str = r#"[picture]
+file = "map.png"                 # a PNG or JPEG beside this file
+
+[[layer]]
+category = "letter-scraps"       # a checklist category
+positions = [[1026.7, -3026.1]]  # one place for each item, in order"#;
 
 pub(super) fn map_sidebar(
     ui: &mut egui::Ui,
@@ -31,17 +49,55 @@ pub(super) fn map_sidebar(
             ui.label(note.strip_prefix("No markers: ").unwrap_or(note));
         }
         ui.weak("The Completion tab still lists what this save has left to do.");
+        ui.add_space(ROW_HEIGHT * 0.5);
+        own_map_hint(ui, "You can add places or a picture of your own in", game_root);
         return None;
     }
     let mut action = None;
-    egui::TopBottomPanel::bottom("map_calibration").show_inside(ui, |ui| {
-        action = calibration_controls(ui, panel, map, game_root);
+    // Opened in a low window, the controls scroll instead of leaving the
+    // markers no room.
+    let most = ui.available_height() * CONTROLS_SHARE;
+    egui::TopBottomPanel::bottom(CONTROLS_PANEL).show_inside(ui, |ui| {
+        // The panel offers the height of the frame before, so a section that
+        // opens has to ask for the height it was drawn with.
+        let height_id = ui.id().with("controls_height");
+        let wanted = ui.data(|data| return data.get_temp::<f32>(height_id)).unwrap_or(ROW_HEIGHT);
+        let drawn = egui::ScrollArea::vertical()
+            .id_salt("map_controls")
+            .max_height(most)
+            .min_scrolled_height(wanted.min(most))
+            .show(ui, |ui| {
+                action = calibration_controls(ui, panel, map, game_root);
+                map_notes(ui, map, game_root);
+            });
+        if (drawn.content_size.y - wanted).abs() > 0.5
+        {
+            ui.data_mut(|data| data.insert_temp(height_id, drawn.content_size.y));
+            ui.ctx().request_repaint();
+        }
     });
+    // With the controls open in a low window there is room for one list, and
+    // that is the one a marker is picked from.
+    let has_filters = ui.available_height() >= FILTERS_ROOM;
     ui.add(
         egui::TextEdit::singleline(&mut panel.search)
             .desired_width(f32::INFINITY)
             .hint_text("Search markers"),
     );
+    if has_filters
+    {
+        marker_filters(ui, panel, map);
+    }
+    if let Some(clicked) = marker_list(ui, panel, map)
+    {
+        action = Some(clicked);
+    }
+    return action;
+}
+
+/// Which markers are shown: only the missing ones, and which categories.
+fn marker_filters(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+{
     ui.checkbox(&mut panel.only_missing, "Only missing");
     ui.horizontal(|ui| {
         for state in [MarkerState::Missing, MarkerState::Done, MarkerState::Unknown]
@@ -65,18 +121,13 @@ pub(super) fn map_sidebar(
         }
     });
     let most = ui.available_height() * CATEGORY_SHARE;
-    egui::ScrollArea::vertical().id_salt("map_categories").max_height(most).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("map_categories").max_height(most).min_scrolled_height(0.0).show(ui, |ui| {
         for (index, layer) in map.model.layout.layers.iter().enumerate()
         {
             category_row(ui, panel, map, &layer.category, MarkShape::of_category(index));
         }
     });
     ui.separator();
-    if let Some(clicked) = marker_list(ui, panel, map)
-    {
-        action = Some(clicked);
-    }
-    return action;
 }
 
 /// A line of the sidebar that is clicked as a whole, and the room to fill it in.
@@ -142,7 +193,10 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, ca
     let mut hint = if is_shown { "Click to hide" } else { "Click to show" }.to_string();
     if !has_positions
     {
-        hint.push_str("\nThe game's files give no positions for these, so they are listed but not on the map.");
+        hint.push_str(
+            "\nThe game's files give no positions for these, so they are listed but not on the map. \
+             Your own map file can add them: see the notes below the list.",
+        );
     }
     if let Some(reason) = &report.unknown_reason
     {
@@ -175,6 +229,7 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
     egui::ScrollArea::vertical()
         .id_salt("map_markers")
         .auto_shrink([false, false])
+        .min_scrolled_height(0.0)
         .show_rows(ui, ROW_HEIGHT, listed.len(), |ui, rows| {
             for index in listed.get(rows).unwrap_or_default()
             {
@@ -213,6 +268,35 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
     return action;
 }
 
+/// What the map lacks and why, and how the user can supply it.
+fn map_notes(ui: &mut egui::Ui, map: &ShownMap, game_root: &Path)
+{
+    let notes = map.model.notes();
+    let title = match notes.len()
+    {
+        0 => "Your own picture or places".to_string(),
+        1 => "1 note about this map".to_string(),
+        count => format!("{count} notes about this map"),
+    };
+    egui::CollapsingHeader::new(title).id_salt("map_notes").show(ui, |ui| {
+        for note in notes
+        {
+            ui.label(note);
+        }
+        own_map_hint(ui, "A picture or places of your own go in", game_root);
+    });
+}
+
+fn own_map_hint(ui: &mut egui::Ui, lead: &str, game_root: &Path)
+{
+    ui.weak(lead);
+    ui.add(egui::Label::new(egui::RichText::new(own_map_path(game_root).display().to_string()).monospace()).wrap())
+        .on_hover_ui(|ui| {
+            ui.monospace(OWN_MAP_EXAMPLE);
+        });
+    ui.weak("Then press Reload.");
+}
+
 /// Placing the map by hand, for a game whose package has no scale or whose
 /// files a mod moved.
 fn calibration_controls(
@@ -229,7 +313,7 @@ fn calibration_controls(
     let mut action = None;
     let is_open = (panel.calibrating || !map.can_place_markers()).then_some(true);
     egui::CollapsingHeader::new("Markers in the wrong place?").open(is_open).show(ui, |ui| {
-        let pairs = calibration::load(game_root).len();
+        let pairs = map.placed_pairs(game_root).len();
         ui.label(
             "Pick a marker in the list, then click where it belongs on the map. Two markers far \
              apart are enough. This changes only your view.",
@@ -254,3 +338,6 @@ fn calibration_controls(
     });
     return action;
 }
+
+#[cfg(test)]
+mod tests;

@@ -186,6 +186,7 @@ fn profile_json_refuses_duplicate_mod_ids()
     let error = load_profile_for_edit(&game_root, "duplicate").expect_err("duplicate mods are refused");
     assert!(error.to_string().contains("more than once"), "{error}");
     assert!(error.to_string().contains("same-mod"), "{error}");
+    fs::remove_dir_all(&game_root).expect("remove the fixture");
 }
 
 #[test]
@@ -224,4 +225,5 @@ fn profile_json_refuses_normalized_duplicate_root_overrides()
         .expect_err("duplicate normalized root overrides are refused");
     assert!(error.to_string().contains("more than once"), "{error}");
     assert!(error.to_string().contains("cleo"), "{error}");
+    fs::remove_dir_all(&game_root).expect("remove the fixture");
 }

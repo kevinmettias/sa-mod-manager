@@ -87,10 +87,9 @@ fn recovery_captures_progress_when_the_shared_folder_started_empty()
         "the session's progress is captured: {:?}",
         report.notes
     );
-    // An empty set never held the folder's line: its saves are put back.
-    assert!(report.live_restored, "the shared folder is restored");
-    let remaining: Vec<_> = fs::read_dir(&live).fixture("read live").flatten().collect();
-    assert!(remaining.is_empty(), "the shared folder is empty again: {remaining:?}");
+    // There is nothing to give back: the folder is the set's from now on.
+    assert!(!report.live_restored);
+    assert_eq!(fs::read(live.join("GTASAsf3.b")).fixture("the save stays"), b"progress");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -121,12 +120,15 @@ fn recovery_of_an_older_empty_session_without_a_snapshot_directory_still_capture
     .fixture("begin");
     fs::remove_dir_all(session_directory(&root, &session.session_id).join("pre"))
         .fixture("drop the snapshot directory an older version never wrote");
+    let mut record = read_session(&root, &session.session_id).fixture("read");
+    record.live_owned = false;
+    write_session(&root, &record).fixture("nor did it record who holds the folder");
     fs::write(live.join("GTASAsf3.b"), b"progress").fixture("write progress");
 
     let reports = recover_save_sessions(&root).fixture("recover");
     let report = reports.first().fixture("the recovered session");
     assert!(report.recovered_revision.is_some(), "{:?}", report.notes);
-    assert!(report.live_restored, "an empty set never held the folder's line");
+    assert!(report.live_restored, "such a session put the folder back");
     assert!(!live.join("GTASAsf3.b").exists());
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -198,7 +200,9 @@ fn recovery_handles_every_durable_session_state()
         // mixture, which the pre-session saves replace.
         let keeps = matches!(state, "materialized" | "captured");
         assert_eq!(report.live_restored, !keeps, "{state}");
-        let expected: &[u8] = if keeps { b"progress" } else { b"pre" };
+        // A `prepared` session never ran the game: what it did not write was
+        // saved since. It stays, and the set keeps it too.
+        let expected: &[u8] = if keeps || state == "prepared" { b"progress" } else { b"pre" };
         assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), expected, "{state}");
         let index = read_save_set_index(&root, "main").fixture("index");
         let recovered = index
@@ -215,7 +219,7 @@ fn recovery_handles_every_durable_session_state()
 /// Cases for `recovery_handles_every_durable_session_state`, declared apart from the logic that reads them.
 pub(super) fn recovery_handles_every_durable_session_state_cases() -> Vec<(&'static str, bool)>
 {
-    return vec![ ("prepared", false), ("materialized", true), ("captured", false), ("restoring", false), ("restore-failed", false),];
+    return vec![ ("prepared", true), ("materialized", true), ("captured", false), ("restoring", false), ("restore-failed", false),];
 }
 
 #[test]
@@ -316,8 +320,8 @@ fn recovery_from_a_prepared_session_restores_without_capturing()
         allow_cloud: true,
     })
     .fixture("begin");
-    // A materialize that failed after touching live files; no game ran.
-    fs::write(live.join("GTASAsf1.b"), b"partial-materialize").fixture("partial");
+    // A materialize that failed after removing a live file; no game ran.
+    fs::remove_file(live.join("GTASAsf1.b")).fixture("partial");
     let mut record = read_session(&root, &session.session_id).fixture("read");
     record.state = "prepared".to_string();
     write_session(&root, &record).fixture("write prepared");
@@ -356,6 +360,7 @@ fn recovery_finishes_a_restore_without_recapturing_the_mixture()
     })
     .fixture("begin");
     fs::write(live.join("GTASAsf1.b"), b"progress").fixture("progress");
+    fs::write(live.join("GTASAsf2.b"), b"second slot").fixture("a new slot");
     let captured = capture_save_set(CaptureRequest {
         game_root: &root,
         name: "main",
@@ -368,10 +373,10 @@ fn recovery_finishes_a_restore_without_recapturing_the_mixture()
     .fixture("capture");
     let mut record = read_session(&root, &session.session_id).fixture("read");
     record.revisions.result = Some(captured.id.clone());
-    record.state = "captured".to_string();
-    write_session(&root, &record).fixture("stage captured");
+    record.state = "restoring".to_string();
+    write_session(&root, &record).fixture("stage the restore");
     // A crash during restore left a mixture of captured and pre-session files.
-    fs::write(live.join("GTASAsf1.b"), b"partial").fixture("partial restore");
+    fs::remove_file(live.join("GTASAsf2.b")).fixture("partial restore");
     let reports = recover_save_sessions(&root).fixture("recover");
     let report = reports.first().fixture("the recovered session");
     assert_eq!(

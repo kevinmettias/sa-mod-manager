@@ -137,19 +137,6 @@ fn replace_root_from_sources_at(
     return Ok(restored);
 }
 
-/// Restore a root from a snapshot directory (session pre-images).
-pub(crate) fn replace_root_from_manifest(
-    game_root: &Path,
-    root: &Path,
-    snapshot_dir: &Path,
-    manifest: &SaveRootManifest,
-) -> Result<usize, AppError>
-{
-    return replace_root_from_sources(game_root, root, manifest, |file| {
-        snapshot_dir.join(&file.path)
-    });
-}
-
 /// Materialize one revision into the live roots. The caller owns the
 /// pre-session snapshot and restoration.
 pub(crate) fn materialize_revision(

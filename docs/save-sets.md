@@ -28,6 +28,7 @@ runs and the session is captured and restored when it exits.
 | `save-sets/objects/<sha256>` | Content-addressed save files shared by every set and revision. |
 | `sessions/<id>.json` | The save-session journal (written before live files change). |
 | `sessions/<id>/pre/<n>/` | The pre-session live snapshot for each root. |
+| `sessions/<id>/left/<n>/` | Saves that could not keep their place in the folder; the session's notes say why. |
 | `save.lock` | Exclusive advisory lock for managed save sessions. |
 
 Each revision records per-root manifests (relative path, SHA-256, bytes) and may
@@ -145,8 +146,9 @@ sa-mod-manager saves session end
 ```
 
 An interrupted native session is recovered the same way as an environment or VFS
-session (`saves session recover`), which captures progress before restoring the
-pre-session live set.
+session (`saves session recover`), which captures progress before it leaves the
+session's saves in place or puts the earlier ones back, as the end of a session
+does.
 
 An unfinished session is surfaced at manager start, as a `doctor` warning
 (`saves.interrupted`), and in the Health tab's **Save sets and sessions**
@@ -162,7 +164,7 @@ journal records the manager process that began the session (`owner_pid`, with
 its creation time) and the game process it ran. When neither still runs (Steam's
 Stop, or the launch prompt closed while the run was cleaning up), nothing is
 left to end the session, so the next managed launch recovers it automatically
-before it begins, with the same capture-then-restore steps, and records the
+before it begins, with the same steps, and records the
 recovery in the shared log (see [Steam launch prompt](steam-launch-prompt.md)).
 A session whose game or owner is still running is never recovered this way;
 the launch is refused with the process that holds it. Journals written before
@@ -279,21 +281,23 @@ override is `environment launch --allow-cloud`.
    canonical save-root path) also block a session in a *different* game root
    from using an overlapping save directory. A lock left by a crash is cleared
    once its session is finalized or its journal is gone.
-2. **Inspect** — compare the live roots to the set's `last_live` manifest, the
-   saves the set last left there. The folder holds the set's line when they
-   match, or holds another set's line when they match *that* set's
-   `last_live` (whichever set played last); either way nothing changed
-   outside the manager. When the folder changed since this set left it and the
-   launch continues the set's line (no revision chosen), changed save files are
-   this line's progress made outside a session — a game the store launcher
-   started after the session ended, or the game played without the manager —
-   and are captured as an `external` revision that becomes active, so the
-   session continues from them. Changes to other files only (the launcher and
-   the game rewrite profile and settings files on their own) are kept as an
-   inactive `external` revision and the launch goes on from the set's active
-   revision. Launching a chosen revision over such changes is
-   refused unless `--accept-live` is passed; when accepted they are preserved
-   as an `external` revision first.
+2. **Inspect** — read whose saves the folder holds from its record (below) and
+   compare the folder with it. Changes since then
+   belong to the set the record names, whichever set is launched:
+   - *The launched set holds the folder.* Changed save files are its progress
+     made outside a session — a game the store launcher started after the
+     session ended, or the game played without the manager — and are captured as
+     an `external` revision that becomes active, so the session continues from
+     them. Changes to other files only (the launcher and the game rewrite
+     profile and settings files on their own), or a folder with no save left in
+     it, are kept as an inactive `external` revision, and the launch goes on
+     from the set's active revision. Launching a chosen revision over changes is
+     refused unless `--accept-live` is passed; they are then preserved as an
+     `external` revision first.
+   - *Another set holds it.* The changes become that set's newest revision, and
+     the launch swaps in its own set.
+   - *No set holds it.* The saves are the player's own; they are put back when
+     the session ends (step 7).
 3. **Preserve** — snapshot every live root under `sessions/<id>/pre/<n>/`.
 4. **Materialize** — remove live files the selected revision does not name, copy
    every named file, and verify each hash.
@@ -302,18 +306,46 @@ override is `environment launch --allow-cloud`.
 6. **Capture** — the resulting live roots become a new revision, so intentional
    in-game deletions are reflected in the active set while older revisions keep
    the deleted content.
-7. **Keep or restore** — when the folder held the set's line (or another
-   set's) at the start, the session's saves stay in it and are recorded as the
-   set's `last_live`: the next session of the set changes nothing, and only a
-   launch of another set swaps the line. A folder whose saves no set held (a
-   set created empty or from another set, launched over the player's own
-   saves) gets those saves back, verified. `--keep-live` and `--restore-live`
+7. **Keep or restore** — when a set held the folder at the start, the session's
+   saves stay in it and its record names the session's set: the next session of
+   that set changes nothing, and only a launch of another set swaps the saves. A
+   folder no set held (a set created empty or from another set, launched over
+   the player's own saves) gets those saves back, verified, after every session,
+   and its record stays as it was. `--keep-live` and `--restore-live`
    choose either way. Putting the pre-session saves back every time undid each
    session's progress in the folder a cloud-save client syncs: the Rockstar
    launcher saw the folder flip between two autosaves and reported a conflict
    on every launch.
 8. **Finalize** — record the result revision and the live manifest; release the
    lock.
+
+**Whose saves a folder holds.** Each save folder has one record,
+`%APPDATA%\sa-mod-manager\save-folders\<key>.json`: the install and the set that
+hold it, or none, the revision of that set the saves are, and the files the
+folder held then. Two installs of a game that save
+in the same folder share the record, so neither takes the other's play for its
+own. The record is written when a session leaves its saves in the folder, when
+changes made outside a session are kept, and when a set is created from live
+saves no set holds. A set created from saves another set holds is a copy, and
+the folder stays with that other set. Removing a set leaves its folder to nobody,
+also when a copy of the set is still there. Renaming the set's folder by hand
+renames the set: the set that has the recorded revision is the one that was
+renamed.
+
+When the install that holds the folder is not there (an unplugged drive), its
+saves stay its own, also when it was cut off in the middle of a session: the
+launched set keeps them as an inactive revision and goes on from its own. `saves set activate` and an import first keep what was played
+without the manager, so the next session begins from the revision asked for. A
+snapshot records whose saves it has. It is restored into that set, not into the
+folder, while the folder holds other saves.
+
+A folder without a record was last used by an earlier version, or was moved. The
+first session then works out the holder: the set of the newest session that left
+its saves in this folder, unless another set's saves are there now. A set that was
+only played in other folders is the holder when its saves left all of those and
+either some of them are here, or those folders are gone. A folder that cannot be
+reached may still have its saves, so it does not count as gone. An empty folder
+no set holds becomes the launched set's.
 
 **Save modification times.** GTA IV chooses the save to load at startup by the
 newest file modification time. The Rockstar Games Launcher's cloud-save sync
@@ -336,15 +368,31 @@ ahead of it. Capturing an unchanged folder remains idempotent because
 manifest comparison for capture checks content, not times.
 
 The journal is written before live files are touched. An interrupted session is
-reported by `saves session recover`, which captures recoverable progress as a
-`recovered` revision, then keeps or restores the saves as step 7 does; a swap
-or a restore that was cut short leaves a mixture, which the pre-session saves
-replace. That revision
+reported by `saves session recover`. When the game ran, the folder has the set's
+saves: recovery captures them as a `recovered` revision, then keeps or restores
+the saves as step 7 does. A swap or a restore that was cut short leaves a
+mixture of whole files instead. Recovery puts the pre-session saves back, and
+leaves a save that is in neither the snapshot nor the session where it is: it
+was written since. The session's set keeps such a save too, as an inactive
+revision, and the save it replaced is in `sessions/<id>/left/`. The session's
+notes name both. A `recovered` revision of a session that ran the game
 becomes the set's active one, as a session's end makes its capture active, so
 the next session continues from it: a launch that recovers a crashed session
 (a freeze, a sign-out) begins from the progress it kept, not the revision
 before it. If that capture
 fails, recovery refuses to restore rather than risk losing progress.
+
+A launch that fails before the game starts puts the pre-session saves back at
+once. Only when that fails too is the session left for the next launch, which
+recovers it. A session whose set was removed meanwhile makes the set again.
+
+A session waits when its save folder cannot be reached, or when a session of
+another install uses it. Every launch tries it again, and launches that use
+another folder go on. When the set went on from another revision while the
+session waited, the recovered revision is kept and is not made active; the
+session's notes name it. A launch also recovers the broken-off session of another
+install that uses the same folder. An install that comes back after another
+played in the folder leaves that play alone.
 
 Ending a session reports what the capture changed relative to the revision it
 launched (added/changed/removed/unchanged save files), so a play session's
@@ -400,7 +448,8 @@ an array can grow and its new entries be filled in one write:
 - `saves get <file> <address> [--json]` — read one field.
 - `saves patch <file> --set address=value ...` — default writes **in place after
   a verified backup** under the manager's `save-editor-backups` directory;
-  `--output <new>` writes a derived file and leaves the source untouched.
+  `--output <new>` writes a derived file and leaves the source untouched. The
+  file must not exist yet: no save is ever replaced by a derived one.
 - `saves diff <a> <b> [--json]` — named-field differences between two saves.
 - `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
   copy whole blocks (rebuilding the layout and echo padding when a variable
@@ -408,6 +457,13 @@ an array can grow and its new entries be filled in one write:
 - `saves preset <file> <name>` — built-in state presets (`tags-complete`,
   `tags-clear`, `money-rich`, `wanted-clear`, `health-armor`, `weapons-loadout`,
   `stunt-jumps-complete`), each expanded to explicit field writes.
+  `weapons-loadout` fills the slots 1 to 8 and leaves the camera, gift,
+  parachute and detonator slots as they are.
+
+Every command that writes a save refuses in three cases, and then writes
+nothing: the save does not match its own checksum (writing it would sign the
+damage as good), the file changed after it was read (the game saved meanwhile),
+or the output file already exists.
 
 The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
 into a searchable, block-filtered field tree with typed widgets, stages edits

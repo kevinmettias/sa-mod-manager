@@ -11,8 +11,12 @@ impl SanAndreasModUi
     /// Show how many interrupted save sessions recovery completed.
     pub(in crate::ui::actions) fn show_sessions_recovered(&mut self, reports: &[SaveSessionRecovery])
     {
-        self.status =
-            format!("recovered {} save session(s)", reports.len());
+        let recovered = reports.iter().filter(|report| return report.finished).count();
+        self.status = format!("recovered {recovered} save session(s)");
+        for report in reports.iter().filter(|report| return !report.finished)
+        {
+            self.status.push_str(&format!("; {} was left open: {}", report.session_id, report.notes.join("; ")));
+        }
         self.last_error = None;
         self.save_panel.sessions_checked = false;
         self.refresh_save_sessions();
@@ -44,6 +48,11 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn request_recover_save_sessions(&mut self)
     {
+        if self.launch.managed.is_some()
+        {
+            self.status = "a game is running with its saves; they are kept when it exits".to_string();
+            return;
+        }
         let active = self
             .save_panel
             .sessions
@@ -58,8 +67,8 @@ impl SanAndreasModUi
         self.request_confirm(PendingConfirm {
             title: "Recover interrupted save session".to_string(),
             message: format!(
-                "Recover {active} interrupted save session(s)? Progress made in the game is \
-                 captured as a recovered revision, then the pre-session live saves are restored."
+                "Recover {active} interrupted save session(s)? Progress made in the game becomes \
+                 the save set's newest revision. Saves that no save set has are put back."
             ),
             confirm_label: "Recover".to_string(),
             action: ConfirmAction::RecoverSaveSessions,

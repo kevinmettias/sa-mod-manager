@@ -109,17 +109,15 @@ impl SaSaveFile
                 )));
             }
             let payload_offset = position.saturating_add(MARKER.len());
-            let computed = payload_length(number, &bytes, payload_offset)?;
-            let mut length = computed;
+            let length = payload_length(number, &bytes, payload_offset)?;
             let mut gap = Vec::new();
-            let expected = payload_offset.saturating_add(computed);
+            let expected = payload_offset.saturating_add(length);
             if number.saturating_add(1) < BLOCK_COUNT && !has_marker(&bytes, expected)
             {
                 match find_marker_near(&bytes, expected)
                 {
                     Some(marker_offset) if marker_offset >= payload_offset =>
                     {
-                        length = marker_offset.saturating_sub(payload_offset);
                         gap = bytes
                             .get(expected..marker_offset)
                             .unwrap_or_default()
@@ -149,6 +147,7 @@ impl SaSaveFile
                     BLOCK_NAMES.get(number).copied().unwrap_or("?")
                 )));
             }
+            let gap_length = gap.len();
             blocks.push(SaveBlock {
                 number,
                 name: BLOCK_NAMES.get(number).copied().unwrap_or("?"),
@@ -156,7 +155,7 @@ impl SaSaveFile
                 length,
                 gap_after: gap,
             });
-            position = payload_offset.saturating_add(length).saturating_add(gap_len(&blocks));
+            position = payload_offset.saturating_add(length).saturating_add(gap_length);
         }
         let padding_start = position;
         if padding_start > CHECKSUM_OFFSET
@@ -208,12 +207,6 @@ impl SaSaveFile
     {
         return additive_checksum(&self.bytes) == self.stored_checksum();
     }
-}
-
-/// The trailing gap of the block just pushed, for the position math above.
-fn gap_len(blocks: &[SaveBlock]) -> usize
-{
-    return blocks.last().map(|block| block.gap_after.len()).unwrap_or_default();
 }
 
 fn has_marker(bytes: &[u8], offset: usize) -> bool

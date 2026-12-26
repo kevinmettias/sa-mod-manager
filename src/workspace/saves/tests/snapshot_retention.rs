@@ -1,7 +1,7 @@
 //! Tests of snapshot retention: pruning order, foreign directories and other profiles' snapshots.
 
 use crate::prelude::FixtureValue;
-use crate::workspace::saves_reconstruction::{list_save_snapshots, restore_save_snapshot};
+use crate::workspace::saves_reconstruction::{SnapshotOrigin, list_save_snapshots, restore_save_snapshot};
 use super::super::snapshot::write_snapshot_manifest;
 use super::*;
 
@@ -39,7 +39,7 @@ fn snapshots_are_copied_and_pruned_to_retention()
     assert_ne!(first.id, second.id);
     assert!(!PathBuf::from(&first.directory).exists(), "retention keeps the newest");
     assert!(PathBuf::from(&second.directory).exists());
-    let listed = list_save_snapshots(&backup_root);
+    let listed = list_save_snapshots(&backup_root, Some(&save_root));
     assert_eq!(listed.len(), 1, "retention leaves one snapshot to list");
     assert_eq!(listed.first().expect("one listed snapshot").id, second.id);
 
@@ -111,7 +111,7 @@ fn one_profiles_retention_does_not_prune_another_profiles_snapshots()
         PathBuf::from(&other.directory).join("snapshot.json").is_file(),
         "profile `p` keeping one snapshot must not delete profile `other`'s only snapshot"
     );
-    let own: Vec<_> = list_save_snapshots(&policy.backup_dir)
+    let own: Vec<_> = list_save_snapshots(&policy.backup_dir, None)
         .into_iter()
         .filter(|snapshot| snapshot.profile == "p")
         .collect();
@@ -133,7 +133,7 @@ fn restoring_the_oldest_snapshot_at_full_retention_restores_it()
 
     // The pre-restore safety snapshot takes retention past its limit; the
     // snapshot being restored must not be the one pruned to make room.
-    let restored = restore_save_snapshot(&root, &policy, &oldest.id, ForceMode::Forced)
+    let restored = restore_save_snapshot(&root, &policy, &oldest.id, ForceMode::Forced, SnapshotOrigin::CurrentFolder)
         .fixture("restore the oldest snapshot");
     assert_eq!(restored.restored, 1, "the snapshot's file is restored");
     assert_eq!(
@@ -165,6 +165,7 @@ fn retention_keeps_the_later_of_two_snapshots_from_one_second()
         let directory = backups.join(&id);
         fs::create_dir_all(&directory).fixture("create fixture");
         write_snapshot_manifest(&SaveSnapshot {
+            saves_of: None,
             version: 1,
             id,
             // literal: allow: the fixture value is the specimen under judgment

@@ -4,6 +4,7 @@ mod archives;
 mod map_picture;
 mod navpoints;
 mod positions;
+mod saves;
 
 use sa_mod_manager_game_doctors::games;
 use sa_mod_manager_wasm_codec_guest::export_plugin;
@@ -24,6 +25,7 @@ fn answer(request: &Value) -> Value
         "diagnose" => games::saints_row_2(request),
         "map_image" if codec_id == MAP_CODEC => map_picture::map_image(request),
         "item_names" if codec_id == NAVPOINT_CODEC => navpoints::item_names(request),
+        "save_recency" => saves::save_recency(request),
         "marker_positions" => positions::marker_positions(codec_id),
         "source_identity" => match codec_id
         {

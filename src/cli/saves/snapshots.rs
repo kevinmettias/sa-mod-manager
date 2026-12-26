@@ -1,6 +1,7 @@
 //! `saves restore` and `saves history`: restoring a save snapshot and the snapshot history.
 
 use super::{Path, ResolvedSavePolicy, AppError, usage_error, acquire_run_lock, restore_save_snapshot, ForceMode, save_history, restore_history};
+use crate::prelude::SnapshotOrigin;
 
 /// Restore a snapshot after the confirmation and lock, then report the result.
 pub(in crate::cli) struct SaveRestoreCommandOptions<'a>
@@ -10,6 +11,8 @@ pub(in crate::cli) struct SaveRestoreCommandOptions<'a>
     pub(in crate::cli) positional: &'a [String],
     pub(in crate::cli) yes: bool,
     pub(in crate::cli) force: bool,
+    /// Accept a snapshot of another save folder: this game's folder moved.
+    pub(in crate::cli) from_other_folder: bool,
 }
 
 pub(in crate::cli) fn restore_saves_command(options: SaveRestoreCommandOptions<'_>) -> Result<(), AppError>
@@ -18,7 +21,8 @@ pub(in crate::cli) fn restore_saves_command(options: SaveRestoreCommandOptions<'
     let policy = options.policy;
     let positional = options.positional;
     let yes = options.yes;
-    let force = options.force;
+    let force = ForceMode::from_force(options.force);
+    let origin = SnapshotOrigin::from_other_folder(options.from_other_folder);
     let selector = positional.get(1).ok_or_else(|| {
         usage_error("saves restore needs a snapshot id or directory")
     })?;
@@ -29,13 +33,18 @@ pub(in crate::cli) fn restore_saves_command(options: SaveRestoreCommandOptions<'
         ));
     }
     let _lock = acquire_run_lock(game_root)?;
-    let result = restore_save_snapshot(game_root, policy, selector, ForceMode::from_force(force))?;
+    let result = restore_save_snapshot(game_root, policy, selector, force, origin)?;
     println!("restored snapshot: {}", result.snapshot);
     println!("files restored   : {}", result.restored);
-    if let Some(safety) = &result.safety_snapshot
+    if let Some(set) = &result.save_set
     {
-        println!("pre-restore copy : {safety}");
+        println!("restored into    : save set `{set}`, whose next launch starts from it; the save folder holds other saves and was left as it is");
+        return Ok(());
     }
+    println!(
+        "pre-restore copy : {}",
+        result.safety_snapshot.as_deref().unwrap_or("none (there were no saves to copy)")
+    );
     return Ok(());
 }
 

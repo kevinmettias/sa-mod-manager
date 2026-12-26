@@ -154,7 +154,9 @@ generated; it is the block whose structure has the member
 Groups that count toward 100%: 1 missions (69 entries, 55 points), 3 hobbies and
 pastimes (42, 10), 7 strangers and freaks (20, 10), 9 random events (60, 5),
 11 miscellaneous (12, 15), 13 friend activities (4, 5). The groups 0, 4, 6, 8, 12
-and 14 do not count. Any 14 random events give the full 5 points; until then each
+and 14 do not count. The checklist still lists groups 6 (bail bonds, arms
+trafficking, hunting and rampages), 8, 12 and 14 (golf and tennis with friends), in
+categories that say so; group 4 is one entry, `MGSP`, whose name is not known. Any 14 random events give the full 5 points; until then each
 counts four times its weight. *Source: `standard_global_reg.c`, the loop over the
 321 entries.*
 
@@ -182,13 +184,81 @@ named after their heist.
 
 - `BRIDGES_FLOWN_UNDER_FLAGS`, `_2` and `_3`: 96 bits for flights under bridges
   and knife flights together. Bits 33–36 and 50–60 are the 15 knife flights;
-  every other bit is a flight under a bridge. The script can set 53 of them.
+  every other bit is a flight under a bridge. The script can set 53 of them, 0 to
+  32, 37 to 49, 61 to 64 and 67 to 69, and counts every one it sets, so the
+  checklist has 53 flights. The text of the game speaks of 50 bridges.
   *Confidence: verified — 10 and 1 set bits equal `SP_UNDER_THE_BRIDGE_COUNT` and
   `SP_KNIFE_FLIGHTS_COUNT`.*
 - `WILDLIFE_PHOTOGRAPHY_FLAGS`: bits 4–11, 14, 16, 18, 19, 21–26, 29 and 31 are
   the 20 animals. *Confidence: documented; no owner save has one.*
 - `PHOTOGRAPHY_MONKEY_FLAGS_1` and `_2`: the 50 monkey mosaics, 32 to a word.
   *Confidence: documented; no owner save has one.*
+
+### Results, medals and extra content
+
+None of this counts toward the game's 100%. The checklist has it in categories that
+say so. "Owner's save" here is the Enhanced save at 50.8%, 2026-12-26.
+
+- **Best result of a mission:** `fStatCompletion`, a float in
+  `FLOW_STRUCT.MF_MISSION_ARRAY.MF_MISSION_STRUCT_n` beside `completed`, and in each
+  record of `SAVED_RANDOM_CHARACTERS`. It is the share of objectives met in the best
+  run. Exactly 100 is gold, above 50 silver, the rest bronze; a skipped mission is
+  stored as 50. *Confidence: verified — the 6 missions and 7 strangers at 100 in the
+  owner's save equal the game's own counter of golds,
+  `FLOW_CUSTOM_STRUCT.iMissionGolds` (13), and `completed` agrees with the completion
+  list, which has one entry for both versions of a heist. Source: `mission_stat_watcher.c`.*
+- **Missions without a medal:** 14 of the 94 have no objective, so they have no gold
+  entry: `FIB4I`, `FB4P3` (Getaway Vehicle), `FH2I`, `FINI`, `FINC`, `FINC2`, `MEA1`,
+  `MEJ1`, `MET1` and `DRF1` to `DRF5`. The Third Way keeps its result in record 26,
+  `FINC1`. *Source: `mission_stat_watcher.c`,
+  `standard_global_init.c`.*
+- **Heist approaches:** `MF_CONTROLS_STRUCT.MF_CONTROL_INTIDS.INT_HEIST_CHOICE_*`
+  holds the chosen approach: jewel store 1 smart, 2 loud; docks 3 freighter, 4
+  offshore; agency 6 fire crew, 7 roof; the Big Score 8 subtle, 9 obvious. A
+  preparation of only one approach is listed once that approach is chosen or the
+  preparation is passed. *Confidence: 1 and 4 verified, the others documented.*
+- **Strangers and freaks:** bit 2 of `RC_FLAGS` is set when the mission is passed (the
+  word is then 63). This proves the five that are no entry of the completion list:
+  What Lies Beneath, Grass Roots - The Pickup and The Drag, Paparazzo - The Meltdown
+  and The Highness. 41 have objectives and so a gold medal. *Confidence: verified — the
+  flag agrees with the completion list for all 58 that are on it, rampages included.
+  Source:
+  `randomchar_controller.c`.*
+- **Rampages:** `RAMPAGE_SAVED_ARRAY`, `MedalIndex` 1 bronze, 2 silver, 3 gold.
+  *Confidence: documented; the owner's save has no 3, and none is in the counter of
+  golds. Source: `rampage1.c`.*
+- **Flight school:** `PILOT_SCHOOL_SAVED_ARRAY`, `eMedal` 3 is gold, a score of 90 or
+  more. **Shooting range:** `SHOOTING_RANGE_SAVED_ARRAY`, `SRANGE_ROUNDn_MEDAL` with the
+  same values; three rounds for each of six weapon types and four for the rail gun.
+  Both keep a record for each character and never replace a better one, so the best of
+  the three counts. The rail gun is listed once one of its rounds has a medal, because
+  the first version of the game does not have it. *Confidence: documented. Source:
+  `pilot_school.c`, `range_modern.c`.*
+- **Triathlons and off-road races:** `TRI_RANKS_BestRank_0` to `2` and
+  `OFFROAD_RANKS_BestRank_0` to `5` hold the best place, 0 before the first finish.
+  They have places and no medals, so the checklist asks for a first place.
+  *Confidence: documented. Source: `triathlonsp.c`, `offroad_races.c`.*
+- **Properties:** `PROPERTIES_SAVED_DATA`, 16 records with `propertyOwner`: 0 Michael, 1
+  Franklin, 2 Trevor, 145 nobody. The Vanilla Unicorn becomes Trevor's in the mission
+  Hang Ten. *Confidence: verified — the five owned in the owner's save belong to
+  characters who can own them. Source: `standard_global_reg.c`, `trevor4.c`.*
+- **Peyote plants:** `PEYOTE_PICKUP_OF_TYPE_FOUND`, four words of flags: 15 plants on
+  land, 6 that make a bird, 6 in the sea, and the secret ones. *Confidence:
+  documented; no owner save has one. Source: `animal_controller.c`.*
+- **Murder mystery:** `MURDER_MYSTERY_PROGRESS`, 7 bits, all set when it is solved: four
+  writings on walls, the drowned body, the letter in Solomon Richards's office and the
+  body in the mine. *Confidence: documented; 0 in the owner's saves. Source:
+  `murdermystery.c`.*
+- **For-sale signs:** `FOR_SALE_SIGN_DESTROYED_FLAGS`, 15 bits. *Confidence: documented;
+  0 in the owner's saves. Source: `forsalesigns.c`.*
+
+**The save cannot prove these, so the checklist leaves them out:**
+
+- Gold in the stunt plane time trials. The stored rank is the place in a race with one
+  plane, always 1; beside it is only the best time (`stunt_plane_races.c`).
+- The seven secret peyote plants. The game stops writing the flags after the 27th
+  plant, and the secret ones come after it (`animal_controller.c`).
+- The seventh off-road slot in `OFFROAD_RANKS`: no race of the game's list uses it.
 
 ### The stats
 
@@ -230,14 +300,14 @@ The owner saves hold one letter scrap (number 45) and none of the other four
 kinds, so those four rest on the scripts, the shared rule and matching zeros.
 
 The game's 100% needs 25 stunt jumps, 25 flights under bridges and 8 knife
-flights, not all of them. The checklist counts all 50, 50 and 15. *Source:
+flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 `completionpercentage_controller.c`, `flyunderbridges.c`.*
 
 ## The progress table
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-1`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-2`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -250,8 +320,9 @@ marker.
 | 0x14 | `Has_100_Percent_Been_Reached` |
 | 0x18, 0x1c | where the completion list starts (from the marker's end, negative) and its entry count |
 | 0x20, 0x24 | random events done, flights under bridges done |
+| 0x28 | gold medals by the game's own counter |
 | 0x30 | 19 counters, in the order of `COUNTERS` in `progress/items.rs` |
-| 0x90 | 19 item counts, one a section |
+| 0x90 | 27 item counts, one a section |
 | 0x100 | the sections |
 
 Sections 0–7 are completion entries of 24 bytes (label 16, done u32, offset of the
@@ -260,8 +331,16 @@ random events 0xd48, miscellaneous 0x12e8, friends 0x1408, uncounted strangers
 0x1468, uncounted activities 0x1780. Sections 8–18 are one byte an item: letter
 scraps 0x18b8, spaceship parts 0x18ea, epsilon tracts 0x191c, nuclear waste 0x1926,
 submarine pieces 0x1944, stunt jumps found 0x1962 and completed 0x1994, bridges
-0x19c6, knife flights 0x19fb, wildlife 0x1a0a, monkey mosaics 0x1a1e; the table ends
-at 0x1a50.
+0x19c6, knife flights 0x19fb, wildlife 0x1a0a, monkey mosaics 0x1a1e.
+
+Sections 19–22 are results of 24 bytes (label 16, done u32, best result i32): 80
+missions 0x1a50, 63 strangers 0x21d0, 39 medals 0x27b8 (5 rampages, 12 flight school
+lessons, 22 shooting range rounds), 9 places 0x2b60 (3 triathlons, 6 off-road races).
+The best result is a percentage, a medal or a place, and 0 for none. An empty label
+marks a mission or round this save cannot reach. Sections 23–26 are one byte an item:
+16 property owners 0x2c38 (0 nobody, 1 Michael, 2 Franklin, 3 Trevor), 27 peyote plants
+0x2c48, 7 steps of the murder mystery 0x2c63, 15 for-sale signs 0x2c6a; the table ends
+at 0x2c79.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).
@@ -269,6 +348,43 @@ count 0, and a number it does not hold is -1 (or not a number).
 The table is read-only. Writing a value would need the body changed, `CHKS`
 recomputed and the save encrypted again; no code does that, and the layout declares
 no checksum, so the editor refuses.
+
+## Random events
+
+The save names the 60 events by a code. Each event script passes a number, and a
+variant for an event that has several, to one function that gives the entry of the
+completion list. This joins 59 codes to a script, and the variant's place to the list
+of events on gta.wiki. The names are therefore descriptions, not game text.
+*Confidence: verified for RE24A, RE31A, RE37B, RE37C, RE49A and RE51B, where the place
+the owner's save keeps for the finished event is the one in the script; otherwise
+documented. No script of the list passes the number of RE4A, which the scripts call
+"bike thief stamp": it is the sport bike thief by elimination. Source: the `re_*.c`
+files of udoprog/gta-v-scripts; gta.wiki, "Random Events in Grand Theft Auto V".*
+
+RE8A Abandoned vehicle: Grand Senora Desert; RE8B Abandoned vehicle: wind farm; RE66
+Countryside gang fight; RE28 Gang intimidation; RE32A Rogue Altruists; RE35 Luring a
+girl into an alley; RE25 Escape paparazzi; RE44A Prisoner lift 1; RE44B Prisoner
+lift 2; RE1A Arrest: Grapeseed; RE1B Arrest: Senora Freeway; RE2A ATM robbery; RE3A
+Bicycle thief 1; RE3B Bicycle thief 2; RE15A Border patrol: Grand Senora Desert;
+RE15B Border patrol: Tataviam Mountains; RE15C Border patrol: Raton Canyon; RE6
+Burial; RE7 Bus tour; RE11A Car theft: North Chumash; RE11B Car theft: Los Santos
+International Airport; RE12A Chase thieves: Hawick; RE12B Chase thieves: Textile
+City; RE13A Chase thieves: Grapeseed; RE13B Chase thieves: Route 68; RE14A
+Construction accident; RE16 Countryside robbery; RE18 Crash rescue; RE20 Drug
+shootout; RE21 Deal gone wrong; RE4A Sport bike thief; RE22 Domestic; RE24A Drunk
+driver: La Puerta; RE24B Drunk driver: Sandy Shores; RE29 Getaway driver; RE31A
+Hitchhiker: Banham Canyon; RE31B Hitchhiker: Mount Chiliad; RE31C Hitchhiker: East
+Joshua Road; RE31E Hitchhiker: Great Chaparral; RE62 Snatched; RE37A Mugging:
+Strawberry Avenue; RE37B Mugging: Hawick; RE37C Mugging: Pillbox Hill; RE49A
+Security van: La Puerta; RE49B Security van: Little Seoul, Vespucci Boulevard; RE49D
+Security van: Paleto Bay; RE49E Security van: Little Seoul, Adam's Apple Boulevard;
+RE49F Security van: Vespucci Canals; RE49G Security van: Little Seoul, San Andreas
+Avenue; RE49H Security van: San Chianski Mountain Range; RE49I Security van: Tongva
+Hills; RE49J Security van: Cypress Flats; RE49K Security van: La Mesa; RE51A Shop
+robbery: Rockford Hills; RE51B Shop robbery: Del Perro; RE52 Stag do running man;
+RE9 Simeon Yetarian; RE67 Duel; RE68 Sea plane; RE69 Monkey mosaic artist.
+
+The Altruist camp shootout is not one of the 60.
 
 ## The map
 
@@ -366,8 +482,8 @@ It has no marker layer, and its `no_markers` line tells the user why.
 
 ## Open questions
 
-- Which three of the 53 flags for flights under bridges are not separate items. The
-  checklist therefore counts flights and does not name the missing ones.
+- A save with a gold rampage, a peyote plant, a step of the murder mystery or a
+  destroyed for-sale sign would turn those facts from documented to verified.
 - The in-game names of the 60 random events; the published text list has none.
 - Whether the owner wants marker positions committed from the published scripts
   (OD3), since the install cannot give them.

@@ -151,6 +151,10 @@ pub(super) fn import_save_revision_from(
         label: "imported",
         path: source_root,
     }];
+    if request.make_active
+    {
+        super::super::save_session::keep_play_before_moving(request.game_root, request.save_set)?;
+    }
     let mut index = read_save_set_index(request.game_root, request.save_set)?;
     let manifests = manifest_for_roots(request.game_root, &roots)?;
     let parent = index.active.clone();

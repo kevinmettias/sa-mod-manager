@@ -74,7 +74,7 @@ impl SanAndreasModUi
                 action = Some(clicked);
             }
             if let Some(marker) = self.map_panel.selected_marker(&map)
-                && let Some(clicked) = marker_card(ui, canvas, &map, marker)
+                && let Some(clicked) = marker_card(ui, canvas, &map, marker, &install_root)
             {
                 action = Some(clicked);
             }
