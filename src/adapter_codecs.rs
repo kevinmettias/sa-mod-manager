@@ -63,6 +63,17 @@ pub(crate) trait SaveDecoder
     ) -> Result<Option<Vec<u8>>, AppError>;
 }
 
+/// Encodes what a [`SaveDecoder`] returned as a save file again.
+pub(crate) trait SaveEncoder
+{
+    fn encrypt_save(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>;
+}
+
 /// Reads the world positions of one checklist category.
 pub(crate) trait MarkerProvider
 {
@@ -159,6 +170,20 @@ impl SaveDecoder for BuiltinPluginCodec
     }
 }
 
+impl SaveEncoder for BuiltinPluginCodec
+{
+    fn encrypt_save(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>
+    {
+        let codec = self.codec(codec_id)?;
+        return sandbox::encrypt_save(&codec, install_root, bytes);
+    }
+}
+
 impl MarkerProvider for BuiltinPluginCodec
 {
     fn marker_positions(
@@ -233,6 +258,7 @@ struct CodecRegistry
     source_identity_patterns: Vec<(CodecPattern, Box<dyn SourceIdentityCodec>)>,
     map_decoders: BTreeMap<CodecId, Box<dyn MapDecoder>>,
     save_decoders: BTreeMap<CodecId, Box<dyn SaveDecoder>>,
+    save_encoders: BTreeMap<CodecId, Box<dyn SaveEncoder>>,
     marker_providers: BTreeMap<CodecId, Box<dyn MarkerProvider>>,
     marker_patterns: Vec<(CodecPattern, Box<dyn MarkerProvider>)>,
 }
@@ -247,6 +273,7 @@ impl CodecRegistry
             source_identity_patterns: Vec::new(),
             map_decoders: BTreeMap::new(),
             save_decoders: BTreeMap::new(),
+            save_encoders: BTreeMap::new(),
             marker_providers: BTreeMap::new(),
             marker_patterns: Vec::new(),
         };
@@ -309,6 +336,21 @@ impl CodecRegistry
             id,
         )?;
         self.save_decoders.insert(codec_id, codec);
+        return Ok(());
+    }
+
+    fn register_save_encoder(
+        &mut self,
+        id: &str,
+        codec: Box<dyn SaveEncoder>,
+    ) -> Result<(), String>
+    {
+        let codec_id = validate_exact_id(
+            self.save_encoders.keys(),
+            std::iter::empty(),
+            id,
+        )?;
+        self.save_encoders.insert(codec_id, codec);
         return Ok(());
     }
 
@@ -488,6 +530,17 @@ fn register_declared_builtin(
                     return Err("codec family cannot register save decryption".to_string());
                 };
                 registry.register_save_decoder(
+                    id.as_str(),
+                    Box::new(codec(*capability)),
+                )?;
+            }
+            BuiltinCodecCapability::EncryptSave =>
+            {
+                let Some(id) = id else
+                {
+                    return Err("codec family cannot register save encryption".to_string());
+                };
+                registry.register_save_encoder(
                     id.as_str(),
                     Box::new(codec(*capability)),
                 )?;
@@ -744,6 +797,30 @@ impl CodecSet
         };
     }
 
+    /// The save file for what [`Self::decrypt_save`] returned, with values
+    /// changed in place.
+    pub(crate) fn encrypt_save(
+        &self,
+        codec_id: &str,
+        install_root: &Path,
+        bytes: &[u8],
+    ) -> Result<Option<Vec<u8>>, AppError>
+    {
+        let Some(codec) = self.find(
+            &self.registry.save_encoders,
+            &[],
+            codec_id,
+        )? else
+        {
+            return Ok(None);
+        };
+        return match codec
+        {
+            CodecLookup::Compiled(codec) => codec.encrypt_save(codec_id, install_root, bytes),
+            CodecLookup::External(module) => sandbox::encrypt_save(&module, install_root, bytes),
+        };
+    }
+
     /// Read the world positions of one checklist category.
     pub(crate) fn marker_positions(
         &self,
@@ -838,8 +915,17 @@ mod tests
             .expect("sandboxed codec executes")
             .expect("codec returns bytes");
         assert_eq!(decoded, b"hi");
+        let encoded = codecs
+            .encrypt_save("seventh.save", Path::new("."), &[1, 2])
+            .expect("sandboxed codec executes")
+            .expect("codec returns a save file");
+        assert_eq!(encoded, b"hi");
         assert!(codecs
             .decrypt_save("unknown.save", Path::new("."), &[])
+            .expect("an undeclared codec is still unknown")
+            .is_none());
+        assert!(codecs
+            .encrypt_save("unknown.save", Path::new("."), &[])
             .expect("an undeclared codec is still unknown")
             .is_none());
         std::fs::remove_dir_all(&root).expect("remove fixture root");

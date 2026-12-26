@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 use crate::prelude::*;
-use super::annotated::{AnnotatedField, Confidence, EditBounds, Endian, FieldType};
+use super::annotated::{AnnotatedField, BitRange, Confidence, EditBounds, Endian, FieldType};
 use super::context::{LayoutContext, format_error};
 use super::schema::{EditSchema, ElementSchema, FieldSchema, Number};
 
@@ -215,6 +215,7 @@ pub(super) fn decode_scalar(
         source: attributes.source.clone(),
         edit: attributes.edit.clone(),
         in_file_name: attributes.in_file_name,
+        bits: bit_range(attributes, length),
     };
     return Ok(DecodedScalar { field, integer });
 }
@@ -312,6 +313,22 @@ fn decode_value(
             return Ok((serde_json::json!(hex), None));
         }
     };
+}
+
+/// The bits a `bits` field of `length` bytes is; nothing for any other type.
+fn bit_range(attributes: &ValueAttributes, length: usize) -> Option<BitRange>
+{
+    if attributes.kind != FieldType::Bits
+    {
+        return None;
+    }
+    let from = u32::from(attributes.bit_offset);
+    let count = match attributes.bit_count
+    {
+        Some(count) => u32::from(count),
+        None => u32::try_from(length).ok()?.checked_mul(u8::BITS)?.checked_sub(from)?,
+    };
+    return Some(BitRange { from, count });
 }
 
 fn decode_bits(

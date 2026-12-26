@@ -143,6 +143,13 @@ fn apply_view(
         }
         "editor" => ui.open_save_editor_for(value),
         "editor-search" => ui.save_editor.search = value.to_string(),
+        "editor-item" =>
+        {
+            let (category, item) = value
+                .split_once(':')
+                .ok_or_else(|| return AppError::Usage("view setting `editor-item` needs category:item".to_string()))?;
+            ui.show_item_in_editor(category, item);
+        }
         "editor-raw" => ui.save_editor.tab = SaveEditorTab::Raw,
         "light" => ui.dark_mode = value != "true",
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),

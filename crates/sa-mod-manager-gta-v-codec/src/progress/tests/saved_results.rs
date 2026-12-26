@@ -42,6 +42,9 @@ pub(super) struct SavedResults
     pub(super) murder_mystery: i32,
     pub(super) sale_signs: i32,
     pub(super) golds: i32,
+    pub(super) armour: [i32; 3],
+    /// Skill number in `STAT_UPDATES`, character, points.
+    pub(super) points: Vec<(usize, usize, i32)>,
     /// A top-level member this save does not hold.
     pub(super) without: Option<&'static str>,
 }
@@ -107,7 +110,38 @@ impl SavedResults
             ),
             ("MURDER_MYSTERY_PROGRESS", Saved::Int(self.murder_mystery)),
             ("FOR_SALE_SIGN_DESTROYED_FLAGS", Saved::Int(self.sale_signs)),
+            ("PP_INFO_STRUCT", self.players()),
         ];
+    }
+
+    /// Armour, skill points and the parts of the stats that do not count.
+    fn players(&self) -> Saved
+    {
+        let own = |name: &str, value: &dyn Fn(usize) -> Saved| {
+            return group((0..3).map(|character| return (format!("SP{character}_{name}"), value(character))));
+        };
+        let points = |skill: usize, character: usize| {
+            let found = self.points.iter().find(|(number, who, _)| {
+                return (*number, *who) == (skill, character);
+            });
+            return Saved::Int(found.map_or(0, |(.., points)| return *points));
+        };
+        let mut groups = vec![
+            ("ARMOUR".to_owned(), own("ARMOUR", &|character| return Saved::Int(self.armour[character]))),
+            ("STAT_UPDATES".to_owned(), group((0..8).map(|skill| {
+                return (format!("STATS{skill}"), own("_STATS", &|character| return points(skill, character)));
+            }))),
+        ];
+        for number in 1..=7
+        {
+            let name = format!("STAT_OFFSET_{number}");
+            // The first and the fourth are distances.
+            let offset = |_: usize| {
+                return if matches!(number, 1 | 4) { Saved::Float(0.0) } else { Saved::Int(0) };
+            };
+            groups.push((name.clone(), own(&name, &offset)));
+        }
+        return Saved::Group(groups);
     }
 
     fn flow(&self) -> Saved

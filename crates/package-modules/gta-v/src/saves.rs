@@ -1,5 +1,5 @@
-//! The `decrypt_save` operation: a save in plain bytes, with the key read from
-//! the player's own executable.
+//! The `decrypt_save` and `encrypt_save` operations: a save in plain bytes and
+//! back, with the key read from the player's own executable.
 
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::{
@@ -12,9 +12,19 @@ const HEADER_BYTES: usize = 0x4000;
 
 pub(crate) fn decrypt_save(request: &Value) -> Value
 {
-    let bytes = decode_hex(required_text(request, "bytes_hex"))
+    return json!({ "bytes_hex": encode_hex(&decrypt(&request_bytes(request))) });
+}
+
+/// The reverse, for a decoded save whose values may have been changed.
+pub(crate) fn encrypt_save(request: &Value) -> Value
+{
+    return json!({ "bytes_hex": encode_hex(&encrypt(&request_bytes(request))) });
+}
+
+fn request_bytes(request: &Value) -> Vec<u8>
+{
+    return decode_hex(required_text(request, "bytes_hex"))
         .unwrap_or_else(|| refuse("`bytes_hex` is not hexadecimal"));
-    return json!({ "bytes_hex": encode_hex(&decrypt(&bytes)) });
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
@@ -126,5 +136,14 @@ fn decrypt(bytes: &[u8]) -> Vec<u8>
         derive_key()
     };
     return sa_mod_manager_gta_v_codec::decrypt_save_with_key(bytes, &key)
+        .unwrap_or_else(|reason| refuse(reason));
+}
+
+fn encrypt(decoded: &[u8]) -> Vec<u8>
+{
+    let encrypted = sa_mod_manager_gta_v_codec::was_encrypted(decoded)
+        .unwrap_or_else(|reason| refuse(reason));
+    let key = if encrypted { derive_key() } else { [0u8; 32] };
+    return sa_mod_manager_gta_v_codec::encrypt_save_with_key(decoded, &key)
         .unwrap_or_else(|reason| refuse(reason));
 }

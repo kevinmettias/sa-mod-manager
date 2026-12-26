@@ -1,49 +1,98 @@
 use super::*;
 
+mod script_places;
+
 const OYSTER: &str = "gta-sa.oyster-positions";
 const SNAPSHOT: &str = "gta-sa.snapshot-positions";
 const STUNT_JUMP: &str = "gta-sa.stunt-jump-positions";
+const TAG: &str = "gta-sa.tag-positions";
+const GYM: &str = "gta-sa.gym-positions";
+const TERRITORY: &str = "gta-sa.territory-positions";
+const TAG_FLAG: u32 = 0x0010_0000;
 
-fn call_bytes(codec_id: &str, floats: &[f32], rest: &[u8]) -> Vec<u8>
+/// A command with its arguments, as the compiler writes them.
+fn call(opcode: u16, arguments: &[Vec<u8>]) -> Vec<u8>
 {
-    let call = SCRIPT_CALLS
-        .iter()
-        .find(|call| return call.codec_id == codec_id)
-        .expect("known script codec");
-    let mut bytes = call.opcode.to_le_bytes().to_vec();
-    for value in floats
-    {
-        bytes.push(FLOAT_ARGUMENT);
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    bytes.extend_from_slice(rest);
-    return bytes;
+    return [opcode.to_le_bytes().to_vec(), arguments.concat()].concat();
+}
+
+fn float(value: f32) -> Vec<u8>
+{
+    return [&[6], value.to_le_bytes().as_slice()].concat();
+}
+
+fn global(number: u16) -> Vec<u8>
+{
+    return [&[2], number.strict_mul(4).to_le_bytes().as_slice()].concat();
+}
+
+fn byte(value: i8) -> Vec<u8>
+{
+    return [&[4], value.to_le_bytes().as_slice()].concat();
+}
+
+fn short(value: i16) -> Vec<u8>
+{
+    return [&[5], value.to_le_bytes().as_slice()].concat();
+}
+
+fn floats(values: &[f32]) -> Vec<u8>
+{
+    return values.iter().flat_map(|value| return float(*value)).collect();
+}
+
+fn in_order(codec_id: &str, read: ReadFile<'_>) -> Vec<[f64; 2]>
+{
+    let found = marker_positions(codec_id, read).expect("positions");
+    assert_eq!(found.ids, Vec::<String>::new(), "the game names none of these");
+    return found.positions;
+}
+
+/// The item ids with their places.
+fn named(codec_id: &str, read: ReadFile<'_>) -> Vec<(String, [f64; 2])>
+{
+    let found = marker_positions(codec_id, read).expect("positions");
+    assert_eq!(found.ids.len(), found.positions.len());
+    return found.ids.into_iter().zip(found.positions).collect();
+}
+
+fn at(id: &str, x: f64, y: f64) -> (String, [f64; 2])
+{
+    return (id.to_string(), [x, y]);
+}
+
+fn refusal(codec_id: &str, read: ReadFile<'_>) -> String
+{
+    return marker_positions(codec_id, read).expect_err("refused").to_string();
 }
 
 #[test]
-fn script_positions_keep_the_script_order_and_skip_other_calls()
+fn collectibles_keep_the_script_order_and_other_calls_are_skipped()
 {
-    let mut script = vec![0x58, 0x09, 0x00];
-    script.extend(call_bytes(OYSTER, &[10.0, -20.5, 3.0], &[2, 0x98, 0x2E]));
-    script.extend(call_bytes(SNAPSHOT, &[7.0, 8.0, 9.0], &[2, 0, 0]));
-    // The same opcode bytes with an integer after the floats: not a pickup.
-    script.extend(call_bytes(OYSTER, &[1.0, 1.0, 1.0], &[4, 0]));
-    script.extend(call_bytes(OYSTER, &[-5.25, 6.0, 0.0], &[2, 0x9C, 0x2E]));
-    script.extend(call_bytes(STUNT_JUMP, &[4.0; 15], &[5, 0xF4, 0x01]));
-    // Cut short at the end of the file.
-    script.extend(call_bytes(OYSTER, &[1.0, 1.0], &[]));
+    let handle = |number| return global(number);
+    let script = [
+        vec![0x58, 0x09, 0x00],
+        call(0x095A, &[floats(&[10.0, -20.5, 3.0]), handle(9)]),
+        call(0x0958, &[floats(&[7.0, 8.0, 9.0]), handle(8)]),
+        // The same opcode with an integer after the floats: not a pickup.
+        call(0x095A, &[floats(&[1.0, 1.0, 1.0]), byte(0)]),
+        call(0x095A, &[floats(&[-5.25, 6.0, 0.0]), handle(10)]),
+        call(0x0814, &[floats(&[4.0; 15]), short(500)]),
+        // Cut short at the end of the file.
+        call(0x095A, &[floats(&[1.0, 1.0])]),
+    ]
+    .concat();
     let read = |path: &str| return (path == SCRIPT_FILE).then(|| return script.clone());
-    let positions = |codec_id| return marker_positions(codec_id, &read).expect("positions");
-    assert_eq!(positions(OYSTER), vec![[10.0, -20.5], [-5.25, 6.0]]);
-    assert_eq!(positions(SNAPSHOT), vec![[7.0, 8.0]]);
-    assert_eq!(positions(STUNT_JUMP), vec![[4.0, 4.0]]);
+    assert_eq!(in_order(OYSTER, &read), vec![[10.0, -20.5], [-5.25, 6.0]]);
+    assert_eq!(in_order(SNAPSHOT, &read), vec![[7.0, 8.0]]);
+    assert_eq!(in_order(STUNT_JUMP, &read), vec![[4.0, 4.0]]);
     assert_eq!(position_sources(OYSTER, &read).expect("sources"), vec![SCRIPT_FILE]);
-    let error = marker_positions("gta-sa.horseshoe-positions", &read).expect_err("none placed");
-    assert_eq!(error.to_string(), "`data/script/main.scm` creates no horseshoes");
+    let error = refusal("gta-sa.horseshoe-positions", &read);
+    assert_eq!(error, "`data/script/main.scm` creates no horseshoes");
 }
 
-/// A level with one definition file and two placement files. `flags` are the
-/// flags of the model `spray`.
+/// A level with one definition file, two placement files and a zone file.
+/// `flags` are the flags of the model `spray`.
 fn level(path: &str, flags: u32) -> Option<Vec<u8>>
 {
     let text = match path
@@ -53,15 +102,23 @@ fn level(path: &str, flags: u32) -> Option<Vec<u8>>
             "# level\nIDE DATA\\A.IDE\nIPL DATA\\TWO.IPL\nIPL DATA\\ONE.IPL\n".to_string()
         }
         "DATA/A.IDE" => format!("objs\n7, spray, txd, 50, {flags}\n8, wall, txd, 50, 4\nend\n"),
-        "DATA/ONE.IPL" =>
+        "DATA/ONE.IPL" => "inst\n7, spray, 0, 1.5, 2.5, 3, 0, 0, 0, 1, -1\nend\ncull\n7, 9, 9, 9, 9\nend\n\
+             enex\n30, 40, 5, 0, 1, 1, 8, 31, 41, 5, 0, 0, 4, \"GYM2\", 0, 2, 0, 24\n\
+             300, -30, 1000, 0, 1, 1, 8, 1, 1, 5, 0, 1, 8, \"SHOP1\", 4, 2, 0, 24\n\
+             300, -90, 1000, 0, 1, 1, 8, 1, 1, 5, 0, 4, 8, \"SHOP2\", 4, 2, 0, 24\nend\n"
+            .to_string(),
+        "DATA/TWO.IPL" => "inst\n8, wall, 0, 9, 9, 9, 0, 0, 0, 1, -1\n\
+             7, spray, 0, -4, 6, 3, 0, 0, 0, 1, -1\nend\n\
+             enex\n10, 20, 5, 0, 1, 1, 8, 11, 21, 5, 0, 0, 4, \"GYM1\", 0, 2, 0, 24\n\
+             99, 99, 1000, 0, 1, 1, 8, 1, 1, 5, 0, 5, 1, \"GYM1\", 4, 2, 0, 24\n\
+             50, 60, 5, 0, 1, 1, 8, 1, 1, 5, 0, 0, 4, \"GYM3\", 0, 2, 0, 24\n\
+             51, 61, 5, 0, 1, 1, 8, 1, 1, 5, 0, 0, 4, \"GYM3\", 0, 2, 0, 24\n\
+             70, 80, 5, 0, 1, 1, 8, 1, 1, 5, 0, 0, 4, \"SHOP2\", 0, 2, 0, 24\n\
+             71, 81, 5, 0, 1, 1, 8, 1, 1, 5, 0, 0, 4, \"SHOP2\", 0, 2, 0, 24\nend\n"
+            .to_string(),
+        "data/info.zon" =>
         {
-            "inst\n7, spray, 0, 1.5, 2.5, 3, 0, 0, 0, 1, -1\nend\ncull\n7, 9, 9, 9, 9\nend\n"
-                .to_string()
-        }
-        "DATA/TWO.IPL" =>
-        {
-            "inst\n8, wall, 0, 9, 9, 9, 0, 0, 0, 1, -1\n7, spray, 0, -4, 6, 3, 0, 0, 0, 1, -1\nend\n"
-                .to_string()
+            "zone\nPARK1, 0, -100.5, 200, 0, 300.5, 400, 200, 1, PARK\nbroken, 0, 1\nend\n".to_string()
         }
         _ => return None,
     };
@@ -72,30 +129,91 @@ fn level(path: &str, flags: u32) -> Option<Vec<u8>>
 fn tag_positions_follow_the_level_file_and_the_model_flag()
 {
     let read = |path: &str| return level(path, TAG_FLAG | 4);
-    assert_eq!(marker_positions(TAG_CODEC, &read), Ok(vec![[-4.0, 6.0], [1.5, 2.5]]));
+    assert_eq!(in_order(TAG, &read), vec![[-4.0, 6.0], [1.5, 2.5]]);
     assert_eq!(
-        position_sources(TAG_CODEC, &read).expect("sources"),
+        position_sources(TAG, &read).expect("sources"),
         vec!["data/gta.dat", "DATA/A.IDE", "DATA/TWO.IPL", "DATA/ONE.IPL"]
     );
 }
 
 #[test]
-fn an_install_without_the_collectibles_is_refused_with_the_reason()
+fn a_gym_is_at_its_only_door_outside()
 {
-    let refusal = |codec_id: &str, read: ReadFile<'_>| {
-        return marker_positions(codec_id, read).expect_err("refused").to_string();
+    let read = |path: &str| return level(path, 4);
+    let expected = vec![at("gym-los-santos", 10.0, 20.0), at("gym-san-fierro", 30.0, 40.0)];
+    assert_eq!(named(GYM, &read), expected, "two doors of GYM3 leave its place unknown");
+    assert_eq!(
+        position_sources(GYM, &read).expect("sources"),
+        vec!["data/gta.dat", "DATA/TWO.IPL", "DATA/ONE.IPL"]
+    );
+}
+
+#[test]
+fn the_shooting_range_is_at_a_door_of_a_shop_that_has_one()
+{
+    let array = |first: u16| {
+        let bytes = [first.strict_mul(4).to_le_bytes(), 400u16.to_le_bytes()].concat();
+        return [&[7], bytes.as_slice(), &[2, 0x80]].concat();
     };
+    let set = |number, value| return call(0x0005, &[global(number), float(value)]);
+    let script = [
+        call(0x03A4, &[label("SHOOT")]),
+        call(
+            0x00FF,
+            &[global(3), array(10), array(12), array(14), floats(&[20.0, 20.0, 10.0]), byte(0)],
+        ),
+        // The first range is in SHOP1, which no door outside leads to.
+        [set(10, 302.0), set(12, -33.0), set(14, 1001.0)].concat(),
+        [set(11, 302.0), set(13, -87.0), set(15, 1001.0)].concat(),
+    ]
+    .concat();
+    let read = |path: &str| {
+        return if path == SCRIPT_FILE { Some(script.clone()) } else { level(path, 4) };
+    };
+    let expected = ["pistol", "micro-smg", "shotgun", "ak-47"].map(|id| return at(id, 70.0, 80.0));
+    assert_eq!(named("gta-sa.shooting-range-positions", &read), expected);
+}
+
+#[test]
+fn a_territory_is_at_the_centre_of_its_zone()
+{
+    let read = |path: &str| return level(path, 4);
+    assert_eq!(named(TERRITORY, &read), vec![at("park1", 100.0, 300.0)]);
+    assert_eq!(position_sources(TERRITORY, &read).expect("sources"), vec!["data/info.zon"]);
+}
+
+#[test]
+fn an_install_without_the_items_is_refused_with_the_reason()
+{
     let nothing = |_: &str| return None;
-    let error = refusal(TAG_CODEC, &nothing);
+    let error = refusal(TAG, &nothing);
     assert!(error.contains("no readable `data/gta.dat`"), "{error}");
     let error = refusal(OYSTER, &nothing);
     assert!(error.contains("no readable `data/script/main.scm`"), "{error}");
-    let error = refusal(TAG_CODEC, &|path| return level(path, 4));
+    let error = refusal(TAG, &|path| return level(path, 4));
     assert!(error.contains("is a gang tag"), "{error}");
-    let error = refusal(TAG_CODEC, &|path| {
+    let error = refusal(TAG, &|path| {
         return level(path, TAG_FLAG).filter(|_| return path != "DATA/ONE.IPL");
     });
     assert!(error.contains("no readable `DATA/ONE.IPL`"), "{error}");
     let error = refusal("gta-sa.seventh-positions", &nothing);
-    assert!(error.contains("names no collectible") && error.contains(TAG_CODEC), "{error}");
+    assert!(error.contains("names no collectible") && error.contains(TAG), "{error}");
+    let empty = |_: &str| return Some(Vec::new());
+    let error = refusal("gta-sa.asset-positions", &empty);
+    assert_eq!(
+        error,
+        "codec `gta-sa.asset-positions` finds none of its places in `data/script/main.scm`, \
+         `data/script/script.img`"
+    );
+}
+
+/// A text key of up to seven characters.
+fn label(text: &str) -> Vec<u8>
+{
+    let mut bytes = vec![0; 9];
+    for (slot, byte) in bytes.iter_mut().zip([&[9], text.as_bytes()].concat())
+    {
+        *slot = byte;
+    }
+    return bytes;
 }

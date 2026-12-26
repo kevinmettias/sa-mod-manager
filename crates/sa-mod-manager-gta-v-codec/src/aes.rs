@@ -198,7 +198,6 @@ fn inv_mix_columns(state: &mut [u8; BLOCK_SIZE])
     }
 }
 
-#[cfg(test)]
 pub(super) fn encrypt_block(
     round_keys: &[[u8; BLOCK_SIZE]; ROUNDS + 1],
     block: [u8; BLOCK_SIZE],
@@ -219,7 +218,6 @@ pub(super) fn encrypt_block(
     return state;
 }
 
-#[cfg(test)]
 fn sub_bytes(state: &mut [u8; BLOCK_SIZE])
 {
     for slot in state.iter_mut()
@@ -228,7 +226,6 @@ fn sub_bytes(state: &mut [u8; BLOCK_SIZE])
     }
 }
 
-#[cfg(test)]
 fn shift_rows(state: &mut [u8; BLOCK_SIZE])
 {
     let original = *state;
@@ -248,7 +245,6 @@ fn shift_rows(state: &mut [u8; BLOCK_SIZE])
     }
 }
 
-#[cfg(test)]
 fn mix_columns(state: &mut [u8; BLOCK_SIZE])
 {
     for column in 0..4usize

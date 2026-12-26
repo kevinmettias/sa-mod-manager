@@ -1,137 +1,198 @@
-//! Collectible positions, in the order the game numbers them, read from the
-//! install's own mission script and map files. Sources and proof:
-//! `docs/formats/gta-sa-progress.md`, "Positions".
+//! Where the items of the checklist are, read from the install's own mission
+//! script and map files. Sources and proof: `docs/formats/gta-sa-progress.md`,
+//! "Positions".
 
-use crate::{CodecError, read_u32};
+mod landmarks;
+mod level;
+mod races;
+mod script;
+mod starts;
+
+use crate::CodecError;
+use level::{LEVEL_FILE, LevelFile, ZONE_FILE};
+use script::{
+    ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
+};
+use starts::Strand;
 
 const SCRIPT_FILE: &str = "data/script/main.scm";
-const LEVEL_FILE: &str = "data/gta.dat";
-/// Script argument types: a global variable, a 32-bit float, and the three
-/// widths of a literal integer.
-const GLOBAL_ARGUMENT: &[u8] = &[2];
-const FLOAT_ARGUMENT: u8 = 6;
-const INTEGER_ARGUMENT: &[u8] = &[1, 4, 5];
-const FLOAT_ARGUMENT_BYTES: usize = 5;
-/// The object-definition flag of a sprayable gang tag.
-const TAG_FLAG: u32 = 0x0010_0000;
-const TAG_CODEC: &str = "gta-sa.tag-positions";
-
-/// A script command that creates one collectible at the place its first two
-/// float arguments give.
-struct ScriptCall
-{
-    codec_id: &'static str,
-    items: &'static str,
-    opcode: u16,
-    floats: usize,
-    /// The types the argument after the floats can have.
-    next_argument: &'static [u8],
-}
-
-const SCRIPT_CALLS: [ScriptCall; 4] = [
-    // CREATE_SNAPSHOT_PICKUP x y z -> handle
-    ScriptCall {
-        codec_id: "gta-sa.snapshot-positions",
-        items: "snapshots",
-        opcode: 0x0958,
-        floats: 3,
-        next_argument: GLOBAL_ARGUMENT,
-    },
-    // CREATE_HORSESHOE_PICKUP x y z -> handle
-    ScriptCall {
-        codec_id: "gta-sa.horseshoe-positions",
-        items: "horseshoes",
-        opcode: 0x0959,
-        floats: 3,
-        next_argument: GLOBAL_ARGUMENT,
-    },
-    // CREATE_OYSTER_PICKUP x y z -> handle
-    ScriptCall {
-        codec_id: "gta-sa.oyster-positions",
-        items: "oysters",
-        opcode: 0x095A,
-        floats: 3,
-        next_argument: GLOBAL_ARGUMENT,
-    },
-    // ADD_STUNT_JUMP: centre and half size of the start box and of the end box,
-    // the camera position, then the reward.
-    ScriptCall {
-        codec_id: "gta-sa.stunt-jump-positions",
-        items: "stunt jumps",
-        opcode: 0x0814,
-        floats: 15,
-        next_argument: INTEGER_ARGUMENT,
-    },
-];
+/// The scripts the game loads when they are needed. The archive keeps them
+/// uncompressed, so they are read like the main file.
+const STREAMED_SCRIPTS: &str = "data/script/script.img";
 
 /// Reads a whole install file by its path from the game folder; `None` when it
 /// is missing or unreadable.
 type ReadFile<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
 
-enum Collectible
+/// The world positions behind one position codec.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkerPositions
 {
-    Script(&'static ScriptCall),
-    GangTag,
+    pub positions: Vec<[f64; 2]>,
+    /// The checklist item at each position. Empty when the positions are in
+    /// checklist order, because the game numbers the items and names none.
+    pub ids: Vec<String>,
 }
 
-fn collectible(codec_id: &str) -> Result<Collectible, CodecError>
+/// One checklist item and its place.
+#[derive(Clone, Debug, PartialEq)]
+struct Marker
 {
-    if codec_id == TAG_CODEC
-    {
-        return Ok(Collectible::GangTag);
-    }
-    if let Some(call) = SCRIPT_CALLS.iter().find(|call| return call.codec_id == codec_id)
-    {
-        return Ok(Collectible::Script(call));
-    }
-    let known: Vec<&str> = SCRIPT_CALLS
-        .iter()
-        .map(|call| return call.codec_id)
-        .chain([TAG_CODEC])
-        .collect();
-    return Err(CodecError::new(format!(
-        "codec `{codec_id}` names no collectible; the known ones are {}",
-        known.join(", ")
-    )));
+    id: String,
+    place: [f64; 2],
 }
 
-/// The world positions behind one position codec, in checklist order. Finding
-/// none is an error, because the checklist has items to place.
-pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
+impl Marker
 {
-    return match collectible(codec_id)?
+    fn new(id: impl Into<String>, place: [f64; 2]) -> Self
     {
-        Collectible::GangTag => tag_positions(read),
-        Collectible::Script(call) =>
+        return Self {
+            id: id.into(),
+            place,
+        };
+    }
+}
+
+/// How the places of one checklist category are found.
+enum Source
+{
+    /// Every call of a script command that creates one item, with the name of
+    /// the items. The game numbers them in this order.
+    Created(&'static Command, &'static str),
+    GangTags,
+    Starts(&'static [Strand]),
+    /// The same with the scripts the game loads when they are needed.
+    StreamedStarts(&'static [Strand]),
+    Races,
+    Gyms,
+    ShootingRange,
+    ExportBoard,
+    Properties,
+    Zones,
+    Girlfriends,
+}
+
+const CODECS: [(&str, Source); 21] = [
+    ("gta-sa.tag-positions", Source::GangTags),
+    ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
+    ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
+    ("gta-sa.oyster-positions", Source::Created(&CREATE_OYSTER, "oysters")),
+    ("gta-sa.stunt-jump-positions", Source::Created(&ADD_STUNT_JUMP, "stunt jumps")),
+    ("gta-sa.los-santos-mission-positions", Source::Starts(starts::LOS_SANTOS)),
+    ("gta-sa.badlands-mission-positions", Source::Starts(starts::BADLANDS)),
+    ("gta-sa.san-fierro-mission-positions", Source::Starts(starts::SAN_FIERRO)),
+    ("gta-sa.desert-mission-positions", Source::Starts(starts::DESERT)),
+    ("gta-sa.las-venturas-mission-positions", Source::Starts(starts::LAS_VENTURAS)),
+    ("gta-sa.return-mission-positions", Source::Starts(starts::RETURN)),
+    ("gta-sa.race-positions", Source::Races),
+    ("gta-sa.school-positions", Source::Starts(starts::SCHOOLS)),
+    ("gta-sa.asset-positions", Source::StreamedStarts(starts::ASSETS)),
+    ("gta-sa.challenge-positions", Source::Starts(starts::CHALLENGES)),
+    ("gta-sa.gym-positions", Source::Gyms),
+    ("gta-sa.shooting-range-positions", Source::ShootingRange),
+    ("gta-sa.export-list-positions", Source::ExportBoard),
+    ("gta-sa.property-positions", Source::Properties),
+    ("gta-sa.territory-positions", Source::Zones),
+    ("gta-sa.girlfriend-positions", Source::Girlfriends),
+];
+
+fn source(codec_id: &str) -> Result<&'static Source, CodecError>
+{
+    let known = CODECS.iter().find(|(id, _)| return *id == codec_id);
+    let (_, source) = known.ok_or_else(|| {
+        return CodecError::new(format!(
+            "codec `{codec_id}` names no collectible or other item; the known ones are {}",
+            CODECS.each_ref().map(|(id, _)| return *id).join(", ")
+        ));
+    })?;
+    return Ok(source);
+}
+
+/// The world positions behind one position codec. Finding none is an error,
+/// because the checklist has items to place.
+pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPositions, CodecError>
+{
+    let script = || return required(read, SCRIPT_FILE).map(Script::read);
+    let markers = match source(codec_id)?
+    {
+        Source::Created(command, items) =>
         {
-            let positions = script_positions(&required(read, SCRIPT_FILE)?, call);
+            let positions = created_positions(&script()?, command);
             if positions.is_empty()
             {
-                return Err(CodecError::new(format!(
-                    "`{SCRIPT_FILE}` creates no {}",
-                    call.items
-                )));
+                return Err(CodecError::new(format!("`{SCRIPT_FILE}` creates no {items}")));
             }
-            Ok(positions)
+            return Ok(in_checklist_order(positions));
         }
+        Source::GangTags => return level::tag_positions(read).map(in_checklist_order),
+        Source::Starts(strands) => starts::markers(&[script()?], strands),
+        Source::StreamedStarts(strands) =>
+        {
+            let streamed = Script::read(required(read, STREAMED_SCRIPTS)?);
+            starts::markers(&[script()?, streamed], strands)
+        }
+        Source::Races => races::markers(script()?),
+        Source::Gyms => level::gyms(read)?,
+        Source::ShootingRange => level::shooting_range(&script()?, read)?,
+        Source::ExportBoard => landmarks::export_board(&script()?),
+        Source::Properties => landmarks::properties(&script()?),
+        Source::Zones => level::zones(read)?,
+        Source::Girlfriends => landmarks::girlfriends(&script()?),
     };
+    if markers.is_empty()
+    {
+        return Err(CodecError::new(format!(
+            "codec `{codec_id}` finds none of its places in {}",
+            quoted(&position_sources(codec_id, read)?)
+        )));
+    }
+    let (ids, positions) = markers.into_iter().map(|marker| return (marker.id, marker.place)).unzip();
+    return Ok(MarkerPositions { positions, ids });
+}
+
+fn in_checklist_order(positions: Vec<[f64; 2]>) -> MarkerPositions
+{
+    return MarkerPositions {
+        positions,
+        ids: Vec::new(),
+    };
+}
+
+/// The first few files, by name.
+fn quoted(files: &[String]) -> String
+{
+    const NAMED: usize = 3;
+    let mut names: Vec<String> =
+        files.iter().take(NAMED).map(|file| return format!("`{file}`")).collect();
+    if files.len() > NAMED
+    {
+        names.push("the other map files".to_string());
+    }
+    return names.join(", ");
 }
 
 /// The install files the positions behind one codec come from.
 pub fn position_sources(codec_id: &str, read: ReadFile<'_>) -> Result<Vec<String>, CodecError>
 {
-    return match collectible(codec_id)?
+    let source = source(codec_id)?;
+    let mut sources: Vec<String> = match source
     {
-        Collectible::Script(_) => Ok(vec![SCRIPT_FILE.to_string()]),
-        Collectible::GangTag =>
-        {
-            let level = LevelFile::read(read)?;
-            let mut sources = vec![LEVEL_FILE.to_string()];
-            sources.extend(level.definitions);
-            sources.extend(level.placements);
-            Ok(sources)
-        }
+        Source::GangTags | Source::Gyms => Vec::new(),
+        Source::Zones => vec![ZONE_FILE.to_string()],
+        Source::StreamedStarts(_) => vec![SCRIPT_FILE.to_string(), STREAMED_SCRIPTS.to_string()],
+        _ => vec![SCRIPT_FILE.to_string()],
     };
+    if matches!(source, Source::GangTags | Source::Gyms | Source::ShootingRange)
+    {
+        let level = LevelFile::read(read)?;
+        sources.push(LEVEL_FILE.to_string());
+        if matches!(source, Source::GangTags)
+        {
+            sources.extend(level.definitions);
+        }
+        sources.extend(level.placements);
+    }
+    return Ok(sources);
 }
 
 fn required(read: ReadFile<'_>, path: &str) -> Result<Vec<u8>, CodecError>
@@ -140,154 +201,15 @@ fn required(read: ReadFile<'_>, path: &str) -> Result<Vec<u8>, CodecError>
         .ok_or_else(|| return CodecError::new(format!("the game folder has no readable `{path}`")));
 }
 
-/// The first two arguments of every such call in the script, in script order.
-/// A call is recognised by its opcode, its float arguments and the type of the
-/// argument after them, which no other data in the script repeats.
-fn script_positions(script: &[u8], call: &ScriptCall) -> Vec<[f64; 2]>
+/// The place of every such call in the script, in script order.
+fn created_positions(script: &Script, command: &Command) -> Vec<[f64; 2]>
 {
-    let mut positions = Vec::new();
-    for (start, pair) in script.array_windows::<2>().enumerate()
-    {
-        if u16::from_le_bytes(*pair) != call.opcode
-        {
-            continue;
-        }
-        if let Some(position) = call_position(script, start.saturating_add(2), call)
-        {
-            positions.push(position);
-        }
-    }
-    return positions;
-}
-
-fn call_position(script: &[u8], arguments: usize, call: &ScriptCall) -> Option<[f64; 2]>
-{
-    let mut values = Vec::with_capacity(call.floats);
-    let mut offset = arguments;
-    for _ in 0..call.floats
-    {
-        if *script.get(offset)? != FLOAT_ARGUMENT
-        {
-            return None;
-        }
-        let value = f32::from_bits(read_u32(script, offset.checked_add(1)?)?);
-        if !value.is_finite()
-        {
-            return None;
-        }
-        values.push(f64::from(value));
-        offset = offset.checked_add(FLOAT_ARGUMENT_BYTES)?;
-    }
-    if !call.next_argument.contains(script.get(offset)?)
-    {
-        return None;
-    }
-    return Some([*values.first()?, *values.get(1)?]);
-}
-
-/// The object definition (`.ide`) and placement (`.ipl`) files the game loads,
-/// in load order.
-struct LevelFile
-{
-    definitions: Vec<String>,
-    placements: Vec<String>,
-}
-
-impl LevelFile
-{
-    fn read(read: ReadFile<'_>) -> Result<Self, CodecError>
-    {
-        let bytes = required(read, LEVEL_FILE)?;
-        let text = String::from_utf8_lossy(&bytes);
-        let listed = |keyword: &str| -> Vec<String> {
-            return text
-                .lines()
-                .filter_map(|line| return line.trim().split_once(char::is_whitespace))
-                .filter(|(word, _)| return word.eq_ignore_ascii_case(keyword))
-                .map(|(_, path)| return path.trim().replace('\\', "/"))
-                .collect();
-        };
-        return Ok(Self {
-            definitions: listed("IDE"),
-            placements: listed("IPL"),
-        });
-    }
-}
-
-/// Every object whose model is a gang tag, in the order the game loads them:
-/// the level file's `IPL` lines, then each file's instances.
-fn tag_positions(read: ReadFile<'_>) -> Result<Vec<[f64; 2]>, CodecError>
-{
-    let level = LevelFile::read(read)?;
-    let mut models = Vec::new();
-    for path in &level.definitions
-    {
-        let text = required(read, path)?;
-        for row in section_rows(&String::from_utf8_lossy(&text), "objs")
-        {
-            let flags = row.last().and_then(|cell| return cell.parse::<u32>().ok());
-            if flags.is_some_and(|flags| return flags & TAG_FLAG != 0)
-                && let Some(model) = row.first()
-            {
-                models.push(model.clone());
-            }
-        }
-    }
-    if models.is_empty()
-    {
-        return Err(CodecError::new(format!(
-            "no object definition listed in `{LEVEL_FILE}` is a gang tag"
-        )));
-    }
-    let mut positions = Vec::new();
-    for path in &level.placements
-    {
-        let text = required(read, path)?;
-        for row in section_rows(&String::from_utf8_lossy(&text), "inst")
-        {
-            if row.first().is_some_and(|model| return models.contains(model))
-            {
-                positions.push(instance_position(&row).ok_or_else(|| {
-                    return CodecError::new(format!("`{path}` places a gang tag without coordinates"));
-                })?);
-            }
-        }
-    }
-    if positions.is_empty()
-    {
-        return Err(CodecError::new(format!(
-            "no placement file listed in `{LEVEL_FILE}` places a gang tag"
-        )));
-    }
-    return Ok(positions);
-}
-
-/// An `inst` row: id, model name, interior, x, y, z, rotation (4), lod.
-fn instance_position(row: &[String]) -> Option<[f64; 2]>
-{
-    return Some([row.get(3)?.parse().ok()?, row.get(4)?.parse().ok()?]);
-}
-
-/// The comma-separated rows of one section of a definition or placement file.
-/// A section runs from a line with its name to a line `end`.
-fn section_rows(text: &str, section: &str) -> Vec<Vec<String>>
-{
-    let mut rows = Vec::new();
-    let mut inside = false;
-    for line in text.lines()
-    {
-        let line = line.split('#').next().unwrap_or("").trim();
-        if !line.is_empty() && line.bytes().all(|byte| return byte.is_ascii_alphanumeric())
-        {
-            inside = line.eq_ignore_ascii_case(section);
-            continue;
-        }
-        if inside && !line.is_empty()
-        {
-            rows.push(line.split(',').map(|cell| return cell.trim().to_string()).collect());
-        }
-    }
-    return rows;
+    return script
+        .calls(&[command])
+        .iter()
+        .filter_map(|call| return script.point(call, 0))
+        .map(|[x, y, _]| return [x, y])
+        .collect();
 }
 
 #[cfg(test)]

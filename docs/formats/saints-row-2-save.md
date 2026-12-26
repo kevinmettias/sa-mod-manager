@@ -14,7 +14,7 @@ Sources:
   only; no code is copied.
 - **Own measurement** — the owner's saves and the Juiced-patched Steam
   `SR2_pc.exe` (the patch removes the Steam DRM wrapper, so `.text` reads
-  directly), disassembled on 2026-12-14 and 2026-12-23. The progress facts were
+  directly), disassembled on 2026-12-14, 2026-12-23 and 2026-12-26. The facts below were
   checked on 24 distinct saves of one playthrough, taken in time order while
   completion went from 36 to 50 percent. That game runs Gentlemen of the Row.
 - **Game tables** — the `.xtbl` and `.cts` files in the owner's `.vpp_pc`
@@ -45,7 +45,8 @@ per-section headers: every field sits at a fixed offset.
 | 0x60..0x72 | utf16le | date the save was written, month.day.year (`12.10.26`) | verified | every save; SR2-Decomp 13 |
 | 0x74 | u32 | name hash of a story mission, the current or last one | verified | the load function looks it up by hash (`0x6947E0`); in all 24 saves it is the mission whose table position is file-name field 2 |
 | 0x78 | i32 | **completion %**, also file-name field 3 | verified | recomputed from the progress records, see [Completion percentage](#completion-percentage) |
-| 0xB4 | i32 | **cash in cents**, clamped to ±2,000,000,000 | documented | SR2-Decomp 55; owner's saves decode to $42,622.75 … $85,600.50 |
+| 0x7C..0x94 | | clock and play time, see [Clock and play time](#clock-and-play-time) | verified | `0x691ED0`, `0x6937C0` |
+| 0x9C..0x314 | | money, respect, weapons, abilities, see [The player](#the-player) | verified | `0x692300`, `0x693FE0` |
 | 0xA8 | i32 | flag (file-name field 9) | documented | SR2-Decomp 13 |
 | 0x2E2 | u8 | co-op flag | documented | SR2-Decomp 13 |
 | 0x314 | 0xE454 bytes | wardrobe / customisation block | documented | SR2-Decomp 55 |
@@ -64,20 +65,213 @@ every edit.
 `_%03i%02i%03i%02i%03i%02i%01i%05i%01i%s`: version, mission index, `+0x78`,
 `0x6A7A60(-1,-1)`, count of zero entries at `+0x1730C`, crib index, flags (bit 0
 co-op, bit 1 autosave), play time in minutes, `+0xA8`, 12-character date/time.
-The save menu lists saves from the names alone, so an edit to a field the name
-repeats must also rename the file.
+The save menu lists saves from the names alone. Loading takes every value from
+inside the file, so after an edit of something the name repeats the menu shows
+the old number until the game writes its next save. The digits have fixed places
+and widths (counted from 0, the `_` being 0): version 1–3, mission 4–5, percent
+6–8, missions completed 9–10, hoods of the Saints 11–13, crib 14–15, flags 16,
+minutes played 17–21, `+0xA8` 22, date and time 23–34.
 
 ### Sections
 
-`0xDD3050` holds 28 save/load section entries (SR2-Decomp 13 lists their
-buffer ranges): 2 game and player core `+0x6C..+0x19C`; 3 player
-`+0x10BC..+0x18AC`; 6 phone contacts and homies; 7 garage `+0x175D8`; 8
-mission state; 9 activity levels; 11 cribs `+0x382A4..+0x38500`; 12 tutorials;
-15 cutscene-seen bits `+0x39B68`; 16 persistent world objects `+0x39B88`
-(collectibles); 17 rewards and unlocks; 18 activity instances; 19 player state;
-20 cheats; 21 diversions `+0x38830..+0x388C8`; 22 mission start triggers; 26
-music store; 27 store discounts. The next section gives the layouts that hold
-progress; the rest are open.
+`0xDD3050` holds 28 save/load section entries (SR2-Decomp 13): 2 clock
+and play time `+0x7C..+0x98`; 3 player `+0x9C..+0x314`, then the wardrobe
+(SR2-Decomp's `+0x10BC..+0x18AC` are places in the player object, not in the
+save); 4 hoods; 6 homies `+0x17270` and phone numbers `+0x379CC`; 7 garage
+`+0x175D8`; 8 mission state; 9 activity levels; 10 script triggers; 11 cribs
+`+0x382A4..+0x38504`; 12 tutorials; 15 cutscene-seen bits `+0x39B68`; 16
+persistent world objects `+0x39B88` (collectibles); 17 rewards and unlocks; 18
+activity instances; 19 player state; 20 cheats; 21 diversions
+`+0x38830..+0x39CB8`; 22 mission start triggers; 26 music store; 27 store
+discounts. The next sections give the layouts that are
+known; the rest are open.
+
+## Clock and play time
+
+| Offset | Type | Contents |
+|---|---|---|
+| 0x7C, 0x7E, 0x7F | u16, u8, u8 | year (2004), month (5), day |
+| 0x80, 0x81, 0x82 | u8 | **hour 0–23, minute 0–59, second 0–59** of the time of day |
+| 0x83 | u8 | weekday 0–6; always the day modulo 7 in the saves |
+| 0x84 | u32 | a count that goes up with the day and starts again after 30; meaning open |
+| 0x8C | f32 | play time in seconds, written and never read back |
+| 0x90 | u32 | **play time in seconds**, read back; the file name holds it in minutes |
+| 0x94 | i32 | index of the nearest crib, also file-name field 6 |
+
+*Verified:* written by `0x691ED0`, read by `0x6937C0`; `luafn_get_game_time`
+(`0xA30600`) returns the same three bytes as hours, minutes and seconds, and
+play time matches the file name in 24 of 24 saves. The game keeps the hour below
+24 and the other two below 60.
+
+## The player
+
+| Offset | Type | Contents | Read by |
+|---|---|---|---|
+| 0x9C | i32 | **respect earned in all**; from 792,000 (99 × 8,000) on missions are free (`0x5624A0`) | `0x693FE0` |
+| 0xA0 | i32 | **respect to spend on missions** (`get_player_respect`, `0xA41850`); the game stops adding at 792,000 (`0x9DBAA9`) | `0x693FE0` |
+| 0xA4 | i32 | respect one mission costs: 8,000, or 0 from 792,000 on | not read back |
+| 0xAC | i32 | **style points** | `0x9E1BE0` |
+| 0xB0 | i32 | rank of the homies, 0–3, set again from the share of hoods owned (`0x4B1910`) | – |
+| 0xB4 | i32 | **cash in cents**, clamped to ±2,000,000,000 | `0x968540` |
+| 0xB8 | u32 | walking style | `0x968BB0` |
+| 0xBC, 0xBD | u8 | taunt and compliment | `0x693FE0` |
+| 0xC0 | u32 | voice (persona) index | `0x95CDB0` |
+| 0xC4 | u32 | **melee style in use**: 0 default, 1 Ronin, 2 Samedi, 3 Brotherhood | `0x965600` |
+| 0x1CC..0x2A4 | | collectible counters and CD list, see [Progress](#progress) | `0x693DC0` |
+| 0x2CC | u32 + 4 × u32 | food and drugs carried: count, then item hashes | `0x989D70` |
+| 0x2E4 | f32 | body size | `0x693FE0` |
+| 0x310 | f32 | **discount on vehicle repairs**, clamped to 0–1 | `0x693FE0` |
+
+- **Respect.** The cost of a mission is `RespectMissionUnlock` in
+  `gameplay_constants.xtbl`. Starting one takes it from 0xA0 only (`0x6A4A60`);
+  a save made during a mission adds it back. In the saves the difference between
+  0x9C and 0xA0 grows by exactly 8,000 for each mission or stronghold done: five
+  of them between saves 11 and 13 make 40,000. So 0xA0 is never above 0x9C in
+  play; raise both to keep it so. No code was found that compares the two.
+- **Style.** Loading works the style level out again from the points and
+  `style_levels.xtbl`, whose last step is 50,000.
+- **Cash.** Between two saves the number of stores owned went from 47 to 49 while
+  cash fell by $62,950.
+- **Health and notoriety are not saved.** No section function reads or writes the
+  player's health or the notoriety table (`0x279AA60`), so there is nothing to edit.
+
+### Weapons carried
+
+A u32 count at 0xCC, then records of 0x1C bytes from 0xD0, with room for nine.
+Written by `0x692300`, put back by `human_inventory_restore` (`0x91DD40`).
+
+| At | Type | Contents |
+|---|---|---|
+| +0x0 | u32 | name hash of the item (`items_inventory.xtbl`) |
+| +0x4 | u32 | how many of the item |
+| +0x8 | u32 | rounds loaded; not checked against the magazine |
+| +0xC | u32 | **reserve ammunition**; loading cuts it to `Max_in_Reserve` of the ammunition in `ammo.xtbl` (at most 5,000). 0x7FFFFFFF means unlimited |
+| +0x10, +0x14 | u32 | rounds loaded and in reserve for the second way of firing |
+| +0x18 | u8 | 1 on the pistols and submachine guns held as a pair (*inferred* from the doubled magazines) |
+| +0x19 | u8 | **1 for unlimited ammunition** (`weapon_has_unlimited_ammo`, `0xB72CE0`) |
+
+Two weapons that share one ammunition share its reserve, and the later record
+wins. Two item hashes of the saves, `0x23B1421E` and `0x32C08D00`, belong to no
+name found. No save has the unlimited byte set; its meaning rests on the two
+functions named.
+
+### Abilities won as rewards
+
+`unlockable_reward_apply` (`0x6BBEB0`) writes these values and the save keeps the
+values themselves, so they work without the unlock that gave them. Written by
+`0x692FD0`, read by `0x694BF0`. "Reward" is what `unlockables.xtbl` gives.
+
+| Offset | Type | Contents | Normal | Reward | Used at |
+|---|---|---|---|---|---|
+| 0x2E8, 0x2EC, 0x2F0, 0x2F4 | f32 | **share of damage taken** from bullets, explosions, vehicles, fire | 1 | 0.95, 0.85 | `0x97851D`, `0x97DDCC`, `0x9724D1`, `0x97DBD9` |
+| 0x2F8 | i32 | **milliseconds sooner** that health starts to return | 0 | 1,000, 2,000 | `0x98515A` |
+| 0x2FC | f32 | **extra sprint**, as a share of the normal one | 0 | 2 | `0x9F1A89` |
+| 0x300 | u8 | **sprint without limit** | 0 | 1 | `0x9F1850` |
+| 0x304 | f32 | **melee damage dealt**, factor | 1 | 1.15, 1.3 | `0x9806D0` |
+| 0x308 | f32 | **share of fall damage taken** | 1 | 0 | `0x9990AC` |
+| 0x30C | f32 | **firearm spread**, factor on `Player_Spread_Min` and `_Max` | 1 | 0.05, 0.15 | `0x9BC9EE` |
+| 0x39CF8 | f32[4] | **how fast notoriety falls**: Brotherhood, Ronin, Samedi, police | 1 | 1.05, 1.15 | `0x55E569` |
+
+*Verified:* each place, both directions and the use are read off the code. In the
+saves only the notoriety values differ from normal: 1.15 for the Ronin and the
+police, whose unlocks (`Drug_2_half`, `FUZZ_2_whole`) are the only ones of their
+kind that are set.
+
+## Homies and phone
+
+A u16 count at 0x17270, a u16 flag, then 12-byte records from 0x17274
+(`0x692040`, `0x693BF0`):
+
+| At | Type | Contents |
+|---|---|---|
+| +0x0 | u32 | hash of the `homies.xtbl` name, **in its own upper and lower case** (the same CRC-32 as elsewhere, without lowering the letters) |
+| +0x4 | u32 | rank counter |
+| +0x8 | u32 | **state**: 0 not unlocked, 1 can be called, 2 and up called, following or away |
+
+| Name | Hash | Name | Hash |
+|---|---|---|---|
+| `driveup_homie` | `0x36EE0544` | `Legal Lee` | `0x8D36BBBB` |
+| `Aisha` (GOTR) | `0xE29BAF18` | `Pierce` | `0xB0290B77` |
+| `Carlos` (GOTR) | `0x860C2B82` | `Shaundi` | `0x799FE13B` |
+| `Jane_V` | `0x205F4B56` | `Troy` | `0xD8A69A3B` |
+| `Johnny_Gat` | `0xD9CCD24C` | `Tobias` | `0xEFBE1F3A` |
+| `Luz` (GOTR) | `0x9B186135` | `Zombie` | `0xBD8FBEA4` |
+
+*Verified:* a homie reward turns 0 into 1 (`0x787380`). Between saves 13 and 16
+Johnny_Gat and Legal Lee went from 0 to 1, together with the unlocks `RNArc6` and
+`SS03_Heli` that give them. The phone numbers known are a u32 count at 0x379CC and
+hashes from 0x379D0; loading only adds them.
+
+## Garage
+
+A u32 count at 0x175D8, then records of 0x434 bytes from 0x175DC with room for
+121, and at 0x37270 the next number to give out (`0x692630`, `0x694470`):
+
+| At | Type | Contents |
+|---|---|---|
+| +0x0 | u32 | 0; a record with another value is skipped |
+| +0x4 | u32 | the vehicle's own number |
+| +0x8, +0xC | u32 | name hash of the vehicle, number of its variant |
+| +0x10 | u8 | flags, open |
+| +0x11 | u8[0x40] | parts fitted; the count is at +0x54 |
+| +0x5C, +0x414 | | colours and customisation, open |
+
+*Verified* for the count, name and variant: the vehicles that appear between two
+saves are those of the unlocks that appear (`RNArc1`, `RNArc2`). A vehicle cannot
+be added by changing single values, and its parts must fit the vehicle, so the
+records are read only.
+
+## Stores, weapons and unlocks
+
+| Offset | Size | Contents | Order of the bits |
+|---|---|---|---|
+| 0x39DA8 | 13 bytes | **stores owned** | `shops_sr2_city.xtbl`: 98; GOTR adds five after them |
+| 0x3A14F | 4 bits | **melee styles learned** | 0 default, 1 Ronin, 2 Samedi, 3 Brotherhood (`0xE881CC`) |
+| 0x3A150 | 19 bytes | **unlocks** | `unlockables.xtbl`: 121; GOTR adds 28 after them |
+| 0x3A163 | 8 bytes | **weapons in the crib** | `weapons.xtbl`: 64 |
+| 0x39D08 | f32[40] | **discount per kind of store**, 0–1 | `store_discounts.xtbl`: 31 |
+| 0x38500 | i32 | **cash waiting in the crib**, in cents | – |
+
+- **Stores.** Loading clears the owned flag of every store, sets it from the bits
+  and counts the chains again (`0x694CFA`, `0x9F60C0`); "stores owned"
+  (statistic 32) is counted too. *Verified:* 8 to 49 bits over the saves, each new
+  one in a hood already taken.
+- **Weapons in the crib.** The bit is set when a weapon is bought, picked up or won
+  (`0x7B2410`, `0x932D72`, `0x6BC049`), and the crib's list is every weapon that has
+  it (`0x7B1C49`). GOTR puts other weapons at positions 16, 34, 56, 57, 59, 61 and 63.
+  *Verified:* `dual_swords` appears in the save where GOTR's `unlock_dualswords` does.
+- **Melee styles.** *Verified* for the first two: the bit of the Ronin style appears
+  with `RNArc4`, that of the Samedi style with `SSArc4`.
+- **Discounts.** `0x694CC5` reads them in table order. *Verified:* 0.15 stands exactly
+  on the eight clothing and jewellery kinds of the unlock `Crowd_2_whole`. The game
+  clamps to 0–1 when it gives one (`0x7B0560`).
+- **Crib cash.** Loading cuts it to `Max_Stash` for the number of cribs owned
+  (`gameplay_constants.xtbl`: at most $1,000,000, with GOTR $2,500,000; `0x548F00`).
+  In the saves it grows and falls back to 0.
+- **Unlocks.** Loading (`0x6BD2D0`) marks each unlock as given and carries out again
+  only those types whose result is kept nowhere else: weapons and drugs for sale,
+  crib customisation discount, gang and gang vehicle customisation, unlimited crib
+  ammunition and gang taunts. The number of homies that can follow
+  (`HomieSlot1`–`3`, `0x6BCFF0`) and the free drive-up homie (`Escort_1_whole`,
+  `0x789431`) are read from the marks themselves. For every other type, a vehicle,
+  outfit, homie, crib weapon, discount or ability, the mark alone gives nothing:
+  the result has its own place in the save, and the mark stops the game from giving
+  it later. Only these marks may be edited; name and type are the same in the stock
+  table and in GOTR's:
+
+| Bit | Unlock | What it gives |
+|---|---|---|
+| 20, 43, 64, 114 | `Drug_1_whole`, `FUZZ_1_whole`, `Snatch_2_whole`, `Diversion_Hitman_ALL` | unlimited ammunition in the crib for shotguns, pistols, submachine guns, rifles |
+| 24 | `Escort_1_whole` | the drive-up homie costs nothing |
+| 52 | `Mayhem_2_half` | crib customisation 5% cheaper (GOTR 15%) |
+| 77, 78, 79 | `HomieSlot1`–`3` | one more homie can follow, each |
+| 98, 99, 100 | `Territory1`–`3` | a set of gang vehicles, each |
+| 101, 102, 103 | `SSArc3`, `RNArc3`, `BHArc3` | taunts of the Samedi, Ronin, Brotherhood for the gang |
+| 118, 119 | `Gang_Bodyguards`, `Gang_Ninja` | gang dressed as bodyguards, as ninja |
+
+**Cheats** are a u32 count at 0x39DC4 and u32 numbers from 0x39DC8 (`0x693450`,
+`0x688260`). The count is 0 in every save, and loading drops all of them when one
+is unknown, so nothing here is read yet.
 
 ## Progress
 
@@ -104,8 +298,8 @@ polynomial `0xEDB88320`, initial value 0, no final xor.
 |---|---|---|---|---|---|
 | 0x1CC, 0x1D0, 0x1D4, 0x1D8 | – | u32 | found: barnstorming, secret areas, stunt jumps, CDs | – | `0x692110` |
 | 0x1DC | u32 at 0x1D8 | 4 bytes | hash of each collected CD, in the order collected | `cds_sr2_city.cts` | `0x692110` |
-| 0x17308 | u32 at 0x17304 | 12 bytes | hash; u32 owning team; u8 four flags, meaning open | `neighborhoods.xtbl` | `0x692590` |
-| 0x37278 | u32 at 0x37274 | 8 bytes | hash; u8: bit 0 unlocked, bits 1–2 not zero when completed | `sr2_city_missions.xtbl` | `0x692A00` |
+| 0x17308 | u32 at 0x17304 | 12 bytes | hash; u32 owning team; u8 four flags, see [Open questions](#open-questions) | `neighborhoods.xtbl` | `0x692590` |
+| 0x37278 | u32 at 0x37274 | 8 bytes | hash; u8: bit 0 unlocked, bits 1–2 not zero when completed, see below | `sr2_city_missions.xtbl` | `0x692A00` |
 | 0x376BC | u32 at 0x379BC | 12 bytes | hash; u32 levels done; u8 one bit per level, level 1 first | `_activities.xtbl` | `0x53C960` |
 | 0x37AD4 | u32 at 0x37AD0 | 8 bytes | hash; u8: bit 0 inactive, bit 1 found | `exploration.cts`, `stunt_jumps.cts`, `barnstorming.cts` | `0x692B80` |
 | 0x382A8 | u16 at 0x382A6 | 0x28 bytes | hash; u8 bit 0 locked; the rest is the crib's style | `cribs.xtbl` | `0x692D60` |
@@ -119,6 +313,18 @@ Details:
 - **Missions**, strongholds and activities share one array, 85 records here:
   42 missions and 14 strongholds that count toward the percentage, 26
   activities, and three entries flagged "No Percentage Count".
+- **The mission byte** is copied whole in both directions (`0x692A00`,
+  `0x6946D0`). Bit 0 unlocked; bit 1 completed; bit 2 completed out of turn in
+  somebody else's co-op game; bit 3 finished in co-op; bit 4 set on every
+  activity that was started; bit 5 the success script ran; bit 6 open. *Bits 0
+  and 1 are verified, bits 2 to 5 inferred from the code that sets them.*
+  The saves hold only 0, 1 and 99 for missions and 0, 1, 17 and 51 for activities.
+- **Unlocked** equals "every `Prereq` of the table is completed" in 1,344 of 1,368
+  cases; the 24 others are `em01`, one per save. After a mission ends, `0x6A17B0`
+  unlocks each mission whose prerequisites have bit 1. It never locks one again.
+- **Activity levels:** the level mask is exactly the lowest *levels done* bits in
+  every record of every save. The mission record of the same name has 51 when all
+  six levels are done.
 - **Added by Gentlemen of the Row**, so absent from a stock save: the missions
   `dlc04` and `dlc05`, the race `atv_mall`, and the cribs `SB_Aisha`,
   `Ultor_Yacht` and `Ultor_Phillips`. They follow the stock entries, whose order
@@ -151,8 +357,9 @@ Details:
 - **Cribs:** five are unlocked by the end, 0, 1, 4, 7 and 11. File-name field 6,
   the crib the save was made in, takes exactly these five values, and 1 (the
   Downtown Loft) first appears in the save where its locked bit clears.
-- The **unlocked** and **inactive** bits come from the code alone; nothing in the
-  saves checks them.
+- The **unlocked** bit of chop shops and hitman lists is set on every list with a
+  delivery or a kill, in all saves. The **inactive** bit of a script trigger comes
+  from the code alone.
 - **Seen only in part:** no save has a barnstorming stunt done, a silver or
   bronze medal, or a race won between two saves. Those rest on the code, on the
   record names, and on the stunt jumps and secret areas, which share the
@@ -193,6 +400,30 @@ territories add nothing to it.
 So editing `+0x78` would change no progress, and it stays read-only. *Verified: 24 of 24 saves recompute exactly, for example 15/42
 missions, 8/14 strongholds, 48/138 levels, 5 CDs and 11 tags give 36.63, stored
 as 36.*
+
+## What an edit of each progress record needs
+
+The game takes the records as they are and works out the percentage, the
+statistics "stores owned" and "medals", the map and the menus from them again.
+What it does not do is give the reward of something it finds done, so an edit
+never adds cash, respect, vehicles or unlocks.
+
+| Record | On its own? | What else has to change |
+|---|---|---|
+| Tag done | yes | nothing; loading counts the tags again (`0x626B80`). Moves the percentage by 0.1 |
+| Race medal, best time | yes | nothing; medals are counted from the records (`0x681F00`). After the next race the game also gives the rewards for a complete set of medals (`0x67C8CE`) |
+| Hitman list unlocked, target killed | yes | nothing; the save has it only here (`0x63FCE0`) |
+| Chop shop unlocked, vehicle wanted | yes | nothing; counted from the bits (`0x5FEA50`) |
+| Crib locked | yes | nothing; loading buys or takes back the crib without charging for it (`0x548590`) and counts the cribs again |
+| Stunt jump, secret area, barnstorming found | yes | the counter of its kind (0x1D4, 0x1D0, 0x1CC) by one; the game reads it back and does not count again. The editor moves it with the edit |
+| CD collected | no | the count at 0x1D8 and one more hash at the end of the list |
+| Activity levels done | no | the level mask, always (1 << levels) − 1; at the last level also the mission record of the same name to 51 |
+| Mission or stronghold completed | no | the owner of its hoods, `unlocked` of the missions that now have all prerequisites, and the unlocks of the table |
+| Mission unlocked | no | the game keeps it equal to "prerequisites completed", so it follows `completed` |
+| Hood owner | no | `completed` of the mission or stronghold that lists the hood |
+
+The percentage at 0x78, and the counts in the file name, keep their old values
+until the game saves again. The game does not read either.
 
 ## The player profile
 
@@ -246,16 +477,23 @@ whichever the install loads (patch archive or a Juiced loose file).
 
 ## Open questions
 
-1. The hood flags at `+8`, and whether the Saints ever get the seven land hoods
-   no mission lists: Harrowgate, Mission Beach, Athos Bay, Stilwater Nuclear,
-   The Pyramid, Stilwater Penitentiary and Hangman's Wharf.
-2. The safes at 0x38834 (u32 count at 0x38830, 12-byte records starting with a
-   name hash, table `0x27A3040` of the safecracking diversion). The count is 0
-   in all 24 saves, so the record is not mapped.
-3. The inner layout of sections 16, 17 and 18 (world objects, rewards and
-   unlocks, activity instances).
+1. The hood byte at `+8`. Bit 0 is *explored*: setting it adds one to the
+   statistic "neighborhoods explored" (`0x4B1750`). Bits 1, 2 and 3 are copied from
+   three flags of the running game (`0x692590`) whose meaning is not known. Whether
+   the Saints ever get the seven land hoods no mission lists is open too:
+   Harrowgate, Mission Beach, Athos Bay, Stilwater Nuclear, The Pyramid, Stilwater
+   Penitentiary and Hangman's Wharf.
+2. The safes at 0x38834 (u32 count at 0x38830, 12-byte records: name hash, a u32,
+   and a byte whose bit 0 goes to the safe itself; table `0x27A3040` of the
+   safecracking diversion). The count is 0 in all 24 saves.
+3. Sections 16 and 18 (world objects, activity instances). Section 17 holds a u32 at
+   0x39CB8, 912,844 in every save, and four f32 at 0x3A0C8, always 0: the way
+   toward the diversion rewards, by their use.
+4. The two weapon hashes without a name, and the numbers of the cheats.
 
 ## What the owner must do in game to close them
 
 - Safes: save, crack one safe, save again to a new slot.
 - Hoods: finish the last story mission, then save.
+- Cheats: enter one cheat code, then save to a new slot.
+- Unlimited ammo: get a weapon with unlimited ammo, then save.

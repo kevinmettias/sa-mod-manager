@@ -1,7 +1,7 @@
 //! Safe edits for package-driven save layouts: bounded field writes, checksum
 //! recomputation, verified backups and file-name updates.
 
-use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds};
+use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds, Endian};
 use crate::prelude::{AppError, Path, PathBuf, Serialize, fs, sha256_file};
 use crate::workspace::save_write::{OpenedSave, damaged_save_error};
 use super::layout::{SaveRoute, display_field};
@@ -168,6 +168,28 @@ fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
     return Ok(edit);
 }
 
+/// Put a new value into the field's bytes.
+fn write_field(
+    bytes: &mut [u8],
+    field: &AnnotatedField,
+    edit: &EditBounds,
+    endian: Endian,
+    input: &str,
+) -> Result<(), AppError>
+{
+    let outside = || return AppError::Usage(format!("field `{}` lies outside the save", field.path));
+    let end = field.offset.checked_add(field.length).ok_or_else(outside)?;
+    let slot = bytes.get_mut(field.offset..end).ok_or_else(outside)?;
+    // Bits edited before in the same bytes count, so they are read as they are now.
+    let encoded = encode_field_value(field, edit, endian, input, slot)?;
+    if encoded.len() != slot.len()
+    {
+        return Err(outside());
+    }
+    slot.copy_from_slice(&encoded);
+    return Ok(());
+}
+
 fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout, AppError>
 {
     let LayoutPatchRequest { route, original, edits, .. } = *request;
@@ -176,7 +198,8 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
     {
         return Err(damaged_save_error(request.source));
     }
-    let mut bytes = original.to_vec();
+    // Fields lie at offsets in the decoded bytes.
+    let mut bytes = route.decode_bytes(original)?;
     let mut previous = Vec::new();
     for (path, input) in edits
     {
@@ -185,21 +208,32 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             return Err(AppError::Usage(format!("unknown save field `{path}`")));
         };
         let edit = check_editable(field)?;
-        let encoded = encode_field_value(field, &edit, annotated.endian, input)?;
-        let end = field.offset.checked_add(encoded.len()).ok_or_else(|| {
-            AppError::Usage(format!("field `{path}` byte range overflows"))
-        })?;
-        let Some(slot) = bytes.get_mut(field.offset..end) else
-        {
-            return Err(AppError::Usage(format!("field `{path}` lies outside the save")));
-        };
-        slot.copy_from_slice(&encoded);
+        write_field(&mut bytes, field, &edit, annotated.endian, input)?;
         previous.push((path.clone(), display_field(field)));
+    }
+    for (path, change) in route.count_changes(&annotated, &bytes)?
+    {
+        // A total that the caller set too stays as they set it.
+        if edits.iter().any(|(edited, _)| return *edited == path)
+        {
+            continue;
+        }
+        let Some(field) = annotated.fields.iter().find(|field| return field.path == path) else
+        {
+            continue;
+        };
+        let total = field.value.as_i64().and_then(|total| return total.checked_add(change)).ok_or_else(|| {
+            return AppError::Usage(format!("the save's total `{path}` cannot follow the edit"));
+        })?;
+        let any = EditBounds { min: None, max: None };
+        write_field(&mut bytes, field, &any, annotated.endian, &total.to_string())?;
+        previous.push((path, display_field(field)));
     }
     if annotated.checksum.is_some()
     {
         let _ = route.write_checksum(&mut bytes)?;
     }
+    let bytes = route.encode_bytes(bytes)?;
     let final_layout = route.interpret(&bytes)?;
     if let Some(checksum) = &final_layout.checksum
     {

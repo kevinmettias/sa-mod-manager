@@ -90,22 +90,12 @@ pub(in crate::ui::views) fn save_editor_row(
             save_editor_note(ui, row);
             return;
         }
-        if row.text_input
-        {
-            save_editor_text_row(ui, row, edits, effective);
-            save_editor_reset(ui, row, edits);
-            save_editor_note(ui, row);
-            return;
-        }
         match row.kind
         {
+            _ if row.text_input => save_editor_text_row(ui, row, edits, effective),
             FieldKind::Bool =>
             {
-                let mut flag = effective == "true" || effective == "1";
-                if ui.checkbox(&mut flag, "").changed()
-                {
-                    save_editor_stage_value(edits, row, &flag.to_string());
-                }
+                save_editor_flag_row(ui, row, edits, &effective);
             }
             FieldKind::U8 | FieldKind::U16 | FieldKind::U32 =>
             {
@@ -121,7 +111,35 @@ pub(in crate::ui::views) fn save_editor_row(
             }
         }
         save_editor_reset(ui, row, edits);
+        save_editor_note(ui, row);
     });
+}
+
+/// A box to tick, as wide as the other values so that what follows lines up.
+fn save_editor_flag_row(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut BTreeMap<String, String>, effective: &str)
+{
+    let mut flag = effective == "true" || effective == "1";
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    let size = egui::vec2(SAVE_EDITOR_VALUE_WIDTH, SAVE_EDITOR_ROW_HEIGHT);
+    let is_changed = ui
+        .allocate_ui_with_layout(size, layout, |ui| {
+            ui.set_min_width(SAVE_EDITOR_VALUE_WIDTH);
+            return ui.checkbox(&mut flag, "").changed();
+        })
+        .inner;
+    if !is_changed
+    {
+        return;
+    }
+    // In the words of the save, so that going back leaves no edit behind.
+    let value = match (row.value.as_str(), flag)
+    {
+        ("0" | "1", true) => "1",
+        ("0" | "1", false) => "0",
+        (_, true) => "true",
+        (_, false) => "false",
+    };
+    save_editor_stage_value(edits, row, value);
 }
 
 /// Text in a column of its own width, cut short with dots when it is longer.

@@ -6,7 +6,7 @@
 use std::path::Component;
 
 use crate::prelude::*;
-use super::MapImage;
+use super::{MapImage, MarkerPosition};
 use super::schema::{ImageSource, LayerSpec, PositionSource, WorldMapLayout};
 
 /// The longest side of a picture that is loaded: 256 MiB of pixels when square.
@@ -38,7 +38,38 @@ struct OwnLayer
 {
     category: String,
     /// One place for each item of the category, in checklist order.
-    positions: Vec<[f64; 2]>,
+    positions: Option<Vec<[f64; 2]>>,
+    /// Or the places of the items named here by their checklist id.
+    places: Option<BTreeMap<String, [f64; 2]>>,
+    /// A place also stands for every item whose id is its own, a dash and a
+    /// number.
+    #[serde(default)]
+    shared: bool,
+}
+
+impl OwnLayer
+{
+    fn checked(self) -> Result<LayerSpec, String>
+    {
+        let category = self.category;
+        let positions: Vec<MarkerPosition> = match (self.positions, self.places)
+        {
+            (Some(positions), None) =>
+            {
+                positions.into_iter().map(|world| return MarkerPosition { id: None, world }).collect()
+            }
+            (None, Some(places)) =>
+            {
+                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world }).collect()
+            }
+            _ => return Err(format!("layer `{category}` needs either `positions` or `places`")),
+        };
+        if positions.iter().flat_map(|position| return position.world).any(|number| return !number.is_finite())
+        {
+            return Err(format!("layer `{category}` has a place that is no number"));
+        }
+        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), is_shared: self.shared });
+    }
 }
 
 pub(crate) fn own_map_path(game_root: &Path) -> PathBuf
@@ -67,17 +98,15 @@ pub(super) fn apply_own_files(game_root: &Path, layout: &mut WorldMapLayout)
 fn apply_text(text: &str, path: &Path, layout: &mut WorldMapLayout) -> Result<(), String>
 {
     let own: OwnMapFile = toml::from_str(text).map_err(|err| return err.to_string())?;
-    let mut layers: BTreeMap<String, Vec<[f64; 2]>> = BTreeMap::new();
+    let mut layers: Vec<LayerSpec> = Vec::new();
     for layer in own.layers
     {
-        if layer.positions.iter().flatten().any(|number| return !number.is_finite())
-        {
-            return Err(format!("layer `{}` has a place that is no number", layer.category));
-        }
-        if layers.insert(layer.category.clone(), layer.positions).is_some()
+        let layer = layer.checked()?;
+        if layers.iter().any(|other| return other.category == layer.category)
         {
             return Err(format!("layer `{}` is there twice", layer.category));
         }
+        layers.push(layer);
     }
     let picture = own.picture.map(|picture| return checked_picture(picture, path)).transpose()?;
 
@@ -107,13 +136,12 @@ fn apply_text(text: &str, path: &Path, layout: &mut WorldMapLayout) -> Result<()
         layout.transform.image_y_down = true;
         layout.transform.bounds = area.or(layout.transform.bounds);
     }
-    for (category, positions) in layers
+    for own in layers
     {
-        let source = PositionSource::Own(positions);
-        match layout.layers.iter_mut().find(|layer| return layer.category == category)
+        match layout.layers.iter_mut().find(|layer| return layer.category == own.category)
         {
-            Some(layer) => layer.positions = source,
-            None => layout.layers.push(LayerSpec { category, positions: source }),
+            Some(layer) => *layer = own,
+            None => layout.layers.push(own),
         }
     }
     return Ok(());

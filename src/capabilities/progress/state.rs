@@ -287,13 +287,27 @@ impl ItemState
 
 impl HandleState
 {
-    fn is_gone(&self, fields: &SaveFields<'_>) -> Option<bool>
+    /// The element the handle names, and whether it is still the same one.
+    fn element(&self, fields: &SaveFields<'_>) -> Option<(usize, bool)>
     {
         let handle = fields.value(&self.handle)?.as_u64()?;
         let index = usize::try_from(handle & 0xffff).ok()?;
         let generation_path = element_path(&self.into, index, Some(&self.generation));
         let generation = fields.value(&generation_path)?.as_u64()?;
-        if generation != handle >> 16
+        return Some((index, generation == handle >> 16));
+    }
+
+    /// The path of the element while it is the one the handle was made for.
+    pub(super) fn live_element(&self, fields: &SaveFields<'_>) -> Option<String>
+    {
+        let (index, is_same) = self.element(fields)?;
+        return is_same.then(|| return element_path(&self.into, index, None));
+    }
+
+    fn is_gone(&self, fields: &SaveFields<'_>) -> Option<bool>
+    {
+        let (index, is_same) = self.element(fields)?;
+        if !is_same
         {
             return Some(true);
         }

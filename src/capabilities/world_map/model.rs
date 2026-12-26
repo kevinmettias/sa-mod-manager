@@ -7,6 +7,7 @@ use crate::capabilities::progress::{
 };
 use crate::capabilities::save_layout::UsedPackage;
 use crate::prelude::*;
+use super::places::{ItemPlaces, first_names, place_items};
 use super::schema::{ImageSource, PositionSource, TransformSpec, WorldMapLayout, parse_world_map};
 use super::transform::MapTransform;
 use super::{MapImage, MarkerPosition};
@@ -278,7 +279,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
         let places = match read_positions(context, &layer.positions)
         {
-            Ok(positions) => place_items(&ids, &positions),
+            Ok(positions) => place_items(&ids, &positions, layer.is_shared),
             Err(reason) => ItemPlaces::unknown(reason.to_string()),
         };
         if let Some(reason) = places.gap
@@ -322,88 +323,12 @@ fn read_positions(
     let codec = match source
     {
         PositionSource::Codec(codec) => codec,
-        PositionSource::Own(places) =>
-        {
-            return Ok(places.iter().map(|world| return MarkerPosition { id: None, world: *world }).collect());
-        }
+        PositionSource::Own(places) => return Ok(places.clone()),
     };
     return context
         .codecs
         .marker_positions(codec, context.install_root)?
         .ok_or_else(|| AppError::Usage(format!("codec `{codec}` gives no positions")));
-}
-
-/// The world position of every item of one category, in checklist order.
-pub(super) struct ItemPlaces
-{
-    pub(super) worlds: Vec<Option<[f64; 2]>>,
-    /// Why items have no position, when some have none.
-    pub(super) gap: Option<String>,
-}
-
-impl ItemPlaces
-{
-    fn unknown(reason: String) -> Self
-    {
-        return Self {
-            worlds: Vec::new(),
-            gap: Some(reason),
-        };
-    }
-}
-
-/// How many items a note names.
-const NAMED_GAPS: usize = 3;
-
-/// Join positions to checklist items: by id when the game files name the items,
-/// otherwise by order. Order says nothing when the counts differ, so then no
-/// item is placed.
-pub(super) fn place_items(ids: &[&str], positions: &[MarkerPosition]) -> ItemPlaces
-{
-    let by_id: Option<BTreeMap<&str, [f64; 2]>> = positions
-        .iter()
-        .map(|position| Some((position.id.as_deref()?, position.world)))
-        .collect();
-    let Some(by_id) = by_id else
-    {
-        if positions.len() != ids.len()
-        {
-            return ItemPlaces::unknown(format!(
-                "there are {} positions for {} checklist items, so none can be matched",
-                positions.len(),
-                ids.len()
-            ));
-        }
-        return ItemPlaces {
-            worlds: positions.iter().map(|position| Some(position.world)).collect(),
-            gap: None,
-        };
-    };
-    let worlds: Vec<Option<[f64; 2]>> = ids.iter().map(|id| by_id.get(id).copied()).collect();
-    let without: Vec<&str> = ids.iter().copied().filter(|id| !by_id.contains_key(id)).collect();
-    if without.is_empty()
-    {
-        return ItemPlaces { worlds, gap: None };
-    }
-    return ItemPlaces {
-        worlds,
-        gap: Some(format!(
-            "the game files have no position for {} of {} items ({})",
-            without.len(),
-            ids.len(),
-            first_names(&without)
-        )),
-    };
-}
-
-fn first_names(names: &[&str]) -> String
-{
-    let mut named: Vec<&str> = names.iter().copied().take(NAMED_GAPS).collect();
-    if names.len() > NAMED_GAPS
-    {
-        named.push("...");
-    }
-    return named.join(", ");
 }
 
 /// The markers whose place the picture does not show, such as islands beyond

@@ -1,15 +1,22 @@
 //! Encoding one edited field value back into its stored bytes.
 
-use crate::capabilities::save_layout::annotated::{AnnotatedField, EditBounds, Endian, FieldType};
+use crate::capabilities::save_layout::annotated::{AnnotatedField, BitRange, EditBounds, Endian, FieldType};
 use crate::prelude::AppError;
 
+/// The bytes of a field with a new value. `stored` is what they are now: a
+/// field of some bits leaves the others as they are.
 pub(crate) fn encode_field_value(
     field: &AnnotatedField,
     edit: &EditBounds,
     endian: Endian,
     input: &str,
+    stored: &[u8],
 ) -> Result<Vec<u8>, AppError>
 {
+    if let Some(bits) = field.bits
+    {
+        return encode_bits(field, bits, edit, endian, input, stored);
+    }
     if field.kind == FieldType::Bits || field.kind == FieldType::Bytes
     {
         return Err(AppError::Usage(format!(
@@ -82,6 +89,46 @@ fn float_to_integer(field: &AnnotatedField, value: f64) -> Result<i64, AppError>
             field.path
         ))
     });
+}
+
+fn encode_bits(
+    field: &AnnotatedField,
+    bits: BitRange,
+    edit: &EditBounds,
+    endian: Endian,
+    input: &str,
+    stored: &[u8],
+) -> Result<Vec<u8>, AppError>
+{
+    let refuse = |reason: String| return AppError::Usage(format!("field `{}` {reason}", field.path));
+    let value: u64 = match input.trim()
+    {
+        "true" if bits.count == 1 => 1,
+        "false" if bits.count == 1 => 0,
+        text => text.parse().map_err(|_| return refuse(format!("needs a whole number; got `{text}`")))?,
+    };
+    check_bounds(field, edit, value.to_string().parse::<f64>().unwrap_or_default())?;
+    let mut buffer = [0u8; 8];
+    let (Some(mask), Some(low)) = (bits.mask(), buffer.get_mut(..stored.len())) else
+    {
+        return Err(refuse("is too long to edit".to_string()));
+    };
+    low.copy_from_slice(stored);
+    if endian == Endian::Big
+    {
+        low.reverse();
+    }
+    let moved = value
+        .checked_shl(bits.from)
+        .filter(|moved| return moved & !mask == 0 && moved.checked_shr(bits.from) == Some(value))
+        .ok_or_else(|| return refuse(format!("has {} bit(s), too few for {value}", bits.count)))?;
+    let merged = (u64::from_le_bytes(buffer) & !mask) | moved;
+    let mut encoded: Vec<u8> = merged.to_le_bytes().into_iter().take(stored.len()).collect();
+    if endian == Endian::Big
+    {
+        encoded.reverse();
+    }
+    return Ok(encoded);
 }
 
 fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64) -> Result<(), AppError>
@@ -256,4 +303,79 @@ fn encode_integer_field(
         )));
     }
     return Ok(bytes);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::encode_field_value;
+    use crate::capabilities::save_layout::annotated::{
+        AnnotatedField, BitRange, Confidence, EditBounds, Endian, FieldType,
+    };
+
+    fn bits_field(from: u32, count: u32, length: usize) -> AnnotatedField
+    {
+        return AnnotatedField {
+            path: "record.flag".to_string(),
+            offset: 0,
+            length,
+            kind: FieldType::Bits,
+            raw_bytes: vec![0; length],
+            value: serde_json::json!(0),
+            scale: None,
+            unit: String::new(),
+            category: String::new(),
+            description: String::new(),
+            confidence: Confidence::Verified,
+            source: String::new(),
+            edit: None,
+            in_file_name: false,
+            bits: Some(BitRange { from, count }),
+        };
+    }
+
+    fn bounds(max: u64) -> EditBounds
+    {
+        return EditBounds { min: Some(0.into()), max: Some(max.into()) };
+    }
+
+    #[test]
+    fn an_edited_bit_leaves_the_others_as_they_are()
+    {
+        let field = bits_field(1, 1, 1);
+        let set = encode_field_value(&field, &bounds(1), Endian::Little, "1", &[0b1010_0001]);
+        assert_eq!(set.expect("set the bit"), [0b1010_0011]);
+        let cleared = encode_field_value(&field, &bounds(1), Endian::Little, "false", &[0xFF]);
+        assert_eq!(cleared.expect("clear the bit"), [0b1111_1101]);
+    }
+
+    #[test]
+    fn edited_bits_of_a_longer_number_follow_the_byte_order()
+    {
+        let field = bits_field(6, 4, 2);
+        let little = encode_field_value(&field, &bounds(15), Endian::Little, "9", &[0xFF, 0xFF]);
+        assert_eq!(little.expect("little-endian"), [0x7F, 0xFE]);
+        let big = encode_field_value(&field, &bounds(15), Endian::Big, "9", &[0xFF, 0xFF]);
+        assert_eq!(big.expect("big-endian"), [0xFE, 0x7F]);
+        let all = bits_field(0, 64, 8);
+        let whole = encode_field_value(&all, &bounds(u64::MAX), Endian::Little, "258", &[0xFF; 8]);
+        assert_eq!(whole.expect("all 64 bits"), [2, 1, 0, 0, 0, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_value_that_does_not_fit_its_bits_is_refused()
+    {
+        let open = EditBounds { min: Some(0.into()), max: None };
+        let field = bits_field(1, 2, 1);
+        for (edit, input, reason) in [
+            (&open, "4", "too few"),
+            (&bounds(2), "3", "above the edit maximum"),
+            (&open, "-1", "whole number"),
+            (&open, "true", "whole number"),
+        ]
+        {
+            let error = encode_field_value(&field, edit, Endian::Little, input, &[0]).expect_err(input);
+            assert!(error.to_string().contains(reason), "{input}: {error}");
+        }
+    }
 }

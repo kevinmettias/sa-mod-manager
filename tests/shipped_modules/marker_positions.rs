@@ -106,14 +106,49 @@ $Tagging Spot:\t\"tagging_spots_spot00\"\r\n$Pos:\t<1.0 9.0 2.0>\r\n";
         Ok(vec![at("stunt_jumps_$t001", [7.0, 8.0])])
     );
     for (codec_id, reason) in [
-        ("saints-row-2.secret-area-positions", "`exploration.cts` has no `$Navpoint` entry"),
+        ("saints-row-2.secret-area-positions", "found no place in `exploration.cts`"),
         ("saints-row-2.barnstorming-positions", "`barnstorming.cts` is not in Mods"),
-        ("saints-row-2.seventh-positions", "names no collectible"),
+        ("saints-row-2.seventh-positions", "saints-row-2.race-positions"),
     ]
     {
         let error = positions(&install, codec_id).expect_err("refused");
         assert!(error.contains(reason), "{codec_id}: {error}");
     }
+}
+
+/// Things to do start where a table says, and a territory is marked in its middle.
+#[test]
+fn saints_row_2_places_what_the_tables_and_the_city_file_say()
+{
+    let install = Install::new("sr2-starts");
+    let table = b"<root><Table><Racing><Name>bike</Name><Start_Location>Start_B</Start_Location></Racing></Table></root>";
+    let points = b"$Navpoint:\t\"start_a\"\r\n$Pos:\t<1.0 9.0 2.0>\r\n\r\n$Navpoint:\t\"start_b\"\r\n$Pos:\t<3.0 9.0 4.0>\r\n";
+    let hoods = b"<root><Table><Neighborhood><Name>Docks</Name></Neighborhood></Table></root>";
+    let mut city = b"city".to_vec();
+    city.extend(6u32.to_le_bytes());
+    city.extend(b"Docks\0\0\0");
+    city.extend(4u32.to_le_bytes());
+    for corner in [[0.0f32, 5.0, 0.0], [10.0, 5.0, 0.0], [10.0, 5.0, 20.0], [0.0, 5.0, 20.0]]
+    {
+        city.extend(corner.into_iter().flat_map(f32::to_le_bytes));
+    }
+    install.write(
+        "common.vpp_pc",
+        &pack_vpp(&[
+            ("racing_sr2_city.xtbl", table),
+            ("diversion_start_sr2_city.cts", points),
+            ("neighborhoods.xtbl", hoods),
+            ("sr2_city.city_pc", &city),
+        ]),
+    );
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world };
+    assert_eq!(
+        positions(&install, "saints-row-2.race-positions"),
+        Ok(vec![at("bike", [3.0, 4.0]), at("gold-bike", [3.0, 4.0])])
+    );
+    assert_eq!(positions(&install, "saints-row-2.territory-positions"), Ok(vec![at("Docks", [5.0, 10.0])]));
+    let error = positions(&install, "saints-row-2.crib-positions").expect_err("no cribs");
+    assert!(error.contains("cribs"), "{error}");
 }
 
 #[test]

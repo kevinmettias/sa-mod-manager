@@ -100,6 +100,11 @@ type = "u32"
 path = "simple_vars.hour"
 at = { anchor = "block", index = 0, plus = 0x34 }
 type = "u32"
+category = "world"
+description = "Hour of the day the game goes on at."
+confidence = "documented"
+edit = { min = 0, max = 23 }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "simple_vars.minute"
@@ -320,19 +325,352 @@ path = "player.current_weapon_slot"
 at = { anchor = "block", index = 1, plus = 0x6c }
 type = "u32"
 
-[[format.array]]
-path = "player.weapon_slot"
+# The ten weapon slots: the weapon held in each, and further down its rounds.
+[[format.field]]
+path = "player.weapon.unarmed"
 at = { anchor = "block", index = 1, plus = 0x70 }
-count = 10
-stride = 4
-element = { type = "u32" }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.melee"
+at = { anchor = "block", index = 1, plus = 0x74 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.handgun"
+at = { anchor = "block", index = 1, plus = 0x78 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.shotgun"
+at = { anchor = "block", index = 1, plus = 0x7c }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.smg"
+at = { anchor = "block", index = 1, plus = 0x80 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.rifle"
+at = { anchor = "block", index = 1, plus = 0x84 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.sniper"
+at = { anchor = "block", index = 1, plus = 0x88 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.heavy"
+at = { anchor = "block", index = 1, plus = 0x8c }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.thrown"
+at = { anchor = "block", index = 1, plus = 0x90 }
+type = "u32"
+
+[[format.field]]
+path = "player.weapon.special"
+at = { anchor = "block", index = 1, plus = 0x94 }
+type = "u32"
 
 [[format.array]]
 path = "player.weapon_ammo"
 at = { anchor = "block", index = 1, plus = 0x98 }
 count = 10
 stride = 2
-element = { type = "u16" }
+element = { type = "u16", description = "Rounds for the weapon in the slot; 65535 is without end." }
+
+# Rounds are edited by weapon, so that a slot without one takes none and each
+# weapon stops at the most the game lets the player carry (`ammomax` of its
+# WeaponInfo.xml). The minigun and the special slot have no such number.
+[[format.field]]
+path = "player.ammo.pistol"
+when = { field = "player.weapon.handgun", equals = 7 }
+at = { anchor = "block", index = 1, plus = 0x9c }
+type = "u16"
+category = "player"
+description = "Rounds for the Pistol."
+confidence = "documented"
+edit = { min = 1, max = 1500 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.combat_pistol"
+when = { field = "player.weapon.handgun", equals = 9 }
+at = { anchor = "block", index = 1, plus = 0x9c }
+type = "u16"
+category = "player"
+description = "Rounds for the Combat Pistol."
+confidence = "documented"
+edit = { min = 1, max = 1500 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.automatic_9mm"
+when = { field = "player.weapon.handgun", equals = 27 }
+at = { anchor = "block", index = 1, plus = 0x9c }
+type = "u16"
+category = "player"
+description = "Rounds for the Automatic 9mm."
+confidence = "documented"
+edit = { min = 1, max = 1200 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.pistol_44"
+when = { field = "player.weapon.handgun", equals = 29 }
+at = { anchor = "block", index = 1, plus = 0x9c }
+type = "u16"
+category = "player"
+description = "Rounds for the Pistol .44."
+confidence = "documented"
+edit = { min = 1, max = 1500 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.pump_shotgun"
+when = { field = "player.weapon.shotgun", equals = 10 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Pump Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 80 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.combat_shotgun"
+when = { field = "player.weapon.shotgun", equals = 11 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Combat Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 80 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.assault_shotgun"
+when = { field = "player.weapon.shotgun", equals = 22 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Assault Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 250 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.sawn_off_shotgun"
+when = { field = "player.weapon.shotgun", equals = 26 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Sawn-Off Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 160 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.explosive_shotgun"
+when = { field = "player.weapon.shotgun", equals = 30 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Explosive Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 600 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.automatic_shotgun"
+when = { field = "player.weapon.shotgun", equals = 31 }
+at = { anchor = "block", index = 1, plus = 0x9e }
+type = "u16"
+category = "player"
+description = "Rounds for the Automatic Shotgun."
+confidence = "documented"
+edit = { min = 1, max = 250 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.micro_smg"
+when = { field = "player.weapon.smg", equals = 12 }
+at = { anchor = "block", index = 1, plus = 0xa0 }
+type = "u16"
+category = "player"
+description = "Rounds for the Micro SMG."
+confidence = "documented"
+edit = { min = 1, max = 1200 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.smg"
+when = { field = "player.weapon.smg", equals = 13 }
+at = { anchor = "block", index = 1, plus = 0xa0 }
+type = "u16"
+category = "player"
+description = "Rounds for the SMG."
+confidence = "documented"
+edit = { min = 1, max = 1200 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.assault_smg"
+when = { field = "player.weapon.smg", equals = 32 }
+at = { anchor = "block", index = 1, plus = 0xa0 }
+type = "u16"
+category = "player"
+description = "Rounds for the Assault SMG."
+confidence = "documented"
+edit = { min = 1, max = 1200 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.gold_smg"
+when = { field = "player.weapon.smg", equals = 33 }
+at = { anchor = "block", index = 1, plus = 0xa0 }
+type = "u16"
+category = "player"
+description = "Rounds for the Gold SMG."
+confidence = "documented"
+edit = { min = 1, max = 1200 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.assault_rifle"
+when = { field = "player.weapon.rifle", equals = 14 }
+at = { anchor = "block", index = 1, plus = 0xa2 }
+type = "u16"
+category = "player"
+description = "Rounds for the Assault Rifle."
+confidence = "documented"
+edit = { min = 1, max = 600 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.carbine_rifle"
+when = { field = "player.weapon.rifle", equals = 15 }
+at = { anchor = "block", index = 1, plus = 0xa2 }
+type = "u16"
+category = "player"
+description = "Rounds for the Carbine Rifle."
+confidence = "documented"
+edit = { min = 1, max = 600 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.advanced_mg"
+when = { field = "player.weapon.rifle", equals = 34 }
+at = { anchor = "block", index = 1, plus = 0xa2 }
+type = "u16"
+category = "player"
+description = "Rounds for the Advanced MG."
+confidence = "documented"
+edit = { min = 1, max = 600 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.combat_sniper"
+when = { field = "player.weapon.sniper", equals = 16 }
+at = { anchor = "block", index = 1, plus = 0xa4 }
+type = "u16"
+category = "player"
+description = "Rounds for the Combat Sniper."
+confidence = "documented"
+edit = { min = 1, max = 50 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.sniper_rifle"
+when = { field = "player.weapon.sniper", equals = 17 }
+at = { anchor = "block", index = 1, plus = 0xa4 }
+type = "u16"
+category = "player"
+description = "Rounds for the Sniper Rifle."
+confidence = "documented"
+edit = { min = 1, max = 50 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.advanced_sniper"
+when = { field = "player.weapon.sniper", equals = 35 }
+at = { anchor = "block", index = 1, plus = 0xa4 }
+type = "u16"
+category = "player"
+description = "Rounds for the Advanced Sniper."
+confidence = "documented"
+edit = { min = 1, max = 50 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.rocket_launcher"
+when = { field = "player.weapon.heavy", equals = 18 }
+at = { anchor = "block", index = 1, plus = 0xa6 }
+type = "u16"
+category = "player"
+description = "Rounds for the Rocket Launcher."
+confidence = "documented"
+edit = { min = 1, max = 8 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.grenade_launcher"
+when = { field = "player.weapon.heavy", equals = 21 }
+at = { anchor = "block", index = 1, plus = 0xa6 }
+type = "u16"
+category = "player"
+description = "Rounds for the Grenade Launcher."
+confidence = "documented"
+edit = { min = 1, max = 20 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.grenades"
+when = { field = "player.weapon.thrown", equals = 4 }
+at = { anchor = "block", index = 1, plus = 0xa8 }
+type = "u16"
+category = "player"
+description = "Number of Grenades."
+confidence = "documented"
+edit = { min = 1, max = 25 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.molotovs"
+when = { field = "player.weapon.thrown", equals = 5 }
+at = { anchor = "block", index = 1, plus = 0xa8 }
+type = "u16"
+category = "player"
+description = "Number of Molotov Cocktails."
+confidence = "documented"
+edit = { min = 1, max = 25 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.pipe_bombs"
+when = { field = "player.weapon.thrown", equals = 28 }
+at = { anchor = "block", index = 1, plus = 0xa8 }
+type = "u16"
+category = "player"
+description = "Number of Pipe Bombs."
+confidence = "documented"
+edit = { min = 1, max = 25 }
+source = "docs/formats/gta-iv-save.md"
+
+[[format.field]]
+path = "player.ammo.sticky_bombs"
+when = { field = "player.weapon.thrown", equals = 36 }
+at = { anchor = "block", index = 1, plus = 0xa8 }
+type = "u16"
+category = "player"
+description = "Number of Sticky Bombs."
+confidence = "documented"
+edit = { min = 1, max = 25 }
+source = "docs/formats/gta-iv-save.md"
 
 [[format.field]]
 path = "player.prop_variation"
@@ -616,14 +954,16 @@ count = 210
 stride = 112
 element = { fields = [ { path = "number", at = 8, type = "u32", category = "completion", description = "Number of the mission in the game; 0 in an unused place. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "counts", at = 104, type = "u32", category = "completion", description = "1 when the mission counts toward 100%. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "flags", at = 108, type = "u32", category = "completion", description = "Bit 3 is set once the mission is passed. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
 
-# The ten Exotic Exports, in the order of the list the script holds.
+# The ten Exotic Exports in the order this game wants them. The script draws the
+# order anew each time it runs and does not save it, so nothing says which car
+# belongs to which place.
 [[format.array]]
 path = "completion.exotic_exports"
 when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 278272 }
 count = 10
 stride = 4
-element = { type = "u32", category = "completion", description = "State of one export: 2 once it is delivered. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+element = { type = "u32", category = "completion", description = "State of the export at this place of the order: 2 once it is delivered. Base game only.", confidence = "verified", source = "roman10m.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
 
 # The Fixer's nine assassinations in the order this game offers them, which is drawn
 # at the start of the series. The next array says which target has which place.
@@ -642,6 +982,68 @@ at = { anchor = "block", index = 3, plus = 92552 }
 count = 9
 stride = 4
 element = { type = "u32", category = "completion", description = "Target at this place of the order, 0 to 8; all 0 before the series starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+# Little Jacob's ten deliveries, kept the same way: done flags by the place in the
+# order, then the job at each place.
+[[format.array]]
+path = "completion.drug_deliveries_done"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 85380 }
+count = 10
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once the delivery at this place is done. Base game only.", confidence = "verified", source = "jacob3m.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+[[format.array]]
+path = "completion.drug_delivery_jobs"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 85512 }
+count = 10
+stride = 4
+element = { type = "i32", category = "completion", description = "Job at this place of the order, 0 to 9; the same number at all places before the series starts. Base game only.", confidence = "verified", source = "jacob3m.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }
+
+# The fourteen random characters: Badman, Brian, Cherise, Eddie, Gracie, Hossan,
+# Ilyena, Ivan, Jeff, Marnie, Clarence, Mel, Pathos and Sara.
+[[format.array]]
+path = "completion.random_characters_met"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 156272 }
+count = 14
+stride = 36
+element = { fields = [ { path = "available", at = 0x0, type = "i32", category = "completion", description = "0 while the character cannot be met. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "stage", at = 0x1c, type = "i32", category = "completion", description = "The next meeting; 99 when there is none left. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "unmet", at = 0x20, type = "i32", category = "completion", description = "0 once the character has been met. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# The Lost and Damned keeps the order of two series the same way: Stubbs' five jobs
+# and the ten bikes for Angus. -1 at all places before the series starts.
+[[format.array]]
+path = "completion.tlad.dirty_laundry_done"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 84780 }
+count = 5
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once the job at this place is done. The Lost and Damned only.", confidence = "verified", source = "stubbs3p.sco; SGTA401 save 2026-12-26" }
+
+[[format.array]]
+path = "completion.tlad.dirty_laundry_jobs"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 84912 }
+count = 5
+stride = 4
+element = { type = "i32", category = "completion", description = "Job at this place of the order, 0 to 4. The Lost and Damned only.", confidence = "verified", source = "stubbs3p.sco; SGTA401 save 2026-12-26" }
+
+[[format.array]]
+path = "completion.tlad.bike_thefts_done"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 87804 }
+count = 10
+stride = 4
+element = { type = "i32", category = "completion", description = "1 once the bike at this place is delivered. The Lost and Damned only.", confidence = "verified", source = "jim3m.sco; SGTA401 save 2026-12-26" }
+
+[[format.array]]
+path = "completion.tlad.bike_theft_bikes"
+when = { field = "header.globals_size", equals = 39279 }
+at = { anchor = "block", index = 3, plus = 87936 }
+count = 10
+stride = 4
+element = { type = "i32", category = "completion", description = "Bike at this place of the order, 0 to 9. The Lost and Damned only.", confidence = "verified", source = "jim3m.sco; SGTA401 save 2026-12-26" }
 
 # How the episode counts toward 100%, the same way as the base game: story,
 # services, minigames, friends, special abilities, random characters, odd jobs

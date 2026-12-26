@@ -164,9 +164,34 @@ checklist id. *Observed.*
 The codecs answer with the entry names, and the map matches them to the checklist
 ids. An entry a mod adds or leaves out therefore does not move the others.
 
-Races, missions, strongholds, cribs, hitman lists and chop shops name a start
-point in their own table (`Start_Location`, `StartNav`, `CribIcon`), which is a
-`$Navpoint` in another `.cts` file.
+Things to do are marked where they start. A table names the start point of each
+entry, which is a `$Navpoint` in a `.cts` file. All of it is in `common.vpp_pc`.
+*Observed; every stock entry resolves.*
+
+| Items | Codec | Table: row, start point | Navpoints |
+|---|---|---|---|
+| Missions, strongholds | `saints-row-2.mission-positions` | `sr2_city_missions.xtbl`: `Mission`, `StartNav` | `mission_start_sr2_city.cts`, `sr2_city.cts` |
+| Activities | `saints-row-2.activity-positions` | none: `activity_start_sr2_city_` and the activity's name | `activity_start_sr2_city.cts` |
+| Hitman lists | `saints-row-2.hitman-positions` | `hitman_sr2_city.xtbl`: `Hitman`, `Start_Location` | `hitman_sr2_city.cts` |
+| Chop shops | `saints-row-2.chop-shop-positions` | `sr2_city_chop_diversion.xtbl`: `Chop_Shop`, `Start_Location` | `sr2_city.cts` |
+| Races | `saints-row-2.race-positions` | `racing_sr2_city.xtbl`: `Racing`, `Start_Location` | `diversion_start_sr2_city.cts` |
+| Cribs | `saints-row-2.crib-positions` | `cribs.xtbl`: `Cribs`, `CribIcon` | `cribs_sr2_city.cts` |
+
+What Gentlemen of the Row adds (`dlc04`, `dlc05`, `atv_mall`, three cribs) has a
+place only while the mod's files are in the game folder.
+
+**Territories** (`saints-row-2.territory-positions`). `sr2_city.city_pc` in
+`chunks3.vpp_pc` holds the border of every hood of `neighborhoods.xtbl`:
+
+| Type | Meaning |
+|---|---|
+| u32 | length of the name with the zero that ends it |
+| text | the hood's name, then a zero and zeros up to a multiple of 4 bytes in the file |
+| u32 | number of corners |
+| 3 × f32 each | x, a height that is the same for the whole border, z |
+
+*Verified: the 45 territories of the checklist all have such a record, and their
+middles lie inside the city.* The map marks the middle of the area.
 
 ## The string tables, `.le_strings`
 

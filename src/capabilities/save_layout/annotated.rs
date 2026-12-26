@@ -142,6 +142,30 @@ pub(crate) struct AnnotatedField
     #[serde(skip_serializing_if = "Option::is_none")]
     pub edit: Option<EditBounds>,
     pub in_file_name: bool,
+    /// Which bits of its bytes a `bits` field is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bits: Option<BitRange>,
+}
+
+/// Bits of a number, counted from its lowest one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct BitRange
+{
+    pub from: u32,
+    pub count: u32,
+}
+
+impl BitRange
+{
+    /// The bits, when all of them lie in a 64-bit number.
+    pub(crate) fn mask(self) -> Option<u64>
+    {
+        let end = self.from.checked_add(self.count).filter(|end| return *end <= u64::BITS)?;
+        let unused = u64::BITS.checked_sub(end)?;
+        let ones = u64::MAX.checked_shr(u64::BITS.checked_sub(self.count)?)?;
+        let mask = ones.checked_shl(self.from)?;
+        return (mask.leading_zeros() == unused).then_some(mask);
+    }
 }
 
 /// One resolved array: the base offset, count and stride of its elements.

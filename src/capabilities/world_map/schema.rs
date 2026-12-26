@@ -1,6 +1,7 @@
 //! The `world-map.toml` schema (G9), strictly parsed with no game knowledge.
 
 use crate::prelude::*;
+use super::MarkerPosition;
 
 /// Where the map image comes from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +57,9 @@ pub(crate) struct LayerSpec
 {
     pub category: String,
     pub positions: PositionSource,
+    /// A position also stands for every item whose id is its own, a dash and a
+    /// number.
+    pub is_shared: bool,
 }
 
 /// Where the places of a layer's items come from.
@@ -64,8 +68,8 @@ pub(crate) enum PositionSource
 {
     /// The installed game's files, read by this codec.
     Codec(String),
-    /// The user's own map file, in checklist order.
-    Own(Vec<[f64; 2]>),
+    /// The user's own map file.
+    Own(Vec<MarkerPosition>),
 }
 
 /// Validated world-map data for one package.
@@ -134,6 +138,8 @@ struct LayerSchema
 {
     category: String,
     position: PositionSchema,
+    #[serde(default)]
+    shared: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -183,6 +189,7 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         layers.push(LayerSpec {
             category: schema.category.clone(),
             positions: PositionSource::Codec(codec.to_string()),
+            is_shared: schema.shared,
         });
     }
     let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;

@@ -170,11 +170,25 @@ saves 2026-12-26.*
   boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12
   shows and 13 strip club. The required mask is 0 until the friendship starts, then
   14784 for Little Jacob, 13232 for Brucie and 14560 for Packie.
-- **Exotic Exports:** global 64548 is an array of ten words, one per car, in the
-  order Banshee, Cavalcade, Feltzer, Intruder, Patriot, PMP 600, Sabre GT, NRG 900,
-  PCJ 600, Sanchez. 2 means delivered. All are 2 in SGTA400, where statistic 469
-  ("Number of Exotic Exports done") is 10, and 0 in the two early saves, where it is
-  0. *Source: `roman10m.sco` for the order.*
+- **Series in a drawn order.** Four series are drawn anew for each playthrough. Each
+  keeps two arrays by place in that order: whether the place is done, and which job
+  has that place. So job *k* is done when the place that holds *k* is done. In each
+  100% save the second array is a permutation and all places are done; before a series
+  starts all its places hold the same number. *Verified on SGTA400, 404, 412 and 401.*
+
+  | Series | Game | Done, from the block 3 anchor | Job, from the block 3 anchor | Places |
+  |---|---|---|---|---|
+  | Assassinations | base game | 92484 | 92552 | 9 |
+  | Little Jacob's drug deliveries | base game | 85380 | 85512 | 10 |
+  | Stubbs' dirty laundry | The Lost and Damned | 84780 | 84912 | 5 |
+  | Bike thefts for Angus | The Lost and Damned | 87804 | 87936 | 10 |
+
+- **Exotic Exports:** global 64548 is an array of ten words, one per place in the order
+  in which this playthrough wants the cars. 2 means delivered. All are 2 in SGTA400,
+  where statistic 469 ("Number of Exotic Exports done") is 10, and 0 in the two early
+  saves, where it is 0. `roman10m.sco` draws the order each time it runs and does not
+  save it, so a save tells how many cars are delivered and not which. Until 2026-12-26
+  this page read the array as one word per car; that was wrong.
 - **Assassinations:** global 15946 is an array of 57 contacts of 111 words. Contact 19
   is the Fixer. Words 46 to 54 are 1 for each job done, in the order of play, and
   words 63 to 71 say which target has that place. The order is drawn for every game;
@@ -254,7 +268,53 @@ that a 0 means missing from the base game.*
 
 Statistic 286 counts the random characters met: 13 in SGTA400, 1 in the two early
 saves. The game has fourteen and counts ten. The other four are Cherise, Clarence,
-Ivan and Jeff; no state for one of them has been found, only the count.
+Ivan and Jeff.
+
+`main.sco` keeps a record of 36 bytes for each at the block 3 anchor + 156272, in the
+order Badman, Brian, Cherise, Eddie, Gracie, Hossan, Ilyena, Ivan, Jeff, Marnie,
+Clarence, Mel, Pathos, Sara. The word at 0x0 is 0 while the character cannot be met,
+the word at 0x1c is the next meeting (99 when none is left), and the word at 0x20 is 0
+once the character was met. The met ones equal statistic 286 in all three saves.
+*Confidence: verified.* *Source: `main.sco`; SGTA400, 404 and 412 saves 2026-12-26.*
+
+## Values that can be edited
+
+An edit is offered only where the save holds the value once, the game reads it when it
+loads, and no other value has to change with it. These have `edit` in the layout:
+
+| Value | Place | Limits |
+|---|---|---|
+| Money, shown money, health, armor and their highest values | block 1 | as in the layout |
+| Rounds for each weapon the player holds | block 1 anchor + 0x98, ten `u16`, one per slot | 1 to the most the game lets the player carry |
+| Hour of the day | block 0 anchor + 0x34 | 0 to 23 |
+
+- **Weapons:** the ten `u32` at block 1 anchor + 0x70 hold the weapon in each slot:
+  unarmed, melee, handgun, shotgun, SMG, rifle, sniper, heavy, thrown and special. The
+  number is the weapon's place in the game's list: 1 to 3 melee, 4 and 5 thrown, 7 and 9
+  handguns, 10 to 18 the other weapons of the base game, 20 + *n* for `EPISODIC_n`, and
+  46 for the parachute's slot.
+  *Confidence: verified.* All 47 weapons in the seven saves lie in the slot that
+  `WeaponInfo.xml` names for them. The highest number of rounds is `ammomax` of the
+  same file. The layout names the rounds by weapon, so an empty slot takes none.
+  65535 is without end, the reward for 100%; SGTA401 and 402 hold more than `ammomax`
+  (5000), so the game reads larger numbers too, but the editor does not write them.
+  The minigun has no `ammomax` and stays read-only.
+- **Hour:** the fraction at `simple_vars.hour_fraction` belongs to the minute alone
+  (minute / 60 in all seven saves), so the hour can change without it.
+
+These stay read-only, with the reason:
+
+| Value | Why |
+|---|---|
+| Minute | `hour_fraction` holds it a second time |
+| Day, month, day of the week | they belong together, and how is not proven |
+| Weather | three linked values; which pairs are allowed is not proven |
+| Highest wanted level | stored four times, each with a level of chaos that goes with it |
+| Which weapon a slot holds | a number from another slot, or of an episode's weapon in the base game, has no known effect |
+| Position | stored twice, and the game goes on at the safehouse |
+| Never tired, fast reload, fireproof, free health care | 0 in every save; the effect of another value is not seen |
+| Friends' liking and respect | their place in the scripts' data is not proven |
+| Clothes, statistics, progress | kept again in other blocks or in the scripts' data |
 
 ## Save selection at startup and in-game recency
 
@@ -395,19 +455,66 @@ eighths of a unit at `0x14`. *Observed.*
 A compiled script (`.sco`) starts with six `u32`: magic (`0x0E726373` encrypted,
 `0x0D524353` plain), code size, local count, global count, flags and a signature.
 The code follows, encrypted by the cipher above, then the initial values of the
-locals and the globals. *Observed: the sizes add up in all 366 scripts, which are
-all encrypted.* *Instruction set and plain magic: GTAMods, SCO.* The positions are
-constants in the code.
+locals and the globals. *Observed: the sizes add up in all 366 scripts of the base
+game, which are all encrypted.* *Instruction set and plain magic: GTAMods, SCO.*
 
-| Markers | Script | Position | Proof |
-|---|---|---|---|
-| 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump | equal to the block 15 records of SGTA400 bit for bit and in the same order; the other six saves hold the same records |
-| 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order | equal to the 200 pigeon pickups of SGTA404 bit for bit and in the same order |
-| 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument | equal to the database in SGTA400 bit for bit; `mostwanted.sco` places 29 of the 30 targets there and the other one 3 units away; the address texts in `american.gxt` name the matching districts |
+The positions are constants in the code. `script.rs` follows the code one instruction
+at a time with a stack of its own and tells of each call of a game function, each call
+of a script function, each stored value and each switch, with the arguments it knows.
+The readers in `gta_iv/` look for what a script does ("the first place it marks on the
+map"), never for an offset. A reader that does not find what it expects, or the number
+of places it expects, fails with the reason and the layer shows none. Each episode has
+its own `script.img`; the cipher and its key are the base game's.
 
-*Observed.* On the map image, 273 of the 280 markers lie on drawn land, although
-three quarters of it is open sea. The episode scripts were not read. The saves of
-both episodes carry the same 50 stunt jump records.
+**Base game**
+
+| Markers | Script | Place shown |
+|---|---|---|
+| Story missions | `main.sco` (missions and contacts), the mission's own script | the contact that gives the mission; for a mission that starts without one, the first place its script marks on the map |
+| Brucie's races | `brucie5m.sco` | the start of each race |
+| Minigames, friend activities | `main.sco` | the first place with the activity's map icon, in the script's order; QUB3D the last inside place `puzzle.sco` knows, where the machine stands; boating and helicopter rides the first place their scripts mark |
+| Exotic Exports | `roman10m.sco` | the one place where all ten are delivered: where a car stands is drawn |
+| Assassinations | `bell3m.sco` | the place of each target |
+| Drug deliveries | `jacob3m.sco` | the place of each job |
+| Car thefts | `main.sco` | Stevie's garage, for all 30 |
+| Random characters | the script of the first meeting | where the script creates the character |
+| 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump |
+| 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order |
+| 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument |
+
+**The episodes**
+
+| Markers | Game | Place shown |
+|---|---|---|
+| Story missions, minigames, friend activities, random characters, stunt jumps | both | as in the base game |
+| 50 seagulls | both | the pickups in creation order |
+| Bike thefts | The Lost and Damned (`jim3m.sco`) | where each bike stands |
+| Dirty laundry | The Lost and Damned | the first place of the job, for four of the five: the third is drawn from seven places |
+| Gang wars | The Lost and Damned (`gangwarc.sco`) | the ten places where a war breaks out |
+| Bike races | The Lost and Damned (`racelauncher.sco`) | the start of each race |
+| Mission scores | The Ballad of Gay Tony | the mission's place, except the second part of "Blog This!", which starts by phone |
+| Club shifts | The Ballad of Gay Tony (`clubsecurity.sco`) | the door of the club |
+| Drug wars | The Ballad of Gay Tony (`drugwarscontrol.sco`) | the ten places where a war breaks out |
+| Triathlon | The Ballad of Gay Tony | the first of the three starts |
+| 15 base jumps | The Ballad of Gay Tony (`basejumplauncher.sco`) | where each jump starts |
+
+The 25 gang wars and the 25 drug wars are only counted: the save does not say where one
+was won. Their items stand at the ten places in turn.
+
+No place at all: the special abilities of friends (a phone call, wherever the player
+is) and Vigilante (any police car).
+
+*Observed on the Complete Edition install, 2026-12-26.* What holds it up:
+
+- The stunt jumps equal the block 15 records of SGTA400 bit for bit and in the same
+  order. The pigeons equal the 200 pickups of SGTA404 the same way, and the most
+  wanted the police database of SGTA400; `mostwanted.sco` places 29 of the 30 targets
+  there and the other one 3 units away.
+- Every place lies inside the map. On the map image all lie on drawn land but for two
+  of the nine assassinations, three stunt jumps in each game, four pigeons and one
+  seagull of The Ballad of Gay Tony, although three quarters of the image is open sea.
+- A test reads all of this from an install when `SA_MOD_MANAGER_REAL_GTA_IV_ROOT` names
+  one, and expects the counts above.
 
 Sources: [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pull/13),
 [GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218),

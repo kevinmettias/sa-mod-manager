@@ -1,9 +1,9 @@
 //! A synthetic decrypted save body in the real PSO framing, with made-up
 //! content: `PSIN` data, `PMAP` block map, `PSCH` schema, `CHKS` checksum.
 
-use super::super::{INT_STAT, WIDE_STAT, items};
+use super::super::{FLOAT_STAT, INT_STAT, WIDE_STAT, items};
 use super::saved_results::SavedResults;
-use crate::HEADER_SIZE;
+use crate::{HEADER_SIZE, TITLE_END, title_checksum};
 use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
 use crate::pso::{CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE};
 
@@ -25,6 +25,7 @@ pub(super) struct Fixture
     pub(super) mosaics: [i32; 2],
     pub(super) int_stats: Vec<(&'static str, i32)>,
     pub(super) wide_stats: Vec<(&'static str, u64)>,
+    pub(super) float_stats: Vec<(&'static str, f32)>,
     pub(super) skipped_label: Option<&'static str>,
     /// `None` for a save without any result record.
     pub(super) results: Option<SavedResults>,
@@ -45,6 +46,7 @@ impl Default for Fixture
                 ("SP_PSTAT_BOOL1", 0),
                 ("SP_PSTAT_BOOL2", 0),
             ],
+            float_stats: Vec::new(),
             skipped_label: None,
             results: None,
         };
@@ -66,7 +68,7 @@ struct Block
 
 impl Fixture
 {
-    /// The save: a zeroed plaintext header followed by the body.
+    /// The save: a plaintext header without a title, followed by the body.
     pub(super) fn save(&self) -> Vec<u8>
     {
         let labels = self.labels();
@@ -87,6 +89,7 @@ impl Fixture
             Block { name: SCRIPT_BLOCK, bytes: script },
             Block { name: INT_STAT, bytes: self.int_stat_block() },
             Block { name: WIDE_STAT, bytes: self.wide_stat_block() },
+            Block { name: FLOAT_STAT, bytes: self.float_stat_block() },
         ];
         let mut body = b"PSIN\0\0\0\0\x70\x70\x70\x70\x70\x70\x70\x70".to_vec();
         let mut entries = Vec::new();
@@ -102,7 +105,7 @@ impl Fixture
         overwrite(&mut body, 4, &be(data_length));
         push_chunk(&mut body, *b"PMAP", &{
             let mut map = be(1).to_vec();
-            map.extend_from_slice(&[0, 3, 0x70, 0x70]);
+            map.extend_from_slice(&[0, 4, 0x70, 0x70]);
             map.extend_from_slice(&entries);
             map
         });
@@ -111,6 +114,8 @@ impl Fixture
         let padding = body.len().next_multiple_of(16);
         body.resize(padding, 0x70);
         let mut save = vec![0u8; HEADER_SIZE];
+        let title = title_checksum(&save).expect("title checksum");
+        overwrite(&mut save, TITLE_END, &title.to_be_bytes());
         save.extend_from_slice(&body);
         return save;
     }
@@ -160,6 +165,17 @@ impl Fixture
     {
         let mut bytes = Vec::new();
         for (name, value) in &self.int_stats
+        {
+            bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+        return bytes;
+    }
+
+    fn float_stat_block(&self) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        for (name, value) in &self.float_stats
         {
             bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
             bytes.extend_from_slice(&value.to_be_bytes());

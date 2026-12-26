@@ -111,6 +111,9 @@ pub(super) struct FormatSchema
     pub(super) route: bool,
     pub(super) struct_size: Option<usize>,
     pub(super) decode: Option<String>,
+    /// The codec that encodes the decoded bytes again, so that they can be
+    /// edited.
+    pub(super) encode: Option<String>,
     pub(super) endian: Endian,
     #[serde(default)]
     pub(super) anchor: Vec<AnchorSchema>,

@@ -3,10 +3,12 @@
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::{MapReading, SanAndreasModUi, ShownMap};
+use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
 mod canvas;
 mod marker_card;
+mod place;
 mod sidebar;
 
 use self::canvas::map_canvas;
@@ -29,6 +31,8 @@ enum MapAction
     ClearCalibration,
     /// Mark the selected item by hand; the save does not record it.
     MarkSelected(bool),
+    /// Open the save editor on the selected item's record.
+    EditSelected,
 }
 
 impl SanAndreasModUi
@@ -113,6 +117,14 @@ impl SanAndreasModUi
             {
                 let game_root = self.game_root();
                 self.map_panel.clear_calibration(&game_root);
+            }
+            MapAction::EditSelected =>
+            {
+                if let Some(key) = self.map_panel.selected.clone()
+                {
+                    let wanted = WantedItem { category: &key.category, id: &key.item };
+                    self.open_save_editor_at(&map.save.path, &wanted);
+                }
             }
             MapAction::MarkSelected(done) =>
             {

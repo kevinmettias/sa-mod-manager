@@ -6,15 +6,19 @@
 //! `packages/gta-v/save-layout.toml`; a change to the layout needs a new
 //! marker. A section the save does not record has the count 0, and a number it
 //! does not record is -1 (or NaN), so nothing unrecorded reads as "not done".
+//!
+//! The last section holds the values that can be changed. [`DecodedSave`] reads
+//! them back when a changed save is encoded.
 
+use super::characters::VALUE_COUNT;
 use super::items;
 use super::results::{ResultRecord, Results};
 use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit};
-use crate::HEADER_SIZE;
 use crate::pso::Container;
+use crate::{HEADER_SIZE, read_u32_be};
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-2";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-3";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
@@ -24,10 +28,17 @@ const NOT_RECORDED: i32 = -1;
 /// A label and two words.
 const RECORD_SIZE: usize = 24;
 
+const SIZE_AT: usize = 0x04;
+/// The stored and the recomputed container checksum, one word each.
+const CHECKSUMS_AT: usize = 0x08;
+const ENCRYPTED_AT: usize = 0x2c;
 const COUNTERS_AT: usize = 0x30;
 const SECTION_COUNTS_AT: usize = 0x90;
 /// Where the section contents begin, after the numbers and the section counts.
 const SECTIONS_AT: usize = 0x100;
+/// Where the values of the three characters begin, the last section.
+const CHARACTERS_AT: usize = 0x2c80;
+const WORD: usize = 4;
 
 const LETTER_SCRAPS: PackedRange = PackedRange { first: 705, count: 50 };
 const SPACESHIP_PARTS: PackedRange = PackedRange { first: 755, count: 50 };
@@ -55,16 +66,80 @@ struct PackedRange
     count: u32,
 }
 
+/// A decrypted save with its table, as [`append_progress_table`] made it and a
+/// caller may have changed it since.
+pub(crate) struct DecodedSave<'a>
+{
+    /// The header and the body, without the table.
+    pub(crate) save: &'a [u8],
+    /// The table, from the end of its marker.
+    table: &'a [u8],
+}
+
+impl<'a> DecodedSave<'a>
+{
+    /// Split the bytes at the table: the last marker whose table ends where
+    /// the bytes end.
+    pub(crate) fn split(decoded: &'a [u8]) -> Option<Self>
+    {
+        let marker_at = decoded
+            .windows(TABLE_MARKER.len())
+            .rposition(|window| return window == TABLE_MARKER.as_slice())?;
+        let (save, marked) = decoded.split_at_checked(marker_at)?;
+        let table = marked.get(TABLE_MARKER.len()..)?;
+        let size = usize::try_from(read_u32_be(table, SIZE_AT)?).ok()?;
+        return (size == marked.len()).then_some(Self { save, table });
+    }
+
+    pub(crate) fn is_readable(&self) -> bool
+    {
+        return read_u32_be(self.table, 0) == Some(STATUS_READ);
+    }
+
+    /// Whether the checksum was right when the save was decoded.
+    pub(crate) fn was_undamaged(&self) -> bool
+    {
+        let computed_at = CHECKSUMS_AT.saturating_add(WORD);
+        return read_u32_be(self.table, CHECKSUMS_AT) == read_u32_be(self.table, computed_at);
+    }
+
+    pub(crate) fn was_encrypted(&self) -> bool
+    {
+        return read_u32_be(self.table, ENCRYPTED_AT) == Some(1);
+    }
+
+    /// The values of the three characters, as the table holds them now.
+    pub(crate) fn characters(&self) -> Vec<i32>
+    {
+        return self
+            .table
+            .get(CHARACTERS_AT..)
+            .unwrap_or(&[])
+            .chunks_exact(WORD)
+            .filter_map(|word| return read_u32_be(word, 0).map(u32::cast_signed))
+            .collect();
+    }
+
+    /// Whether a save decodes to the same table, apart from its checksums.
+    pub(crate) fn has_table_of(&self, other: &Self) -> bool
+    {
+        let checksums_end = CHECKSUMS_AT.saturating_add(WORD).saturating_add(WORD);
+        return self.table.get(..CHECKSUMS_AT) == other.table.get(..CHECKSUMS_AT)
+            && self.table.get(checksums_end..) == other.table.get(checksums_end..);
+    }
+}
+
 /// Append the progress table to a decrypted save. A body whose container
 /// cannot be read gets a table that says so, and the save stays viewable.
+/// `encrypted` says how the save's own file keeps the body.
 #[must_use]
-pub fn append_progress_table(mut decrypted: Vec<u8>) -> Vec<u8>
+pub(crate) fn append_progress_table(mut decrypted: Vec<u8>, encrypted: bool) -> Vec<u8>
 {
     let table = {
         let body = decrypted.get(HEADER_SIZE..).unwrap_or(&[]);
         // The table follows the save, so it starts where the save ends.
         let origin = body.len().saturating_add(TABLE_MARKER.len());
-        build_table(body, origin)
+        build_table(body, origin, encrypted)
     };
     decrypted.extend_from_slice(&table);
     return decrypted;
@@ -72,7 +147,7 @@ pub fn append_progress_table(mut decrypted: Vec<u8>) -> Vec<u8>
 
 /// Build the table for `body`; `origin` is the body offset of the byte after
 /// the marker, which the table's own locations are relative to.
-fn build_table(body: &[u8], origin: usize) -> Vec<u8>
+fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
 {
     let mut numbers = Vec::new();
     let mut sections = Sections::default();
@@ -96,6 +171,7 @@ fn build_table(body: &[u8], origin: usize) -> Vec<u8>
         write_numbers(&mut numbers, &Progress::unrecorded(), origin);
     }
     numbers.resize(SECTION_COUNTS_AT, 0);
+    overwrite(&mut numbers, ENCRYPTED_AT, u32::from(encrypted));
     for count in &sections.counts
     {
         put_u32(&mut numbers, *count);
@@ -105,12 +181,16 @@ fn build_table(body: &[u8], origin: usize) -> Vec<u8>
     table.extend_from_slice(&numbers);
     table.extend_from_slice(&sections.bytes);
     let size = u32::try_from(table.len()).unwrap_or(u32::MAX);
-    let size_at = TABLE_MARKER.len().saturating_add(4);
-    if let Some(slot) = table.get_mut(size_at..size_at.saturating_add(4))
-    {
-        slot.copy_from_slice(&size.to_be_bytes());
-    }
+    overwrite(&mut table, TABLE_MARKER.len().saturating_add(SIZE_AT), size);
     return table;
+}
+
+fn overwrite(bytes: &mut [u8], at: usize, word: u32)
+{
+    if let Some(slot) = bytes.get_mut(at..at.saturating_add(WORD))
+    {
+        slot.copy_from_slice(&word.to_be_bytes());
+    }
 }
 
 /// The single numbers from 0x10 up to the section counts.
@@ -169,6 +249,8 @@ fn write_sections(sections: &mut Sections, progress: &Progress)
     });
     sections.flags(MOSAICS, |index| return progress.mosaic_flag(index));
     write_results(sections, &progress.results);
+    sections.bytes.resize(CHARACTERS_AT.saturating_sub(SECTIONS_AT), 0);
+    sections.numbers(&progress.characters);
 }
 
 fn write_results(sections: &mut Sections, results: &Results)
@@ -244,6 +326,18 @@ impl Sections
         self.bytes.extend_from_slice(values.unwrap_or(&filler));
     }
 
+    /// A section of numbers, where one the save does not record is -1. It has
+    /// no items when none of them is recorded.
+    fn numbers(&mut self, numbers: &[Option<i32>])
+    {
+        let recorded = numbers.iter().any(Option::is_some);
+        self.counts.push(if recorded { count_u32(numbers.len()) } else { 0 });
+        for number in numbers
+        {
+            put_i32(&mut self.bytes, number.unwrap_or(NOT_RECORDED));
+        }
+    }
+
     /// A section of 24-byte records: the label, a done flag and the best
     /// result. An empty label marks a record this save cannot reach.
     fn records(&mut self, records: Option<&[ResultRecord]>, items: usize)
@@ -284,6 +378,7 @@ impl Progress
             packed: [None; 3],
             counters: vec![None; items::COUNTERS.len()],
             results: Results::default(),
+            characters: vec![None; VALUE_COUNT],
         };
     }
 

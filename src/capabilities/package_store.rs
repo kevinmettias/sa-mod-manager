@@ -599,6 +599,7 @@ pub(crate) enum BuiltinCodecCapability
     SourceIdentity,
     MapImage,
     DecryptSave,
+    EncryptSave,
     MarkerPositions,
 }
 
@@ -8382,6 +8383,7 @@ fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String
                 "source_identity" => BuiltinCodecCapability::SourceIdentity,
                 "map_image" => BuiltinCodecCapability::MapImage,
                 "decrypt_save" => BuiltinCodecCapability::DecryptSave,
+                "encrypt_save" => BuiltinCodecCapability::EncryptSave,
                 "marker_positions" => BuiltinCodecCapability::MarkerPositions,
                 _ =>
                 {

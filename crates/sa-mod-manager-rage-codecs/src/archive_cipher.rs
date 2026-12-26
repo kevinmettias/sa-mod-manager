@@ -3,13 +3,13 @@
 //! The key is found at run time in the owner's own executable by its
 //! fingerprint; it is never stored here.
 
+mod block_cipher;
+
 use std::ops::Range;
 
-use aes::{Aes256, Block};
-use aes::cipher::generic_array::GenericArray;
-use aes::cipher::{BlockDecrypt, KeyInit};
-
 use crate::{CodecError, FileSource, read_u16, read_u32};
+
+use block_cipher::BlockCipher;
 
 const BLOCK_BYTES: usize = 16;
 pub(crate) const PASSES: usize = 16;
@@ -30,7 +30,7 @@ const KEY_FINGERPRINT: [u8; 32] = [
 /// Decrypts archive tables and script bodies.
 pub struct ArchiveCipher
 {
-    cipher: Aes256,
+    cipher: BlockCipher,
 }
 
 impl ArchiveCipher
@@ -38,7 +38,7 @@ impl ArchiveCipher
     #[must_use]
     pub fn from_key(key: &[u8; KEY_BYTES]) -> Self
     {
-        return Self { cipher: Aes256::new(GenericArray::from_slice(key)) };
+        return Self { cipher: BlockCipher::new(key) };
     }
 
     /// Find the key in the owner's executable.
@@ -89,17 +89,9 @@ impl ArchiveCipher
     /// unencrypted and stays as it is.
     pub fn decrypt(&self, bytes: &mut [u8])
     {
-        let mut blocks: Vec<Block> = bytes
-            .chunks_exact(BLOCK_BYTES)
-            .map(Block::clone_from_slice)
-            .collect();
-        for _ in 0..PASSES
+        for block in bytes.as_chunks_mut::<BLOCK_BYTES>().0
         {
-            self.cipher.decrypt_blocks(&mut blocks);
-        }
-        for (chunk, block) in bytes.chunks_exact_mut(BLOCK_BYTES).zip(&blocks)
-        {
-            chunk.copy_from_slice(block);
+            self.cipher.decrypt(block, PASSES);
         }
     }
 }

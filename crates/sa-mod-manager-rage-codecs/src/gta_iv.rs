@@ -1,22 +1,32 @@
 //! What GTA IV's own files say about its map: the pause-map image and the
 //! marker positions its scripts create.
 
+pub mod activities;
+pub mod characters;
+mod item_places;
+pub mod odd_jobs;
 mod pause_map;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 mod real_data;
-mod script_positions;
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::indexing_slicing)]
+mod place_tests;
+mod script_places;
+pub mod script_positions;
+mod scripts;
+pub mod story_missions;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::indexing_slicing)]
 mod tests;
+mod world_tables;
 
 use crate::archive_cipher::ArchiveCipher;
 use crate::{CodecError, FileSource};
 
+pub use item_places::ItemPlaces;
 pub use pause_map::PauseMap;
-pub use script_positions::{
-    most_wanted_positions, pigeon_positions, position_source, stunt_jump_positions,
-};
+pub use scripts::{Edition, Scripts, position_source};
 
 const EXECUTABLE: &str = "GTAIV.exe";
 /// The folder whose files replace the base game's at run time.

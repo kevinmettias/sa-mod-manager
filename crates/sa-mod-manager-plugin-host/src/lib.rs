@@ -42,6 +42,8 @@
 //!   `rgba_ptr` in the module's memory; `{"image": {"width", "height",
 //!   "rgba_hex"}}` is accepted too and suits small images only
 //! - `decrypt_save`: `bytes_hex` -> `{"bytes_hex": string | null}`
+//! - `encrypt_save`: `bytes_hex` -> `{"bytes_hex": string | null}`: what
+//!   `decrypt_save` returned, with values changed in place, as a save file again
 //! - `item_names`: `file`, `prefix` -> `{"items": [[key, name], ...] | null}`
 //! - `marker_positions`: none -> `{"positions": [[x, y], ...] | null,
 //!   "ids": [checklist item id, ...]?}`, with one id for each position; without
@@ -144,6 +146,10 @@ const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
 /// Fuel for the `failure` export after a module trapped.
 const FAILURE_FUEL: u64 = 10_000_000;
+
+/// The operations that turn a save into plain bytes and back.
+const DECRYPT_SAVE: &str = "decrypt_save";
+const ENCRYPT_SAVE: &str = "encrypt_save";
 /// Longest failure message taken from a module.
 const MAX_FAILURE_BYTES: usize = 4096;
 /// Largest contained file range `host.find_sha256_window` reads.
@@ -1303,19 +1309,20 @@ fn parse_map_image(
         .map_err(|err| response_error(codec, "map_image", err));
 }
 
-fn parse_decrypt_save(
+fn parse_save_bytes(
     codec: &ExternalCodec,
+    operation: &str,
     text: &str,
 ) -> Result<Option<Vec<u8>>, PluginError>
 {
     let response: SaveBytesResponse =
-        serde_json::from_str(text).map_err(|err| response_error(codec, "decrypt_save", err))?;
+        serde_json::from_str(text).map_err(|err| response_error(codec, operation, err))?;
     let Some(bytes_hex) = response.bytes_hex else
     {
         return Ok(None);
     };
     let decoded = decode_hex(&bytes_hex)
-        .map_err(|err| response_error(codec, "decrypt_save", format!("invalid bytes_hex: {err}")))?;
+        .map_err(|err| response_error(codec, operation, format!("invalid bytes_hex: {err}")))?;
     return Ok(Some(decoded));
 }
 
@@ -1453,16 +1460,37 @@ pub fn native_map_image(
     return parse_map_image(codec, &text, None);
 }
 
+/// A save body in plain bytes.
 pub fn decrypt_save(
     codec: &ExternalCodec,
     install_root: &Path,
     bytes: &[u8],
 ) -> Result<Option<Vec<u8>>, PluginError>
 {
-    let mut request = base_request(codec, "decrypt_save");
+    return convert_save(codec, install_root, DECRYPT_SAVE, bytes);
+}
+
+/// The save file for what `decrypt_save` returned, with its values changed.
+pub fn encrypt_save(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    return convert_save(codec, install_root, ENCRYPT_SAVE, bytes);
+}
+
+fn convert_save(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    operation: &str,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    let mut request = base_request(codec, operation);
     request.bytes_hex = Some(encode_hex(bytes));
     let run = execute(codec, install_root, &request)?;
-    return parse_decrypt_save(codec, &run.text);
+    return parse_save_bytes(codec, operation, &run.text);
 }
 
 pub fn native_decrypt_save(
@@ -1472,10 +1500,31 @@ pub fn native_decrypt_save(
     bytes: &[u8],
 ) -> Result<Option<Vec<u8>>, PluginError>
 {
-    let mut request = base_request(codec, "decrypt_save");
+    return native_convert_save(plugin, codec, install_root, DECRYPT_SAVE, bytes);
+}
+
+pub fn native_encrypt_save(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    return native_convert_save(plugin, codec, install_root, ENCRYPT_SAVE, bytes);
+}
+
+fn native_convert_save(
+    plugin: &dyn NativePlugin,
+    codec: &ExternalCodec,
+    install_root: &Path,
+    operation: &str,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, PluginError>
+{
+    let mut request = base_request(codec, operation);
     request.bytes_hex = Some(encode_hex(bytes));
     let text = execute_native(plugin, codec, install_root, &request)?;
-    return parse_decrypt_save(codec, &text);
+    return parse_save_bytes(codec, operation, &text);
 }
 
 pub fn marker_positions(

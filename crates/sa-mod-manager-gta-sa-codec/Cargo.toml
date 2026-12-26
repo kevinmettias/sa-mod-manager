@@ -2,7 +2,7 @@
 name = "sa-mod-manager-gta-sa-codec"
 version = "0.1.0"
 edition = "2024"
-description = "GTA San Andreas codecs: the radar map from gta3.img and collectible positions from the mission script and map files"
+description = "GTA San Andreas codecs: the radar map from gta3.img and checklist item positions from the mission script and map files"
 
 [lints]
 workspace = true

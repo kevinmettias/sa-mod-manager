@@ -3,12 +3,16 @@
 use std::path::Path;
 use eframe::egui::{self, pos2};
 use super::MapAction;
-use super::super::state_marks::{state_color, state_word};
+use super::canvas::{own_part, mark_of};
+use super::place::Place;
+use super::super::state_marks::{mark_icon, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::ShownMap;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 const CARD_WIDTH: f32 = 280.0;
 const CARD_MARGIN: f32 = 12.0;
+/// The part of the map's height the items of one place may take before they scroll.
+const ITEMS_SHARE: f32 = 0.5;
 
 pub(super) fn marker_card(
     ui: &egui::Ui,
@@ -19,14 +23,22 @@ pub(super) fn marker_card(
 ) -> Option<MapAction>
 {
     let mut action = None;
+    let place = Place::of(map, marker);
     let from_right = CARD_WIDTH + CARD_MARGIN * 3.0;
     let corner = pos2(canvas.right() - from_right, canvas.top() + CARD_MARGIN);
     egui::Area::new(egui::Id::new("map_marker_card")).fixed_pos(corner).show(ui.ctx(), |ui| {
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);
             ui.horizontal(|ui| {
-                ui.add(egui::Label::new(egui::RichText::new(&marker.item_name).heading()).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(place.name(marker)).heading()).wrap());
             });
+            if place.is_shared()
+            {
+                ui.label(place.summary());
+                action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE);
+                ui.separator();
+                ui.add(egui::Label::new(egui::RichText::new(&marker.item_name).strong()).wrap());
+            }
             ui.horizontal(|ui| {
                 ui.label(map.category_name(&marker.category));
                 ui.colored_label(state_color(marker.state), state_word(marker.state));
@@ -56,6 +68,10 @@ pub(super) fn marker_card(
                 });
             }
             ui.horizontal(|ui| {
+                if ui.button("Find in save").on_hover_text("Open the save editor on this item's record").clicked()
+                {
+                    action = Some(MapAction::EditSelected);
+                }
                 if ui.button("Copy link").on_hover_text("The command that opens the map on this marker").clicked()
                 {
                     ui.ctx().copy_text(marker_command(game_root, map, marker));
@@ -66,6 +82,43 @@ pub(super) fn marker_card(
                 }
             });
         });
+    });
+    return action;
+}
+
+/// Everything at the place of the selected item; clicking one selects it.
+fn place_items(
+    ui: &mut egui::Ui,
+    map: &ShownMap,
+    place: &Place<'_>,
+    selected: &MapMarker,
+    height: f32,
+) -> Option<MapAction>
+{
+    let mut action = None;
+    let name = place.name(selected);
+    let is_of_one_category = place.is_of_one_category();
+    egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height).show(ui, |ui| {
+        for (index, item) in &place.items
+        {
+            ui.horizontal(|ui| {
+                mark_icon(ui, mark_of(map, item), state_color(item.state));
+                let text = own_part(&item.item_name, name);
+                let text = if is_of_one_category
+                {
+                    text.to_string()
+                }
+                else
+                {
+                    format!("{text} ({})", map.category_name(&item.category))
+                };
+                let is_selected = std::ptr::eq(*item, selected);
+                if ui.add(egui::SelectableLabel::new(is_selected, text)).clicked()
+                {
+                    action = Some(MapAction::Select(*index));
+                }
+            });
+        }
     });
     return action;
 }

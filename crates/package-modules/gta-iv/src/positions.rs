@@ -1,4 +1,4 @@
-//! Where the collectibles of GTA IV are, read from the game's scripts.
+//! Where the items of GTA IV's checklists are, read from the game's scripts.
 //!
 //! A codec that finds nothing refuses with the reason. An empty answer would
 //! leave a checklist without places on the map and nobody would know why.
@@ -6,39 +6,110 @@
 use sa_mod_manager_wasm_codec_guest::GameFolder;
 use sa_mod_manager_wasm_codec_guest::answers::files_identity;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
-use sa_mod_manager_rage_codecs::{CodecError, gta_iv};
+use sa_mod_manager_rage_codecs::CodecError;
+use sa_mod_manager_rage_codecs::gta_iv::{
+    self, Edition, ItemPlaces, Scripts, activities, characters, odd_jobs, script_positions,
+    story_missions,
+};
 use serde_json::{Value, json};
 
-type Reader = fn(&GameFolder) -> Result<Vec<[f64; 2]>, CodecError>;
+type Reader = fn(&Scripts<'_, GameFolder>) -> Result<ItemPlaces, CodecError>;
 
-const READERS: [(&str, Reader); 3] = [
-    ("gta-iv.stunt-jump-positions", gta_iv::stunt_jump_positions::<GameFolder>),
-    ("gta-iv.pigeon-positions", gta_iv::pigeon_positions::<GameFolder>),
-    ("gta-iv.most-wanted-positions", gta_iv::most_wanted_positions::<GameFolder>),
+/// What each codec reads, by its id between `gta-iv.` and `-positions`.
+const BASE_READERS: &[(&str, Reader)] = &[
+    ("story-mission", story_missions::story_missions),
+    ("race", odd_jobs::races),
+    ("minigame", activities::minigames),
+    ("exotic-export", odd_jobs::exotic_exports),
+    ("assassination", odd_jobs::assassinations),
+    ("friend-activity", activities::friend_activities),
+    ("random-character", characters::random_characters),
+    ("random-character-met", characters::random_characters_met),
+    ("drug-delivery", odd_jobs::drug_deliveries),
+    ("car-theft", odd_jobs::car_thefts),
+    ("stunt-jump", script_positions::stunt_jumps),
+    ("pigeon", script_positions::pigeons),
+    ("most-wanted", script_positions::most_wanted),
 ];
 
-fn reader(codec_id: &str) -> Reader
+const LOST_AND_DAMNED_READERS: &[(&str, Reader)] = &[
+    ("tlad-story-mission", story_missions::lost_and_damned_missions),
+    ("tlad-bike-theft", odd_jobs::bike_thefts),
+    ("tlad-dirty-laundry", odd_jobs::dirty_laundry),
+    ("tlad-minigame", activities::lost_and_damned_minigames),
+    ("tlad-friend-activity", activities::lost_and_damned_friend_activities),
+    ("tlad-random-character", characters::lost_and_damned_characters),
+    ("tlad-seagull", script_positions::seagulls),
+    ("tlad-gang-war", odd_jobs::gang_wars),
+    ("tlad-bike-race", odd_jobs::bike_races),
+    ("tlad-stunt-jump", script_positions::stunt_jumps),
+];
+
+const GAY_TONY_READERS: &[(&str, Reader)] = &[
+    ("tbogt-story-mission", story_missions::gay_tony_missions),
+    ("tbogt-full-score", story_missions::gay_tony_scores),
+    ("tbogt-club-management", activities::club_shifts),
+    ("tbogt-minigame", activities::gay_tony_minigames),
+    ("tbogt-friend-activity", activities::gay_tony_friend_activities),
+    ("tbogt-random-character", characters::gay_tony_characters),
+    ("tbogt-seagull", script_positions::seagulls),
+    ("tbogt-drug-war", odd_jobs::drug_wars),
+    ("tbogt-triathlon", activities::triathlons),
+    ("tbogt-base-jump", odd_jobs::base_jumps),
+    ("tbogt-stunt-jump", script_positions::stunt_jumps),
+];
+
+const EDITIONS: [(Edition, &[(&str, Reader)]); 3] = [
+    (Edition::Base, BASE_READERS),
+    (Edition::LostAndDamned, LOST_AND_DAMNED_READERS),
+    (Edition::BalladOfGayTony, GAY_TONY_READERS),
+];
+
+fn reader(codec_id: &str) -> (Edition, Reader)
 {
-    let known = READERS.iter().find(|(id, _)| return *id == codec_id);
-    let Some((_, read)) = known else
+    let wanted = codec_id
+        .strip_prefix("gta-iv.")
+        .and_then(|rest| return rest.strip_suffix("-positions"))
+        .unwrap_or(codec_id);
+    for (edition, readers) in EDITIONS
     {
-        refuse(format!(
-            "codec `{codec_id}` names no collectible; the known ones are {}",
-            READERS.map(|(id, _)| return id).join(", ")
-        ));
-    };
-    return *read;
+        if let Some((_, read)) = readers.iter().find(|(name, _)| return *name == wanted)
+        {
+            return (edition, *read);
+        }
+    }
+    let known: Vec<String> = EDITIONS
+        .iter()
+        .flat_map(|(_, readers)| return readers.iter())
+        .map(|(name, _)| return format!("gta-iv.{name}-positions"))
+        .collect();
+    refuse(format!(
+        "codec `{codec_id}` names no kind of place; the known ones are {}",
+        known.join(", ")
+    ));
 }
 
 pub(crate) fn source_identity(codec_id: &str) -> Value
 {
-    let _ = reader(codec_id);
-    let source = gta_iv::position_source(&GameFolder).unwrap_or_else(|reason| refuse(reason));
+    let (edition, _) = reader(codec_id);
+    let source =
+        gta_iv::position_source(&GameFolder, edition).unwrap_or_else(|reason| refuse(reason));
     return files_identity(&[source]);
 }
 
 pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
-    let positions = reader(codec_id)(&GameFolder).unwrap_or_else(|reason| refuse(reason));
-    return json!({ "positions": positions });
+    let (edition, read) = reader(codec_id);
+    let places = Scripts::open(&GameFolder, edition)
+        .and_then(|scripts| return read(&scripts))
+        .unwrap_or_else(|reason| refuse(reason));
+    return match places
+    {
+        ItemPlaces::Listed(positions) => json!({ "positions": positions }),
+        ItemPlaces::Named(items) =>
+        {
+            let (ids, positions): (Vec<String>, Vec<[f64; 2]>) = items.into_iter().unzip();
+            json!({ "positions": positions, "ids": ids })
+        }
+    };
 }

@@ -51,6 +51,8 @@ pub(crate) struct Checksum
 {
     pub(crate) stored: u32,
     pub(crate) computed: u32,
+    /// Where the hash is stored in the body.
+    pub(crate) at: usize,
 }
 
 /// A parsed container over a decrypted save body.
@@ -247,8 +249,10 @@ fn read_checksum(body: &[u8], chunk: Chunk) -> Option<Checksum>
     let mut state = jooat_update(CHECKSUM_SEED, body.get(..zeroed_from)?);
     state = jooat_update(state, &[0u8; 8]);
     state = jooat_update(state, body.get(zeroed_to..chunk.end)?);
+    let at = chunk.start.checked_add(12)?;
     return Some(Checksum {
-        stored: read_u32_be(body, chunk.start.checked_add(12)?)?,
+        stored: read_u32_be(body, at)?,
         computed: jooat_digest(state),
+        at,
     });
 }

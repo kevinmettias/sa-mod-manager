@@ -212,6 +212,29 @@ fn raw_view_diff_lists_changed_fields_and_unmapped_ranges()
     assert!(!view.style_at(5).changed);
 }
 
+/// Two fields can be bits of one byte; only the one that changed is listed.
+#[test]
+fn raw_view_diff_leaves_out_the_unchanged_bits_of_a_changed_byte()
+{
+    let bits = |name: &str, offset: u8| {
+        return format!(
+            "\n[[format.field]]\npath = \"flags.{name}\"\nat = 17\ntype = \"bits\"\nbit_offset = {offset}\nbit_count = 1\n"
+        );
+    };
+    let text = format!("{LAYOUT}{}{}", bits("first", 0), bits("second", 1));
+    let layout = parse_save_layout(&text).expect("layout parses");
+    let save_format = layout.match_file("sample.demo", 24).expect("format matches");
+    let left_bytes = fixture_bytes();
+    let mut right_bytes = left_bytes.clone();
+    *right_bytes.get_mut(17).expect("byte 17") = 0b10;
+    let left = save_format.interpret(&left_bytes).expect("interpret");
+    let right = save_format.interpret(&right_bytes).expect("interpret");
+    let view = RawView::build_with_diff(left_bytes, left, &right_bytes, &right);
+    let paths: Vec<String> =
+        view.diff.expect("diff").changed_fields.into_iter().map(|field| return field.path).collect();
+    assert_eq!(paths, ["flags.second"]);
+}
+
 #[test]
 fn raw_view_html_contains_one_highlighted_span_per_field_and_no_network()
 {

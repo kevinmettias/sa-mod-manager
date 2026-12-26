@@ -6,11 +6,12 @@ use super::super::san_andreas_mod_ui::{RawTreeLine, SaveEditorLoaded, SaveEditor
 use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, read_save, enumerate};
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;
-use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence};
+use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, FieldType};
 
 mod window_frame;
 mod edit_controls;
 mod field_rows;
+mod item_rows;
 mod raw_tab;
 
 pub(super) use self::window_frame::save_editor_draw_window;
@@ -21,6 +22,7 @@ pub(super) use self::edit_controls::save_editor_new_address;
 pub(super) use self::edit_controls::save_editor_preset;
 pub(super) use self::edit_controls::save_editor_stage_value;
 pub(super) use self::field_rows::save_editor_rows;
+pub(super) use self::item_rows::WantedItem;
 
 /// The floating Save Editor window: browse typed save fields by block, search,
 /// stage edits with validation, preview the staged diff, and write either in
@@ -57,6 +59,19 @@ impl SanAndreasModUi
     pub(in crate::ui) fn open_save_editor_for(&mut self, path: &str)
     {
         self.save_editor.open = true;
+        let editor = &mut self.save_editor;
+        if let Some(loaded) = editor.loaded.as_ref().filter(|_| return !editor.edits.is_empty())
+        {
+            // Edits that are not written yet are not thrown away.
+            if loaded.path != Path::new(path)
+            {
+                editor.error = Some(format!(
+                    "{} has edits that are not written yet; apply or discard them before opening {path}",
+                    loaded.path.display()
+                ));
+            }
+            return;
+        }
         self.save_editor.path_input = path.to_string();
         self.save_editor_load_path();
     }
@@ -360,7 +375,14 @@ pub(super) fn load_save_editor(path: &str, game_root: &Path) -> Result<SaveEdito
             // decides by the save's own structure, not by an adapter name.
             return match load_builtin_save_editor(path_buf.clone())
             {
-                Ok(loaded) => Ok(loaded),
+                Ok(mut loaded) =>
+                {
+                    if let Err(err) = self::item_rows::describe_rows(&mut loaded, &route, &bytes)
+                    {
+                        loaded.notes.push(format!("the fields are not described: {err}"));
+                    }
+                    Ok(loaded)
+                }
                 Err(error) =>
                 {
                     crate::logging::log_debug!(
@@ -381,15 +403,20 @@ fn package_field_editable(field: &AnnotatedField) -> bool
     return field.edit.is_some() && !matches!(field.confidence, Confidence::Inferred | Confidence::Unknown);
 }
 
-/// The row one package field shows; `group` is its category's number.
-fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
+/// What a package field is, and its unit.
+fn package_note(field: &AnnotatedField) -> String
 {
-    let note = match (field.description.trim(), field.unit.trim())
+    return match (field.description.trim(), field.unit.trim())
     {
         (description, "" | "none") => description.to_string(),
         ("", unit) => unit.to_string(),
         (description, unit) => format!("{description} ({unit})"),
     };
+}
+
+/// All the package says about one field.
+fn package_details(field: &AnnotatedField) -> String
+{
     let confidence = match field.confidence
     {
         Confidence::Verified => "verified",
@@ -397,22 +424,50 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         Confidence::Inferred => "inferred, so it cannot be edited",
         Confidence::Unknown => "not established, so it cannot be edited",
     };
+    let bounds = field.edit.as_ref().filter(|_| return package_field_editable(field)).map_or_else(String::new, |edit| {
+        // The bounds are of the number in the file, and the row shows it scaled.
+        let shown = |bound: &serde_json::Number| {
+            let scaled = field.scale.zip(bound.as_f64()).map(|(scale, bound)| return bound * scale);
+            return scaled.map_or_else(|| return bound.to_string(), |bound| return bound.to_string());
+        };
+        return match (edit.min.as_ref().map(shown), edit.max.as_ref().map(shown))
+        {
+            (Some(min), Some(max)) => format!("\ntakes {min} to {max}"),
+            (Some(min), None) => format!("\ntakes {min} or more"),
+            (None, Some(max)) => format!("\ntakes {max} or less"),
+            (None, None) => String::new(),
+        };
+    });
+    return format!(
+        "{}\n{}\ntype {} at {:#x} to {:#x}\nmeaning {confidence}{bounds}\nsource: {}",
+        field.path,
+        package_note(field),
+        field.kind.name(),
+        field.offset,
+        field.offset.saturating_add(field.length),
+        field.source
+    );
+}
+
+/// Whether a field is yes or no, so that a box to tick says it best.
+fn is_flag(field: &AnnotatedField) -> bool
+{
+    return field.kind == FieldType::Bool8 || field.bits.is_some_and(|bits| return bits.count == 1);
+}
+
+/// The row one package field shows; `group` is its category's number.
+fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
+{
     return SaveEditorRow {
         address: field.path.clone(),
         value: crate::cli::saves::layout::display_field(field),
         block: group,
-        kind: FieldKind::Text,
-        details: format!(
-            "{}\n{note}\ntype {} at {:#x} to {:#x}\nmeaning {confidence}\nsource: {}",
-            field.path,
-            field.kind.name(),
-            field.offset,
-            field.offset.saturating_add(field.length),
-            field.source
-        ),
-        note,
+        kind: if is_flag(field) { FieldKind::Bool } else { FieldKind::Text },
+        details: package_details(field),
+        note: package_note(field),
+        items: Vec::new(),
         editable: package_field_editable(field),
-        text_input: true,
+        text_input: !is_flag(field),
     };
 }
 
@@ -440,6 +495,8 @@ fn load_package_save_editor(
 {
     let annotated = route.interpret(&bytes)?;
     let view_bytes = route.decode_bytes(&bytes)?;
+    let mut notes = Vec::new();
+    let item_fields = self::item_rows::item_fields_or_note(&route, &annotated, &mut notes);
     let mut rows = Vec::new();
     let mut originals = BTreeMap::new();
     let mut categories: BTreeMap<String, usize> = BTreeMap::new();
@@ -447,7 +504,7 @@ fn load_package_save_editor(
     {
         let next = categories.len();
         let group = *categories.entry(field.category.clone()).or_insert(next);
-        let row = package_row(field, group);
+        let row = package_row(field, group).holding(item_fields.at(&field.path));
         originals.insert(row.address.clone(), row.value.clone());
         rows.push(row);
     }
@@ -478,7 +535,7 @@ fn load_package_save_editor(
     let summary = format!(
         "{} read by package {package_name}; checksum {}; {} fields, {} of them editable",
         annotated.format,
-        checksum.as_deref().unwrap_or("none"),
+        checksum.as_deref().unwrap_or(if route.is_decoded() { "checked by the package" } else { "none" }),
         rows.len(),
         rows.iter().filter(|row| return row.editable).count()
     );
@@ -499,7 +556,7 @@ fn load_package_save_editor(
         raw_tree,
         originals,
         summary,
-        notes: Vec::new(),
+        notes,
         regions,
     });
 }
@@ -523,6 +580,7 @@ fn load_builtin_save_editor(path_buf: PathBuf) -> Result<SaveEditorLoaded, AppEr
             kind: field.kind,
             note: String::new(),
             details: String::new(),
+            items: Vec::new(),
             editable: true,
             text_input: false,
         });
@@ -674,7 +732,33 @@ mod tests
                 max: None,
             }),
             in_file_name: false,
+            bits: None,
         };
+    }
+
+    #[test]
+    fn save_editor_package_rows_say_what_a_field_takes_and_tick_what_is_yes_or_no()
+    {
+        use crate::capabilities::save_layout::annotated::{BitRange, Confidence};
+        let mut field = annotated_field(Confidence::Verified, true);
+        field.edit = Some(crate::capabilities::save_layout::annotated::EditBounds {
+            min: Some(0.into()),
+            max: Some(500.into()),
+        });
+        field.scale = Some(0.5);
+        let row = package_row(&field, 0);
+        assert!(row.details.contains("takes 0 to 250"), "{}", row.details);
+        assert!(row.text_input);
+
+        field.confidence = Confidence::Inferred;
+        assert!(!package_row(&field, 0).details.contains("takes"), "a field that cannot be edited takes nothing");
+
+        field.kind = FieldType::Bits;
+        field.bits = Some(BitRange { from: 3, count: 1 });
+        let flag = package_row(&field, 0);
+        assert!(flag.kind == FieldKind::Bool && !flag.text_input);
+        field.bits = Some(BitRange { from: 3, count: 2 });
+        assert!(package_row(&field, 0).text_input, "two bits are a number");
     }
 
     #[test]

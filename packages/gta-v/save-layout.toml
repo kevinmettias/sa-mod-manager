@@ -9,19 +9,24 @@
 # so the codec finds each value by name and the table gives it a fixed place.
 # A section the save does not record has the count 0, and a number it does not
 # record is -1. Sources: docs/formats/gta-v-save.md.
+#
+# The values of the three characters can be edited: the codec writes the ones
+# that changed back into the body by name, with the points the game adds up for
+# a skill, computes the checksums again and encrypts the body.
 
 [[format]]
 id = "pc-save"
 match = { name_glob = "SGTA5????" }
 route = true
 decode = "gta-v.save"
+encode = "gta-v.save"
 endian = "big"
 
 # The end of the marker the progress table starts with; every offset of the
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-2"
+marker = "GTA-V-PROGRESS-3"
 position = "after"
 
 [[format.field]]
@@ -51,6 +56,306 @@ category = "header"
 description = "JOOAT checksum over the byte-swapped version word and title, stored big-endian at 0x104; verified by the gta-v.save codec."
 confidence = "verified"
 source = "real save layout; HTOS crypto notes; owner saves 2026-12-15"
+
+[[format.field]]
+path = "michael.cash"
+at = { anchor = "table", plus = 0x2c80 }
+type = "i32"
+category = "michael"
+description = "Cash in dollars."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 2147483647 }
+
+[[format.field]]
+path = "michael.special_ability"
+at = { anchor = "table", plus = 0x2c84 }
+type = "i32"
+category = "michael"
+description = "Special ability, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.stamina"
+at = { anchor = "table", plus = 0x2c88 }
+type = "i32"
+category = "michael"
+description = "Stamina, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.strength"
+at = { anchor = "table", plus = 0x2c8c }
+type = "i32"
+category = "michael"
+description = "Strength, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.lung_capacity"
+at = { anchor = "table", plus = 0x2c90 }
+type = "i32"
+category = "michael"
+description = "Lung capacity, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.driving"
+at = { anchor = "table", plus = 0x2c94 }
+type = "i32"
+category = "michael"
+description = "Driving, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.flying"
+at = { anchor = "table", plus = 0x2c98 }
+type = "i32"
+category = "michael"
+description = "Flying, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.shooting"
+at = { anchor = "table", plus = 0x2c9c }
+type = "i32"
+category = "michael"
+description = "Shooting, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.stealth"
+at = { anchor = "table", plus = 0x2ca0 }
+type = "i32"
+category = "michael"
+description = "Stealth, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "michael.armour"
+at = { anchor = "table", plus = 0x2ca4 }
+type = "i32"
+category = "michael"
+description = "Body armour, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.cash"
+at = { anchor = "table", plus = 0x2ca8 }
+type = "i32"
+category = "franklin"
+description = "Cash in dollars."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 2147483647 }
+
+[[format.field]]
+path = "franklin.special_ability"
+at = { anchor = "table", plus = 0x2cac }
+type = "i32"
+category = "franklin"
+description = "Special ability, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.stamina"
+at = { anchor = "table", plus = 0x2cb0 }
+type = "i32"
+category = "franklin"
+description = "Stamina, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.strength"
+at = { anchor = "table", plus = 0x2cb4 }
+type = "i32"
+category = "franklin"
+description = "Strength, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.lung_capacity"
+at = { anchor = "table", plus = 0x2cb8 }
+type = "i32"
+category = "franklin"
+description = "Lung capacity, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.driving"
+at = { anchor = "table", plus = 0x2cbc }
+type = "i32"
+category = "franklin"
+description = "Driving, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.flying"
+at = { anchor = "table", plus = 0x2cc0 }
+type = "i32"
+category = "franklin"
+description = "Flying, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.shooting"
+at = { anchor = "table", plus = 0x2cc4 }
+type = "i32"
+category = "franklin"
+description = "Shooting, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.stealth"
+at = { anchor = "table", plus = 0x2cc8 }
+type = "i32"
+category = "franklin"
+description = "Stealth, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "franklin.armour"
+at = { anchor = "table", plus = 0x2ccc }
+type = "i32"
+category = "franklin"
+description = "Body armour, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.cash"
+at = { anchor = "table", plus = 0x2cd0 }
+type = "i32"
+category = "trevor"
+description = "Cash in dollars."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 2147483647 }
+
+[[format.field]]
+path = "trevor.special_ability"
+at = { anchor = "table", plus = 0x2cd4 }
+type = "i32"
+category = "trevor"
+description = "Special ability, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.stamina"
+at = { anchor = "table", plus = 0x2cd8 }
+type = "i32"
+category = "trevor"
+description = "Stamina, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.strength"
+at = { anchor = "table", plus = 0x2cdc }
+type = "i32"
+category = "trevor"
+description = "Strength, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.lung_capacity"
+at = { anchor = "table", plus = 0x2ce0 }
+type = "i32"
+category = "trevor"
+description = "Lung capacity, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.driving"
+at = { anchor = "table", plus = 0x2ce4 }
+type = "i32"
+category = "trevor"
+description = "Driving, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.flying"
+at = { anchor = "table", plus = 0x2ce8 }
+type = "i32"
+category = "trevor"
+description = "Flying, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.shooting"
+at = { anchor = "table", plus = 0x2cec }
+type = "i32"
+category = "trevor"
+description = "Shooting, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.stealth"
+at = { anchor = "table", plus = 0x2cf0 }
+type = "i32"
+category = "trevor"
+description = "Stealth, 0 to 100."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
+
+[[format.field]]
+path = "trevor.armour"
+at = { anchor = "table", plus = 0x2cf4 }
+type = "i32"
+category = "trevor"
+description = "Body armour, 0 to 100."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+edit = { min = 0, max = 100 }
 
 [[format.field]]
 path = "psint.magic"
@@ -160,6 +465,15 @@ category = "counters"
 description = "Missions, strangers and rampages the game has given a gold medal for, by its own counter; -1 when not recorded."
 confidence = "verified"
 source = "script save member iMissionGolds; equals the golds in the results of the owner's saves 2026-12-26"
+
+[[format.field]]
+path = "table.encrypted"
+at = { anchor = "table", plus = 0x2c }
+type = "u32"
+category = "table"
+description = "1 when the file keeps the body encrypted, as the game writes it."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
 
 [[format.field]]
 path = "counters.missions_completed"
@@ -576,6 +890,15 @@ category = "table"
 description = "Items recorded in the for-sale signs section; 0 when the save does not record it."
 confidence = "verified"
 source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.characters_count"
+at = { anchor = "table", plus = 0xfc }
+type = "u32"
+category = "table"
+description = "How many values of the three characters the save records."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
 
 [[format.array]]
 path = "completion.list"

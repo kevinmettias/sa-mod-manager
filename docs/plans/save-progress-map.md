@@ -2,7 +2,7 @@
 
 The manager reads a game's saves and shows four things from them: every known
 field (some can be edited), the raw bytes coloured by field, a checklist of what
-is left for a true 100%, and a map of the collectibles still missing. The engines
+is left for a true 100%, and a map of the items still missing. The engines
 know no game. Each game describes itself in data files in its package.
 
 This page says what works, how the data files are written, what was decided and
@@ -30,15 +30,19 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 
 | Game | Fields that can be edited | Checklist | Map |
 |---|---|---|---|
-| GTA San Andreas | money, and everything in the built-in editor | 23 categories, 566 items; the 187 points of the game's own percentage are all listed | 1536 × 1536, 320 markers |
-| Saints Row 2 | cash | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 247 markers |
-| GTA IV | money, displayed money, health, armor and their maximums (app only) | 15 categories, 504 items for the base game; 11 and 182 for The Lost and Damned; 11 and 211 for The Ballad of Gay Tony; each complete exactly when the game says 100% | 6144 × 6144, 280 markers for the base game, none for the episodes |
-| GTA V (Legacy and Enhanced) | none | 30 categories, 859 items in the owner's save, gold medals and extra content included | 2048 × 3072, no markers (OD3) |
-| Saints Row: The Third | cash (app only) | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
+| GTA San Andreas | money, and everything in the built-in editor | 23 categories, 566 items; the 187 points of the game's own percentage are all listed | 1536 × 1536, 556 of the 566 items; the rest have no place of their own |
+| Saints Row 2 | cash, respect, style, clock, weapons and ammunition, abilities, stores, homies, unlocks, and the records of tags, stunts, races, hitman lists, chop shops and cribs | 16 categories, 706 items; diversion levels come from `profile.dat` beside the save | 2048 × 2048, 623 items; the 76 diversion levels have no place, and 7 items of Gentlemen of the Row have one only while its files are in the game folder |
+| GTA IV | money, displayed money, health, armor and their maximums, the rounds of each weapon the player has, the hour of the day | 15 categories, 504 items for the base game; 11 and 182 for The Lost and Damned; 11 and 211 for The Ballad of Gay Tony; each complete exactly when the game says 100% | 6144 × 6144; 481 items for the base game, 186 and 216 for the episodes |
+| GTA V (Legacy and Enhanced) | for each of the three characters: cash, special ability, the seven skills, armour | 30 categories, 859 items in the owner's save, gold medals and extra content included | 2048 × 3072; the places come from the user's own `map.toml` (OD3), which can hold all but about 40 items |
+| Saints Row: The Third | cash | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
 
-Marker counts are items whose position the installed game's files give.
+Except for GTA V, the marker counts are items whose place the installed game's files give.
+Work to do is placed where it starts, a territory in its middle.
 
-In the app these are the Saves, Completion and Map tabs. On the command line:
+In the app these are the Saves, Completion and Map tabs. A field that holds a checklist
+item is listed by the item's name (`Races: Motorcycle race`), which the search finds, in
+the app and in `saves layout`. A right-click on an item in the checklist, or "Find in
+save" on a marker's card, opens the save editor on that item's record. On the command line:
 
 | Command | Does |
 |---|---|
@@ -102,7 +106,7 @@ depends = ["volition-vpp >= 0.1.0"]
 `codecs.toml` declares the package's modules. A `[[builtin]]` entry has `module`,
 `contract`, `capabilities` and either one `id` or a family, `namespace` and
 `suffix`, such as every `gta-sa.…-positions`. The capabilities are `item_names`,
-`source_identity`, `map_image`, `marker_positions` and `decrypt_save`.
+`source_identity`, `map_image`, `marker_positions`, `decrypt_save` and `encrypt_save`.
 
 ### Save layouts (`save-layout.toml`)
 
@@ -114,6 +118,7 @@ endian = "little"
 struct_size = 0x3AC00            # optional: bytes past the end of the file read as zero
 route = true                     # optional, see below
 decode = "gta-v.save"            # optional: a codec that decodes the file first
+encode = "gta-v.save"            # optional: and one that encodes it again, so that fields can take `edit`
 
 [[format.anchor]]                # optional: for formats framed by markers
 id = "block"
@@ -174,8 +179,14 @@ to = 0x39C75
   Without it those commands use the package's save plugin, which only GTA San
   Andreas has. Every other package sets it. `saves layout`, `saves raw`, the
   checklist, the map and the app work without it.
-- **`decode`:** a format that a codec decodes first is read-only, and a layout that
-  puts `edit` on one of its fields is refused.
+- **`decode`, `encode`:** the codecs that turn the file into the bytes the layout
+  describes, and back. `encode` gets those bytes with the values changed in place and
+  returns the finished file, with any checksum inside it made new. Without `encode` a
+  decoded format is read-only, and a layout that puts `edit` on a field is refused.
+- **`edit`** takes the bounds of the stored number. A `bits` field can take it too; the
+  other bits of its bytes stay as they are.
+- An edit that finishes or undoes checklist items also moves the save's own total of
+  them, the category's `verify_count`, by as many, unless the edit sets the total too.
 - An edit is refused for a field whose confidence is `inferred` or `unknown`. An
   accepted one is backed up, written with a new checksum, read again and verified.
 
@@ -282,6 +293,11 @@ calibration = [                  # none, or at least two pairs
 [[layer]]
 category = "cds"                 # a checklist category
 position = { codec = "saints-row-2.cds-positions" }
+
+[[layer]]
+category = "activities"
+shared = true                    # the place `crowd_ht` holds the items `crowd_ht-1`, `crowd_ht-2` and so on
+position = { codec = "saints-row-2.activity-positions" }
 ```
 
 - The image source takes `grid = [columns, rows]` for a picture made of tiles, or
@@ -295,6 +311,8 @@ position = { codec = "saints-row-2.cds-positions" }
 - Positions join the checklist by item id when the game's files name the items, and
   otherwise by order. If the numbers then differ, no item is placed and the map
   says so.
+- Items at the very same position are one place. The map shows one marker there with
+  the number still missing, and the marker's card lists them all.
 - Pictures and positions are read from the user's install when the map opens. They
   are never shipped or committed (OD3).
 - A user can calibrate a map in the app. The pairs are stored in
@@ -314,7 +332,11 @@ world_max = [3000.0, 3000.0]     # the area of the game's own map
 
 [[layer]]
 category = "letter-scraps"       # a checklist category
-positions = [[1026.7, -3026.1]]  # one place for each item, in checklist order
+positions = [[100.0, -200.0]]  # one place for each item, in checklist order
+
+[[layer]]
+category = "missions"
+places = { "prologue" = [300.0, -400.0] }   # or places by the items' ids; `shared` works here too
 ```
 
 A picture given without an area needs a package that states its bounds, or a
@@ -372,11 +394,13 @@ the game, save, compare.
 ## What is left
 
 - **GTA IV:** the checklist covers everything the base game and both episodes count
-  toward 100%, mission by mission. Not told apart: which seagulls and base jumps are
-  left, and which of the four random characters that do not count.
+  toward 100%, mission by mission. Not told apart: which seagulls, base jumps and
+  exotic exports are left, and which of the four random characters that do not count.
 - **GTA V:** the save does not prove gold in the stunt plane time trials or the seven
   secret peyote plants, so the checklist leaves them out
   ([format page](../formats/gta-v-save.md#results-medals-and-extra-content)).
+- **Edited saves in the games:** every editable field was checked on copies of real saves
+  against what the games' own code reads. No edited save has been loaded in a game yet.
 - **GTA San Andreas:** the gold medals of the four schools and the triathlons have no
   proven place in the save.
 - **Saints Row 2, in the game:** crack one safe between two saves, and save after

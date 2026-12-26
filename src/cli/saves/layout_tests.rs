@@ -188,7 +188,7 @@ fn sr2_save_layout_interprets_the_fixture_with_literal_values()
         std::cmp::Ordering::Equal
     );
     assert_eq!(cash.unit, "USD");
-    assert_eq!(cash.confidence, Confidence::Documented);
+    assert_eq!(cash.confidence, Confidence::Verified);
     assert_eq!(
         cash.scale.map(|scale| scale.total_cmp(&0.01)),
         Some(std::cmp::Ordering::Equal)
@@ -447,5 +447,46 @@ in_file_name = true
     assert!(!source.exists());
     assert_eq!(fs::read(&destination).expect("read renamed save"), vec![b'n', b'e', b'w', 0, 0, 0, 0, 0]);
     assert_eq!(fs::read(report.backup.as_deref().expect("backup")).expect("read backup"), original);
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+/// The game adds one to its own total when a stunt is found, so the editor does
+/// too, by as many as the edits find or lose.
+#[test]
+fn sr2_save_layout_moves_the_saves_own_total_with_the_stunts_it_counts()
+{
+    const TOTAL: &str = "collectibles.stunt_jumps_found";
+    let root = temp_root("totals");
+    let route = sr2_route();
+    let mut original = fixture_bytes();
+    let blank = route.interpret(&original).expect("interpret the fixture");
+    let mut put = |path: &str, bytes: &[u8]| {
+        let at = annotated_field(&blank, path).offset;
+        original.get_mut(at..at.saturating_add(bytes.len())).expect("inside the save").copy_from_slice(bytes);
+    };
+    // The hashes of the first two stunt jumps in the checklist.
+    put("triggers.records[3].name_hash", &0xF491_5DDFu32.to_le_bytes());
+    put("triggers.records[4].name_hash", &0x8396_6D49u32.to_le_bytes());
+    put(TOTAL, &7u32.to_le_bytes());
+    route.write_checksum(&mut original).expect("checksum");
+    let source = root.join("sample.bbsave");
+    fs::write(&source, &original).expect("write source fixture");
+
+    let patch = |edits: &[(&str, &str)]| {
+        let edits: Vec<(String, String)> =
+            edits.iter().map(|(path, value)| return (path.to_string(), value.to_string())).collect();
+        let options = LayoutPatchOptions { output: Some(root.join("edited.bbsave")), backup_dir: None };
+        let request = LayoutPatchRequest { source: &source, route: &route, original: &original, edits: &edits, options };
+        let report = edit_layout_save(&request).expect("patch");
+        fs::remove_file(root.join("edited.bbsave")).expect("remove the edited save");
+        assert!(report.checksum_ok);
+        return report.changes.into_iter().map(|change| return (change.address, change.new)).collect::<BTreeMap<_, _>>();
+    };
+    let both = patch(&[("triggers.records[3].done", "1"), ("triggers.records[4].done", "1")]);
+    assert_eq!(both.get(TOTAL).map(String::as_str), Some("9"), "{both:?}");
+    let same = patch(&[("triggers.records[3].done", "0")]);
+    assert_eq!(same.get(TOTAL), None, "nothing was found: {same:?}");
+    let other = patch(&[("player.cash", "5")]);
+    assert_eq!(other.len(), 1, "{other:?}");
     fs::remove_dir_all(&root).expect("remove test root");
 }

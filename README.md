@@ -45,6 +45,29 @@ cargo run -- dry-install "E:\Mods\GTa Sa\Improved_Streaming.zip" --profile vanil
 cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
 ```
 
+## Save editor, completion and map
+
+Three tabs of the app read the game's newest save, or one you pick, and follow it while
+you play. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints Row: The
+Third has a small checklist and a picture of its map.
+
+- **Saves:** every known field of a save by name, with the ones that can be changed. An
+  edit keeps a verified backup of the file first. The raw view shows the bytes coloured by field.
+- **Completion:** what is left for a true 100%, beside the game's own percentage.
+- **Map:** the same items where they are in the world, read from your own game files.
+  Click an item in the checklist to see it on the map; right-click it to find it in the save.
+
+```powershell
+cargo run -- progress --install <game>                    # the checklist of the newest save
+cargo run -- map --install <game> --open                  # the map in the app
+cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
+cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
+cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured by field
+```
+
+[`docs/plans/save-progress-map.md`](docs/plans/save-progress-map.md) says what each game
+offers and how a game's package describes its saves, checklist and map.
+
 ## Diagnostics, saves, adoption, and activation
 
 The current development branch adds SA-specific capabilities on top of the existing install model:

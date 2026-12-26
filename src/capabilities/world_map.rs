@@ -5,6 +5,7 @@
 pub(crate) mod calibration;
 pub(crate) mod model;
 pub(crate) mod own_files;
+mod places;
 pub(crate) mod schema;
 pub(crate) mod transform;
 pub(crate) mod watcher;

@@ -1,4 +1,5 @@
-//! Where the collectibles of San Andreas are, read from the game's scripts.
+//! Where the checklist items of San Andreas are, read from the game's scripts
+//! and map files.
 //!
 //! A codec that finds nothing refuses with the reason. An empty answer would
 //! leave a checklist without places on the map and nobody would know why.
@@ -19,5 +20,9 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
     let positions = sa_mod_manager_gta_sa_codec::marker_positions(codec_id, &read_relative_file)
         .unwrap_or_else(|reason| refuse(reason));
-    return json!({ "positions": positions });
+    if positions.ids.is_empty()
+    {
+        return json!({ "positions": positions.positions });
+    }
+    return json!({ "positions": positions.positions, "ids": positions.ids });
 }

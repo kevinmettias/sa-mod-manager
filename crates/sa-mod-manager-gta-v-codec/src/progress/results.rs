@@ -11,14 +11,14 @@ use super::{Instance, word_bit};
 /// The bit of `RC_FLAGS` the game sets when a stranger's mission is passed.
 const STRANGER_PASSED_BIT: u32 = 2;
 /// Every character keeps his own flight school and shooting range results.
-const FLIGHT_SCHOOL_OWNERS: [&str; 3] =
+pub(super) const FLIGHT_SCHOOL_OWNERS: [&str; 3] =
     ["structPilotSchool_p0", "structPilotSchool_p1", "structPilotSchool_p2"];
-const RANGE_OWNERS: [&str; 3] =
+pub(super) const RANGE_OWNERS: [&str; 3] =
     ["RANGE_SAVED_MICHAEL", "RANGE_SAVED_FRANKLIN", "RANGE_SAVED_TREVOR"];
 const RAMPAGES: u32 = 5;
 /// Range rounds every game has; the rail gun rounds follow them.
-const RANGE_ROUNDS: u32 = 18;
-const RAIL_GUN_ROUNDS: u32 = 4;
+pub(super) const RANGE_ROUNDS: u32 = 18;
+pub(super) const RAIL_GUN_ROUNDS: u32 = 4;
 const TRIATHLONS: u32 = 3;
 const OFF_ROAD_RACES: u32 = 6;
 

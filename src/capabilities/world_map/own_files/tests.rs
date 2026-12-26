@@ -48,11 +48,36 @@ fn own_places_give_markers_to_a_map_that_had_none()
         layout.layers,
         [LayerSpec {
             category: "scraps".to_string(),
-            positions: PositionSource::Own(vec![[1.5, 2.0], [-3.0, 4.0]]),
+            positions: PositionSource::Own(vec![
+                MarkerPosition { id: None, world: [1.5, 2.0] },
+                MarkerPosition { id: None, world: [-3.0, 4.0] },
+            ]),
+            is_shared: false,
         }]
     );
     assert!(layout.notes.is_empty(), "the reason for no markers is gone: {:?}", layout.notes);
     assert!(matches!(layout.image, ImageSource::Codec { .. }), "the game's own picture stays");
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn own_places_can_name_their_items()
+{
+    let (root, layout) = applied(
+        "named-places",
+        "[[layer]]\ncategory = \"scraps\"\nshared = true\nplaces = { \"b\" = [1.5, 2.0], \"a\" = [-3.0, 4.0] }\n",
+    );
+    assert_eq!(
+        layout.layers,
+        [LayerSpec {
+            category: "scraps".to_string(),
+            positions: PositionSource::Own(vec![
+                MarkerPosition { id: Some("a".to_string()), world: [-3.0, 4.0] },
+                MarkerPosition { id: Some("b".to_string()), world: [1.5, 2.0] },
+            ]),
+            is_shared: true,
+        }]
+    );
     let _ = fs::remove_dir_all(root);
 }
 
@@ -114,6 +139,8 @@ fn an_own_map_file_that_cannot_be_used_changes_nothing_and_says_why()
         ("syntax", "[[layer]\n", "was not used"),
         ("folder", "[picture]\nfile = \"../map.png\"\n", "same folder"),
         ("area", "[picture]\nfile = \"map.png\"\nworld_min = [1.0, 1.0]\n", "world_max"),
+        ("neither", "[[layer]]\ncategory = \"a\"\n", "either `positions` or `places`"),
+        ("both", "[[layer]]\ncategory = \"a\"\npositions = []\nplaces = {}\n", "either `positions` or `places`"),
         ("number", "[[layer]]\ncategory = \"a\"\npositions = [[nan, 1.0]]\n", "no number"),
         ("twice", "[[layer]]\ncategory = \"a\"\npositions = []\n[[layer]]\ncategory = \"a\"\npositions = []\n", "twice"),
     ]

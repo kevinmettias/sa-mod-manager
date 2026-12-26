@@ -2,6 +2,7 @@
 //! written out here on purpose: they are the contract with the package data.
 
 mod best_results;
+mod characters;
 mod fixture;
 mod saved_results;
 
@@ -38,7 +39,7 @@ const BRIDGES: Section = Section { index: 15, at: 0x19c6, count: 53 };
 const KNIFE_FLIGHTS: Section = Section { index: 16, at: 0x19fb, count: 15 };
 const WILDLIFE: Section = Section { index: 17, at: 0x1a0a, count: 20 };
 const MOSAICS: Section = Section { index: 18, at: 0x1a1e, count: 50 };
-const TABLE_END: usize = 0x2c79;
+const TABLE_END: usize = 0x2cf8;
 
 struct Section
 {
@@ -59,7 +60,7 @@ impl Table
     fn of(save: Vec<u8>) -> Self
     {
         let length = save.len();
-        let save = append_progress_table(save);
+        let save = append_progress_table(save, false);
         let origin = length + TABLE_MARKER.len();
         assert_eq!(save.get(length..origin), Some(TABLE_MARKER.as_slice()));
         return Self { save, origin };

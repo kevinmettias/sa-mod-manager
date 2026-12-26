@@ -315,6 +315,72 @@ impl TestScript
         return self.op(45, &[arguments, 0, 1, 2, 3, 4]);
     }
 
+    /// Call the game function with this number.
+    pub(crate) fn native_named(self, hash: u32, arguments: u8) -> Self
+    {
+        let mut operand = vec![arguments, 0];
+        operand.extend_from_slice(&hash.to_le_bytes());
+        return self.op(45, &operand);
+    }
+
+    /// The value of the word `words` after the local variable at `index`, the
+    /// way the compiler reads one part of a point.
+    pub(crate) fn local_word(self, index: i16, words: i8) -> Self
+    {
+        return self.local(index).small(words * 4).op(1, &[]).op(49, &[]);
+    }
+
+    pub(crate) fn point(self, [x, y]: [f32; 2]) -> Self
+    {
+        return self.coordinate(x).coordinate(y).coordinate(7.25);
+    }
+
+    /// Store the point on the stack at the address `address` pushes.
+    pub(crate) fn store_point(self, address: impl FnOnce(Self) -> Self) -> Self
+    {
+        return address(self.small(3)).op(53, &[]);
+    }
+
+    /// A function in the middle of the code, which jumps over it. Gives the
+    /// address it is called at.
+    pub(crate) fn function(self, parameters: u8, body: impl FnOnce(Self) -> Self) -> (Self, u32)
+    {
+        const JUMP_BYTES: usize = 5;
+        let jump = self.0.len();
+        let entry = jump + JUMP_BYTES;
+        let inside = self.op(34, &[0; 4]).op(47, &[parameters, parameters + 2, 0]);
+        let mut script = body(inside).op(48, &[parameters, 0]);
+        let end = (script.0.len() as u32).to_le_bytes();
+        put(&mut script.0, jump + 1, &end);
+        return (script, entry as u32);
+    }
+
+    pub(crate) fn call(self, function: u32) -> Self
+    {
+        return self.op(46, &function.to_le_bytes());
+    }
+
+    /// A choice by the number on the stack: the code of each case, in the order
+    /// it is written, with the value it is for.
+    pub(crate) fn switch(self, cases: impl IntoIterator<Item = (i32, Self)>) -> Self
+    {
+        let cases: Vec<(i32, Self)> = cases.into_iter().collect();
+        let mut start = self.0.len() + 2 + cases.len() * 8;
+        let mut operand = vec![cases.len() as u8];
+        for (value, code) in &cases
+        {
+            operand.extend_from_slice(&value.to_le_bytes());
+            operand.extend_from_slice(&(start as u32).to_le_bytes());
+            start += code.0.len();
+        }
+        let mut script = self.op(66, &operand);
+        for (_, code) in cases
+        {
+            script.0.extend_from_slice(&code.0);
+        }
+        return script;
+    }
+
     pub(crate) fn compiled(self, encrypted: bool) -> Vec<u8>
     {
         let magic = if encrypted { script::ENCRYPTED_MAGIC } else { script::PLAIN_MAGIC };

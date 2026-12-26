@@ -9,6 +9,8 @@ workspace = true
 
 [dependencies]
 # Pure Rust, so the crate also builds for the sandboxed WebAssembly guest.
-aes = "0.8"
 miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 sha2 = "0.10"
+
+[dev-dependencies]
+aes = "0.8"

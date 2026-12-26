@@ -175,9 +175,9 @@ Three independent checks prove the list (*Confidence: verified*):
 
 The label and group of all 320 named entries equal the published list. The names
 in `progress.toml` are the in-game texts that `standard_global_reg.c` gives beside
-each label. `FHPB` and `DHP1` have no text there; they are the preparation
-missions of the scripts `finale_heist_prepb.c` and `docks_prep1.c`, so they are
-named after their heist.
+each label. `FHPB` and `DHP1` have no text there. The table gives `FHPB` the number of
+the mission `finale_heist2_intro.c`, the planning meeting of the Big Score, and `DHP1`
+that of `docks_prep1.c`, so they are named after their heist.
 
 **Other flag words** in the block (*Source: `flyunderbridges.c`,
 `photographywildlife.c`, `photographymonkey.c`*):
@@ -262,15 +262,17 @@ say so. "Owner's save" here is the Enhanced save at 50.8%, 2026-12-26.
 
 ### The stats
 
-Two blocks hold the stats this package reads. Each is an array of records with no
+Three blocks hold the stats this package reads. Each is an array of records with no
 fixed order, found by structure hash. The stat names are plain text in the user's
 own `GTA5_Enhanced.exe`. *Confidence: verified.* *Source: the executable's text;
 owner saves.*
 
-- `0x83125968`: 8 bytes a stat, name hash and signed 32-bit value (2599 and 2642
-  records).
-- `0xb8db3f29`: 12 bytes a stat, name hash, high and low half of a 64-bit value
-  (106 records).
+- `CBaseStatsSaveStructure__CIntStatStruct`, `0x83125968`: 8 bytes a stat, name hash
+  and signed 32-bit value (2599 and 2642 records).
+- `CBaseStatsSaveStructure__CFloatStatStruct`, `0x21d25675`: 8 bytes a stat, name hash
+  and 32-bit float.
+- `CBaseStatsSaveStructure__CUInt64StatStruct`, `0xb8db3f29`: 12 bytes a stat, name
+  hash, high and low half of a 64-bit value (106 records).
 
 | Stat | Meaning | 1.6 / 47.8 / 48.6% |
 | --- | --- | --- |
@@ -307,7 +309,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-2`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-3`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -321,8 +323,9 @@ marker.
 | 0x18, 0x1c | where the completion list starts (from the marker's end, negative) and its entry count |
 | 0x20, 0x24 | random events done, flights under bridges done |
 | 0x28 | gold medals by the game's own counter |
+| 0x2c | 1 when the body of the file was encrypted, else 0 |
 | 0x30 | 19 counters, in the order of `COUNTERS` in `progress/items.rs` |
-| 0x90 | 27 item counts, one a section |
+| 0x90 | 28 item counts, one a section, the last at 0xfc |
 | 0x100 | the sections |
 
 Sections 0–7 are completion entries of 24 bytes (label 16, done u32, offset of the
@@ -339,15 +342,84 @@ lessons, 22 shooting range rounds), 9 places 0x2b60 (3 triathlons, 6 off-road ra
 The best result is a percentage, a medal or a place, and 0 for none. An empty label
 marks a mission or round this save cannot reach. Sections 23–26 are one byte an item:
 16 property owners 0x2c38 (0 nobody, 1 Michael, 2 Franklin, 3 Trevor), 27 peyote plants
-0x2c48, 7 steps of the murder mystery 0x2c63, 15 for-sale signs 0x2c6a; the table ends
-at 0x2c79.
+0x2c48, 7 steps of the murder mystery 0x2c63, 15 for-sale signs 0x2c6a.
+
+Section 27 at 0x2c80 is the only one that can be changed: 10 signed 32-bit words for
+each of Michael, Franklin and Trevor, in the order cash, special ability, stamina,
+strength, lung capacity, driving, flying, shooting, stealth and armour. The table ends
+at 0x2cf8.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).
 
-The table is read-only. Writing a value would need the body changed, `CHKS`
-recomputed and the save encrypted again; no code does that, and the layout declares
-no checksum, so the editor refuses.
+## Writing a save
+
+The codec writes a decoded save back (`encode = "gta-v.save"` in the layout):
+
+1. It compares section 27 with the values in the body and writes the ones that differ
+   into the body by name.
+2. It computes the title checksum and `CHKS` again.
+3. It makes the table anew from the changed body. If that is not the table it was given,
+   nothing is written. This refuses a change to a number that is only shown.
+4. It encrypts the body with the same key, if the file's body was encrypted.
+
+A save whose `CHKS` does not match, or whose body cannot be read, is refused. Nothing in
+the body moves, so an unchanged save gives its own file back byte for byte. *Confidence:
+verified on two Enhanced saves and one legacy save: the unchanged file is identical;
+each of the 30 values changed alone comes back as written, with both checksums right and
+only 2 to 4 words of the body different. Not verified: loading an edited save in the
+game.*
+
+### Cash and special ability
+
+`SP0_TOTAL_CASH`, `SP1_…` and `SP2_…` are the money of the three characters. The scripts
+load from this stat and keep it between 0 and 2147483647. `SPn_SPECIAL_ABILITY_UNLOCKED`
+is the length of the special ability bar, 0 to 100. The game adds to it and does not work
+it out from anything else. *Confidence: documented. Source: `main.c`,
+`stats_controller.c`.*
+
+### Skills
+
+The other seven skills are stats that the game **works out again every few seconds** and
+overwrites: a start value, what the character has done, and the points that scripts gave
+him, rounded down and kept between 0 and 100. Changing only the stat would last until
+the next update. The codec therefore also changes the points,
+`PP_INFO_STRUCT.STAT_UPDATES.STATSm.SPn__STATS`, so that the game arrives at the new
+value. *Confidence: verified — this sum gives exactly the stored number for all 63 skills
+of three saves (seven skills, three characters). Source: `stats_controller.c`.*
+
+| Skill, stat | `STATSm` | Start M / F / T | What counts |
+| --- | --- | --- | --- |
+| stamina `STAMINA` | 1 | 47 / 51 / 23 | (`DIST_RUNNING` − `STAT_OFFSET_1`) / 175, and the minutes of `TIME_SWIMMING` and `TIME_DRIVING_BICYCLE` |
+| strength `STRENGTH` | 2 | 21 / 49 / 79 | (`UNARMED_HITS` − `STAT_OFFSET_2`) / 20 |
+| lung capacity `LUNG_CAPACITY` | 3 | 22 / 46 / 28 | seconds of `TIME_UNDERWATER` / 30 |
+| driving `WHEELIE_ABILITY` | 4 | 54 / 71 / 31 | (`NUMBER_NEAR_MISS` − `STAT_OFFSET_3`) / 50 |
+| flying `FLYING_ABILITY` | 5 | 31 / 19 / 82 | minutes in planes / 10, minutes in helicopters / 10, `PLANE_LANDINGS`, and flight school medals |
+| shooting `SHOOTING_ABILITY` | 6 | 79 / 24 / 69 | (`HITS_MISSION` − `STAT_OFFSET_6`) / 40, (`HITS_PEDS_VEHICLES` − `HITS_MISSION` − `STAT_OFFSET_7`) / 80, and shooting range medals |
+| stealth `STEALTH_ABILITY` | 7 | 81 / 21 / 49 | (`DIST_WALK_ST` − `STAT_OFFSET_4`) / 45 and (`KILLS_STEALTH` − `STAT_OFFSET_5`) / 2 × 1.5 |
+
+A gold, silver and bronze medal give 12, 9 and 7 points in a flight lesson (10, 7 and 5
+in the first two for Trevor; 5, 3 and 2 in the fifth; none in the tenth and eleventh)
+and 3, 2 and 1 in each of the 22 shooting range rounds.
+
+When a skill reaches 100 for the first time, the game writes the play time to
+`SPn_<skill>_MAXED`. The codec does the same, and does not touch one that is set.
+
+### Armour
+
+`PP_INFO_STRUCT.ARMOUR.SPn_ARMOUR`, 0 to 100, is put on the character when the save
+loads. *Confidence: documented. Source: `startup_positioning.c`, `initial.c`.*
+
+### What cannot be changed, and why
+
+- **Health** is saved but not put back on load.
+- **Ammunition and weapons:** one count is shared by all weapons of a kind, and owning a
+  weapon is spread over bit fields, slots and attachments. A single value would leave the
+  rest behind.
+- **The counters behind a skill**, such as the distance run: the game's own statistics
+  page shows them, and the points do the same job without a false record.
+- **Clock, weather, missions and collectibles:** several parts of the save record each of
+  them, and a counter must stay equal to its flags.
 
 ## Random events
 
@@ -355,11 +427,12 @@ The save names the 60 events by a code. Each event script passes a number, and a
 variant for an event that has several, to one function that gives the entry of the
 completion list. This joins 59 codes to a script, and the variant's place to the list
 of events on gta.wiki. The names are therefore descriptions, not game text.
-*Confidence: verified for RE24A, RE31A, RE37B, RE37C, RE49A and RE51B, where the place
-the owner's save keeps for the finished event is the one in the script; otherwise
-documented. No script of the list passes the number of RE4A, which the scripts call
-"bike thief stamp": it is the sport bike thief by elimination. Source: the `re_*.c`
-files of udoprog/gta-v-scripts; gta.wiki, "Random Events in Grand Theft Auto V".*
+*Confidence: verified for RE2A, RE3A, RE3B, RE12B, RE14A, RE18, RE24A, RE24B, RE31A,
+RE35, RE37B, RE37C, RE49A, RE51B, RE66 and RE67, where the place the owner's save keeps
+for the finished event is the one in the script; otherwise documented. RE4A is the third
+place of `re_bikethief.c`: the older set of udoprog does not pass its number, the one of
+root-cause does. Source: the `re_*.c` files of both sets; gta.wiki, "Random Events in
+Grand Theft Auto V".*
 
 RE8A Abandoned vehicle: Grand Senora Desert; RE8B Abandoned vehicle: wind farm; RE66
 Countryside gang fight; RE28 Gang intimidation; RE32A Rogue Altruists; RE35 Luring a
@@ -474,6 +547,16 @@ the map by 300 units in any direction leaves 43 to 52.
   a position inside the bounds, in the 47.8 and 48.6% saves; every unfinished entry
   has 0, 0). It records no position for anything still missing. *Confidence:
   verified.*
+- The published scripts do hold them, so a map file of the user's own can have them:
+
+| Places of | Script |
+| --- | --- |
+| start of each mission | `standard_global_init.c`: the mission table names a blip, and the blip table gives its place; some blips have one place for each character |
+| which entry of the completion list is which mission | `standard_global_reg.c` |
+| strangers and freaks | `randomchar_controller.c`; three missions have no place there |
+| random events | the `re_*.c` file of the event |
+| hobbies and jobs, properties | the blip table of `standard_global_init.c`, and the script of the activity |
+| flights under bridges, for-sale signs, murder mystery, peyote plants | `flyunderbridges.c`, `forsalesigns.c`, `murdermystery.c`, `animal_controller.c` |
 
 ### Package data for the map
 
@@ -485,6 +568,5 @@ It has no marker layer, and its `no_markers` line tells the user why.
 - A save with a gold rampage, a peyote plant, a step of the murder mystery or a
   destroyed for-sale sign would turn those facts from documented to verified.
 - The in-game names of the 60 random events; the published text list has none.
-- Whether the owner wants marker positions committed from the published scripts
-  (OD3), since the install cannot give them.
+- Whether the game loads an edited save. Every check above was made without starting it.
 - The legacy game's tiles and texture layout.

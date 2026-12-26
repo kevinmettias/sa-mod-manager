@@ -1,6 +1,7 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
 use super::{BTreeMap, PathBuf, PresetInfo, SaSaveFile, FieldKind};
+use crate::capabilities::progress::FieldItem;
 use crate::capabilities::raw_view::RawView;
 
 /// The Save Editor's two views: typed fields (editable) and raw bytes (read-only).
@@ -89,6 +90,8 @@ pub(in crate::ui) struct SaveEditorRow
     pub(in crate::ui) note: String,
     /// Type, place, confidence and source, shown on request.
     pub(in crate::ui) details: String,
+    /// The checklist items the field holds.
+    pub(in crate::ui) items: Vec<FieldItem>,
     pub(in crate::ui) editable: bool,
     pub(in crate::ui) text_input: bool,
 }

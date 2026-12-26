@@ -19,6 +19,7 @@ fn answer(request: &Value) -> Value
     return match operation(request)
     {
         "decrypt_save" => saves::decrypt_save(request),
+        "encrypt_save" => saves::encrypt_save(request),
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_v(request),
         "map_image" if codec_id == MAP_CODEC => map_tiles::map_image(),

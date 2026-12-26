@@ -2389,7 +2389,7 @@ fn package_store_rejects_two_packages_claiming_one_builtin_codec()
             .expect("write codec module");
         fs::write(
             directory.join("codecs.toml"),
-            "[[builtin]]\nid = \"seventh.save\"\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\ncapabilities = [\"decrypt_save\"]\n",
+            "[[builtin]]\nid = \"seventh.save\"\nmodule = \"codec.wasm\"\ncontract = \"1.0\"\ncapabilities = [\"decrypt_save\", \"encrypt_save\"]\n",
         )
         .expect("write codecs spec");
     }

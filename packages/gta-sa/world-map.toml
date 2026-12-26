@@ -1,5 +1,9 @@
 # GTA SA world-map data (G9): radar tiles from the install's archive and
 # marker layers bound to the progress categories.
+#
+# Two categories have no layer, because their items have no place:
+# `vehicle_jobs` start in any vehicle of the right kind, wherever it is, and
+# `collection_awards` are won with the last item of a collection.
 
 [image]
 source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }
@@ -9,6 +13,62 @@ world_min = [-3000.0, -3000.0]
 world_max = [3000.0, 3000.0]
 image_y_down = true
 calibration = []
+
+[[layer]]
+category = "missions_los_santos"
+position = { codec = "gta-sa.los-santos-mission-positions" }
+
+[[layer]]
+category = "missions_badlands"
+position = { codec = "gta-sa.badlands-mission-positions" }
+
+[[layer]]
+category = "missions_san_fierro"
+position = { codec = "gta-sa.san-fierro-mission-positions" }
+
+[[layer]]
+category = "missions_desert"
+position = { codec = "gta-sa.desert-mission-positions" }
+
+[[layer]]
+category = "missions_las_venturas"
+position = { codec = "gta-sa.las-venturas-mission-positions" }
+
+[[layer]]
+category = "missions_return"
+position = { codec = "gta-sa.return-mission-positions" }
+
+[[layer]]
+category = "races"
+position = { codec = "gta-sa.race-positions" }
+
+[[layer]]
+category = "schools"
+position = { codec = "gta-sa.school-positions" }
+
+[[layer]]
+category = "assets"
+position = { codec = "gta-sa.asset-positions" }
+
+[[layer]]
+category = "challenges"
+position = { codec = "gta-sa.challenge-positions" }
+
+[[layer]]
+category = "gyms"
+position = { codec = "gta-sa.gym-positions" }
+
+[[layer]]
+category = "shooting_range"
+position = { codec = "gta-sa.shooting-range-positions" }
+
+[[layer]]
+category = "export_lists"
+position = { codec = "gta-sa.export-list-positions" }
+
+[[layer]]
+category = "properties"
+position = { codec = "gta-sa.property-positions" }
 
 [[layer]]
 category = "tags"
@@ -29,3 +89,11 @@ position = { codec = "gta-sa.oyster-positions" }
 [[layer]]
 category = "unique_stunt_jumps"
 position = { codec = "gta-sa.stunt-jump-positions" }
+
+[[layer]]
+category = "territories"
+position = { codec = "gta-sa.territory-positions" }
+
+[[layer]]
+category = "girlfriends"
+position = { codec = "gta-sa.girlfriend-positions" }

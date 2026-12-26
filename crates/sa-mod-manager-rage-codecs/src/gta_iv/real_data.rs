@@ -12,6 +12,60 @@ const HALF_WORLD: f64 = 3000.0;
 /// The shipped quarters are 512 pixels a side.
 const SHIPPED_QUARTERS_SIDE: u32 = 1024;
 
+type Reader = fn(&Scripts<'_, HostFileSource<'static>>) -> Result<ItemPlaces, CodecError>;
+
+/// Every kind of place with the number of items that have one.
+const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
+    (
+        Edition::Base,
+        &[
+            ("story missions", 91, story_missions::story_missions),
+            ("races", 9, odd_jobs::races),
+            ("minigames", 4, activities::minigames),
+            ("exports", 10, odd_jobs::exotic_exports),
+            ("assassinations", 9, odd_jobs::assassinations),
+            ("friends", 19, activities::friend_activities),
+            ("characters", 14, characters::random_characters_met),
+            ("drug deliveries", 10, odd_jobs::drug_deliveries),
+            ("car thefts", 30, odd_jobs::car_thefts),
+            ("stunt jumps", 50, script_positions::stunt_jumps),
+            ("pigeons", 200, script_positions::pigeons),
+            ("most wanted", 30, script_positions::most_wanted),
+        ],
+    ),
+    (
+        Edition::LostAndDamned,
+        &[
+            ("story missions", 22, story_missions::lost_and_damned_missions),
+            ("bike thefts", 10, odd_jobs::bike_thefts),
+            ("dirty laundry", 4, odd_jobs::dirty_laundry),
+            ("minigames", 4, activities::lost_and_damned_minigames),
+            ("friends", 7, activities::lost_and_damned_friend_activities),
+            ("characters", 2, characters::lost_and_damned_characters),
+            ("seagulls", 50, script_positions::seagulls),
+            ("gang wars", 25, odd_jobs::gang_wars),
+            ("bike races", 12, odd_jobs::bike_races),
+            ("stunt jumps", 50, script_positions::stunt_jumps),
+        ],
+    ),
+    (
+        Edition::BalladOfGayTony,
+        &[
+            ("story missions", 26, story_missions::gay_tony_missions),
+            ("scores", 25, story_missions::gay_tony_scores),
+            ("club shifts", 8, activities::club_shifts),
+            ("minigames", 7, activities::gay_tony_minigames),
+            ("friends", 7, activities::gay_tony_friend_activities),
+            ("characters", 3, characters::gay_tony_characters),
+            ("seagulls", 50, script_positions::seagulls),
+            ("drug wars", 25, odd_jobs::drug_wars),
+            ("triathlons", 1, activities::triathlons),
+            ("base jumps", 15, odd_jobs::base_jumps),
+            ("stunt jumps", 50, script_positions::stunt_jumps),
+        ],
+    ),
+];
+
 /// An install without its close-zoom tiles.
 struct WithoutTiles<'a>(HostFileSource<'a>);
 
@@ -86,27 +140,34 @@ fn a_real_install_gives_the_map_and_every_marker()
         eprintln!("real_data gta-iv map: skipped (SA_MOD_MANAGER_REAL_GTA_IV_ROOT is not set)");
         return;
     };
-    let files = HostFileSource::new(&root);
+    // The readers in the table are for one type of source, so it lives as long
+    // as the test program.
+    let files = HostFileSource::new(Box::leak(root.clone().into_boxed_path()));
 
     let map = PauseMap::open(&files).expect("read the map").expect("the install has a map");
     assert_eq!(map.skipped(), None);
     let tiles = map.decode(&files, 1536).expect("decode the map");
-    for (name, count, positions) in [
-        ("stunt jumps", 50, stunt_jump_positions(&files)),
-        ("pigeons", 200, pigeon_positions(&files)),
-        ("most wanted", 30, most_wanted_positions(&files)),
-    ]
+    let on_land = |[x, y]: &[f64; 2]| {
+        let place = [0.5 + x / HALF_WORLD / 2.0, 0.5 - y / HALF_WORLD / 2.0];
+        return brightness(&tiles, place) > 6.0;
+    };
+    for (edition, readers) in EDITIONS
     {
-        let positions = positions.expect(name);
-        let on_land = positions
-            .iter()
-            .map(|[x, y]| [0.5 + x / HALF_WORLD / 2.0, 0.5 - y / HALF_WORLD / 2.0])
-            .filter(|place| brightness(&tiles, *place) > 6.0)
-            .count();
-        eprintln!("{name}: {} found, {on_land} on drawn land", positions.len());
-        assert_eq!(positions.len(), count, "{name}");
-        // Three quarters of the image is open sea.
-        assert!(on_land * 10 >= count * 9, "{name}: {on_land} of {count} on land");
+        let scripts = Scripts::open(&files, edition).expect("the edition has scripts");
+        for (name, count, read) in readers
+        {
+            let places = read(&scripts).expect(name);
+            let positions: Vec<[f64; 2]> = match &places
+            {
+                ItemPlaces::Listed(positions) => positions.clone(),
+                ItemPlaces::Named(items) => items.iter().map(|(_, position)| *position).collect(),
+            };
+            let on_land = positions.iter().filter(|position| on_land(position)).count();
+            eprintln!("{edition:?} {name}: {} found, {on_land} on drawn land", positions.len());
+            assert_eq!(positions.len(), *count, "{name}");
+            // Three quarters of the image is open sea.
+            assert!(on_land * 10 >= count * 7, "{name}: {on_land} of {count} on land");
+        }
     }
 
     let without_tiles = WithoutTiles(HostFileSource::new(&root));

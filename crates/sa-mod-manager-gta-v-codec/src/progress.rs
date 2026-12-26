@@ -7,15 +7,19 @@
 //!   result of everything that has a medal;
 //! - the 64-bit stats, which hold the stunt jump masks and the packed
 //!   collectible flags;
-//! - the integer stats, which hold the game's own counters.
+//! - the integer stats, which hold the game's own counters and the values of
+//!   each character that can be changed.
 //!
 //! A record the save does not hold is `None`, never "not done".
 
+mod characters;
 mod items;
 mod results;
 mod table;
 
-pub use self::table::{TABLE_MARKER, append_progress_table};
+pub use self::table::TABLE_MARKER;
+pub(crate) use self::characters::Characters;
+pub(crate) use self::table::{DecodedSave, append_progress_table};
 
 use self::results::Results;
 use crate::jooat::{member_hash, stat_hash};
@@ -28,7 +32,10 @@ use crate::read_u32_be;
 const INT_STAT: u32 = 0x8312_5968;
 /// Structure hash of one 64-bit stat: a name hash, a high and a low word.
 const WIDE_STAT: u32 = 0xb8db_3f29;
+/// Structure hash of one float stat: a name hash and a float.
+const FLOAT_STAT: u32 = 0x21d2_5675;
 const INT_STAT_SIZE: usize = 8;
+const FLOAT_STAT_SIZE: usize = 8;
 const WIDE_STAT_SIZE: usize = 12;
 const WORD_BITS: u32 = 32;
 const WIDE_BITS: u32 = 64;
@@ -73,6 +80,8 @@ pub(crate) struct Progress
     pub(crate) packed: [Option<u64>; 3],
     pub(crate) counters: Vec<Option<i32>>,
     pub(crate) results: Results,
+    /// The values of [`Characters::values`].
+    pub(crate) characters: Vec<Option<i32>>,
 }
 
 impl Progress
@@ -112,6 +121,10 @@ impl Progress
                 .map(|name| return int_stat(container, name))
                 .collect(),
             results: script.as_ref().map(Results::read).unwrap_or_default(),
+            characters: Characters::find(container).map_or_else(
+                || return vec![None; characters::VALUE_COUNT],
+                |characters| return characters.values(),
+            ),
         };
     }
 
@@ -300,10 +313,21 @@ fn stat_offset(container: &Container<'_>, type_hash: u32, size: usize, name: &st
     return None;
 }
 
+fn int_stat_offset(container: &Container<'_>, name: &str) -> Option<usize>
+{
+    return stat_offset(container, INT_STAT, INT_STAT_SIZE, name);
+}
+
 fn int_stat(container: &Container<'_>, name: &str) -> Option<i32>
 {
-    let offset = stat_offset(container, INT_STAT, INT_STAT_SIZE, name)?;
+    let offset = int_stat_offset(container, name)?;
     return read_u32_be(container.body(), offset).map(u32::cast_signed);
+}
+
+fn float_stat(container: &Container<'_>, name: &str) -> Option<f32>
+{
+    let offset = stat_offset(container, FLOAT_STAT, FLOAT_STAT_SIZE, name)?;
+    return read_u32_be(container.body(), offset).map(f32::from_bits);
 }
 
 fn wide_stat(container: &Container<'_>, name: &str) -> Option<u64>

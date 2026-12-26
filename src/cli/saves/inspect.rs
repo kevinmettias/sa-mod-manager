@@ -43,7 +43,7 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
             print_json_report(&annotated)?;
             return Ok(());
         }
-        print_layout(&annotated, &path);
+        print_layout(&annotated, &route.item_fields(&annotated)?, &path);
         return Ok(());
     }
     let info = inspect_save_file(&path, game.as_deref())?;

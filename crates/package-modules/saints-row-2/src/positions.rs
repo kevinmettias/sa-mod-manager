@@ -1,48 +1,105 @@
-//! Where the collectibles of Saints Row 2 are, read from its placement files.
+//! Where the items of the Saints Row 2 checklist are, read from the game's
+//! placement files and tables.
 //!
 //! A codec that finds nothing refuses with the reason. An empty answer would
 //! leave a checklist without places on the map and nobody would know why.
 
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
-use sa_mod_manager_volition_codecs::saints_row_2::{Navpoint, PLACEMENT_FILES, PlacementFile};
+use sa_mod_manager_volition_codecs::saints_row_2::{
+    CITY_FILE, HOOD_TABLE, Navpoint, PLACEMENT_FILES, PlacementFile, START_PLACES, StartPlaces, TERRITORY_CODEC,
+    territory_places,
+};
 use serde_json::{Value, json};
 
-fn placement_file(codec_id: &str) -> &'static PlacementFile
+/// What one position codec reads.
+#[derive(Clone, Copy)]
+enum Places
 {
-    let Some(source) = PLACEMENT_FILES.iter().find(|source| return source.codec_id == codec_id)
-    else
+    /// Collectibles: the entries of one placement file.
+    Placed(&'static PlacementFile),
+    /// Things to do, by where they start.
+    Started(&'static StartPlaces),
+    Territories,
+}
+
+impl Places
+{
+    fn of(codec_id: &str) -> Self
     {
-        refuse(format!(
-            "codec `{codec_id}` names no collectible; the known ones are {}",
-            PLACEMENT_FILES.map(|source| return source.codec_id).join(", ")
-        ));
-    };
-    return source;
+        if let Some(source) = PLACEMENT_FILES.iter().find(|source| return source.codec_id == codec_id)
+        {
+            return Self::Placed(source);
+        }
+        if let Some(source) = START_PLACES.iter().find(|source| return source.codec_id == codec_id)
+        {
+            return Self::Started(source);
+        }
+        if codec_id == TERRITORY_CODEC
+        {
+            return Self::Territories;
+        }
+        let known: Vec<&str> = PLACEMENT_FILES
+            .iter()
+            .map(|source| return source.codec_id)
+            .chain(START_PLACES.iter().map(|source| return source.codec_id))
+            .chain([TERRITORY_CODEC])
+            .collect();
+        refuse(format!("codec `{codec_id}` knows no places; the known ones are {}", known.join(", ")));
+    }
+
+    fn files(self) -> Vec<&'static str>
+    {
+        return match self
+        {
+            Self::Placed(source) => vec![source.file],
+            Self::Started(source) =>
+            {
+                source.navpoints.iter().copied().chain(source.table.map(|table| return table.file)).collect()
+            }
+            Self::Territories => vec![CITY_FILE, HOOD_TABLE],
+        };
+    }
+
+    fn read(self) -> Vec<Navpoint>
+    {
+        return match self
+        {
+            Self::Placed(source) => source.parse(&read_effective_file(source.file)),
+            Self::Started(source) =>
+            {
+                let table = source.table.map(|table| return read_effective_file(table.file));
+                let navpoints: Vec<Vec<u8>> =
+                    source.navpoints.iter().map(|file| return read_effective_file(file)).collect();
+                source.parse(&navpoints, table.as_deref())
+            }
+            Self::Territories =>
+            {
+                territory_places(&read_effective_file(CITY_FILE), &read_effective_file(HOOD_TABLE))
+            }
+        };
+    }
 }
 
 pub(crate) fn source_identity(codec_id: &str) -> Value
 {
-    let bytes = read_effective_file(placement_file(codec_id).file);
+    let mut bytes = Vec::new();
+    for file in Places::of(codec_id).files()
+    {
+        bytes.extend(read_effective_file(file));
+    }
     return json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&bytes) });
-}
-
-pub(crate) fn marker_positions(codec_id: &str) -> Value
-{
-    let source = placement_file(codec_id);
-    return named_positions(source, &source.parse(&read_effective_file(source.file)));
 }
 
 /// The places with their names, which are the checklist's item ids. A mod can
 /// then add or leave out an entry without moving the others.
-fn named_positions(source: &PlacementFile, places: &[Navpoint]) -> Value
+pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
+    let source = Places::of(codec_id);
+    let places = source.read();
     if places.is_empty()
     {
-        refuse(format!(
-            "`{}` has no `{}` entry whose name starts with `{}`",
-            source.file, source.entry, source.prefix
-        ));
+        refuse(format!("codec `{codec_id}` found no place in `{}`", source.files().join("` and `")));
     }
     let positions: Vec<[f64; 2]> = places.iter().map(|place| return place.position).collect();
     let ids: Vec<&str> = places.iter().map(|place| return place.name.as_str()).collect();

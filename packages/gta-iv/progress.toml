@@ -151,7 +151,9 @@ id = "exotic_exports"
 name = "Exotic Exports"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
-state = { array = "completion.exotic_exports", equals = 2, verify_count = "stats.exotic_exports_done" }
+# The save says how many are delivered. Which ones it does not say: the order the
+# cars are wanted in is drawn anew each time and not saved.
+state = { count_field = "stats.exotic_exports_done" }
 item = [
     { id = "export-banshee", name = "Banshee" },
     { id = "export-cavalcade", name = "Cavalcade" },
@@ -257,8 +259,20 @@ id = "drug_deliveries"
 name = "Drug deliveries for Little Jacob"
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
-items = { count = 10, id_format = "drug_deliveries-{:02}", name_format = "Drug delivery {n}" }
-state = { count_field = "stats.drug_packages_delivered", in_order = true }
+# The jobs by the number the script gives them. Every game draws its own order.
+state = { verify_count = "stats.drug_packages_delivered" }
+item = [
+    { id = "drug_deliveries-00", name = "Drug delivery 1", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [0] }, equals = 1 } },
+    { id = "drug_deliveries-01", name = "Drug delivery 2", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [1] }, equals = 1 } },
+    { id = "drug_deliveries-02", name = "Drug delivery 3", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [2] }, equals = 1 } },
+    { id = "drug_deliveries-03", name = "Drug delivery 4", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [3] }, equals = 1 } },
+    { id = "drug_deliveries-04", name = "Drug delivery 5", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [4] }, equals = 1 } },
+    { id = "drug_deliveries-05", name = "Drug delivery 6", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [5] }, equals = 1 } },
+    { id = "drug_deliveries-06", name = "Drug delivery 7", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [6] }, equals = 1 } },
+    { id = "drug_deliveries-07", name = "Drug delivery 8", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [7] }, equals = 1 } },
+    { id = "drug_deliveries-08", name = "Drug delivery 9", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [8] }, equals = 1 } },
+    { id = "drug_deliveries-09", name = "Drug delivery 10", state = { array = "completion.drug_deliveries_done", where = { array = "completion.drug_delivery_jobs", any = [9] }, equals = 1 } },
+]
 
 [[category]]
 id = "car_thefts"
@@ -334,8 +348,23 @@ weight = 0
 when = { field = "header.globals_size", equals = 65055 }
 # The game has fourteen and counts ten of them. The other four are Cherise, Clarence,
 # Ivan and Jeff; the first three live only when the story spared them.
-items = { count = 14, id_format = "character_met-{:02}", name_format = "Random character {n}" }
-state = { count_field = "stats.random_characters_met", in_order = true }
+state = { array = "completion.random_characters_met", field = "unmet", equals = 0, verify_count = "stats.random_characters_met" }
+item = [
+    { id = "character_met-badman", name = "Real Badman" },
+    { id = "character_met-brian", name = "Brian Meech" },
+    { id = "character_met-cherise", name = "Cherise Glover" },
+    { id = "character_met-eddie", name = "Eddie Low" },
+    { id = "character_met-gracie", name = "Gracie Ancelotti" },
+    { id = "character_met-hossan", name = "Hossan Ramzy" },
+    { id = "character_met-ilyena", name = "Ilyena Faustin" },
+    { id = "character_met-ivan", name = "Ivan Bytchkov" },
+    { id = "character_met-jeff", name = "Jeff Harlingford" },
+    { id = "character_met-marnie", name = "Marnie Allen" },
+    { id = "character_met-clarence", name = "Clarence Little" },
+    { id = "character_met-mel", name = "Mel Toblowsky" },
+    { id = "character_met-pathos", name = "Pathos" },
+    { id = "character_met-sara", name = "Sara" },
+]
 
 [[category]]
 id = "tlad_story_missions"
@@ -374,16 +403,35 @@ id = "tlad_bike_thefts"
 name = "Bikes delivered for Angus"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
-items = { count = 10, id_format = "tlad_bike_thefts-{:02}", name_format = "Bike delivery {n}" }
-state = { count_field = "stats.tlad.bikes_delivered", in_order = true }
+# The bikes by the number the script gives them. Every game draws its own order.
+state = { verify_count = "stats.tlad.bikes_delivered" }
+item = [
+    { id = "tlad_bike_thefts-00", name = "Bike delivery 1", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [0] }, equals = 1 } },
+    { id = "tlad_bike_thefts-01", name = "Bike delivery 2", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [1] }, equals = 1 } },
+    { id = "tlad_bike_thefts-02", name = "Bike delivery 3", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [2] }, equals = 1 } },
+    { id = "tlad_bike_thefts-03", name = "Bike delivery 4", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [3] }, equals = 1 } },
+    { id = "tlad_bike_thefts-04", name = "Bike delivery 5", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [4] }, equals = 1 } },
+    { id = "tlad_bike_thefts-05", name = "Bike delivery 6", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [5] }, equals = 1 } },
+    { id = "tlad_bike_thefts-06", name = "Bike delivery 7", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [6] }, equals = 1 } },
+    { id = "tlad_bike_thefts-07", name = "Bike delivery 8", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [7] }, equals = 1 } },
+    { id = "tlad_bike_thefts-08", name = "Bike delivery 9", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [8] }, equals = 1 } },
+    { id = "tlad_bike_thefts-09", name = "Bike delivery 10", state = { array = "completion.tlad.bike_thefts_done", where = { array = "completion.tlad.bike_theft_bikes", any = [9] }, equals = 1 } },
+]
 
 [[category]]
 id = "tlad_dirty_laundry"
 name = "Stubbs' dirty laundry"
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
-items = { count = 5, id_format = "tlad_dirty_laundry-{:02}", name_format = "Dirty laundry {n}" }
-state = { count_field = "stats.tlad.dirty_laundry", in_order = true }
+# The jobs by the number the script gives them. Every game draws its own order.
+state = { verify_count = "stats.tlad.dirty_laundry" }
+item = [
+    { id = "tlad_dirty_laundry-00", name = "Dirty laundry 1", state = { array = "completion.tlad.dirty_laundry_done", where = { array = "completion.tlad.dirty_laundry_jobs", any = [0] }, equals = 1 } },
+    { id = "tlad_dirty_laundry-01", name = "Dirty laundry 2", state = { array = "completion.tlad.dirty_laundry_done", where = { array = "completion.tlad.dirty_laundry_jobs", any = [1] }, equals = 1 } },
+    { id = "tlad_dirty_laundry-02", name = "Dirty laundry 3", state = { array = "completion.tlad.dirty_laundry_done", where = { array = "completion.tlad.dirty_laundry_jobs", any = [2] }, equals = 1 } },
+    { id = "tlad_dirty_laundry-03", name = "Dirty laundry 4", state = { array = "completion.tlad.dirty_laundry_done", where = { array = "completion.tlad.dirty_laundry_jobs", any = [3] }, equals = 1 } },
+    { id = "tlad_dirty_laundry-04", name = "Dirty laundry 5", state = { array = "completion.tlad.dirty_laundry_done", where = { array = "completion.tlad.dirty_laundry_jobs", any = [4] }, equals = 1 } },
+]
 
 [[category]]
 id = "tlad_minigames"

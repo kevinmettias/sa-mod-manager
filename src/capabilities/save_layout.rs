@@ -129,6 +129,31 @@ impl SaveFormat
         return Ok(decoded);
     }
 
+    /// Whether a codec reads the file before the layout does. It then also
+    /// checks what checksums the file has, which the layout does not see.
+    pub(crate) fn is_decoded(&self) -> bool
+    {
+        return self.schema.decode.is_some();
+    }
+
+    /// The save file for bytes [`Self::decode_bytes`] returned, with values
+    /// changed in place. The codec rebuilds the checksums inside.
+    pub(crate) fn encode_bytes(
+        &self,
+        bytes: Vec<u8>,
+        codecs: &CodecSet,
+        install_root: &Path,
+    ) -> Result<Vec<u8>, AppError>
+    {
+        let Some(codec) = self.schema.encode.as_deref() else
+        {
+            return Ok(bytes);
+        };
+        return codecs.encrypt_save(codec, install_root, &bytes)?.ok_or_else(|| {
+            return AppError::Usage(format!("format `{}` names unknown encode codec `{codec}`", self.schema.id));
+        });
+    }
+
     /// Decode and interpret one save's bytes.
     pub(crate) fn interpret_with_codecs(
         &self,

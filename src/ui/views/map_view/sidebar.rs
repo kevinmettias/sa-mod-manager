@@ -1,10 +1,10 @@
-//! The map's sidebar: search, the categories with their counts and shapes, the
+//! The map's sidebar: search, the categories with their counts and marks, the
 //! list of markers, and the calibration controls.
 
 use eframe::egui::{self, UiBuilder, vec2};
 use std::path::Path;
 use super::MapAction;
-use super::super::state_marks::{MarkShape, mark_icon, state_color, state_word};
+use super::super::state_marks::{CategoryMark, mark_icon, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::own_files::own_map_path;
@@ -32,7 +32,11 @@ file = "map.png"                 # a PNG or JPEG beside this file
 
 [[layer]]
 category = "letter-scraps"       # a checklist category
-positions = [[1026.7, -3026.1]]  # one place for each item, in order"#;
+positions = [[100.0, -200.0]]  # one place for each item, in order
+
+[[layer]]
+category = "missions"            # or places by the items' ids
+places = { "prologue" = [300.0, -400.0] }"#;
 
 pub(super) fn map_sidebar(
     ui: &mut egui::Ui,
@@ -102,7 +106,7 @@ fn marker_filters(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     ui.horizontal(|ui| {
         for state in [MarkerState::Missing, MarkerState::Done, MarkerState::Unknown]
         {
-            mark_icon(ui, MarkShape::Circle, state_color(state));
+            mark_icon(ui, CategoryMark::PLAIN, state_color(state));
             ui.weak(state_word(state));
         }
     });
@@ -124,7 +128,7 @@ fn marker_filters(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     egui::ScrollArea::vertical().id_salt("map_categories").max_height(most).min_scrolled_height(0.0).show(ui, |ui| {
         for (index, layer) in map.model.layout.layers.iter().enumerate()
         {
-            category_row(ui, panel, map, &layer.category, MarkShape::of_category(index));
+            category_row(ui, panel, map, &layer.category, CategoryMark::of_category(index));
         }
     });
     ui.separator();
@@ -152,7 +156,7 @@ fn clickable_row(ui: &mut egui::Ui, is_selected: bool) -> (egui::Response, egui:
 }
 
 /// One category: click it to show or hide its markers.
-fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, category: &str, shape: MarkShape)
+fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, category: &str, mark: CategoryMark)
 {
     let Some(report) = map.model.progress.categories.iter().find(|report| return report.id == category) else
     {
@@ -175,7 +179,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, ca
     {
         state_color(MarkerState::Missing)
     };
-    mark_icon(&mut line, shape, color);
+    mark_icon(&mut line, mark, color);
     let name = egui::RichText::new(&report.name).color(line.visuals().strong_text_color());
     let width = line.available_width() - COUNT_WIDTH;
     line.allocate_ui_with_layout(vec2(width, ROW_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -254,7 +258,7 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
                         &marker.item_name,
                     );
                 });
-                mark_icon(&mut line, MarkShape::of_category(layer), state_color(marker.state));
+                mark_icon(&mut line, CategoryMark::of_category(layer), state_color(marker.state));
                 let text = egui::RichText::new(&marker.item_name);
                 let text = if marker.world.is_some() { text } else { text.weak() };
                 line.add(egui::Label::new(text).truncate());

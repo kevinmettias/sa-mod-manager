@@ -1,76 +1,49 @@
-//! Marker positions from the game's compiled scripts, in the order the scripts
+//! Marker positions the game's scripts list in full, in the order the scripts
 //! create the items, which is also the order a new game's save lists them.
 
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
-use crate::archive_cipher::ArchiveCipher;
-use crate::image_archive::ImageArchive;
-use crate::script::{Operand, ScriptEvent, ScriptEvents};
+use crate::script::{Action, Operand, Place, Root};
 use crate::{CodecError, FileSource};
 
-use super::{cipher, effective_path};
+use super::item_places::ItemPlaces;
+use super::script_places::{Point, constant_point, element_points};
+use super::scripts::Scripts;
 
-const SCRIPT_ARCHIVE: &str = "common/data/cdimages/script.img";
 const STUNT_JUMP_SCRIPT: &str = "stunt.sco";
-const PIGEON_SCRIPT: &str = "initial.sco";
+const PICKUP_SCRIPT: &str = "initial.sco";
 const POLICE_DATABASE_SCRIPT: &str = "main.sco";
 /// The model of a flying rat: the hash of `cj_pigeon_1`.
 pub(super) const PIGEON_MODEL: i32 = 0x9895_2AEB_u32.cast_signed();
+/// The model of a seagull. The episodes have those in place of the pigeons.
+pub(super) const SEAGULL_MODEL: i32 = -1_670_051_398;
 /// The police database lists the most wanted as its records 1 to 30.
 const MOST_WANTED_RECORDS: RangeInclusive<i32> = 1..=30;
 /// The five corner and camera points and the reward of one stunt jump.
 const STUNT_JUMP_ARGUMENTS: usize = 16;
 
 /// The middle of each unique stunt jump's take-off zone, in jump order.
-pub fn stunt_jump_positions<S: FileSource>(source: &S) -> Result<Vec<[f64; 2]>, CodecError>
+pub fn stunt_jumps<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
-    return stunt_jumps_with(source, &cipher(source)?);
-}
-
-/// The position of each pigeon (flying rat), in creation order.
-pub fn pigeon_positions<S: FileSource>(source: &S) -> Result<Vec<[f64; 2]>, CodecError>
-{
-    return pigeons_with(source, &cipher(source)?);
-}
-
-/// The last known address of each most wanted criminal, in the order of the
-/// police database, which is also the order of its records in a save.
-pub fn most_wanted_positions<S: FileSource>(source: &S) -> Result<Vec<[f64; 2]>, CodecError>
-{
-    return most_wanted_with(source, &cipher(source)?);
-}
-
-/// The archive every position is read from, relative to the install root.
-pub fn position_source<S: FileSource>(source: &S) -> Result<String, CodecError>
-{
-    return effective_path(source, SCRIPT_ARCHIVE)?
-        .ok_or_else(|| CodecError::new(format!("`{SCRIPT_ARCHIVE}` is missing")));
-}
-
-pub(super) fn stunt_jumps_with<S: FileSource>(
-    source: &S,
-    cipher: &ArchiveCipher,
-) -> Result<Vec<[f64; 2]>, CodecError>
-{
-    let events: Vec<ScriptEvent> =
-        script_events(source, cipher, STUNT_JUMP_SCRIPT)?.collect::<Result<_, _>>()?;
+    let script = scripts.script(STUNT_JUMP_SCRIPT)?;
     let missing = || CodecError::new(format!("`{STUNT_JUMP_SCRIPT}` registers no stunt jumps"));
     // The script fills one array of points per corner, then registers every
     // jump from the arrays in a loop.
-    let (near, far) = events
+    let (near, far) = script
+        .events
         .iter()
-        .find_map(|event| match event
+        .find_map(|event| match &event.action
         {
-            ScriptEvent::NativeCall(arguments) if arguments.len() == STUNT_JUMP_ARGUMENTS =>
+            Action::Native { arguments, .. } if arguments.len() == STUNT_JUMP_ARGUMENTS =>
             {
                 take_off_arrays(arguments)
             }
             _ => None,
         })
         .ok_or_else(missing)?;
-    let near = stored_points(&events, near);
-    let far = stored_points(&events, far);
+    let near = element_points(&script, near);
+    let far = element_points(&script, far);
     let mut positions = Vec::with_capacity(near.len());
     for (index, [near_x, near_y]) in &near
     {
@@ -89,24 +62,52 @@ pub(super) fn stunt_jumps_with<S: FileSource>(
     {
         return Err(missing());
     }
-    return Ok(positions);
+    return Ok(ItemPlaces::Listed(positions));
 }
 
-pub(super) fn pigeons_with<S: FileSource>(
-    source: &S,
-    cipher: &ArchiveCipher,
-) -> Result<Vec<[f64; 2]>, CodecError>
+/// The arrays the first two points of a stunt jump are read from.
+fn take_off_arrays(arguments: &[Operand]) -> Option<(Root, Root)>
 {
-    let mut positions = Vec::new();
-    for event in script_events(source, cipher, PIGEON_SCRIPT)?
+    let array_at = |first: usize| {
+        return match arguments.get(first)
+        {
+            Some(Operand::Word(Place { root, word: 0, .. })) => Some(*root),
+            _ => None,
+        };
+    };
+    return Some((array_at(0)?, array_at(3)?));
+}
+
+/// The position of each pigeon (flying rat), in creation order.
+pub fn pigeons<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    return birds(scripts, PIGEON_MODEL, "pigeon");
+}
+
+/// The position of each seagull of an episode, in creation order.
+pub fn seagulls<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
+{
+    return birds(scripts, SEAGULL_MODEL, "seagull");
+}
+
+fn birds<S: FileSource>(
+    scripts: &Scripts<'_, S>,
+    wanted: i32,
+    bird: &str,
+) -> Result<ItemPlaces, CodecError>
+{
+    let mut positions: Vec<Point> = Vec::new();
+    for event in scripts.events(PICKUP_SCRIPT)?
     {
         // Creating a pickup: model, type, a flag, then its position.
-        if let ScriptEvent::NativeCall(arguments) = event?
-            && let [Operand::Integer(PIGEON_MODEL), _, _, x, y, _, ..] = arguments.as_slice()
+        if let Action::Native { arguments, .. } = event?.action
+            && let [Operand::Integer(model), _, _, position @ ..] = arguments.as_slice()
+            && *model == wanted
+            && position.len() >= 3
         {
-            positions.push(point(*x, *y).ok_or_else(|| {
+            positions.push(constant_point(position).ok_or_else(|| {
                 return CodecError::new(format!(
-                    "`{PIGEON_SCRIPT}` computes the position of pigeon {}",
+                    "`{PICKUP_SCRIPT}` computes the position of {bird} {}",
                     positions.len()
                 ));
             })?);
@@ -114,35 +115,30 @@ pub(super) fn pigeons_with<S: FileSource>(
     }
     if positions.is_empty()
     {
-        return Err(CodecError::new(format!("`{PIGEON_SCRIPT}` creates no pigeons")));
+        return Err(CodecError::new(format!("`{PICKUP_SCRIPT}` creates no {bird}s")));
     }
-    return Ok(positions);
+    return Ok(ItemPlaces::Listed(positions));
 }
 
-pub(super) fn most_wanted_with<S: FileSource>(
-    source: &S,
-    cipher: &ArchiveCipher,
-) -> Result<Vec<[f64; 2]>, CodecError>
+/// The last known address of each most wanted criminal, in the order of the
+/// police database, which is also the order of its records in a save.
+pub fn most_wanted<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPlaces, CodecError>
 {
     let mut addresses = BTreeMap::new();
-    for event in script_events(source, cipher, POLICE_DATABASE_SCRIPT)?
+    for event in scripts.events(POLICE_DATABASE_SCRIPT)?
     {
         // Adding a database record: its number, surname, first name and address
         // text, then the address position.
-        if let ScriptEvent::ScriptCall(arguments) = event?
+        if let Action::Call { arguments, .. } = event?.action
             && let [
                 Operand::Integer(record),
-                Operand::Text,
-                Operand::Text,
-                Operand::Text,
-                x,
-                y,
-                _,
-                Operand::Text,
-                ..,
+                Operand::Text(_),
+                Operand::Text(_),
+                Operand::Text(_),
+                position @ ..,
             ] = arguments.as_slice()
             && MOST_WANTED_RECORDS.contains(record)
-            && let Some(position) = point(*x, *y)
+            && let Some(position) = constant_point(position)
         {
             addresses.insert(*record, position);
         }
@@ -152,66 +148,14 @@ pub(super) fn most_wanted_with<S: FileSource>(
             break;
         }
     }
-    let mut positions = Vec::new();
-    for record in MOST_WANTED_RECORDS
-    {
-        positions.push(addresses.get(&record).copied().ok_or_else(|| {
-            return CodecError::new(format!(
-                "`{POLICE_DATABASE_SCRIPT}` has no address for police record {record}"
-            ));
-        })?);
-    }
-    return Ok(positions);
-}
-
-fn script_events<'a, S: FileSource>(
-    source: &S,
-    cipher: &'a ArchiveCipher,
-    name: &str,
-) -> Result<impl Iterator<Item = Result<ScriptEvent, CodecError>> + use<'a, S>, CodecError>
-{
-    let path = position_source(source)?;
-    let archive = ImageArchive::open(source, &path, || Ok(cipher))?;
-    let bytes = archive.read_entry(source, &path, name)?;
-    let context = format!("read `{name}` in `{path}`");
-    let events = ScriptEvents::new(&bytes, cipher).map_err(|err| err.within(&context))?;
-    return Ok(events.map(move |event| return event.map_err(|err| err.within(&context))));
-}
-
-/// The arrays the first two points of a stunt jump are read from.
-fn take_off_arrays(arguments: &[Operand]) -> Option<(i32, i32)>
-{
-    let array_at = |first: usize| {
-        return match arguments.get(first)
-        {
-            Some(Operand::Component { array, word: 0 }) => Some(*array),
-            _ => None,
-        };
-    };
-    return Some((array_at(0)?, array_at(3)?));
-}
-
-fn stored_points(events: &[ScriptEvent], wanted: i32) -> BTreeMap<i32, [f64; 2]>
-{
-    let mut points = BTreeMap::new();
-    for event in events
-    {
-        if let ScriptEvent::ElementStore { array, index, words } = event
-            && *array == wanted
-            && let [x, y, _] = words.as_slice()
-            && let Some(position) = point(*x, *y)
-        {
-            points.insert(*index, position);
-        }
-    }
-    return points;
-}
-
-fn point(x: Operand, y: Operand) -> Option<[f64; 2]>
-{
-    return match (x, y)
-    {
-        (Operand::Float(x), Operand::Float(y)) => Some([f64::from(x), f64::from(y)]),
-        _ => None,
-    };
+    let positions: Result<Vec<Point>, CodecError> = MOST_WANTED_RECORDS
+        .map(|record| {
+            return addresses.get(&record).copied().ok_or_else(|| {
+                return CodecError::new(format!(
+                    "`{POLICE_DATABASE_SCRIPT}` has no address for police record {record}"
+                ));
+            });
+        })
+        .collect();
+    return positions.map(ItemPlaces::Listed);
 }

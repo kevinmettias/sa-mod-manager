@@ -37,3 +37,50 @@ position = { codec = "saints-row-2.secret-area-positions" }
 [[layer]]
 category = "barnstorming"
 position = { codec = "saints-row-2.barnstorming-positions" }
+
+# Things to do, marked where they start. An activity, a chop shop and a hitman
+# list have several checklist items at one place.
+
+[[layer]]
+category = "missions"
+position = { codec = "saints-row-2.mission-positions" }
+
+[[layer]]
+category = "strongholds"
+position = { codec = "saints-row-2.mission-positions" }
+
+[[layer]]
+category = "activities"
+shared = true
+position = { codec = "saints-row-2.activity-positions" }
+
+[[layer]]
+category = "hitman"
+shared = true
+position = { codec = "saints-row-2.hitman-positions" }
+
+[[layer]]
+category = "chop_shops"
+shared = true
+position = { codec = "saints-row-2.chop-shop-positions" }
+
+[[layer]]
+category = "races"
+position = { codec = "saints-row-2.race-positions" }
+
+[[layer]]
+category = "race_golds"
+position = { codec = "saints-row-2.race-positions" }
+
+[[layer]]
+category = "optional_activities"
+position = { codec = "saints-row-2.activity-positions" }
+
+[[layer]]
+category = "cribs"
+position = { codec = "saints-row-2.crib-positions" }
+
+# A territory is marked in the middle of its border.
+[[layer]]
+category = "territories"
+position = { codec = "saints-row-2.territory-positions" }

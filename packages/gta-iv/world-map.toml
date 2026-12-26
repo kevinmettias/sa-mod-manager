@@ -13,6 +13,52 @@ world_max = [3000.0, 3000.0]
 image_y_down = true
 calibration = []
 
+# Every category with a place in the world has a layer. These have none:
+# `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
+# the player is, and `vigilante` starts in any police car.
+# Where one thing can be done at several places, its marker is at the first;
+# the section named above says which place each layer shows.
+
+[[layer]]
+category = "story_missions"
+position = { codec = "gta-iv.story-mission-positions" }
+
+[[layer]]
+category = "races"
+position = { codec = "gta-iv.race-positions" }
+
+[[layer]]
+category = "minigames"
+position = { codec = "gta-iv.minigame-positions" }
+
+[[layer]]
+category = "exotic_exports"
+position = { codec = "gta-iv.exotic-export-positions" }
+
+[[layer]]
+category = "assassinations"
+position = { codec = "gta-iv.assassination-positions" }
+
+[[layer]]
+category = "friend_activities"
+position = { codec = "gta-iv.friend-activity-positions" }
+
+[[layer]]
+category = "random_characters"
+position = { codec = "gta-iv.random-character-positions" }
+
+[[layer]]
+category = "random_characters_met"
+position = { codec = "gta-iv.random-character-met-positions" }
+
+[[layer]]
+category = "drug_deliveries"
+position = { codec = "gta-iv.drug-delivery-positions" }
+
+[[layer]]
+category = "car_thefts"
+position = { codec = "gta-iv.car-theft-positions" }
+
 [[layer]]
 category = "unique_stunt_jumps"
 position = { codec = "gta-iv.stunt-jump-positions" }
@@ -24,3 +70,91 @@ position = { codec = "gta-iv.pigeon-positions" }
 [[layer]]
 category = "most_wanted"
 position = { codec = "gta-iv.most-wanted-positions" }
+
+# The Lost and Damned
+
+[[layer]]
+category = "tlad_story_missions"
+position = { codec = "gta-iv.tlad-story-mission-positions" }
+
+[[layer]]
+category = "tlad_bike_thefts"
+position = { codec = "gta-iv.tlad-bike-theft-positions" }
+
+[[layer]]
+category = "tlad_dirty_laundry"
+position = { codec = "gta-iv.tlad-dirty-laundry-positions" }
+
+[[layer]]
+category = "tlad_minigames"
+position = { codec = "gta-iv.tlad-minigame-positions" }
+
+[[layer]]
+category = "tlad_friend_activities"
+position = { codec = "gta-iv.tlad-friend-activity-positions" }
+
+[[layer]]
+category = "tlad_random_characters"
+position = { codec = "gta-iv.tlad-random-character-positions" }
+
+[[layer]]
+category = "tlad_seagulls"
+position = { codec = "gta-iv.tlad-seagull-positions" }
+
+[[layer]]
+category = "tlad_gang_wars"
+position = { codec = "gta-iv.tlad-gang-war-positions" }
+
+[[layer]]
+category = "tlad_bike_races"
+position = { codec = "gta-iv.tlad-bike-race-positions" }
+
+[[layer]]
+category = "tlad_unique_stunt_jumps"
+position = { codec = "gta-iv.tlad-stunt-jump-positions" }
+
+# The Ballad of Gay Tony
+
+[[layer]]
+category = "tbogt_story_missions"
+position = { codec = "gta-iv.tbogt-story-mission-positions" }
+
+[[layer]]
+category = "tbogt_club_management"
+position = { codec = "gta-iv.tbogt-club-management-positions" }
+
+[[layer]]
+category = "tbogt_minigames"
+position = { codec = "gta-iv.tbogt-minigame-positions" }
+
+[[layer]]
+category = "tbogt_friend_activities"
+position = { codec = "gta-iv.tbogt-friend-activity-positions" }
+
+[[layer]]
+category = "tbogt_random_characters"
+position = { codec = "gta-iv.tbogt-random-character-positions" }
+
+[[layer]]
+category = "tbogt_seagulls"
+position = { codec = "gta-iv.tbogt-seagull-positions" }
+
+[[layer]]
+category = "tbogt_drug_wars"
+position = { codec = "gta-iv.tbogt-drug-war-positions" }
+
+[[layer]]
+category = "tbogt_triathlons"
+position = { codec = "gta-iv.tbogt-triathlon-positions" }
+
+[[layer]]
+category = "tbogt_base_jumps"
+position = { codec = "gta-iv.tbogt-base-jump-positions" }
+
+[[layer]]
+category = "tbogt_unique_stunt_jumps"
+position = { codec = "gta-iv.tbogt-stunt-jump-positions" }
+
+[[layer]]
+category = "tbogt_full_scores"
+position = { codec = "gta-iv.tbogt-full-score-positions" }

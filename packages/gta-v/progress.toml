@@ -62,7 +62,7 @@ item = [
     { id = "m_ah1", name = "Cleaning out the Bureau" },
     { id = "m_ah2", name = "Architect's Plans" },
     { id = "m_ah3a", name = "The Bureau Raid" },
-    { id = "fhpb", name = "The Big Score preparation (FHPB)" },
+    { id = "fhpb", name = "The Big Score planning (FHPB)" },
     { id = "m_fh1", name = "Surveying the Score" },
     { id = "m_fh2a", name = "The Big Score" },
     { id = "m_jh1", name = "Casing the Jewel Store" },

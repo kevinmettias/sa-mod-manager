@@ -1,13 +1,14 @@
 //! `saves layout` and the package save-layout routing shared by the saves commands.
 
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::progress::{ItemFields, count_changes, items_label, load_progress_of};
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Endian};
 use crate::capabilities::save_layout::{SaveFormat, SaveLayout, parse_save_layout, unique_package_layout};
 use crate::capabilities::package_store::PackageSet;
 use crate::capabilities::{
     AnnotatedLayout, PackageOutcome, PackageRoots, UsedPackage, load_packages, platform_package_roots,
 };
-use crate::prelude::{AppError, Path, PathBuf, fs};
+use crate::prelude::{AppError, BTreeMap, Path, PathBuf, fs};
 use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 /// What a saves command (`inspect`, `get`, `patch`) does with a file.
@@ -61,12 +62,54 @@ impl SaveRoute
         return Ok(annotated);
     }
 
+    /// Whether the package's codec reads the file, and checks it, first.
+    pub(crate) fn is_decoded(&self) -> bool
+    {
+        return self.save_format().is_ok_and(SaveFormat::is_decoded);
+    }
+
+    /// Which fields of an interpreted save hold which checklist items.
+    pub(crate) fn item_fields(&self, annotated: &AnnotatedLayout) -> Result<ItemFields, AppError>
+    {
+        let progress = load_progress_of(annotated, &self.codecs, &self.codec_root)?;
+        return Ok(progress.map_or_else(ItemFields::default, |progress| return ItemFields::read(&progress, annotated)));
+    }
+
+    /// How far the save's own totals of done items have to move with an edit,
+    /// by the field of each. `edited` is what [`Self::decode_bytes`] returned,
+    /// with the edits in it.
+    pub(crate) fn count_changes(
+        &self,
+        before: &AnnotatedLayout,
+        edited: &[u8],
+    ) -> Result<BTreeMap<String, i64>, AppError>
+    {
+        let Some(progress) = load_progress_of(before, &self.codecs, &self.codec_root)? else
+        {
+            return Ok(BTreeMap::new());
+        };
+        let after = self
+            .save_format()?
+            .interpret(edited)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)))?;
+        return Ok(count_changes(&progress, before, &after));
+    }
+
     /// Decode a save body for viewing through the route's codec, if any.
     pub(crate) fn decode_bytes(&self, bytes: &[u8]) -> Result<Vec<u8>, AppError>
     {
         let save_format = self.save_format()?;
         return save_format
             .decode_bytes(bytes, &self.codecs, &self.codec_root)
+            .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)));
+    }
+
+    /// The save file for edited bytes that [`Self::decode_bytes`] returned.
+    pub(crate) fn encode_bytes(&self, bytes: Vec<u8>) -> Result<Vec<u8>, AppError>
+    {
+        let save_format = self.save_format()?;
+        return save_format
+            .encode_bytes(bytes, &self.codecs, &self.codec_root)
             .map_err(|err| AppError::Usage(format!("package `{}`: {err}", self.package.id)));
     }
 
@@ -352,17 +395,17 @@ pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), A
         }
     }
     let path = path.ok_or_else(|| usage_error("saves layout needs a save file"))?;
-    let annotated = interpret_save(&path, game.as_deref())?;
+    let (annotated, route) = interpret_save(&path, game.as_deref())?;
     if json
     {
         print_json_report(&annotated)?;
         return Ok(());
     }
-    print_layout(&annotated, &path);
+    print_layout(&annotated, &route.item_fields(&annotated)?, &path);
     return Ok(());
 }
 
-fn interpret_save(path: &Path, game: Option<&Path>) -> Result<AnnotatedLayout, AppError>
+fn interpret_save(path: &Path, game: Option<&Path>) -> Result<(AnnotatedLayout, SaveRoute), AppError>
 {
     let bytes = fs::read(path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
@@ -378,10 +421,10 @@ fn interpret_save(path: &Path, game: Option<&Path>) -> Result<AnnotatedLayout, A
             |root| return unmatched_game_save_error(path, root),
         ));
     };
-    return route.interpret(&bytes);
+    return Ok((route.interpret(&bytes)?, route));
 }
 
-pub(super) fn print_layout(layout: &AnnotatedLayout, path: &Path)
+pub(super) fn print_layout(layout: &AnnotatedLayout, items: &ItemFields, path: &Path)
 {
     println!("save: {}", path.display());
     println!(
@@ -407,12 +450,13 @@ pub(super) fn print_layout(layout: &AnnotatedLayout, path: &Path)
     for field in &layout.fields
     {
         println!(
-            "field: {} {:#x}..{:#x} {} = {}",
+            "field: {} {:#x}..{:#x} {} = {}{}",
             field.path,
             field.offset,
             field.offset.saturating_add(field.length),
             field.kind.name(),
-            display_field(field)
+            display_field(field),
+            items_label(items.at(&field.path)).map_or_else(String::new, |label| return format!("  ({label})"))
         );
     }
     for array in &layout.arrays

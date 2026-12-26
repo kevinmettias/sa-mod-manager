@@ -413,7 +413,7 @@ fn iv_progress_names_missions_exports_and_assassinations()
     let not_chosen = [(127_232, 91), (127_332, 4)];
     let chosen = [(127_344, 92), (127_444, PASSED)];
     let missions_done = (151_568, 2);
-    let banshee_delivered = (278_272, 2);
+    let first_export_delivered = (278_272, 2);
     let first_job_done = (92_484, 1);
     let first_target = (92_552, 7);
     let second_target = (92_556, 3);
@@ -421,7 +421,10 @@ fn iv_progress_names_missions_exports_and_assassinations()
     words.extend(first_mission);
     words.extend(not_chosen);
     words.extend(chosen);
-    words.extend([missions_done, banshee_delivered, first_job_done, first_target, second_target]);
+    words.extend([missions_done, first_export_delivered, first_job_done, first_target, second_target]);
+    // The random characters: 14 records of 36 bytes, whose word at 32 stays 1
+    // until the character was met.
+    words.extend((156_304..).step_by(36).take(14).map(|unmet| return (unmet, 1)));
     let report = package_report("gta-iv", "SGTA407", &iv_save_with_globals(&words));
 
     let story = category(&report, "story_missions");
@@ -430,7 +433,10 @@ fn iv_progress_names_missions_exports_and_assassinations()
     assert!(!missing("mission-91"), "either end of the story finishes it");
     let exports = category(&report, "exotic_exports");
     assert_eq!(figures(exports), (1, 9, 0, 10));
-    assert_eq!(exports.item_states.first().copied().flatten(), Some(true), "the Banshee");
+    assert!(
+        exports.item_states.iter().all(Option::is_none),
+        "the order of the cars is drawn and not saved, so only the count is known"
+    );
     let assassinations = category(&report, "assassinations");
     assert_eq!(figures(assassinations), (1, 8, 0, 9));
     assert_eq!(

@@ -5,9 +5,13 @@
 mod cts;
 mod peg;
 pub mod save_name;
+mod start_places;
+mod territories;
 pub mod vpp;
 
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
+pub use start_places::{START_PLACES, StartPlaces, StartTable};
+pub use territories::{CITY_FILE, HOOD_TABLE, TERRITORY_CODEC, territory_places};
 pub use vpp::{FileSource, parse_vpp_index, read_effective_file_from};
 use crate::MapImage;
 use crate::prelude::{AppError, Path};

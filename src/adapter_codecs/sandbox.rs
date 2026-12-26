@@ -146,6 +146,16 @@ pub(crate) fn decrypt_save(
     return host::decrypt_save(&codec, install_root, bytes).map_err(map_error);
 }
 
+pub(crate) fn encrypt_save(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, AppError>
+{
+    let codec = host_codec(codec);
+    return host::encrypt_save(&codec, install_root, bytes).map_err(map_error);
+}
+
 pub(crate) fn marker_positions(
     codec: &ExternalCodec,
     install_root: &Path,
@@ -230,6 +240,17 @@ pub(crate) fn native_decrypt_save(
 {
     let codec = native_codec(codec_id);
     return host::native_decrypt_save(plugin, &codec, install_root, bytes).map_err(map_error);
+}
+
+pub(crate) fn native_encrypt_save(
+    plugin: &dyn host::NativePlugin,
+    codec_id: &str,
+    install_root: &Path,
+    bytes: &[u8],
+) -> Result<Option<Vec<u8>>, AppError>
+{
+    let codec = native_codec(codec_id);
+    return host::native_encrypt_save(plugin, &codec, install_root, bytes).map_err(map_error);
 }
 
 pub(crate) fn native_marker_positions(

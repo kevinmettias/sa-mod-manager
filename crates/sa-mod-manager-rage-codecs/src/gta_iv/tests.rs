@@ -1,6 +1,4 @@
-use super::script_positions::{
-    PIGEON_MODEL, most_wanted_with, pigeons_with, stunt_jumps_with,
-};
+use super::script_positions::{PIGEON_MODEL, most_wanted, pigeons, stunt_jumps};
 use super::*;
 use crate::test_files::{
     A8R8G8B8, MemoryFiles, TEST_KEY, TestScript, TestTexture, dictionary, image_archive,
@@ -248,6 +246,12 @@ fn script_files(name: &str, script: TestScript) -> MemoryFiles
     return MemoryFiles::default().with(SCRIPTS, archive);
 }
 
+fn scripts(files: &MemoryFiles) -> Scripts<'_, MemoryFiles>
+{
+    return Scripts::open_with(files, Edition::Base, ArchiveCipher::from_key(&TEST_KEY))
+        .expect("open the archive");
+}
+
 fn point_store(script: TestScript, [x, y]: [f32; 2], index: i8, array: i16) -> TestScript
 {
     return script
@@ -284,9 +288,9 @@ fn stunt_jump_markers_are_the_middle_of_the_take_off_zone_in_jump_order()
     script = point_store(script, [900.0, 900.0], 0, 514);
     let files = script_files("stunt.sco", register_jumps(script, [61, 212, 514, 665, 363]));
 
-    let positions = stunt_jumps_with(&files, &ArchiveCipher::from_key(&TEST_KEY));
+    let positions = stunt_jumps(&scripts(&files));
 
-    assert_eq!(positions, Ok(vec![[105.0, -45.0], [-25.5, 6.0]]));
+    assert_eq!(positions, Ok(ItemPlaces::Listed(vec![[105.0, -45.0], [-25.5, 6.0]])));
 }
 
 #[test]
@@ -297,7 +301,7 @@ fn stunt_jumps_with_a_gap_in_their_numbers_are_refused()
     script = point_store(script, [2.0, 2.0], 1, 212);
     let files = script_files("stunt.sco", register_jumps(script, [61, 212, 514, 665, 363]));
 
-    let error = stunt_jumps_with(&files, &ArchiveCipher::from_key(&TEST_KEY))
+    let error = stunt_jumps(&scripts(&files))
         .expect_err("jump 0 is missing");
 
     assert_eq!(error.to_string(), "`stunt.sco` has no take-off zone for jump 0");
@@ -329,9 +333,9 @@ fn pigeons_are_the_pickups_with_the_pigeon_model_in_creation_order()
     script = create_pickup(script, PIGEON_MODEL, [-3.0, 4.25]);
     let files = script_files("initial.sco", script);
 
-    let positions = pigeons_with(&files, &ArchiveCipher::from_key(&TEST_KEY));
+    let positions = pigeons(&scripts(&files));
 
-    assert_eq!(positions, Ok(vec![[746.5, -2096.0], [-3.0, 4.25]]));
+    assert_eq!(positions, Ok(ItemPlaces::Listed(vec![[746.5, -2096.0], [-3.0, 4.25]])));
 }
 
 #[test]
@@ -352,7 +356,7 @@ fn a_computed_pigeon_position_is_refused_instead_of_guessed()
         .native(10);
     let files = script_files("initial.sco", script);
 
-    let error = pigeons_with(&files, &ArchiveCipher::from_key(&TEST_KEY))
+    let error = pigeons(&scripts(&files))
         .expect_err("the position is not constant");
 
     assert_eq!(error.to_string(), "`initial.sco` computes the position of pigeon 0");
@@ -384,8 +388,12 @@ fn most_wanted_addresses_follow_the_police_records()
     });
     let files = script_files("main.sco", script);
 
-    let positions = most_wanted_with(&files, &ArchiveCipher::from_key(&TEST_KEY))
+    let positions = most_wanted(&scripts(&files))
         .expect("every record has an address");
+    let ItemPlaces::Listed(positions) = positions else
+    {
+        panic!("the police database has an order, not ids");
+    };
 
     assert_eq!(positions.len(), 30);
     assert_eq!(positions.first(), Some(&[1.0, -10.5]));
@@ -397,7 +405,7 @@ fn a_missing_police_record_is_reported()
 {
     let files = script_files("main.sco", police_record(TestScript::default(), 1, [5.0, 5.0]));
 
-    let error = most_wanted_with(&files, &ArchiveCipher::from_key(&TEST_KEY))
+    let error = most_wanted(&scripts(&files))
         .expect_err("record 2 is missing");
 
     assert_eq!(error.to_string(), "`main.sco` has no address for police record 2");

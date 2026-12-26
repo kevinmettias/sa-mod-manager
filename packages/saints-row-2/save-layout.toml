@@ -99,8 +99,8 @@ scale = 0.01
 unit = "USD"
 category = "player"
 description = "Cash, stored in cents and clamped to +/- 2,000,000,000 cents."
-confidence = "documented"
-source = "SR2-Decomp docs/analysis/55; owner saves 2026-12-14"
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
 edit = { min = -2000000000, max = 2000000000 }
 in_file_name = false
 
@@ -230,6 +230,352 @@ description = "Chop shop records that follow."
 confidence = "verified"
 source = "docs/formats/saints-row-2-save.md, Progress"
 
+# The clock, the player and what the player owns. A field here takes edits when
+# its place, its meaning and the code that reads it back are all on the format
+# page; the bounds are the ones the game keeps or gives itself.
+
+[[format.field]]
+path = "clock.year"
+at = 0x7C
+type = "u16"
+category = "progress"
+description = "Year of the game clock."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "clock.month"
+at = 0x7E
+type = "u8"
+category = "progress"
+description = "Month of the game clock."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "clock.day"
+at = 0x7F
+type = "u8"
+category = "progress"
+description = "Day of the game clock."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "clock.hour"
+at = 0x80
+type = "u8"
+category = "progress"
+description = "Time of day: hour."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+edit = { min = 0, max = 23 }
+
+[[format.field]]
+path = "clock.minute"
+at = 0x81
+type = "u8"
+category = "progress"
+description = "Time of day: minute."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+edit = { min = 0, max = 59 }
+
+[[format.field]]
+path = "clock.second"
+at = 0x82
+type = "u8"
+category = "progress"
+description = "Time of day: second."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+edit = { min = 0, max = 59 }
+
+[[format.field]]
+path = "clock.weekday"
+at = 0x83
+type = "u8"
+category = "progress"
+description = "Weekday, 0 to 6: the day modulo 7."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "progress.play_time"
+at = 0x90
+type = "u32"
+unit = "s"
+category = "progress"
+description = "Time played. The file name repeats it in minutes, so it is read-only."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "player.nearest_crib"
+at = 0x94
+type = "i32"
+category = "player"
+description = "Index of the nearest crib, also file-name field 6."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Clock and play time"
+
+[[format.field]]
+path = "player.respect_earned"
+at = 0x9C
+type = "i32"
+category = "player"
+description = "Respect earned in all. From 792,000 on, missions cost nothing. Keep it at or above the respect available."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+edit = { min = 0, max = 792000 }
+
+[[format.field]]
+path = "player.respect_available"
+at = 0xA0
+type = "i32"
+category = "player"
+description = "Respect to spend on missions; one costs 8,000. Keep it at or below the respect earned."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+edit = { min = 0, max = 792000 }
+
+[[format.field]]
+path = "player.mission_cost"
+at = 0xA4
+type = "i32"
+category = "player"
+description = "Respect one mission costs. The game works it out again."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+
+[[format.field]]
+path = "player.style_points"
+at = 0xAC
+type = "i32"
+category = "player"
+description = "Style points. The style level follows from them; the last one starts at 50,000."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+edit = { min = 0, max = 50000 }
+
+[[format.field]]
+path = "player.homie_rank"
+at = 0xB0
+type = "i32"
+category = "player"
+description = "Rank of the homies, 0 to 3. The game works it out from the hoods owned."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+
+[[format.field]]
+path = "player.melee_style"
+at = 0xC4
+type = "u32"
+category = "player"
+description = "Melee style in use: 0 default, 1 Ronin, 2 Samedi, 3 Brotherhood. Learn it first, under unlocks.melee_styles."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+edit = { min = 0, max = 3 }
+
+[[format.field]]
+path = "player.repair_discount"
+at = 0x310
+type = "f32"
+category = "player"
+description = "Discount on vehicle repairs: 0 none, 1 free."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.damage_from_bullets"
+at = 0x2E8
+type = "f32"
+category = "player"
+description = "Share of bullet damage taken: 1 all of it, 0 none."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.damage_from_explosions"
+at = 0x2EC
+type = "f32"
+category = "player"
+description = "Share of explosion damage taken: 1 all of it, 0 none."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.damage_from_vehicles"
+at = 0x2F0
+type = "f32"
+category = "player"
+description = "Share of vehicle damage taken: 1 all of it, 0 none."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.damage_from_fire"
+at = 0x2F4
+type = "f32"
+category = "player"
+description = "Share of fire damage taken: 1 all of it, 0 none."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.damage_from_falls"
+at = 0x308
+type = "f32"
+category = "player"
+description = "Share of fall damage taken: 1 all of it, 0 none."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.health_returns_sooner"
+at = 0x2F8
+type = "i32"
+unit = "ms"
+category = "player"
+description = "How much sooner health starts to return after damage."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 2000 }
+
+[[format.field]]
+path = "player.sprint_bonus"
+at = 0x2FC
+type = "f32"
+category = "player"
+description = "Extra sprint, as a share of the normal one: 0 none, 2 three times as long."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 2 }
+
+[[format.field]]
+path = "player.unlimited_sprint"
+at = 0x300
+type = "bool8"
+category = "player"
+description = "Sprint without limit."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.melee_damage"
+at = 0x304
+type = "f32"
+category = "player"
+description = "Factor on the melee damage dealt; the game gives up to 1.3."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 1, max = 1.3 }
+
+[[format.field]]
+path = "player.firearm_spread"
+at = 0x30C
+type = "f32"
+category = "player"
+description = "Factor on the spread of firearms: 1 normal, 0 straight. The game gives 0.05 and 0.15."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "player.notoriety_falls.brotherhood"
+at = 0x39CF8
+type = "f32"
+category = "player"
+description = "How fast notoriety with the Brotherhood falls: 1 normal, 1.15 the most the game gives."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 1, max = 1.15 }
+
+[[format.field]]
+path = "player.notoriety_falls.ronin"
+at = 0x39CFC
+type = "f32"
+category = "player"
+description = "How fast notoriety with the Ronin falls: 1 normal, 1.15 the most the game gives."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 1, max = 1.15 }
+
+[[format.field]]
+path = "player.notoriety_falls.samedi"
+at = 0x39D00
+type = "f32"
+category = "player"
+description = "How fast notoriety with the Samedi falls: 1 normal, 1.15 the most the game gives."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 1, max = 1.15 }
+
+[[format.field]]
+path = "player.notoriety_falls.police"
+at = 0x39D04
+type = "f32"
+category = "player"
+description = "How fast notoriety with the police falls: 1 normal, 1.15 the most the game gives."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Abilities won as rewards"
+edit = { min = 1, max = 1.15 }
+
+[[format.field]]
+path = "cribs.cash"
+at = 0x38500
+type = "i32"
+scale = 0.01
+unit = "USD"
+category = "player"
+description = "Cash waiting in the crib. Loading cuts it to the most that the number of cribs owned allows."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks"
+edit = { min = 0, max = 250000000 }
+
+[[format.field]]
+path = "weapons.count"
+at = 0xCC
+type = "u32"
+category = "player"
+description = "Weapon records that follow, nine at most."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Weapons carried"
+
+[[format.field]]
+path = "player.food_count"
+at = 0x2CC
+type = "u32"
+category = "player"
+description = "Food and drug records that follow, four at most."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player"
+
+[[format.field]]
+path = "homies.count"
+at = 0x17270
+type = "u16"
+category = "progress"
+description = "Homie records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Homies and phone"
+
+[[format.field]]
+path = "garage.count"
+at = 0x175D8
+type = "u32"
+category = "player"
+description = "Garage vehicle records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Garage"
+
 # Progress records. Each one but the hitman and chop shop lists starts with the
 # hash of its name in the game's tables; the game matches records by that hash.
 
@@ -280,7 +626,7 @@ count = 250
 stride = 8
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "done", at = 0x4, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Set once a stunt jump, secret area or barnstorming stunt is found.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "done", at = 0x4, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Set once a stunt jump, secret area or barnstorming stunt is found. The save's own total follows an edit.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
 ] }
 
 [[format.array]]
@@ -290,7 +636,7 @@ count = { field = "cribs.count" }
 stride = 0x28
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "locked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Set until the crib is owned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "locked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Set until the crib is owned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
 ] }
 
 [[format.array]]
@@ -300,8 +646,8 @@ count = { field = "diversions.race_count" }
 stride = 0x10
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "medal", at = 0x4, type = "u32", category = "progress", description = "Best medal: 0 none, 1 gold, 2 silver, 3 bronze.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "best_time", at = 0x8, type = "f32", unit = "s", category = "progress", description = "Best time of a timed race; 0 when there is none.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "medal", at = 0x4, type = "u32", category = "progress", description = "Best medal: 0 none, 1 gold, 2 silver, 3 bronze.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 3 } },
+    { path = "best_time", at = 0x8, type = "f32", unit = "s", category = "progress", description = "Best time of a timed race; 0 when there is none.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 420 } },
 ] }
 
 [[format.array]]
@@ -311,7 +657,7 @@ count = { field = "diversions.tag_count" }
 stride = 8
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "done", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The spot is tagged.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "done", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The spot is tagged.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
 ] }
 
 [[format.array]]
@@ -320,8 +666,8 @@ at = 0x39C7C
 count = { field = "diversions.hitman_list_count" }
 stride = 8
 element = { fields = [
-    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "killed_mask", at = 0x1, type = "u8", category = "progress", description = "One bit per killed target, in list order.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "killed_mask", at = 0x1, type = "u8", category = "progress", description = "One bit per killed target, in list order.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 63 } },
 ] }
 
 [[format.array]]
@@ -330,15 +676,294 @@ at = 0x39CA8
 count = { field = "diversions.chop_shop_count" }
 stride = 2
 element = { fields = [
-    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_1_wanted", at = 0x1, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Vehicle 1 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_2_wanted", at = 0x1, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Vehicle 2 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_3_wanted", at = 0x1, type = "bits", bit_offset = 2, bit_count = 1, category = "progress", description = "Vehicle 3 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_4_wanted", at = 0x1, type = "bits", bit_offset = 3, bit_count = 1, category = "progress", description = "Vehicle 4 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_5_wanted", at = 0x1, type = "bits", bit_offset = 4, bit_count = 1, category = "progress", description = "Vehicle 5 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_6_wanted", at = 0x1, type = "bits", bit_offset = 5, bit_count = 1, category = "progress", description = "Vehicle 6 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_7_wanted", at = 0x1, type = "bits", bit_offset = 6, bit_count = 1, category = "progress", description = "Vehicle 7 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "vehicle_8_wanted", at = 0x1, type = "bits", bit_offset = 7, bit_count = 1, category = "progress", description = "Vehicle 8 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_1_wanted", at = 0x1, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Vehicle 1 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_2_wanted", at = 0x1, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Vehicle 2 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_3_wanted", at = 0x1, type = "bits", bit_offset = 2, bit_count = 1, category = "progress", description = "Vehicle 3 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_4_wanted", at = 0x1, type = "bits", bit_offset = 3, bit_count = 1, category = "progress", description = "Vehicle 4 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_5_wanted", at = 0x1, type = "bits", bit_offset = 4, bit_count = 1, category = "progress", description = "Vehicle 5 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_6_wanted", at = 0x1, type = "bits", bit_offset = 5, bit_count = 1, category = "progress", description = "Vehicle 6 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_7_wanted", at = 0x1, type = "bits", bit_offset = 6, bit_count = 1, category = "progress", description = "Vehicle 7 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+    { path = "vehicle_8_wanted", at = 0x1, type = "bits", bit_offset = 7, bit_count = 1, category = "progress", description = "Vehicle 8 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress", edit = { min = 0, max = 1 } },
+] }
+
+# What the player carries and owns. The bitsets have one record, with a name for
+# each bit that means the same in the stock tables and in Gentlemen of the Row's.
+
+[[format.array]]
+path = "weapons.carried"
+at = 0xD0
+count = { field = "weapons.count" }
+stride = 0x1c
+element = { fields = [
+    { path = "item_hash", at = 0x0, type = "u32", category = "player", description = "Name hash of the weapon.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "count", at = 0x4, type = "u32", category = "player", description = "How many of it.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "loaded", at = 0x8, type = "u32", category = "player", description = "Rounds loaded.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "reserve_ammo", at = 0xc, type = "u32", category = "player", description = "Rounds in reserve. Loading cuts them to the most the ammunition allows; 2147483647 means unlimited.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried", edit = { min = 0, max = 5000 } },
+    { path = "second_loaded", at = 0x10, type = "u32", category = "player", description = "Rounds loaded for the second way of firing.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "second_reserve_ammo", at = 0x14, type = "u32", category = "player", description = "Rounds in reserve for the second way of firing.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "held_as_pair", at = 0x18, type = "u8", category = "player", description = "1 on the pistols and submachine guns held as a pair.", confidence = "inferred", source = "docs/formats/saints-row-2-save.md, Weapons carried" },
+    { path = "unlimited_ammo", at = 0x19, type = "u8", category = "player", description = "1 when the weapon never runs out of ammunition.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Weapons carried", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "player.food"
+at = 0x2D0
+count = { field = "player.food_count" }
+stride = 4
+element = { type = "u32", category = "player", description = "Name hash of a food or drug carried.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, The player" }
+
+[[format.array]]
+path = "homies.records"
+at = 0x17274
+count = { field = "homies.count" }
+stride = 0xc
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "CRC-32 of the homie name in its own upper and lower case.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Homies and phone" },
+    { path = "rank", at = 0x4, type = "u32", category = "progress", description = "Rank counter.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Homies and phone" },
+    { path = "state", at = 0x8, type = "u32", category = "progress", description = "0 not unlocked, 1 can be called, 2 and up called, following or away.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Homies and phone", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "garage.vehicles"
+at = 0x175DC
+count = { field = "garage.count" }
+stride = 0x434
+element = { fields = [
+    { path = "number", at = 0x4, type = "u32", category = "player", description = "The number the game gave the vehicle.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Garage" },
+    { path = "name_hash", at = 0x8, type = "u32", category = "player", description = "Name hash of the vehicle.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Garage" },
+    { path = "variant", at = 0xc, type = "u32", category = "player", description = "Number of the variant of the vehicle.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Garage" },
+    { path = "part_count", at = 0x54, type = "u32", category = "player", description = "Parts of the vehicle.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Garage" },
+] }
+
+[[format.array]]
+path = "stores.owned"
+at = 0x39DA8
+count = 1
+stride = 0xd
+element = { fields = [
+    { path = "sr_rim_jobs", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: SR Rim Jobs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_liquor", at = 0x0, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: AP Liquor.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_freckle_bitchs", at = 0x0, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: AP Freckle Bitchs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_gun", at = 0x0, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: AP Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_tattoo", at = 0x0, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: AP Tattoo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar_car_dealer", at = 0x0, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: AR Car Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_bar", at = 0x0, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: BAR Bar.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_freckle_bitch", at = 0x0, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: BAR Freckle Bitch.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_music", at = 0x1, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: BAR Music.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_on_thin_ice", at = 0x1, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: BAR On Thin Ice.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_sloppy_seconds", at = 0x1, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: BAR Sloppy Seconds.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ct_rim", at = 0x1, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: CT Rim.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "un_music", at = 0x1, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: UN Music.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ty_liquor", at = 0x1, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: TY Liquor.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_on_thin_ice", at = 0x1, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: SU On Thin Ice.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_on_the_rag", at = 0x1, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: SU On the Rag.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_rim_jobs", at = 0x2, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: SU Rim Jobs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sx_gas_1", at = 0x2, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: SX Gas 1.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sx_gas_2", at = 0x2, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: SX Gas 2.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sx_on_the_rag", at = 0x2, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: SX On the Rag.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sx_plastic_surgeon", at = 0x2, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: SX Plastic Surgeon.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_bar", at = 0x2, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: SR Bar.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_bike_dealer", at = 0x2, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: SU Bike Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_boat_dealer", at = 0x2, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: SU Boat Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_car_dealer", at = 0x3, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: SU Car Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_freckle_bitchs", at = 0x3, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: SU Freckle Bitchs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_car_dealer", at = 0x3, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: SR Car Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_on_thin_ice", at = 0x3, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: SR On Thin Ice.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_plastic_surgeon", at = 0x3, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: SR Plastic Surgeon.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_brass", at = 0x3, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: MU Brass.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "pj_bling", at = 0x3, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: PJ Bling.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rl_liquor", at = 0x3, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: RL Liquor.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rl_liquor_2", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: RL Liquor 2.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rl_on_the_rag", at = 0x4, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: RL On the Rag.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rl_tattoo", at = 0x4, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: RL Tattoo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mar_branded", at = 0x4, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: MAR Branded.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mar_gas_station", at = 0x4, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: MAR Gas Station.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mar_jetski_dealer", at = 0x4, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: MAR Jetski Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mar_phuc", at = 0x4, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: MAR Phuc.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_car_dealer", at = 0x4, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: MU Car Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_freckle_bitchs", at = 0x5, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: MU Freckle Bitchs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "her_liquor", at = 0x5, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: HER Liquor.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "her_on_thin_ice", at = 0x5, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: HER On Thin Ice.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "her_plastic_surgeon", at = 0x5, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: HER Plastic Surgeon.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_gun", at = 0x5, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: DK Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_liquor", at = 0x5, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: DK Liquor.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_tattoo", at = 0x5, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: DK Tattoo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_branded", at = 0x5, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: DT Branded.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_gun", at = 0x6, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: DT Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_tattoo", at = 0x6, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: DT Tattoo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_phuc", at = 0x6, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: MA Phuc.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_apollo", at = 0x6, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: MA Apollo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "air_charred_hard", at = 0x6, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: AIR Charred Hard.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_lace", at = 0x6, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: MA Lace.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_brass", at = 0x6, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: MA Brass.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_nobody", at = 0x6, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: MA Nobody.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_gun", at = 0x7, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: MA Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_pretend", at = 0x7, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: MA Pretend.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_freckle", at = 0x7, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: MA Freckle.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ma_gyro", at = 0x7, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: MA Gyro.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "her_impressions", at = 0x7, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: HER Impressions.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_gyro", at = 0x7, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: SU Gyro.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ty_semi_broken", at = 0x7, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: TY Semi Broken.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mar_charred_hard", at = 0x7, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: MAR Charred Hard.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "un_charred_hard", at = 0x8, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: UN Charred Hard.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar_rim_jobs", at = 0x8, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: AR Rim Jobs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_apollo", at = 0x8, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: DK Apollo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "cv_gift", at = 0x8, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: CV Gift.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ct_phuc", at = 0x8, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: CT Phuc.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bar_sloppy_seconds_south", at = 0x8, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: BAR Sloppy Seconds South.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ty_gun", at = 0x8, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: TY Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_gas", at = 0x8, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: AP Gas.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "un_gift", at = 0x9, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: UN Gift.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_impressions", at = 0x9, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: SR Impressions.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "un_gas", at = 0x9, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: UN Gas.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sx_music", at = 0x9, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: SX Music.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "her_bar", at = 0x9, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: HER Bar.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_bar", at = 0x9, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: SU Bar.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_music", at = 0x9, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: AP Music.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_rim_jobs", at = 0x9, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: DK Rim Jobs.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dk_rim_jobs_east", at = 0xA, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: DK Rim Jobs East.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "su_gun", at = 0xA, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: SU Gun.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ty_gas", at = 0xA, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: TY Gas.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "nu_rim", at = 0xA, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: NU Rim.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "air_on_thin_ice", at = 0xA, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: AIR On Thin Ice.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "air_bar", at = 0xA, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: AIR Bar.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar_on_the_rag", at = 0xA, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: AR On the Rag.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_plastic_surgeon", at = 0xA, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: DT Plastic Surgeon.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "air_branded", at = 0xB, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: AIR Branded.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_brass", at = 0xB, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: DT Brass.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_gift_shop", at = 0xB, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Store owned: MU Gift Shop.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sr_music", at = 0xB, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Store owned: SR Music.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_charred_hard", at = 0xB, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Store owned: MU Charred Hard.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rl_sloppy_seconds", at = 0xB, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Store owned: RL Sloppy Seconds.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar_bike_dealer", at = 0xB, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "Store owned: AR Bike Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ap_apollo", at = 0xB, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "Store owned: AP Apollo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dt_apollo", at = 0xC, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Store owned: DT Apollo.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mu_bike_dealer", at = 0xC, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Store owned: MU Bike Dealer.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "stores.discounts"
+at = 0x39D08
+count = 1
+stride = 0xa0
+element = { fields = [
+    { path = "impressions", at = 0x0, type = "f32", category = "player", description = "Discount in the Impressions stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "foreign_power", at = 0x4, type = "f32", category = "player", description = "Discount in the Foreign Power stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "friendly_fire", at = 0x8, type = "f32", category = "player", description = "Discount in the Friendly Fire stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "on_the_rag", at = 0xc, type = "f32", category = "player", description = "Discount in the On the Rag stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "on_thin_ice", at = 0x10, type = "f32", category = "player", description = "Discount in the On Thin Ice stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sloppy_seconds", at = 0x14, type = "f32", category = "player", description = "Discount in the Sloppy Seconds stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "branded", at = 0x18, type = "f32", category = "player", description = "Discount in the Branded stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rim_jobs", at = 0x1c, type = "f32", category = "player", description = "Discount in the Rim Jobs stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "blingbling", at = 0x20, type = "f32", category = "player", description = "Discount in the BlingBling stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "brass_knuckles", at = 0x24, type = "f32", category = "player", description = "Discount in the Brass Knuckles stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "leather_lace", at = 0x28, type = "f32", category = "player", description = "Discount in the Leather Lace stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "lets_pretend", at = 0x2c, type = "f32", category = "player", description = "Discount in the Lets Pretend stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "nobody_loves_me", at = 0x30, type = "f32", category = "player", description = "Discount in the Nobody Loves Me stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "semi_broken", at = 0x34, type = "f32", category = "player", description = "Discount in the Semi Broken stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "scratch_that", at = 0x38, type = "f32", category = "player", description = "Discount in the Scratch That stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "brown_baggers", at = 0x3c, type = "f32", category = "player", description = "Discount in the Brown Baggers stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gas_station", at = 0x40, type = "f32", category = "player", description = "Discount in the Gas Station stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "night_club", at = 0x44, type = "f32", category = "player", description = "Discount in the Night Club stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "charred_hard_burgers", at = 0x48, type = "f32", category = "player", description = "Discount in the Charred Hard Burgers stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "company_gyros", at = 0x4c, type = "f32", category = "player", description = "Discount in the Company Gyros stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "freckle_bitchs", at = 0x50, type = "f32", category = "player", description = "Discount in the Freckle Bitch's stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "phuc_mi_phuc_yu", at = 0x54, type = "f32", category = "player", description = "Discount in the Phuc Mi Phuc Yu stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "bike_dealer", at = 0x58, type = "f32", category = "player", description = "Discount in the Bike Dealer stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "boat_dealer", at = 0x5c, type = "f32", category = "player", description = "Discount in the Boat Dealer stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "buy_jove", at = 0x60, type = "f32", category = "player", description = "Discount in the Buy Jove stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "fangs_memories", at = 0x64, type = "f32", category = "player", description = "Discount in the Fangs Memories stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "hot_coffee", at = 0x68, type = "f32", category = "player", description = "Discount in the Hot Coffee stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "image_as_designed", at = 0x6c, type = "f32", category = "player", description = "Discount in the Image as Designed stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rustys_needle", at = 0x70, type = "f32", category = "player", description = "Discount in the Rusty's Needle stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "spelunkers", at = 0x74, type = "f32", category = "player", description = "Discount in the Spelunkers stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "stilwater_u_gifts", at = 0x78, type = "f32", category = "player", description = "Discount in the Stilwater U Gifts stores: 0 none, 1 free.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "unlocks.melee_styles"
+at = 0x3A14F
+count = 1
+stride = 0x1
+element = { fields = [
+    { path = "ronin", at = 0x0, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "Melee style of the Ronin learned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "samedi", at = 0x0, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Melee style of the Samedi learned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "brotherhood", at = 0x0, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Melee style of the Brotherhood learned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "unlocks.crib_weapons"
+at = 0x3A163
+count = 1
+stride = 0x8
+element = { fields = [
+    { path = "grenade", at = 0x0, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "grenade can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "molotov", at = 0x0, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "molotov can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "pipe_bomb", at = 0x0, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "pipe_bomb can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "flashbang", at = 0x0, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "flashbang can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "satchel", at = 0x0, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "satchel can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "glock", at = 0x0, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "glock can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "beretta", at = 0x0, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "beretta can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "magnum", at = 0x1, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "magnum can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "desert_eagle", at = 0x1, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "desert eagle can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "holt_55", at = 0x1, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Holt_55 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "tec9", at = 0x1, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "tec9 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "skr_9", at = 0x1, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "SKR-9 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gal43", at = 0x1, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "Gal43 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "twelve_gauge", at = 0x1, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "twelve_gauge can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "pump_action_shotgun", at = 0x1, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "pump_action_shotgun can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "as14", at = 0x2, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "AS14 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ak47", at = 0x2, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "ak47 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "m16", at = 0x2, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "m16 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar50", at = 0x2, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "AR50 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar200", at = 0x2, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "AR200 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "minigun", at = 0x2, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "minigun can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "samurai_sword", at = 0x2, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "samurai_sword can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "shock_paddles", at = 0x3, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "shock_paddles can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "pepper_spray", at = 0x3, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "pepper_spray can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "machete", at = 0x3, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "machete can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "butterfly_knife", at = 0x3, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "butterfly_knife can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "sledgehammer", at = 0x3, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "sledgehammer can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "stun_gun", at = 0x3, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "stun_gun can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "tire_iron", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "tire_iron can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rpg_launcher", at = 0x4, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "rpg_launcher can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "nightstick", at = 0x4, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "nightstick can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "flamethrower", at = 0x4, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "flamethrower can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "knife", at = 0x4, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "knife can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "baseball_bat", at = 0x5, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "baseball_bat can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "mcmanus2010", at = 0x5, type = "bits", bit_offset = 1, bit_count = 1, category = "player", description = "mcmanus2010 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "rpg_annihilator", at = 0x5, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "rpg_annihilator can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "xs_2", at = 0x5, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "XS-2 can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "chainsaw", at = 0x5, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "chainsaw can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ar50_launcher", at = 0x5, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "AR50_launcher can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "dual_swords", at = 0x5, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "dual_swords can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "pimpcane", at = 0x7, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "pimpcane can be taken from the weapons in the crib.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+] }
+
+[[format.array]]
+path = "unlocks.rewards"
+at = 0x3A150
+count = 1
+stride = 0x13
+element = { fields = [
+    { path = "first_homie", at = 0x9, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "One homie can follow. Unlock HomieSlot1.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "second_homie", at = 0x9, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "A second homie can follow. Unlock HomieSlot2.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "third_homie", at = 0x9, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "A third homie can follow. Unlock HomieSlot3.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "free_driveup_homie", at = 0x3, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Calling the drive-up homie costs nothing. Unlock Escort_1_whole.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "unlimited_crib_ammo_pistols", at = 0x5, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Pistols taken in the crib get unlimited ammunition. Unlock FUZZ_1_whole.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "unlimited_crib_ammo_smgs", at = 0x8, type = "bits", bit_offset = 0, bit_count = 1, category = "player", description = "Submachine guns taken in the crib get unlimited ammunition. Unlock Snatch_2_whole.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "unlimited_crib_ammo_shotguns", at = 0x2, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Shotguns taken in the crib get unlimited ammunition. Unlock Drug_1_whole.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "unlimited_crib_ammo_rifles", at = 0xE, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "Rifles taken in the crib get unlimited ammunition. Unlock Diversion_Hitman_ALL.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "crib_customisation_discount", at = 0x6, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Crib customisation is cheaper. Unlock Mayhem_2_half.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gang_vehicles_1", at = 0xC, type = "bits", bit_offset = 2, bit_count = 1, category = "player", description = "First set of gang vehicles. Unlock Territory1.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gang_vehicles_2", at = 0xC, type = "bits", bit_offset = 3, bit_count = 1, category = "player", description = "Second set of gang vehicles. Unlock Territory2.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gang_vehicles_3", at = 0xC, type = "bits", bit_offset = 4, bit_count = 1, category = "player", description = "Third set of gang vehicles. Unlock Territory3.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gang_bodyguards", at = 0xE, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "The gang can dress as bodyguards. Unlock Gang_Bodyguards.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "gang_ninja", at = 0xE, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "The gang can dress as ninja. Unlock Gang_Ninja.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "ronin_taunts", at = 0xC, type = "bits", bit_offset = 6, bit_count = 1, category = "player", description = "The gang can use the taunts of the Ronin. Unlock RNArc3.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "samedi_taunts", at = 0xC, type = "bits", bit_offset = 5, bit_count = 1, category = "player", description = "The gang can use the taunts of the Samedi. Unlock SSArc3.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
+    { path = "brotherhood_taunts", at = 0xC, type = "bits", bit_offset = 7, bit_count = 1, category = "player", description = "The gang can use the taunts of the Brotherhood. Unlock BHArc3.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks", edit = { min = 0, max = 1 } },
 ] }
 
 [[format.region]]
@@ -351,24 +976,24 @@ source = "SR2-Decomp 55"
 
 [[format.region]]
 path = "section.2.game_and_player_core"
-from = 0x6C
-to = 0x19C
+from = 0x7C
+to = 0x98
 category = "section"
-description = "Save/load section 2: game and player core."
-source = "SR2-Decomp 13"
+description = "Save/load section 2: clock and play time."
+source = "docs/formats/saints-row-2-save.md, Sections"
 
 [[format.region]]
 path = "section.3.player"
-from = 0x10BC
-to = 0x18AC
+from = 0x9C
+to = 0x314
 category = "section"
-description = "Save/load section 3: player."
-source = "SR2-Decomp 13"
+description = "Save/load section 3: player. The wardrobe follows."
+source = "docs/formats/saints-row-2-save.md, Sections"
 
 [[format.region]]
 path = "section.11.cribs"
 from = 0x382A4
-to = 0x38500
+to = 0x38504
 category = "section"
 description = "Save/load section 11: cribs."
 source = "SR2-Decomp 13"
@@ -384,7 +1009,7 @@ source = "SR2-Decomp 13"
 [[format.region]]
 path = "section.21.diversions"
 from = 0x38830
-to = 0x388C8
+to = 0x39CB8
 category = "section"
 description = "Save/load section 21: diversions."
 source = "SR2-Decomp 13"
@@ -396,6 +1021,22 @@ to = 0x382A4
 category = "section"
 description = "Save/load section 10: script triggers. The game writes past the end, into the cribs."
 source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.region]]
+path = "section.17.unlocks"
+from = 0x3A150
+to = 0x3A163
+category = "section"
+description = "One bit per unlock, in the order of unlockables.xtbl. Most only record that the reward was given."
+source = "docs/formats/saints-row-2-save.md, Stores, weapons and unlocks"
+
+[[format.region]]
+path = "section.7.garage"
+from = 0x175D8
+to = 0x37274
+category = "section"
+description = "Save/load section 7: garage vehicles with their parts and colours."
+source = "docs/formats/saints-row-2-save.md, Garage"
 
 # The player profile beside the saves. It holds one set of statistics for every
 # playthrough together, so nothing here belongs to a single save.

@@ -1,0 +1,63 @@
+//! One place on the map: every item that is there. The levels of an activity or
+//! the cars a chop shop wants share one.
+
+use super::super::super::san_andreas_mod_ui::ShownMap;
+use crate::capabilities::progress::common_name;
+use crate::capabilities::world_map::{MapMarker, MarkerState};
+
+pub(super) struct Place<'a>
+{
+    /// The items with their places in the model's list, in its order.
+    pub(super) items: Vec<(usize, &'a MapMarker)>,
+}
+
+impl<'a> Place<'a>
+{
+    /// The place of `marker`. An item without a position is alone.
+    pub(super) fn of(map: &'a ShownMap, marker: &'a MapMarker) -> Self
+    {
+        let items = map
+            .model
+            .markers
+            .iter()
+            .enumerate()
+            .filter(|(_, other)| {
+                return std::ptr::eq(*other, marker) || (marker.world.is_some() && other.world == marker.world);
+            })
+            .collect();
+        return Self { items };
+    }
+
+    /// What the items' names have in common, or the name of `marker`.
+    pub(super) fn name(&self, marker: &'a MapMarker) -> &'a str
+    {
+        let names: Vec<&str> = self.items.iter().map(|(_, item)| return item.item_name.as_str()).collect();
+        return common_name(&names).unwrap_or(&marker.item_name);
+    }
+
+    pub(super) fn is_shared(&self) -> bool
+    {
+        return self.items.len() > 1;
+    }
+
+    pub(super) fn is_of_one_category(&self) -> bool
+    {
+        let mut categories = self.items.iter().map(|(_, item)| return &item.category);
+        let first = categories.next();
+        return categories.all(|category| return Some(category) == first);
+    }
+
+    pub(super) fn count(&self, state: MarkerState) -> usize
+    {
+        return self.items.iter().filter(|(_, item)| return item.state == state).count();
+    }
+
+    /// `3 of 6 done`.
+    pub(super) fn summary(&self) -> String
+    {
+        return format!("{} of {} done", self.count(MarkerState::Done), self.items.len());
+    }
+}
+
+#[cfg(test)]
+mod tests;

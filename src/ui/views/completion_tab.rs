@@ -4,6 +4,7 @@
 use eframe::egui::{self, UiBuilder, vec2};
 use super::super::san_andreas_mod_ui::{Checklist, ChecklistFilter, SanAndreasModUi};
 use super::{CARD_VERTICAL_GAP, WIDE_FIELD_WIDTH};
+use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::state_marks::{checklist_icon, progress_bar, share_of};
 use crate::capabilities::progress::ProgressReport;
@@ -31,6 +32,8 @@ enum ChecklistAction
 {
     Toggle(String),
     ShowOnMap { category: String, item: String },
+    /// Open the save editor on the item's record.
+    Edit { category: String, item: String },
     Mark { category: String, item: String, done: bool },
 }
 
@@ -104,6 +107,11 @@ impl SanAndreasModUi
             {
                 let package = checklist.report.package.as_ref().map(|package| return package.id.clone());
                 self.open_map_marker(format!("{}:{category}:{item}", package.unwrap_or_default()));
+            }
+            Some(ChecklistAction::Edit { category, item }) =>
+            {
+                let path = checklist.save.path.clone();
+                self.open_save_editor_at(&path, &WantedItem { category: &category, id: &item });
             }
             Some(ChecklistAction::Mark { category, item, done }) =>
             {
@@ -211,10 +219,14 @@ impl SanAndreasModUi
                     });
                     return;
                 }
-                if is_mapped
+                ui.weak(if is_mapped
                 {
-                    ui.weak("Click an item to see it on the map.");
+                    "Click an item to see it on the map, or right-click it to find it in the save."
                 }
+                else
+                {
+                    "Right-click an item to find it in the save."
+                });
                 let columns = column_count(ui.available_width());
                 // cast: allow the column count is a handful
                 let width = ui.available_width() / columns as f32 - ui.spacing().item_spacing.x;
@@ -272,19 +284,34 @@ impl ItemCell<'_>
             ui.set_min_width(self.width);
             checklist_icon(ui, self.item.state);
             let room = if has_buttons { ui.available_width() - MARK_BUTTONS_WIDTH } else { ui.available_width() };
-            let sense = if self.is_mapped { egui::Sense::click() } else { egui::Sense::hover() };
-            let label = egui::Label::new(&self.item.name).truncate().selectable(false).sense(sense);
+            let label = egui::Label::new(&self.item.name).truncate().selectable(false).sense(egui::Sense::click());
             let name = ui
                 .allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(label))
                 .inner;
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
-            if name.clicked()
+            let show_on_map = || return ChecklistAction::ShowOnMap {
+                category: category.to_string(),
+                item: self.item.id.clone(),
+            };
+            if self.is_mapped && name.clicked()
             {
-                action = Some(ChecklistAction::ShowOnMap {
-                    category: category.to_string(),
-                    item: self.item.id.clone(),
-                });
+                action = Some(show_on_map());
             }
+            name.context_menu(|ui| {
+                if self.is_mapped && ui.button("Show on the map").clicked()
+                {
+                    action = Some(show_on_map());
+                    ui.close_menu();
+                }
+                if ui.button("Open in the save editor").clicked()
+                {
+                    action = Some(ChecklistAction::Edit {
+                        category: category.to_string(),
+                        item: self.item.id.clone(),
+                    });
+                    ui.close_menu();
+                }
+            });
             if has_buttons
             {
                 for (text, done) in [("done", true), ("missing", false)]

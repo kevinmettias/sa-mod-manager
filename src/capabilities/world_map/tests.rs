@@ -1,8 +1,10 @@
 use super::calibration;
 use super::MarkerPosition;
 use super::model::{
-    MapMarker, MarkerState, apply_user_calibration, outside_picture, place_items,
+    MapMarker, MarkerState, apply_user_calibration, outside_picture,
 };
+use crate::capabilities::progress::common_name;
+use crate::capabilities::world_map::places::place_items;
 use super::schema::{CalibrationPoint, parse_world_map};
 use super::transform::MapTransform;
 use super::watcher::SaveWatcher;
@@ -565,22 +567,53 @@ fn world_map_places_items_by_name_or_by_order_and_says_what_is_left()
         position(Some("added-by-a-mod"), [9.0, 9.0]),
         position(Some("spot-a"), [1.0, 1.0]),
     ];
-    let places = place_items(&["spot-a", "spot-c"], &named);
+    let places = place_items(&["spot-a", "spot-c"], &named, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([3.0, 3.0])]);
     assert_eq!(places.gap, None);
-    let places = place_items(&["spot-a", "spot-b", "spot-c"], &named);
+    let places = place_items(&["spot-a", "spot-b", "spot-c"], &named, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), None, Some([3.0, 3.0])]);
     let gap = places.gap.expect("spot-b has no place");
     assert!(gap.contains("1 of 3") && gap.contains("spot-b"), "{gap}");
 
     let ordered = [position(None, [1.0, 1.0]), position(None, [2.0, 2.0])];
-    let places = place_items(&["first", "second"], &ordered);
+    let places = place_items(&["first", "second"], &ordered, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([2.0, 2.0])]);
     assert_eq!(places.gap, None);
-    let places = place_items(&["first", "second", "third"], &ordered);
+    let places = place_items(&["first", "second", "third"], &ordered, false);
     assert!(places.worlds.is_empty(), "order says nothing when the counts differ");
     let gap = places.gap.expect("the counts differ");
     assert!(gap.contains("2 positions for 3"), "{gap}");
+}
+
+#[test]
+fn a_shared_place_holds_the_numbered_items_of_its_id()
+{
+    let shops = [position(Some("chop01"), [1.0, 1.0]), position(Some("chop02"), [2.0, 2.0])];
+    let ids = ["chop01-1", "chop01-10", "chop02-1", "chop02-boat", "chop03-1", "chop01"];
+    let places = place_items(&ids, &shops, true);
+    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([1.0, 1.0]), Some([2.0, 2.0]), None, None, Some([1.0, 1.0])]);
+    let gap = places.gap.expect("two have no place");
+    assert!(gap.contains("2 of 6") && gap.contains("chop02-boat"), "{gap}");
+    let places = place_items(&ids, &shops, false);
+    assert_eq!(places.worlds.iter().flatten().count(), 1, "only a shared layer reads ids this way");
+}
+
+#[test]
+fn items_at_one_place_are_named_by_what_their_names_share()
+{
+    let cases: [(&[&str], Option<&str>); 7] = [
+        (&["Suburbs Chop Shop: Compton", "Suburbs Chop Shop: Churchill"], Some("Suburbs Chop Shop")),
+        (&["Crowd Control (Marina), level 1", "Crowd Control (Marina), level 2"], Some("Crowd Control (Marina)")),
+        (&["Boat race (Prison)", "Boat race (Prison), gold"], Some("Boat race (Prison)")),
+        (&["Café: a", "Cafè: b"], None),
+        (&["Franklin and Lamar", "Repossession"], None),
+        (&["Alone"], Some("Alone")),
+        (&[], None),
+    ];
+    for (names, expected) in cases
+    {
+        assert_eq!(common_name(names), expected, "{names:?}");
+    }
 }
 
 #[test]

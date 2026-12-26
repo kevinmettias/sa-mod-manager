@@ -1,8 +1,10 @@
 //! GTA V PC save codec: runtime key derivation from the user's executable,
-//! AES-256-ECB body decryption, the plaintext title checksum, the progress table
-//! read out of the decrypted body, and the world map drawn from the radar tiles.
+//! AES-256-ECB body decryption and encryption, the plaintext title checksum, the
+//! progress table read out of the decrypted body, the values that can be changed
+//! in it, and the world map drawn from the radar tiles.
 
 mod aes;
+mod encode;
 mod jooat;
 mod progress;
 mod pso;
@@ -14,8 +16,10 @@ use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
 
+pub use self::encode::{encrypt_save_with_key, was_encrypted};
 use self::jooat::{jooat_digest, jooat_update};
-pub use self::progress::{TABLE_MARKER, append_progress_table};
+pub use self::progress::TABLE_MARKER;
+use self::progress::append_progress_table;
 pub use self::world_map::{MAP_ARCHIVE, MapImage, read_map_image};
 
 pub const HEADER_SIZE: usize = 0x108;
@@ -83,15 +87,32 @@ impl GtaVCodecs
         let body = validated_save_body(bytes)?;
         if body.get(..4) == Some(PSIN_MAGIC.as_slice())
         {
-            return Ok(append_progress_table(bytes.to_vec()));
+            return Ok(append_progress_table(bytes.to_vec(), false));
         }
+        return decrypt_save_with_key(bytes, &self.save_key(install_root)?);
+    }
+
+    /// Encode what [`Self::decrypt_save`] returned as a save file again, with the
+    /// values its table holds now.
+    pub fn encrypt_save(
+        &self,
+        install_root: &Path,
+        decoded: &[u8],
+    ) -> Result<Vec<u8>, CodecError>
+    {
+        let key = if was_encrypted(decoded)? { self.save_key(install_root)? } else { [0u8; 32] };
+        return encrypt_save_with_key(decoded, &key);
+    }
+
+    fn save_key(&self, install_root: &Path) -> Result<[u8; 32], CodecError>
+    {
         let key = match self.key.get()
         {
             Some(Some(key)) => *key,
             _ => derive_save_key(install_root)?,
         };
         let _ = self.key.set(Some(key));
-        return decrypt_with_key(bytes, &key).map(append_progress_table);
+        return Ok(key);
     }
 }
 
@@ -102,9 +123,9 @@ pub fn decrypt_save_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, Co
     let body = validated_save_body(bytes)?;
     if body.get(..4) == Some(PSIN_MAGIC.as_slice())
     {
-        return Ok(append_progress_table(bytes.to_vec()));
+        return Ok(append_progress_table(bytes.to_vec(), false));
     }
-    return decrypt_with_key(bytes, key).map(append_progress_table);
+    return decrypt_with_key(bytes, key).map(|save| return append_progress_table(save, true));
 }
 
 fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
@@ -140,21 +161,9 @@ fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
 
 fn decrypt_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
 {
-    let body = validated_save_body(bytes)?;
     let round_keys = aes::expand_key(key);
     let mut output = bytes.to_vec();
-    let mut offset = HEADER_SIZE;
-    for chunk in body.chunks_exact(16)
-    {
-        let block = <[u8; 16]>::try_from(chunk)
-            .map_err(|_| CodecError::usage("AES block conversion failed".to_string()))?;
-        let plain = aes::decrypt_block(&round_keys, block);
-        if let Some(slot) = output.get_mut(offset..offset.saturating_add(16))
-        {
-            slot.copy_from_slice(&plain);
-        }
-        offset = offset.saturating_add(16);
-    }
+    map_body_blocks(&mut output, |block| return aes::decrypt_block(&round_keys, block))?;
     if output.get(HEADER_SIZE..HEADER_SIZE.saturating_add(4)) != Some(PSIN_MAGIC.as_slice())
     {
         return Err(CodecError::usage(
@@ -163,6 +172,22 @@ fn decrypt_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
         ));
     }
     return Ok(output);
+}
+
+/// Replace every 16-byte block of the body; the header stays as it is.
+fn map_body_blocks(
+    save: &mut [u8],
+    cipher: impl Fn([u8; 16]) -> [u8; 16],
+) -> Result<(), CodecError>
+{
+    let body = save.get_mut(HEADER_SIZE..).unwrap_or(&mut []);
+    for chunk in body.chunks_exact_mut(16)
+    {
+        let block = <[u8; 16]>::try_from(&*chunk)
+            .map_err(|_| CodecError::usage("AES block conversion failed".to_string()))?;
+        chunk.copy_from_slice(&cipher(block));
+    }
+    return Ok(());
 }
 
 pub fn title_checksum(header: &[u8]) -> Option<u32>

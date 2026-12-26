@@ -2,6 +2,7 @@ use super::*;
 use crate::capabilities::parse_save_layout;
 
 mod companion_files;
+mod item_names;
 mod searched_elements;
 
 const SAVE_LAYOUT: &str = r#"

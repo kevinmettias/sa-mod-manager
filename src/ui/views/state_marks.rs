@@ -38,9 +38,12 @@ pub(super) fn state_word(state: MarkerState) -> &'static str
     };
 }
 
+/// The part of a mark's radius that what is inside it takes.
+const CORE_SHARE: f32 = 0.42;
+
 /// The outlines that tell categories apart, in the order the map lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum MarkShape
+enum MarkShape
 {
     Circle,
     Square,
@@ -62,12 +65,6 @@ impl MarkShape
         MarkShape::Wedge,
     ];
 
-    /// The shape of the category at `index`; they repeat after the last.
-    pub(super) fn of_category(index: usize) -> Self
-    {
-        return Self::ALL.iter().cycle().nth(index).copied().unwrap_or(MarkShape::Circle);
-    }
-
     /// The corners of the shape around the origin, about one unit from it.
     fn corners(self) -> Vec<Vec2>
     {
@@ -85,7 +82,7 @@ impl MarkShape
         };
     }
 
-    pub(super) fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, color: Color32)
+    fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, color: Color32)
     {
         let outline = Stroke::new(1.2_f32, OUTLINE);
         let corners = self.corners();
@@ -102,11 +99,77 @@ impl MarkShape
     }
 }
 
+/// What is drawn inside a shape once every shape has had its turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum MarkCore
+{
+    Empty,
+    DarkDot,
+    LightDot,
+    Bar,
+    Post,
+}
+
+/// The sign of one category on the map: a shape and what is inside it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct CategoryMark
+{
+    shape: MarkShape,
+    core: MarkCore,
+}
+
+impl CategoryMark
+{
+    /// The mark that stands for a state and for no category.
+    pub(super) const PLAIN: CategoryMark = CategoryMark { shape: MarkShape::Circle, core: MarkCore::Empty };
+
+    const CORES: [MarkCore; 5] =
+        [MarkCore::Empty, MarkCore::DarkDot, MarkCore::LightDot, MarkCore::Bar, MarkCore::Post];
+
+    /// The mark of the category at `index`; they repeat after the last.
+    pub(super) fn of_category(index: usize) -> Self
+    {
+        let marks = Self::CORES
+            .into_iter()
+            .flat_map(|core| return MarkShape::ALL.map(|shape| return CategoryMark { shape, core }));
+        return marks.cycle().nth(index).unwrap_or(Self::PLAIN);
+    }
+
+    pub(super) fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, color: Color32)
+    {
+        self.shape.paint(painter, center, radius, color);
+        let reach = radius * CORE_SHARE;
+        match self.core
+        {
+            MarkCore::Empty =>
+            {}
+            MarkCore::DarkDot =>
+            {
+                painter.circle_filled(center, reach, OUTLINE);
+            }
+            MarkCore::LightDot =>
+            {
+                painter.circle_filled(center, reach, Color32::WHITE);
+            }
+            MarkCore::Bar =>
+            {
+                let ends = [pos2(center.x - reach * 1.4, center.y), pos2(center.x + reach * 1.4, center.y)];
+                painter.line_segment(ends, Stroke::new(reach, OUTLINE));
+            }
+            MarkCore::Post =>
+            {
+                let ends = [pos2(center.x, center.y - reach * 1.4), pos2(center.x, center.y + reach * 1.4)];
+                painter.line_segment(ends, Stroke::new(reach, OUTLINE));
+            }
+        }
+    }
+}
+
 /// One mark as wide as a letter, in a line of text.
-pub(super) fn mark_icon(ui: &mut egui::Ui, shape: MarkShape, color: Color32) -> egui::Response
+pub(super) fn mark_icon(ui: &mut egui::Ui, mark: CategoryMark, color: Color32) -> egui::Response
 {
     let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), egui::Sense::hover());
-    shape.paint(ui.painter(), cell.center(), LIST_MARK, color);
+    mark.paint(ui.painter(), cell.center(), LIST_MARK, color);
     return response;
 }
 
@@ -178,16 +241,14 @@ mod tests
     use super::*;
 
     #[test]
-    fn neighbouring_categories_never_share_a_shape()
+    fn no_two_categories_of_a_game_share_a_mark()
     {
-        for index in 0..20
+        let marks: Vec<CategoryMark> = (0..30).map(CategoryMark::of_category).collect();
+        for (index, mark) in marks.iter().enumerate()
         {
-            assert_ne!(
-                MarkShape::of_category(index),
-                MarkShape::of_category(index + 1),
-                "category {index}"
-            );
+            assert_eq!(marks.iter().position(|other| return other == mark), Some(index));
         }
+        assert_eq!(CategoryMark::of_category(30), CategoryMark::PLAIN, "then they start again");
     }
 
     #[test]

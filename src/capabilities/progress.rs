@@ -4,6 +4,8 @@
 mod applies;
 mod companions;
 mod element_state;
+mod item_counts;
+mod item_fields;
 mod items;
 mod marks;
 mod report;
@@ -17,11 +19,13 @@ mod tests;
 
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::AnnotatedLayout;
-use crate::capabilities::package_store::{PackageOutcome, platform_packages};
+use crate::capabilities::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::capabilities::save_layout::{UsedPackage, unique_package_layout};
 use crate::prelude::{AppError, Path, fs};
 
 pub(crate) use self::companions::ReadBeside;
+pub(crate) use self::item_counts::count_changes;
+pub(crate) use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
 pub(crate) use self::marks::ManualMarks;
 pub(crate) use self::report::{ProgressReport, evaluate_progress};
 #[cfg(test)]
@@ -118,18 +122,13 @@ pub(crate) fn load_checklist(
     {
         return Ok(None);
     };
-    let progress_path = record.directory.join("progress.toml");
-    if !progress_path.is_file()
+    let Some(progress) = read_progress(record, codecs, install_root)? else
     {
         return Err(AppError::Usage(format!(
             "package `{}` has no progress.toml",
             record.id
         )));
-    }
-    let progress_text = fs::read_to_string(&progress_path)
-        .map_err(|err| AppError::Usage(format!("read {}: {err}", progress_path.display())))?;
-    let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
-        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    };
     let is_companion = progress.categories.iter().any(|category| {
         return category
             .companion
@@ -163,4 +162,45 @@ pub(crate) fn load_checklist(
         progress,
         companions,
     }));
+}
+
+/// The checklist of one package, or nothing when it has none.
+fn read_progress(
+    record: &PackageRecord,
+    codecs: &CodecSet,
+    install_root: &Path,
+) -> Result<Option<ProgressLayout>, AppError>
+{
+    let path = record.directory.join("progress.toml");
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path)
+        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_progress_with_codecs(&text, Some(codecs), Some(install_root))
+        .map(Some)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)));
+}
+
+/// The checklist of the package that an interpreted save was read with, as it
+/// applies to that save; nothing when the package has none.
+pub(crate) fn load_progress_of(
+    annotated: &AnnotatedLayout,
+    codecs: &CodecSet,
+    install_root: &Path,
+) -> Result<Option<ProgressLayout>, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let record = annotated
+        .package
+        .as_ref()
+        .and_then(|used| return packages.records().iter().find(|record| return record.id == used.id));
+    let Some(record) = record else
+    {
+        return Ok(None);
+    };
+    let progress = read_progress(record, codecs, install_root)?;
+    return Ok(progress.map(|progress| return progress.for_save(annotated)));
 }

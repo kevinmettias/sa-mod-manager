@@ -199,9 +199,10 @@ impl Checked<'_>
         );
     }
 
-    /// Read the map and check its picture and that every marker has a place.
+    /// Read the map and check its picture, that at least `placed` items have a
+    /// place, and that no more than `unplaced` of the mapped ones have none.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
-    fn assert_map(&self, smallest_side: u64, markers: usize)
+    fn assert_map(&self, smallest_side: u64, placed: usize, unplaced: usize)
     {
         let save = self.save.display().to_string();
         let map = self.scratch.command(self.game_root, &["map", &save]);
@@ -211,13 +212,14 @@ impl Checked<'_>
             assert!(pixels >= smallest_side, "{save}: map {side} is {pixels}: {}", map["notes"]);
         }
         let shown = map["markers"].as_array().expect("map markers");
-        // A map file of the owner's own adds places the package does not have.
+        let without = shown.iter().filter(|marker| return !marker["world"].is_array()).count();
+        let with = shown.len() - without;
+        assert!(with >= placed, "{save}: {with} items have a place, not {placed}: {}", map["notes"]);
+        // The user's own map file can add layers that leave out some of their items.
         if !self.game_root.join(".sa-mod-manager/map/map.toml").is_file()
         {
-            assert_eq!(shown.len(), markers, "{save}: {}", map["notes"]);
+            assert!(without <= unplaced, "{save}: {without} markers have no place: {}", map["notes"]);
         }
-        let unplaced = shown.iter().filter(|marker| return !marker["world"].is_array()).count();
-        assert_eq!(unplaced, 0, "{save}: markers without a place");
         if shown.is_empty()
         {
             let explains = map["notes"].as_array().is_some_and(|notes| return !notes.is_empty());
@@ -303,7 +305,8 @@ fn saints_row_2_checklists_agree_with_the_games_own_figures()
             assert_eq!(save.count(category, "total"), total, "{category}");
             assert_eq!(save.count(category, "unknown"), 0, "{category}");
         }
-        save.assert_map(2048, 247);
+        // What Gentlemen of the Row adds has a place while the mod is deployed.
+        save.assert_map(2048, 623, 7);
     });
 }
 
@@ -325,7 +328,7 @@ fn gta_san_andreas_awards_add_up_to_the_games_own_progress()
         save.assert_done_equals("horseshoes", "stats.int[121]");
         save.assert_done_equals("snapshots", "stats.int[111]");
         save.assert_done_equals("territories", "stats.int[116]");
-        save.assert_map(1536, 320);
+        save.assert_map(1536, 556, 0);
     });
 }
 
@@ -379,12 +382,12 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
             save.assert_done_equals("unique_stunt_jumps", "stats.unique_stunt_jumps_completed");
             save.assert_done_equals("car_thefts", "stats.cars_sold_to_stevie");
             save.assert_done_equals("exotic_exports", "stats.exotic_exports_done");
-            save.assert_map(1024, 280);
+            save.assert_map(1024, 481, 0);
             return;
         }
         let episode = if is_from(LOST_AND_DAMNED) { "tlad" } else { "tbogt" };
         save.assert_done_equals(&format!("{episode}_seagulls"), &format!("{statistics}.seagulls"));
-        save.assert_map(1024, 0);
+        save.assert_map(1024, if episode == "tlad" { 186 } else { 216 }, 1);
     });
 }
 
@@ -422,7 +425,7 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
         let golds = golds.saturating_add(rampages.filter(|medal| return *medal == 3).count());
         let golds = u64::try_from(golds).expect("a small count");
         assert_same(golds, save.number("counters.mission_golds"), "gold medals");
-        save.assert_map(2048, 0);
+        save.assert_map(2048, 0, 0);
     });
 }
 

@@ -114,6 +114,17 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             return Err(format_error(format, "format `decode` codec id is empty"));
         }
     }
+    if let Some(codec) = &format.encode
+    {
+        if codec.trim().is_empty()
+        {
+            return Err(format_error(format, "format `encode` codec id is empty"));
+        }
+        if format.decode.is_none()
+        {
+            return Err(format_error(format, "format `encode` needs `decode`: it encodes what that decoded"));
+        }
+    }
     let field_types = collect_field_types(format);
     let mut paths: BTreeSet<&str> = BTreeSet::new();
     if let Some(checksum) = &format.checksum
@@ -387,12 +398,12 @@ fn validate_field_common(
     }
     if let Some(edit) = shape.edit
     {
-        // Offsets count in the decoded bytes, and no codec encodes them back.
-        if format.decode.is_some()
+        // Offsets count in the decoded bytes.
+        if format.decode.is_some() && format.encode.is_none()
         {
             return Err(format_error(
                 format,
-                &format!("{context}: a format with `decode` is read-only, so it takes no `edit`"),
+                &format!("{context}: a format with `decode` takes `edit` only when it has `encode` too"),
             ));
         }
         if edit.min.is_none() && edit.max.is_none()

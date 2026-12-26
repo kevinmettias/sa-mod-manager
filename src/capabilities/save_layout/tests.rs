@@ -653,7 +653,30 @@ fn save_layout_refuses_edits_in_a_format_that_is_decoded_first()
 {
     let text = "[[format]]\nid = \"locked\"\nmatch = { name_glob = \"*.locked\" }\ndecode = \"demo.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"cash\"\nat = 0\ntype = \"u32\"\nedit = { min = 0 }\n";
     let message = parse_error_message(text);
-    assert!(message.contains("read-only"), "{message}");
+    assert!(message.contains("`encode`"), "{message}");
+}
+
+#[test]
+fn save_layout_takes_edits_in_a_decoded_format_that_can_be_encoded_again()
+{
+    let format = |keys: &str, edit: &str| {
+        return format!(
+            "[[format]]\nid = \"locked\"\nmatch = {{ name_glob = \"*.locked\" }}\n{keys}endian = \"little\"\n\n\
+             [[format.field]]\npath = \"cash\"\nat = 0x0\ntype = \"u32\"\ncategory = \"player\"\n\
+             description = \"Cash.\"\nconfidence = \"verified\"\nsource = \"test\"\n{edit}"
+        );
+    };
+    let edit = "edit = { min = 0, max = 10 }\n";
+    let both = "decode = \"demo.save\"\nencode = \"demo.save\"\n";
+    parse_save_layout(&format(both, edit)).expect("the codec encodes what was edited");
+    for (keys, reason) in [
+        ("encode = \"demo.save\"\n", "needs `decode`"),
+        ("decode = \"demo.save\"\nencode = \" \"\n", "`encode` codec id is empty"),
+    ]
+    {
+        let error = parse_save_layout(&format(keys, "")).expect_err("refused").to_string();
+        assert!(error.contains(reason), "{reason}: {error}");
+    }
 }
 
 #[test]

@@ -3,7 +3,8 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
-use super::super::state_marks::{MarkShape, state_color, state_word};
+use super::place::Place;
+use super::super::state_marks::{CategoryMark, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, MapPicture, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
@@ -22,6 +23,10 @@ const ZOOM_STEP: f32 = 1.6;
 const SMALLEST_MARKER: f32 = 5.0;
 const LARGEST_MARKER: f32 = 9.0;
 
+/// From this zoom on, a place with several items shows how many are missing.
+const COUNT_ZOOM: f32 = 1.6;
+/// How many missing items the hint at the pointer names.
+const NAMED_MISSING: usize = 8;
 /// How far beside a marker the pointer still finds it.
 const MARKER_REACH: f32 = 4.0;
 
@@ -85,13 +90,42 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     else if let Some(marker) = hovered.and_then(|index| return map.model.markers.get(index))
     {
-        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| {
-            ui.strong(&marker.item_name);
-            ui.label(format!("{} - {}", map.category_name(&marker.category), state_word(marker.state)));
-        });
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| marker_hint(ui, map, marker));
     }
     zoom_buttons(ui, panel, canvas, picture_size);
     return action;
+}
+
+/// What is under the pointer: one item with its state, or a place with what is
+/// missing there.
+fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
+{
+    let place = Place::of(map, marker);
+    if !place.is_shared()
+    {
+        ui.strong(&marker.item_name);
+        ui.label(format!("{} - {}", map.category_name(&marker.category), state_word(marker.state)));
+        return;
+    }
+    let name = place.name(marker);
+    ui.strong(name);
+    ui.label(format!("{} - {}", map.category_name(&marker.category), place.summary()));
+    let missing = place.items.iter().filter(|(_, item)| return item.state == MarkerState::Missing);
+    for (_, item) in missing.take(NAMED_MISSING)
+    {
+        ui.weak(own_part(&item.item_name, name));
+    }
+    if place.count(MarkerState::Missing) > NAMED_MISSING
+    {
+        ui.weak("...");
+    }
+}
+
+/// What an item's name says beyond the name of its place.
+pub(super) fn own_part<'a>(item: &'a str, place: &str) -> &'a str
+{
+    let own = item.strip_prefix(place).unwrap_or(item).trim_start_matches([',', ':', ' ']);
+    return if own.is_empty() { item } else { own };
 }
 
 fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Response, canvas: Rect, picture: Vec2)
@@ -184,28 +218,67 @@ fn draw_markers(
             {
                 continue;
             };
-            let shape = shape_of(map, marker);
-            shape.paint(painter, point, radius, state_color(state));
+            mark_of(map, marker).paint(painter, point, radius, state_color(state));
         }
+    }
+    if panel.camera.zoom >= COUNT_ZOOM
+    {
+        draw_missing_counts(painter, panel, map, radius, on_screen);
     }
     if let Some(marker) = panel.selected_marker(map)
         && let Some(point) = on_screen(marker)
     {
         painter.circle_stroke(point, radius + 7.0, Stroke::new(5.0_f32, Color32::from_black_alpha(150)));
         painter.circle_stroke(point, radius + 7.0, Stroke::new(2.5_f32, Color32::WHITE));
-        shape_of(map, marker).paint(painter, point, radius + 1.0, state_color(marker.state));
+        mark_of(map, marker).paint(painter, point, radius + 1.0, state_color(marker.state));
     }
 }
 
-fn shape_of(map: &ShownMap, marker: &MapMarker) -> MarkShape
+/// How many shown items are missing at each place that has more than one.
+fn draw_missing_counts(
+    painter: &egui::Painter,
+    panel: &MapPanelState,
+    map: &ShownMap,
+    radius: f32,
+    on_screen: &impl Fn(&MapMarker) -> Option<Pos2>,
+)
+{
+    let mut places: std::collections::HashMap<[u64; 2], (usize, &MapMarker)> = std::collections::HashMap::new();
+    let missing = map.model.markers.iter().filter(|marker| return marker.state == MarkerState::Missing && panel.shows(marker));
+    for marker in missing
+    {
+        let Some(world) = marker.world else
+        {
+            continue;
+        };
+        let place = places.entry(world.map(f64::to_bits)).or_insert((0, marker));
+        place.0 = place.0.saturating_add(1);
+    }
+    let area = painter.clip_rect();
+    for (count, marker) in places.into_values().filter(|(count, _)| return *count > 1)
+    {
+        let Some(point) = on_screen(marker).filter(|point| return area.contains(*point)) else
+        {
+            continue;
+        };
+        let galley = painter.layout_no_wrap(count.to_string(), FontId::proportional(11.0), NOTE_COLOR);
+        let corner = pos2(point.x + radius * 0.6, point.y - radius * 0.6 - galley.size().y);
+        let plate = Rect::from_min_size(corner, galley.size()).expand2(vec2(3.0, 0.0));
+        painter.rect_filled(plate, 4.0, Color32::from_black_alpha(200));
+        painter.galley(corner, galley, NOTE_COLOR);
+    }
+}
+
+pub(super) fn mark_of(map: &ShownMap, marker: &MapMarker) -> CategoryMark
 {
     let layers = &map.model.layout.layers;
-    return MarkShape::of_category(
+    return CategoryMark::of_category(
         layers.iter().position(|layer| return layer.category == marker.category).unwrap_or(0),
     );
 }
 
-/// The visible marker closest to `pointer`, within `reach` of it.
+/// The visible marker closest to `pointer`, within `reach` of it. Of several at
+/// one place it is one that is missing, if any is.
 fn nearest_marker(
     panel: &MapPanelState,
     map: &ShownMap,
@@ -214,7 +287,7 @@ fn nearest_marker(
     on_screen: &impl Fn(&MapMarker) -> Option<Pos2>,
 ) -> Option<usize>
 {
-    let mut nearest: Option<(f32, usize)> = None;
+    let mut nearest: Option<(f32, bool, usize)> = None;
     for (index, marker) in map.model.markers.iter().enumerate()
     {
         if !panel.shows(marker)
@@ -225,12 +298,16 @@ fn nearest_marker(
         {
             continue;
         };
-        if distance <= reach && nearest.is_none_or(|(best, _)| return distance < best)
+        let is_missing = marker.state == MarkerState::Missing;
+        let is_nearer = nearest.is_none_or(|(best, was_missing, _)| {
+            return distance < best || (distance <= best && is_missing && !was_missing);
+        });
+        if distance <= reach && is_nearer
         {
-            nearest = Some((distance, index));
+            nearest = Some((distance, is_missing, index));
         }
     }
-    return nearest.map(|(_, index)| return index);
+    return nearest.map(|(_, _, index)| return index);
 }
 
 /// Where a place on the screen lies in the picture: (0, 0) is its top left

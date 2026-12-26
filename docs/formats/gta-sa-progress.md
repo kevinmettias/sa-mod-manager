@@ -144,7 +144,10 @@ is stronger than the other. The strengths are `zone.pop[n].gang_1`, `gang_0` and
 `gang_2`.
 
 53 zones have a strength for one of the three gangs, the same 53 in both saves
-and in the script's own setup (command 076C); no later mission adds one. In both
+and in the script's own setup (command 076C). Four more, `ELCO1`, `ELCO2`,
+`LMEX1A` and `LMEX1B`, belong to the Vagos for a time: a phone call after the
+third of Catalina's robberies gives them away, and block 109 (Los Desperados)
+gives them back to the Aztecas (script). They are not in the checklist. In both
 saves 11 are held, stat 236 (territories held) is 11, and
 `gang_wars.current_territories` is 0.2075, which is 11 / 53 (measured). The
 stat is not used as a run-time check, because the game refreshes it only at
@@ -152,7 +155,14 @@ certain moments and it can lag behind the zones.
 
 ## Positions
 
-In the order the save numbers the items; checked against the installed files:
+Each checklist category with a place in the world has a codec
+(`crates/sa-mod-manager-gta-sa-codec`, `positions`). The codecs read the
+installed files each time and hold no coordinates.
+
+### Collectibles
+
+In the order the save numbers the items, so the map gives them to the checklist
+items only when the counts are equal. Checked against the installed files:
 
 | Category | Source | Check |
 |---|---|---|
@@ -160,12 +170,56 @@ In the order the save numbers the items; checked against the installed files:
 | Unique stunt jumps | the 70 `ADD_STUNT_JUMP` (0814) calls; the first two arguments are the centre of the start box | equal to the centre of the start box in all 70 records of both saves |
 | Gang tags | objects whose model has flag 0x100000 in the `.ide` files, in the order of the `IPL` lines of `data/gta.dat` and of the instances in each file | exactly 100. The game numbers tags as it creates the objects (reversed, `CEntity::SetModelIndexNoCreate` calls `CTagManager::AddTag`). The saves hold no tag position, so the order is **reversed** and not measured |
 
-The codecs `gta-sa.tag-positions`, `gta-sa.snapshot-positions`,
-`gta-sa.horseshoe-positions`, `gta-sa.oyster-positions` and
-`gta-sa.stunt-jump-positions` (`crates/sa-mod-manager-gta-sa-codec`) answer with
-the positions in this order. The map gives them to the checklist items only when
-the counts are equal. A script or level without the collectible is an error that
-names the file.
+### Everything else
+
+These codecs name the checklist item of each position. All of it is **script**:
+read from the disassembly of the installed `main.scm`, and the codecs give the
+same places. An item whose place is not found is left out, and the map names it.
+
+How the main script starts a mission: a named script (`SCRIPT_NAME`, 03A4) waits
+until the player is at a start marker (`LOCATE_CHAR_ON_FOOT_3D`, 00FF, or
+`LOCATE_CHAR_ANY_MEANS_3D`, 00FE), shows the title (`PRINT_BIG`, 00BA, with a text
+key) and launches the mission (0417). The marker is a point, or three globals that
+the script sets once (0005). The place of a mission is the last marker before its
+title. The text keys were matched to the mission names in `text/american.gxt`.
+
+| Category | Source | Items |
+|---|---|---|
+| Missions | the marker before the title, in the script of each strand; Catalina's robberies in the script of her first mission (`CATALIN`), which offers the four places | 94 of 94 |
+| Races | High Stakes, Wu Zi Mu, Farewell, 8-Track and Dirt Track: as for missions. The other 22: the tournament marker (script `TRACE`) that offers them. The race script (`CPRACE`) has the first and last race of each tournament | 27 of 27 |
+| Schools | driving: the marker before the title `FAR_1`; boat and bike: the only marker of `BSCHOO` and `BIKES` | 3 of 3 |
+| Assets | trucking and quarry: the marker before the title. Couriers: in `ODDVEH`, the marker asked for after the vehicle (models 481, 463, 462). Valet: the only marker on foot of the script `VALET` in `data/script/script.img` | 6 of 6 |
+| Stadium events and challenges | the marker before the title | 5 of 5 |
+| Import/Export | the export board, an object (029B) that `IMPEXPM` creates | 3 of 3, one place |
+| Properties | the sale pickups (0517 and 0518), by the global that keeps the handle, `[1685]` to `[1716]` as in the checklist | 32 of 32 |
+| Girlfriends | the jump table (0871) with six cases in `GFAGNT`: where each is met, in front of her home. Its case number is the index of the statistic | 6 of 6 |
+| Gym fighting styles | the only door outside of the interiors `GYM1`, `GYM2` and `GYM3` (`enex` sections of the `.ipl` files). The script starts the gym missions in the same interiors | 3 of 3 |
+| Shooting range | a door of an Ammu-Nation with a range, see below | 4 of 4, one place |
+| Gang territories | the centre of the zone in `data/info.zon`; an item's id is the zone's name in small letters | 53 of 53 |
+
+Details:
+
+- **House Party and Jizzy** have two starts, for their first and second part. They
+  are placed at the first: the Burger Shot, and the garage in Doherty.
+- **The shooting range** is in every Ammu-Nation whose interior is `AMMUN1`,
+  `AMMUN2` or `AMMUN5`: seven shops. The script keeps one count for all, so any will
+  do. An item has one place, so the four are at the first door of the first range,
+  the shop in Market, Los Santos. The script lists the ranges by a point inside
+  (`SHOOT`), and the nearest `enex` door in an interior names the shop.
+- **Starts inside a building**, such as the casino offices, have the coordinates of
+  the interior. Those the codecs use stand over their own building, within 90 units
+  of its door. Interiors that stand elsewhere (gyms, Ammu-Nations) are placed by
+  their door.
+- **Vehicle jobs have no place.** The script (`R3`) starts them when the player is in
+  a vehicle of the right model, wherever that is. The **collection awards** have none
+  either.
+
+**Another script.** The rewritten `main.scm` of the mod "Storyline Improvement"
+(3,220,376 bytes) has other offsets and was compiled with rounded numbers. The
+script codecs find the same items in it, each within 0.01 units.
+
+A script or level without any of a category's items is an error that names the
+file.
 
 ## Girlfriends
 

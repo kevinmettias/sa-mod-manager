@@ -53,15 +53,19 @@ pub(crate) fn compute_diff(
         if range_changed(field.offset, field.length, &changed_ranges)
         {
             seen_paths.insert(field.path.clone());
+            let other = right_by_path.get(field.path.as_str());
+            // Another bit of the same byte changed, not this one.
+            if field.bits.is_some() && other.is_some_and(|other| return other.value == field.value)
+            {
+                continue;
+            }
             changed_fields.push(RawDiffField {
                 path: field.path.clone(),
                 offset: field.offset,
                 length: field.length,
                 category: field.category.clone(),
                 left: Some(field.value.clone()),
-                right: right_by_path
-                    .get(field.path.as_str())
-                    .map(|other| other.value.clone()),
+                right: other.map(|other| return other.value.clone()),
             });
         }
     }

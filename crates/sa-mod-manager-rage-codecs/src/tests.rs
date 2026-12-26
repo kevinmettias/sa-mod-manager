@@ -23,6 +23,23 @@ fn never() -> Result<ArchiveCipher, CodecError>
 }
 
 #[test]
+fn every_byte_value_is_decrypted_and_a_short_tail_is_left_alone()
+{
+    // `encrypt` is the `aes` crate, which nothing here is made from.
+    let plain: Vec<u8> =
+        (0..64u8).flat_map(|row| (0..=255u8).map(move |byte| byte.wrapping_mul(row) ^ row)).collect();
+    let mut bytes = plain.clone();
+    encrypt(&mut bytes);
+    assert_ne!(bytes, plain);
+    bytes.extend_from_slice(b"short tail");
+
+    ArchiveCipher::from_key(&TEST_KEY).decrypt(&mut bytes);
+
+    assert_eq!(bytes.get(..plain.len()), Some(plain.as_slice()));
+    assert_eq!(bytes.get(plain.len()..), Some(b"short tail".as_slice()));
+}
+
+#[test]
 fn an_encrypted_archive_reads_like_a_plain_one()
 {
     let entries = [
