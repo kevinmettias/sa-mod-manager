@@ -200,9 +200,17 @@ pub(crate) fn install_special_k_local(
 {
     ensure_special_k_local(game_root)?;
     let host = CoreHost;
+    let chosen = special_k_root
+        .map(|root| return crate::reporting::absolute_path(root.to_path_buf()))
+        .or_else(|| return recorded_special_k_root(&host, game_root, profile_name));
     let mut status =
-        install_overlays(&host, game_root, profile_name, special_k_root, ConfigPolicy::Replace)?;
-    set_local_marker(&host, game_root, profile_name, LocalMarker::Present)?;
+        install_overlays(&host, game_root, profile_name, chosen.as_deref(), ConfigPolicy::Replace)?;
+    set_local_marker(
+        &host,
+        game_root,
+        profile_name,
+        LocalMarker::Present { special_k_root: chosen.as_deref() },
+    )?;
     status.enabled = true;
     return Ok(status);
 }
@@ -235,7 +243,9 @@ pub(crate) fn special_k_local_status(
 ) -> Result<SpecialKLocalStatus, AppError>
 {
     ensure_special_k_local(game_root)?;
-    return special_k_local_status_with(&CoreHost, game_root, profile_name, special_k_root);
+    let host = CoreHost;
+    let recorded = recorded_special_k_root(&host, game_root, profile_name);
+    return special_k_local_status_with(&host, game_root, profile_name, special_k_root.or(recorded.as_deref()));
 }
 
 fn special_k_local_status_with(
@@ -287,7 +297,8 @@ pub(crate) fn ensure_for_launch(game_root: &Path, profile_name: &str) -> Result<
     {
         return Ok(());
     }
-    install_overlays(&host, game_root, profile_name, None, ConfigPolicy::KeepExisting)?;
+    let recorded = recorded_special_k_root(&host, game_root, profile_name);
+    install_overlays(&host, game_root, profile_name, recorded.as_deref(), ConfigPolicy::KeepExisting)?;
     return Ok(());
 }
 
@@ -389,6 +400,8 @@ fn resolve_special_k_root(special_k_root: Option<&Path>) -> Result<PathBuf, AppE
 }
 
 const LOCAL_MARKER_VERSION: u32 = 1;
+/// The marker's field for the Special K folder named at install.
+const MARKER_SPECIAL_K_ROOT: &str = "special_k_root";
 
 fn local_marker_path(host: &CoreHost, game_root: &Path, profile_name: &str) -> PathBuf
 {
@@ -403,10 +416,21 @@ fn is_local_enabled(host: &CoreHost, game_root: &Path, profile_name: &str) -> bo
     return local_marker_path(host, game_root, profile_name).is_file();
 }
 
-#[derive(Clone, Copy)]
-enum LocalMarker
+/// The Special K folder the wrapper was installed from, when one was named and
+/// it is still there. Without it the standard folders are searched.
+fn recorded_special_k_root(host: &CoreHost, game_root: &Path, profile_name: &str) -> Option<PathBuf>
 {
-    Present,
+    let text = read_capped(&local_marker_path(host, game_root, profile_name), MAX_CONTROL_FILE_BYTES).ok()?;
+    let marker: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let root = PathBuf::from(marker.get(MARKER_SPECIAL_K_ROOT)?.as_str()?);
+    return root.is_dir().then_some(root);
+}
+
+#[derive(Clone, Copy)]
+enum LocalMarker<'install>
+{
+    /// Installed, from the folder the person named if they named one.
+    Present { special_k_root: Option<&'install Path> },
     Absent,
 }
 
@@ -414,11 +438,11 @@ fn set_local_marker(
     host: &CoreHost,
     game_root: &Path,
     profile_name: &str,
-    state: LocalMarker,
+    state: LocalMarker<'_>,
 ) -> Result<(), AppError>
 {
     let path = local_marker_path(host, game_root, profile_name);
-    if matches!(state, LocalMarker::Absent)
+    let LocalMarker::Present { special_k_root } = state else
     {
         if path.is_file()
         {
@@ -426,7 +450,7 @@ fn set_local_marker(
                 .map_err(|error| usage(format!("remove {}: {error}", path.display())))?;
         }
         return Ok(());
-    }
+    };
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)
@@ -436,6 +460,7 @@ fn set_local_marker(
         "version": LOCAL_MARKER_VERSION,
         "proxy": LOCAL_PROXY,
         "config": LOCAL_CONFIG,
+        MARKER_SPECIAL_K_ROOT: special_k_root.map(|root| return root.display().to_string()),
     });
     let text = serde_json::to_string_pretty(&document)
         .map_err(|error| usage(format!("serialize Special K marker: {error}")))?;

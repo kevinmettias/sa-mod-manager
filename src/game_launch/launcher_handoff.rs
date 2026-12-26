@@ -259,7 +259,7 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
     #[cfg(windows)]
     {
         let names: Vec<String> = crate::constants::all_game_executable_names();
-        let root = comparable_path(&game_root.canonicalize().unwrap_or_else(|_| game_root.to_path_buf()));
+        let root = comparable_path(game_root);
         return winproc::running_programs()
             .into_iter()
             .filter(|(name, _)| names.contains(&name.to_ascii_lowercase()))
@@ -278,11 +278,15 @@ pub(crate) fn running_install_programs(game_root: &Path) -> Vec<u32>
     };
 }
 
-/// A path as text for prefix comparison: no verbatim prefix, backslashes,
-/// lowercase, no trailing separator.
-fn comparable_path(path: &Path) -> String
+/// A path as text for comparison: resolved while it exists, no verbatim prefix,
+/// backslashes, lowercase, no trailing separator. Windows reports a program
+/// under the path it was started by, which can hold short names (`GRANDT~1`),
+/// so both sides of a comparison are resolved.
+#[cfg(windows)]
+pub(super) fn comparable_path(path: &Path) -> String
 {
-    let text = path.to_string_lossy().replace('/', "\\");
+    let resolved = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let text = resolved.to_string_lossy().replace('/', "\\");
     let text = text.strip_prefix("\\\\?\\").unwrap_or(&text);
     return text.trim_end_matches('\\').to_ascii_lowercase();
 }

@@ -1,5 +1,7 @@
 //! Ending the game when the Steam launch that started a managed launch ends, so the launch still cleans up.
 
+#[cfg(windows)]
+use super::launcher_handoff::comparable_path;
 use crate::prelude::{Path, log_warn};
 
 /// The environment variable the Steam shim sets to its own process id when it
@@ -69,14 +71,14 @@ fn wait_for_exit(_pid: u32)
 #[cfg(windows)]
 fn end_game_programs(game_root: &Path, under: u32)
 {
-    let manager = std::env::current_exe().ok().map(|path| comparable(&path));
+    let manager = std::env::current_exe().ok().map(|path| comparable_path(&path));
     let mut targets = descendants_of(under, &super::winproc::running_program_parents());
     targets.extend(super::running_install_programs(game_root));
     targets.sort_unstable();
     targets.dedup();
     for pid in targets
     {
-        let image = super::winproc::program_image_path(pid).map(|path| comparable(&path));
+        let image = super::winproc::program_image_path(pid).map(|path| comparable_path(&path));
         if image.is_some() && image == manager
         {
             continue;
@@ -88,12 +90,6 @@ fn end_game_programs(game_root: &Path, under: u32)
 #[cfg(not(windows))]
 fn end_game_programs(_game_root: &Path, _under: u32)
 {
-}
-
-#[cfg(windows)]
-fn comparable(path: &Path) -> String
-{
-    return path.display().to_string().replace('/', "\\").to_ascii_lowercase();
 }
 
 /// Every process below `root` in `(pid, parent pid)` pairs, nearest first.

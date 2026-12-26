@@ -85,7 +85,11 @@ fn an_enabled_wrapper_is_restored_for_a_rebuilt_environment()
     fs::remove_dir_all(&environment).fixture("remove environment");
     write_environment_fixture(&root, profile);
     ensure_for_launch(&root, profile).fixture("restore wrapper");
-    assert!(environment.join(LOCAL_PROXY).is_file());
+    // The folder given at install, not whichever Special K this PC has.
+    assert_eq!(
+        fs::read(environment.join(LOCAL_PROXY)).fixture("read the restored proxy"),
+        b"fake-special-k-32"
+    );
     assert!(environment.join(LOCAL_CONFIG).is_file());
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

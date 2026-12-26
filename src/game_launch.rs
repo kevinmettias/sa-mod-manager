@@ -396,3 +396,5 @@ mod winproc;
 mod tests;
 #[cfg(test)]
 mod launch_plugin_tests;
+#[cfg(all(test, windows))]
+mod running_program_tests;
