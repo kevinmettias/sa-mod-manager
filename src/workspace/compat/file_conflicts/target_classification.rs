@@ -1,6 +1,6 @@
 //! Classifies shared targets a run never copies (runtime-layer, save) and documentation-only targets.
 
-use super::{is_runtime_layer_file, Path, is_readme_name, is_legal_document_name, is_system_metadata_name};
+use super::{AppError, is_runtime_layer_file, Path, is_readme_name, is_legal_document_name, is_system_metadata_name};
 
 /// Classify a shared target an ordinary run never copies: the game executable
 /// and loader proxies are runtime-layer files, and resolved save names are user
@@ -10,22 +10,35 @@ pub(crate) fn protected_target_kind(target: &str) -> Option<String>
     return protected_target_kind_for_context(None, target);
 }
 
+/// The same classification for a report. A target the game's save strategy
+/// cannot judge is listed as protected with the reason: a run refuses it.
 pub(crate) fn protected_target_kind_for_context(
     context: Option<&crate::game::GameContext>,
     target: &str,
 ) -> Option<String>
 {
+    return decided_target_protection(context, target)
+        .unwrap_or_else(|error| return Some(format!("possibly a save: {error}")));
+}
+
+/// The same classification for a deployment, which stops when the game's save
+/// strategy cannot say whether the target is a save.
+pub(crate) fn decided_target_protection(
+    context: Option<&crate::game::GameContext>,
+    target: &str,
+) -> Result<Option<String>, AppError>
+{
     if is_runtime_layer_file(Path::new(target))
     {
-        return Some("runtime-layer".to_string());
+        return Ok(Some("runtime-layer".to_string()));
     }
     let name = target.rsplit('/').next().unwrap_or(target);
-    let is_save = context.is_some_and(|context| context.is_save_file_name(name));
-    if is_save
+    let is_save = match context
     {
-        return Some("save".to_string());
-    }
-    return None;
+        Some(context) => context.is_save_file_name(name)?,
+        None => false,
+    };
+    return Ok(is_save.then(|| return "save".to_string()));
 }
 
 /// A shared target that carries documentation only: a readme, licence, system

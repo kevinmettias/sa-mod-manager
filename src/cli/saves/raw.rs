@@ -3,11 +3,12 @@
 use crate::capabilities::raw_view::RawView;
 use crate::prelude::{AppError, Path, PathBuf, fs, write_bytes_atomic};
 use super::layout::{load_route, display_value};
-use super::{print_json_report, usage_error};
+use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 struct RawArguments
 {
     path: PathBuf,
+    game: Option<PathBuf>,
     diff: Option<PathBuf>,
     html: Option<PathBuf>,
     json: bool,
@@ -18,7 +19,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
     let arguments = parse_raw_arguments(arguments)?;
     let bytes = fs::read(&arguments.path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", arguments.path.display())))?;
-    let Some(route) = load_route(&arguments.path, &bytes)? else
+    let Some(route) = load_route(&arguments.path, &bytes, arguments.game.as_deref())? else
     {
         return Err(AppError::Usage(format!(
             "no loaded package save layout matches {}",
@@ -34,7 +35,9 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
             let right_bytes = fs::read(diff_path).map_err(|err| {
                 AppError::Usage(format!("read diff save file {}: {err}", diff_path.display()))
             })?;
-            let Some(right_route) = load_route(diff_path, &right_bytes)? else
+            let Some(right_route) =
+                load_route(diff_path, &right_bytes, arguments.game.as_deref())?
+            else
             {
                 return Err(AppError::Usage(format!(
                     "no loaded package save layout matches {}",
@@ -82,6 +85,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
 fn parse_raw_arguments(arguments: Vec<String>) -> Result<RawArguments, AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut diff: Option<PathBuf> = None;
     let mut html: Option<PathBuf> = None;
     let mut json = false;
@@ -91,6 +95,7 @@ fn parse_raw_arguments(arguments: Vec<String>) -> Result<RawArguments, AppError>
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--diff" =>
             {
                 let Some(value) = iter.next() else
@@ -126,6 +131,7 @@ fn parse_raw_arguments(arguments: Vec<String>) -> Result<RawArguments, AppError>
     let path = path.ok_or_else(|| usage_error("saves raw needs a save file"))?;
     return Ok(RawArguments {
         path,
+        game,
         diff,
         html,
         json,

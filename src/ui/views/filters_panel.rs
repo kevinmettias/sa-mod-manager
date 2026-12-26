@@ -5,7 +5,7 @@ use super::super::san_andreas_mod_ui::{
     ModStatusFilter, SanAndreasModUi,
 };
 use super::super::state::UiTab;
-use super::{UI_SMALL_GAP, discover_install_at, ContentCategory, ContentViewerKind, GameInstall, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
+use super::{UI_SMALL_GAP, discover_install_at, ContentCategory, RuntimeCapability, GameInstall, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
 
 impl SanAndreasModUi
 {
@@ -100,7 +100,7 @@ impl SanAndreasModUi
         {
             self.filters.mod_category = None;
         }
-        for category in ContentCategory::all()
+        for category in self.content_categories().all()
         {
             let selected = self.filters.mod_category.as_ref() == Some(&category);
             if ui.selectable_label(selected, category.label()).clicked()
@@ -236,12 +236,10 @@ impl SanAndreasModUi
             )
         });
         let warn = ui.visuals().warn_fg_color;
-        let loader_category = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders);
-        let loader_label = loader_category
-            .as_ref()
-            .map(|category| return category.label())
-            .unwrap_or_else(|| return "Loader".to_string());
-        let script_category = ContentCategory::for_viewer(ContentViewerKind::ScriptCompanions);
+        let categories = self.content_categories();
+        let loader_category = categories.for_capability(RuntimeCapability::FolderPriorities);
+        let loader_label = categories.loader_folders().label().to_string();
+        let script_category = categories.for_capability(RuntimeCapability::ScriptInventory);
         let script_label = script_category
             .as_ref()
             .map(|category| return category.label())

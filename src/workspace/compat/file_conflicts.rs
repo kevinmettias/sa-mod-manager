@@ -1,7 +1,6 @@
 //! Files two or more enabled mods copy to one target: who wins, what each copy differs in, and the load-order actions behind them.
 
-use crate::model::{StrategyConcern, StrategyId};
-use super::{Serialize, Path, BTreeMap, AppError, state_directory, read_profile_json, indexed_mods, build_content_index, is_winner_pattern_match, ContentEntry, winner_claims, is_runtime_layer_file, is_readme_name, is_legal_document_name, is_system_metadata_name, suggest_step_choices, collect_cross_kind_collisions, collect_bootstrap_collisions, CrossKindCollision, BootstrapCollision, StepSuggestionReport, RuleClear, set_profile_mod_order_list, MIN_PROVIDERS_FOR_CONFLICT, LineAt, IndexedMod, locate_source_for_target, config_lines_unique_to, lines_unique_to, fs, read_text_keeping_lines, Explanation, BTreeSet, pair_lines_by_key, key_value_of_line};
+use super::{Serialize, Path, BTreeMap, AppError, state_directory, read_profile_json, indexed_mods, build_content_index, is_winner_pattern_match, ContentEntry, WinnerClaims, winner_claims, is_runtime_layer_file, is_readme_name, is_legal_document_name, is_system_metadata_name, suggest_step_choices, collect_cross_kind_collisions, collect_bootstrap_collisions, CrossKindCollision, BootstrapCollision, StepSuggestionReport, RuleClear, set_profile_mod_order_list, MIN_PROVIDERS_FOR_CONFLICT, LineAt, IndexedMod, locate_source_for_target, config_lines_unique_to, lines_unique_to, fs, read_text_keeping_lines, Explanation, BTreeSet, pair_lines_by_key, key_value_of_line};
 
 mod winner_overrides;
 mod target_classification;
@@ -14,9 +13,10 @@ mod patch_templates;
 
 pub(crate) use self::winner_overrides::profile_winner_map;
 pub(crate) use self::winner_overrides::pick_effective_winner;
+pub(super) use self::winner_overrides::effective_rule_claim;
 pub(crate) use self::winner_overrides::idle_winner_rules;
 pub(crate) use self::winner_overrides::winner_override_problems;
-pub(crate) use self::target_classification::{protected_target_kind, protected_target_kind_for_context};
+pub(crate) use self::target_classification::{decided_target_protection, protected_target_kind, protected_target_kind_for_context};
 pub(crate) use self::target_classification::is_documentation_target;
 pub(crate) use self::shadowed_mods::ShadowedMod;
 pub(super) use self::shadowed_mods::shadowed_mods;
@@ -25,6 +25,7 @@ pub(crate) use self::mod_summary::ModConflictReport;
 #[cfg(test)]
 pub(super) use self::mod_summary::{summarize_conflict_pairs, summarize_step_suggestions, summarize_conflicts};
 pub(crate) use self::copy_preference::ConflictPreference;
+pub(crate) use self::copy_preference::pair_winners;
 pub(crate) use self::copy_preference::prefer_conflict_copy;
 pub(crate) use self::difference_report::ConflictDifferenceReport;
 pub(crate) use self::difference_report::collect_conflict_differences;
@@ -52,6 +53,10 @@ pub(crate) struct ProfileConflict
     /// The profile `winners` override that decided this target, when one applies.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) winner_override: Option<String>,
+    /// The package conflict strategy that chose the winner, when load order
+    /// did not and no override applies.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) decided_by: Option<String>,
     /// A shared file an ordinary run never copies (`runtime-layer` executable or
     /// loader, `save` data). The choice belongs to the user, outside the
     /// manager, so this is not an overwrite any run performs.
@@ -129,153 +134,52 @@ pub(crate) fn collect_profile_conflict_report(
     profile_name: &str,
 ) -> Result<ProfileConflictReport, AppError>
 {
-    let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
-    let winners = profile_winner_map(game_root, profile_name)?;
+    let content = crate::planning::resolve_profile_content(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
-    let mut conflicts = Vec::new();
-    for entry in &index.entries
+    let mut conflicts = shared_target_conflicts(&context, &content.index.entries, &content.winners);
+    for conflict in &mut conflicts
     {
-        if entry.providers.len() < MIN_PROVIDERS_FOR_CONFLICT
+        if let Some(mergeable) = content.mergeable.get(&conflict.target)
         {
-            continue;
+            conflict.mergeable = *mergeable;
         }
-        let claims = winner_claims(&winners, &entry.target);
-        let winner = pick_effective_winner(&entry.providers, &claims);
-        conflicts.push(ProfileConflict {
-            target: entry.target.clone(),
-            providers: entry.providers.clone(),
-            winner: winner.unwrap_or_default(),
-            winner_override: claims.first().cloned(),
-            protected: protected_target_kind_for_context(Some(&context), &entry.target),
-            documentation: is_documentation_target(&entry.target),
-            mergeable: context.has_game_resource_file_merge(&entry.target),
-        });
-    }
-    if let crate::game::ConflictStrategy::Custom(strategy_text) = context.conflict_strategy()
-    {
-        let strategy_id = StrategyId::parse(&strategy_text).map_err(|reason| {
-            AppError::Usage(format!("conflict strategy `{strategy_text}`: {reason}"))
-        })?;
-        apply_custom_conflict_strategy(&context, game_root, &strategy_id, &mut conflicts)?;
+        if content.winners.strategy_winner(&conflict.target).is_some()
+        {
+            conflict.decided_by.clone_from(&content.conflict_strategy);
+        }
     }
     conflicts.sort_by(|left, right| left.target.cmp(&right.target));
-    let shadowed = shadowed_mods(&index.entries, &winners, Some(&context));
+    let shadowed = shadowed_mods(&content.index.entries, Some(&context));
     return Ok(ProfileConflictReport {
         conflicts,
         shadowed,
     });
 }
 
-/// Let a package-contributed conflict strategy's plugin resolve shared
-/// targets. The plugin receives every conflict and may return
-/// `{"decisions":[{"target":..., "winner":..., "mergeable":...}]}`; the host
-/// validates targets, winners and types before applying them.
-fn apply_custom_conflict_strategy(
+/// Every target more than one mod provides, with the winner the claims on
+/// `entries` give it. `winners` are the claims those entries carry.
+pub(crate) fn shared_target_conflicts(
     context: &crate::game::GameContext,
-    game_root: &Path,
-    strategy_id: &StrategyId,
-    conflicts: &mut [ProfileConflict],
-) -> Result<(), AppError>
+    entries: &[ContentEntry],
+    winners: &WinnerClaims,
+) -> Vec<ProfileConflict>
 {
-    let plugin = context
-        .strategy_plugin(StrategyConcern::Conflicts, strategy_id)
-        .ok_or_else(|| {
-            AppError::Usage(format!(
-                "conflict strategy `{strategy_id}` has no plugin declared for the conflicts concern"
-            ))
-        })?;
-    return apply_custom_conflict_strategy_with_plugin(plugin, game_root, strategy_id, conflicts);
-}
-
-pub(super) fn apply_custom_conflict_strategy_with_plugin(
-    plugin: &crate::capabilities::package_store::ExternalPluginSpec,
-    game_root: &Path,
-    strategy_id: &StrategyId,
-    conflicts: &mut [ProfileConflict],
-) -> Result<(), AppError>
-{
-    if !plugin.declares_operation(crate::capabilities::PluginOperation::ResolveConflicts)
-    {
-        return Err(AppError::Usage(format!(
-            "conflict strategy `{strategy_id}` plugin `{}` does not declare `resolve_conflicts`",
-            plugin.id
-        )));
-    }
-    let conflicts_value = serde_json::to_value(&*conflicts).map_err(|err| {
-        AppError::Tool(format!("serialize conflicts for plugin `{}`: {err}", plugin.id))
-    })?;
-    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
-        plugin,
-        game_root,
-        crate::capabilities::PluginOperation::ResolveConflicts.id(),
-        &serde_json::json!({
-            "strategy": strategy_id.as_str(),
-            "conflicts": conflicts_value,
-        }),
-    )?;
-    let Some(decisions) = response.get("decisions").and_then(serde_json::Value::as_array) else
-    {
-        return Err(AppError::Usage(format!(
-            "plugin `{}` returned no conflict `decisions` list for strategy `{strategy_id}`",
-            plugin.id
-        )));
-    };
-    for decision in decisions
-    {
-        let Some(object) = decision.as_object() else
-        {
-            return Err(AppError::Usage(format!(
-                "plugin `{}` conflict decision must be an object",
-                plugin.id
-            )));
-        };
-        let Some(target) = object.get("target").and_then(serde_json::Value::as_str) else
-        {
-            return Err(AppError::Usage(format!(
-                "plugin `{}` conflict decision is missing `target`",
-                plugin.id
-            )));
-        };
-        let Some(conflict) = conflicts.iter_mut().find(|conflict| conflict.target == target)
-        else
-        {
-            return Err(AppError::Usage(format!(
-                "plugin `{}` resolved unknown conflict target `{target}`",
-                plugin.id
-            )));
-        };
-        if let Some(mergeable) = object.get("mergeable")
-        {
-            let Some(mergeable) = mergeable.as_bool() else
-            {
-                return Err(AppError::Usage(format!(
-                    "plugin `{}` conflict decision `mergeable` for `{target}` must be a boolean",
-                    plugin.id
-                )));
+    return entries
+        .iter()
+        .filter(|entry| return entry.providers.len() >= MIN_PROVIDERS_FOR_CONFLICT)
+        .map(|entry| {
+            return ProfileConflict {
+                target: entry.target.clone(),
+                providers: entry.providers.clone(),
+                winner: entry.winner().to_string(),
+                winner_override: effective_rule_claim(winners, entry),
+                decided_by: None,
+                protected: protected_target_kind_for_context(Some(context), &entry.target),
+                documentation: is_documentation_target(&entry.target),
+                mergeable: context.has_game_resource_file_merge(&entry.target),
             };
-            conflict.mergeable = mergeable;
-        }
-        if let Some(winner) = object.get("winner")
-        {
-            let Some(winner) = winner.as_str() else
-            {
-                return Err(AppError::Usage(format!(
-                    "plugin `{}` conflict decision `winner` for `{target}` must be a string",
-                    plugin.id
-                )));
-            };
-            if !conflict.providers.iter().any(|provider| provider == winner)
-            {
-                return Err(AppError::Usage(format!(
-                    "plugin `{}` chose winner `{winner}` for `{target}`, which is not one of its providers",
-                    plugin.id
-                )));
-            }
-            conflict.winner = winner.to_string();
-        }
-    }
-    return Ok(());
+        })
+        .collect();
 }
 
 /// Preflight warnings for shared files: what a run would overwrite, and what it
@@ -437,6 +341,7 @@ mod plugin_tests
             providers: vec!["a".to_string(), "b".to_string()],
             winner: "a".to_string(),
             winner_override: None,
+            decided_by: None,
             protected: None,
             documentation: false,
             mergeable: false,

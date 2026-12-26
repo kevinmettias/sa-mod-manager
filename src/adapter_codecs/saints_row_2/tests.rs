@@ -3,6 +3,7 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::progress::{
     ManualMarks, evaluate_progress, parse_progress_with_codecs,
 };
+use crate::capabilities::world_map::MarkerPosition;
 use crate::prelude::*;
 
 fn temp_root(name: &str) -> PathBuf
@@ -115,6 +116,11 @@ fn cts_text(navpoints: &[(&str, f64, f64)]) -> String
     return text;
 }
 
+fn place(id: &str, world: [f64; 2]) -> MarkerPosition
+{
+    return MarkerPosition { id: Some(id.to_string()), world };
+}
+
 #[test]
 fn sr2_codecs_read_effective_cts_from_patch_archive_and_loose_file()
 {
@@ -151,8 +157,8 @@ fn sr2_codecs_read_effective_cts_from_patch_archive_and_loose_file()
         .expect("read positions")
         .expect("known positions");
     assert_eq!(positions.len(), 3);
-    assert_eq!(positions.first(), Some(&[10.0, 20.0]));
-    assert_eq!(positions.last(), Some(&[50.0, 60.0]));
+    assert_eq!(positions.first(), Some(&place("cds_sr2_city_01", [10.0, 20.0])));
+    assert_eq!(positions.last(), Some(&place("cds_sr2_city_03", [50.0, 60.0])));
 
     let loose = cts_text(&[
         ("cds_sr2_city_01", 100.0, 200.0),
@@ -165,7 +171,13 @@ fn sr2_codecs_read_effective_cts_from_patch_archive_and_loose_file()
         .marker_positions("saints-row-2.cds-positions", &root)
         .expect("read loose positions")
         .expect("known positions");
-    assert_eq!(loose_positions, vec![[100.0, 200.0], [300.0, 400.0]]);
+    assert_eq!(
+        loose_positions,
+        vec![
+            place("cds_sr2_city_01", [100.0, 200.0]),
+            place("cds_sr2_city_02", [300.0, 400.0]),
+        ]
+    );
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -210,6 +222,19 @@ fn sr2_codecs_report_missing_files_and_refuse_non_v4_or_compressed_archives()
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
+/// A checklist whose items a codec reads from the install, and whose state the
+/// save layout does not describe.
+const CDS_FROM_THE_INSTALL: &str = r#"
+[game_percent]
+field = "progress.percent_complete"
+
+[[category]]
+id = "cds"
+name = "CDs"
+items = { from = "codec", codec = "saints-row-2.cts-navpoints", file = "cds_sr2_city.cts", prefix = "cds_sr2_city_" }
+state = { array = "collectibles.not_described" }
+"#;
+
 #[test]
 fn sr2_codecs_progress_uses_effective_navpoints_and_keeps_cds_state_unknown()
 {
@@ -227,10 +252,6 @@ fn sr2_codecs_progress_uses_effective_navpoints_and_keeps_cds_state_unknown()
     )
     .expect("write navpoint archive");
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let progress_text = fs::read_to_string(
-        manifest.join("packages").join("saints-row-2").join("progress.toml"),
-    )
-    .expect("read SR2 progress.toml");
     let layout_text = fs::read_to_string(
         manifest.join("packages").join("saints-row-2").join("save-layout.toml"),
     )
@@ -244,7 +265,7 @@ fn sr2_codecs_progress_uses_effective_navpoints_and_keeps_cds_state_unknown()
     )
     .expect("read SR2 fixture");
     let codecs = CodecSet::new();
-    let progress = parse_progress_with_codecs(&progress_text, Some(&codecs), Some(&install))
+    let progress = parse_progress_with_codecs(CDS_FROM_THE_INSTALL, Some(&codecs), Some(&install))
         .expect("parse SR2 progress");
     assert_eq!(progress.game_percent_field.as_deref(), Some("progress.percent_complete"));
     assert_eq!(progress.categories.len(), 1);

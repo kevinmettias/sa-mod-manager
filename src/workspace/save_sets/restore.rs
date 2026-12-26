@@ -1,6 +1,6 @@
 //! Writing a revision's files back into live save roots: verifying every source first, pairing roots by label, refusing machine state.
 
-use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store, effective_mtimes, file_mtime_nanos, set_file_mtime_nanos};
+use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unowned_save_path, is_manifest_path_safe, sha256_file, BTreeSet, collect_files_recursive, normalize_path, ErrorContext, fs, copy_file_atomic, SaveRootSource, read_save_set_index, revision_directory, BTreeMap, save_content_store, SaveRecency, effective_mtimes, file_mtime_nanos, set_file_mtime_nanos};
 
 /// Make `root` match the manifest: remove files the manifest does not name,
 /// then copy every named file from `source_for` and verify its hash. Only files
@@ -8,15 +8,18 @@ use super::{Path, SaveRootManifest, SaveFileManifest, PathBuf, AppError, is_unow
 /// removed. The player's media, which a set does not own, are neither written
 /// (an earlier revision may list them) nor removed.
 pub(crate) fn replace_root_from_sources(
+    game_root: &Path,
     root: &Path,
     manifest: &SaveRootManifest,
     source_for: impl Fn(&SaveFileManifest) -> PathBuf,
 ) -> Result<usize, AppError>
 {
-    return replace_root_from_sources_at(root, manifest, source_for, None);
+    let recency = SaveRecency::for_game(game_root);
+    return replace_root_from_sources_at(&recency, root, manifest, source_for, None);
 }
 
 fn replace_root_from_sources_at(
+    recency: &SaveRecency,
     root: &Path,
     manifest: &SaveRootManifest,
     source_for: impl Fn(&SaveFileManifest) -> PathBuf,
@@ -115,6 +118,7 @@ fn replace_root_from_sources_at(
     // client rewrites the changed saves' times to the same second when it
     // syncs them, and GTA IV loads the newest file it finds.
     let effective = effective_mtimes(
+        recency,
         &files,
         |file| {
             if unchanged.contains(&file.path)
@@ -135,12 +139,13 @@ fn replace_root_from_sources_at(
 
 /// Restore a root from a snapshot directory (session pre-images).
 pub(crate) fn replace_root_from_manifest(
+    game_root: &Path,
     root: &Path,
     snapshot_dir: &Path,
     manifest: &SaveRootManifest,
 ) -> Result<usize, AppError>
 {
-    return replace_root_from_sources(root, manifest, |file| {
+    return replace_root_from_sources(game_root, root, manifest, |file| {
         snapshot_dir.join(&file.path)
     });
 }
@@ -274,6 +279,7 @@ pub(crate) fn materialize_revision(
             &payload,
         )?;
     }
+    let recency = SaveRecency::for_game(game_root);
     let mut restored = 0usize;
     for (position, root) in roots.iter().enumerate()
     {
@@ -300,6 +306,7 @@ pub(crate) fn materialize_revision(
         let legacy = directory.join("roots").join(index.to_string());
         let store = save_content_store(game_root);
         let restored_in_root = replace_root_from_sources_at(
+            &recency,
             root.path,
             manifest,
             |file| {

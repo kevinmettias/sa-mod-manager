@@ -1,18 +1,16 @@
 //! The profile's `winners` overrides: reading them, applying them as a run does, and finding patterns that decide nothing or disagree.
 
-use super::{Path, BTreeMap, AppError, state_directory, read_profile_json, indexed_mods, build_content_index, is_winner_pattern_match, ContentEntry, winner_claims};
+use super::{Path, AppError, build_content_index, is_winner_pattern_match, ContentEntry, WinnerClaims};
 
-/// Read a profile's `winners` map (pattern → mod id); empty when absent.
+/// Who wins a profile's targets beyond load order: its stored `winners` rules,
+/// then what the game's conflict strategy decided. Exactly the claims a run
+/// applies.
 pub(crate) fn profile_winner_map(
     game_root: &Path,
     profile_name: &str,
-) -> Result<BTreeMap<String, String>, AppError>
+) -> Result<WinnerClaims, AppError>
 {
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let profile = read_profile_json(&path)?;
-    return Ok(crate::planning::profile_winners(&profile));
+    return Ok(crate::planning::resolve_profile_deployment(game_root, profile_name)?.winners);
 }
 
 /// The claims that decide a target, as the run applies them: only a claim
@@ -24,6 +22,15 @@ pub(in crate::workspace::compat) fn effective_claims<'a>(providers: &[String], c
         .iter()
         .filter(|claim| providers.iter().any(|provider| provider.eq_ignore_ascii_case(claim)))
         .collect();
+}
+
+/// The stored rule that decides a target, or the first of several that
+/// disagree and so suppress each other. A rule naming a mod that does not
+/// provide the target decides nothing and is not one.
+pub(in crate::workspace::compat) fn effective_rule_claim(winners: &WinnerClaims, entry: &ContentEntry) -> Option<String>
+{
+    let claims = winners.rule_claims(&entry.target);
+    return effective_claims(&entry.providers, &claims).first().map(|claim| return (*claim).clone());
 }
 
 /// The mod that actually materializes a target once `winners` claims are
@@ -44,15 +51,15 @@ pub(crate) fn idle_winner_rules(
     profile_name: &str,
 ) -> Result<Vec<String>, AppError>
 {
-    let winners = profile_winner_map(game_root, profile_name)?;
+    let ordered = crate::planning::read_ordered_profile(game_root, profile_name)?;
+    let winners = ordered.winner_rules();
     if winners.is_empty()
     {
         return Ok(Vec::new());
     }
-    let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &ordered.indexed_mods()?);
     let mut idle = Vec::new();
-    for (pattern, winner) in &winners
+    for (pattern, winner) in winners.rules()
     {
         let matched: Vec<_> = index
             .entries
@@ -112,18 +119,18 @@ pub(crate) fn winner_override_problems(
     profile_name: &str,
 ) -> Result<Vec<String>, AppError>
 {
-    let winners = profile_winner_map(game_root, profile_name)?;
+    let ordered = crate::planning::read_ordered_profile(game_root, profile_name)?;
+    let winners = ordered.winner_rules();
     if winners.is_empty()
     {
         return Ok(Vec::new());
     }
-    let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &ordered.indexed_mods()?);
     let mut problems = Vec::new();
     let mut disagreements = 0usize;
     for entry in &index.entries
     {
-        let all_claims = winner_claims(&winners, &entry.target);
+        let all_claims = winners.rule_claims(&entry.target);
         let claims: Vec<String> = effective_claims(&entry.providers, &all_claims)
             .into_iter()
             .cloned()

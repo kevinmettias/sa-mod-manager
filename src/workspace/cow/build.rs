@@ -11,6 +11,9 @@ pub(crate) struct CowBuildReport
     pub(crate) recipe_sha256: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) game_version: Option<String>,
+    /// Whether nothing in the environment shares storage with the install or,
+    /// through a linking strategy, with the mod library.
+    pub(crate) write_isolated: bool,
     pub(crate) stats: CowStats,
 }
 
@@ -112,6 +115,7 @@ pub(crate) fn build_environment_with_options_and_progress(
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     let _lock = acquire_run_lock(game_root)?;
     ensure_environment_preflight(game_root, profile_name, options.force)?;
     return build_environment_with_options_and_progress_locked(

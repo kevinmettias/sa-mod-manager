@@ -4,7 +4,7 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::save_layout::AnnotatedLayout;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::prelude::*;
-use super::{FieldKind, SaSaveFile, enumerate, resolve};
+use super::{FieldKind, SaSaveFile, SaveCodec, enumerate, resolve};
 
 fn interpret_with_package(bytes: &[u8]) -> AnnotatedLayout
 {
@@ -75,7 +75,7 @@ fn compare_reader_with_layout(save: &SaSaveFile, annotated: &AnnotatedLayout) ->
             .or_insert(field);
     }
     let mut failures = Vec::new();
-    for entry in enumerate(save)
+    for entry in enumerate(save).expect("list the fields")
     {
         let Ok(resolved) = resolve(save, &entry.address) else
         {
@@ -128,8 +128,9 @@ fn sa_layout_parity_matches_the_rust_reader_on_the_synthetic_sample()
 {
     let bytes = super::sample_save_for_editing();
     let annotated = interpret_with_package(&bytes);
-    let save = SaSaveFile::parse(bytes).expect("parse the synthetic sample save");
-    let address_count = enumerate(&save).len();
+    let codec = SaveCodec::for_game(None).expect("the one loaded save codec");
+    let save = SaSaveFile::parse(codec, bytes).expect("parse the synthetic sample save");
+    let address_count = enumerate(&save).expect("list the fields").len();
     assert!(address_count > 1000, "reader enumerated {address_count} addresses");
 
     let failures = compare_reader_with_layout(&save, &annotated);
@@ -159,12 +160,13 @@ fn sa_layout_parity_matches_real_saves_when_requested()
         .filter(|path| path.is_file())
         .collect();
     paths.sort();
+    let codec = SaveCodec::for_game(None).expect("the one loaded save codec");
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for path in paths
     {
         let bytes = fs::read(&path).expect("read a real save");
-        let Ok(save) = SaSaveFile::parse(bytes.clone()) else
+        let Ok(save) = SaSaveFile::parse(codec.clone(), bytes.clone()) else
         {
             eprintln!("sa_layout_parity: skipped {} (not a GTA SA PC save)", path.display());
             continue;

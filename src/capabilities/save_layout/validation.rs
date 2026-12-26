@@ -4,7 +4,9 @@ use crate::prelude::*;
 use super::annotated::FieldType;
 
 mod add;
+mod overlap;
 use self::add::{AddScope, collect_field_types, validate_location_add};
+use self::overlap::{ElementSpan, bit_mask, validate_element_overlaps};
 use super::schema::{
     ArraySchema, ChecksumAlgorithm, ChecksumSchema, CountSchema, EditSchema, ElementSchema,
     FieldSchema, FormatSchema, LayoutFile, LocationSchema, Number, RangeEnd, StoreType,
@@ -384,6 +386,14 @@ fn validate_field_common(
     }
     if let Some(edit) = shape.edit
     {
+        // Offsets count in the decoded bytes, and no codec encodes them back.
+        if format.decode.is_some()
+        {
+            return Err(format_error(
+                format,
+                &format!("{context}: a format with `decode` is read-only, so it takes no `edit`"),
+            ));
+        }
         if edit.min.is_none() && edit.max.is_none()
         {
             return Err(format_error(
@@ -493,7 +503,7 @@ fn validate_struct_element_fields(
 ) -> Result<usize, AppError>
 {
     let mut paths = BTreeSet::new();
-    let mut ranges: Vec<(String, usize, usize)> = Vec::new();
+    let mut spans: Vec<ElementSpan<'_>> = Vec::new();
     let mut max_end = 0usize;
     for field in fields
     {
@@ -524,10 +534,15 @@ fn validate_struct_element_fields(
         let end = offset
             .checked_add(width)
             .ok_or_else(|| format_error(format, &format!("{context}: byte range overflows")))?;
-        ranges.push((field.path.clone(), offset, end));
+        spans.push(ElementSpan {
+            path: &field.path,
+            from: offset,
+            to: end,
+            bits: bit_mask(format.endian, field, width),
+        });
         max_end = max_end.max(end);
     }
-    validate_element_overlaps(format, array, &ranges)?;
+    validate_element_overlaps(format, array, &spans)?;
     if let Some(stride) = array.stride
     {
         if stride == 0
@@ -549,32 +564,6 @@ fn validate_struct_element_fields(
         }
     }
     return Ok(max_end);
-}
-
-fn validate_element_overlaps(
-    format: &FormatSchema,
-    array: &ArraySchema,
-    ranges: &[(String, usize, usize)],
-) -> Result<(), AppError>
-{
-    for (position, left) in ranges.iter().enumerate()
-    {
-        for right in ranges.iter().skip(position.saturating_add(1))
-        {
-            let overlaps = left.1 < right.2 && right.1 < left.2;
-            if overlaps
-            {
-                return Err(format_error(
-                    format,
-                    &format!(
-                        "array `{}`: fields `{}` and `{}` overlap inside one element",
-                        array.path, left.0, right.0
-                    ),
-                ));
-            }
-        }
-    }
-    return Ok(());
 }
 
 fn validate_array(

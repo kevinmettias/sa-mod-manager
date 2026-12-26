@@ -20,7 +20,7 @@ pub(super) fn preflight_new_files(
             continue;
         }
         ensure_destination_allowed(game_root, &new_file.dest)?;
-        let change = changed_destination(&new_file.dest, new_file.copied_hash.as_deref())?;
+        let change = changed_destination(&new_file.dest, &new_file.copied_hashes)?;
         changed.extend(change);
     }
     return Ok(());
@@ -56,15 +56,14 @@ pub(super) fn preflight_backups(
         {
             continue;
         }
-        let change = changed_destination(&backup.dest, backup.copied_hash.as_deref())?;
+        let change = changed_destination(&backup.dest, &backup.copied_hashes)?;
         changed.extend(change);
         ensure_backup_hash_matches(&backup.backup, backup.backup_hash.as_deref())?;
     }
     return Ok(());
 }
 
-/// A destination whose bytes differ from the hash the transaction recorded
-/// after writing it.
+/// A destination whose bytes are none of those the transaction recorded.
 pub(super) struct ChangedDestination
 {
     pub(super) dest: PathBuf,
@@ -107,12 +106,12 @@ pub(super) fn settle_changed_destinations(
     return Ok(());
 }
 
-/// `dest` as a changed destination when its bytes differ from the hash the
-/// transaction recorded after writing it; `None` when they match, when no
-/// hash was recorded, or when the file is gone.
-pub(super) fn changed_destination(dest: &Path, expected: Option<&str>) -> Result<Option<ChangedDestination>, AppError>
+/// `dest` as a changed destination when its bytes differ from every hash the
+/// transaction recorded for it (`written`, in order); `None` when they match
+/// one, when no hash was recorded, or when the file is gone.
+pub(super) fn changed_destination(dest: &Path, written: &[String]) -> Result<Option<ChangedDestination>, AppError>
 {
-    let Some(expected) = expected else {
+    let Some(last) = written.last() else {
         return Ok(None);
     };
     if !dest.exists()
@@ -120,13 +119,13 @@ pub(super) fn changed_destination(dest: &Path, expected: Option<&str>) -> Result
         return Ok(None);
     }
     let actual = file_hash(dest)?;
-    if actual == expected
+    if written.contains(&actual)
     {
         return Ok(None);
     }
     return Ok(Some(ChangedDestination {
         dest: dest.to_path_buf(),
-        expected: expected.to_string(),
+        expected: last.clone(),
         actual,
     }));
 }

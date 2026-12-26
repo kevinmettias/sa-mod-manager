@@ -1,9 +1,5 @@
-//! Bootstrap strategy id re-exported from the strategies crate.
+//! Bootstrap strategy id a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::BootstrapStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: BootstrapStrategy
 pub(crate) enum BootstrapStrategy
@@ -12,7 +8,6 @@ pub(crate) enum BootstrapStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl BootstrapStrategy
 {
     pub(crate) const ALL: [BootstrapStrategy; 1] = [BootstrapStrategy::VerificationRules];

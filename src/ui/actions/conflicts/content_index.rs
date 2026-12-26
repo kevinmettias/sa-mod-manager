@@ -132,15 +132,24 @@ impl SanAndreasModUi
             .selected_profile
             .as_ref()
             .filter(|profile| profile.name == self.selected_profile);
-        let skip_files = selected
-            .map(crate::planning::profile_skip_files)
-            .unwrap_or_default();
-        let winners = selected
-            .map(crate::planning::profile_winners)
-            .unwrap_or_default();
+        // Order and winners are a run's own; when a run would be refused there
+        // is nothing to show.
+        let deployment = match crate::planning::resolve_deployment_of(
+            &self.game_root(),
+            selected.cloned().unwrap_or_default(),
+        )
+        {
+            Ok(deployment) => deployment,
+            Err(err) =>
+            {
+                self.status = format!("content scan: {err}");
+                self.content.index = None;
+                return;
+            }
+        };
         let mut indexed = Vec::new();
         let mut archive_only = Vec::new();
-        for entry in entries.iter().filter(|entry| entry.enabled)
+        for entry in &deployment.profile.mods
         {
             let Some(item) = mods_by_id.get(entry.id.as_str()) else {
                 continue;
@@ -170,15 +179,15 @@ impl SanAndreasModUi
             let roots = effective_install_roots(&item.config.install_roots, &entry.root_overrides);
             indexed.push(IndexedMod {
                 id: entry.id.clone(),
-                skip_files: skip_files.clone(),
+                skip_files: deployment.skip_files.clone(),
                 source_root,
                 roots,
             });
         }
 
-        let mut index = build_content_index(&indexed);
+        let mut index = build_content_index(&self.game_root(), &indexed);
         // The views show each target's winner: the copy a run deploys.
-        index.apply_winner_rules(&winners);
+        index.apply_winner_rules(&deployment.winners);
         index.not_indexed.extend(archive_only);
         index.not_indexed.sort();
         index.not_indexed.dedup();

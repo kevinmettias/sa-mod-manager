@@ -1,0 +1,138 @@
+//! Reading a panel's data off the window's own thread, so opening a save or
+//! decoding a map image never freezes the window.
+
+use eframe::egui;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+/// One panel's reader. It remembers which revision of the save source its last
+/// read answered, so a panel reads again only when that revision is behind.
+pub(in crate::ui) struct PanelLoad<T>
+{
+    answered: Option<u64>,
+    receiver: Option<Receiver<Result<T, String>>>,
+}
+
+impl<T> Default for PanelLoad<T>
+{
+    fn default() -> Self
+    {
+        return Self {
+            answered: None,
+            receiver: None,
+        };
+    }
+}
+
+impl<T: Send + 'static> PanelLoad<T>
+{
+    /// Start `work` for `revision` unless that revision was already answered or
+    /// a read is still running; the running one finishes first.
+    pub(in crate::ui) fn start_if_behind(
+        &mut self,
+        context: &egui::Context,
+        revision: u64,
+        work: impl FnOnce() -> Result<T, String> + Send + 'static,
+    )
+    {
+        if self.receiver.is_some() || self.answered == Some(revision)
+        {
+            return;
+        }
+        let (sender, receiver) = channel();
+        let context = context.clone();
+        std::thread::spawn(move || {
+            let result = work();
+            // The panel may have been closed meanwhile; then nobody wants the result.
+            let _ = sender.send(result);
+            context.request_repaint();
+        });
+        self.answered = Some(revision);
+        self.receiver = Some(receiver);
+    }
+
+    /// The result of a read that has just ended.
+    pub(in crate::ui) fn take_finished(&mut self) -> Option<Result<T, String>>
+    {
+        let received = self.receiver.as_ref()?.try_recv();
+        return match received
+        {
+            Ok(result) =>
+            {
+                self.receiver = None;
+                Some(result)
+            }
+            Err(TryRecvError::Empty) => None,
+            Err(TryRecvError::Disconnected) =>
+            {
+                self.receiver = None;
+                Some(Err("The save reader stopped unexpectedly; the log has the details.".to_string()))
+            }
+        };
+    }
+
+    pub(in crate::ui) fn is_running(&self) -> bool
+    {
+        return self.receiver.is_some();
+    }
+
+    /// Read again at the next chance, whatever revision was answered.
+    pub(in crate::ui) fn forget(&mut self)
+    {
+        self.answered = None;
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    fn wait_for(load: &mut PanelLoad<u32>) -> Result<u32, String>
+    {
+        let started = Instant::now();
+        loop
+        {
+            if let Some(result) = load.take_finished()
+            {
+                return result;
+            }
+            assert!(started.elapsed() < Duration::from_secs(20), "the worker never answered");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    #[test]
+    fn a_panel_reads_once_per_revision_and_again_after_forgetting()
+    {
+        let context = egui::Context::default();
+        let mut load = PanelLoad::default();
+        load.start_if_behind(&context, 1, || return Ok(10));
+        assert!(load.is_running());
+        load.start_if_behind(&context, 2, || return Ok(20));
+        assert_eq!(wait_for(&mut load), Ok(10), "the running read finishes first");
+
+        load.start_if_behind(&context, 1, || return Ok(11));
+        assert!(!load.is_running(), "revision 1 was answered");
+        load.start_if_behind(&context, 2, || return Ok(20));
+        assert_eq!(wait_for(&mut load), Ok(20));
+
+        load.forget();
+        load.start_if_behind(&context, 2, || return Ok(21));
+        assert_eq!(wait_for(&mut load), Ok(21));
+    }
+
+    #[test]
+    fn a_reader_that_dies_is_reported_instead_of_loading_for_ever()
+    {
+        let context = egui::Context::default();
+        let mut load: PanelLoad<u32> = PanelLoad::default();
+        let (sender, receiver) = channel();
+        drop(sender);
+        load.receiver = Some(receiver);
+        assert!(wait_for(&mut load).is_err());
+        assert!(!load.is_running());
+        load.start_if_behind(&context, 5, || return Ok(1));
+        assert_eq!(wait_for(&mut load), Ok(1));
+    }
+}

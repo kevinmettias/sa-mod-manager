@@ -27,6 +27,10 @@ impl SanAndreasModUi
                     .collect()
             })
             .unwrap_or_default();
+        let example = format!(
+            "{}/Mod/file.dat",
+            self.content_categories().loader_folders().folder().unwrap_or("folder")
+        );
         ui.collapsing("Per-file winners", |ui| {
             let enabled_ids: BTreeSet<String> = self
                 .state
@@ -68,13 +72,7 @@ impl SanAndreasModUi
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
                     egui::TextEdit::singleline(&mut self.inputs.winner_pattern)
-                        .hint_text(format!(
-                            "{}/Mod/file.dat",
-                            crate::constants::loader_component_words()
-                                .first()
-                                .cloned()
-                                .unwrap_or_else(|| return "loader".to_string())
-                        )),
+                        .hint_text(&example),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],

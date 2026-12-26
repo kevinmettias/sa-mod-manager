@@ -5,7 +5,7 @@ use super::{Path, state_directory, safe_name, read_profile_json};
 /// What a run applies on top of the files it copies that a mount leaves out:
 /// the profile's line patches and the ModLoader order it writes into
 /// `modloader.ini`. A VFS launch shows the game the copies alone.
-pub(crate) fn settings_a_mount_leaves_out(game_root: &Path, profile_name: &str) -> Vec<String>
+pub(super) fn settings_a_mount_leaves_out(game_root: &Path, profile_name: &str) -> Vec<String>
 {
     let mut notes = Vec::new();
     let profile_path = state_directory(game_root)
@@ -27,10 +27,7 @@ pub(crate) fn settings_a_mount_leaves_out(game_root: &Path, profile_name: &str) 
         .unwrap_or(0);
     if ordered > 0
     {
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let loader_label = crate::workspace::loader_label(game_root);
         let loader_config = crate::workspace::modloader_layout(game_root)
             .and_then(|layout| layout.config_file)
             .map(|path| {

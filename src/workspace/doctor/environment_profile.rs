@@ -195,9 +195,9 @@ pub(super) fn report_special_k_local(report: &mut DoctorReport, game_root: &Path
     report.findings.retain(|finding| {
         finding.id != "special-k-injection-crash" && finding.id != "special-k-injects"
     });
-    report.findings.extend(super::doctor_findings(
+    report.findings.extend(super::tool_findings(
         "special_k_local",
-        Path::new("."),
+        game_root,
         serde_json::json!({
             "environment_root": status.environment_root,
             "proxy": status.proxy,

@@ -3,10 +3,6 @@
 use crate::prelude::{AppError, TargetKind};
 use std::path::{Path, PathBuf};
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::PlacementStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: PlacementStrategy
 pub(crate) enum PlacementStrategy
@@ -15,7 +11,6 @@ pub(crate) enum PlacementStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl PlacementStrategy
 {
     pub(crate) const ALL: [PlacementStrategy; 1] = [PlacementStrategy::DestinationMap];

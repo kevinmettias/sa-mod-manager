@@ -8,4 +8,5 @@ description = "Volition codecs: Saints Row 2/3 VPP_PC packfiles, CTS navpoints a
 workspace = true
 
 [dependencies]
+sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }

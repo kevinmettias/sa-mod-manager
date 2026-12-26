@@ -370,6 +370,12 @@ money (block 15) and the script mission count/on-mission variable address
 (block 1). Every value carries a confidence note; an edited file whose checksum
 no longer matches is reported rather than trusted.
 
+Each game's package brings its own reader. The commands that take a save file
+find the game it belongs to from the folder it lies in, the save names the
+loaded packages declare, and the file itself. When several games recognise a
+file the command is refused and names them; pass `--game <game folder>` to
+choose. The `asset` commands find the owner of an archive the same way.
+
 ## Save state editor (GTA SA)
 
 The manager reads the full PC save layout (all 28 blocks), exposes named typed

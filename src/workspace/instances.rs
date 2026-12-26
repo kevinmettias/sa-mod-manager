@@ -231,8 +231,7 @@ pub(crate) fn resolve_instance_root(selector: &str) -> Result<PathBuf, AppError>
     if !crate::game::game_root_is_recognized(&root)
     {
         if let Ok(game) = crate::model::GameId::parse(&record.adapter)
-            && let Ok(package_roots) = crate::capabilities::platform_package_roots()
-            && let Ok(packages) = crate::capabilities::load_packages(&package_roots)
+            && let Some(packages) = crate::capabilities::package_store::platform_packages()
             && matches!(
                 crate::game::resolve_game_id(&game, &packages),
                 crate::game::GameResolution::MissingAdapter(_)

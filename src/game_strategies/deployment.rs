@@ -1,9 +1,5 @@
-//! Deployment strategy id and policy flags re-exported from the strategies crate.
+//! Deployment strategy id and policy flags a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::DeploymentStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: DeploymentStrategy
 pub(crate) enum DeploymentStrategy
@@ -14,7 +10,6 @@ pub(crate) enum DeploymentStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl DeploymentStrategy
 {
     pub(crate) const ALL: [DeploymentStrategy; 3] = [

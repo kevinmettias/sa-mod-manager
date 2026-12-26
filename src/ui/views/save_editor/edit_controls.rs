@@ -3,7 +3,7 @@
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::ROW_HEIGHT;
 use super::super::super::san_andreas_mod_ui::{SaveEditorRow, SaveEditorState};
-use super::{SaveEditorAction, SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_PATH_WIDTH, SAVE_EDITOR_VALUE_WIDTH, preset_list, BTreeMap};
+use super::{SaveEditorAction, SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_PATH_WIDTH, SAVE_EDITOR_VALUE_WIDTH, BTreeMap};
 
 pub(in crate::ui::views) fn save_editor_controls(
     ui: &mut egui::Ui,
@@ -11,46 +11,35 @@ pub(in crate::ui::views) fn save_editor_controls(
     action: &mut Option<SaveEditorAction>,
 )
 {
-    let blocks: Vec<(usize, String)> = editor
-        .loaded
-        .as_ref()
-        .and_then(|loaded| return loaded.save.as_ref())
-        .map(|save| {
-            return save
-                .blocks
-                .iter()
-                .map(|block| return (block.number, block.name.clone()))
-                .collect::<Vec<(usize, String)>>();
-        })
-        .unwrap_or_default();
+    let Some(loaded) = &editor.loaded else
+    {
+        return;
+    };
     ui.horizontal(|ui| {
         ui.label("Search");
         ui.add_sized(
             [SAVE_EDITOR_ADDRESS_WIDTH, ROW_HEIGHT],
-            egui::TextEdit::singleline(&mut editor.search).hint_text("address filter"),
+            egui::TextEdit::singleline(&mut editor.search).hint_text("name or meaning"),
         );
-        let selected = match editor.block_filter
-        {
-            None => "All blocks".to_string(),
-            Some(number) => blocks
-                .iter()
-                .find(|(candidate, _)| *candidate == number)
-                .map(|(candidate, name)| format!("{candidate:2} {name}"))
-                .unwrap_or_else(|| format!("block {number}")),
-        };
+        let everything = "All fields";
+        let selected = editor
+            .block_filter
+            .and_then(|number| return loaded.groups.iter().find(|(candidate, _)| return *candidate == number))
+            .map_or(everything, |(_, name)| return name.as_str());
         egui::ComboBox::from_id_salt("save_editor_block_filter")
             .selected_text(selected)
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut editor.block_filter, None, "All blocks");
-                for (number, name) in &blocks
+                ui.selectable_value(&mut editor.block_filter, None, everything);
+                for (number, name) in &loaded.groups
                 {
-                    ui.selectable_value(
-                        &mut editor.block_filter,
-                        Some(*number),
-                        format!("{number:2} {name}"),
-                    );
+                    ui.selectable_value(&mut editor.block_filter, Some(*number), name);
                 }
             });
+        // The built-in editor can write every field it lists.
+        if loaded.package.is_some()
+        {
+            ui.checkbox(&mut editor.only_editable, "Only editable");
+        }
     });
     ui.horizontal(|ui| {
         if ui.button("Apply in place (backup)").clicked()
@@ -133,11 +122,11 @@ pub(in crate::ui::views) fn save_editor_preset(
     action: &mut Option<SaveEditorAction>,
 )
 {
-    if editor.loaded.as_ref().is_some_and(|loaded| return loaded.package.is_some())
+    let Some(loaded) = editor.loaded.as_ref() else
     {
         return;
-    }
-    let presets = preset_list();
+    };
+    let presets = &loaded.presets;
     let last = presets.len().saturating_sub(1);
     let choice = editor.preset_choice.min(last);
     let Some(selected) = presets.get(choice) else {

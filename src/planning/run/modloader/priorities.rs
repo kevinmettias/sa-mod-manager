@@ -1,18 +1,16 @@
 //! `ModLoader` priority numbers for a profile's folders: from load-order rank, then the profile's pinned overrides.
 
-use super::super::super::content::{
-    effective_install_roots,
-    modloader_folder_from_target, spread_priority,
-};
+use super::super::super::content::{LoaderFolders, effective_install_roots, spread_priority};
 use super::{ProfileModEntry, AppError, BTreeSet, read_mod_config_json, is_mod_config_deployable, solve_folder_order, BTreeMap, ModConfigJson, ProfileRootOverride};
 
 /// Assign each modloader-sandboxed mod a ModLoader priority from its rank in the
 /// (already load-order-sorted) profile: later mods get higher priority so they
 /// win, matching how later mods overwrite in the manager's own materialize order.
-/// Mods with no `modloader/<folder>` target contribute nothing.
+/// Mods with no target in a folder of the loader's contribute nothing.
 pub(in crate::planning::run) fn modloader_folder_priorities(
     entries: &[ProfileModEntry],
     ini_limit: i32,
+    loader_folders: &LoaderFolders,
 ) -> Result<FolderPriorities, AppError>
 {
     let mut mods_folders: Vec<BTreeSet<String>> = Vec::new();
@@ -31,7 +29,7 @@ pub(in crate::planning::run) fn modloader_folder_priorities(
         {
             continue;
         }
-        let folders = modloader_folders_of(&config, &entry.root_overrides);
+        let folders = modloader_folders_of(&config, &entry.root_overrides, loader_folders);
         if !folders.is_empty()
         {
             mods_folders.push(folders);
@@ -110,16 +108,17 @@ pub(in crate::planning::run) struct FolderPriorities
     pub(in crate::planning::run) limit: i32,
 }
 
-/// The `modloader/<folder>` sandbox folders a mod config installs into, after the
-/// profile's per-root overrides are applied.
+/// The folders below the loader's own that a mod config installs into, after
+/// the profile's per-root overrides are applied.
 pub(crate) fn modloader_folders_of(
     config: &ModConfigJson,
     overrides: &BTreeMap<String, ProfileRootOverride>,
+    loader_folders: &LoaderFolders,
 ) -> BTreeSet<String>
 {
     let roots = effective_install_roots(&config.install_roots, overrides);
     return roots
         .iter()
-        .filter_map(|root| modloader_folder_from_target(&root.target))
+        .filter_map(|root| return loader_folders.mod_folder(&root.target))
         .collect();
 }

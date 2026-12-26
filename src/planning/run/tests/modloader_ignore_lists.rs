@@ -160,6 +160,7 @@ fn ignoremods_omits_folders_that_are_not_deployed()
         folder_overrides: &overrides,
         ignore_files: &[],
         modloader_root: &modloader,
+            loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
     },
 )
     .fixture("render profile")

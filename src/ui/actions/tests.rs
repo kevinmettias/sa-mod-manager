@@ -5,11 +5,13 @@ use crate::prelude::FixtureValue;
 mod pending_runs;
 mod native_launch;
 mod managed_launch;
+mod failed_saves;
 mod readme_proposals;
 mod install_roots;
 mod doctor_fixes;
 mod profile_lifecycle;
 mod mod_versions;
+mod content_index;
 
 /// A finished (stale) UI run: its journal records one materialized file.
 struct StaleUiRun

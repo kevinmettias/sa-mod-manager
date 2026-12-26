@@ -52,6 +52,10 @@ pub(crate) struct SavePolicy
 /// Where a package's game keeps its saves and which files are saves, declared
 /// by the `saves` capability. Matching rules the host understands: a suffix
 /// list (`.sv7`) and prefix-plus-digits names (`slot7`, like `sgta5` saves).
+///
+/// The spec does not say itself whether a file is a save: its strategy may
+/// leave that to a package plugin. `capabilities::SaveMatcher` resolves the
+/// strategy and answers.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct SaveSpec
 {
@@ -59,6 +63,10 @@ pub(crate) struct SaveSpec
     /// execution dispatches on it and reporting reads it.
     // strategy-selection: strategy
     pub(crate) strategy: Option<crate::game::SaveStrategy>,
+    /// The plugin that executes a custom strategy, from the package these rules
+    /// were resolved for. Another package may use the same strategy id for a
+    /// plugin of its own.
+    pub(crate) strategy_plugin: Option<crate::capabilities::package_store::ExternalPluginSpec>,
     pub(crate) documents_folders: Vec<Vec<String>>,
     /// Documents-relative folders that belong to one variant alone, searched
     /// first for that variant and never for another.
@@ -86,168 +94,6 @@ pub(crate) struct SaveSpec
     pub(crate) recursive: bool,
 }
 
-impl SaveSpec
-{
-    /// Execute the resolved save strategy for a file-name decision. A spec
-    /// with no resolved strategy recognizes nothing.
-    pub(crate) fn matches_file_name(&self, name: &str) -> bool
-    {
-        return match self.strategy
-        {
-            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_file_name(name),
-            Some(crate::game::SaveStrategy::Custom(_)) => false,
-            None => false,
-        };
-    }
-
-    /// Execute the resolved save strategy for a slot decision.
-    pub(crate) fn slot_for_file_name(&self, name: &str) -> Option<u32>
-    {
-        return match self.strategy
-        {
-            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_slot_for_file_name(name),
-            Some(crate::game::SaveStrategy::Custom(_)) => None,
-            None => None,
-        };
-    }
-
-    /// Execute the resolved save strategy for a snapshot inclusion decision.
-    pub(crate) fn matches_snapshot_pattern(&self, name: &str) -> bool
-    {
-        return match self.strategy
-        {
-            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_matches_snapshot_pattern(name),
-            Some(crate::game::SaveStrategy::Custom(_)) => false,
-            None => false,
-        };
-    }
-
-    /// Execute the resolved save strategy for a snapshot exclusion decision.
-    pub(crate) fn is_snapshot_excluded(&self, name: &str) -> bool
-    {
-        return match self.strategy
-        {
-            Some(crate::game::SaveStrategy::RuleScan) => self.rule_scan_is_snapshot_excluded(name),
-            Some(crate::game::SaveStrategy::Custom(_)) => false,
-            None => false,
-        };
-    }
-
-    /// Whether `name` is one of this game's save files under the rule-scan
-    /// strategy.
-    fn rule_scan_matches_file_name(&self, name: &str) -> bool
-    {
-        let lower = name.to_ascii_lowercase();
-        if self.suffixes.iter().any(|suffix| lower.ends_with(suffix))
-        {
-            return true;
-        }
-        for prefix in &self.digit_prefixes
-        {
-            if let Some(rest) = lower.strip_prefix(prefix)
-                && !rest.is_empty()
-                && rest.chars().all(|character| character.is_ascii_digit())
-            {
-                return true;
-            }
-        }
-        for (prefix, suffix) in &self.digit_prefix_suffixes
-        {
-            if let Some(rest) = lower
-                .strip_prefix(prefix)
-                .and_then(|rest| rest.strip_suffix(suffix))
-                && !rest.is_empty()
-                && rest.chars().all(|character| character.is_ascii_digit())
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// The numeric slot a file name carries under this spec's digit rules.
-    fn rule_scan_slot_for_file_name(&self, name: &str) -> Option<u32>
-    {
-        let lower = name.to_ascii_lowercase();
-        for prefix in &self.digit_prefixes
-        {
-            if let Some(rest) = lower.strip_prefix(prefix)
-                && !rest.is_empty()
-                && rest.chars().all(|character| character.is_ascii_digit())
-                && let Ok(slot) = rest.parse::<u32>()
-            {
-                return Some(slot);
-            }
-        }
-        for (prefix, suffix) in &self.digit_prefix_suffixes
-        {
-            if let Some(rest) = lower
-                .strip_prefix(prefix)
-                .and_then(|rest| rest.strip_suffix(suffix))
-                && !rest.is_empty()
-                && rest.chars().all(|character| character.is_ascii_digit())
-                && let Ok(slot) = rest.parse::<u32>()
-            {
-                return Some(slot);
-            }
-        }
-        return None;
-    }
-
-    /// Whether a lowercased file name matches a single-wildcard snapshot pattern.
-    fn rule_scan_matches_snapshot_pattern(&self, name: &str) -> bool
-    {
-        let lower = name.to_ascii_lowercase();
-        for pattern in &self.snapshot_extra_patterns
-        {
-            if let Some((prefix, suffix)) = pattern.split_once('*')
-            {
-                if lower.len() >= prefix.len().saturating_add(suffix.len())
-                    && lower.starts_with(prefix)
-                    && lower.ends_with(suffix)
-                {
-                    return true;
-                }
-            }
-            else if lower == *pattern
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /// Whether the snapshot rules explicitly exclude `name`.
-    fn rule_scan_is_snapshot_excluded(&self, name: &str) -> bool
-    {
-        let lower = name.to_ascii_lowercase();
-        if self
-            .snapshot_exclude_files
-            .iter()
-            .any(|known| known.eq_ignore_ascii_case(&lower))
-        {
-            return true;
-        }
-        for pattern in &self.snapshot_exclude_patterns
-        {
-            if let Some((prefix, suffix)) = pattern.split_once('*')
-            {
-                if lower.len() >= prefix.len().saturating_add(suffix.len())
-                    && lower.starts_with(prefix)
-                    && lower.ends_with(suffix)
-                {
-                    return true;
-                }
-            }
-            else if lower == *pattern
-            {
-                return true;
-            }
-        }
-        return false;
-    }
-}
-
 /// Save rules for an operation: the resolved package's declared save
 /// specification.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -258,19 +104,64 @@ pub(crate) enum SaveRules
 
 impl SaveRules
 {
-    pub(crate) fn matches_file_name(&self, name: &str) -> bool
-    {
-        return match self
-        {
-            SaveRules::Package(spec) => spec.matches_file_name(name),
-        };
-    }
-
     pub(crate) fn package_spec(&self) -> Option<&SaveSpec>
     {
         return match self
         {
             SaveRules::Package(spec) => Some(spec),
+        };
+    }
+}
+
+/// What looking for a game's live save folder came to.
+///
+/// A folder that could not be looked up is kept apart from one that is not
+/// there yet: a game that never saved has nothing to protect, while saves
+/// nobody could locate would be played on unprotected.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SaveRootLookup
+{
+    Found(PathBuf),
+    /// The game has no save folder yet, or its package declares no saves.
+    Missing,
+    /// The game's save strategy could not say. The text names the strategy and
+    /// what went wrong.
+    Failed(String),
+}
+
+impl SaveRootLookup
+{
+    /// The folder, or `None` while the game has none.
+    pub(crate) fn folder(&self) -> Result<Option<&Path>, AppError>
+    {
+        return match self
+        {
+            Self::Found(root) => Ok(Some(root)),
+            Self::Missing => Ok(None),
+            Self::Failed(reason) => Err(AppError::Usage(format!(
+                "this game's save folder could not be looked up: {reason}"
+            ))),
+        };
+    }
+
+    /// The folder for a view that only names it. Whoever reads, copies or
+    /// protects saves asks [`Self::folder`], which reports a failed lookup.
+    pub(crate) fn as_ref(&self) -> Option<&PathBuf>
+    {
+        return match self
+        {
+            Self::Found(root) => Some(root),
+            Self::Missing | Self::Failed(_) => None,
+        };
+    }
+
+    /// Why the folder could not be looked up, when that is what happened.
+    pub(crate) fn failure(&self) -> Option<&str>
+    {
+        return match self
+        {
+            Self::Failed(reason) => Some(reason),
+            Self::Found(_) | Self::Missing => None,
         };
     }
 }
@@ -282,7 +173,7 @@ pub(crate) struct ResolvedSavePolicy
     pub(crate) adapter: Option<GameId>,
     pub(crate) package_saves: Option<SaveSpec>,
     pub(crate) mode: SaveBackupMode,
-    pub(crate) save_root: Option<PathBuf>,
+    pub(crate) save_root: SaveRootLookup,
     pub(crate) backup_dir: PathBuf,
     pub(crate) retention: usize,
 }
@@ -295,5 +186,32 @@ impl ResolvedSavePolicy
     {
         let spec = self.package_saves.as_ref()?;
         return Some(SaveRules::Package(spec.clone()));
+    }
+
+    /// The live save folder, for an operation that cannot work without one.
+    pub(crate) fn required_save_root(&self) -> Result<&Path, AppError>
+    {
+        if let Some(root) = self.save_root.folder()?
+        {
+            return Ok(root);
+        }
+        let reason = if self.package_saves.is_some()
+        {
+            "could not find the game's save folder (the game may not have been launched yet); set save_root in the config or pass --save-root"
+        }
+        else
+        {
+            "no save rules resolved for this game; load its package or pass --save-root"
+        };
+        return Err(AppError::Usage(reason.to_string()));
+    }
+
+    /// Whether a package plugin, not declared name rules, says which files are
+    /// this game's saves. Only a plugin can fail to say.
+    pub(crate) fn is_decided_by_plugin(&self) -> bool
+    {
+        return self.package_saves.as_ref().is_some_and(|spec| {
+            return !matches!(spec.strategy, Some(crate::game::SaveStrategy::RuleScan));
+        });
     }
 }

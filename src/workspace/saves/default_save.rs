@@ -3,6 +3,7 @@
 //! the newest save of the profile's bound save set active revision (read from
 //! the object store without materializing it), otherwise the newest live save.
 
+use crate::capabilities::SaveMatcher;
 use crate::prelude::*;
 use crate::workspace::save_sets::{
     profile_save_set, read_save_set_index, save_objects_root,
@@ -48,7 +49,6 @@ pub(super) fn resolve_default_save_with_policy(
 ) -> Result<Option<DefaultSave>, AppError>
 {
     let rules = policy.save_rules();
-    let live_root = policy.save_root.clone();
 
     if let Some(session) = active_session(game_root)
         && session.state == "materialized"
@@ -57,8 +57,12 @@ pub(super) fn resolve_default_save_with_policy(
             .roots
             .first()
             .map(|root| return PathBuf::from(&root.path))
-            .filter(|path| return !path.as_os_str().is_empty())
-            .or_else(|| live_root.clone());
+            .filter(|path| return !path.as_os_str().is_empty());
+        let root = match root
+        {
+            Some(root) => Some(root),
+            None => policy.save_root.folder()?.map(Path::to_path_buf),
+        };
         if let Some(root) = root
             && let Some(path) = newest_live_save(&root, rules.as_ref())?
         {
@@ -72,13 +76,13 @@ pub(super) fn resolve_default_save_with_policy(
         }
     }
 
-    if let Some(save) = vault_default_save(game_root, profile_name, rules.as_ref())?
+    if let Some(save) = vault_default_save(game_root, profile_name, policy)?
     {
         return Ok(Some(save));
     }
 
-    if let Some(root) = live_root
-        && let Some(path) = newest_live_save(&root, rules.as_ref())?
+    if let Some(root) = policy.save_root.folder()?
+        && let Some(path) = newest_live_save(root, rules.as_ref())?
     {
         let bytes = fs::read(&path)
             .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
@@ -110,7 +114,7 @@ fn newest_live_save(root: &Path, rules: Option<&SaveRules>) -> Result<Option<Pat
 fn vault_default_save(
     game_root: &Path,
     profile_name: &str,
-    rules: Option<&SaveRules>,
+    policy: &ResolvedSavePolicy,
 ) -> Result<Option<DefaultSave>, AppError>
 {
     let Ok(profile) = crate::workspace::load_profile_for_edit(game_root, profile_name) else
@@ -133,17 +137,18 @@ fn vault_default_save(
     {
         return Ok(None);
     };
-    let Some(rules) = rules else
+    let Some(spec) = &policy.package_saves else
     {
         return Ok(None);
     };
+    let matcher = SaveMatcher::resolve(spec)?;
     let mut newest: Option<(u64, String, String)> = None;
     for root in &revision.roots
     {
         for file in &root.files
         {
             let file_name = file.path.rsplit('/').next().unwrap_or(file.path.as_str());
-            if !rules.matches_file_name(file_name)
+            if !matcher.matches_file_name(game_root, file_name)?
             {
                 continue;
             }
@@ -164,8 +169,9 @@ fn vault_default_save(
     let object = store.object_path(&sha256);
     let bytes = fs::read(&object)
         .map_err(|err| return AppError::Tool(format!("read save object {}: {err}", object.display())))?;
-    let live_root = resolve_save_policy(game_root, profile_name, &SavePolicyOverrides::default()).save_root;
-    let path = match live_root
+    // The bytes come from the store; the live folder only completes the path
+    // the save is shown under, so the save is found without it too.
+    let path = match policy.save_root.as_ref()
     {
         Some(root) => root.join(&relative),
         None => PathBuf::from(relative.rsplit('/').next().unwrap_or(relative.as_str())),
@@ -208,14 +214,9 @@ mod tests
     fn set_modified_offset(path: &Path, seconds: i64)
     {
         let now = SystemTime::now();
-        let time = if seconds >= 0
-        {
-            now + Duration::from_secs(u64::try_from(seconds).unwrap_or(0))
-        }
-        else
-        {
-            now - Duration::from_secs(u64::try_from(-seconds).unwrap_or(0))
-        };
+        let offset = Duration::from_secs(seconds.unsigned_abs());
+        let time = if seconds >= 0 { now.checked_add(offset) } else { now.checked_sub(offset) }
+            .fixture("a time the clock can hold");
         let file = fs::OpenOptions::new()
             .write(true)
             .open(path)
@@ -234,7 +235,7 @@ mod tests
             adapter: None,
             package_saves: Some(spec),
             mode: SaveBackupMode::Snapshot,
-            save_root: Some(live_root.to_path_buf()),
+            save_root: SaveRootLookup::Found(live_root.to_path_buf()),
             backup_dir: backup.to_path_buf(),
             retention: 10,
         };

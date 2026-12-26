@@ -86,7 +86,7 @@ fn a_relative_save_folder_is_kept_as_the_folder_it_names_now()
     assert_eq!(stored("backup_dir"), Some(here.join("relative backups")));
 
     let resolved = resolve_save_policy(&root, "p", &overrides);
-    assert_eq!(resolved.save_root, Some(here.join("relative saves")));
+    assert_eq!(resolved.save_root, SaveRootLookup::Found(here.join("relative saves")));
     assert_eq!(resolved.backup_dir, here.join("relative backups"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

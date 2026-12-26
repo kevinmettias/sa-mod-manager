@@ -55,10 +55,7 @@ impl SanAndreasModUi
                 return;
             }
         };
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let loader_label = crate::workspace::loader_label(&game_root);
         match apply_modloader_priorities(&run_lock, &game_root, &self.modloader_overrides)
         {
             Ok(()) => {
@@ -79,10 +76,7 @@ impl SanAndreasModUi
 
     pub(in crate::ui) fn request_prune_modloader(&mut self)
     {
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let loader_label = crate::workspace::loader_label(&self.game_root());
         self.request_confirm(PendingConfirm {
             title: format!("Prune {loader_label} profiles"),
             message: "Remove [Profiles.SAMM_*] sections for profiles that no longer exist? The edit is journaled and reversible.".to_string(),
@@ -121,10 +115,7 @@ impl SanAndreasModUi
             )?;
             Ok(Some(journal))
         });
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let loader_label = crate::workspace::loader_label(&game_root);
         match result
         {
             Ok(Some(journal)) => {

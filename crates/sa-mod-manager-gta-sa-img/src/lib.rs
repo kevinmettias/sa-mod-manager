@@ -16,6 +16,7 @@ mod listing;
 mod directory;
 mod entry_range;
 mod verification;
+pub mod edit_plan;
 pub mod plan;
 #[cfg(not(target_arch = "wasm32"))]
 mod derived_output;

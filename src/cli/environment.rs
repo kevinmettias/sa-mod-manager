@@ -1,7 +1,7 @@
 //! `environment`: build, verify, launch and delete a profile's copy-on-write game root.
 
 use crate::prelude::{AppError, BeginSaveSession, build_environment_with_options, CowBuildOptions, CowLaunchReport, create_save_set, delete_environment, DeploymentMode, ensure_environment_vault, environment_status, ForceMode, human_bytes, is_save_set_present, launch_environment, launch_environment_with_pid_hook, LaunchWait, NewSaveSetSource, Path, PathBuf, preflight_save_session, profile_deployment, profile_save_set, read_profile_json, rebuild_environment_with_options, record_session_game_exit, record_session_game_pid, refresh_environment_modloader, run_managed_save_session, SaveSessionEnd, SessionPreflight, set_profile_deployment, set_profile_save_set, state_directory, verify_environment};
-use super::{usage_error, print_json_report, save_roots_for_command, save_root_sources, OutputMode, Confirmation, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH};
+use super::{usage_error, print_json_report, find_save_roots_for_launch, save_roots_for_command, save_root_sources, OutputMode, Confirmation, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH};
 
 mod positional;
 mod mode;
@@ -10,6 +10,8 @@ mod inspection;
 mod refresh;
 mod launch;
 mod delete;
+#[cfg(test)]
+mod launch_tests;
 
 pub(super) use self::positional::EnvironmentPositional;
 pub(super) use self::positional::accept_environment_positional;

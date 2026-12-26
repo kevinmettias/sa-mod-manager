@@ -79,10 +79,11 @@ pub(super) fn activate_environment_modloader(
         &text,
         profile_name,
         crate::planning::ModloaderRender {
-            entries: &profile.mods,
+            entries: &crate::planning::order_profile(game_root, profile)?.profile.mods,
             folder_overrides: &folder_overrides,
             ignore_files: &ignore_files,
             modloader_root: &modloader_folder,
+            loader_folders: &crate::planning::LoaderFolders::of_game(game_root),
         },
     )?
         }

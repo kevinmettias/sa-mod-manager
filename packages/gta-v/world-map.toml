@@ -1,0 +1,13 @@
+# GTA V world-map data (G9): the radar tiles of the user's own install.
+# World bounds and why there are no positions: docs/formats/gta-v-save.md,
+# "World bounds" and "Marker positions".
+
+no_markers = "GTA V keeps the places of its collectibles in encrypted scripts, and the installed game does not hold the key to them."
+
+[image]
+source = { codec = "gta-v.map-tiles" }
+
+[transform]
+world_min = [-4140.0, -5100.0]
+world_max = [4860.0, 8400.0]
+image_y_down = true

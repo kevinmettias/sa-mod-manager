@@ -2,7 +2,7 @@
 name = "sa-mod-manager-game-doctors"
 version = "0.1.0"
 edition = "2024"
-description = "Game-specific doctor findings for Rockstar game installs"
+description = "Doctor findings of the shipped game packages"
 
 [lints]
 workspace = true
@@ -13,3 +13,4 @@ sa-mod-manager-gta-sa-version = { path = "../sa-mod-manager-gta-sa-version" }
 sa-mod-manager-modloader-ini = { path = "../sa-mod-manager-modloader-ini" }
 sa-mod-manager-script-logs = { path = "../sa-mod-manager-script-logs" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
+serde_json = "1"

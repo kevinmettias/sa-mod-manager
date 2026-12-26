@@ -44,8 +44,6 @@ pub struct InfrastructureCheck
 /// Package- and manager-resolved inputs for a GTA SA doctor report.
 pub struct GtaSaContext<'a>
 {
-    /// The base install the baseline is compared against.
-    pub game_root: &'a Path,
     /// The tree the profile launches (the environment when one is active).
     pub runtime_root: &'a Path,
     pub baseline: Option<BaselineDrift>,
@@ -173,10 +171,10 @@ fn collect_infrastructure_findings(context: &GtaSaContext<'_>, findings: &mut Ve
         .fix("Restore the clean 1.0 US executable (or Steam-verify/re-downgrade).")
         .push(findings);
     }
-    let mut push_missing = |item: &InfrastructureCheck,
-                            severity: Severity,
-                            title: &str,
-                            findings: &mut Vec<Finding>| {
+    let push_missing = |item: &InfrastructureCheck,
+                        severity: Severity,
+                        title: &str,
+                        findings: &mut Vec<Finding>| {
         if item.present
         {
             return;

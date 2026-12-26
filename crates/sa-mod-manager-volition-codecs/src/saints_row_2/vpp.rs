@@ -41,10 +41,80 @@ pub trait FileSource
 /// absolute archive range and length.
 pub fn parse_vpp_index<R>(
     file_len: u64,
-    mut read: R,
+    read: R,
 ) -> Result<BTreeMap<String, (u64, u64)>, String>
 where
     R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
+    let mut entries = BTreeMap::new();
+    visit_vpp_index(file_len, read, |entry| {
+        entries.insert(entry.full_name().to_ascii_lowercase(), entry.range);
+    })?;
+    return Ok(entries);
+}
+
+/// Absolute range and length of one entry, checked like a full index parse but
+/// without building the index: the archives hold tens of thousands of entries.
+fn find_vpp_entry<R>(
+    file_len: u64,
+    file_name: &str,
+    read: R,
+) -> Result<Option<(u64, u64)>, String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
+    let mut found = None;
+    visit_vpp_index(file_len, read, |entry| {
+        if entry.is_named(file_name.as_bytes())
+        {
+            found = Some(entry.range);
+        }
+    })?;
+    return Ok(found);
+}
+
+/// One index row: its name parts and its absolute archive range.
+struct IndexEntry<'a>
+{
+    name: &'a [u8],
+    extension: &'a [u8],
+    range: (u64, u64),
+}
+
+impl IndexEntry<'_>
+{
+    fn full_name(&self) -> String
+    {
+        let name = String::from_utf8_lossy(self.name);
+        if self.extension.is_empty()
+        {
+            return name.into_owned();
+        }
+        return format!("{name}.{}", String::from_utf8_lossy(self.extension));
+    }
+
+    fn is_named(&self, file_name: &[u8]) -> bool
+    {
+        let Some((name, rest)) = file_name.split_at_checked(self.name.len()) else
+        {
+            return false;
+        };
+        let extension = match rest.split_first()
+        {
+            None => &[],
+            Some((b'.', extension)) if !extension.is_empty() => extension,
+            Some(_) => return false,
+        };
+        return extension.eq_ignore_ascii_case(self.extension)
+            && name.eq_ignore_ascii_case(self.name);
+    }
+}
+
+/// Read and check a VPP_PC v4 archive index, handing over every entry in order.
+fn visit_vpp_index<R, V>(file_len: u64, mut read: R, mut visit: V) -> Result<(), String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+    V: FnMut(&IndexEntry<'_>),
 {
     let head = read(0, 8)?;
     let magic = read_u32(&head, 0).ok_or_else(|| "truncated header".to_string())?;
@@ -96,7 +166,6 @@ where
             .checked_add(extensions_len)
             .ok_or_else(|| "section offset overflows".to_string())?,
     )?;
-    let mut entries = BTreeMap::new();
     for row in table.as_chunks::<REAL_ENTRY_SIZE>().0
     {
         let parse = |offset: usize| {
@@ -107,19 +176,14 @@ where
         let body_offset = u64::from(parse(12)?);
         let body_len = u64::from(parse(16)?);
         let compressed_len = parse(20)?;
-        let name = c_string(&names, name_offset)?;
-        let extension = c_string(&extensions, extension_offset)?;
-        let full_name = if extension.is_empty()
-        {
-            name
-        }
-        else
-        {
-            format!("{name}.{extension}")
+        let mut entry = IndexEntry {
+            name: c_string(&names, name_offset)?,
+            extension: c_string(&extensions, extension_offset)?,
+            range: (0, body_len),
         };
         if compressed_len != u32::MAX
         {
-            return Err(format!("compressed entry `{full_name}` is not supported"));
+            return Err(format!("compressed entry `{}` is not supported", entry.full_name()));
         }
         let absolute = data_offset
             .checked_add(body_offset)
@@ -129,11 +193,15 @@ where
             .ok_or_else(|| "entry range overflows".to_string())?;
         if end > file_len
         {
-            return Err(format!("entry `{full_name}` lies past the end of the archive"));
+            return Err(format!(
+                "entry `{}` lies past the end of the archive",
+                entry.full_name()
+            ));
         }
-        entries.insert(full_name.to_ascii_lowercase(), (absolute, body_len));
+        entry.range = (absolute, body_len);
+        visit(&entry);
     }
-    return Ok(entries);
+    return Ok(());
 }
 
 /// Read one effective file from any source: loose files override archives, and
@@ -147,7 +215,6 @@ pub fn read_effective_file_from<S: FileSource>(
     {
         return bytes.map(Some);
     }
-    let key = file_name.to_ascii_lowercase();
     let mut archives = source.list_root_archives()?;
     archives.sort_by_key(|name| {
         let lower = name.to_ascii_lowercase();
@@ -160,11 +227,11 @@ pub fn read_effective_file_from<S: FileSource>(
         {
             continue;
         };
-        let entries = parse_vpp_index(file_len, |offset, length| {
+        let found = find_vpp_entry(file_len, file_name, |offset, length| {
             source.read_archive_range(&archive, offset, length)
         })
         .map_err(|reason| format!("parse packfile {archive}: {reason}"))?;
-        let Some(&(offset, length)) = entries.get(&key) else
+        let Some((offset, length)) = found else
         {
             continue;
         };
@@ -433,17 +500,16 @@ fn read_range_from(file: &mut fs::File, offset: u64, length: u64) -> Result<Vec<
     return Ok(out);
 }
 
-fn c_string(bytes: &[u8], offset: usize) -> Result<String, String>
+fn c_string(bytes: &[u8], offset: usize) -> Result<&[u8], String>
 {
     let Some(rest) = bytes.get(offset..) else
     {
         return Err("string offset lies past the string table".to_string());
     };
     let end = rest.iter().position(|byte| *byte == 0).unwrap_or(rest.len());
-    let value = rest
+    return rest
         .get(..end)
-        .ok_or_else(|| "string range invalid".to_string())?;
-    return Ok(String::from_utf8_lossy(value).into_owned());
+        .ok_or_else(|| "string range invalid".to_string());
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
@@ -454,3 +520,5 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
     return Some(u32::from_le_bytes(array));
 }
 
+#[cfg(test)]
+mod tests;

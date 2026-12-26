@@ -48,7 +48,7 @@ pub(super) fn texture_source_identity(
 
 fn decode_gekv(install_root: &Path, header_name: &str, bytes: &[u8]) -> Result<MapImage, AppError>
 {
-    let (width, height) = read_gekv_header(
+    let texture = read_gekv_header(
         bytes,
         header_name,
         &GekvFormat {
@@ -74,7 +74,7 @@ fn decode_gekv(install_root: &Path, header_name: &str, bytes: &[u8]) -> Result<M
             install_root.display()
         )));
     };
-    return decode_gekv_pixels(&pixels, width, height);
+    return decode_gekv_pixels(&pixels, &texture);
 }
 
 fn sibling_data_name(header_name: &str) -> Option<String>

@@ -121,6 +121,7 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
 }
 
 #[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn conflict_prefer_given_the_pair_reversed_says_nothing_changed_hands()
 {
     // `conflict-prefer <profile> <winner> <loser>` makes the pair's current
@@ -132,11 +133,26 @@ fn conflict_prefer_given_the_pair_reversed_says_nothing_changed_hands()
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
     run(&root, &["init", "--game", &game]);
     write_two_mod_profile(&root, "p", "a", "b");
+    let mods = root.join(".sa-mod-manager").join("mods");
+    let mut profile: serde_json::Value = serde_json::from_slice(
+        &fs::read(root.join(".sa-mod-manager").join("profiles").join("p.json")).expect("read profile"),
+    )
+    .expect("parse profile");
+    for (index, (name, content)) in SAMPLE_CONFLICT_CONTENTS.into_iter().enumerate()
+    {
+        let source = root.join("sources").join(name);
+        fs::create_dir_all(source.join("payload")).expect("create source");
+        fs::write(source.join("payload").join("settings.ini"), content).expect("write payload");
+        write_mod_config(&root, name, &source, "modloader/shared", "modloader");
+        profile["mods"][index]["config"] = mods.join(name).join("mod.json").display().to_string().into();
+    }
+    fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), profile.to_string()).expect("write profile");
 
     let output = run(&root, &["conflict-prefer", "p", "a", "b", "--game", &game]);
 
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(text.contains("already"), "{text}");
+    assert!(text.contains("b's copies win"), "{text}");
     assert!(text.contains("conflict-prefer p b a"), "the command for the other outcome: {text}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }

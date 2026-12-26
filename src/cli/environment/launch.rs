@@ -1,6 +1,6 @@
 //! `environment launch`: validate the launch flags, decide the save set, and run a managed or unmanaged launch.
 
-use super::{PathBuf, Path, AppError, state_directory, read_profile_json, profile_save_set, launch_environment, LaunchWait, usage_error, save_roots_for_command, set_profile_save_set, is_save_set_present, save_root_sources, ensure_environment_vault, create_save_set, NewSaveSetSource, preflight_save_session, SessionPreflight, run_managed_save_session, BeginSaveSession, launch_environment_with_pid_hook, record_session_game_pid, record_session_game_exit, CowLaunchReport, SaveSessionEnd, print_json_report};
+use super::{PathBuf, Path, AppError, state_directory, read_profile_json, profile_save_set, launch_environment, LaunchWait, usage_error, find_save_roots_for_launch, save_roots_for_command, set_profile_save_set, is_save_set_present, save_root_sources, ensure_environment_vault, create_save_set, NewSaveSetSource, preflight_save_session, SessionPreflight, run_managed_save_session, BeginSaveSession, launch_environment_with_pid_hook, record_session_game_pid, record_session_game_exit, CowLaunchReport, SaveSessionEnd, print_json_report};
 
 /// The save-set side of an environment launch, kept together.
 pub(in crate::cli) struct EnvironmentLaunchSaveSet<'a>
@@ -129,8 +129,8 @@ pub(in crate::cli) fn validate_managed_launch_requirement(
         && options.save.explicit.is_none()
         && bound.is_none();
     let roots_resolve = default_vault
-        && save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)
-            .is_ok();
+        && find_save_roots_for_launch(options.game_root, options.profile, options.save.roots)?
+            .is_some();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     if options.save.new.is_some()
         || options.save.explicit.is_some()
@@ -176,8 +176,8 @@ pub(in crate::cli) fn resolve_launch_save_set(
     {
         Some(bound)
     }
-    else if let Ok((roots, _adapter, _profile_name)) =
-        save_roots_for_command(options.game_root, Some(options.profile), options.save.roots)
+    else if let Some((roots, _adapter, _profile_name)) =
+        find_save_roots_for_launch(options.game_root, options.profile, options.save.roots)?
     {
         let sources = save_root_sources(&roots);
         let (name, created) = ensure_environment_vault(options.game_root, options.profile, &sources)?;

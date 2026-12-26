@@ -3,11 +3,12 @@
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Endian};
 use crate::capabilities::save_layout::{SaveFormat, SaveLayout, parse_save_layout, unique_package_layout};
+use crate::capabilities::package_store::PackageSet;
 use crate::capabilities::{
     AnnotatedLayout, PackageOutcome, PackageRoots, UsedPackage, load_packages, platform_package_roots,
 };
 use crate::prelude::{AppError, Path, PathBuf, fs};
-use super::{print_json_report, usage_error};
+use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 /// What a saves command (`inspect`, `get`, `patch`) does with a file.
 pub(crate) enum SaveCommandRoute
@@ -113,45 +114,60 @@ fn route_from_layout_matching(
     });
 }
 
-fn codec_root_for_saves() -> PathBuf
+/// The folder a codec reads the game's own files from, such as the executable
+/// that holds a save key: the game named by the caller, or the default one.
+fn codec_root_for_saves(game: Option<&Path>) -> PathBuf
 {
-    let install_root = crate::settings::default_game_root();
+    let install_root = game.map_or_else(
+        crate::settings::default_game_root,
+        |root| return crate::game::install_root_for(root),
+    );
     return crate::workspace::active_environment_root(&install_root);
 }
 
-/// Load the package layouts and return the route whose format matches the file.
+/// The layout route for a file, or `None` when no loaded package describes it.
+/// With `game`, the packages of other games than the one there are left out.
 // multi-match-resolution: package save layout routing
-pub(crate) fn load_route(path: &Path, bytes: &[u8]) -> Result<Option<SaveRoute>, AppError>
-{
-    return load_route_matching(path, bytes, false);
-}
-
-fn load_route_matching(path: &Path, bytes: &[u8], routed_only: bool) -> Result<Option<SaveRoute>, AppError>
+pub(crate) fn load_route(
+    path: &Path,
+    bytes: &[u8],
+    game: Option<&Path>,
+) -> Result<Option<SaveRoute>, AppError>
 {
     let file_name = path
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let size = u64::try_from(bytes.len())
         .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
-    let roots = platform_package_roots()?;
-    let packages = load_packages(&roots)?;
-    return Ok(route_from_loaded_packages(&packages, &file_name, size, routed_only));
+    let packages = packages_for_game(&platform_package_roots()?, game)?;
+    return route_from_loaded_packages(&packages, &file_name, size, false, game);
+}
+
+fn packages_for_game(roots: &PackageRoots, game: Option<&Path>) -> Result<PackageSet, AppError>
+{
+    let packages = load_packages(roots)?;
+    return Ok(match game
+    {
+        Some(root) => packages.for_game_root(root),
+        None => packages,
+    });
 }
 
 fn route_from_loaded_packages(
-    packages: &crate::capabilities::package_store::PackageSet,
+    packages: &PackageSet,
     file_name: &str,
     size: u64,
     routed_only: bool,
-) -> Option<SaveRoute>
+    game: Option<&Path>,
+) -> Result<Option<SaveRoute>, AppError>
 {
-    let Ok(Some((record, layout))) = unique_package_layout(packages, file_name, size) else
+    let Some((record, layout)) = unique_package_layout(packages, file_name, size)? else
     {
-        return None;
+        return Ok(None);
     };
     let PackageOutcome::Loaded(package) = &record.outcome else
     {
-        return None;
+        return Ok(None);
     };
     let used = UsedPackage {
         id: record.id.clone(),
@@ -160,9 +176,9 @@ fn route_from_loaded_packages(
     };
     let Some(mut route) = route_from_layout_matching(layout, file_name, size, used, routed_only) else
     {
-        return None;
+        return Ok(None);
     };
-    route.codec_root = codec_root_for_saves();
+    route.codec_root = codec_root_for_saves(game);
     let catalogs = crate::capabilities::PackageCatalogs::from_packages(packages);
     route.codecs = CodecSet::from_catalogs(&catalogs);
     if let Some(resolved) = packages.resolved(&record.id)
@@ -173,14 +189,19 @@ fn route_from_loaded_packages(
             route.codecs.declare_external(external);
         }
     }
-    return Some(route);
+    return Ok(Some(route));
 }
 
 /// Resolve what `inspect`, `get` and `patch` do with `path`: the interpreter
 /// for a format with `route = true`, the package's built-in reader for an
 /// unrouted format, or a refusal that names the package and roots searched.
+/// With `game`, the packages of other games than the one there are left out.
 // multi-match-resolution: package save layout routing
-pub(crate) fn resolve_save_command_route(path: &Path, bytes: &[u8]) -> Result<SaveCommandRoute, AppError>
+pub(crate) fn resolve_save_command_route(
+    path: &Path,
+    bytes: &[u8],
+    game: Option<&Path>,
+) -> Result<SaveCommandRoute, AppError>
 {
     let file_name = path
         .file_name()
@@ -188,14 +209,18 @@ pub(crate) fn resolve_save_command_route(path: &Path, bytes: &[u8]) -> Result<Sa
     let size = u64::try_from(bytes.len())
         .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
     let roots = platform_package_roots()?;
-    let packages = load_packages(&roots)?;
-    if let Some(route) = route_from_loaded_packages(&packages, &file_name, size, true)
+    let packages = packages_for_game(&roots, game)?;
+    if let Some(route) = route_from_loaded_packages(&packages, &file_name, size, true, game)?
     {
         return Ok(SaveCommandRoute::Interpreter(route));
     }
     let Some((_, layout)) = unique_package_layout(&packages, &file_name, size)? else
     {
-        return Err(unmatched_save_error(path, &roots, &file_name, size));
+        return Err(match game
+        {
+            Some(root) => unmatched_game_save_error(path, root),
+            None => unmatched_save_error(path, &roots, &file_name, size),
+        });
     };
     if layout.match_file(&file_name, size).is_some_and(|format| return format.is_routed())
     {
@@ -204,6 +229,15 @@ pub(crate) fn resolve_save_command_route(path: &Path, bytes: &[u8]) -> Result<Sa
         )));
     }
     return Ok(SaveCommandRoute::PackageReader);
+}
+
+fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError
+{
+    return AppError::Usage(format!(
+        "no save layout of the game at {} matches {}",
+        game.display(),
+        path.display()
+    ));
 }
 
 fn unmatched_save_error(path: &Path, roots: &PackageRoots, file_name: &str, size: u64) -> AppError
@@ -292,12 +326,15 @@ fn package_roots_description(roots: &PackageRoots) -> String
 pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
-    for argument in arguments
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
@@ -315,7 +352,7 @@ pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), A
         }
     }
     let path = path.ok_or_else(|| usage_error("saves layout needs a save file"))?;
-    let annotated = interpret_save(&path)?;
+    let annotated = interpret_save(&path, game.as_deref())?;
     if json
     {
         print_json_report(&annotated)?;
@@ -325,16 +362,21 @@ pub(super) fn handle_save_layout_command(arguments: Vec<String>) -> Result<(), A
     return Ok(());
 }
 
-fn interpret_save(path: &Path) -> Result<AnnotatedLayout, AppError>
+fn interpret_save(path: &Path, game: Option<&Path>) -> Result<AnnotatedLayout, AppError>
 {
     let bytes = fs::read(path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    let Some(route) = load_route(path, &bytes)? else
+    let Some(route) = load_route(path, &bytes, game)? else
     {
-        return Err(AppError::Usage(format!(
-            "no loaded package save layout matches {}",
-            path.display()
-        )));
+        return Err(game.map_or_else(
+            || {
+                return AppError::Usage(format!(
+                    "no loaded package save layout matches {}",
+                    path.display()
+                ));
+            },
+            |root| return unmatched_game_save_error(path, root),
+        ));
     };
     return route.interpret(&bytes);
 }

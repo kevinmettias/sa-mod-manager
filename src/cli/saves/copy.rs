@@ -1,11 +1,12 @@
 //! `saves copy`: reproduce state by copying whole blocks or named-field prefixes from one save into a derived copy of another.
 
-use crate::prelude::{AppError, copy_state, PathBuf};
-use super::{usage_error, print_json_report};
+use crate::prelude::{AppError, copy_state, PathBuf, SaveCodec};
+use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut positional: Vec<PathBuf> = Vec::new();
+    let mut game: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut blocks: Vec<usize> = Vec::new();
     let mut prefixes: Vec<String> = Vec::new();
@@ -16,6 +17,7 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves copy --output requires a path"));
@@ -56,7 +58,8 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
         [source, target] => (source.clone(), target.clone()),
         _ => return Err(usage_error("saves copy needs a source save and a target save")),
     };
-    let report = copy_state(&source, &target, &output, &blocks, &prefixes)?;
+    let codec = SaveCodec::for_both_saves(&source, &target, game.as_deref())?;
+    let report = copy_state(&codec, &source, &target, &output, &blocks, &prefixes)?;
     if json
     {
         print_json_report(&report)?;

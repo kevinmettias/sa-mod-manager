@@ -1,11 +1,12 @@
 //! `progress`: evaluate a package's checklist data against a save file.
 
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
-    ProgressReport, evaluate_progress, load_progress_for_save,
-    ManualMarks,
+    ManualMarks, ProgressReport, SaveToCheck, load_checklist,
 };
 use crate::prelude::{AppError, Path, PathBuf, fs};
+use super::saves::beside::{read_beside_default_save, read_beside_file};
 use super::{default_game_root_path, print_json_report, usage_error};
 
 pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -33,28 +34,48 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
             }
         }
     }
-    let (path, bytes) = match path
+    // The rule that finds the save, the codecs that open it and the checklist
+    // all come from one look at the packages.
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let _run = packages.hold_for_run();
+    let install_root = default_game_root_path();
+    let (path, bytes, origin) = match path
     {
         Some(path) =>
         {
             let bytes = fs::read(&path)
                 .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-            (path, bytes)
+            (path, bytes, None)
         }
-        None => default_save_bytes()?,
+        None =>
+        {
+            let save = default_save(&install_root)?;
+            (save.path.clone(), save.bytes.clone(), Some(save))
+        }
     };
-    let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-    let codecs = CodecSet::from_catalogs(&catalogs);
-    let install_root = default_game_root_path();
+    let codecs = CodecSet::from_catalogs(packages.catalogs());
     let codec_root = codec_game_root(&install_root);
-    let Some((annotated, progress)) = load_progress_for_save(&path, &bytes, &codecs, &codec_root)? else
+    let beside = |name: &str| {
+        return match &origin
+        {
+            Some(save) => read_beside_default_save(&install_root, save, name),
+            None => read_beside_file(&path, name),
+        };
+    };
+    let save = SaveToCheck {
+        path: &path,
+        bytes: &bytes,
+        beside: &beside,
+    };
+    let Some(checklist) = load_checklist(&save, &codecs, &codec_root)? else
     {
         return Err(AppError::Usage(format!(
             "no loaded package save layout matches {}",
             path.display()
         )));
     };
-    let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
+    let report = checklist.report(&ManualMarks::default());
     if json
     {
         print_json_report(&report)?;
@@ -66,14 +87,18 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
 
 pub(super) fn default_save_bytes() -> Result<(PathBuf, Vec<u8>), AppError>
 {
-    let game_root = default_game_root_path();
-    let save = crate::workspace::resolve_default_save(&game_root)?.ok_or_else(|| {
+    let save = default_save(&default_game_root_path())?;
+    return Ok((save.path, save.bytes));
+}
+
+fn default_save(game_root: &Path) -> Result<crate::workspace::DefaultSave, AppError>
+{
+    return crate::workspace::resolve_default_save(game_root)?.ok_or_else(|| {
         AppError::Usage(
             "no default save was found; pass a save file or check the save set and save root"
                 .to_string(),
         )
-    })?;
-    return Ok((save.path, save.bytes));
+    });
 }
 
 fn print_progress_report(report: &ProgressReport, path: &Path)
@@ -86,7 +111,7 @@ fn print_progress_report(report: &ProgressReport, path: &Path)
             package.id, package.version, package.content_identity
         );
     }
-    if let Some(game_percent) = &report.game_percent
+    if let Some(game_percent) = report.game_percent_text()
     {
         println!("game percent: {game_percent}");
     }
@@ -117,6 +142,10 @@ fn print_progress_report(report: &ProgressReport, path: &Path)
                 Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
                 None => println!("  unknown {} ({})", item.id, item.name),
             }
+        }
+        for item in &category.left_out_items
+        {
+            println!("  left out {} ({}) — this save has no record of it", item.id, item.name);
         }
     }
 }

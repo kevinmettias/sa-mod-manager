@@ -6,10 +6,10 @@ use super::{Path, Finding, state_directory, fs, BTreeSet, read_mod_config_json, 
 /// manifest (deleted/edited files would otherwise materialize silently).
 pub(super) fn collect_library_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
+    // Without the folder no mod was ever added, but a first import that failed
+    // may still have left its files in the library.
     let mods_root = state_directory(game_root).join("mods");
-    let Ok(entries) = fs::read_dir(&mods_root) else {
-        return;
-    };
+    let entries = fs::read_dir(&mods_root).into_iter().flatten();
     let mut referenced: BTreeSet<String> = BTreeSet::new();
     let mut unreadable: Vec<String> = Vec::new();
     for entry in entries.filter_map(|entry| entry.ok())

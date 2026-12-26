@@ -123,10 +123,7 @@ impl DoctorReport
         println!("profile: {}", self.profile);
         if let Some(activated) = &self.activated_profile
         {
-            let loader_label = crate::model::ContentCategory::viewer_label(
-                crate::model::ContentViewerKind::LoaderFolders,
-                "Loader",
-            );
+            let loader_label = crate::workspace::loader_label(Path::new(&self.game_root));
             println!("activated {loader_label} profile: {activated}");
         }
         for finding in &self.findings

@@ -1,7 +1,7 @@
 //! Solving the load order, preferring a conflict pair's winner and recording runtime choices load order cannot decide.
 
 use super::super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{LoadOrderReport, apply_load_order, collect_mod_conflict_summary, prefer_conflict_copy, ConflictPreference, set_step_choice, clear_step_choice};
+use super::{LoadOrderReport, apply_load_order, collect_mod_conflict_summary, prefer_conflict_copy, pair_winners, ConflictPreference, set_step_choice, clear_step_choice};
 
 impl SanAndreasModUi
 {
@@ -87,13 +87,23 @@ impl SanAndreasModUi
     pub(in crate::ui::actions) fn after_prefer_conflict(&mut self, winner: &str, loser: &str, preference: ConflictPreference)
     {
         self.last_error = None;
-        self.status = match preference
+        let order = match preference
         {
-            ConflictPreference::Moved => format!("{loser} now loads after {winner}"),
-            ConflictPreference::AlreadyLoadsAfter => format!("{loser} already loaded after {winner}; its copies already won"),
+            ConflictPreference::Moved => "now loads",
+            ConflictPreference::AlreadyLoadsAfter => "already loaded",
         };
         self.refresh();
         self.load_conflict_pairs();
+        // Said last: reloading the pairs writes its own status.
+        match pair_winners(&self.game_root(), &self.selected_profile, loser, winner)
+        {
+            Ok(winners) => self.status = format!("{loser} {order} after {winner}; {}", winners.summary()),
+            Err(reason) =>
+            {
+                // The order is stored; only the answer to who wins is missing.
+                self.status = format!("{loser} {order} after {winner}; {reason}");
+            }
+        }
     }
 
     /// Record which provider delivers a file that load order cannot decide (a

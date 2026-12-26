@@ -2,6 +2,21 @@
 
 use super::{Path, BTreeMap, state_directory, safe_name, read_import_manifest, hash_tree, sha256_file};
 
+/// The hash of each file overlay's source, by its target. One that cannot be
+/// read is not compared later.
+#[cfg(windows)]
+pub(super) fn hash_file_overlays(plan: &super::super::vfs_plan::VfsMountPlan) -> Vec<(String, String)>
+{
+    return plan
+        .files
+        .iter()
+        .filter_map(|file| {
+            let sha256 = sha256_file(Path::new(&file.source)).ok()?;
+            return Some((file.target.clone(), sha256));
+        })
+        .collect();
+}
+
 /// Library sources that were mounted are checked against the import manifest
 /// captured when they were imported; file overlays are checked against the
 /// hashes taken before the launch.

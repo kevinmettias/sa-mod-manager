@@ -48,18 +48,12 @@ pub(crate) fn collect_cross_kind_collisions(
 ) -> Result<Vec<CrossKindCollision>, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
     let inventory = collect_manual_step_inventory(game_root, profile_name)?;
     let copies: Vec<(String, Vec<String>)> = index
         .entries
         .iter()
-        .filter(|entry| {
-            return !entry
-                .target
-                .split('/')
-                .next()
-                .is_some_and(crate::constants::is_loader_folder_word);
-        })
+        .filter(|entry| return !index.loader_folders().holds(&entry.target))
         .map(|entry| (entry.target.clone(), entry.providers.clone()))
         .collect();
     let mut collisions = cross_kind_collisions_from(&copies, &inventory.targets);

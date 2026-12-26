@@ -18,7 +18,7 @@ impl SanAndreasModUi
         else {
             return;
         };
-        match inspect_img_archive(&path, SAMPLE_BROWSE_LIMIT, None)
+        match inspect_img_archive(&path, None, SAMPLE_BROWSE_LIMIT, None)
         {
             Ok(info) =>
             {
@@ -50,7 +50,7 @@ impl SanAndreasModUi
         else {
             return;
         };
-        match inspect_save_file(&path)
+        match inspect_save_file(&path, None)
         {
             Ok(info) =>
             {

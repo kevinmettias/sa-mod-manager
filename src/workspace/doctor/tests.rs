@@ -18,6 +18,7 @@ mod unmanaged_modloader_folders;
 mod steam_and_special_k;
 mod modloader_ini;
 mod last_run;
+mod package_diagnosis;
 
 /// Fixture values: the report under judgment is what these name.
 const WAIT_ATTEMPTS: usize = 50;

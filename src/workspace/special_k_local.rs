@@ -186,17 +186,9 @@ impl CoreHost
     }
 }
 
-fn ensure_special_k_local() -> Result<(), AppError>
+fn ensure_special_k_local(game_root: &Path) -> Result<(), AppError>
 {
-    if crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SpecialK.id(),
-    )?
-    .is_none()
-    {
-        return Err(AppError::Usage(
-            "no loaded package enables the Special K plugin".to_string(),
-        ));
-    }
+    super::special_k::special_k_plugin(Some(game_root))?;
     return Ok(());
 }
 
@@ -206,7 +198,7 @@ pub(crate) fn install_special_k_local(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local()?;
+    ensure_special_k_local(game_root)?;
     let host = CoreHost;
     let mut status =
         install_overlays(&host, game_root, profile_name, special_k_root, ConfigPolicy::Replace)?;
@@ -220,7 +212,7 @@ pub(crate) fn remove_special_k_local(
     profile_name: &str,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local()?;
+    ensure_special_k_local(game_root)?;
     let host = CoreHost;
     host.remove_overlay(game_root, profile_name, LOCAL_PROXY, LOCAL_OWNER)
         .map_err(usage)?;
@@ -242,7 +234,7 @@ pub(crate) fn special_k_local_status(
     special_k_root: Option<&Path>,
 ) -> Result<SpecialKLocalStatus, AppError>
 {
-    ensure_special_k_local()?;
+    ensure_special_k_local(game_root)?;
     return special_k_local_status_with(&CoreHost, game_root, profile_name, special_k_root);
 }
 
@@ -289,7 +281,7 @@ fn special_k_local_status_with(
 
 pub(crate) fn ensure_for_launch(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
-    ensure_special_k_local()?;
+    ensure_special_k_local(game_root)?;
     let host = CoreHost;
     if !is_local_enabled(&host, game_root, profile_name)
     {

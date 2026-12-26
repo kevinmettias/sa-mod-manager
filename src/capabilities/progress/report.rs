@@ -1,12 +1,14 @@
 //! Evaluating a progress layout against an annotated save and producing the
 //! per-category and overall checklist report.
 
-use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, UsedPackage};
+use crate::capabilities::save_layout::annotated::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
+use super::companions::Companions;
 use super::marks::ManualMarks;
-use super::schema::{
-    GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout, StateCondition, StateSpec,
-};
+use super::save_fields::{ElementIndexKey, SaveFields};
+use super::save_states::{SaveStates, save_states, withhold_unconfirmed_awards};
+use super::schema::{GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout};
+use super::state::{ItemState, StateSpec};
 
 /// One category's checklist result.
 #[derive(Clone, Debug, Serialize)]
@@ -25,6 +27,10 @@ pub(crate) struct CategoryProgress
     pub unknown_reason: Option<String>,
     pub missing_items: Vec<ProgressItem>,
     pub unknown_items: Vec<ProgressItem>,
+    /// The optional items the save has no record of. No figure counts them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left_out_items: Vec<ProgressItem>,
+    /// One state per declared item; an item left out has none.
     #[serde(skip)]
     pub item_states: Vec<Option<bool>>,
 }
@@ -41,24 +47,69 @@ pub(crate) struct ProgressReport
     pub categories: Vec<CategoryProgress>,
 }
 
-/// Evaluate every category of `progress` against one annotated save.
+/// Evaluate every category of `progress` against one annotated save alone. A
+/// category that reads a file beside the save has only unknown items.
 pub(crate) fn evaluate_progress(
     progress: &ProgressLayout,
     annotated: &AnnotatedLayout,
     marks: &ManualMarks,
 ) -> ProgressReport
 {
-    let mut fields: BTreeMap<&str, &AnnotatedField> = BTreeMap::new();
-    for field in &annotated.fields
+    return evaluate_with_companions(progress, annotated, &Companions::default(), marks);
+}
+
+impl ProgressReport
+{
+    /// The game's own percentage as people read it: two decimals at most.
+    pub(crate) fn game_percent_text(&self) -> Option<String>
     {
-        fields.entry(field.path.as_str()).or_insert(field);
+        let value = self.game_percent.as_ref()?;
+        return Some(match value.as_f64()
+        {
+            Some(number) => format!("{number:.2}").trim_end_matches('0').trim_end_matches('.').to_string(),
+            None => value.to_string(),
+        });
     }
-    let mut categories = Vec::with_capacity(progress.categories.len());
-    for category in &progress.categories
-    {
-        let evaluated = evaluate_category(category, &fields, marks);
-        categories.push(evaluated);
-    }
+}
+
+/// Evaluate every category of `progress` against one annotated save and the
+/// files read from beside it.
+pub(super) fn evaluate_with_companions(
+    progress: &ProgressLayout,
+    annotated: &AnnotatedLayout,
+    companions: &Companions,
+    marks: &ManualMarks,
+) -> ProgressReport
+{
+    let fields = SaveFields::new(annotated, &searched_arrays(progress, None));
+    let beside: BTreeMap<&str, SaveFields<'_>> = companions
+        .read()
+        .map(|(name, layout)| {
+            return (name, SaveFields::new(layout, &searched_arrays(progress, Some(name))));
+        })
+        .collect();
+    let mut evaluated: Vec<SaveStates> = progress
+        .categories
+        .iter()
+        .map(|category| {
+            let Some(name) = category.companion.as_deref() else
+            {
+                return save_states(category, &fields);
+            };
+            return match beside.get(name)
+            {
+                Some(fields) => save_states(category, fields),
+                None => SaveStates::unknown(category, companions.reason_unread(name)),
+            };
+        })
+        .collect();
+    withhold_unconfirmed_awards(progress, &fields, &mut evaluated);
+    let categories: Vec<CategoryProgress> = progress
+        .categories
+        .iter()
+        .zip(evaluated)
+        .map(|(category, states)| return category_progress(category, states, marks))
+        .collect();
     let mut done_total = 0usize;
     let mut item_total = 0usize;
     let mut category_fraction_sum = 0.0f64;
@@ -85,16 +136,7 @@ pub(crate) fn evaluate_progress(
     {
         (category_fraction_sum / category_weight_sum) * 100.0
     };
-    let game_percent = progress.game_percent_field.as_ref().and_then(|path| {
-        let field = fields.get(path.as_str())?;
-        return match progress.game_percent_extract
-        {
-            None => Some(field.value.clone()),
-            Some(GamePercentExtract::Percent) => {
-                extract_percent(&field.value).map(serde_json::Value::from)
-            }
-        };
-    });
+    let game_percent = game_percent(progress, &fields);
     return ProgressReport {
         package: annotated.package.clone(),
         game_percent,
@@ -104,21 +146,75 @@ pub(crate) fn evaluate_progress(
     };
 }
 
-fn evaluate_category(
+/// The array elements that the categories reading one file look up by value.
+fn searched_arrays<'a>(
+    progress: &'a ProgressLayout,
+    companion: Option<&str>,
+) -> BTreeSet<ElementIndexKey<'a>>
+{
+    return progress
+        .categories
+        .iter()
+        .filter(|category| return category.companion.as_deref() == companion)
+        .filter_map(|category| match &category.state
+        {
+            StateSpec::PerItem { states, .. } => Some(states),
+            StateSpec::Count { .. } => None,
+        })
+        .flatten()
+        .filter_map(ItemState::searched_array)
+        .collect();
+}
+
+/// The game's own percentage: the field as stored, the figure inside its text,
+/// or its share of the total field (never above 100).
+fn game_percent(
+    progress: &ProgressLayout,
+    fields: &SaveFields<'_>,
+) -> Option<serde_json::Value>
+{
+    let value = fields.value(progress.game_percent_field.as_deref()?)?;
+    if let Some(total_field) = &progress.game_percent_total_field
+    {
+        let points = value.as_f64()?;
+        let total = fields.value(total_field)?.as_f64()?;
+        if total.total_cmp(&0.0) != std::cmp::Ordering::Greater
+        {
+            return None;
+        }
+        let percent = (points / total * 100.0).min(100.0);
+        return Some(serde_json::Value::from((percent * 100.0).round() / 100.0));
+    }
+    return match progress.game_percent_extract
+    {
+        None => Some(value.clone()),
+        Some(GamePercentExtract::Percent) => extract_percent(value).map(serde_json::Value::from),
+    };
+}
+
+fn category_progress(
     category: &ProgressCategory,
-    fields: &BTreeMap<&str, &AnnotatedField>,
+    evaluated: SaveStates,
     marks: &ManualMarks,
 ) -> CategoryProgress
 {
-    if let StateSpec::Count { field } = &category.state
+    let total = evaluated.listed();
+    let mut left_out_items = Vec::new();
+    let mut listed_items = Vec::with_capacity(total);
+    for (index, item) in category.items.iter().enumerate()
     {
-        let total = category.items.len();
-        let count = fields
-            .get(field.as_str())
-            .and_then(|field| return integer_from_value(&field.value))
-            .and_then(|value| return usize::try_from(value).ok())
-            .map(|value| return value.min(total));
-        let done = count.unwrap_or(0);
+        if evaluated.left_out.contains(&index)
+        {
+            left_out_items.push(item.clone());
+        }
+        else
+        {
+            listed_items.push((index, item));
+        }
+    }
+    if evaluated.count_only
+    {
+        let done = evaluated.count.unwrap_or(0);
         return CategoryProgress {
             id: category.id.clone(),
             name: category.name.clone(),
@@ -127,33 +223,32 @@ fn evaluate_category(
             unknown: total,
             total,
             percent: progress_percent(done, total),
-            count,
-            unknown_reason: Some("the save stores only a count".to_string()),
+            count: evaluated.count,
+            unknown_reason: evaluated.unknown_reason,
             missing_items: Vec::new(),
-            unknown_items: category.items.clone(),
-            item_states: vec![None; total],
+            unknown_items: listed_items.into_iter().map(|(_, item)| return item.clone()).collect(),
+            left_out_items,
+            item_states: evaluated.states,
         };
     }
     let mut done = 0usize;
     let mut missing_items = Vec::new();
     let mut unknown_items = Vec::new();
-    let mut item_states = Vec::with_capacity(category.items.len());
-    for (index, item) in category.items.iter().enumerate()
+    let mut item_states = evaluated.states;
+    for (index, item) in listed_items
     {
-        let mut state = item_state(category, index, fields);
-        if state.is_none()
+        let Some(state) = item_states.get_mut(index) else
         {
-            state = marks.get(&category.id, &item.id);
-        }
-        item_states.push(state);
-        match state
+            continue;
+        };
+        *state = state.or_else(|| return marks.get(&category.id, &item.id));
+        match *state
         {
             Some(true) => done = done.saturating_add(1),
             Some(false) => missing_items.push(item.clone()),
             None => unknown_items.push(item.clone()),
         }
     }
-    let total = category.items.len();
     return CategoryProgress {
         id: category.id.clone(),
         name: category.name.clone(),
@@ -162,58 +257,13 @@ fn evaluate_category(
         unknown: unknown_items.len(),
         total,
         percent: progress_percent(done, total),
-        count: None,
-        unknown_reason: None,
+        count: evaluated.count,
+        unknown_reason: evaluated.unknown_reason,
         missing_items,
         unknown_items,
+        left_out_items,
         item_states,
     };
-}
-
-fn item_state(
-    category: &ProgressCategory,
-    index: usize,
-    fields: &BTreeMap<&str, &AnnotatedField>,
-) -> Option<bool>
-{
-    return match &category.state
-    {
-        StateSpec::Field { path, condition } =>
-        {
-            let field = fields.get(path.as_str())?;
-            evaluate_condition(condition, &field.value)
-        }
-        StateSpec::Array {
-            array,
-            element_field,
-            condition,
-        } =>
-        {
-            let path = match element_field
-            {
-                Some(subfield) => format!("{array}[{index}].{subfield}"),
-                None => format!("{array}[{index}]"),
-            };
-            let field = fields.get(path.as_str())?;
-            evaluate_condition(condition, &field.value)
-        }
-        StateSpec::Count { field } =>
-        {
-            let field = fields.get(field.as_str())?;
-            let count = integer_from_value(&field.value)?;
-            if count < 0
-            {
-                return Some(false);
-            }
-            let completed = usize::try_from(count).unwrap_or(usize::MAX);
-            return Some(index < completed);
-        }
-    };
-}
-
-fn evaluate_condition(condition: &StateCondition, value: &serde_json::Value) -> Option<bool>
-{
-    return condition.evaluate(value);
 }
 
 fn extract_percent(value: &serde_json::Value) -> Option<f64>
@@ -243,22 +293,6 @@ fn extract_percent(value: &serde_json::Value) -> Option<f64>
             {
                 return Some(parsed);
             }
-        }
-    }
-    return None;
-}
-
-fn integer_from_value(value: &serde_json::Value) -> Option<i64>
-{
-    if let Some(integer) = value.as_i64()
-    {
-        return Some(integer);
-    }
-    if let Some(float) = value.as_f64()
-    {
-        if float.total_cmp(&float.round()) == std::cmp::Ordering::Equal
-        {
-            return float.to_string().parse::<i64>().ok();
         }
     }
     return None;

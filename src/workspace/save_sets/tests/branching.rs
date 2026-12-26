@@ -33,7 +33,7 @@ fn branches_a_revision_and_reports_external_differences()
     write_save(&live, "GTASAsf1.b", b"changed-outside");
     write_save(&live, "GTASAsf9.b", b"new-outside");
     let expected = index.last_live.fixture("last live");
-    let actual = manifest_for_roots(&roots).fixture("actual");
+    let actual = manifest_for_roots(&root, &roots).fixture("actual");
     let differences = manifest_differences(&expected, &actual);
     assert!(differences.iter().any(|line| line.contains("changed outside")));
     assert!(differences.iter().any(|line| line.contains("added outside")));

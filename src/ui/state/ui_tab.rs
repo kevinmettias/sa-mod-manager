@@ -35,6 +35,12 @@ impl UiTab
         UiTab::Game,
     ];
 
+    /// Whether the tab takes the whole window instead of the right pane.
+    pub(crate) fn fills_window(self) -> bool
+    {
+        return matches!(self, UiTab::Completion | UiTab::Map);
+    }
+
     /// Stable identifier used when persisting the last-open tab between sessions.
     pub(crate) fn as_key(self) -> &'static str
     {

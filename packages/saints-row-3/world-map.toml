@@ -3,6 +3,8 @@
 # located, so the map is uncalibrated until OD6-style calibration pairs or
 # a decompiled transform are supplied.
 
+no_markers = "No file that places the collectibles of Saints Row: The Third has been read yet."
+
 [image]
 source = { codec = "saints-row-3.vbm-pc", name = "ui_map_world_city" }
 

@@ -2,28 +2,28 @@
 //!
 //! The host allocates request bytes through `alloc`, calls `run(ptr, len)` and
 //! reads the returned `(output_ptr << 32) | output_len` JSON response from the
-//! module's exported memory. Files are read only through the contained host
+//! module's exported memory. When an operation cannot answer, the module traps
+//! and `failure` returns why. Files are read only through the contained host
 //! imports.
 
 use serde_json::{Value, json};
 
+mod failure;
+mod map_texture;
+mod pictures;
+mod positions;
+mod radar_tiles;
 mod modloader_ini;
 mod domain_plugins;
 mod save_codec;
+mod archive_format;
 mod img_archive;
 mod game_doctors;
 
-const POSITION_FILE: &str = "data/script/main.scm";
+use failure::refuse;
+
+/// The file the navpoint codec's identity stands for when none is named.
 const SAINTS_ROW_2_CDS_FILE: &str = "cds_sr2_city.cts";
-const SAINTS_ROW_2_CDS_PREFIX: &str = "cds_sr2_city_";
-const SAINTS_ROW_3_INTERFACE_CACHE: &str = "packfiles/pc/cache/interface.vpp_pc";
-const SAINTS_ROW_3_INTERFACE_ROOT: &str = "interface.vpp_pc";
-const RADAR_ARCHIVE: &str = "models/gta3.img";
-const RADAR_HEADER_BYTES: usize = 8;
-const RADAR_ENTRY_BYTES: usize = 32;
-const RADAR_NAME_BYTES: usize = 24;
-const RADAR_SECTOR_BYTES: usize = 2048;
-const RADAR_MAX_DIRECTORY_BYTES: usize = 64 * 1024 * 1024;
 const GTA_V_HEADER_BYTES: usize = 0x4000;
 #[cfg(target_arch = "wasm32")]
 const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
@@ -71,11 +71,6 @@ unsafe extern "C"
         fingerprint_ptr: *const u8,
         step: i32,
     ) -> i64;
-}
-
-fn abort() -> !
-{
-    std::process::abort();
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -403,15 +398,15 @@ fn derive_gta_v_save_key() -> [u8; 32]
                 offset,
                 sa_mod_manager_gta_v_codec::KEY_FINGERPRINT.len(),
             )
-            .unwrap_or_else(|| abort());
+            .unwrap_or_else(|| refuse(format!("cannot read the save key from `{name}`")));
             let Ok(key) = <[u8; 32]>::try_from(key_bytes.as_slice()) else
             {
-                abort();
+                refuse("the save key has an unexpected length");
             };
             return key;
         }
     }
-    abort();
+    refuse("the save key was not found in GTA5.exe or GTA5_Enhanced.exe in the game folder");
 }
 
 fn decrypt_gta_v_save(bytes: &[u8]) -> Vec<u8>
@@ -430,10 +425,37 @@ fn decrypt_gta_v_save(bytes: &[u8]) -> Vec<u8>
         derive_gta_v_save_key()
     };
     return sa_mod_manager_gta_v_codec::decrypt_save_with_key(bytes, &key)
-        .unwrap_or_else(|_| abort());
+        .unwrap_or_else(|reason| refuse(reason));
 }
 
+/// The game folder as the format readers see it.
 struct GuestFileSource;
+
+impl sa_mod_manager_rage_codecs::FileSource for GuestFileSource
+{
+    fn file_len(&self, path: &str) -> Result<Option<u64>, String>
+    {
+        return Ok(contained_file_size(path));
+    }
+
+    fn read_range(&self, path: &str, offset: u64, length: usize) -> Result<Vec<u8>, String>
+    {
+        return read_range_exact(path, offset, length)
+            .ok_or_else(|| format!("read {length} bytes at {offset} of `{path}` failed"));
+    }
+
+    fn find_sha256_window(
+        &self,
+        path: &str,
+        range: std::ops::Range<u64>,
+        fingerprint: &[u8; 32],
+        step: u32,
+    ) -> Result<Option<u64>, String>
+    {
+        let step = i32::try_from(step).map_err(|_| format!("search step {step} is too large"))?;
+        return Ok(contained_find_sha256_window(path, range.start, range.end, fingerprint, step));
+    }
+}
 
 impl sa_mod_manager_volition_codecs::saints_row_2::FileSource for GuestFileSource
 {
@@ -490,7 +512,8 @@ impl sa_mod_manager_volition_codecs::saints_row_2::FileSource for GuestFileSourc
     }
 }
 
-fn read_effective_file(file_name: &str) -> Option<Vec<u8>>
+/// The effective copy of a game file: loose in `Mods`, else from the archives.
+fn read_effective_file(file_name: &str) -> Vec<u8>
 {
     let result = sa_mod_manager_volition_codecs::saints_row_2::read_effective_file_from(
         &GuestFileSource,
@@ -498,56 +521,12 @@ fn read_effective_file(file_name: &str) -> Option<Vec<u8>>
     );
     return match result
     {
-        Ok(bytes) => bytes,
-        Err(_) => abort(),
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => refuse(format!(
+            "`{file_name}` is not in Mods or in a .vpp_pc archive of the game folder"
+        )),
+        Err(reason) => refuse(reason),
     };
-}
-
-fn read_navpoints(
-    file: &str,
-    prefix: &str,
-) -> Vec<sa_mod_manager_volition_codecs::saints_row_2::Navpoint>
-{
-    let bytes = read_effective_file(file).unwrap_or_else(|| abort());
-    return sa_mod_manager_volition_codecs::saints_row_2::parse_navpoints(&bytes, prefix);
-}
-
-fn knows_position_codec(codec_id: &str) -> bool
-{
-    let Some(name) = codec_id.strip_prefix("gta-sa.") else
-    {
-        return false;
-    };
-    let Some(name) = name.strip_suffix("-positions") else
-    {
-        return false;
-    };
-    return !name.is_empty();
-}
-
-fn knows_saints_row_2_cts(codec_id: &str) -> bool
-{
-    return codec_id == "saints-row-2.cts-navpoints";
-}
-
-fn knows_saints_row_2_cds(codec_id: &str) -> bool
-{
-    return codec_id == "saints-row-2.cds-positions";
-}
-
-fn knows_saints_row_2_peg(codec_id: &str) -> bool
-{
-    return codec_id == "saints-row-2.peg-pc";
-}
-
-fn knows_saints_row_3_vbm(codec_id: &str) -> bool
-{
-    return codec_id == "saints-row-3.vbm-pc";
-}
-
-fn knows_gta_sa_radar(codec_id: &str) -> bool
-{
-    return codec_id == "gta-sa.radar-tiles";
 }
 
 fn request_grid(request: &Value) -> Option<[usize; 2]>
@@ -557,213 +536,31 @@ fn request_grid(request: &Value) -> Option<[usize; 2]>
     {
         return None;
     }
-    let array = value.as_array().unwrap_or_else(|| abort());
-    if array.len() != 2
+    let sizes: Option<Vec<usize>> = value.as_array().and_then(|sizes| {
+        return sizes
+            .iter()
+            .map(|size| size.as_u64().and_then(|size| usize::try_from(size).ok()))
+            .collect();
+    });
+    let Some(&[columns, rows]) = sizes.as_deref() else
     {
-        abort();
-    }
-    let columns = array
-        .first()
-        .and_then(Value::as_u64)
-        .and_then(|value| usize::try_from(value).ok())
-        .unwrap_or_else(|| abort());
-    let rows = array
-        .get(1)
-        .and_then(Value::as_u64)
-        .and_then(|value| usize::try_from(value).ok())
-        .unwrap_or_else(|| abort());
+        refuse("`grid` must be two whole numbers, [columns, rows]");
+    };
     return Some([columns, rows]);
 }
 
-struct RadarEntry
+/// A text field the operation cannot run without.
+fn required_text<'a>(request: &'a Value, key: &str) -> &'a str
 {
-    name: String,
-    offset_sectors: u32,
-    archive_sectors: u16,
+    return request
+        .get(key)
+        .and_then(Value::as_str)
+        .unwrap_or_else(|| refuse(format!("the request has no `{key}`")));
 }
 
-fn read_radar_entries() -> Vec<RadarEntry>
+fn unknown_operation(codec_id: &str, operation: &str) -> !
 {
-    let header = read_range_exact(RADAR_ARCHIVE, 0, RADAR_HEADER_BYTES)
-        .unwrap_or_else(|| abort());
-    if header.get(..4) != Some(b"VER2".as_slice())
-    {
-        return Vec::new();
-    }
-    let count = usize::try_from(read_u32(&header, 4).unwrap_or_else(|| abort()))
-        .unwrap_or_else(|_| abort());
-    let directory_bytes = count
-        .checked_mul(RADAR_ENTRY_BYTES)
-        .unwrap_or_else(|| abort());
-    if directory_bytes > RADAR_MAX_DIRECTORY_BYTES
-    {
-        return Vec::new();
-    }
-    let buffer = read_range_exact(RADAR_ARCHIVE, 8, directory_bytes)
-        .unwrap_or_else(|| abort());
-    let mut entries = Vec::new();
-    for record in buffer.chunks_exact(RADAR_ENTRY_BYTES)
-    {
-        let name_bytes = record.get(..RADAR_NAME_BYTES).unwrap_or(&[]);
-        let end = name_bytes
-            .iter()
-            .position(|byte| *byte == 0)
-            .unwrap_or(name_bytes.len());
-        let name = String::from_utf8_lossy(name_bytes.get(..end).unwrap_or(&[])).into_owned();
-        let offset_sectors = read_u32(record, RADAR_NAME_BYTES).unwrap_or(0);
-        let archive_sectors = read_u16(record, 28).unwrap_or(0);
-        entries.push(RadarEntry {
-            name,
-            offset_sectors,
-            archive_sectors,
-        });
-    }
-    return entries;
-}
-
-fn stitch_radar_tiles(
-    tiles: &[image::RgbaImage],
-    columns: usize,
-    rows: usize,
-) -> Option<image::RgbaImage>
-{
-    if columns == 0 || rows == 0 || tiles.len() < columns.saturating_mul(rows)
-    {
-        return None;
-    }
-    let first = tiles.first()?;
-    let (tile_width, tile_height) = first.dimensions();
-    let width = u32::try_from(columns).ok()?.checked_mul(tile_width)?;
-    let height = u32::try_from(rows).ok()?.checked_mul(tile_height)?;
-    let mut stitched = image::RgbaImage::new(width, height);
-    for row in 0..rows
-    {
-        for column in 0..columns
-        {
-            let tile = tiles.get(row.saturating_mul(columns).saturating_add(column))?;
-            let x = u32::try_from(column).ok()?.checked_mul(tile_width)?;
-            let y = u32::try_from(row).ok()?.checked_mul(tile_height)?;
-            image::imageops::overlay(&mut stitched, tile, i64::from(x), i64::from(y));
-        }
-    }
-    return Some(stitched);
-}
-
-fn radar_source_identity(grid: Option<[usize; 2]>) -> Value
-{
-    if contained_file_size(RADAR_ARCHIVE).is_none()
-    {
-        return json!({ "identity": null });
-    }
-    let hash = contained_file_sha256(RADAR_ARCHIVE).unwrap_or_else(|| abort());
-    let grid_text = match grid
-    {
-        Some([columns, rows]) => format!(":{columns}x{rows}"),
-        None => String::new(),
-    };
-    return json!({ "identity": format!("{hash}{grid_text}") });
-}
-
-fn radar_image(grid: Option<[usize; 2]>) -> Value
-{
-    if contained_file_size(RADAR_ARCHIVE).is_none()
-    {
-        return json!({ "image": null });
-    }
-    let radar_entries: Vec<RadarEntry> = read_radar_entries()
-        .into_iter()
-        .filter(|entry| entry.name.to_ascii_lowercase().contains("radar"))
-        .collect();
-    if radar_entries.is_empty()
-    {
-        return json!({ "image": null });
-    }
-    if let Some([columns, rows]) = grid
-    {
-        if radar_entries.len() < columns.saturating_mul(rows)
-        {
-            return json!({ "image": null });
-        }
-    }
-    let mut tiles = Vec::new();
-    for entry in &radar_entries
-    {
-        let offset = u64::from(entry.offset_sectors)
-            .saturating_mul(RADAR_SECTOR_BYTES as u64);
-        let length = usize::from(entry.archive_sectors)
-            .saturating_mul(RADAR_SECTOR_BYTES);
-        let data = read_range_exact(RADAR_ARCHIVE, offset, length)
-            .unwrap_or_else(|| abort());
-        let Ok(image) = image::load_from_memory(&data) else
-        {
-            return json!({ "image": null });
-        };
-        tiles.push(image.to_rgba8());
-    }
-    if let Some([columns, rows]) = grid
-    {
-        let Some(stitched) = stitch_radar_tiles(&tiles, columns, rows) else
-        {
-            return json!({ "image": null });
-        };
-        let (width, height) = stitched.dimensions();
-        return json!({
-            "image": {
-                "width": width,
-                "height": height,
-                "rgba_hex": encode_hex(stitched.as_raw()),
-            }
-        });
-    }
-    let Some(first) = tiles.first() else
-    {
-        return json!({ "image": null });
-    };
-    let (width, height) = first.dimensions();
-    return json!({
-        "image": {
-            "width": width,
-            "height": height,
-            "rgba_hex": encode_hex(first.as_raw()),
-        }
-    });
-}
-
-fn sr3_interface_archive() -> String
-{
-    if contained_file_size(SAINTS_ROW_3_INTERFACE_CACHE).is_some()
-    {
-        return SAINTS_ROW_3_INTERFACE_CACHE.to_string();
-    }
-    if contained_file_size(SAINTS_ROW_3_INTERFACE_ROOT).is_some()
-    {
-        return SAINTS_ROW_3_INTERFACE_ROOT.to_string();
-    }
-    abort();
-}
-
-fn read_sr3_entry(entry_name: &str) -> Vec<u8>
-{
-    let archive = sr3_interface_archive();
-    let result = sa_mod_manager_volition_codecs::saints_row_3::read_vpp6_entry_from(
-        &GuestFileSource,
-        &archive,
-        entry_name,
-    );
-    return match result
-    {
-        Ok(Some(bytes)) => bytes,
-        _ => abort(),
-    };
-}
-
-fn decode_saints_row_3_vbm(name: &str) -> (Vec<u8>, Vec<u8>)
-{
-    let header_name = format!("{name}.cvbm_pc");
-    let data_name = format!("{name}.gvbm_pc");
-    let header = read_sr3_entry(&header_name);
-    let pixels = read_sr3_entry(&data_name);
-    return (header, pixels);
+    refuse(format!("codec `{codec_id}` has no operation `{operation}`"));
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
@@ -791,58 +588,11 @@ fn encode_hex(bytes: &[u8]) -> String
     return text;
 }
 
-fn decode_saints_row_2_peg(name: &str) -> Option<(u32, u32, Vec<u8>)>
-{
-    let header_name = format!("{name}.peg_pc");
-    let data_name = format!("{name}.g_peg_pc");
-    let header = read_effective_file(&header_name)?;
-    let pixels = read_effective_file(&data_name)?;
-    decode_volition_texture(
-        &header,
-        &pixels,
-        10,
-        0x5e,
-        [0x1c, 0x1e, 0x20],
-    )
-}
-
-fn decode_volition_texture(
-    header: &[u8],
-    pixels: &[u8],
-    version: u32,
-    minimum_header_size: usize,
-    offsets: [usize; 3],
-) -> Option<(u32, u32, Vec<u8>)>
-{
-    let [width_offset, height_offset, format_offset] = offsets;
-    let (width, height) = sa_mod_manager_volition_codecs::volition_texture::read_gekv_header(
-        header,
-        "guest texture",
-        &sa_mod_manager_volition_codecs::volition_texture::GekvFormat {
-            version,
-            minimum_header_size,
-            offsets: sa_mod_manager_volition_codecs::volition_texture::GekvOffsets {
-                width: width_offset,
-                height: height_offset,
-                format: format_offset,
-            },
-        },
-    )
-    .ok()?;
-    let rgba = sa_mod_manager_volition_codecs::volition_texture::decode_dxt1(
-        pixels,
-        u32::from(width),
-        u32::from(height),
-    )
-    .ok()?;
-    return Some((u32::from(width), u32::from(height), rgba));
-}
-
+/// Leave bytes in this module's memory for the host to read and return their
+/// place as `(ptr << 32) | len`. The host drops the whole module afterwards.
 #[allow(clippy::arithmetic_side_effects, unsafe_code)]
-fn encode_response(response: &Value) -> i64
+fn leak_to_host(mut bytes: Vec<u8>) -> i64
 {
-    let text = response.to_string();
-    let mut bytes = text.into_bytes();
     let ptr = bytes.as_mut_ptr();
     let len = bytes.len();
     std::mem::forget(bytes);
@@ -850,6 +600,24 @@ fn encode_response(response: &Value) -> i64
     let len = u32::try_from(len).unwrap_or(0);
     let packed = (u64::from(ptr) << 32) | u64::from(len);
     return packed as i64;
+}
+
+/// The names of a navpoint file's entries, as checklist ids and names.
+fn navpoint_names(request: &Value) -> Value
+{
+    let file = required_text(request, "file");
+    let prefix = required_text(request, "prefix");
+    let bytes = read_effective_file(file);
+    let items: Vec<Value> =
+        sa_mod_manager_volition_codecs::saints_row_2::parse_navpoints(&bytes, prefix)
+            .into_iter()
+            .map(|navpoint| json!([navpoint.name, navpoint.name]))
+            .collect();
+    if items.is_empty()
+    {
+        refuse(format!("`{file}` has no navpoint whose name starts with `{prefix}`"));
+    }
+    return json!({ "items": items });
 }
 
 fn handle(request: &Value) -> Value
@@ -874,6 +642,14 @@ fn handle(request: &Value) -> Value
     {
         return img_archive::handle(request);
     }
+    if operation == "archive_format" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return archive_format::handle(request);
+    }
+    if operation == "diagnose" // plugin-operation: allow: guest-side sandbox wire operation dispatch
+    {
+        return sa_mod_manager_game_doctors::diagnose(request);
+    }
     if operation == "game_doctors" // plugin-operation: allow: guest-side sandbox wire operation dispatch
     {
         return game_doctors::handle(request);
@@ -882,118 +658,29 @@ fn handle(request: &Value) -> Value
     {
         return response;
     }
-    if knows_saints_row_2_cts(codec_id) || knows_saints_row_2_cds(codec_id)
+    if let Some(response) = positions::handle(codec_id, operation)
+    {
+        return response;
+    }
+    if let Some(response) = pictures::handle(request, codec_id, operation)
+    {
+        return response;
+    }
+    if codec_id == "saints-row-2.cts-navpoints"
     {
         return match operation
         {
             "source_identity" =>
             {
-                let bytes = read_effective_file(SAINTS_ROW_2_CDS_FILE)
-                    .unwrap_or_else(|| abort());
+                let file = request
+                    .get("file")
+                    .and_then(Value::as_str)
+                    .unwrap_or(SAINTS_ROW_2_CDS_FILE);
+                let bytes = read_effective_file(file);
                 json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&bytes) })
             }
-            "item_names" if knows_saints_row_2_cts(codec_id) =>
-            {
-                let file = request.get("file").and_then(Value::as_str).unwrap_or_else(|| abort());
-                let prefix = request.get("prefix").and_then(Value::as_str).unwrap_or_else(|| abort());
-                let items: Vec<Value> = read_navpoints(file, prefix)
-                    .into_iter()
-                    .map(|navpoint| json!([navpoint.name, navpoint.name]))
-                    .collect();
-                json!({ "items": items })
-            }
-            "marker_positions" if knows_saints_row_2_cds(codec_id) =>
-            {
-                let positions: Vec<Value> = read_navpoints(
-                    SAINTS_ROW_2_CDS_FILE,
-                    SAINTS_ROW_2_CDS_PREFIX,
-                )
-                .into_iter()
-                .map(|navpoint| json!(navpoint.position))
-                .collect();
-                json!({ "positions": positions })
-            }
-            _ => abort(),
-        };
-    }
-    if knows_saints_row_2_peg(codec_id)
-    {
-        let name = request
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_else(|| abort());
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let header_name = format!("{name}.peg_pc");
-                let data_name = format!("{name}.g_peg_pc");
-                let header = read_effective_file(&header_name).unwrap_or_else(|| abort());
-                let data = read_effective_file(&data_name).unwrap_or_else(|| abort());
-                let mut combined = header;
-                combined.extend_from_slice(&data);
-                json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&combined) })
-            }
-            "map_image" =>
-            {
-                let (width, height, rgba) = decode_saints_row_2_peg(name)
-                    .unwrap_or_else(|| abort());
-                json!({
-                    "image": {
-                        "width": width,
-                        "height": height,
-                        "rgba_hex": encode_hex(&rgba),
-                    }
-                })
-            }
-            _ => abort(),
-        };
-    }
-    if knows_saints_row_3_vbm(codec_id)
-    {
-        let name = request
-            .get("name")
-            .and_then(Value::as_str)
-            .unwrap_or_else(|| abort());
-        return match operation
-        {
-            "source_identity" =>
-            {
-                let (header, pixels) = decode_saints_row_3_vbm(name);
-                let mut combined = header;
-                combined.extend_from_slice(&pixels);
-                json!({ "identity": sa_mod_manager_content_identity::sha256_bytes(&combined) })
-            }
-            "map_image" =>
-            {
-                let (header, pixels) = decode_saints_row_3_vbm(name);
-                let (width, height, rgba) = decode_volition_texture(
-                    &header,
-                    &pixels,
-                    13,
-                    0x76,
-                    [0x20, 0x22, 0x24],
-                )
-                .unwrap_or_else(|| abort());
-                json!({
-                    "image": {
-                        "width": width,
-                        "height": height,
-                        "rgba_hex": encode_hex(&rgba),
-                    }
-                })
-            }
-            _ => abort(),
-        };
-    }
-    if knows_gta_sa_radar(codec_id)
-    {
-        let grid = request_grid(request);
-        return match operation
-        {
-            "source_identity" => radar_source_identity(grid),
-            "map_image" => radar_image(grid),
-            _ => abort(),
+            "item_names" => navpoint_names(request),
+            _ => unknown_operation(codec_id, operation),
         };
     }
     if codec_id == "gta-v.save"
@@ -1002,35 +689,15 @@ fn handle(request: &Value) -> Value
         {
             "decrypt_save" =>
             {
-                let bytes_hex = request
-                    .get("bytes_hex")
-                    .and_then(Value::as_str)
-                    .unwrap_or_else(|| abort());
-                let bytes = decode_hex(bytes_hex).unwrap_or_else(|| abort());
+                let bytes = decode_hex(required_text(request, "bytes_hex"))
+                    .unwrap_or_else(|| refuse("`bytes_hex` is not hexadecimal"));
                 let plain = decrypt_gta_v_save(&bytes);
                 json!({ "bytes_hex": encode_hex(&plain) })
             }
-            _ => abort(),
+            _ => unknown_operation(codec_id, operation),
         };
     }
-    return match operation
-    {
-        "source_identity" =>
-        {
-            let identity = read_relative_file(POSITION_FILE)
-                .map(|bytes| sa_mod_manager_content_identity::sha256_bytes(&bytes));
-            json!({ "identity": identity })
-        }
-        "marker_positions" =>
-        {
-            if !knows_position_codec(codec_id)
-            {
-                abort();
-            }
-            json!({ "positions": [] })
-        }
-        _ => abort(),
-    };
+    refuse(format!("this module has no codec `{codec_id}` for operation `{operation}`"));
 }
 
 #[allow(unsafe_code)]
@@ -1047,30 +714,20 @@ pub extern "C" fn alloc(len: i32) -> i32
     return ptr as usize as i32;
 }
 
-#[allow(clippy::arithmetic_side_effects, unsafe_code)]
+#[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn run(input_ptr: i32, input_len: i32) -> i64
 {
-    let Ok(start) = usize::try_from(input_ptr) else
+    failure::report_panics();
+    let (Ok(start), Ok(length)) = (usize::try_from(input_ptr), usize::try_from(input_len)) else
     {
-        abort();
-    };
-    let Ok(length) = usize::try_from(input_len) else
-    {
-        abort();
-    };
-    let Some(end) = start.checked_add(length) else
-    {
-        abort();
+        refuse("the request lies outside the module's memory");
     };
     let input = unsafe
     {
-        std::slice::from_raw_parts(start as *const u8, end.saturating_sub(start))
+        std::slice::from_raw_parts(start as *const u8, length)
     };
-    let Ok(request) = serde_json::from_slice::<Value>(input) else
-    {
-        abort();
-    };
-    let response = handle(&request);
-    return encode_response(&response);
+    let request = serde_json::from_slice::<Value>(input)
+        .unwrap_or_else(|reason| refuse(format!("the request is not JSON: {reason}")));
+    return leak_to_host(handle(&request).to_string().into_bytes());
 }

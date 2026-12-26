@@ -1,6 +1,9 @@
 use super::*;
 use crate::capabilities::parse_save_layout;
 
+mod companion_files;
+mod searched_elements;
+
 const SAVE_LAYOUT: &str = r#"
 [[format]]
 id = "demo"
@@ -170,6 +173,26 @@ state = { array = "tags" }
 }
 
 #[test]
+fn progress_item_names_can_count_from_one()
+{
+    let text = r#"
+[[category]]
+id = "jumps"
+name = "Jumps"
+items = { count = 2, id_format = "jump-{:02}", name_format = "Jump {n}" }
+state = { count_field = "jumps" }
+"#;
+    let progress = parse_progress(text).expect("the checklist parses");
+    let items: Vec<(&str, &str)> = progress
+        .categories
+        .iter()
+        .flat_map(|category| return &category.items)
+        .map(|item| return (item.id.as_str(), item.name.as_str()))
+        .collect();
+    assert_eq!(items, [("jump-00", "Jump 1"), ("jump-01", "Jump 2")]);
+}
+
+#[test]
 fn progress_extracts_percent_from_title_text_without_categories()
 {
     let layout_text = r#"
@@ -227,4 +250,249 @@ fn progress_refuses_duplicate_item_ids()
         .expect_err("duplicate item ids are refused");
     assert!(error.to_string().contains("duplicate item id"), "{error}");
     assert!(error.to_string().contains("same"), "{error}");
+}
+
+const TRACKED_LAYOUT: &str = r#"
+[[format]]
+id = "tracked"
+match = { size = 64 }
+endian = "little"
+
+[[format.array]]
+path = "stat"
+at = 0
+count = 4
+stride = 4
+element = { type = "f32" }
+
+[[format.array]]
+path = "word"
+at = 16
+count = 4
+stride = 4
+element = { type = "u32" }
+
+[[format.array]]
+path = "entity"
+at = 32
+count = 4
+stride = 4
+element = { fields = [ { path = "generation", at = 0, type = "u16" }, { path = "kind", at = 2, type = "u8" }, { path = "weight", at = 3, type = "u8" } ] }
+
+[[format.field]]
+path = "relics"
+at = 48
+type = "u32"
+"#;
+
+const TRACKED_PROGRESS: &str = r#"
+[game_percent]
+field = "stat[0]"
+total_field = "stat[1]"
+
+[[category]]
+id = "chapters"
+name = "Chapters"
+counts_toward_game_percent = true
+item = [
+    { id = "arrival", name = "Arrival", state = { field = "word[0]", at_least = 1 } },
+    { id = "heist", name = "The Heist", state = { field = "word[0]", at_least = 3 } },
+]
+
+[[category]]
+id = "relics"
+name = "Relics"
+items = { count = 3, id_format = "relic-{}" }
+state = { handles = "word", first = 1, into = "entity", generation = "generation", removed = { field = "kind", equals = 0 }, verify_count = "relics" }
+
+[[category]]
+id = "outposts"
+name = "Outposts"
+item = [
+    { id = "north", name = "North", state = { field = "entity[1].weight", exceeds = ["entity[0].weight", "entity[2].weight"] } },
+    { id = "south", name = "South", state = { field = "entity[0].weight", exceeds = ["entity[1].weight"] } },
+]
+"#;
+
+/// Points, chapters passed and the save's own relic count for one save.
+fn tracked_report(points: f32, chapters: u32, relics: u32) -> ProgressReport
+{
+    let mut bytes = Vec::new();
+    for value in [points, 8.0, 0.0, 0.0]
+    {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    // Relic handles: generation 2 of slots 0, 1 and 2.
+    for word in [chapters, 0x0002_0000, 0x0002_0001, 0x0002_0002]
+    {
+        bytes.extend_from_slice(&word.to_le_bytes());
+    }
+    // Slot 0 still holds its relic, slot 1 is empty, slot 2 was used again.
+    bytes.extend_from_slice(&[2, 0, 5, 3, 2, 0, 0, 9, 3, 0, 5, 5, 0, 0, 0, 0]);
+    bytes.extend_from_slice(&relics.to_le_bytes());
+    bytes.resize(64, 0);
+    let layout = parse_save_layout(TRACKED_LAYOUT).expect("tracked layout parses");
+    let save_format = layout.match_file("save.tracked", 64).expect("format matches");
+    let annotated = save_format.interpret(&bytes).expect("interpret");
+    let progress = parse_progress(TRACKED_PROGRESS).expect("tracked progress parses");
+    return evaluate_progress(&progress, &annotated, &ManualMarks::default());
+}
+
+fn category_named<'a>(report: &'a ProgressReport, id: &str) -> &'a report::CategoryProgress
+{
+    return report
+        .categories
+        .iter()
+        .find(|category| return category.id == id)
+        .expect("category present");
+}
+
+#[test]
+fn progress_reads_a_state_per_item_and_a_share_of_the_games_total()
+{
+    let report = tracked_report(1.0, 2, 2);
+    assert_eq!(report.game_percent, Some(serde_json::json!(12.5)));
+    let chapters = category_named(&report, "chapters");
+    assert_eq!(chapters.item_states, vec![Some(true), Some(false)]);
+    assert_eq!(chapters.unknown_reason, None);
+    let relics = category_named(&report, "relics");
+    assert_eq!(
+        relics.item_states,
+        vec![Some(false), Some(true), Some(true)],
+        "an emptied slot and a reused slot both mean the relic is gone"
+    );
+    assert_eq!(relics.count, Some(2));
+    let outposts = category_named(&report, "outposts");
+    assert_eq!(
+        outposts.item_states,
+        vec![Some(true), Some(false)],
+        "9 exceeds 3 + 5, and 3 does not exceed 9"
+    );
+}
+
+#[test]
+fn progress_reports_items_unknown_when_the_saves_own_count_disagrees()
+{
+    let report = tracked_report(1.0, 2, 3);
+    let relics = category_named(&report, "relics");
+    assert_eq!(relics.item_states, vec![None, None, None]);
+    assert_eq!((relics.done, relics.missing, relics.unknown), (3, 0, 3));
+    assert_eq!(
+        relics.unknown_reason.as_deref(),
+        Some("the save counts 3 done, but 2 items read as done")
+    );
+    assert_eq!(
+        category_named(&report, "chapters").item_states,
+        vec![Some(true), Some(false)],
+        "another category's count does not affect this one"
+    );
+}
+
+#[test]
+fn progress_withholds_awards_that_do_not_add_up_to_the_games_figure()
+{
+    let report = tracked_report(4.0, 2, 2);
+    assert_eq!(report.game_percent, Some(serde_json::json!(50.0)));
+    let chapters = category_named(&report, "chapters");
+    assert_eq!(chapters.item_states, vec![None, None]);
+    assert_eq!((chapters.done, chapters.unknown), (0, 2));
+    assert_eq!(
+        chapters.unknown_reason.as_deref(),
+        Some("the game records 4 points of progress, but 1 read as done")
+    );
+    assert_eq!(
+        category_named(&report, "relics").done,
+        2,
+        "a category that is not part of the game's figure keeps its states"
+    );
+}
+
+#[test]
+fn progress_refuses_contradictory_item_states()
+{
+    let refused = |body: &str, reason: &str| {
+        let text = format!("[[category]]\nid = \"c\"\nname = \"C\"\n{body}\n");
+        let error = parse_progress(&text).expect_err("contradictory state is refused");
+        assert!(error.to_string().contains(reason), "{body}: {error}");
+    };
+    refused("state = { array = \"a\" }", "needs either `items` or");
+    refused("item = [ { id = \"x\", name = \"X\" } ]", "has an item without a state");
+    refused(
+        "item = [ { id = \"x\", name = \"X\", state = { field = \"f\", first = 1 } } ]",
+        "`first` belongs to",
+    );
+    refused(
+        "items = { count = 1, id_format = \"{}\" }\nstate = { handles = \"h\", into = \"e\" }",
+        "handles state needs",
+    );
+    refused(
+        "items = { count = 1, id_format = \"{}\" }\nstate = { count_field = \"n\", verify_count = \"n\" }",
+        "count_field state takes no other state keys",
+    );
+    let refused_state = |state: &str, reason: &str| {
+        refused(&format!("item = [ {{ id = \"x\", name = \"X\", state = {{ {state} }} }} ]"), reason);
+    };
+    refused_state(
+        "array = \"a\", where = { field = \"k\", equals = 1 }",
+        "`where` needs the `field` to read",
+    );
+    refused_state(
+        "field = \"f\", where = { field = \"k\", equals = 1 }",
+        "belong to an `array` state",
+    );
+    refused_state(
+        "array = \"a\", field = \"f\", where = { field = \"k\", equals = 1.5 }",
+        "cannot compare a float",
+    );
+    refused_state("array = \"a\", contains = 1, field = \"f\"", "`contains` takes only `array`");
+    refused_state("array = \"a\", contains = 1, first = 2", "take no `first`");
+    refused_state("field = \"f\", gone = true", "`gone` belongs to a `where` state");
+    refused_state(
+        "array = \"a\", field = \"f\", where = { field = \"k\", first = 1 }",
+        "`where.first` numbers every item",
+    );
+    refused(
+        "items = { count = 2, id_format = \"{}\" }\nstate = { array = \"a\", field = \"f\", where = { field = \"k\", equals = 1, first = 1 } }",
+        "belong to that item's state",
+    );
+    refused(
+        "items = { count = 2, id_format = \"{}\" }\nstate = { array = \"a\", field = \"f\", where = { field = \"k\" } }",
+        "needs either `equals` or `first`",
+    );
+    refused(
+        "item = [ { id = \"x\", name = \"X\", state = { field = \"f\" }, optional = true } ]",
+        "needs a `where` state",
+    );
+    for companion in ["../side.dat", "a\\\\b", "C:x", "..", ""]
+    {
+        refused(
+            &format!("companion = \"{companion}\"\nitems = {{ count = 1, id_format = \"{{}}\" }}\nstate = {{ field = \"f\" }}"),
+            "needs a plain file name as `companion`",
+        );
+    }
+    refused(
+        "items = { count = 2, id_format = \"{}\" }\nstate = { array = \"a\", contains = 1 }",
+        "belong to that item's state",
+    );
+    refused(
+        "counts_toward_game_percent = true\nitem = [ { id = \"x\", name = \"X\", state = { field = \"f\" } } ]",
+        "that is not declared",
+    );
+}
+
+#[test]
+fn the_games_percentage_reads_with_two_decimals_at_most()
+{
+    let progress = parse_progress(PROGRESS).expect("the checklist parses");
+    let mut report = evaluate_progress(&progress, &annotated_save(), &ManualMarks::default());
+    for (stored, text) in [
+        (serde_json::json!(100), "100"),
+        (serde_json::json!(48.6), "48.6"),
+        (serde_json::json!(11.715_115_547_180_176), "11.72"),
+        (serde_json::json!(0), "0"),
+    ]
+    {
+        report.game_percent = Some(stored);
+        assert_eq!(report.game_percent_text().as_deref(), Some(text));
+    }
 }

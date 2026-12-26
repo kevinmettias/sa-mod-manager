@@ -43,7 +43,7 @@ pub(super) fn adopt_roots_for(game_root: &Path) -> AdoptRoots
     }
     let folder = context
         .loader_destination_folder()
-        .or_else(|| return crate::constants::loader_component_words().into_iter().next())
+        .or_else(|| return crate::planning::LoaderFolders::of_context(&context).folder().map(str::to_string))
         .unwrap_or_default();
     let kind = context
         .placement_spec()

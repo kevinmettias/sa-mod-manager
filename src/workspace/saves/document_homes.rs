@@ -12,10 +12,45 @@ pub(super) struct DocumentHomes
     pub(super) onedrive: Vec<PathBuf>,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Test-only: the Documents folder of the lookups on this thread.
+    static TEST_DOCUMENTS: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Test-only: save lookups on this thread see one Documents folder, and never
+/// the real one, until this drops.
+#[cfg(test)]
+pub(crate) struct DocumentsAt;
+
+#[cfg(test)]
+impl DocumentsAt
+{
+    pub(crate) fn folder(path: PathBuf) -> Self
+    {
+        TEST_DOCUMENTS.set(Some(path));
+        return Self;
+    }
+}
+
+#[cfg(test)]
+impl Drop for DocumentsAt
+{
+    fn drop(&mut self)
+    {
+        TEST_DOCUMENTS.set(None);
+    }
+}
+
 impl DocumentHomes
 {
     pub(super) fn current() -> Self
     {
+        #[cfg(test)]
+        if let Some(documents) = TEST_DOCUMENTS.with_borrow(Option::clone)
+        {
+            return Self { known: Some(documents), user_profile: None, onedrive: Vec::new() };
+        }
         return Self {
             known: known_documents_folder(),
             user_profile: env::var_os("USERPROFILE").map(PathBuf::from),

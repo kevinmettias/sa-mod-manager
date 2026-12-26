@@ -7,6 +7,7 @@ pub(super) fn apply_environment_patches(
     build: &EnvironmentBuild<'_>,
     manifest: &mut CowManifest,
     overlay_paths: &mut std::collections::BTreeSet<String>,
+    owed: &mut crate::planning::OwedArchiveEdits,
 ) -> Result<(), AppError>
 {
     let EnvironmentBuild {
@@ -22,12 +23,13 @@ pub(super) fn apply_environment_patches(
     {
         let relative = path_from_package_root(&target)?;
         let dest = root.join(&relative);
-        if !dest.is_file()
+        let holder = owed.deciding(&relative).map_or(&dest, |edit| return &edit.edit.payload);
+        if !holder.is_file()
         {
             log_warn!("patch target missing in the environment, skipped: {target}");
             continue;
         }
-        let rendered = crate::planning::render_profile_patch(&dest, &target, &operations)?;
+        let rendered = crate::planning::render_profile_patch(holder, &target, &operations)?;
         for unmatched in &rendered.unmatched
         {
             log_warn!("patch matched nothing in {target}: {unmatched}");
@@ -35,6 +37,11 @@ pub(super) fn apply_environment_patches(
         let Some(content) = rendered.content else {
             continue;
         };
+        if owed.owe_generated(game_root, &relative, &content)?
+        {
+            log_info!("patched {target} on its way into an archive: {} line edit(s)", rendered.applied);
+            continue;
+        }
         write_bytes_atomic(&dest, &content)?;
         let metadata = fs::metadata(&dest).with_context(|| format!("read metadata {}", dest.display()))?;
         let path = relative_string(&relative);
@@ -44,7 +51,7 @@ pub(super) fn apply_environment_patches(
             .overlay
             .iter()
             .rev()
-            .find(|entry| entry_key(&entry.path) == key)
+            .find(|entry| entry.kind == CowEntryKind::Overlay && entry_key(&entry.path) == key)
             .and_then(|entry| entry.mod_id.clone());
         manifest.overlay.retain(|entry| entry_key(&entry.path) != key);
         manifest.overlay.push(CowEntry {

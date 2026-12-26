@@ -125,38 +125,8 @@ fn fit_two_points(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
 
 fn fit_affine(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
 {
-    let mut normal = [[0.0f64; 4]; 3];
-    for point in points
-    {
-        let x = point.world[0];
-        let y = point.world[1];
-        let basis = [x, y, 1.0];
-        for row in 0..3
-        {
-            for column in 0..3
-            {
-                normal[row][column] += basis[row] * basis[column];
-            }
-            normal[row][3] += basis[row] * point.pixel[0];
-        }
-    }
-    let u = solve_three(normal)?;
-    let mut normal_v = [[0.0f64; 4]; 3];
-    for point in points
-    {
-        let x = point.world[0];
-        let y = point.world[1];
-        let basis = [x, y, 1.0];
-        for row in 0..3
-        {
-            for column in 0..3
-            {
-                normal_v[row][column] += basis[row] * basis[column];
-            }
-            normal_v[row][3] += basis[row] * point.pixel[1];
-        }
-    }
-    let v = solve_three(normal_v)?;
+    let u = fit_pixel_axis(points, |point| return point.pixel[0])?;
+    let v = fit_pixel_axis(points, |point| return point.pixel[1])?;
     return Ok(MapTransform {
         a: u[0],
         b: u[1],
@@ -167,41 +137,73 @@ fn fit_affine(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
     });
 }
 
-fn solve_three(mut rows: [[f64; 4]; 3]) -> Result<[f64; 3], AppError>
+/// The least-squares fit of one pixel axis over the world position.
+fn fit_pixel_axis(
+    points: &[CalibrationPoint],
+    pixel_axis: impl Fn(&CalibrationPoint) -> f64,
+) -> Result<[f64; 3], AppError>
 {
-    for column in 0..3
+    let mut normal = [[0.0f64; 4]; 3];
+    for point in points
     {
-        let mut pivot = column;
-        for row in (column + 1)..3
+        let [x, y] = point.world;
+        let known = [x, y, 1.0, pixel_axis(point)];
+        for (row, basis) in normal.iter_mut().zip([x, y, 1.0])
         {
-            if rows[row][column].abs() > rows[pivot][column].abs()
+            for (sum, value) in row.iter_mut().zip(known)
             {
-                pivot = row;
+                *sum += basis * value;
             }
         }
-        if rows[pivot][column].abs() < 1e-12
+    }
+    return solve_three(normal);
+}
+
+/// The share of a sum of squares that must be left once the other coordinates
+/// are taken out. Points on one line leave only rounding, near 1e-16 of it.
+const SMALLEST_PIVOT_SHARE: f64 = 1e-10;
+
+/// Solve the normal equations of a fit, one per row with its right-hand side
+/// last. The diagonal holds sums of squares, the scale each pivot is held to.
+fn solve_three(mut rows: [[f64; 4]; 3]) -> Result<[f64; 3], AppError>
+{
+    let scales = [rows[0][0], rows[1][1], rows[2][2]];
+    for (column, scale) in scales.into_iter().enumerate()
+    {
+        let entry = |row: &[f64; 4]| return row.get(column).copied().unwrap_or_default();
+        let largest = rows
+            .iter()
+            .copied()
+            .enumerate()
+            .skip(column)
+            .reduce(|best, next| {
+                return if entry(&next.1).abs() > entry(&best.1).abs() { next } else { best };
+            })
+            .filter(|(_, row)| return entry(row).abs() > scale * SMALLEST_PIVOT_SHARE);
+        let Some((pivot, mut pivot_row)) = largest else
         {
             return Err(AppError::Usage(
                 "map calibration points are degenerate and cannot fit an affine transform"
                     .to_string(),
             ));
-        }
+        };
         rows.swap(column, pivot);
-        let divisor = rows[column][column];
-        for index in column..4
+        let divisor = entry(&pivot_row);
+        for value in pivot_row.iter_mut().skip(column)
         {
-            rows[column][index] /= divisor;
+            *value /= divisor;
         }
-        for row in 0..3
+        for (index, row) in rows.iter_mut().enumerate()
         {
-            if row == column
+            if index == column
             {
+                *row = pivot_row;
                 continue;
             }
-            let factor = rows[row][column];
-            for index in column..4
+            let factor = entry(row);
+            for (value, pivot_value) in row.iter_mut().zip(pivot_row).skip(column)
             {
-                rows[row][index] -= factor * rows[column][index];
+                *value -= factor * pivot_value;
             }
         }
     }

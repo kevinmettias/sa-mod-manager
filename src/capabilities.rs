@@ -7,14 +7,19 @@ pub(crate) mod plugin_operations;
 pub(crate) mod progress;
 pub(crate) mod raw_view;
 pub(crate) mod save_layout;
+pub(crate) mod save_matching;
 pub(crate) mod world_map;
 
 pub(crate) use self::plugin_operations::{PluginOperation, invoke_package_plugin};
 pub(crate) use self::package_store::{
     PackageCatalogs, PackageOutcome, PackageRecord, PackageRoots, PackageShadow,
-    PackageSourceKind, global_plugin_for_operation, global_strategy_plugin, load_packages,
-    platform_package_roots,
+    PackageSourceKind, PluginScope, load_packages,
+    platform_package_roots, require_operation_plugin, resolve_operation_plugin,
+    resolve_tool_plugin, sole_operation_plugin,
 };
 pub(crate) use self::save_layout::{
     AnnotatedLayout, UsedPackage, parse_save_layout,
 };
+#[cfg(test)]
+pub(crate) use self::save_matching::SaveName;
+pub(crate) use self::save_matching::{SaveMatcher, SaveStrategyPlugin};

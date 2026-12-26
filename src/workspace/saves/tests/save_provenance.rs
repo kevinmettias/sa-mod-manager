@@ -65,7 +65,7 @@ fn record_current_saves_makes_manual_launches_answerable()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Off,
-        save_root: Some(save_root),
+        save_root: SaveRootLookup::Found(save_root),
         backup_dir: root.join("backups"),
         retention: 1,
     };

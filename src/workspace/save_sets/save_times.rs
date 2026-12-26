@@ -12,101 +12,87 @@
 //! player actually made newest.
 
 use super::{Path, PathBuf, SaveFileManifest, BTreeMap, AppError, ErrorContext, Duration, UNIX_EPOCH, fs};
+use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::ExternalPluginSpec;
+use crate::capabilities::{PluginOperation, PluginScope, resolve_operation_plugin};
 
 #[cfg(test)]
 pub(crate) use sa_mod_manager_gta_iv_save::sample_save_bytes as sample_gta_iv_save_bytes;
 
 type SaveRecencyKey = (u64, u64);
 
-fn save_recency_plugin() -> Result<
-    Option<crate::capabilities::package_store::ExternalPluginSpec>,
-    AppError,
->
+/// How one game's saves are ordered by what was played, read through the
+/// recency plugin of its package. A game without one has no saves to order.
+///
+/// The order only settles which of several equally dated saves is newest, so a
+/// plugin that fails is logged and never keeps saves from being captured or
+/// restored.
+pub(crate) struct SaveRecency
 {
-    return crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SaveRecency.id(),
-    );
+    plugin: Option<ExternalPluginSpec>,
 }
 
-fn is_save_name(name: &str) -> bool
+impl SaveRecency
 {
-    let Some(plugin) = (match save_recency_plugin()
+    /// The recency plugin of the game installed at `game_root`.
+    pub(crate) fn for_game(game_root: &Path) -> Self
     {
-        Ok(plugin) => plugin,
-        Err(error) =>
-        {
-            crate::logging::log_warn!("{error}");
-            return false;
-        }
-    })
-    else
-    {
-        return false;
-    };
-    let payload = serde_json::json!({ "name": name });
-    let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
-        &plugin,
-        Path::new("."),
-        crate::capabilities::PluginOperation::SaveRecency.id(),
-        &payload,
-    )
-    {
-        Ok(response) => response,
-        Err(error) =>
-        {
-            crate::logging::log_warn!("save recency plugin `{}` failed: {error}", plugin.id);
-            return false;
-        }
-    };
-    return response
-        .get("is_save_name")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(false);
-}
+        let scope = PluginScope::GameRoot(game_root);
+        let plugin = resolve_operation_plugin(scope, PluginOperation::SaveRecency)
+            .unwrap_or_else(|error| {
+                crate::logging::log_warn!("equally dated saves are not ordered: {error}");
+                return None;
+            });
+        return Self { plugin };
+    }
 
-fn recency_key(path: &Path, name: &str) -> Option<SaveRecencyKey>
-{
-    let Some(plugin) = (match save_recency_plugin()
+    fn is_save_name(&self, name: &str) -> bool
     {
-        Ok(plugin) => plugin,
-        Err(error) =>
+        let Some(response) = self.ask(Path::new("."), &serde_json::json!({ "name": name })) else
         {
-            crate::logging::log_warn!("{error}");
-            return None;
-        }
-    })
-    else
-    {
-        return None;
-    };
-    let install_root = crate::reporting::containing_directory(path);
-    let relative = path
-        .strip_prefix(install_root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/");
-    let payload = serde_json::json!({
-        "name": name,
-        "path": relative,
-    });
-    let response = match crate::adapter_codecs::CodecSet::invoke_plugin(
-        &plugin,
-        install_root,
-        crate::capabilities::PluginOperation::SaveRecency.id(),
-        &payload,
-    )
-    {
-        Ok(response) => response,
-        Err(error) =>
+            return false;
+        };
+        let answer = response.get("is_save_name").and_then(serde_json::Value::as_bool);
+        if answer.is_none()
         {
-            crate::logging::log_warn!("save recency plugin `{}` failed: {error}", plugin.id);
-            return None;
+            self.log_failure("the answer has no boolean `is_save_name`");
         }
-    };
-    let key = response.get("key")?.as_array()?;
-    let timer = key.first()?.as_u64()?;
-    let date = key.get(1)?.as_u64()?;
-    return Some((timer, date));
+        return answer.unwrap_or(false);
+    }
+
+    /// The in-game recency of a save, or `None` when its header does not say.
+    fn key(&self, path: &Path, name: &str) -> Option<SaveRecencyKey>
+    {
+        let folder = crate::reporting::containing_directory(path);
+        let relative = path
+            .strip_prefix(folder)
+            .unwrap_or(path)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let response = self.ask(folder, &serde_json::json!({ "name": name, "path": relative }))?;
+        let key = response.get("key").filter(|key| return !key.is_null())?;
+        let key = serde_json::from_value(key.clone());
+        return key
+            .inspect_err(|error| self.log_failure(&format!("the answer has a bad `key`: {error}")))
+            .ok();
+    }
+
+    fn ask(&self, sandbox_root: &Path, payload: &serde_json::Value) -> Option<serde_json::Value>
+    {
+        let plugin = self.plugin.as_ref()?;
+        let operation = PluginOperation::SaveRecency;
+        return CodecSet::invoke_plugin(plugin, sandbox_root, operation.id(), payload)
+            .inspect_err(|error| self.log_failure(&error.to_string()))
+            .ok();
+    }
+
+    fn log_failure(&self, reason: &str)
+    {
+        if let Some(plugin) = &self.plugin
+        {
+            crate::logging::log_warn!("save recency plugin `{}`: {reason}", plugin.id);
+        }
+    }
 }
 
 /// How far the newest save is placed above another save holding the same
@@ -141,6 +127,7 @@ pub(crate) fn file_mtime_nanos(path: &Path) -> Option<u64>
 /// written before times were recorded, and `default_base` anchors legacy save
 /// files that have neither.
 pub(crate) fn effective_mtimes<F, G>(
+    recency: &SaveRecency,
     files: &[&SaveFileManifest],
     fallback_base: F,
     source_for: G,
@@ -156,9 +143,9 @@ where
     {
         let name = file.path.rsplit('/').next().unwrap_or(&file.path);
         let base = file.mtime_unix_nanos.or_else(|| fallback_base(file));
-        if is_save_name(name)
+        if recency.is_save_name(name)
         {
-            let key = source_for(file).and_then(|source| recency_key(&source, name));
+            let key = source_for(file).and_then(|source| recency.key(&source, name));
             save_files.push((file, base, key));
         }
         else if let Some(base) = base

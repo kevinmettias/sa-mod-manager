@@ -4,7 +4,8 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use super::{log_warn, log_debug, Path, SharedJournal, CopyPolicy, PathBuf, AppError, CopyJournalContext, ensure_no_reparse_points, apply_single_file_with_journal, collect_files_recursive, prepare_destination_dirs, DestinationPlan, JournalContext, install_root_relative, RootShape, protected_file_kind, Write, escape_value, should_skip_file, has_destination_winner_allowance, destination_is_identical, journal_destination_state, sync_shared_journal, write_copy_line};
-use super::deployment::{DeployAction, DeploymentExecution, apply_archive_replacement, copy_or_link_and_hash};
+use super::deployment::{DeployAction, DeploymentExecution, copy_or_link_and_hash};
+use super::ledger::{DeploymentLedger, OwedArchiveEdit};
 
 /// Cap on concurrent copy workers: file I/O saturates well before high thread
 /// counts, so staying modest avoids disk thrashing.
@@ -26,6 +27,11 @@ pub(super) struct CopyFileContext<'paths, 'journal_file>
     pub(super) journal: &'paths SharedJournal<'journal_file>,
     pub(super) policy: Option<&'paths CopyPolicy<'paths>>,
     pub(super) deployment: &'paths DeploymentExecution,
+    pub(super) ledger: &'paths DeploymentLedger,
+    /// Archive edits this tree asks for, each with the mod file it came from.
+    /// They are owed once every file of the tree is copied, because the tree
+    /// itself may bring the archive.
+    pub(super) archive_edits: &'paths Mutex<Vec<(PathBuf, OwedArchiveEdit)>>,
 }
 
 pub(super) struct CopyWorkerState<'a>
@@ -35,6 +41,8 @@ pub(super) struct CopyWorkerState<'a>
     pub(super) first_error: &'a Mutex<Option<AppError>>,
 }
 
+/// As [`apply_copy_tree_with_journal_and_policy`], for a tree no mod owns.
+#[cfg(test)]
 pub(in crate::planning) fn apply_copy_tree_with_journal(
     source_abs: &Path,
     target_root: &Path,
@@ -74,6 +82,7 @@ pub(in crate::planning) fn apply_copy_tree_with_journal_and_policy(
         DestinationPlan { source_abs, target_root, files: &files },
         JournalContext { game_root, journal: &mut *context.journal },
     )?;
+    let archive_edits: Mutex<Vec<(PathBuf, OwedArchiveEdit)>> = Mutex::new(Vec::new());
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
     let copy_context = CopyFileContext {
         source_abs,
@@ -83,14 +92,30 @@ pub(in crate::planning) fn apply_copy_tree_with_journal_and_policy(
         journal: &journal,
         policy,
         deployment: &context.deployment,
+        ledger: context.ledger,
+        archive_edits: &archive_edits,
     };
+    copy_files(&files, copy_context)?;
 
+    // In file order, whichever worker met each file first.
+    let mut edits = archive_edits.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
+    edits.sort_by(|(left, _), (right, _)| return left.cmp(right));
+    for (_, edit) in edits
+    {
+        context.ledger.owe(edit);
+    }
+    return Ok(());
+}
+
+/// Deploy every file of the tree, on several threads when there are several.
+fn copy_files(files: &[PathBuf], context: CopyFileContext<'_, '_>) -> Result<(), AppError>
+{
     let workers = worker_count(files.len());
     if workers <= 1
     {
-        for file in &files
+        for file in files
         {
-            apply_copy_file(file, copy_context)?;
+            apply_copy_file(file, context)?;
         }
         return Ok(());
     }
@@ -100,17 +125,21 @@ pub(in crate::planning) fn apply_copy_tree_with_journal_and_policy(
     // stays correct regardless of the order their journal lines interleave.
     let next = AtomicUsize::new(0);
     let first_error: Mutex<Option<AppError>> = Mutex::new(None);
+    // A hold answers only the thread that took it, so each worker takes the
+    // caller's: every file is judged by the same package rules and answers.
+    let operation = crate::planning::HeldOperation::of_this_thread();
     std::thread::scope(|scope| {
         for _ in 0..workers
         {
             scope.spawn(|| {
+                let _operation = operation.hold();
                 copy_worker(
                     CopyWorkerState {
-                        files: &files,
+                        files,
                         next: &next,
                         first_error: &first_error,
                     },
-                    copy_context,
+                    context,
                 );
             });
         }
@@ -176,7 +205,7 @@ pub(super) fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> 
     // `prepare_destination_dirs` before this loop, so the containment check and
     // directory creation are intentionally not repeated per file here.
     let dest = context.target_root.join(&relative_path);
-    if let Some(kind) = protected_file_kind(file, &dest, context.game_root)
+    if let Some(kind) = protected_file_kind(file, &dest, context.game_root)?
     {
         let relative = relative_path.to_string_lossy().replace('\\', "/");
         let mut journal = context
@@ -257,17 +286,19 @@ pub(super) fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> 
         log_debug!("skipped by deployment strategy: {relative}");
         return Ok(());
     }
-    if let DeployAction::ArchiveReplace { archive, entry, payload } = &action
+    if let DeployAction::ArchiveReplace(edit) = action
     {
-        return apply_archive_replacement(
-            archive,
-            entry,
-            payload,
-            context.game_root,
-            context.backup_root,
-            context.journal,
-        );
+        context
+            .archive_edits
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .push((
+                file.to_path_buf(),
+                OwedArchiveEdit { mod_id: mod_id.to_string(), target: relative_dest, edit },
+            ));
+        return Ok(());
     }
+    context.ledger.forget_archive(&relative_dest);
     if destination_is_identical(file, &dest, context.game_root)?
     {
         log_debug!("kept identical: {}", dest.display());
@@ -278,6 +309,7 @@ pub(super) fn apply_copy_file(file: &Path, context: CopyFileContext<'_, '_>) -> 
         context.game_root,
         context.backup_root,
         context.journal,
+        context.ledger,
     )?;
     // Force the backup/new journal record to durable storage *before* the destructive
     // copy below, so a crash can never leave an overwritten game file with no

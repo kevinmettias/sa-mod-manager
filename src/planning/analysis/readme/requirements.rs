@@ -37,12 +37,7 @@ pub(in crate::planning::analysis) fn requirement_target_from_line(
     game_context: &crate::game::GameContext,
 ) -> Option<String>
 {
-    let steps = match game_context.readme_spec()
-    {
-        Some(spec) => spec.runtime_steps.as_slice(),
-        None => crate::game::shared_readme_runtime_steps(),
-    };
-    for step in steps
+    for step in game_context.readme_runtime_steps()
     {
         if step.names.iter().any(|name| line.contains(name.as_str()))
         {

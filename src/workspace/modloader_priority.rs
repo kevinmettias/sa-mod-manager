@@ -40,7 +40,9 @@ pub(crate) fn read_modloader_overrides(state_root: &Path, profile: &str) -> BTre
 /// rendered as the run renders it, from the profile's mods, load order and
 /// priority overrides. The game's `modloader.ini` holds that section only once
 /// a run of this profile wrote it; before then, or after its cleanup, it holds
-/// ModLoader's own priorities, which say nothing about this profile.
+/// ModLoader's own priorities, which say nothing about this profile. `None`
+/// when the game's load-order strategy refuses the profile: a run is refused
+/// too, so it writes no priorities.
 pub(crate) fn profile_modloader_priorities(
     game_root: &Path,
     profile_name: &str,
@@ -54,16 +56,28 @@ pub(crate) fn profile_modloader_priorities(
     let existing = crate::planning::read_modloader_ini(game_root).unwrap_or_default();
     let state = state_directory(game_root);
     let profile_path = state.join("profiles").join(format!("{}.json", safe_name(profile_name)));
-    let rendered = read_profile_json(&profile_path).ok().and_then(|profile| {
-        let overrides = read_modloader_overrides(&state, profile_name);
-        let render = crate::planning::ModloaderRender {
-            entries: &profile.mods,
-            folder_overrides: &overrides,
-            ignore_files: &[],
-            modloader_root: &modloader,
-        };
-        return crate::planning::render_profile_modloader_ini(&existing, profile_name, render).ok().flatten();
-    });
+    let Ok(profile) = read_profile_json(&profile_path) else
+    {
+        return crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
+    };
+    let ordered = match crate::planning::order_profile(game_root, profile)
+    {
+        Ok(ordered) => ordered,
+        Err(err) =>
+        {
+            log_warn!("no ModLoader priorities for `{profile_name}`: {err}");
+            return None;
+        }
+    };
+    let overrides = read_modloader_overrides(&state, profile_name);
+    let render = crate::planning::ModloaderRender {
+        entries: &ordered.profile.mods,
+        folder_overrides: &overrides,
+        ignore_files: &[],
+        modloader_root: &modloader,
+        loader_folders: &crate::planning::LoaderFolders::of_game(game_root),
+    };
+    let rendered = crate::planning::render_profile_modloader_ini(&existing, profile_name, render).ok().flatten();
     let Some(rendered) = rendered else {
         return crate::planning::read_modloader_priorities_for_profile(game_root, profile_name);
     };

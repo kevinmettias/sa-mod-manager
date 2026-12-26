@@ -1,5 +1,7 @@
 use super::*;
 
+mod snapshot;
+
 const TEST_VERSION: &str = "0.1.0";
 
 fn temp_root(name: &str) -> PathBuf
@@ -502,20 +504,6 @@ fn bundled_package_selectors_declare_supported_values()
     let mut checked = 0usize;
     for directory in directories
     {
-        let game = read_toml_file(&directory.join("game.toml"));
-        if let Some(profile) = game
-            .as_ref()
-            .and_then(|value| value.get("ui"))
-            .and_then(|ui| ui.get("doctor_profile"))
-            .and_then(toml::Value::as_str)
-        {
-            assert!(
-                DoctorProfile::from_id(profile).is_some(),
-                "{} doctor_profile `{profile}` is not a valid open profile id",
-                directory.display()
-            );
-            checked = checked.saturating_add(1);
-        }
         let adopt = read_toml_file(&directory.join("adopt.toml"));
         if let Some(style) = adopt
             .as_ref()
@@ -530,12 +518,12 @@ fn bundled_package_selectors_declare_supported_values()
             );
             checked = checked.saturating_add(1);
         }
-        checked = checked.saturating_add(assert_toml_selector_array(
+        checked = checked.saturating_add(assert_toml_selector_list(
             &directory,
             "infrastructure.toml",
-            &["runtime"],
-            "kind",
-            RuntimeKind::ALL.iter().map(|kind| kind.id()).collect::<Vec<_>>().as_slice(),
+            "runtime",
+            "capabilities",
+            RuntimeCapability::ALL.iter().map(|known| known.id()).collect::<Vec<_>>().as_slice(),
         ));
         checked = checked.saturating_add(assert_toml_selector_array(
             &directory,
@@ -601,8 +589,9 @@ fn bundled_package_selectors_declare_supported_values()
     assert!(checked >= SAMPLE_BUNDLED_SELECTOR_COUNT, "checked {checked} bundled selectors");
 }
 
-/// Fixture value: the bundled packages declare dozens of typed selector values.
-const SAMPLE_BUNDLED_SELECTOR_COUNT: usize = 50;
+/// Fixture value: the typed selector values the bundled packages declare. A
+/// lower count means a file stopped being read or a selector became open.
+const SAMPLE_BUNDLED_SELECTOR_COUNT: usize = 47;
 
 fn read_toml_file(path: &Path) -> Option<toml::Value>
 {
@@ -643,6 +632,37 @@ fn assert_toml_selector_array(
             );
             checked = checked.saturating_add(1);
         }
+    }
+    return checked;
+}
+
+/// As `assert_toml_selector_array`, for a key that lists several selectors.
+fn assert_toml_selector_list(
+    directory: &Path,
+    file: &str,
+    section: &str,
+    key: &str,
+    supported: &[&str],
+) -> usize
+{
+    let path = directory.join(file);
+    let Some(parsed) = read_toml_file(&path) else
+    {
+        return 0;
+    };
+    let entries = parsed.get(section).and_then(toml::Value::as_array).into_iter().flatten();
+    let mut checked = 0usize;
+    for value in entries
+        .filter_map(|entry| entry.get(key).and_then(toml::Value::as_array))
+        .flatten()
+        .filter_map(toml::Value::as_str)
+    {
+        assert!(
+            supported.contains(&value),
+            "{} `{key}` value `{value}` is unsupported",
+            path.display()
+        );
+        checked = checked.saturating_add(1);
     }
     return checked;
 }
@@ -856,13 +876,19 @@ fn package_store_parses_saves_specs_and_matches_names()
         Some(vec!["Studio".to_string(), "SeventhGame".to_string()])
     );
     assert_eq!(saves.steam_app_id.as_deref(), Some("123456"));
-    assert!(saves.matches_file_name("seventh_01.sv7"));
-    assert!(saves.matches_file_name("Slot07"));
-    assert!(!saves.matches_file_name("slot.bak"));
-    assert!(!saves.matches_file_name("notes.txt"));
-    assert!(saves.is_snapshot_excluded("sync.dat"));
-    assert!(saves.is_snapshot_excluded("cache_thumb.png"));
-    assert!(!saves.is_snapshot_excluded("profile.dat"));
+    let crate::capabilities::SaveMatcher::Rules(rules) =
+        crate::capabilities::SaveMatcher::resolve(saves).expect("the declared rules resolve")
+    else
+    {
+        panic!("the package declares name rules, not a plugin");
+    };
+    assert!(rules.recognise("seventh_01.sv7").is_some());
+    assert!(rules.recognise("Slot07").is_some());
+    assert!(rules.recognise("slot.bak").is_none());
+    assert!(rules.recognise("notes.txt").is_none());
+    assert!(rules.is_snapshot_excluded("sync.dat"));
+    assert!(rules.is_snapshot_excluded("cache_thumb.png"));
+    assert!(!rules.is_snapshot_excluded("profile.dat"));
     match &set
         .records()
         .iter()
@@ -1288,31 +1314,31 @@ fn bundled_package_dependencies_only_target_shared_packages_with_version_ranges(
         for text in &package.depends
         {
             let tokens: Vec<&str> = text.split_whitespace().collect();
-            assert_eq!(
-                tokens.len(),
-                3,
-                "package `{}` dependency `{text}` must carry an explicit version range",
-                record.id
-            );
+            let [target_id, operator, _version] = tokens.as_slice() else
+            {
+                panic!(
+                    "package `{}` dependency `{text}` must carry an explicit version range",
+                    record.id
+                );
+            };
             assert!(
-                matches!(tokens[1], ">=" | ">" | "<=" | "<" | "="),
+                matches!(*operator, ">=" | ">" | "<=" | "<" | "="),
                 "package `{}` dependency `{text}` has an unknown version operator",
                 record.id
             );
             let target = set
                 .records()
                 .iter()
-                .find(|candidate| candidate.id == tokens[0])
-                .unwrap_or_else(|| panic!("package `{}` dependency `{}` is missing", record.id, tokens[0]));
+                .find(|candidate| candidate.id == *target_id)
+                .unwrap_or_else(|| panic!("package `{}` dependency `{target_id}` is missing", record.id));
             let PackageOutcome::Loaded(target_package) = &target.outcome else
             {
-                panic!("dependency `{}` did not load", tokens[0]);
+                panic!("dependency `{target_id}` did not load");
             };
             assert!(
                 !target_package.is_compiled_adapter(),
-                "package `{}` depends on game package `{}`; game packages may depend only on shared engine/developer packages",
-                record.id,
-                tokens[0]
+                "package `{}` depends on game package `{target_id}`; game packages may depend only on shared engine/developer packages",
+                record.id
             );
         }
     }
@@ -1710,40 +1736,13 @@ fn package_contributed_strategies_load_for_every_concern_and_report_their_ids()
     )
     .expect("write game bootstrap policy");
     let set = load_packages(&roots).expect("load game with contributed strategies");
-    let catalog = global_strategy_plugin_catalog(&set);
-    let saves_key = (
-        crate::model::StrategyConcern::Saves,
-        crate::model::StrategyId::parse("seventh-saves").expect("strategy id"),
-    );
-    let empty_catalogs = PackageCatalogs::default();
-    assert!(
-        global_strategy_plugin(
-            crate::model::StrategyConcern::Saves,
-            &saves_key.1,
-            &empty_catalogs,
-        )
-        .expect("empty catalog resolves")
-        .is_none()
-    );
-    let host_catalogs = PackageCatalogs::from_packages(&set);
-    assert!(
-        global_strategy_plugin(
-            crate::model::StrategyConcern::Saves,
-            &saves_key.1,
-            &host_catalogs,
-        )
-        .expect("host catalog resolves")
-        .is_some(),
-        "the strategy comes from the host-built catalog value"
-    );
-    assert!(
-        matches!(
-            catalog.get(&saves_key),
-            Some(Ok(claim)) if claim.owners.len() == 2
-        ),
-        "one dependency strategy resolved through two packages is the same plugin, not an ambiguity"
-    );
     let resolved = set.resolved("seventh-game").expect("resolved game package");
+    let saves = resolved.saves.as_ref().expect("the game's save rules");
+    assert_eq!(
+        saves.strategy_plugin.as_ref().map(|plugin| return plugin.id.as_str()),
+        Some("seventh.strategy"),
+        "the save rules carry the plugin of the package their strategy comes from"
+    );
     assert_eq!(
         resolved
             .strategies
@@ -1916,7 +1915,7 @@ fn package_shape_and_content_category_catalogues_parse_from_package_data()
     let category = categories.rules.first().expect("category rule");
     assert_eq!(category.id.as_str(), "seventh");
     assert_eq!(category.label, "Seventh");
-    assert_eq!(category.viewer, ContentViewerKind::Grouped);
+    assert_eq!(category.viewer, crate::model::ContentViewer::grouped());
     assert_eq!(category.match_extensions, vec!["pak".to_string()]);
     assert!(categories.rules.get(1).expect("fallback").fallback);
     fs::remove_dir_all(&root).expect("remove test root");
@@ -1994,95 +1993,6 @@ fn package_placement_aliases_and_roles_and_open_catalogue_ids_round_trip()
     let pure_category =
         ContentCategory::parse("seventh-category").expect("open category id parses");
     assert_eq!(pure_category.as_str(), "seventh-category");
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
-fn global_plugin_operation_catalog_reports_two_packages_claiming_one_operation()
-{
-    let root = temp_root("global-plugin-ambiguity");
-    let roots = roots_under(&root);
-    for (id, plugin_id) in [("alpha-plugin", "seventh.alpha"), ("beta-plugin", "seventh.beta")]
-    {
-        let directory = roots.bundled.join(id);
-        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
-        fs::write(
-            directory.join(PACKAGE_MANIFEST_NAME),
-            format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\"]\n"
-            ),
-        )
-        .expect("write package manifest");
-        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
-            .expect("write plugin module");
-        fs::write(
-            directory.join("plugins.toml"),
-            format!(
-                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"validate_proposal\"]\n"
-            ),
-        )
-        .expect("write plugins spec");
-    }
-    let set = load_packages(&roots).expect("load packages");
-    let catalog = global_plugin_operation_catalog(&set);
-    match catalog.get("validate_proposal")
-    {
-        Some(Err(owners)) =>
-        {
-            assert!(owners.contains(&"alpha-plugin".to_string()), "{owners:?}");
-            assert!(owners.contains(&"beta-plugin".to_string()), "{owners:?}");
-        }
-        other => panic!("expected an ambiguity between both packages, got {other:?}"),
-    }
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
-fn package_store_rejects_two_packages_claiming_one_global_strategy()
-{
-    let root = temp_root("global-strategy-ambiguity");
-    let roots = roots_under(&root);
-    for (id, plugin_id) in [("alpha-strategy", "seventh.alpha"), ("beta-strategy", "seventh.beta")]
-    {
-        let directory = roots.bundled.join(id);
-        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
-        fs::write(
-            directory.join(PACKAGE_MANIFEST_NAME),
-            format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\", \"strategies\"]\n"
-            ),
-        )
-        .expect("write package manifest");
-        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
-            .expect("write plugin module");
-        fs::write(
-            directory.join("plugins.toml"),
-            format!(
-                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_saves\"]\n"
-            ),
-        )
-        .expect("write plugins spec");
-        fs::write(
-            directory.join("strategies.toml"),
-            format!(
-                "[[strategy]]\nid = \"shared-saves\"\nconcern = \"saves\"\nplugin = \"{plugin_id}\"\n"
-            ),
-        )
-        .expect("write strategies spec");
-    }
-    let set = load_packages(&roots).expect("load packages");
-    for (own, other) in [("alpha-strategy", "beta-strategy"), ("beta-strategy", "alpha-strategy")]
-    {
-        match loaded_record_outcome(&set, own)
-        {
-            PackageOutcome::Rejected { reason } =>
-            {
-                assert!(reason.contains("shared-saves"), "{reason}");
-                assert!(reason.contains(other), "{reason}");
-            }
-            outcome => panic!("conflicting strategy declarations must be rejected, got {outcome:?}"),
-        }
-    }
     fs::remove_dir_all(&root).expect("remove test root");
 }
 
@@ -2336,6 +2246,33 @@ fn save_layout_routing_refuses_two_packages_matching_one_save_file()
     let error = crate::capabilities::save_layout::unique_package_layout(&set, "save.bin", 4)
         .expect_err("two matching package layouts are ambiguous");
     assert!(error.to_string().contains("alpha-layout"), "{error}");
+    assert!(error.to_string().contains("beta-layout"), "{error}");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn an_unreadable_save_layout_does_not_stop_another_games_save()
+{
+    let root = temp_root("unreadable-save-layout-package");
+    let roots = roots_under(&root);
+    for (id, extension, key) in [("alpha-layout", "one", "path"), ("beta-layout", "two", "not_a_key")]
+    {
+        write_manifest_package(&roots.bundled, id, &format!("{id}-game"), HOST_CONTRACT);
+        fs::write(
+            roots.bundled.join(id).join("save-layout.toml"),
+            format!(
+                "[[format]]\nid = \"only\"\nmatch = {{ name_glob = \"*.{extension}\", size = 4 }}\nendian = \"little\"\n\n[[format.field]]\n{key} = \"a\"\nat = 0\ntype = \"u8\"\n"
+            ),
+        )
+        .expect("write save layout");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    let route = |file_name: &str| {
+        return crate::capabilities::save_layout::unique_package_layout(&set, file_name, 4);
+    };
+    let (record, _) = route("save.one").expect("the readable package answers").expect("a match");
+    assert_eq!(record.id, "alpha-layout");
+    let error = route("save.two").expect_err("no other package matches, so the error is told");
     assert!(error.to_string().contains("beta-layout"), "{error}");
     fs::remove_dir_all(&root).expect("remove test root");
 }
@@ -2793,55 +2730,6 @@ fn package_store_rejects_two_packages_claiming_one_plugin_implementation()
 }
 
 #[test]
-fn package_store_rejects_two_packages_claiming_one_strategy_with_different_plugins()
-{
-    let root = temp_root("duplicate-strategy-identity");
-    let roots = roots_under(&root);
-    for (id, plugin_id) in [("alpha-strategy", "seventh.alpha"), ("beta-strategy", "seventh.beta")]
-    {
-        let directory = roots.bundled.join(id);
-        fs::create_dir_all(directory.join("plugins")).expect("create package directory");
-        fs::write(
-            directory.join(PACKAGE_MANIFEST_NAME),
-            format!(
-                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{HOST_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"plugins\", \"strategies\"]\n"
-            ),
-        )
-        .expect("write package manifest");
-        fs::write(directory.join("plugins/plugin.wasm"), b"\0asm\x01\0\0\0")
-            .expect("write plugin module");
-        fs::write(
-            directory.join("plugins.toml"),
-            format!(
-                "[[plugin]]\nid = \"{plugin_id}\"\nmodule = \"plugins/plugin.wasm\"\ncontract = \"1.0\"\noperations = [\"resolve_saves\"]\n"
-            ),
-        )
-        .expect("write plugins spec");
-        fs::write(
-            directory.join("strategies.toml"),
-            format!(
-                "[[strategy]]\nid = \"shared-save\"\nconcern = \"saves\"\nplugin = \"{plugin_id}\"\n"
-            ),
-        )
-        .expect("write strategies spec");
-    }
-    let set = load_packages(&roots).expect("load packages");
-    for (own, other) in [("alpha-strategy", "beta-strategy"), ("beta-strategy", "alpha-strategy")]
-    {
-        match loaded_record_outcome(&set, own)
-        {
-            PackageOutcome::Rejected { reason } =>
-            {
-                assert!(reason.contains("shared-save"), "{reason}");
-                assert!(reason.contains(other), "{reason}");
-            }
-            outcome => panic!("conflicting strategy declarations must be rejected, got {outcome:?}"),
-        }
-    }
-    fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
 fn package_store_rejects_overlapping_shape_patterns()
 {
     let root = temp_root("overlapping-shape-patterns");
@@ -3265,23 +3153,6 @@ fn package_store_rejects_duplicate_normalized_baseline_folders()
         outcome => panic!("duplicate baseline folders must be rejected, got {outcome:?}"),
     }
     fs::remove_dir_all(&root).expect("remove test root");
-}
-
-#[test]
-fn global_plugin_operation_resolves_from_the_host_package_set()
-{
-    let plugin = global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SaveMetadata.id(),
-    )
-    .expect("loaded packages resolve save metadata")
-    .expect("a loaded package declares save metadata");
-    assert_eq!(plugin.id.as_str(), "gta-sa.save-codec");
-    assert!(
-        global_plugin_for_operation("not_a_declared_operation")
-            .expect("unknown operations resolve to none")
-            .is_none(),
-        "unknown operations are absent from the loaded package set catalog"
-    );
 }
 
 #[test]

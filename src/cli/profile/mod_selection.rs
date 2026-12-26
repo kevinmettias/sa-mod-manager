@@ -61,14 +61,11 @@ pub(in crate::cli) fn handle_profile_priority_command(arguments: Vec<String>) ->
 {
     let mut cursor = CliArguments::new(arguments);
     let profile = cursor.required("profile name")?;
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
-    let folder_argument = format!("{loader_label} folder");
-    let folder = cursor.required(&folder_argument)?;
+    // The game, and so the name of its loader, is only known further on.
+    let folder = cursor.required("loader folder")?;
     let value = cursor.required("priority number or off")?;
     let game_root = game_root_from_cli_arguments(cursor)?;
+    let loader_label = crate::workspace::loader_label(&game_root);
     let priority = if value.eq_ignore_ascii_case("off")
         || value == "clear"
     {

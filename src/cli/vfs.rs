@@ -111,8 +111,8 @@ pub(super) fn vfs_launch(options: VfsCommandOptions) -> Result<(), AppError>
             println!("pid: {}", report.pid);
             println!("exit code: {}", report.exit_code);
             println!(
-                "mounts: {} directory, {} file overlay(s)",
-                report.directory_mounts, report.file_overlays
+                "mounts: {} directory, {} file overlay(s), {} edited archive(s)",
+                report.directory_mounts, report.file_overlays, report.edited_archives
             );
             println!("overwrite: {}", report.overwrite_root);
             println!("provider log: {}", report.provider_log);
@@ -198,9 +198,10 @@ pub(super) fn vfs_plan(options: VfsCommandOptions) -> Result<(), AppError>
             }
             println!("profile: {}", plan.profile);
             println!(
-                "mounts: {} directory, {} file",
+                "mounts: {} directory, {} file, {} edited archive(s)",
                 plan.mounts.len(),
-                plan.files.len()
+                plan.files.len(),
+                plan.archives.len()
             );
             for mount in &plan.mounts
             {
@@ -215,6 +216,14 @@ pub(super) fn vfs_plan(options: VfsCommandOptions) -> Result<(), AppError>
                     "  {} [{} file]: {} -> {}",
                     file.mod_id, file.kind, file.source, file.target
                 );
+            }
+            for archive in &plan.archives
+            {
+                println!("  edited copy of {} -> {}", archive.archive, archive.target);
+                for edit in &archive.edits
+                {
+                    println!("    {}: {} -> entry {}", edit.mod_id, edit.payload, edit.entry);
+                }
             }
             for note in &plan.notes
             {

@@ -270,7 +270,7 @@ fn is_live_the_capture(game_root: &Path, session: &SaveSession) -> bool
         .iter()
         .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
         .collect();
-    return manifest_for_roots(&source_roots(&roots))
+    return manifest_for_roots(game_root, &source_roots(&roots))
         .is_ok_and(|live| super::super::save_sets::manifest_differences(&revision.roots, &live).is_empty());
 }
 
@@ -290,7 +290,7 @@ fn keep_session_saves(
         .iter()
         .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
         .collect();
-    let live = manifest_for_roots(&source_roots(&roots))?;
+    let live = manifest_for_roots(game_root, &source_roots(&roots))?;
     for ((_, root_path), manifest) in roots.iter().zip(live.iter())
     {
         if let Err(err) = apply_manifest_timestamps(root_path, manifest)
@@ -342,7 +342,7 @@ fn keep_session_progress(
         .map(|root| (root.label.clone(), PathBuf::from(&root.path)))
         .collect();
     let sources = source_roots(&roots);
-    let actual = manifest_for_roots(&sources)?;
+    let actual = manifest_for_roots(game_root, &sources)?;
     // Distinguish game progress from a partial materialize/restore. If the
     // session already recorded a capture (`captured`/`restoring`), the
     // current files may be a partially restored mixture; capture nothing
@@ -439,7 +439,7 @@ fn restore_pre_session_saves(
     for (index, (root, manifest)) in session.roots.iter().zip(pre_manifests.iter()).enumerate()
     {
         let pre = pre_root_directory(game_root, &session.session_id, index);
-        match replace_root_from_manifest(Path::new(&root.path), &pre, manifest)
+        match replace_root_from_manifest(game_root, Path::new(&root.path), &pre, manifest)
         {
             Ok(files) => restored = restored.saturating_add(files),
             Err(err) => return record_restore_failure(game_root, session, report, &err),

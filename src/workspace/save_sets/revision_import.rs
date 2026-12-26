@@ -152,7 +152,7 @@ pub(super) fn import_save_revision_from(
         path: source_root,
     }];
     let mut index = read_save_set_index(request.game_root, request.save_set)?;
-    let manifests = manifest_for_roots(&roots)?;
+    let manifests = manifest_for_roots(request.game_root, &roots)?;
     let parent = index.active.clone();
     let mut revision = revision_from_roots(
         &manifests,

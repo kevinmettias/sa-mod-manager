@@ -1,6 +1,20 @@
 //! The runtime checklist `inspect-game` prints: the executable and loader artefacts each game needs, and the GTA SA executable version.
 
-use super::{Path, game_executable_path, detect_cleo_runtime};
+use super::{Path, game_executable_path, detect_cleo_runtime, inspect_infrastructure};
+use crate::workspace::infrastructure::InfrastructureItem;
+
+/// One line per runtime-layer item, for a game whose package declares them.
+pub(super) fn print_infrastructure_items(items: &[InfrastructureItem])
+{
+    for item in items
+    {
+        println!(
+            "{:28} {}",
+            item.label,
+            if item.present { "present" } else { "missing" }
+        );
+    }
+}
 
 pub(super) fn print_game_infrastructure(
     game_root: &Path,
@@ -19,6 +33,12 @@ pub(super) fn print_game_infrastructure(
             if check.present { "present" } else { "missing" }
         );
     }
+    // The bootstrap rules above cover the runtimes the package checks itself.
+    let runtimes: Vec<InfrastructureItem> = inspect_infrastructure(game_root)
+        .into_iter()
+        .filter(|item| item.runtime_kind.is_some())
+        .collect();
+    print_infrastructure_items(&runtimes);
     if context.has_modloader_runtime()
     {
         println!("{:28} {}", "cleo runtime", detect_cleo_runtime(game_root));

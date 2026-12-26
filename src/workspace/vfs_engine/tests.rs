@@ -186,6 +186,7 @@ fn verifies_mounted_library_sources_and_reports_drift()
             kind: "direct".to_string(),
         }],
         files: Vec::new(),
+        archives: Vec::new(),
         notes: Vec::new(),
     };
     assert!(verify_vfs_drift(&root, &plan, &[]).is_empty());

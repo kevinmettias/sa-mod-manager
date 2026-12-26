@@ -5,16 +5,13 @@
 /// folders providing one asset never share a path, so the file conflicts
 /// cannot show them; ModLoader keeps the highest-priority copy, or merges a
 /// data file entry by entry.
-pub(crate) fn print_modloader_asset_conflicts(conflicts: &[crate::planning::ModLoaderConflict])
+pub(crate) fn print_modloader_asset_conflicts(conflicts: &[crate::planning::ModLoaderConflict], loader_label: &str)
 {
     if conflicts.is_empty()
     {
         return;
     }
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+
     println!(
         "{} {loader_label} asset conflict(s) (the highest priority wins when the game starts):",
         conflicts.len()

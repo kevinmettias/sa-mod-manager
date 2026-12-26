@@ -1,15 +1,18 @@
-//! Game-specific doctor findings for GTA IV and GTA V installs.
+//! Doctor findings for the shipped game packages and for the tools around any
+//! game.
 //!
-//! The host supplies package-resolved runtime log names and a provider hint
-//! callback; this crate owns the compiled game-install inspection and returns
-//! plain findings the manager appends to its report.
+//! Each game package's `diagnose` plugin answers through its own function in
+//! [`games`], from the neutral facts the host sends; this crate owns the game-install inspection
+//! and returns plain findings the manager appends to its report.
 
 mod compiled;
+mod diagnose;
 mod dump_timestamp;
 mod environment_integration;
 mod files;
 mod finding;
 mod game_version;
+pub mod games;
 mod gta_iv;
 mod gta_sa;
 mod gta_v;
@@ -27,7 +30,8 @@ pub use self::environment_integration::{
     SteamIntegrationInput, special_k_integration_findings, special_k_local_finding,
     steam_integration_findings,
 };
-pub use self::compiled::{CompiledDoctorInput, collect_compiled_doctor_findings};
+pub use self::compiled::diagnose;
+pub use self::diagnose::findings_json;
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::game_version::{
     GameVersionDoctorInput, IncompatibleModInput, collect_game_version_findings,
@@ -46,21 +50,10 @@ pub use self::modloader_log::{
     LOG_FINDING_LIMIT, LogClassification, LogLineRole, classify_log_line,
     collect_modloader_log_findings, collect_modloader_log_fields,
 };
-pub use self::saints_row::{SaintsRowContext, collect_saints_row_findings};
+pub use self::saints_row::{SaintsRowContext, SaintsRowEdition, collect_saints_row_findings};
 pub use self::unmanaged_modloader::{
     ModTargetInput, UnmanagedModloaderContext, collect_unmanaged_modloader_findings,
 };
-/// Provider-file name groups the compiled doctor contexts ask hints for.
-pub fn provider_hint_sets() -> &'static [&'static [&'static str]]
-{
-    return &[
-        &["dinput8.dll", "dsound.dll"],
-        &["ScriptHookDotNet.asi"],
-        &["ScriptHook.dll"],
-        &["dinput8.dll", "version.dll"],
-        &["ScriptHookV.dll"],
-    ];
-}
 
 pub use sa_mod_manager_cleo_runtime::{
     CleoDiagnostics, CleoRuntime, CleoScriptIssue, TextKeyConflict,

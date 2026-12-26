@@ -9,7 +9,6 @@ vortex = "gta4"
 services = true
 
 [ui]
-doctor_profile = "rage-iv"
 openiv_scaffold = true
 openiv_target = "GTAIV"
 openiv_game_name = "GTA IV"

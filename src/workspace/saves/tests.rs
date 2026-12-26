@@ -3,6 +3,8 @@
 use super::*;
 
 mod slot_scan;
+mod custom_strategy;
+mod failed_lookup;
 mod root_discovery;
 mod policy;
 mod save_provenance;

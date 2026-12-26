@@ -64,12 +64,17 @@ pub(crate) struct WorldMapLayout
     pub image: ImageSource,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
+    /// What this map lacks and why, in sentences for the user: the package's
+    /// own `no_markers`, and what loading the map on this install found.
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WorldMapFile
 {
+    /// Why the package has no marker layer. Required without one.
+    no_markers: Option<String>,
     image: ImageSchema,
     transform: TransformSchema,
     #[serde(default, rename = "layer")]
@@ -169,11 +174,35 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
             position_codec: codec.to_string(),
         });
     }
+    let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
     return Ok(WorldMapLayout {
         image,
         transform,
         layers,
+        notes,
     });
+}
+
+/// A map without marker layers must say why, so the reader is never left with
+/// an empty map and no reason.
+fn parse_no_markers(reason: Option<String>, without_layers: bool) -> Result<Vec<String>, AppError>
+{
+    return match (reason, without_layers)
+    {
+        (Some(reason), true) if !reason.trim().is_empty() =>
+        {
+            Ok(vec![format!("No markers: {reason}")])
+        }
+        (None, false) => Ok(Vec::new()),
+        (Some(_), false) => Err(AppError::Usage(
+            "world-map.toml has marker layers and `no_markers`; it needs one or the other"
+                .to_string(),
+        )),
+        (_, true) => Err(AppError::Usage(
+            "world-map.toml has no marker layer and does not say why; add `no_markers`"
+                .to_string(),
+        )),
+    };
 }
 
 fn parse_image_source(schema: &ImageSourceSchema) -> Result<ImageSource, AppError>

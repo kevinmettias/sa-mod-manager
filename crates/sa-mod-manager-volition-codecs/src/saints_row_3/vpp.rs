@@ -1,7 +1,9 @@
-//! Reading uncompressed VPP_PC version 6 packfiles used by Saints Row: The Third.
+//! Reading the VPP_PC version 6 packfiles of Saints Row: The Third, and picking
+//! the layout: the Remastered uses the same version number for a wider one.
 
 use std::io::{Read, Seek, SeekFrom};
 
+use super::remastered;
 use crate::prelude::*;
 use crate::saints_row_2::vpp::FileSource;
 
@@ -10,6 +12,20 @@ const VERSION: u32 = 6;
 const TABLE_OFFSET: u64 = 0x800;
 const ENTRY_SIZE: usize = 24;
 const ALIGN: u64 = 0x800;
+
+/// Archives inside an archive: the files of one streamed item.
+const CONTAINER_EXTENSION: &str = "str2_pc";
+
+/// Where an archive keeps one entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Entry
+{
+    pub(super) offset: u64,
+    /// Bytes the entry takes in the archive.
+    pub(super) stored_length: u64,
+    /// Its size when unpacked; `None` when it is stored as it is.
+    pub(super) unpacked_length: Option<u64>,
+}
 
 /// Parse a VPP_PC v6 archive index into lowercase entry names mapped to
 /// absolute archive range and length.
@@ -91,7 +107,56 @@ where
     return Ok(entries);
 }
 
-/// Read one named entry from a VPP_PC v6 archive through a file source.
+/// Read one entry of an archive in either layout.
+fn read_entry<R>(file_len: u64, name: &str, read: &mut R) -> Result<Option<Vec<u8>>, String>
+where
+    R: FnMut(u64, u64) -> Result<Vec<u8>, String>,
+{
+    let key = name.to_ascii_lowercase();
+    let found = match remastered::read_index(file_len, read)?
+    {
+        Some(entries) => entries.get(&key).copied(),
+        None => parse_vpp6_index(file_len, &mut *read)?
+            .get(&key)
+            .map(|&(offset, length)| Entry {
+                offset,
+                stored_length: length,
+                unpacked_length: None,
+            }),
+    };
+    let Some(entry) = found else
+    {
+        return Ok(None);
+    };
+    let stored = read(entry.offset, entry.stored_length)?;
+    return match entry.unpacked_length
+    {
+        None => Ok(Some(stored)),
+        Some(length) => remastered::unpack(&stored, length)
+            .map(Some)
+            .map_err(|reason| format!("entry `{name}`: {reason}")),
+    };
+}
+
+/// Read one entry of an archive that is an entry itself.
+fn read_nested_entry(archive: &[u8], name: &str) -> Result<Option<Vec<u8>>, String>
+{
+    let file_len = u64::try_from(archive.len()).unwrap_or(u64::MAX);
+    return read_entry(file_len, name, &mut |offset, length| {
+        let range = usize::try_from(offset)
+            .ok()
+            .zip(usize::try_from(length).ok())
+            .and_then(|(start, length)| Some(start..start.checked_add(length)?));
+        return range
+            .and_then(|range| archive.get(range))
+            .map(<[u8]>::to_vec)
+            .ok_or_else(|| "truncated range".to_string());
+    });
+}
+
+/// Read one named entry from a VPP_PC v6 archive through a file source. The
+/// Remastered keeps `<name>.cvbm_pc` inside the entry `<name>.str2_pc`, which is
+/// an archive too, so that one is looked in next.
 pub fn read_vpp6_entry_from<S: FileSource>(
     source: &S,
     archive: &str,
@@ -102,17 +167,23 @@ pub fn read_vpp6_entry_from<S: FileSource>(
     {
         return Ok(None);
     };
-    let entries = parse_vpp6_index(file_len, |offset, length| {
-        source.read_archive_range(archive, offset, length)
-    })
-    .map_err(|reason| format!("parse packfile {archive}: {reason}"))?;
-    let Some(&(offset, length)) = entries.get(&name.to_ascii_lowercase()) else
+    let mut read = |offset, length| source.read_archive_range(archive, offset, length);
+    let context = |reason| format!("parse packfile {archive}: {reason}");
+    if let Some(bytes) = read_entry(file_len, name, &mut read).map_err(context)?
+    {
+        return Ok(Some(bytes));
+    }
+    let Some((stem, _)) = name.rsplit_once('.') else
     {
         return Ok(None);
     };
-    return source
-        .read_archive_range(archive, offset, length)
-        .map(Some);
+    let container = format!("{stem}.{CONTAINER_EXTENSION}");
+    let Some(nested) = read_entry(file_len, &container, &mut read).map_err(context)? else
+    {
+        return Ok(None);
+    };
+    return read_nested_entry(&nested, name)
+        .map_err(|reason| format!("parse packfile {archive}, `{container}`: {reason}"));
 }
 
 pub(super) struct Archive
@@ -177,7 +248,7 @@ fn read_range_from(file: &mut fs::File, offset: u64, length: u64) -> Result<Vec<
     return Ok(out);
 }
 
-fn c_string(bytes: &[u8], offset: usize) -> Result<String, String>
+pub(super) fn c_string(bytes: &[u8], offset: usize) -> Result<String, String>
 {
     let Some(rest) = bytes.get(offset..) else
     {

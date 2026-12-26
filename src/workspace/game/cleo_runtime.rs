@@ -2,7 +2,7 @@
 //! CLEO runtime detection, inventory and health findings.
 
 use super::{Path, PathBuf};
-use crate::model::RuntimeKind;
+use crate::model::RuntimeCapability;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -123,7 +123,7 @@ pub(crate) fn cleo_layout(game_root: &Path) -> Option<CleoLayout>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let spec = context.infrastructure_spec()?;
-    let runtime = spec.runtime_for_kind(RuntimeKind::Cleo)?;
+    let runtime = spec.runtime_with(RuntimeCapability::ScriptInventory)?;
     let placement = context.placement_spec();
     let destination = |key: &str| -> Option<String> {
         return placement?

@@ -11,8 +11,8 @@ crate-type = ["cdylib"]
 workspace = true
 
 [dependencies]
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+sa-mod-manager-gta-sa-codec = { path = "../sa-mod-manager-gta-sa-codec" }
 sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
 sa-mod-manager-modloader-ini = { path = "../sa-mod-manager-modloader-ini" }
 sa-mod-manager-gta-sa-readme = { path = "../sa-mod-manager-gta-sa-readme" }
@@ -23,6 +23,9 @@ sa-mod-manager-cleo-runtime = { path = "../sa-mod-manager-cleo-runtime" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 sa-mod-manager-special-k = { path = "../sa-mod-manager-special-k" }
 sa-mod-manager-gta-sa-img = { path = "../sa-mod-manager-gta-sa-img" }
+sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
+sa-mod-manager-rage-package = { path = "../sa-mod-manager-rage-package" }
 sa-mod-manager-game-doctors = { path = "../sa-mod-manager-game-doctors" }
+sa-mod-manager-rage-codecs = { path = "../sa-mod-manager-rage-codecs" }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
 serde_json = "1"

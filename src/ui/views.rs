@@ -32,6 +32,9 @@ mod telemetry_tab;
 mod health_tab;
 mod saves_tab;
 mod completion_tab;
+mod save_picker;
+mod package_notice;
+mod state_marks;
 mod map_view;
 mod game_tab;
 
@@ -69,7 +72,7 @@ impl SanAndreasModUi
         {
             self.refresh_save_sessions();
         }
-        if self.tab == UiTab::Saves && self.save_panel.policy.is_none()
+        if matches!(self.tab, UiTab::Saves | UiTab::Completion | UiTab::Map) && self.save_panel.policy.is_none()
         {
             self.refresh_saves();
         }
@@ -85,24 +88,20 @@ impl SanAndreasModUi
         }
         ui.add_space(UI_TINY_GAP);
         let context = crate::game::GameContext::resolve(&self.game_root());
-        // The loader tab appears only when the loaded package declares a
-        // loader runtime; its label comes from that package's infrastructure data.
-        let loader_runtime = context.has_modloader_runtime();
+        // The loader tab appears only when the game's package declares a
+        // runtime with folder priorities; its label is that runtime's name.
         let loader_label = context
             .infrastructure_spec()
-            .and_then(|spec| {
-                spec.runtime_for_kind(RuntimeKind::Modloader)
-                    .map(|runtime| runtime.name.clone())
-            })
-            .or_else(|| ContentCategory::for_viewer(ContentViewerKind::LoaderFolders).map(|cat| cat.label()))
-            .unwrap_or_else(|| "Loader".to_string());
+            .and_then(|spec| return spec.runtime_with(RuntimeCapability::FolderPriorities))
+            .map(|runtime| return runtime.name.clone());
+        let loader_runtime = loader_label.is_some();
         if self.tab == UiTab::Loader && !loader_runtime
         {
             self.tab = UiTab::Game;
         }
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
-            if loader_runtime
+            if let Some(loader_label) = loader_label
             {
                 ui.selectable_value(&mut self.tab, UiTab::Loader, loader_label);
             }
@@ -118,10 +117,12 @@ impl SanAndreasModUi
             ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
         });
         ui.separator();
-        // Content and Library manage their own scrolling; wrap the rest so they
+        // Content, Library and the save views manage their own scrolling; wrap the rest so they
         // never overflow the pane.
         match self.tab
         {
+            UiTab::Completion => self.completion_panel(ui),
+            UiTab::Map => self.map_panel(ui),
             UiTab::Content => self.content_panel(ui),
             UiTab::Mods => self.mods_panel(ui),
             other => {
@@ -135,8 +136,6 @@ impl SanAndreasModUi
                         UiTab::Telemetry => self.telemetry_panel(ui),
                         UiTab::Health => self.health_panel(ui),
                         UiTab::Saves => self.saves_panel(ui),
-                        UiTab::Completion => self.completion_panel(ui),
-                        UiTab::Map => self.map_panel(ui),
                         UiTab::Game => self.game_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),

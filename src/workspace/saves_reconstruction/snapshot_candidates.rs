@@ -1,5 +1,6 @@
 //! Which files in a save folder each game's snapshot kind takes.
 
+use crate::capabilities::SaveMatcher;
 use crate::prelude::{
     AppError, ErrorContext, OsStr, Path, PathBuf, SaveRules,
     collect_files_recursive, fs,
@@ -16,43 +17,15 @@ pub(crate) fn snapshot_candidates_for_rules(
     {
         return Ok(Vec::new());
     };
-    let Some(strategy) = spec.strategy.as_ref() else
+    let rules = match SaveMatcher::resolve(spec)?
     {
-        return Ok(Vec::new());
+        SaveMatcher::Rules(rules) => rules,
+        SaveMatcher::Plugin(plugin) =>
+        {
+            return crate::workspace::saves::snapshot_candidates_with_plugin(&plugin, root);
+        }
     };
-    if let crate::game::SaveStrategy::Custom(strategy_text) = strategy
-    {
-        let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
-            return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
-        })?;
-        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-        let plugin = crate::capabilities::global_strategy_plugin(
-            crate::model::StrategyConcern::Saves,
-            &strategy_id,
-            &catalogs,
-        )?
-        .ok_or_else(|| {
-            return AppError::Usage(format!(
-                "saves strategy `{strategy_id}` has no plugin declared for the saves concern"
-            ));
-        })?;
-        return crate::workspace::saves::snapshot_candidates_with_plugin(
-            &plugin,
-            root,
-            &strategy_id,
-        );
-    }
-    let files = match strategy
-    {
-        crate::game::SaveStrategy::RuleScan => rule_scan_files(root, spec)?,
-        crate::game::SaveStrategy::Custom(_) => Vec::new(),
-    };
-    let extra_files: Vec<String> = spec
-        .snapshot_extra_files
-        .iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    let mut selected: Vec<PathBuf> = files
+    let mut selected: Vec<PathBuf> = rule_scan_files(root, spec)?
         .into_iter()
         .filter(|path| {
             let name = path
@@ -60,14 +33,12 @@ pub(crate) fn snapshot_candidates_for_rules(
                 .and_then(OsStr::to_str)
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            if spec.is_snapshot_excluded(&name)
+            if rules.is_snapshot_excluded(&name)
                 || super::super::save_sets::is_cloud_sync_path(&name)
             {
                 return false;
             }
-            if spec.matches_file_name(&name)
-                || extra_files.contains(&name)
-                || spec.matches_snapshot_pattern(&name)
+            if rules.recognise(&name).is_some() || rules.is_snapshot_extra(&name)
             {
                 return true;
             }

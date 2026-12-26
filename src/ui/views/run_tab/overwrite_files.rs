@@ -21,7 +21,8 @@ impl SanAndreasModUi
             ui.weak("Run Analyze content (left panel) to detect unmanaged files.");
             return;
         }
-        let mut area_words: Vec<String> = crate::constants::loader_component_words();
+        let categories = self.content_categories();
+        let mut area_words: Vec<String> = categories.loader_folders().folder().map(str::to_string).into_iter().collect();
         for word in crate::constants::script_component_words()
         {
             if !area_words.contains(&word)

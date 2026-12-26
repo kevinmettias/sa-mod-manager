@@ -26,6 +26,21 @@ fn game_inspects_the_folder_it_is_given()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// What the doctor says about a game whose save folder the environment names.
+fn doctor_with_a_save_folder(
+    root: &std::path::Path,
+    game_folder: &str,
+    env: &[(&str, &str)],
+) -> serde_json::Value
+{
+    let saves = root.join("doctor-saves");
+    fs::create_dir_all(&saves).expect("create save folder");
+    let saves = saves.display().to_string();
+    let env = [env, &[("SA_MOD_MANAGER_SAVE_ROOT", saves.as_str())]].concat();
+    let output = run_with_env(root, &["doctor", "--json", "--game", game_folder], &env);
+    return serde_json::from_slice(&output.stdout).expect("parse doctor json");
+}
+
 #[test]
 fn an_external_package_game_is_discovered_and_placed_by_its_package()
 {
@@ -493,12 +508,13 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         Some("seventh-proxy")
     );
     assert_eq!(report.pointer("/checks/0/ok").and_then(serde_json::Value::as_bool), Some(true));
-    let doctor = run_with_env(
-        &root,
-        &["doctor", "--json", "--game", &game.display().to_string()],
-        &env,
+    let game_folder = game.display().to_string();
+    let unlocated = run_failing_with_env(&root, &["doctor", "--json", "--game", &game_folder], &env);
+    assert!(
+        String::from_utf8_lossy(&unlocated.stdout).contains("saves.unresolved"),
+        "a package that declares saves and names no folder for them gets a warning"
     );
-    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let doctor = doctor_with_a_save_folder(&root, &game_folder, &env);
     let engine_findings = doctor
         .pointer("/findings")
         .and_then(serde_json::Value::as_array)
@@ -682,8 +698,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
         "the external game's bundle is refused by another game: {refused_text}"
     );
     fs::remove_dir_all(&other_game).expect("remove other game folder");
-    let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
-    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let doctor = doctor_with_a_save_folder(&root, &game_arg, &env);
     let active_findings = doctor
         .pointer("/findings")
         .and_then(serde_json::Value::as_array)
@@ -1015,12 +1030,12 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     let order: serde_json::Value = serde_json::from_slice(&order.stdout).expect("parse load order");
     assert_eq!(
         order.pointer("/order/0/id").and_then(serde_json::Value::as_str),
-        Some("alpha-mod"),
-        "the package load-order policy sorts alphabetically over profile order: {order}"
+        Some("seventh-mod"),
+        "the planner keeps the order the user set, like a run does: {order}"
     );
     assert_eq!(
         order.pointer("/order/1/id").and_then(serde_json::Value::as_str),
-        Some("seventh-mod"),
+        Some("alpha-mod"),
         "{order}"
     );
     let preflight = run_with_env(
@@ -1290,8 +1305,7 @@ fn an_external_package_game_can_be_launched_through_its_package()
         "engine inspection recognizes the package-declared loader: {engine}"
     );
     run_with_env(&root, &["init", "--game", &game_arg], &env);
-    let doctor = run_with_env(&root, &["doctor", "--json", "--game", &game_arg], &env);
-    let doctor: serde_json::Value = serde_json::from_slice(&doctor.stdout).expect("parse doctor json");
+    let doctor = doctor_with_a_save_folder(&root, &game_arg, &env);
     let findings = doctor
         .pointer("/findings")
         .and_then(serde_json::Value::as_array)

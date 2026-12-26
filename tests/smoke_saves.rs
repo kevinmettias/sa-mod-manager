@@ -25,6 +25,7 @@ fn repo_fixture(relative: &[&str]) -> PathBuf
 }
 
 #[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_reader()
 {
     let root = temp_root("save-routing");

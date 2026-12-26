@@ -244,7 +244,7 @@ pub(in crate::cli) fn handle_conflicts_command(arguments: Vec<String>) -> Result
             );
         }
     }
-    print_modloader_asset_conflicts(&modloader);
+    print_modloader_asset_conflicts(&modloader, &crate::workspace::loader_label(&game_root));
     print_shared_non_file_conflicts(&cross_kind, &bootstrap);
     if !step_targets.unreadable.is_empty()
     {

@@ -11,7 +11,7 @@ fn winner_overrides_suppress_losing_mods()
         unix_now()
     ));
     fs::create_dir_all(&root).expect("create fixture");
-    let winners = BTreeMap::from([("CLEO/shared.cs".to_string(), "winner".to_string())]);
+    let winners = WinnerClaims::from_rules(BTreeMap::from([("CLEO/shared.cs".to_string(), "winner".to_string())]));
     let dest = root.join("CLEO").join("shared.cs");
     let losing = CopyPolicy {
         skip: &[],
@@ -73,7 +73,7 @@ fn winner_overrides_suppress_losing_mods()
         vec!["winner".to_string()]
     );
     assert!(winner_claims(&winners, "data/other.cs").is_empty());
-    let with_name_only = BTreeMap::from([("shared.cs".to_string(), "winner".to_string())]);
+    let with_name_only = WinnerClaims::from_rules(BTreeMap::from([("shared.cs".to_string(), "winner".to_string())]));
     assert_eq!(
         winner_claims(&with_name_only, "CLEO/shared.cs"),
         vec!["winner".to_string()]

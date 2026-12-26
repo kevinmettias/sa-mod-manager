@@ -1,0 +1,159 @@
+//! Which part of the map the canvas shows: the zoom and the picture point in
+//! its middle. Both are independent of the window's size, so resizing keeps
+//! the place in view.
+
+use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
+
+/// The whole map fits the canvas.
+const WHOLE_MAP: f32 = 1.0;
+
+/// How far out the wheel can go.
+const FARTHEST: f32 = 0.5;
+
+/// Screen points one picture pixel may cover at the closest zoom.
+const CLOSEST_PIXEL: f32 = 8.0;
+
+const MIDDLE: Pos2 = pos2(0.5, 0.5);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct MapCamera
+{
+    /// 1 shows the whole map.
+    pub(in crate::ui) zoom: f32,
+    /// The picture point in the middle of the canvas, 0 to 1 on both axes.
+    pub(in crate::ui) center: Pos2,
+}
+
+impl Default for MapCamera
+{
+    fn default() -> Self
+    {
+        return Self {
+            zoom: WHOLE_MAP,
+            center: MIDDLE,
+        };
+    }
+}
+
+impl MapCamera
+{
+    /// Where the picture lies on screen, in its own proportions.
+    pub(in crate::ui) fn placed(&self, canvas: Rect, picture: Vec2) -> Rect
+    {
+        let fit = fit_scale(canvas, picture);
+        let size = vec2(picture.x * fit * self.zoom, picture.y * fit * self.zoom);
+        let middle = canvas.center();
+        let corner = pos2(middle.x - self.center.x * size.x, middle.y - self.center.y * size.y);
+        return Rect::from_min_size(corner, size);
+    }
+
+    pub(in crate::ui) fn drag(&mut self, canvas: Rect, picture: Vec2, moved: Vec2)
+    {
+        let size = self.placed(canvas, picture).size();
+        self.set_center(pos2(self.center.x - moved.x / size.x, self.center.y - moved.y / size.y));
+    }
+
+    /// Zoom by `factor` while the picture point under `pointer` stays there.
+    pub(in crate::ui) fn zoom_about(&mut self, canvas: Rect, picture: Vec2, pointer: Pos2, factor: f32)
+    {
+        let before = self.placed(canvas, picture);
+        let closest = (CLOSEST_PIXEL / fit_scale(canvas, picture)).max(WHOLE_MAP);
+        let held = pos2(
+            (pointer.x - before.min.x) / before.width(),
+            (pointer.y - before.min.y) / before.height(),
+        );
+        self.zoom = (self.zoom * factor).clamp(FARTHEST, closest);
+        let size = self.placed(canvas, picture).size();
+        let middle = canvas.center();
+        self.set_center(pos2(
+            held.x - (pointer.x - middle.x) / size.x,
+            held.y - (pointer.y - middle.y) / size.y,
+        ));
+    }
+
+    /// Bring one picture point to the middle, at least `zoom` close.
+    pub(in crate::ui) fn look_at(&mut self, point: Pos2, zoom: f32)
+    {
+        self.zoom = self.zoom.max(zoom);
+        self.set_center(point);
+    }
+
+    /// The middle of the canvas always stays on the picture, so the map cannot
+    /// be dragged out of sight.
+    fn set_center(&mut self, center: Pos2)
+    {
+        self.center = center.clamp(pos2(0.0, 0.0), pos2(1.0, 1.0));
+    }
+}
+
+/// Screen points per picture pixel when the whole picture just fits.
+fn fit_scale(canvas: Rect, picture: Vec2) -> f32
+{
+    let scale = (canvas.width() / picture.x).min(canvas.height() / picture.y);
+    return if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    const CANVAS: Rect = Rect { min: pos2(100.0, 50.0), max: pos2(900.0, 450.0) };
+    const PICTURE: Vec2 = vec2(2048.0, 3072.0);
+
+    fn assert_near(left: Pos2, right: Pos2)
+    {
+        assert!(left.distance(right) < 0.01, "{left:?} is not {right:?}");
+    }
+
+    #[test]
+    fn the_whole_map_fits_in_its_own_proportions()
+    {
+        let placed = MapCamera::default().placed(CANVAS, PICTURE);
+        assert_near(placed.center(), CANVAS.center());
+        assert!((placed.height() - CANVAS.height()).abs() < 0.01);
+        assert!((placed.width() / placed.height() - 2.0 / 3.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn zooming_keeps_the_place_under_the_pointer()
+    {
+        let mut camera = MapCamera::default();
+        let pointer = pos2(440.0, 300.0);
+        let before = camera.placed(CANVAS, PICTURE);
+        let held = (pointer - before.min) / before.size();
+        camera.zoom_about(CANVAS, PICTURE, pointer, 3.0);
+        let after = camera.placed(CANVAS, PICTURE);
+        assert!((camera.zoom - 3.0).abs() < 0.001);
+        assert_near(after.min + held * after.size(), pointer);
+    }
+
+    #[test]
+    fn dragging_moves_the_map_with_the_pointer_and_never_out_of_sight()
+    {
+        let mut camera = MapCamera { zoom: 4.0, ..MapCamera::default() };
+        let before = camera.placed(CANVAS, PICTURE);
+        camera.drag(CANVAS, PICTURE, vec2(30.0, -20.0));
+        let after = camera.placed(CANVAS, PICTURE);
+        assert_near(after.min, before.min + vec2(30.0, -20.0));
+
+        camera.drag(CANVAS, PICTURE, vec2(1.0e6, 1.0e6));
+        assert!(camera.placed(CANVAS, PICTURE).contains(CANVAS.center()));
+    }
+
+    #[test]
+    fn zoom_has_limits_and_looking_at_a_place_centres_it()
+    {
+        let mut camera = MapCamera::default();
+        camera.zoom_about(CANVAS, PICTURE, CANVAS.center(), 1.0e9);
+        let pixel = camera.placed(CANVAS, PICTURE).width() / PICTURE.x;
+        assert!((pixel - CLOSEST_PIXEL).abs() < 0.01, "{pixel}");
+        camera.zoom_about(CANVAS, PICTURE, CANVAS.center(), 1.0e-9);
+        assert!((camera.zoom - FARTHEST).abs() < 0.001);
+
+        camera.look_at(pos2(0.25, 0.75), 5.0);
+        let placed = camera.placed(CANVAS, PICTURE);
+        assert!((camera.zoom - 5.0).abs() < 0.001);
+        assert_near(placed.min + vec2(0.25, 0.75) * placed.size(), CANVAS.center());
+    }
+}

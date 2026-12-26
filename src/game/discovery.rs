@@ -2,7 +2,7 @@
 //! definitions, plus the game root a user-supplied path resolves to.
 
 use super::{log_warn, Path, GameInstall, GameId, GameVariant, StrategySelection, fs, PathBuf, safe_name};
-use crate::capabilities::package_store::{LoadedPackage, PackageSet};
+use crate::capabilities::package_store::{LoadedPackage, PackageSet, platform_packages};
 
 /// Inspect one directory as a game root (or a Steam wrapper containing a nested
 /// game root). Returns `None` when no loaded package declares a matching
@@ -10,7 +10,7 @@ use crate::capabilities::package_store::{LoadedPackage, PackageSet};
 // multi-match-resolution: single-install discovery
 pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
 {
-    let mut installs = matching_installs(root);
+    let mut installs = matching_installs_with_packages(root, &platform_packages()?);
     if installs.len() == 1
     {
         return installs.pop();
@@ -21,43 +21,6 @@ pub(crate) fn discover_install_at(root: &Path) -> Option<GameInstall>
 /// Every loaded package whose discovery markers are present at `root`, in
 /// package-id order. One root normally matches at most one; more than one is
 /// an ambiguous resolution, not a silent first-wins choice.
-pub(crate) fn matching_installs(root: &Path) -> Vec<GameInstall>
-{
-    let Some(packages) = platform_packages() else
-    {
-        return Vec::new();
-    };
-    return matching_installs_with_packages(root, packages.as_ref());
-}
-
-type PackageSignature = crate::capabilities::package_store::PackageRootsSignature;
-
-/// Load the platform package registry, reusing the parsed set while every
-/// file under each package root is unchanged. Discovery runs often in one
-/// command or UI frame; re-parsing and hashing every package each time is
-/// needlessly expensive.
-pub(crate) fn platform_packages() -> Option<std::sync::Arc<PackageSet>>
-{
-    static CACHE: std::sync::OnceLock<
-        std::sync::Mutex<Option<(PackageSignature, std::sync::Arc<PackageSet>)>>,
-    > = std::sync::OnceLock::new();
-    let roots = crate::capabilities::platform_package_roots().ok()?;
-    let signature = crate::capabilities::package_store::package_roots_signature(&roots);
-    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(None));
-    let mut guard = cache
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some((known, packages)) = guard.as_ref()
-        && *known == signature
-    {
-        return Some(packages.clone());
-    }
-    let packages = std::sync::Arc::new(crate::capabilities::load_packages(&roots).ok()?);
-    *guard = Some((signature, packages.clone()));
-    return Some(packages);
-}
-
-/// Package-driven install matches for a caller-supplied package registry.
 pub(crate) fn matching_installs_with_packages(
     root: &Path,
     packages: &PackageSet,
@@ -264,10 +227,13 @@ pub(super) fn install_from_package(
             .filter(|executable| game_root.join(executable).is_file())
             .cloned()
             .collect();
-        if executables.is_empty()
+        let Some(evidence) = executables
+            .first()
+            .map(|executable| return format!("executable: {}", game_root.join(executable).display()))
+        else
         {
             continue;
-        }
+        };
         for executable in &variant.optional_executables
         {
             if game_root.join(executable).is_file() && !executables.contains(executable)
@@ -286,10 +252,7 @@ pub(super) fn install_from_package(
         variants.push(GameVariant {
             id: variant.id.clone(),
             display_name: variant.display_name.clone(),
-            evidence: vec![format!(
-                "executable: {}",
-                game_root.join(&executables[0]).display()
-            )],
+            evidence: vec![evidence],
             executables,
             episodes,
             strategies: strategies.clone(),
@@ -378,9 +341,7 @@ pub(super) fn without_stray_quote(path: &Path) -> PathBuf
 /// never walk an entire drive.
 pub(crate) fn discover_installs(roots: &[PathBuf]) -> Vec<GameInstall>
 {
-    let packages = platform_packages()
-        .unwrap_or_else(|| std::sync::Arc::new(PackageSet::default()));
-    return discover_installs_with_packages(roots, packages.as_ref());
+    return discover_installs_with_packages(roots, &platform_packages().unwrap_or_default());
 }
 
 /// Discover installs under each root using a caller-supplied package registry.

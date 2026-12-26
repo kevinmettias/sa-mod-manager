@@ -220,8 +220,9 @@ fn rewording_a_game_version_label_leaves_the_environment_current()
     let path = state_directory(&root).join("game").join("version.json");
     let mut record: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&path).fixture("read the record")).fixture("parse the record");
-    let display = record.get("display").and_then(serde_json::Value::as_str).fixture("a label").to_string();
-    record["display"] = serde_json::Value::String(format!("{display}: reworded"));
+    let label = record.get_mut("display").fixture("a label");
+    let display = label.as_str().fixture("the label is text").to_string();
+    *label = serde_json::Value::String(format!("{display}: reworded"));
     fs::write(&path, record.to_string()).fixture("reword the label");
 
     let status = environment_status(&root, "p").fixture("status after the rewording");

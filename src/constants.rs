@@ -23,8 +23,6 @@
 // dispatch-table-exempt: crates/sa-mod-manager-volition-codecs/
 // dispatch-table-exempt: crates/sa-mod-manager-wasm-codec-guest/
 // dispatch-table-exempt: src/cli/
-use crate::prelude::*;
-
 /// CLEO script extensions (no leading dot) declared by loaded packages'
 /// component rules for the `cleo` component.
 pub(crate) fn script_extensions() -> Vec<String>
@@ -109,7 +107,9 @@ pub(crate) fn component_suffix_mentioned(lower: &str, role: &str) -> bool
 }
 
 /// Folder-name words loaded packages' component rules declare for ModLoader
-/// content, lowercased and stripped of path separators.
+/// content, lowercased and stripped of path separators. They recognise the
+/// parts of an unpacked archive and of a readme; where a game's loader reads
+/// its mods from is `planning::LoaderFolders`.
 pub(crate) fn loader_component_words() -> Vec<String>
 {
     let mut words = Vec::new();
@@ -131,7 +131,8 @@ pub(crate) fn loader_component_words() -> Vec<String>
     return words;
 }
 
-/// Whether a path segment is one of the package-declared ModLoader folder words.
+/// Whether a folder in an archive has one of the package-declared ModLoader
+/// folder words for its name.
 pub(crate) fn is_loader_folder_word(part: &str) -> bool
 {
     let lower = part.to_ascii_lowercase();
@@ -172,118 +173,36 @@ pub(crate) fn is_script_folder_word(part: &str) -> bool
         .any(|word| lower == *word);
 }
 
-/// Executable and loader names contributed by loaded packages' `discovery`
-/// capabilities. Loaded once per process; adding a package takes effect on
-/// the next run of the manager.
-fn package_runtime_names() -> &'static (Vec<String>, Vec<String>)
+/// The loaded packages these predicates answer from. They are asked deep in
+/// per-file classification, where no caller holds a package set, so they read
+/// the shared snapshot, which follows edits to the package files.
+fn loaded_packages() -> crate::capabilities::package_store::PackageSet
 {
-    static NAMES: std::sync::OnceLock<(Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
-    return NAMES.get_or_init(|| {
-        let mut executables = Vec::new();
-        let mut loaders = Vec::new();
-        let Ok(roots) = crate::capabilities::platform_package_roots() else
-        {
-            return (executables, loaders);
-        };
-        let Ok(packages) = crate::capabilities::load_packages(&roots) else
-        {
-            return (executables, loaders);
-        };
-        for record in packages.records()
-        {
-            let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
-            {
-                continue;
-            };
-            let Some(discovery) = &package.discovery else
-            {
-                continue;
-            };
-            for executable in &discovery.executables
-            {
-                executables.push(executable.to_ascii_lowercase());
-            }
-            for loader in &discovery.loaders
-            {
-                loaders.push(loader.to_ascii_lowercase());
-            }
-        }
-        executables.sort();
-        executables.dedup();
-        loaders.sort();
-        loaders.dedup();
-        return (executables, loaders);
-    });
-}
-
-type PackageMergeRules = (Vec<String>, Vec<String>, Vec<String>);
-
-fn package_merge_rules() -> &'static PackageMergeRules
-{
-    static RULES: std::sync::OnceLock<PackageMergeRules> = std::sync::OnceLock::new();
-    return RULES.get_or_init(|| {
-        let mut mergeable_files = Vec::new();
-        let mut mergeable_suffixes = Vec::new();
-        let mut override_only = Vec::new();
-        let Ok(roots) = crate::capabilities::platform_package_roots() else
-        {
-            return (mergeable_files, mergeable_suffixes, override_only);
-        };
-        let Ok(packages) = crate::capabilities::load_packages(&roots) else
-        {
-            return (mergeable_files, mergeable_suffixes, override_only);
-        };
-        for record in packages.records()
-        {
-            let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
-            {
-                continue;
-            };
-            let Some(compatibility) = &package.compatibility else
-            {
-                continue;
-            };
-            for name in &compatibility.content.mergeable_files
-            {
-                if !mergeable_files.contains(name)
-                {
-                    mergeable_files.push(name.clone());
-                }
-            }
-            for suffix in &compatibility.content.mergeable_suffixes
-            {
-                if !mergeable_suffixes.contains(suffix)
-                {
-                    mergeable_suffixes.push(suffix.clone());
-                }
-            }
-            for name in &compatibility.content.override_only_loader_data
-            {
-                if !override_only.contains(name)
-                {
-                    override_only.push(name.clone());
-                }
-            }
-        }
-        return (mergeable_files, mergeable_suffixes, override_only);
-    });
+    return crate::capabilities::package_store::platform_packages().unwrap_or_default();
 }
 
 /// Whether a lowercased resource file name is merged by record inside a
 /// ModLoader-style mod folder, per the loaded package's compatibility rules.
 pub(crate) fn is_package_mergeable_resource_file(name: &str) -> bool
 {
-    let (files, suffixes, _) = package_merge_rules();
-    return files.iter().any(|known| known == name)
-        || suffixes.iter().any(|suffix| name.ends_with(suffix.as_str()));
+    let packages = loaded_packages();
+    let rules = packages.resource_merge_rules();
+    return rules.mergeable_files.iter().any(|known| known == name)
+        || rules
+            .mergeable_suffixes
+            .iter()
+            .any(|suffix| name.ends_with(suffix.as_str()));
 }
 
 /// Whether a lowercased loader data file name is read by name from a mod
 /// folder without record merging, per the loaded package's rules.
 pub(crate) fn is_package_override_only_loader_data(name: &str) -> bool
 {
-    let (_, _, override_only) = package_merge_rules();
-    return override_only.iter().any(|known| known == name);
+    return loaded_packages()
+        .resource_merge_rules()
+        .override_only_loader_data
+        .iter()
+        .any(|known| known == name);
 }
 
 /// Whether `name` is a loader/proxy file name a loaded package declares.
@@ -291,7 +210,11 @@ pub(crate) fn is_package_override_only_loader_data(name: &str) -> bool
 pub(crate) fn is_loader_proxy_file_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    return package_runtime_names().1.iter().any(|known| known == &lower);
+    return loaded_packages()
+        .runtime_names()
+        .loaders
+        .iter()
+        .any(|known| known == &lower);
 }
 
 /// Whether `name` is a game executable a loaded package declares. Compared
@@ -299,7 +222,11 @@ pub(crate) fn is_loader_proxy_file_name(name: &str) -> bool
 pub(crate) fn is_game_executable_name(name: &str) -> bool
 {
     let lower = name.to_ascii_lowercase();
-    return package_runtime_names().0.iter().any(|known| known == &lower);
+    return loaded_packages()
+        .runtime_names()
+        .executables
+        .iter()
+        .any(|known| known == &lower);
 }
 
 /// Whether `name` is any runtime-layer file (a game executable or loader
@@ -313,5 +240,5 @@ pub(crate) fn is_runtime_layer_name(name: &str) -> bool
 /// process detection.
 pub(crate) fn all_game_executable_names() -> Vec<String>
 {
-    return package_runtime_names().0.clone();
+    return loaded_packages().runtime_names().executables.clone();
 }

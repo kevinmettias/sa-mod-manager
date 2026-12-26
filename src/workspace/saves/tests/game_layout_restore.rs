@@ -21,7 +21,7 @@ fn saints_row3_snapshots_restore_remote_saves()
         adapter: GameId::parse("saints-row-3-remastered").ok(),
         package_saves: Some(saints_row3_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
         retention: SAMPLE_RETENTION,
     };
@@ -67,7 +67,7 @@ fn saints_row2_snapshots_restore_bbsave_files()
         adapter: GameId::parse("saints-row-2").ok(),
         package_saves: Some(saints_row2_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
         retention: SAMPLE_RETENTION,
     };
@@ -106,7 +106,7 @@ fn gta_v_snapshots_restore_profile_subfolders()
         adapter: GameId::parse("gta-v").ok(),
         package_saves: Some(rockstar_profile_save_spec("sgta5")),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
         retention: SAMPLE_RETENTION,
     };
@@ -141,7 +141,7 @@ fn gta_iv_snapshots_preserve_profile_subfolders()
         adapter: GameId::parse("gta-iv").ok(),
         package_saves: Some(rockstar_profile_save_spec("sgta4")),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: state_directory(&root).join("save-backups"),
         retention: SAMPLE_RETENTION,
     };

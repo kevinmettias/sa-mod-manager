@@ -43,7 +43,7 @@ pub(in crate::planning) fn apply_generated_bytes_with_journal(
     let game_root = context.game_root;
     let backup_root = context.backup_root;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
-    journal_destination_state(dest, game_root, backup_root, &journal)?;
+    journal_destination_state(dest, game_root, backup_root, &journal, context.ledger)?;
     sync_shared_journal(&journal)?;
     let written_hash = write_and_hash(content, dest)?;
     // The synthetic "source" field is only journal metadata (rollback keys on the

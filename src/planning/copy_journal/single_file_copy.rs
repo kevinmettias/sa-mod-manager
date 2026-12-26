@@ -3,7 +3,8 @@
 // this lock guards leaf state and is never taken while another lock is held, so a standard mutex has no ordering relationship to the workspace lock
 use std::sync::Mutex;
 use super::{log_warn, log_debug, Path, PathBuf, CopyJournalContext, CopyPolicy, AppError, install_root_destination, RootShape, protected_file_kind, Write, escape_value, should_skip_file, has_destination_winner_allowance, destination_is_identical, prepare_contained_parent, SharedJournal, journal_destination_state, sync_shared_journal, write_copy_line};
-use super::deployment::{DeployAction, apply_archive_replacement, copy_or_link_and_hash};
+use super::ledger::OwedArchiveEdit;
+use super::deployment::{DeployAction, copy_or_link_and_hash};
 
 /// Journaled copy of a single-file install root. The configured target is a
 /// directory; the file keeps its own name inside it (`source = "spreadfix.asi"`,
@@ -23,7 +24,7 @@ pub(super) fn apply_single_file_with_journal(
         ))
     })?;
     let dest = install_root_destination(source_abs, source_abs, target_root, RootShape::SingleFile);
-    if let Some(kind) = protected_file_kind(source_abs, &dest, context.game_root)
+    if let Some(kind) = protected_file_kind(source_abs, &dest, context.game_root)?
     {
         writeln!(
             context.journal,
@@ -79,21 +80,12 @@ pub(super) fn apply_single_file_with_journal(
         log_debug!("skipped by deployment strategy: {}", name.to_string_lossy());
         return Ok(());
     }
-    if let DeployAction::ArchiveReplace { archive, entry, payload } = &action
+    if let DeployAction::ArchiveReplace(edit) = action
     {
-        let canonical_game_root = context.game_root.canonicalize()?;
-        prepare_contained_parent(&archive, &canonical_game_root, &mut *context.journal)?;
-        let journal: SharedJournal = Mutex::new(&mut *context.journal);
-        apply_archive_replacement(
-            archive,
-            entry,
-            payload,
-            context.game_root,
-            context.backup_root,
-            &journal,
-        )?;
+        context.ledger.owe(OwedArchiveEdit { mod_id: mod_id.to_string(), target: relative_dest, edit });
         return Ok(());
     }
+    context.ledger.forget_archive(&relative_dest);
     // A repeated run over a single-file root (a root-level `.asi`, or an
     // adopted file already in place) must be as incremental as the tree path:
     // identical bytes are neither backed up nor rewritten.
@@ -105,7 +97,7 @@ pub(super) fn apply_single_file_with_journal(
     let canonical_game_root = context.game_root.canonicalize()?;
     prepare_contained_parent(&dest, &canonical_game_root, &mut *context.journal)?;
     let journal: SharedJournal = Mutex::new(&mut *context.journal);
-    journal_destination_state(&dest, context.game_root, context.backup_root, &journal)?;
+    journal_destination_state(&dest, context.game_root, context.backup_root, &journal, context.ledger)?;
     sync_shared_journal(&journal)?;
     let copied_hash = copy_or_link_and_hash(source_abs, &dest, action == DeployAction::Link)?;
     write_copy_line(&journal, source_abs, &dest, &copied_hash)?;

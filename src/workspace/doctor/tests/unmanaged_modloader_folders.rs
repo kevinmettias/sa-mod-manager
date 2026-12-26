@@ -30,8 +30,7 @@ fn matched_unmanaged_folders_are_not_advertised_as_adoptable()
     )
     .expect("write fixture");
 
-    let mut findings = Vec::new();
-    super::super::collect_unmanaged_modloader_findings(&root, &root, &mut findings);
+    let findings = collect_doctor_report(&root).fixture("doctor report").findings;
     let matched = findings
         .iter()
         .find(|finding| finding.id == "modloader.unmanaged_matched_folder")
@@ -95,8 +94,7 @@ fn identity_root_override_marks_the_live_folder_managed()
     .expect("write fixture");
     set_active_profile(&root, "stress").expect("set active profile");
 
-    let mut findings = Vec::new();
-    super::super::collect_unmanaged_modloader_findings(&root, &root, &mut findings);
+    let findings = collect_doctor_report(&root).fixture("doctor report").findings;
     assert!(
         !findings
             .iter()
@@ -146,10 +144,13 @@ fn a_folder_a_permanent_install_wrote_is_not_reported_unmanaged()
         panic!("the install wrote one ModLoader folder: {installed:?}");
     };
 
-    let mut findings = Vec::new();
-    super::super::collect_unmanaged_modloader_findings(&game, &game, &mut findings);
+    let findings = collect_doctor_report(&game).fixture("doctor report").findings;
 
-    let reported: Vec<&String> = findings.iter().flat_map(|finding| finding.evidence.iter()).collect();
+    let reported: Vec<&String> = findings
+        .iter()
+        .filter(|finding| return finding.id.starts_with("modloader.unmanaged"))
+        .flat_map(|finding| finding.evidence.iter())
+        .collect();
     assert!(!reported.contains(&installed_folder), "the installed folder is managed: {reported:?}");
     assert!(reported.iter().any(|item| *item == "Mystery Mod"), "a hand-made folder still is: {reported:?}");
     remove_fixture(&root);

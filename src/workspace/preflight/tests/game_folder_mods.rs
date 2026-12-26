@@ -70,16 +70,17 @@ fn a_disabled_mod_whose_files_lie_in_the_game_is_named()
     // A mod adopted where it lies (`scripts/` here) has its files in the
     // game folder whether the profile enables it or not. Disabling it in
     // a profile planned nothing and said nothing, and the game went on
-    // loading it. A ModLoader folder is the exception: the run's
-    // IgnoreMods keeps ModLoader from loading a disabled one.
+    // loading it. A ModLoader folder is the exception where ModLoader runs:
+    // the run's IgnoreMods keeps it from loading a disabled one. On a game
+    // without ModLoader nothing leaves that folder out either.
     // The check is the same on every game, not only San Andreas.
-    for exe in ["gta_sa.exe", "GTA5.exe"]
+    for (exe, has_loader) in [("gta_sa.exe", true), ("GTA5.exe", false)]
     {
-        assert_disabled_in_place_named(exe);
+        assert_disabled_in_place_named(exe, has_loader);
     }
 }
 
-pub(super) fn assert_disabled_in_place_named(exe: &str)
+pub(super) fn assert_disabled_in_place_named(exe: &str, has_loader: bool)
 {
     let root = env::temp_dir().join(format!(
         "sa-mod-manager-preflight-disabled-in-place-{}-{}-{}",
@@ -112,6 +113,6 @@ pub(super) fn assert_disabled_in_place_named(exe: &str)
 
     let named: Vec<&String> = report.warnings.iter().filter(|warning| warning.contains("disabled")).collect();
     assert!(named.iter().any(|warning| warning.contains("local_scripts")), "{:?}", report.warnings);
-    assert!(!named.iter().any(|warning| warning.contains("local_car")), "{:?}", report.warnings);
+    assert_eq!(named.iter().any(|warning| warning.contains("local_car")), !has_loader, "{exe}: {:?}", report.warnings);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

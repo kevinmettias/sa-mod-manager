@@ -17,6 +17,9 @@ pub(crate) struct InfrastructureItem
     pub(crate) from_settings: bool,
     pub(crate) missing_severity: Option<String>,
     pub(crate) missing_title: Option<String>,
+    /// The runtime kind this item stands for, when the package declares the
+    /// runtime but no check of its own for the library file.
+    pub(crate) runtime_kind: Option<String>,
 }
 
 fn infrastructure_item(
@@ -45,7 +48,52 @@ fn infrastructure_item(
         from_settings: false,
         missing_severity: None,
         missing_title: None,
+        runtime_kind: None,
     };
+}
+
+/// The checklist entry of a declared runtime: whether its library file is in
+/// one of the folders the game's loader searches.
+fn runtime_item(
+    game_root: &Path,
+    spec: &crate::capabilities::package_store::InfrastructureSpec,
+    runtime: &crate::capabilities::package_store::InfrastructureRuntimeSpec,
+) -> InfrastructureItem
+{
+    let installed = runtime_library_folders(spec)
+        .into_iter()
+        .map(|folder| if folder.is_empty() { runtime.asi.clone() } else { format!("{folder}/{}", runtime.asi) })
+        .find(|relative| game_root.join(relative).is_file());
+    return InfrastructureItem {
+        label: runtime.name.clone(),
+        present: installed.is_some(),
+        relative: installed.unwrap_or_else(|| runtime.asi.clone()),
+        is_game_executable: false,
+        is_loader: false,
+        provider_files: Vec::new(),
+        requirement: Some(format!(
+            "Mods in {}/ load only with {} ({}).",
+            runtime.folder, runtime.name, runtime.asi
+        )),
+        from_settings: false,
+        missing_severity: runtime.missing_severity.map(|severity| severity.id().to_string()),
+        missing_title: None,
+        runtime_kind: Some(runtime.kind.id().to_string()),
+    };
+}
+
+/// The folders a runtime's library file can load from: those the package's
+/// loader searches, or the game folder when the package declares no loader.
+pub(crate) fn runtime_library_folders(
+    spec: &crate::capabilities::package_store::InfrastructureSpec,
+) -> Vec<&str>
+{
+    let searched: Vec<&str> = spec
+        .loader
+        .iter()
+        .flat_map(|loader| loader.search_folders.iter().map(String::as_str))
+        .collect();
+    return if searched.is_empty() { vec![""] } else { searched };
 }
 
 /// The runtime checklist declared by the loaded package plus any
@@ -82,7 +130,19 @@ pub(crate) fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem
                 from_settings: false,
                 missing_severity: Some("warning".to_string()),
                 missing_title: loader.missing_title.clone(),
+                runtime_kind: None,
             });
+        }
+        for runtime in &spec.runtimes
+        {
+            let has_own_check = spec
+                .checks
+                .iter()
+                .any(|check| check.path.eq_ignore_ascii_case(&runtime.asi));
+            if !has_own_check
+            {
+                items.push(runtime_item(game_root, spec, runtime));
+            }
         }
     }
     for (label, relative) in crate::settings::extra_infrastructure_checks()

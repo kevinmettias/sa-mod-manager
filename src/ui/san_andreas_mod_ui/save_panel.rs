@@ -1,6 +1,6 @@
 //! The Saves panel state, the per-launch save-set choice and the first-use vault decision.
 
-use super::{PathBuf, SaveSession, SaveSetSummary, SaveSetIndex, SaveSetDiff, ResolvedSavePolicy, SaveFile, SaveSnapshotSummary, Instant};
+use super::{PathBuf, SaveLabel, SaveSession, SaveSetSummary, SaveSetIndex, SaveSetDiff, ResolvedSavePolicy, SaveFile, SaveSnapshotSummary, Instant};
 
 /// Which save set the next environment or VFS launch uses. This is a per-run
 /// choice; it never rewrites the profile binding.
@@ -56,9 +56,13 @@ pub(in crate::ui) struct SavePanelState
     /// Save policy and discovered slots for the Saves tab.
     pub(in crate::ui) policy: Option<ResolvedSavePolicy>,
     pub(in crate::ui) files: Vec<SaveFile>,
+    /// Why the save folder could not be listed; `files` is empty then too.
+    pub(in crate::ui) files_error: Option<String>,
     pub(in crate::ui) snapshots: Vec<SaveSnapshotSummary>,
     /// Allow `saves restore` to replace a save newer than the snapshot.
     pub(in crate::ui) force_restore: bool,
     pub(in crate::ui) provenance: Vec<serde_json::Value>,
+    /// The save the Completion and Map panels follow, or why there is none.
+    pub(in crate::ui) newest: Option<Result<SaveLabel, String>>,
     pub(in crate::ui) last_pref_save: Instant,
 }

@@ -1,0 +1,14 @@
+[package]
+name = "sa-mod-manager-rage-codecs"
+version = "0.1.0"
+edition = "2024"
+description = "RAGE engine codecs: GTA IV IMG v3 archives, RSC5 texture dictionaries, script positions and the stitched pause map"
+
+[lints]
+workspace = true
+
+[dependencies]
+# Pure Rust, so the crate also builds for the sandboxed WebAssembly guest.
+aes = "0.8"
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
+sha2 = "0.10"

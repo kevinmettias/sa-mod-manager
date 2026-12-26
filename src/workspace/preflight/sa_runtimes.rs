@@ -1,13 +1,15 @@
-//! San Andreas runtimes the deployed mods need: `ModLoader`, CLEO and an ASI loader, and folders `ModLoader` would skip.
+//! Runtimes the deployed mods need, as the game's package declares them, the ASI loader those need, and folders a priority loader would skip.
 
 use super::{PreflightOutcome, Path, AppError, state_directory, read_profile_json, ProfileModEntry, ModConfigJson, read_mod_config_json, EVIDENCE_LIMIT, BTreeSet, read_modloader_overrides, BTreeMap, ProfileRootOverride, normalize_path};
-use crate::model::RuntimeKind;
+use crate::capabilities::package_store::InfrastructureRuntimeSpec;
+use crate::model::RuntimeCapability;
+use crate::planning::LoaderFolders;
 
-/// Warn for each SA runtime the profile's deployed mods need that the game
-/// lacks: a ModLoader mod's `modloader/<folder>` is read only by the ModLoader
-/// ASI and a CLEO script runs only under the CLEO library. Without them the
-/// run copied the files, preflight passed without a word, and the mods never
-/// loaded (only `doctor` said the library was missing).
+/// Warn for each package-declared runtime the profile's deployed mods need
+/// that the game lacks: a ModLoader mod's `modloader/<folder>` is read only by
+/// the ModLoader ASI and a CLEO script runs only under the CLEO library.
+/// Without them the run copied the files, preflight passed without a word, and
+/// the mods never loaded (only `doctor` said the library was missing).
 pub(super) fn push_missing_runtime_warnings(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
@@ -31,12 +33,9 @@ pub(super) fn push_missing_runtime_warnings(
     {
         return Ok(());
     };
-    let folders: Vec<&str> = spec
-        .loader
-        .as_ref()
-        .map(|loader| loader.search_folders.iter().map(String::as_str).collect())
-        .unwrap_or_default();
+    let folders = super::super::infrastructure::runtime_library_folders(spec);
     let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
+    let loader_folders = LoaderFolders::of_context(&context);
     for runtime in &spec.runtimes
     {
         let installed = folders
@@ -50,7 +49,7 @@ pub(super) fn push_missing_runtime_warnings(
         let needing: Vec<&str> = deployed
             .iter()
             .filter(|(entry, config)| {
-                runtime_needed(runtime, config, &entry.root_overrides)
+                runtime_needed(runtime, config, &entry.root_overrides, &loader_folders)
             })
             .map(|(entry, _)| entry.id.as_str())
             .collect();
@@ -69,7 +68,7 @@ pub(super) fn push_missing_runtime_warnings(
         ));
     }
     push_missing_asi_loader_warning(outcome, game_root, &deployed, &targets);
-    if context.has_modloader_runtime()
+    if spec.runtime_with(RuntimeCapability::FolderPriorities).is_some()
     {
         push_inherited_modloader_skip_warning(outcome, game_root, profile_name, &deployed);
     }
@@ -77,16 +76,17 @@ pub(super) fn push_missing_runtime_warnings(
 }
 
 fn runtime_needed(
-    runtime: &crate::capabilities::package_store::InfrastructureRuntimeSpec,
+    runtime: &InfrastructureRuntimeSpec,
     config: &ModConfigJson,
     overrides: &BTreeMap<String, ProfileRootOverride>,
+    loader_folders: &LoaderFolders,
 ) -> bool
 {
-    return match runtime.kind
+    if runtime.capabilities.contains(&RuntimeCapability::FolderPriorities)
     {
-        RuntimeKind::Modloader => is_modloader_mod(config, overrides),
-        RuntimeKind::Cleo => is_cleo_mod(config, overrides, &runtime.folder),
-    };
+        return !crate::planning::modloader_folders_of(config, overrides, loader_folders).is_empty();
+    }
+    return is_mod_in_runtime_folder(config, overrides, &runtime.folder);
 }
 
 /// Every `.asi`, ModLoader's and CLEO's included, loads only through an ASI
@@ -118,11 +118,14 @@ pub(super) fn push_missing_asi_loader_warning(
         .map(|target| target.rsplit('/').next().unwrap_or(target).to_string())
         .take(EVIDENCE_LIMIT)
         .collect();
+    let loader_folders = LoaderFolders::of_context(&context);
     for runtime in &spec.runtimes
     {
-        let needed = deployed
-            .iter()
-            .any(|(entry, config)| runtime_needed(runtime, config, &entry.root_overrides));
+        // A runtime the game loads itself, such as a hook DLL, needs no ASI loader.
+        let needed = runtime.asi.to_ascii_lowercase().ends_with(".asi")
+            && deployed
+                .iter()
+                .any(|(entry, config)| return runtime_needed(runtime, config, &entry.root_overrides, &loader_folders));
         if needed
         {
             needing.push(runtime.name.clone());
@@ -169,11 +172,12 @@ pub(super) fn push_inherited_modloader_skip_warning(
     let rules = crate::planning::ModLoaderLoadRules::for_child_of(&ini, &parent);
     // A folder the profile switches off itself is skipped by its own choice.
     let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
+    let loader_folders = LoaderFolders::of_game(game_root);
     let mut skipped: Vec<String> = Vec::new();
     let mut labels: Vec<String> = Vec::new();
     for (entry, config) in deployed
     {
-        for folder in crate::planning::modloader_folders_of(config, &entry.root_overrides)
+        for folder in crate::planning::modloader_folders_of(config, &entry.root_overrides, &loader_folders)
         {
             let switched_off = overrides
                 .iter()
@@ -189,10 +193,7 @@ pub(super) fn push_inherited_modloader_skip_warning(
     {
         return;
     }
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+    let loader_label = loader_folders.label();
     let cause = if rules.is_excluding()
     {
         format!(
@@ -224,24 +225,22 @@ pub(super) fn push_inherited_modloader_skip_warning(
     ));
 }
 
-pub(super) fn is_modloader_mod(config: &ModConfigJson, overrides: &BTreeMap<String, ProfileRootOverride>) -> bool
-{
-    return !crate::planning::modloader_folders_of(config, overrides).is_empty();
-}
 
-pub(super) fn is_cleo_mod(
+/// Whether a mod installs into a runtime's folder or below it.
+pub(super) fn is_mod_in_runtime_folder(
     config: &ModConfigJson,
     overrides: &BTreeMap<String, ProfileRootOverride>,
     folder: &str,
 ) -> bool
 {
+    let folder = normalize_path(folder);
     return crate::planning::effective_install_roots(&config.install_roots, overrides)
         .iter()
         .any(|root| {
             let target = normalize_path(&root.target);
-            return target
+            let mut segments = target.split('/');
+            return folder
                 .split('/')
-                .next()
-                .is_some_and(|first| first.eq_ignore_ascii_case(folder));
+                .all(|expected| segments.next().is_some_and(|segment| segment.eq_ignore_ascii_case(expected)));
         });
 }

@@ -12,15 +12,16 @@ pub(crate) fn collect_profile_modloader_conflicts(
 ) -> Result<Vec<crate::planning::ModLoaderConflict>, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
+    let loader_folders = index.loader_folders();
     let rows: Vec<&ContentEntry> = index
         .entries
         .iter()
-        .filter(|entry| entry.category.groups_by_loader_folder())
+        .filter(|entry| return loader_folders.holds(&entry.target))
         .collect();
     let priorities =
         super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name).unwrap_or_default();
-    let mut conflicts = crate::planning::modloader_conflicts(&rows, &priorities);
+    let mut conflicts = crate::planning::modloader_conflicts(&rows, &priorities, loader_folders);
     // A file the profile hides from ModLoader loads from no mod folder: the
     // game keeps its own copy, so no folder wins it.
     let ignored = profile_ignore_entries(game_root, profile_name);

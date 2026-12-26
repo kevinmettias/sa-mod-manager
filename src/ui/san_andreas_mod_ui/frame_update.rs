@@ -85,7 +85,7 @@ impl SanAndreasModUi
     {
         let size = ctx.input(|input| input.screen_rect().size());
         self.window_size = [size.x, size.y];
-        if self.save_panel.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
+        if self.capture.is_some() || self.save_panel.last_pref_save.elapsed() < PREF_SAVE_INTERVAL
         {
             return;
         }
@@ -123,29 +123,41 @@ impl eframe::App for SanAndreasModUi
         self.poll_task();
         self.poll_managed_launch();
         self.poll_vfs_launch();
-        self.maybe_auto_check_updates(context);
+        if self.capture.is_none()
+        {
+            self.maybe_auto_check_updates(context);
+        }
         self.handle_file_drops(context);
         self.tick_pending_run_watcher();
         self.tick_save_watcher();
+        self.follow_open_game();
         context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
         // MO2-style single-page shell: a top toolbar, a left filters column, the
-        // mod list as the always-visible centre, a right tabbed detail pane, and a
-        // bottom status bar — no full-page tab switching.
+        // mod list as the centre, a right tabbed detail pane, and a bottom status
+        // bar. Only the tabs that are about the save and need the room (the map
+        // and the checklist) take the whole window.
         egui::TopBottomPanel::top("toolbar").show(context, |ui| self.toolbar(ui));
         self.error_banner(context);
         egui::TopBottomPanel::bottom("status")
             .exact_height(TOOLBAR_HEIGHT)
             .show(context, |ui| self.status_bar(ui));
-        egui::SidePanel::left("filters")
-            .resizable(true)
-            .default_width(LEFT_PANEL_WIDTH)
-            .show(context, |ui| self.filters_panel(ui));
-        egui::SidePanel::right("detail")
-            .resizable(true)
-            .default_width(CENTER_PANEL_WIDTH)
-            .show(context, |ui| self.detail_panel(ui));
-        egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
+        if self.tab.fills_window()
+        {
+            egui::CentralPanel::default().show(context, |ui| self.detail_panel(ui));
+        }
+        else
+        {
+            egui::SidePanel::left("filters")
+                .resizable(true)
+                .default_width(LEFT_PANEL_WIDTH)
+                .show(context, |ui| self.filters_panel(ui));
+            egui::SidePanel::right("detail")
+                .resizable(true)
+                .default_width(CENTER_PANEL_WIDTH)
+                .show(context, |ui| self.detail_panel(ui));
+            egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
+        }
         self.mod_details_window(context);
         self.save_editor_window(context);
         self.confirm_modal(context);
@@ -153,11 +165,15 @@ impl eframe::App for SanAndreasModUi
         self.managed_launch_modal(context);
         self.vault_choice_modal(context);
         self.persist_preferences_if_changed(context);
+        self.tick_capture(context);
     }
 
     /// A final flush on close captures a resize made in the last throttle window.
     fn on_exit(&mut self)
     {
-        self.current_preferences().save();
+        if self.capture.is_none()
+        {
+            self.current_preferences().save();
+        }
     }
 }

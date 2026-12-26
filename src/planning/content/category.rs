@@ -1,39 +1,89 @@
-//! Content category classification driven by loaded package `categories.toml` data.
+//! Sorting the files of one game into the content categories that apply to it.
 
 pub(crate) use crate::model::ContentCategory;
+use super::{LoaderFolders, Path};
+use crate::game::GameContext;
+use crate::model::{ContentCategoryRule, RuntimeCapability};
+use std::sync::Arc;
 
-/// Sort a materialized file into a viewer bucket. The install root's `kind`
-/// and the target path are matched against the loaded package category rules
-/// in declaration order.
-pub(super) struct ContentCategoryTarget<'a>
+/// The content categories of one game, in the order a file is tried against
+/// them: the ones its own package declares, then the shared ones. What another
+/// game's package declares is not among them.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ContentCategories
 {
-    pub(super) kind: &'a str,
-    pub(super) target_lower: &'a str,
+    rules: Vec<Arc<ContentCategoryRule>>,
+    loader_folders: LoaderFolders,
 }
 
-pub(super) fn categorize_content_target(target: ContentCategoryTarget<'_>) -> ContentCategory
+impl ContentCategories
 {
-    let kind = target.kind.trim().to_ascii_lowercase();
-    let lower = target.target_lower.to_ascii_lowercase();
-    for rule in crate::settings::content_category_rules()
+    pub(crate) fn of_game(game_root: &Path) -> Self
     {
-        if rule.matches(&kind, &lower)
-        {
-            return rule.id.clone();
-        }
+        return Self::of_context(&GameContext::resolve(game_root));
     }
-    return ContentCategory::fallback();
-}
 
-pub(super) fn categorize_by_path(lower: &str) -> ContentCategory
-{
-    let lower = lower.to_ascii_lowercase();
-    for rule in crate::settings::content_category_rules()
+    pub(crate) fn of_context(context: &GameContext) -> Self
     {
-        if !rule.fallback && rule.matches("", &lower)
-        {
-            return rule.id.clone();
-        }
+        return Self {
+            rules: context.content_category_rules().into_iter().map(Arc::new).collect(),
+            loader_folders: LoaderFolders::of_context(context),
+        };
     }
-    return ContentCategory::fallback();
+
+    /// Where the game's priority loader keeps its mods.
+    pub(crate) fn loader_folders(&self) -> &LoaderFolders
+    {
+        return &self.loader_folders;
+    }
+
+    /// Every category of the game, in order.
+    pub(crate) fn all(&self) -> impl Iterator<Item = ContentCategory>
+    {
+        return self.rules.iter().map(ContentCategory::of_rule);
+    }
+
+    /// The category whose files a runtime mechanism handles. The game's own
+    /// comes before a shared one, and of the shared ones one owns each.
+    // multi-match-resolution: content category capability lookup
+    pub(crate) fn for_capability(&self, capability: RuntimeCapability) -> Option<ContentCategory>
+    {
+        return self
+            .rules
+            .iter()
+            .find(|rule| return rule.capabilities.contains(&capability))
+            .map(ContentCategory::of_rule);
+    }
+
+    /// The category an install root's kind names, whatever its files are.
+    // multi-match-resolution: content category kind lookup
+    pub(crate) fn matching_kind(&self, kind: &str) -> Option<ContentCategory>
+    {
+        let lower = kind.trim().to_ascii_lowercase();
+        return self
+            .rules
+            .iter()
+            .find(|rule| return rule.match_kinds.contains(&lower))
+            .map(ContentCategory::of_rule);
+    }
+
+    /// The category of a file that an install root of `kind` puts at `target`.
+    /// The first rule that takes it decides. A category that belongs to the
+    /// priority loader also takes the files in that loader's folder, so it need
+    /// not know what each game calls the folder.
+    pub(super) fn categorize(&self, kind: &str, target: &str) -> ContentCategory
+    {
+        let kind = kind.trim().to_ascii_lowercase();
+        let lower = target.to_ascii_lowercase();
+        let in_loader_folder = self.loader_folders.holds(target);
+        return self
+            .rules
+            .iter()
+            .find(|rule| {
+                let is_loader_file = in_loader_folder
+                    && rule.capabilities.contains(&RuntimeCapability::FolderPriorities);
+                return is_loader_file || rule.matches(&kind, &lower);
+            })
+            .map_or_else(ContentCategory::uncategorized, ContentCategory::of_rule);
+    }
 }

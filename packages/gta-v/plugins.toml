@@ -1,0 +1,14 @@
+[[plugin]]
+id = "gta-v.diagnose"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["diagnose"]
+
+# Rewrites the unencrypted archives modding tools write. The game's own are
+# encrypted, and the plugin refuses those.
+[[plugin]]
+id = "gta-v.archive-format"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["archive_format"]
+archive_extensions = ["rpf"]

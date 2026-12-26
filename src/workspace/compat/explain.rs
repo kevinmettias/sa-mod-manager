@@ -1,6 +1,6 @@
 //! Explains one queried target: its providers, the winner, and the external steps, collisions and `ModLoader` state behind it.
 
-use super::{Serialize, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, winner_claims, pick_effective_winner, provider_differences, protected_target_kind_for_context, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_modloader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
+use super::{Serialize, effective_rule_claim, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, winner_claims, pick_effective_winner, provider_differences, protected_target_kind_for_context, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_modloader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct ProviderInfo
@@ -93,7 +93,8 @@ pub(crate) fn explain_target_with_diff(
 {
     let include_differences = differences.is_inclusive();
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
+    let loader_folders = index.loader_folders();
     let priorities = super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
@@ -107,6 +108,10 @@ pub(crate) fn explain_target_with_diff(
         {
             continue;
         }
+        let folder = loader_folders.mod_folder(&entry.target);
+        let priority = folder
+            .as_deref()
+            .and_then(|folder| priorities.as_ref().map(|section| section.for_folder(folder)));
         let providers = entry
             .providers
             .iter()
@@ -116,14 +121,10 @@ pub(crate) fn explain_target_with_diff(
                     .position(|indexed| &indexed.id == provider)
                     .map(|position| position as i32)
                     .unwrap_or(-1);
-                let folder = modloader_folder_for_target(&entry.target);
-                let priority = folder
-                    .as_deref()
-                    .and_then(|folder| priorities.as_ref().map(|section| section.for_folder(folder)));
                 return ProviderInfo {
                     mod_id: provider.clone(),
                     load_order,
-                    modloader_folder: folder,
+                    modloader_folder: folder.clone(),
                     modloader_priority: priority,
                 };
             })
@@ -145,7 +146,7 @@ pub(crate) fn explain_target_with_diff(
             category: format!("{:?}", entry.category),
             providers,
             winner: winner_id,
-            winner_override: claims.first().cloned(),
+            winner_override: effective_rule_claim(&winners, entry),
             protected: protected_target_kind_for_context(Some(&context), &entry.target),
             documentation: is_documentation_target(&entry.target),
             mergeable: context.has_game_resource_file_merge(&entry.target),
@@ -167,7 +168,7 @@ pub(crate) fn explain_target_with_diff(
             .collect();
     let assets: BTreeSet<String> = matches
         .iter()
-        .filter_map(|target| crate::planning::modloader_virtual_asset(&target.target))
+        .filter_map(|target| return loader_folders.virtual_asset(&target.target))
         .collect();
     let modloader_conflicts = collect_profile_modloader_conflicts(game_root, profile_name)?
         .into_iter()
@@ -227,18 +228,3 @@ pub(super) fn external_step_matches(
     return Ok(matches);
 }
 
-pub(super) fn modloader_folder_for_target(target: &str) -> Option<String>
-{
-    let mut segments = target.split('/');
-    let first = segments.next()?;
-    if !crate::constants::is_loader_folder_word(first)
-    {
-        return None;
-    }
-    let folder = segments.next()?;
-    if folder.is_empty() || folder.starts_with('.')
-    {
-        return None;
-    }
-    return Some(folder.to_string());
-}

@@ -7,7 +7,6 @@ use super::super::super::san_andreas_mod_ui::{
     PendingVaultChoice, SanAndreasModUi, VaultBackend,
 };
 use super::{PathBuf, AppError, resolve_save_policy, SavePolicyOverrides, is_save_set_present, ManagedLaunchPlan, default_vault_name, set_profile_save_set, SaveRootSource, NewSaveSetSource, create_save_set, preflight_save_session, SessionPreflight, update_user_config};
-use crate::prelude::discover_save_root_for_policy;
 
 pub(in crate::ui::actions) type UiSaveRoots = (Vec<(String, PathBuf)>, Option<String>);
 
@@ -33,31 +32,45 @@ impl VaultStart
     }
 }
 
+fn no_save_folder() -> AppError
+{
+    return AppError::Usage(
+        "the game has no save folder yet; launch it once, or set the folder in the profile's save policy"
+            .to_string(),
+    );
+}
+
 impl SanAndreasModUi
 {
 
-    pub(in crate::ui::actions) fn resolve_save_roots_for_ui(
+    /// The live save roots of an action that cannot work without one.
+    pub(in crate::ui::actions) fn required_save_roots_for_ui(
         &self,
         profile: &str,
     ) -> Result<UiSaveRoots, AppError>
+    {
+        return self.resolve_save_roots_for_ui(profile)?.ok_or_else(no_save_folder);
+    }
+
+    /// The live save roots of a profile, or `None` while the game has no save
+    /// folder yet. A save strategy that cannot say where the saves are is an
+    /// error: a launch must not go on as if there were none.
+    pub(in crate::ui::actions) fn resolve_save_roots_for_ui(
+        &self,
+        profile: &str,
+    ) -> Result<Option<UiSaveRoots>, AppError>
     {
         let policy = resolve_save_policy(
             &self.game_root(),
             profile,
             &SavePolicyOverrides::default(),
         );
-        let root = policy
-            .save_root
-            .clone()
-            .or_else(|| discover_save_root_for_policy(&policy, None).ok())
-            .ok_or_else(|| {
-                AppError::Usage(
-                    "no save root resolved; configure the profile's save policy or use the CLI"
-                        .to_string(),
-                )
-            })?;
+        let Some(root) = policy.save_root.folder()? else
+        {
+            return Ok(None);
+        };
         let adapter = policy.adapter.as_ref().map(|adapter| adapter.as_str().to_string());
-        return Ok((vec![("saves".to_string(), root)], adapter));
+        return Ok(Some((vec![("saves".to_string(), root.to_path_buf())], adapter)));
     }
 }
 
@@ -67,8 +80,10 @@ impl SanAndreasModUi
     /// Launch the isolated environment with a managed save session. The
     /// profile's bound set wins; otherwise the first-use default vault is
     /// created from the live saves once and bound, so environment launches are
-    /// vaulted by default. Returns false when no save root resolves and there is
-    /// no binding, so the caller can fall back to an unmanaged launch.
+    /// vaulted by default. Returns false for a launch on the shared live saves,
+    /// and when the game has no save folder yet and there is no binding, so the
+    /// caller launches unmanaged. A save strategy that cannot say where the
+    /// saves are stops the launch with its error.
     /// External changes are confirmed first; cloud paths are refused in the UI
     /// (the CLI has an explicit override).
     pub(in crate::ui) fn try_request_managed_environment_launch(
@@ -81,32 +96,36 @@ impl SanAndreasModUi
             self.status = "a managed environment launch is already running".to_string();
             return true;
         }
+        if self.save_panel.launch == LaunchSaveSet::Shared
+        {
+            self.status =
+                "launching the environment with the live saves unmanaged".to_string();
+            return false;
+        }
         let profile = self.selected_profile.clone();
         let (roots, adapter) = match self.resolve_save_roots_for_ui(&profile)
         {
-            Ok(resolved) => resolved,
-            Err(err) =>
+            Ok(Some(resolved)) => resolved,
+            Ok(None) =>
             {
                 if self.selected_profile_save_set().is_some()
                 {
-                    self.record_error(err);
+                    self.record_error(no_save_folder());
                     return true;
                 }
-                self.status = format!(
-                    "no save root to manage ({err}); launching the environment without a \
-                     managed save session"
-                );
+                self.status = "the game has no save folder yet; launching the environment \
+                               without a managed save session"
+                    .to_string();
                 return false;
+            }
+            Err(err) =>
+            {
+                self.record_error(err);
+                return true;
             }
         };
         match self.save_panel.launch.clone()
         {
-            LaunchSaveSet::Shared =>
-            {
-                self.status =
-                    "launching the environment with the live saves unmanaged".to_string();
-                return false;
-            }
             LaunchSaveSet::Named(save_set) =>
             {
                 if !is_save_set_present(&self.game_root(), &save_set)
@@ -130,7 +149,7 @@ impl SanAndreasModUi
                     },
                 );
             }
-            LaunchSaveSet::Default => {}
+            LaunchSaveSet::Default | LaunchSaveSet::Shared => {}
         }
         if let Some(save_set) = self.selected_profile_save_set()
         {
@@ -210,7 +229,7 @@ impl SanAndreasModUi
             return true;
         }
         let profile = self.selected_profile.clone();
-        let (roots, adapter) = match self.resolve_save_roots_for_ui(&profile)
+        let (roots, adapter) = match self.required_save_roots_for_ui(&profile)
         {
             Ok(resolved) => resolved,
             Err(err) =>

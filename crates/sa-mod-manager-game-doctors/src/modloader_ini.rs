@@ -78,7 +78,6 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
         return (findings, None);
     };
     let active = modloader_active_profile(text);
-    let manager_profile = context.manager_profile;
     let managed = context.managed_profile;
     let has_managed_section = text.contains(&format!("[Profiles.{managed}.Priority]"));
     // Any profile this manager owns (`SAMM_*`) left active is a mismatch worth

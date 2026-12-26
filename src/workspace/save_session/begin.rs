@@ -98,7 +98,7 @@ pub(crate) fn begin_save_session(
     // launch. Only a launch of a chosen revision is refused over them.
     let continues_line = !external_changes.is_empty() && request.revision.is_none();
     let continues_outside_progress = continues_line
-        && has_outside_save_changes(game_root, request.save_set, request.roots, request.adapter);
+        && has_outside_save_changes(game_root, request.save_set, request.roots, request.adapter)?;
     if !external_changes.is_empty() && !request.accept_external && !continues_line
     {
         return Err(AppError::Usage(format!(
@@ -126,7 +126,7 @@ pub(crate) fn begin_save_session(
     let mut session_roots = Vec::new();
     for (index, root) in request.roots.iter().enumerate()
     {
-        let manifest = manifest_for_root(root.path, root.label)?;
+        let manifest = manifest_for_root(game_root, root.path, root.label)?;
         let pre = pre_root_directory(game_root, &session_id, index);
         // Created even for an empty root: recovery reads the snapshot
         // directory's existence as "a pre-session snapshot was taken", and an
@@ -135,7 +135,7 @@ pub(crate) fn begin_save_session(
         super::super::save_sets::copy_manifest_files(root.path, &manifest, &pre)?;
         // Verify the snapshot before touching live saves; a corrupt or partial
         // backup must never become the restore source.
-        let copied = manifest_for_root(&pre, root.label)?;
+        let copied = manifest_for_root(game_root, &pre, root.label)?;
         if copied.files.len() != manifest.files.len()
             // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
             || copied
@@ -386,8 +386,7 @@ fn recorded_save_spec(adapter: Option<&str>) -> Option<crate::prelude::SaveSpec>
     {
         return None;
     }
-    let roots = crate::capabilities::platform_package_roots().ok()?;
-    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    let packages = crate::capabilities::package_store::platform_packages()?;
     for record in packages.records()
     {
         let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else
@@ -407,40 +406,49 @@ fn has_outside_save_changes(
     save_set: &str,
     roots: &[SaveRootSource<'_>],
     adapter: Option<&str>,
-) -> bool
+) -> Result<bool, AppError>
 {
     use std::collections::BTreeMap;
     let context = crate::game::GameContext::resolve(game_root);
     let package_saves = context
         .save_spec()
         .or_else(|| recorded_save_spec(adapter));
-    let has_known_save_rules = package_saves.is_some();
+    // Without save rules every owned file counts as a save. A save strategy
+    // that cannot answer is an error: guessing would adopt or ignore progress.
+    let matcher = package_saves
+        .as_ref()
+        .map(crate::capabilities::SaveMatcher::resolve)
+        .transpose()?;
     let Some(recorded) = super::super::save_sets::read_save_set_index(game_root, save_set)
         .ok()
         .and_then(|index| index.last_live)
     else {
-        return false;
+        return Ok(false);
     };
-    let Ok(actual) = super::super::save_sets::manifest_for_roots(roots) else {
-        return false;
+    let Ok(actual) = super::super::save_sets::manifest_for_roots(game_root, roots) else {
+        return Ok(false);
     };
-    let saves = |manifests: &[super::super::save_sets::SaveRootManifest]| -> BTreeMap<String, String> {
-        return manifests
-            .iter()
-            .flat_map(|root| root.files.iter().map(move |file| (format!("{}/{}", root.label, file.path), file.sha256.clone())))
-            .filter(|(path, _)| {
-                let name = path.rsplit('/').next().unwrap_or(path);
-                return !super::super::save_sets::is_unowned_save_path(path)
-                    && (!has_known_save_rules
-                        || package_saves.as_ref().is_some_and(|spec| {
-                            return crate::workspace::save_spec_matches_file_name(
-                                game_root,
-                                spec,
-                                name,
-                            );
-                        }));
-            })
-            .collect();
+    let saves = |manifests: &[super::super::save_sets::SaveRootManifest]| -> Result<BTreeMap<String, String>, AppError> {
+        let mut found = BTreeMap::new();
+        for root in manifests
+        {
+            for file in &root.files
+            {
+                let path = format!("{}/{}", root.label, file.path);
+                if super::super::save_sets::is_unowned_save_path(&path)
+                {
+                    continue;
+                }
+                let name = path.rsplit('/').next().unwrap_or(&path);
+                if let Some(matcher) = &matcher
+                    && !matcher.matches_file_name(game_root, name)?
+                {
+                    continue;
+                }
+                found.insert(path, file.sha256.clone());
+            }
+        }
+        return Ok(found);
     };
-    return saves(&recorded) != saves(&actual);
+    return Ok(saves(&recorded)? != saves(&actual)?);
 }

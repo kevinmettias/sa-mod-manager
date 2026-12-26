@@ -69,17 +69,12 @@ impl NativePlugin for WasmCodecPlugin
 {
     fn invoke(&self, request: &Value, install_root: &Path) -> Result<Value, PluginError>
     {
-        let input = serde_json::to_string(request)
-            .map_err(|error| PluginError::Usage(format!("encode wasm codec request: {error}")))?;
-        let output = sa_mod_manager_plugin_host::invoke_embedded_module(
+        return sa_mod_manager_plugin_host::invoke_embedded_module(
             self.bytes,
             sa_mod_manager_plugin_host::EXTERNAL_CODEC_CONTRACT,
             install_root,
-            &input,
-        )?;
-        return serde_json::from_str(&output).map_err(|error| {
-            PluginError::Usage(format!("wasm codec returned invalid JSON: {error}"))
-        });
+            request,
+        );
     }
 }
 
@@ -94,8 +89,33 @@ const GTA_V_SAVE: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(WasmCodecPlugin { bytes: GTA_V_SAVE_WASM }),
 };
 
-/// The official Saints Row 2 CTS/CDS codecs compiled to a sandboxed
-/// WebAssembly module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
+const GTA_V_MAP_TILES: BuiltinImplementation = BuiltinImplementation {
+    name: "gta-v.map-tiles",
+    family: false,
+    capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MapImage],
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_V_SAVE_WASM }),
+};
+
+/// The GTA IV map codecs. Every file in `modules/` is the same build, so they
+/// need no copy of their own.
+const GTA_IV_WASM: &[u8] = GTA_V_SAVE_WASM;
+
+const GTA_IV_PAUSE_MAP: BuiltinImplementation = BuiltinImplementation {
+    name: "gta-iv.pause-map",
+    family: false,
+    capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MapImage],
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_IV_WASM }),
+};
+
+const GTA_IV_POSITIONS: BuiltinImplementation = BuiltinImplementation {
+    name: "gta-iv.positions",
+    family: true,
+    capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MarkerPositions],
+    factory: || Box::new(WasmCodecPlugin { bytes: GTA_IV_WASM }),
+};
+
+/// The official Saints Row 2 navpoint and position codecs compiled to a
+/// sandboxed WebAssembly module. Source: `crates/sa-mod-manager-wasm-codec-guest`.
 const SAINTS_ROW_2_CTS_WASM: &[u8] =
     include_bytes!("../modules/saints-row-2.cts.wasm");
 
@@ -106,9 +126,9 @@ const SAINTS_ROW_2_CTS: BuiltinImplementation = BuiltinImplementation {
     factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_CTS_WASM }),
 };
 
-const SAINTS_ROW_2_CDS: BuiltinImplementation = BuiltinImplementation {
-    name: "saints-row-2.cds-positions",
-    family: false,
+const SAINTS_ROW_2_POSITIONS: BuiltinImplementation = BuiltinImplementation {
+    name: "saints-row-2.positions",
+    family: true,
     capabilities: &[BuiltinCapability::SourceIdentity, BuiltinCapability::MarkerPositions],
     factory: || Box::new(WasmCodecPlugin { bytes: SAINTS_ROW_2_CTS_WASM }),
 };
@@ -140,9 +160,12 @@ const SAINTS_ROW_3_VBM: BuiltinImplementation = BuiltinImplementation {
 const IMPLEMENTATIONS: &[&BuiltinImplementation] = &[
     &GTA_SA_RADAR_TILES,
     &GTA_SA_POSITIONS,
+    &GTA_IV_PAUSE_MAP,
+    &GTA_IV_POSITIONS,
     &GTA_V_SAVE,
+    &GTA_V_MAP_TILES,
     &SAINTS_ROW_2_CTS,
-    &SAINTS_ROW_2_CDS,
+    &SAINTS_ROW_2_POSITIONS,
     &SAINTS_ROW_2_PEG,
     &SAINTS_ROW_3_VBM,
 ];
@@ -166,13 +189,29 @@ pub fn lookup(name: &str) -> Option<&'static BuiltinImplementation>
 }
 
 #[cfg(test)]
+mod map_images;
+
+#[cfg(test)]
+mod marker_positions;
+
+#[cfg(test)]
 mod tests
 {
     use super::*;
     use sa_mod_manager_plugin_host::encode_hex;
     use serde_json::json;
 
-    fn pack_vpp(entries: &[(&str, &[u8])]) -> Vec<u8>
+    /// Writes one field of a fixture file.
+    fn put(bytes: &mut [u8], offset: usize, value: &[u8])
+    {
+        bytes
+            .get_mut(offset..offset.saturating_add(value.len()))
+            .expect("the field lies inside the fixture")
+            .copy_from_slice(value);
+    }
+
+    /// Archive bytes in the real VPP_PC version 4 framing.
+    pub(super) fn pack_vpp(entries: &[(&str, &[u8])]) -> Vec<u8>
     {
         let align_up = |value: usize, alignment: usize| -> usize
         {
@@ -216,81 +255,31 @@ mod tests
         }
         let file_len = data_offset.saturating_add(bodies.len());
         let mut out = vec![0u8; file_len];
-        out[..4].copy_from_slice(&0x5189_0ACEu32.to_le_bytes());
-        out[4..8].copy_from_slice(&4u32.to_le_bytes());
-        out[0x154..0x158]
-            .copy_from_slice(&u32::try_from(records.len()).unwrap_or(0).to_le_bytes());
-        out[0x15c..0x160]
-            .copy_from_slice(&u32::try_from(offsets_len).unwrap_or(0).to_le_bytes());
-        out[0x160..0x164]
-            .copy_from_slice(&u32::try_from(names.len()).unwrap_or(0).to_le_bytes());
-        out[0x164..0x168]
-            .copy_from_slice(&u32::try_from(extensions.len()).unwrap_or(0).to_le_bytes());
-        out[0x16c..0x170].copy_from_slice(&u32::MAX.to_le_bytes());
+        put(&mut out, 0, &0x5189_0ACEu32.to_le_bytes());
+        put(&mut out, 4, &4u32.to_le_bytes());
+        put(&mut out, 0x154, &u32::try_from(records.len()).unwrap_or(0).to_le_bytes());
+        put(&mut out, 0x15c, &u32::try_from(offsets_len).unwrap_or(0).to_le_bytes());
+        put(&mut out, 0x160, &u32::try_from(names.len()).unwrap_or(0).to_le_bytes());
+        put(&mut out, 0x164, &u32::try_from(extensions.len()).unwrap_or(0).to_le_bytes());
+        put(&mut out, 0x16c, &u32::MAX.to_le_bytes());
         for (index, (name_offset, extension_offset, data)) in records.iter().enumerate()
         {
             let row = 0x800usize.saturating_add(index.saturating_mul(28));
             let body_offset = body_offsets.get(index).copied().unwrap_or(0);
-            out[row..row.saturating_add(4)].copy_from_slice(&name_offset.to_le_bytes());
-            out[row.saturating_add(4)..row.saturating_add(8)]
-                .copy_from_slice(&extension_offset.to_le_bytes());
-            out[row.saturating_add(12)..row.saturating_add(16)]
-                .copy_from_slice(&body_offset.to_le_bytes());
-            out[row.saturating_add(16)..row.saturating_add(20)].copy_from_slice(
+            put(&mut out, row, &name_offset.to_le_bytes());
+            put(&mut out, row.saturating_add(4), &extension_offset.to_le_bytes());
+            put(&mut out, row.saturating_add(12), &body_offset.to_le_bytes());
+            put(
+                &mut out,
+                row.saturating_add(16),
                 &u32::try_from(data.len()).unwrap_or(0).to_le_bytes(),
             );
-            out[row.saturating_add(20)..row.saturating_add(24)]
-                .copy_from_slice(&u32::MAX.to_le_bytes());
+            put(&mut out, row.saturating_add(20), &u32::MAX.to_le_bytes());
         }
-        out[names_offset..names_offset.saturating_add(names.len())].copy_from_slice(&names);
-        out[extensions_offset..extensions_offset.saturating_add(extensions.len())]
-            .copy_from_slice(&extensions);
-        out[data_offset..data_offset.saturating_add(bodies.len())].copy_from_slice(&bodies);
+        put(&mut out, names_offset, &names);
+        put(&mut out, extensions_offset, &extensions);
+        put(&mut out, data_offset, &bodies);
         return out;
-    }
-
-    #[test]
-    fn the_positions_codec_wasm_module_answers_source_identity()
-    {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos());
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-builtin-codec-wasm-{}-{nanos}",
-            std::process::id()
-        ));
-        let script = root.join("data").join("script");
-        std::fs::create_dir_all(&script).expect("create fixture folder");
-        std::fs::write(script.join("main.scm"), b"script bytes").expect("write fixture");
-        let plugin = WasmCodecPlugin {
-            bytes: GTA_SA_POSITIONS_WASM,
-        };
-        let marker = plugin
-            .invoke(
-                &json!({
-                    "contract": "1.0",
-                    "codec_id": "gta-sa.seventh-positions",
-                    "operation": "marker_positions",
-                }),
-                &root,
-            )
-            .expect("embedded wasm module executes marker positions");
-        assert_eq!(marker.get("positions"), Some(&json!([])));
-        let response = plugin
-            .invoke(
-                &json!({
-                    "contract": "1.0",
-                    "codec_id": "gta-sa.seventh-positions",
-                    "operation": "source_identity",
-                }),
-                &root,
-            )
-            .expect("embedded wasm module executes");
-        assert_eq!(
-            response.get("identity").and_then(Value::as_str),
-            Some("sha256:ed968e74a20874f489df9b580821d50535f2bedae48293eb091d396a54fc70b0")
-        );
-        std::fs::remove_dir_all(&root).expect("remove fixture folder");
     }
 
     #[test]
@@ -339,6 +328,7 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
             )
             .expect("embedded wasm CDS module runs");
         assert_eq!(positions.get("positions"), Some(&json!([[1.5, 3.5]])));
+        assert_eq!(positions.get("ids"), Some(&json!(["cds_sr2_city_a"])));
         let identity = plugin
             .invoke(
                 &json!({
@@ -369,14 +359,14 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
         let mods = root.join("Mods");
         std::fs::create_dir_all(&mods).expect("create fixture folder");
         let mut header = vec![0u8; 0x5e];
-        header[..4].copy_from_slice(b"GEKV");
-        header[4..8].copy_from_slice(&10u32.to_le_bytes());
-        header[8..12].copy_from_slice(&0x5eu32.to_le_bytes());
-        header[0x1c..0x1e].copy_from_slice(&2u16.to_le_bytes());
-        header[0x1e..0x20].copy_from_slice(&2u16.to_le_bytes());
-        header[0x20..0x22].copy_from_slice(&400u16.to_le_bytes());
+        put(&mut header, 0, b"GEKV");
+        put(&mut header, 4, &10u32.to_le_bytes());
+        put(&mut header, 8, &0x5eu32.to_le_bytes());
+        put(&mut header, 0x1c, &2u16.to_le_bytes());
+        put(&mut header, 0x1e, &2u16.to_le_bytes());
+        put(&mut header, 0x20, &400u16.to_le_bytes());
         let mut pixels = vec![0u8; 8];
-        pixels[..2].copy_from_slice(&0xf800u16.to_le_bytes());
+        put(&mut pixels, 0, &0xf800u16.to_le_bytes());
         std::fs::write(mods.join("ui_map_world_city.peg_pc"), &header)
             .expect("write header");
         std::fs::write(mods.join("ui_map_world_city.g_peg_pc"), &pixels)
@@ -425,7 +415,7 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
                 &root,
             )
             .expect_err("missing name is refused");
-        assert!(missing.to_string().contains("sandbox"), "{missing}");
+        assert!(missing.to_string().contains("no `name`"), "{missing}");
         std::fs::remove_dir_all(&root).expect("remove fixture folder");
 
         let vpp_root = std::env::temp_dir().join(format!(
@@ -485,10 +475,11 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
         ));
         std::fs::create_dir_all(&root).expect("create fixture folder");
         let mut plain = vec![0u8; HEADER_SIZE + 16];
-        plain[..4].copy_from_slice(&1u32.to_be_bytes());
-        let checksum = title_checksum(&plain[..HEADER_SIZE]).expect("checksum");
-        plain[TITLE_END..TITLE_END + 4].copy_from_slice(&checksum.to_be_bytes());
-        plain[HEADER_SIZE..HEADER_SIZE + 4].copy_from_slice(PSIN_MAGIC);
+        put(&mut plain, 0, &1u32.to_be_bytes());
+        let header = plain.get(..HEADER_SIZE).expect("the save holds its header");
+        let checksum = title_checksum(header).expect("checksum");
+        put(&mut plain, TITLE_END, &checksum.to_be_bytes());
+        put(&mut plain, HEADER_SIZE, PSIN_MAGIC);
         let plain_hex = encode_hex(&plain);
         let plugin = WasmCodecPlugin {
             bytes: GTA_V_SAVE_WASM,
@@ -504,12 +495,11 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
                 &root,
             )
             .expect("embedded wasm save codec passes plaintext saves");
-        assert_eq!(
-            response.get("bytes_hex").and_then(Value::as_str),
-            Some(plain_hex.as_str())
-        );
+        // The codec adds its progress table after the save itself.
+        let answer = response.get("bytes_hex").and_then(Value::as_str).unwrap_or_default();
+        assert!(answer.starts_with(&plain_hex), "{answer}");
         let mut encrypted = plain;
-        encrypted[HEADER_SIZE..HEADER_SIZE + 4].copy_from_slice(&[0u8; 4]);
+        put(&mut encrypted, HEADER_SIZE, &[0u8; 4]);
         let error = plugin
             .invoke(
                 &json!({
@@ -521,97 +511,10 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
                 &root,
             )
             .expect_err("missing executable is refused");
-        assert!(error.to_string().contains("codec sandbox"), "{error}");
-        std::fs::remove_dir_all(&root).expect("remove fixture folder");
-    }
-
-    #[test]
-    fn the_gta_sa_radar_codec_runs_as_a_sandboxed_wasm_module()
-    {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos());
-        let root = std::env::temp_dir().join(format!(
-            "sa-mod-manager-builtin-gta-sa-radar-{}-{nanos}",
-            std::process::id()
-        ));
-        let models = root.join("models");
-        std::fs::create_dir_all(&models).expect("create fixture folder");
-        let png: [u8; 70] = [
-            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0,
-            1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99,
-            248, 207, 192, 240, 31, 0, 5, 0, 1, 255, 137, 153, 61, 29, 0, 0, 0, 0, 73, 69, 78,
-            68, 174, 66, 96, 130,
-        ];
-        let mut archive = vec![0u8; 6144];
-        archive[..4].copy_from_slice(b"VER2");
-        archive[4..8].copy_from_slice(&2u32.to_le_bytes());
-        archive[8..19].copy_from_slice(b"radar01.png");
-        archive[32..36].copy_from_slice(&1u32.to_le_bytes());
-        archive[36..38].copy_from_slice(&1u16.to_le_bytes());
-        archive[40..51].copy_from_slice(b"radar02.png");
-        archive[64..68].copy_from_slice(&2u32.to_le_bytes());
-        archive[68..70].copy_from_slice(&1u16.to_le_bytes());
-        archive[2048..2048 + png.len()].copy_from_slice(&png);
-        archive[4096..4096 + png.len()].copy_from_slice(&png);
-        std::fs::write(models.join("gta3.img"), &archive).expect("write archive");
-        let plugin = WasmCodecPlugin {
-            bytes: GTA_SA_RADAR_WASM,
-        };
-        let image = plugin
-            .invoke(
-                &json!({
-                    "contract": "1.0",
-                    "codec_id": "gta-sa.radar-tiles",
-                    "operation": "map_image",
-                }),
-                &root,
-            )
-            .expect("embedded wasm radar module decodes a tile");
-        assert_eq!(
-            image.get("image"),
-            Some(&json!({
-                "width": 1,
-                "height": 1,
-                "rgba_hex": "ff0000ff",
-            }))
+        assert!(
+            error.to_string().contains("codec sandbox") && error.to_string().contains("GTA5.exe"),
+            "{error}"
         );
-        let stitched = plugin
-            .invoke(
-                &json!({
-                    "contract": "1.0",
-                    "codec_id": "gta-sa.radar-tiles",
-                    "operation": "map_image",
-                    "grid": [2, 1],
-                }),
-                &root,
-            )
-            .expect("embedded wasm radar module stitches a grid");
-        assert_eq!(
-            stitched.get("image"),
-            Some(&json!({
-                "width": 2,
-                "height": 1,
-                "rgba_hex": "ff0000ffff0000ff",
-            }))
-        );
-        let identity = plugin
-            .invoke(
-                &json!({
-                    "contract": "1.0",
-                    "codec_id": "gta-sa.radar-tiles",
-                    "operation": "source_identity",
-                    "grid": [1, 1],
-                }),
-                &root,
-            )
-            .expect("embedded wasm radar module hashes the archive");
-        let identity = identity
-            .get("identity")
-            .and_then(Value::as_str)
-            .unwrap_or_default();
-        assert!(identity.starts_with("sha256:"), "{identity}");
-        assert!(identity.ends_with(":1x1"), "{identity}");
         std::fs::remove_dir_all(&root).expect("remove fixture folder");
     }
 
@@ -628,22 +531,20 @@ $Navpoint: \"other\"\n$Pos: <4 5 6>\n";
         std::fs::create_dir_all(&root).expect("create fixture folder");
         let content = b"$Navpoint: cds_sr2_city_vpp\n$Pos: <7 8 9>\n";
         let mut archive = vec![0u8; 0x2000];
-        archive[..4].copy_from_slice(&0x5189_0ACEu32.to_le_bytes());
-        archive[4..8].copy_from_slice(&4u32.to_le_bytes());
-        archive[0x154..0x158].copy_from_slice(&1u32.to_le_bytes());
-        archive[0x15c..0x160].copy_from_slice(&28u32.to_le_bytes());
-        archive[0x160..0x164].copy_from_slice(&17u32.to_le_bytes());
-        archive[0x164..0x168].copy_from_slice(&4u32.to_le_bytes());
-        archive[0x16c..0x170].copy_from_slice(&u32::MAX.to_le_bytes());
-        archive[0x800..0x804].copy_from_slice(&0u32.to_le_bytes());
-        archive[0x804..0x808].copy_from_slice(&0u32.to_le_bytes());
-        archive[0x80c..0x810].copy_from_slice(&0u32.to_le_bytes());
-        archive[0x810..0x814].copy_from_slice(
-            &u32::try_from(content.len()).unwrap_or(0).to_le_bytes(),
-        );
-        archive[0x814..0x818].copy_from_slice(&u32::MAX.to_le_bytes());
-        archive[0x1000..0x100d].copy_from_slice(b"cds_sr2_city\0");
-        archive[0x1800..0x1804].copy_from_slice(b"cts\0");
+        put(&mut archive, 0, &0x5189_0ACEu32.to_le_bytes());
+        put(&mut archive, 4, &4u32.to_le_bytes());
+        put(&mut archive, 0x154, &1u32.to_le_bytes());
+        put(&mut archive, 0x15c, &28u32.to_le_bytes());
+        put(&mut archive, 0x160, &17u32.to_le_bytes());
+        put(&mut archive, 0x164, &4u32.to_le_bytes());
+        put(&mut archive, 0x16c, &u32::MAX.to_le_bytes());
+        put(&mut archive, 0x800, &0u32.to_le_bytes());
+        put(&mut archive, 0x804, &0u32.to_le_bytes());
+        put(&mut archive, 0x80c, &0u32.to_le_bytes());
+        put(&mut archive, 0x810, &u32::try_from(content.len()).unwrap_or(0).to_le_bytes());
+        put(&mut archive, 0x814, &u32::MAX.to_le_bytes());
+        put(&mut archive, 0x1000, b"cds_sr2_city\0");
+        put(&mut archive, 0x1800, b"cts\0");
         archive.extend_from_slice(content);
         std::fs::write(root.join("city.vpp_pc"), archive).expect("write archive fixture");
         let plugin = WasmCodecPlugin {

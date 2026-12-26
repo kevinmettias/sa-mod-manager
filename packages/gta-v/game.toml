@@ -10,7 +10,6 @@ services = true
 offline_launch_args = ["-scofflineonly"]
 
 [ui]
-doctor_profile = "rage-v"
 openiv_scaffold = true
 openiv_target = "GTAIV"
 openiv_game_name = "GTA V"

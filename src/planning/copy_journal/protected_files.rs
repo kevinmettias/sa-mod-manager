@@ -1,6 +1,6 @@
 //! Files a mod copy never materializes: the runtime layer, game saves and the manager's own state.
 
-use super::{Path, OsStr};
+use super::{AppError, Path, OsStr};
 
 #[derive(Clone, Copy)]
 pub(super) enum ProtectedFileKind
@@ -50,25 +50,26 @@ impl ProtectedFileKind
 
 /// Files that must never be materialized by an ordinary mod copy, whatever
 /// install root they arrive through: the runtime layer (a loader DLL beside a
-/// trainer ASI) and game saves (which belong in the user's save folder).
-pub(super) fn protected_file_kind(file: &Path, dest: &Path, game_root: &Path) -> Option<ProtectedFileKind>
+/// trainer ASI) and game saves (which belong in the user's save folder). A
+/// file the game's save strategy cannot judge is an error, never a plain file.
+pub(super) fn protected_file_kind(
+    file: &Path,
+    dest: &Path,
+    game_root: &Path,
+) -> Result<Option<ProtectedFileKind>, AppError>
 {
     // A package zipped from a whole game folder carries a `.sa-mod-manager`;
     // copied to the game root it replaced the manager's profiles, and could
     // overwrite the journal the run's own cleanup needs.
     if crate::reporting::is_in_state_directory(dest, game_root)
     {
-        return Some(ProtectedFileKind::ManagerState);
+        return Ok(Some(ProtectedFileKind::ManagerState));
     }
     if is_runtime_layer_file(file)
     {
-        return Some(ProtectedFileKind::RuntimeLayer);
+        return Ok(Some(ProtectedFileKind::RuntimeLayer));
     }
-    return if is_save_file(file, game_root) {
-        Some(ProtectedFileKind::SaveData)
-    } else {
-        None
-    };
+    return Ok(is_save_file(file, game_root)?.then_some(ProtectedFileKind::SaveData));
 }
 
 /// Whether a file is a loader proxy DLL or the game executable itself: a run
@@ -92,13 +93,13 @@ pub(super) fn is_protected_runtime_file(file: &Path) -> bool
 }
 
 /// Whether the adapter treats this file name as game save data, which belongs
-/// in the user's save folder and is never materialized.
-pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> bool
+/// in the user's save folder and is never materialized. A save strategy that
+/// cannot say refuses whatever asked.
+pub(crate) fn is_save_file(file: &Path, game_root: &Path) -> Result<bool, AppError>
 {
     let Some(name) = file.file_name().and_then(OsStr::to_str) else
     {
-        return false;
+        return Ok(false);
     };
-    let context = crate::game::GameContext::resolve(game_root);
-    return context.is_save_file_name(name);
+    return crate::planning::save_names::is_save_name(game_root, name);
 }

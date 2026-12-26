@@ -28,6 +28,7 @@ pub(crate) fn refresh_environment_modloader(
     profile_name: &str,
 ) -> Result<EnvironmentRefresh, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     let _lock = acquire_run_lock(game_root)?;
     let root = environment_root(game_root, profile_name);
     if !root.is_dir()
@@ -45,10 +46,7 @@ pub(crate) fn refresh_environment_modloader(
         game_root,
         profile_name,
     };
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+    let loader_label = crate::workspace::loader_label(game_root);
     let entry = activate_environment_modloader(&environment, &currency.ignore_folders)?.ok_or_else(
         || return AppError::Tool(format!("could not render the {loader_label} profile")),
     )?;

@@ -33,7 +33,7 @@ fn per_mod_flags_mark_winner_and_loser_of_a_conflict()
             roots: vec![install_root_fixture(TestInstallRoot { source: "p", target: "data", kind: "direct" })],
         },
     ];
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     let flags = per_mod_flags(&index);
 
     let early_flags = flags.get("early").expect("the test fixture is created before this assertion reads it");

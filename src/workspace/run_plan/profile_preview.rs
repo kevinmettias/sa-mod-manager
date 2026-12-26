@@ -1,6 +1,7 @@
 //! Builds a run preview from a profile's enabled mods: per-root tallies, placements, overwritten destinations and identical-destination checks.
 
-use super::{Path, RunPlan, PathBuf, BTreeMap, install_root_destination, RootShape, RunPlanPlacement, collect_files_recursive, PlanDetail, AppError, state_directory, read_profile_json, RunPlanFileCounts, read_mod_config_json, effective_install_roots, path_from_package_root, CopyPolicy, RunFileCheck, run_file_decision, RunFileRoute, RunFileDecision, fs, RunPlanRoot, destination_is_identical};
+use super::{Path, RunPlan, PathBuf, BTreeMap, install_root_destination, RootShape, RunPlanPlacement, collect_files_recursive, PlanDetail, AppError, RunPlanFileCounts, read_mod_config_json, effective_install_roots, path_from_package_root, CopyPolicy, RunFileCheck, run_file_decision, RunFileRoute, RunFileDecision, fs, RunPlanRoot, destination_is_identical};
+use crate::planning::resolve_profile_deployment;
 
 /// The root and mod one placement batch belongs to.
 pub(super) struct PlacementScope<'a>
@@ -30,6 +31,7 @@ pub(super) fn record_plan_placements(
         let destination = install_root_destination(file, source, target_root, if single_file { RootShape::SingleFile } else { RootShape::Tree });
         plan.placements.push(RunPlanPlacement {
             mod_id: mod_id.to_string(),
+            root: source.to_path_buf(),
             source: file.clone(),
             destination: destination.clone(),
         });
@@ -77,52 +79,14 @@ pub(super) fn collect_run_plan_with_options(
     detail: PlanDetail,
 ) -> Result<RunPlan, AppError>
 {
+    // Files are judged one by one, and the winner scan judges some of them
+    // before: one hold lets both read the same answers.
+    let _packages = crate::planning::hold_packages();
     let check_identical = detail.check_identical;
     let include_runtime = detail.include_runtime;
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let mut profile = read_profile_json(&path)?;
-    profile.mods.retain(|entry| entry.enabled);
-    profile.mods.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    let skip_files: Vec<String> = profile
-        .extra
-        .get("skip_files")
-        .and_then(serde_json::Value::as_array)
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(serde_json::Value::as_str)
-                .map(str::to_string)
-                .collect()
-        })
-        .unwrap_or_default();
-    let winners: BTreeMap<String, String> = profile
-        .extra
-        .get("winners")
-        .and_then(serde_json::Value::as_object)
-        .map(|object| {
-            object
-                .iter()
-                .filter_map(|(pattern, winner)| {
-                    winner
-                        .as_str()
-                        .map(|winner| (pattern.clone(), winner.to_string()))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    // The preview decides winners exactly as the run does.
-    let winner_provides = crate::planning::winner_provided_destinations(
-        &profile.mods,
-        game_root,
-        &winners,
-        &skip_files,
-    );
+    // The preview orders entries and decides winners exactly as the run does.
+    let deployment = resolve_profile_deployment(game_root, profile_name)?;
+    let winner_provides = deployment.winner_provides(game_root)?;
     let mut plan = RunPlan {
         profile: profile_name.to_string(),
         roots: Vec::new(),
@@ -135,7 +99,7 @@ pub(super) fn collect_run_plan_with_options(
         in_place: Vec::new(),
     };
     let mut destinations: BTreeMap<String, String> = BTreeMap::new();
-    for entry in profile.mods
+    for entry in &deployment.profile.mods
     {
         let Ok(config) = read_mod_config_json(&entry.config) else {
             plan.missing_sources.push(format!("{} (config)", entry.id));
@@ -192,8 +156,8 @@ pub(super) fn collect_run_plan_with_options(
             else
             {
                 let policy = CopyPolicy {
-                    skip: &skip_files,
-                    winners: optional_winners(&winners),
+                    skip: &deployment.skip_files,
+                    winners: deployment.copy_winners(),
                     winner_provides: Some(&winner_provides),
                     mod_id: &entry.id,
                 };
@@ -205,12 +169,14 @@ pub(super) fn collect_run_plan_with_options(
                     single_file,
                     include_runtime,
                 };
-                planned_files.retain(|file| {
+                let mut copied_files = Vec::with_capacity(planned_files.len());
+                for file in planned_files
+                {
                     let RunFileRoute { decision, destination } =
-                        run_file_decision(&check, file);
+                        run_file_decision(&check, &file)?;
                     match decision
                     {
-                        RunFileDecision::Copy => return true,
+                        RunFileDecision::Copy => copied_files.push(file),
                         RunFileDecision::Runtime => plan.files.runtime = plan.files.runtime.saturating_add(1),
                         RunFileDecision::Save => plan.files.save = plan.files.save.saturating_add(1),
                         RunFileDecision::ManagerState => plan.files.manager_state = plan.files.manager_state.saturating_add(1),
@@ -221,8 +187,8 @@ pub(super) fn collect_run_plan_with_options(
                         RunFileDecision::Skipped => plan.files.skipped = plan.files.skipped.saturating_add(1),
                         RunFileDecision::Suppressed => plan.files.suppressed = plan.files.suppressed.saturating_add(1),
                     }
-                    return false;
-                });
+                }
+                planned_files = copied_files;
             }
             planned_files = classify_plan_destinations(
                 &mut plan,
@@ -272,18 +238,6 @@ pub(super) fn collect_run_plan_with_options(
     }
     plan.overwrites.sort();
     return Ok(plan);
-}
-
-/// The winners map when it has any entries.
-pub(super) fn optional_winners(
-    winners: &BTreeMap<String, String>,
-) -> Option<&BTreeMap<String, String>>
-{
-    if winners.is_empty()
-    {
-        return None;
-    }
-    return Some(winners);
 }
 
 /// Where one root's files land, plus whether the preview should hash them.

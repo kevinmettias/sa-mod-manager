@@ -1,10 +1,12 @@
 //! Package-plugin facade for IMG archive inspection and derived transformations.
 //!
-//! The package-declared `img_archive` plugin reads the archive and plans each
-//! transformation; this host side performs the contained file writes and
-//! verifies the derived file through the plugin.
+//! The `img_archive` plugin of the game an archive belongs to reads the archive
+//! and plans each transformation; this host side performs the contained file
+//! writes and verifies the derived file through the plugin.
 
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::ExternalPluginSpec;
+use crate::capabilities::{PluginOperation, PluginScope, require_operation_plugin};
 use crate::prelude::*;
 use std::io::{Read, Seek, SeekFrom, Write};
 
@@ -107,31 +109,67 @@ fn path_text(path: &Path) -> String
     return path.to_string_lossy().to_string();
 }
 
-fn invoke_img_plugin(
-    install_root: &Path,
-    payload: serde_json::Value,
-) -> Result<serde_json::Value, AppError>
+/// The archive plugin of the game an archive belongs to. One archive is read,
+/// planned and verified by the same plugin.
+struct ArchivePlugin
 {
-    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::ImgArchive.id(),
-    )?
-    else
+    plugin: ExternalPluginSpec,
+}
+
+/// How to take one entry out of an archive.
+#[derive(Debug, serde::Deserialize)]
+struct ExtractPlan
+{
+    offset: u64,
+    length: u64,
+    entry: String,
+}
+
+/// What an archive holds once a planned change is applied. The bytes to write
+/// are read from the same answer by `write_plan`.
+#[derive(Debug, serde::Deserialize)]
+struct ChangeSummary
+{
+    entry: String,
+    entries: u32,
+    #[serde(default)]
+    replaced: bool,
+    #[serde(default)]
+    sectors: u16,
+}
+
+impl ArchivePlugin
+{
+    /// The plugin of the game installed at `game`, or of the game the archive
+    /// belongs to when none is named.
+    fn for_archive(archive: &Path, game: Option<&Path>) -> Result<Self, AppError>
     {
-        return Err(AppError::Usage(
-            "no loaded package enables the IMG archive plugin".to_string(),
-        ));
-    };
-    let response = CodecSet::invoke_plugin(
-        &plugin,
-        install_root,
-        crate::capabilities::PluginOperation::ImgArchive.id(),
-        &payload,
-    )?;
-    if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
-    {
-        return Err(AppError::Usage(error.to_string()));
+        let plugin = require_operation_plugin(
+            PluginScope::for_archive(archive, game),
+            PluginOperation::ImgArchive,
+            "the IMG archive plugin",
+        )?;
+        return Ok(Self { plugin });
     }
-    return Ok(response);
+
+    fn invoke(
+        &self,
+        install_root: &Path,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, AppError>
+    {
+        let response = CodecSet::invoke_plugin(
+            &self.plugin,
+            install_root,
+            PluginOperation::ImgArchive.id(),
+            &payload,
+        )?;
+        if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
+        {
+            return Err(AppError::Usage(error.to_string()));
+        }
+        return Ok(response);
+    }
 }
 
 fn decode_response<T: serde::de::DeserializeOwned>(
@@ -371,12 +409,14 @@ fn write_plan(
 
 pub(crate) fn inspect_img_archive(
     path: &Path,
+    game: Option<&Path>,
     limit: usize,
     filter: Option<&str>,
 ) -> Result<ImgInfo, AppError>
 {
+    let plugin = ArchivePlugin::for_archive(path, game)?;
     let root = crate::reporting::containing_directory(path);
-    let response = invoke_img_plugin(
+    let response = plugin.invoke(
         root,
         serde_json::json!({
             "action": "inspect",
@@ -422,12 +462,14 @@ fn copy_from_source(
 
 pub(crate) fn extract_img_entry(
     source: &Path,
+    game: Option<&Path>,
     entry_name: &str,
     output: &Path,
 ) -> Result<ImgEntryReport, AppError>
 {
+    let plugin = ArchivePlugin::for_archive(source, game)?;
     let root = crate::reporting::containing_directory(source);
-    let response = invoke_img_plugin(
+    let response = plugin.invoke(
         root,
         serde_json::json!({
             "action": "plan_extract",
@@ -436,13 +478,7 @@ pub(crate) fn extract_img_entry(
             "entry": entry_name,
         }),
     )?;
-    let offset = response.get("offset").and_then(serde_json::Value::as_u64).unwrap_or(0);
-    let length = response.get("length").and_then(serde_json::Value::as_u64).unwrap_or(0);
-    let entry = response
-        .get("entry")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or(entry_name)
-        .to_string();
+    let ExtractPlan { offset, length, entry } = decode_response(response)?;
     let output_abs = new_output_path(source, output)?;
     copy_from_source(source, offset, length, &output_abs)?;
     let sha256 = sa_mod_manager_content_identity::sha256_file(&output_abs)
@@ -466,11 +502,13 @@ pub(crate) fn extract_img_entry(
 
 pub(crate) fn replace_img_entry(
     source: &Path,
+    game: Option<&Path>,
     entry_name: &str,
     payload_path: &Path,
     output: &Path,
 ) -> Result<ImgTransformReport, AppError>
 {
+    let plugin = ArchivePlugin::for_archive(source, game)?;
     let output_abs = new_output_path(source, output)?;
     let canonical_source = canonical_path(source);
     let canonical_payload = canonical_path(payload_path);
@@ -480,7 +518,7 @@ pub(crate) fn replace_img_entry(
     let payload_sha256 = sa_mod_manager_content_identity::sha256_file(payload_path)
         .map_err(|err| return AppError::Usage(format!("hash {}: {err}", payload_path.display())))?;
     let root = common_root(&[&canonical_source, &output_abs, &canonical_payload])?;
-    let response = invoke_img_plugin(
+    let response = plugin.invoke(
         &root,
         serde_json::json!({
             "action": "plan_replace",
@@ -490,6 +528,7 @@ pub(crate) fn replace_img_entry(
             "payload_bytes": payload_bytes,
         }),
     )?;
+    let ChangeSummary { entry, entries, replaced, sectors } = decode_response(response.clone())?;
     let source_sha256 = sa_mod_manager_content_identity::sha256_file(source)
         .map_err(|err| return AppError::Usage(format!("hash {}: {err}", source.display())))?;
     write_plan(&canonical_source, Some(&canonical_payload), &output_abs, &response)?;
@@ -502,12 +541,7 @@ pub(crate) fn replace_img_entry(
             source.display()
         )));
     }
-    let entry = response
-        .get("entry")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or(entry_name)
-        .to_string();
-    let verify = invoke_img_plugin(
+    let verify = plugin.invoke(
         &root,
         serde_json::json!({
             "action": "verify_replace",
@@ -524,9 +558,6 @@ pub(crate) fn replace_img_entry(
         let _ = fs::remove_file(&output_abs);
         return Err(error);
     }
-    let replaced = response.get("replaced").and_then(serde_json::Value::as_bool).unwrap_or(false);
-    let entries = response.get("entries").and_then(serde_json::Value::as_u64).unwrap_or(0) as u32;
-    let sectors = response.get("sectors").and_then(serde_json::Value::as_u64).unwrap_or(0) as u16;
     return Ok(ImgTransformReport {
         source: path_text(source),
         output: path_text(&output_abs),
@@ -544,14 +575,16 @@ pub(crate) fn replace_img_entry(
 
 pub(crate) fn remove_img_entry(
     source: &Path,
+    game: Option<&Path>,
     entry_name: &str,
     output: &Path,
 ) -> Result<ImgRemoveReport, AppError>
 {
+    let plugin = ArchivePlugin::for_archive(source, game)?;
     let output_abs = new_output_path(source, output)?;
     let canonical_source = canonical_path(source);
     let root = common_root(&[&canonical_source, &output_abs])?;
-    let response = invoke_img_plugin(
+    let response = plugin.invoke(
         &root,
         serde_json::json!({
             "action": "plan_remove",
@@ -560,6 +593,7 @@ pub(crate) fn remove_img_entry(
             "entry": entry_name,
         }),
     )?;
+    let ChangeSummary { entry, entries, .. } = decode_response(response.clone())?;
     let source_sha256 = sa_mod_manager_content_identity::sha256_file(source)
         .map_err(|err| return AppError::Usage(format!("hash {}: {err}", source.display())))?;
     write_plan(&canonical_source, None, &output_abs, &response)?;
@@ -572,12 +606,7 @@ pub(crate) fn remove_img_entry(
             source.display()
         )));
     }
-    let entry = response
-        .get("entry")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or(entry_name)
-        .to_string();
-    let verify = invoke_img_plugin(
+    let verify = plugin.invoke(
         &root,
         serde_json::json!({
             "action": "verify_remove",
@@ -592,7 +621,6 @@ pub(crate) fn remove_img_entry(
         let _ = fs::remove_file(&output_abs);
         return Err(error);
     }
-    let entries = response.get("entries").and_then(serde_json::Value::as_u64).unwrap_or(0) as u32;
     return Ok(ImgRemoveReport {
         source: path_text(source),
         output: path_text(&output_abs),
@@ -604,10 +632,14 @@ pub(crate) fn remove_img_entry(
     });
 }
 
-pub(crate) fn verify_img_archive(path: &Path) -> Result<ImgVerification, AppError>
+pub(crate) fn verify_img_archive(
+    path: &Path,
+    game: Option<&Path>,
+) -> Result<ImgVerification, AppError>
 {
+    let plugin = ArchivePlugin::for_archive(path, game)?;
     let root = crate::reporting::containing_directory(path);
-    let response = invoke_img_plugin(
+    let response = plugin.invoke(
         root,
         serde_json::json!({
             "action": "verify",
@@ -627,19 +659,25 @@ mod tests
 
     fn sample_archive() -> Vec<u8>
     {
-        let mut bytes = vec![0u8; 2048 * 3];
-        bytes[0..4].copy_from_slice(b"VER2");
-        bytes[4..8].copy_from_slice(&2u32.to_le_bytes());
-        let put = |bytes: &mut [u8], index: usize, offset: u32, name: &str| {
-            let base = 8 + index * 32;
-            bytes[base..base + 4].copy_from_slice(&offset.to_le_bytes());
-            bytes[base + 4..base + 6].copy_from_slice(&1u16.to_le_bytes());
-            bytes[base + 8..base + 8 + name.len()].copy_from_slice(name.as_bytes());
-        };
-        put(&mut bytes, 0, 1, "A.txt");
-        put(&mut bytes, 1, 2, "B.txt");
-        bytes[2048..2052].copy_from_slice(b"AAAA");
-        bytes[4096..4100].copy_from_slice(b"BBBB");
+        const SECTOR_BYTES: usize = 2048;
+        const NAME_BYTES: usize = 24;
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"VER2");
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        for (first_sector, name) in [(1u32, "A.txt"), (2, "B.txt")]
+        {
+            let mut name = name.as_bytes().to_vec();
+            name.resize(NAME_BYTES, 0);
+            bytes.extend_from_slice(&first_sector.to_le_bytes());
+            bytes.extend_from_slice(&1u16.to_le_bytes());
+            bytes.extend_from_slice(&0u16.to_le_bytes());
+            bytes.extend_from_slice(&name);
+        }
+        bytes.resize(SECTOR_BYTES, 0);
+        bytes.extend_from_slice(b"AAAA");
+        bytes.resize(SECTOR_BYTES * 2, 0);
+        bytes.extend_from_slice(b"BBBB");
+        bytes.resize(SECTOR_BYTES * 3, 0);
         return bytes;
     }
 
@@ -657,29 +695,32 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture root");
         let source = root.join("gta3.img");
         fs::write(&source, sample_archive()).expect("write archive");
-        let info = inspect_img_archive(&source, 10, None).expect("inspect archive");
+        let info = inspect_img_archive(&source, None, 10, None).expect("inspect archive");
         assert_eq!(info.entries, 2);
         assert_eq!(info.file, path_text(&source));
-        let verification = verify_img_archive(&source).expect("verify archive");
+        let verification = verify_img_archive(&source, None).expect("verify archive");
         assert!(verification.valid);
         let extracted = root.join("A.bin");
-        let report = extract_img_entry(&source, "A.txt", &extracted).expect("extract entry");
+        let report = extract_img_entry(&source, None, "A.txt", &extracted).expect("extract entry");
         assert_eq!(report.bytes, 2048);
         assert_eq!(fs::read(&extracted).expect("read extracted").get(..4), Some(b"AAAA".as_slice()));
         let payload = root.join("payload.bin");
         fs::write(&payload, b"NEW").expect("write payload");
         let replaced = root.join("replaced.img");
-        let transform = replace_img_entry(&source, "A.txt", &payload, &replaced).expect("replace");
+        let transform =
+            replace_img_entry(&source, None, "A.txt", &payload, &replaced).expect("replace");
         assert!(transform.replaced);
         assert_eq!(transform.sectors, 1);
-        let after = inspect_img_archive(&replaced, 10, Some("a.txt")).expect("inspect replaced");
+        let after =
+            inspect_img_archive(&replaced, None, 10, Some("a.txt")).expect("inspect replaced");
         assert_eq!(after.sample.len(), 1);
         let bytes = fs::read(&replaced).expect("read replaced");
         assert_eq!(bytes.get(2048..2051), Some(b"NEW".as_slice()));
         let removed = root.join("removed.img");
-        let removal = remove_img_entry(&source, "B.txt", &removed).expect("remove");
+        let removal = remove_img_entry(&source, None, "B.txt", &removed).expect("remove");
         assert_eq!(removal.entries, 1);
-        assert_eq!(inspect_img_archive(&removed, 10, None).expect("inspect removed").entries, 1);
+        let after = inspect_img_archive(&removed, None, 10, None).expect("inspect removed");
+        assert_eq!(after.entries, 1);
         fs::remove_dir_all(&root).expect("remove fixture root");
     }
 }

@@ -57,7 +57,7 @@ pub(in crate::cli) fn environment_build_command(
         "base files: {} ({} linked, {} copied)",
         report.stats.base.files, report.stats.base.linked, report.stats.base.copied
     );
-    println!("write isolation: {}", report.stats.base.linked == 0);
+    println!("write isolation: {}", report.write_isolated);
     println!("overlay files: {}", report.stats.overlay_files);
     println!("copied bytes: {}", human_bytes(report.stats.copied_bytes));
     println!("recipe: {}", report.recipe_sha256);

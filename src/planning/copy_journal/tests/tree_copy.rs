@@ -38,10 +38,11 @@ fn copy_tree_copies_every_file_and_journals_it()
 
     let mut journal = fs::File::create(&journal_path).expect("the test fixture is created before this assertion reads it");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context).expect("the test fixture is created before this assertion reads it");
     drop(journal);
@@ -76,6 +77,57 @@ fn copy_tree_copies_every_file_and_journals_it()
         SAMPLE_ENTRY_COUNT
     );
     fs::remove_dir_all(&game_root).expect("the test fixture is created before this assertion reads it");
+}
+
+/// Copy workers run on threads of their own, and must judge a file by the
+/// packages the copying thread holds.
+#[test]
+fn every_copy_worker_judges_files_by_the_package_set_of_the_caller()
+{
+    let fixture = crate::test_support::test_fixture_root("copy-workers-package-set");
+    let game = crate::test_support::StubGame {
+        id: "ninth-game",
+        operations: &["diagnose"],
+        needle: "",
+        accepted: "{}",
+        refused: "{}",
+        capabilities: &[("saves", "[saves]\nstrategy = \"rule-scan\"\nsuffixes = [\".ninthsave\"]\n")],
+    };
+    game.write(&fixture.join("packages"));
+    let game_root = fixture.join("game");
+    game.install(&game_root);
+    let _packages = crate::test_support::AddedPackages::load(&fixture.join("packages"));
+
+    let source = fixture.join("source");
+    let target = game_root.join("mods");
+    let backup_root = fixture.join("backups");
+    fs::create_dir_all(&source).fixture("create the mod");
+    fs::create_dir_all(&backup_root).fixture("create the backup folder");
+    for idx in 0..PARALLEL_COPY_TEST_FILE_COUNT
+    {
+        fs::write(source.join(format!("career-{idx:02}.ninthsave")), "save").fixture("write a save");
+        fs::write(source.join(format!("mod-{idx:02}.txt")), "mod").fixture("write a mod file");
+    }
+    let mut journal = fs::File::create(fixture.join("tx.journal")).fixture("create the journal");
+    let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
+        game_root: &game_root,
+        backup_root: &backup_root,
+        journal: &mut journal,
+        deployment: DeploymentExecution::for_generated_files(),
+    };
+    apply_copy_tree_with_journal(&source, &target, &mut context).fixture("copy the mod");
+    drop(journal);
+
+    let copied: Vec<String> = fs::read_dir(&target)
+        .fixture("list the copied files")
+        .flatten()
+        .map(|entry| return entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    let saves = copied.iter().filter(|name| return name.ends_with(".ninthsave")).count();
+    assert_eq!(saves, 0, "a worker copied a save of the caller's game");
+    assert_eq!(copied.len(), PARALLEL_COPY_TEST_FILE_COUNT);
+    remove_fixture_tree(&fixture);
 }
 
 #[test]
@@ -113,10 +165,11 @@ fn identical_destination_is_skipped_and_changed_content_is_copied()
     let mut journal = fs::File::create(&journal_path)
         .expect("the test fixture is created before this assertion reads it");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context)
         .expect("the test fixture is created before this assertion reads it");

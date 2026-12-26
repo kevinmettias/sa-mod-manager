@@ -1,6 +1,6 @@
 //! A profile's enabled, deployable mods and the game files a run of them deploys.
 
-use super::{BTreeSet, is_runtime_layer_file, Path, AppError, state_directory, read_profile_json, read_mod_config_json, build_content_index, IndexedMod, effective_install_roots};
+use super::{BTreeSet, is_runtime_layer_file, Path, AppError, state_directory, read_profile_json, read_mod_config_json, build_content_index, IndexedMod};
 
 /// GTA IV hazards visible from content alone: a mod-provided `commandline.txt`
 /// (replaces the player's launch flags), a replaced `GTAIV.exe` (version swap),
@@ -55,43 +55,12 @@ pub(super) fn profile_ids(game_root: &Path, profile_name: &str) -> Result<BTreeS
 pub(crate) fn profile_run_targets(game_root: &Path, profile_name: &str) -> Result<BTreeSet<String>, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
     return Ok(index.entries.iter().map(|entry| entry.target.to_ascii_lowercase()).collect());
 }
 
+/// The mods a run of the profile deploys, in deployment order.
 pub(super) fn indexed_mods(game_root: &Path, profile_name: &str) -> Result<Vec<IndexedMod>, AppError>
 {
-    let path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let mut profile = read_profile_json(&path)?;
-    profile.mods.retain(|entry| entry.enabled);
-    profile.mods.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    let skip_files = crate::planning::profile_skip_files(&profile);
-    let mut indexed = Vec::new();
-    for entry in profile.mods
-    {
-        let config = read_mod_config_json(&entry.config)?;
-        // A mod the run skips copies nothing: it is no provider and no winner.
-        if !crate::planning::is_mod_config_deployable(&config)
-        {
-            continue;
-        }
-        let roots = effective_install_roots(&config.install_roots, &entry.root_overrides);
-        let source_root = config
-            .source_root
-            .clone()
-            .unwrap_or_else(|| config.package.clone());
-        indexed.push(IndexedMod {
-            id: config.id,
-            skip_files: skip_files.clone(),
-            source_root,
-            roots,
-        });
-    }
-    return Ok(indexed);
+    return crate::planning::read_ordered_profile(game_root, profile_name)?.indexed_mods();
 }

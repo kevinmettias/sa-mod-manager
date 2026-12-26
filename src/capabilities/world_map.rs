@@ -20,4 +20,14 @@ pub(crate) struct MapImage
     pub rgba: Vec<u8>,
 }
 
+/// Where one checklist item is in the game world.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct MarkerPosition
+{
+    /// The checklist item's id, when the game files name the item. Without it
+    /// the position's place in the list says which item it is.
+    pub id: Option<String>,
+    pub world: [f64; 2],
+}
+
 pub(crate) use self::model::{MapMarker, MarkerState, WorldMapModel, load_world_map_model};

@@ -6,7 +6,8 @@ use super::managed_launch::{
 };
 use super::materialization::materialize_profile_for_run_inner;
 use super::abandoned_runs::recover_abandoned_runs;
-use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, preflight_profile, ForceMode, launch_variant, profile_launch_executable, game_executable_path_for_launch, profile_launch_settings, acquire_run_lock, Activation, snapshot_saves, add_modloader_profile_argument, unix_now, Instant, GameLaunch};
+use crate::workspace::RunSnapshot;
+use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, preflight_profile, ForceMode, launch_variant, profile_launch_executable, game_executable_path_for_launch, profile_launch_settings, acquire_run_lock, Activation, add_modloader_profile_argument, unix_now, Instant, GameLaunch};
 
 /// How `prepare-run` should behave. Materializing without launching is the
 /// default: the user launches the game from Steam or the manager UI, then
@@ -23,9 +24,10 @@ pub(crate) struct PrepareRunOptions
     /// Run even when preflight finds review/compat blockers; each override is
     /// recorded in the journal.
     pub(crate) force: bool,
-    /// Take an automatic save snapshot with this policy after preflight and
-    /// launch-target checks pass but before anything is materialized or the
-    /// game starts. `None` (the default) takes none.
+    /// Take an automatic save snapshot with this policy once the profile is in
+    /// place and before the game starts. Which files it takes is settled before
+    /// anything is copied, so a save strategy that cannot say refuses the run.
+    /// `None` (the default) takes none.
     pub(crate) save_policy: Option<ResolvedSavePolicy>,
     /// Arguments a verified single-player launch requires (from the profile's
     /// online policy); empty for ordinary launches.
@@ -73,7 +75,8 @@ pub(crate) fn prepare_run(
     options: PrepareRunOptions,
 ) -> Result<PrepareRunReport, AppError>
 {
-pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_with_options};
+    use super::super::rollback::{RollbackOptions, rollback_journal_with_options};
+    let _packages = crate::planning::hold_packages();
     // The lock comes first so a launch can take out runs an earlier session
     // left behind before preflight judges the folder, and it is held to the
     // end of the launch so nothing else touches the game folder meanwhile.
@@ -124,6 +127,7 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
     {
         None
     };
+    let save_snapshot = options.save_policy.as_ref().map(RunSnapshot::settle).transpose()?;
     let journal_path = materialize_profile_for_run_inner(
         game_root,
         profile_name,
@@ -143,12 +147,9 @@ pub(crate)     use super::super::rollback::{RollbackOptions, rollback_journal_wi
     // Capture the saves now: preflight passed, materialization succeeded, and the
     // game has not started, so the snapshot reflects the state the game will
     // resume from and a failed prepare cannot consume retention.
-    if let Some(policy) = &options.save_policy
+    if let Some(snapshot) = &save_snapshot
     {
-        if let Err(err) = snapshot_saves(game_root, profile_name, policy, "prepare-run")
-        {
-            log_warn!("save snapshot failed (continuing): {err}");
-        }
+        snapshot.take(game_root, profile_name, "prepare-run");
     }
     if !options.launch
     {

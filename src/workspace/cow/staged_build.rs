@@ -1,7 +1,10 @@
 //! The build itself: a staging tree filled from the base install and the profile's placements, then renamed into place.
 
 use crate::model::CowEntryKind;
-use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, CowEntry, relative_string, copy_file_atomic, modified_unix, sha256_file, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
+use crate::planning::DeploymentExecution;
+use super::overlay_placement::OverlayPlacement;
+use super::placement_steps::resolve_steps;
+use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, modified_unix, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
 
 /// Progress is reported once per this many completed files.
 pub(super) const PROGRESS_ENTRY_BATCH: usize = 16;
@@ -81,6 +84,10 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         armed: true,
     };
     let plan = collect_run_plan_including_runtime(game_root, profile_name)?;
+    // The strategy decides every file before the game is copied, so one that
+    // fails or answers wrongly costs no build.
+    let deployment = DeploymentExecution::for_game(game_root)?;
+    let steps = resolve_steps(&deployment, game_root, &plan.placements)?;
     let state = state_directory(game_root);
     let mut manifest = CowManifest {
         version: 1,
@@ -96,6 +103,8 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         recipe_sha256: String::new(),
         base: Vec::new(),
         overlay: Vec::new(),
+        deployment_strategy: deployment.identity(),
+        edited_archives: Vec::new(),
         stats: CowStats::default(),
     };
     // Adopted mods are deployed where they lie, so the plan places none of
@@ -109,6 +118,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     // What the game reads: a folder moved elsewhere behind a junction is part
     // of the game. A link into the manager's own state is not followed.
     let mut base_files = collect_files_following_links(game_root, std::slice::from_ref(&state))?;
+    let loader_folders = crate::planning::LoaderFolders::of_game(game_root);
     base_files.retain(|source| {
         if source.starts_with(&state)
         {
@@ -117,7 +127,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         let Ok(relative) = source.strip_prefix(game_root) else {
             return false;
         };
-        return !is_skipping_base_modloader(relative) || in_place.contains(&base_relative_key(relative));
+        return !is_skipping_base_modloader(relative, &loader_folders) || in_place.contains(&base_relative_key(relative));
     });
     // Where the volume cannot block-clone (NTFS), the large game assets a game
     // never writes (archives, models, audio: see `should_link`) are hardlinked
@@ -162,7 +172,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     }
     let total_files = base_files
         .len()
-        .saturating_add(plan.placements.len())
+        .saturating_add(steps.len())
         .saturating_add(1);
     let mut done_files = 0usize;
     let report_progress = |phase: crate::model::CowBuildPhase, done: usize| {
@@ -237,94 +247,39 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         }
     }
     report_progress(crate::model::CowBuildPhase::Base, done_files);
-    // Any remaining hardlink means an in-place write through the environment
-    // can reach the install; clones and copies are independent.
-    manifest.write_isolated = manifest.stats.base.linked == 0;
     let mut overlay_paths: std::collections::BTreeSet<String> =
         std::collections::BTreeSet::new();
     report_progress(crate::model::CowBuildPhase::Overlay, done_files);
-    for placement in &plan.placements
+    let overlay = OverlayPlacement {
+        staging: &staging,
+        links_assets: hardlink,
+        is_isolated: !options.hardlink && !clone,
+        game_plugins: deployment.game_plugins(),
+    };
+    let mut owed = crate::planning::OwedArchiveEdits::default();
+    for step in &steps
     {
-        let Ok(relative) = placement.destination.strip_prefix(game_root) else {
-            manifest.overlay.push(CowEntry {
-                path: placement.destination.display().to_string(),
-                kind: CowEntryKind::Skip,
-                bytes: 0,
-                modified_unix: 0,
-                nlink: None,
-                sha256: None,
-                mod_id: Some(placement.mod_id.clone()),
-            });
-            done_files = done_files.saturating_add(1);
-            if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
-            {
-                report_progress(crate::model::CowBuildPhase::Overlay, done_files);
-            }
-            continue;
-        };
-        let destination = staging.join(relative);
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)
-                .with_context(|| format!("create directory {}", parent.display()))?;
-        }
-        if !placement.source.exists()
-        {
-            manifest.overlay.push(CowEntry {
-                path: relative_string(relative),
-                kind: CowEntryKind::Missing,
-                bytes: 0,
-                modified_unix: 0,
-                nlink: None,
-                sha256: None,
-                mod_id: Some(placement.mod_id.clone()),
-            });
-            done_files = done_files.saturating_add(1);
-            if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
-            {
-                report_progress(crate::model::CowBuildPhase::Overlay, done_files);
-            }
-            continue;
-        }
-        // A mod's large read-only assets (texture and model archives) are
-        // linked to the library copy as the game's own are to the install:
-        // copying them put a second copy of every mod into each environment
-        // (13.9 GB for one San Andreas profile). Patches replace a file
-        // rather than write into it, so a link never carries an edit back.
-        let source_bytes = fs::metadata(&placement.source).map(|metadata| metadata.len()).unwrap_or(0);
-        let linked = hardlink
-            && super::base_placement::should_link(relative, source_bytes)
-            && fs::hard_link(&placement.source, &destination).is_ok();
-        if !linked
-        {
-            copy_file_atomic(&placement.source, &destination)?;
-        }
-        let metadata = fs::metadata(&destination)
-            .with_context(|| format!("read metadata {}", destination.display()))?;
-        let bytes = metadata.len();
-        manifest.overlay.push(CowEntry {
-            path: relative_string(relative),
-            kind: CowEntryKind::Overlay,
-            bytes,
-            modified_unix: modified_unix(&metadata),
-            nlink: None,
-            sha256: Some(sha256_file(&destination)?),
-            mod_id: Some(placement.mod_id.clone()),
-        });
-        overlay_paths.insert(entry_key(&relative_string(relative)));
+        overlay.carry_out(step, &mut manifest, &mut overlay_paths, &mut owed)?;
         done_files = done_files.saturating_add(1);
         if done_files.is_multiple_of(PROGRESS_ENTRY_BATCH)
         {
             report_progress(crate::model::CowBuildPhase::Overlay, done_files);
         }
     }
-    // A run patches after every mod copy and before ModLoader's priorities.
+    // Any remaining hardlink means an in-place write through the environment
+    // can reach the install or the library; clones and copies are independent.
+    manifest.write_isolated = manifest.is_free_of_links();
+    // A run merges after every mod copy, then patches, then writes ModLoader's
+    // priorities.
     let environment = EnvironmentBuild {
         root: &staging,
         game_root,
         profile_name,
     };
-    apply_environment_patches(&environment, &mut manifest, &mut overlay_paths)?;
+    super::semantic_merges::apply_environment_merges(&environment, &mut manifest, &mut overlay_paths, &mut owed)?;
+    apply_environment_patches(&environment, &mut manifest, &mut overlay_paths, &mut owed)?;
+    overlay.fill_archives(&owed, &mut manifest, &mut overlay_paths)?;
+    drop(owed);
     // A build copies only the profile's own folders: none to switch off.
     if let Some(entry) = activate_environment_modloader(&environment, &[])?
     {
@@ -363,6 +318,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         manifest_path: manifest_path.display().to_string(),
         recipe_sha256: manifest.recipe_sha256,
         game_version: manifest.game_version,
+        write_isolated: manifest.write_isolated,
         stats: manifest.stats,
     });
 }

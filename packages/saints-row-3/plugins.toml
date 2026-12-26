@@ -1,0 +1,14 @@
+[[plugin]]
+id = "saints-row-3.diagnose"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["diagnose"]
+
+# Rewrites the game's uncompressed archives. Compressed and condensed ones are
+# refused by name of the reason.
+[[plugin]]
+id = "saints-row-3.archive-format"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["archive_format"]
+archive_extensions = ["vpp_pc"]

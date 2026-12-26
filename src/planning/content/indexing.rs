@@ -1,6 +1,6 @@
 //! Building the content index: walking each mod's effective install roots and mapping its files to materialized targets.
 
-use super::{log_warn, IndexedMod, ModInstallRootJson, Path, BTreeMap, ProfileRootOverride, ContentIndex, ContentCategory, ContentEntry, path_from_package_root, collect_files_recursive, categorize_content_target, ContentCategoryTarget, PathBuf, normalize_path, OsStr};
+use super::{log_warn, IndexedMod, ModInstallRootJson, Path, BTreeMap, ProfileRootOverride, ContentIndex, ContentCategories, ContentCategory, ContentEntry, path_from_package_root, collect_files_recursive, PathBuf, normalize_path, OsStr};
 
 #[derive(Clone, Copy)]
 pub(super) struct ContentRootIndexContext<'a>
@@ -8,6 +8,7 @@ pub(super) struct ContentRootIndexContext<'a>
     pub(super) indexed: &'a IndexedMod,
     pub(super) root: &'a ModInstallRootJson,
     pub(super) source_abs: &'a Path,
+    pub(super) categories: &'a ContentCategories,
 }
 
 /// Resolve a mod's install roots for a profile the same way a run does: drop
@@ -44,9 +45,11 @@ pub(crate) fn effective_install_roots(
 /// Build the content index for a set of enabled mods **already sorted by load
 /// order** (lowest priority first). Files are mapped to their materialized
 /// target exactly as [`crate::planning::materialize_profile_for_run`] would, so
-/// the reported winner matches what a real run produces.
-pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentIndex
+/// the reported winner matches what a real run produces. The categories are
+/// those of the game at `game_root`.
+pub(crate) fn build_content_index(game_root: &Path, mods_in_load_order: &[IndexedMod]) -> ContentIndex
 {
+    let categories = ContentCategories::of_game(game_root);
     // target identity -> (display spelling, category, providers in load order).
     // The identity is case-folded: the manager runs on Windows, where
     // `Data/Thing.cfg` and `data/thing.cfg` are the same file. BTreeMap keeps
@@ -60,7 +63,7 @@ pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentI
         let mut read_failed = false;
         for root in &indexed.roots
         {
-            match index_content_root(indexed, root, &mut by_target)
+            match index_content_root(indexed, root, &categories, &mut by_target)
             {
                 Ok(root_read) => read_any |= root_read,
                 Err(()) => read_failed = true,
@@ -84,12 +87,14 @@ pub(crate) fn build_content_index(mods_in_load_order: &[IndexedMod]) -> ContentI
     return ContentIndex {
         entries,
         not_indexed,
+        categories,
     };
 }
 
 pub(super) fn index_content_root(
     indexed: &IndexedMod,
     root: &ModInstallRootJson,
+    categories: &ContentCategories,
     by_target: &mut BTreeMap<String, (String, ContentCategory, Vec<String>)>,
 ) -> Result<bool, ()>
 {
@@ -118,6 +123,7 @@ pub(super) fn index_content_root(
         indexed,
         root,
         source_abs: &source_abs,
+        categories,
     };
     for file in files
     {
@@ -144,7 +150,7 @@ pub(super) fn index_content_file(
     {
         return;
     }
-    let category = categorize_content_target(ContentCategoryTarget { kind: &context.root.kind, target_lower: &target });
+    let category = context.categories.categorize(&context.root.kind, &target);
     // Folded as a run folds its destinations (Unicode, as NTFS does): one
     // file under two spellings must be one entry, or its conflict is hidden.
     let identity = target.to_lowercase();

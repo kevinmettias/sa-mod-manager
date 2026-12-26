@@ -6,6 +6,7 @@
 [[format]]
 id = "pc-save"
 match = { name_glob = "SGTA4??" }
+route = true
 endian = "little"
 
 [[format.anchor]]
@@ -389,6 +390,9 @@ path = "pickups.total"
 at = { anchor = "block", index = 7, plus = 0x4 }
 type = "i32"
 
+# The live pickups. A free record has index -1. A pigeon (flying rat) is a
+# pickup with object id 2268 and index 177 to 376, in creation order; the game
+# removes it when the pigeon dies.
 [[format.array]]
 path = "pickup"
 at = { anchor = "block", index = 7, plus = 0x8 }
@@ -507,6 +511,15 @@ at = { anchor = "block", index = 15, plus = 0x11 }
 count = 64
 stride = 100
 element = { fields = [ { path = "pool_index", at = 0x0, type = "i32" }, { path = "start_1_x", at = 0x4, type = "f32" }, { path = "start_1_y", at = 0x8, type = "f32" }, { path = "start_1_z", at = 0xc, type = "f32" }, { path = "start_2_x", at = 0x14, type = "f32" }, { path = "start_2_y", at = 0x18, type = "f32" }, { path = "start_2_z", at = 0x1c, type = "f32" }, { path = "land_1_x", at = 0x24, type = "f32" }, { path = "land_1_y", at = 0x28, type = "f32" }, { path = "land_1_z", at = 0x2c, type = "f32" }, { path = "land_2_x", at = 0x34, type = "f32" }, { path = "land_2_y", at = 0x38, type = "f32" }, { path = "land_2_z", at = 0x3c, type = "f32" }, { path = "reward", at = 0x54, type = "i32" }, { path = "completed", at = 0x58, type = "bool8" }, { path = "found", at = 0x59, type = "bool8" } ] }
+
+# The police database, one of the base game's script globals. Records 1 to 30
+# are the most wanted. The episodes keep other script data at this place.
+[[format.array]]
+path = "police_record"
+at = { anchor = "block", index = 3, plus = 29172 }
+count = 31
+stride = 232
+element = { fields = [ { path = "deceased", at = 0xb4, type = "u32", category = "most_wanted", description = "1 once the criminal is dead. Meaningless in a TLAD or TBoGT save.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-23" } ] }
 
 [[format.field]]
 path = "stats.block_size"
@@ -632,3 +645,538 @@ to = 0x110
 category = "header"
 description = "Savegame metadata header."
 source = "GTAMods Saves (GTA 4)"
+
+# Statistics of the base game. The episodes give most of these ids another
+# meaning; header.globals_size tells the games apart: 65055 for Grand Theft
+# Auto IV, 39279 for The Lost and Damned, 43847 for The Ballad of Gay Tony.
+[[format.field]]
+path = "stats.game_progress"
+at = { anchor = "block", index = 13, plus = -5845, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "The game's own completion percentage (ID 0), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.roman"
+at = { anchor = "block", index = 13, plus = -5833, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Roman Bellic (ID 3), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.vlad"
+at = { anchor = "block", index = 13, plus = -5829, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Vlad Glebov (ID 4), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.jacob"
+at = { anchor = "block", index = 13, plus = -5817, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Little Jacob (ID 7), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.faustin"
+at = { anchor = "block", index = 13, plus = -5813, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Mikhail Faustin (ID 8), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.manny"
+at = { anchor = "block", index = 13, plus = -5809, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Manny Escuela (ID 9), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.elizabeta"
+at = { anchor = "block", index = 13, plus = -5805, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Elizabeta Torres (ID 10), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.dwayne"
+at = { anchor = "block", index = 13, plus = -5793, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Dwayne Forge (ID 13), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.brucie"
+at = { anchor = "block", index = 13, plus = -5781, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Brucie Kibbutz (ID 16), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.playboy"
+at = { anchor = "block", index = 13, plus = -5777, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Playboy X (ID 17), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.francis"
+at = { anchor = "block", index = 13, plus = -5773, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Francis McReary (ID 18), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.ulpaper"
+at = { anchor = "block", index = 13, plus = -5769, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for United Liberty Paper (ID 19), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.packie"
+at = { anchor = "block", index = 13, plus = -5757, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Patrick McReary (ID 22), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.ray"
+at = { anchor = "block", index = 13, plus = -5753, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Ray Boccino (ID 23), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.gerry"
+at = { anchor = "block", index = 13, plus = -5749, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Gerald McReary (ID 24), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.derrick"
+at = { anchor = "block", index = 13, plus = -5745, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Derrick McReary (ID 25), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.bernie"
+at = { anchor = "block", index = 13, plus = -5741, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Bernie Crane (ID 26), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.bell"
+at = { anchor = "block", index = 13, plus = -5737, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Phil Bell (ID 27), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.gambetti"
+at = { anchor = "block", index = 13, plus = -5733, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Jon Gravelli (ID 28), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.contact.jimmy"
+at = { anchor = "block", index = 13, plus = -5729, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Jimmy Pegorino (ID 29), 0 to 100. Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.drug_packages_delivered"
+at = { anchor = "block", index = 13, plus = -4709, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Drug packages delivered for Little Jacob (ID 284). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.cars_sold_to_stevie"
+at = { anchor = "block", index = 13, plus = -4705, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Cars sold to Stevie (ID 285). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.random_characters_met"
+at = { anchor = "block", index = 13, plus = -4701, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Random characters met (ID 286). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.pool_wins"
+at = { anchor = "block", index = 13, plus = -4581, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Pool games won (ID 316). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.darts_wins"
+at = { anchor = "block", index = 13, plus = -4569, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Darts games won (ID 319). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.bowling_wins"
+at = { anchor = "block", index = 13, plus = -4545, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Bowling games won (ID 325). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.qub3d_high_score"
+at = { anchor = "block", index = 13, plus = -4441, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "QUB3D high score (ID 351). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.vigilante_levels_done"
+at = { anchor = "block", index = 13, plus = -4409, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Vigilante levels done (ID 359). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.south_broker"
+at = { anchor = "block", index = 13, plus = -4513, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "South Broker races won (ID 333). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.airport_run"
+at = { anchor = "block", index = 13, plus = -4505, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Airport Run races won (ID 335). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.dukes_boulevard"
+at = { anchor = "block", index = 13, plus = -4497, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Dukes Boulevard races won (ID 337). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.south_algonquin"
+at = { anchor = "block", index = 13, plus = -4489, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "South Algonquin races won (ID 339). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.star_junction"
+at = { anchor = "block", index = 13, plus = -4481, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Star Junction races won (ID 341). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.road_to_bohan"
+at = { anchor = "block", index = 13, plus = -4473, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Road to Bohan races won (ID 343). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.north_alderney"
+at = { anchor = "block", index = 13, plus = -4465, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "North Alderney races won (ID 345). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.elevated"
+at = { anchor = "block", index = 13, plus = -4457, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Elevated races won (ID 347). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.race_wins.south_alderney"
+at = { anchor = "block", index = 13, plus = -4449, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "South Alderney races won (ID 349). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
+
+# Statistics of the two episodes, stored as whole numbers in floats.
+[[format.field]]
+path = "stats.tlad.game_progress"
+at = { anchor = "block", index = 13, plus = -5313, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "The game's own completion percentage, 0 to 100 (ID 133). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.billy"
+at = { anchor = "block", index = 13, plus = -5361, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Billy Grey, 0 to 100 (ID 121). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.jim"
+at = { anchor = "block", index = 13, plus = -5357, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Jim Fitzgerald, 0 to 100 (ID 122). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.stubbs"
+at = { anchor = "block", index = 13, plus = -5345, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Thomas Stubbs, 0 to 100 (ID 125). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.ashley"
+at = { anchor = "block", index = 13, plus = -5341, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Ashley Butler, 0 to 100 (ID 126). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.elizabeta"
+at = { anchor = "block", index = 13, plus = -5337, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Elizabeta Torres, 0 to 100 (ID 127). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.contact.ray"
+at = { anchor = "block", index = 13, plus = -5333, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Ray Boccino, 0 to 100 (ID 128). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.bike_race_wins"
+at = { anchor = "block", index = 13, plus = -5277, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Bike races won (ID 142). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.seagulls"
+at = { anchor = "block", index = 13, plus = -5273, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Seagulls exterminated (ID 143). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.bikes_delivered"
+at = { anchor = "block", index = 13, plus = -5269, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Bikes delivered (ID 144). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.dirty_laundry"
+at = { anchor = "block", index = 13, plus = -5265, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Stubbs' dirty laundry missions done (ID 145). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tlad.gang_wars"
+at = { anchor = "block", index = 13, plus = -5137, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Gang wars completed (ID 177). The Lost and Damned only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.game_progress"
+at = { anchor = "block", index = 13, plus = -5097, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "The game's own completion percentage, 0 to 100 (ID 187). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.contact.tony"
+at = { anchor = "block", index = 13, plus = -5093, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Tony Prince, 0 to 100 (ID 188). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.contact.yusuf"
+at = { anchor = "block", index = 13, plus = -5081, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Yusuf Amir, 0 to 100 (ID 191). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.contact.mori"
+at = { anchor = "block", index = 13, plus = -5077, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Mori Kibbutz, 0 to 100 (ID 192). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.contact.bulgarin"
+at = { anchor = "block", index = 13, plus = -5045, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Ray Bulgarin, 0 to 100 (ID 200). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.contact.rocco"
+at = { anchor = "block", index = 13, plus = -5041, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Mission progress for Rocco Pelosi, 0 to 100 (ID 201). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.base_jumps"
+at = { anchor = "block", index = 13, plus = -5017, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Base jumps completed (ID 207). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.seagulls"
+at = { anchor = "block", index = 13, plus = -5001, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Seagulls exterminated (ID 211). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.drug_wars"
+at = { anchor = "block", index = 13, plus = -4873, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Drug wars completed (ID 243). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"
+
+[[format.field]]
+path = "stats.tbogt.club_management"
+at = { anchor = "block", index = 13, plus = -4869, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "f32"
+category = "stats"
+description = "Night club missions completed (ID 244). The Ballad of Gay Tony only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA414 saves 2026-12-25"

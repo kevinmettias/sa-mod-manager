@@ -22,7 +22,7 @@ fn snapshots_are_copied_and_pruned_to_retention()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: backup_root.clone(),
         retention: 1,
     };
@@ -68,7 +68,7 @@ pub(super) fn snapshot_fixture(name: &str, retention: usize) -> SnapshotFixture
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(saves.clone()),
+        save_root: SaveRootLookup::Found(saves.clone()),
         backup_dir: root.join("backups"),
         retention,
     };

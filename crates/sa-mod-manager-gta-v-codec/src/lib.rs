@@ -1,13 +1,22 @@
 //! GTA V PC save codec: runtime key derivation from the user's executable,
-//! AES-256-ECB body decryption and the plaintext title checksum.
+//! AES-256-ECB body decryption, the plaintext title checksum, the progress table
+//! read out of the decrypted body, and the world map drawn from the radar tiles.
 
 mod aes;
+mod jooat;
+mod progress;
+mod pso;
+mod world_map;
 
 use std::fmt;
 use std::path::Path;
 use std::sync::OnceLock;
 
 use sha2::{Digest, Sha256};
+
+use self::jooat::{jooat_digest, jooat_update};
+pub use self::progress::{TABLE_MARKER, append_progress_table};
+pub use self::world_map::{MAP_ARCHIVE, MapImage, read_map_image};
 
 pub const HEADER_SIZE: usize = 0x108;
 pub const TITLE_END: usize = 0x104;
@@ -63,7 +72,8 @@ impl GtaVCodecs
     }
 
     /// Decrypt a GTA V PC save body using a key found in the user's own game
-    /// executable, returning the full save with the body in plaintext.
+    /// executable, returning the full save with the body in plaintext and the
+    /// progress table after it.
     pub fn decrypt_save(
         &self,
         install_root: &Path,
@@ -73,7 +83,7 @@ impl GtaVCodecs
         let body = validated_save_body(bytes)?;
         if body.get(..4) == Some(PSIN_MAGIC.as_slice())
         {
-            return Ok(bytes.to_vec());
+            return Ok(append_progress_table(bytes.to_vec()));
         }
         let key = match self.key.get()
         {
@@ -81,19 +91,20 @@ impl GtaVCodecs
             _ => derive_save_key(install_root)?,
         };
         let _ = self.key.set(Some(key));
-        return decrypt_with_key(bytes, &key);
+        return decrypt_with_key(bytes, &key).map(append_progress_table);
     }
 }
 
-/// Decrypt a GTA V PC save body with a caller-supplied runtime key.
+/// Decrypt a GTA V PC save body with a caller-supplied runtime key, returning
+/// the full save with the body in plaintext and the progress table after it.
 pub fn decrypt_save_with_key(bytes: &[u8], key: &[u8; 32]) -> Result<Vec<u8>, CodecError>
 {
     let body = validated_save_body(bytes)?;
     if body.get(..4) == Some(PSIN_MAGIC.as_slice())
     {
-        return Ok(bytes.to_vec());
+        return Ok(append_progress_table(bytes.to_vec()));
     }
-    return decrypt_with_key(bytes, key);
+    return decrypt_with_key(bytes, key).map(append_progress_table);
 }
 
 fn validated_save_body(bytes: &[u8]) -> Result<&[u8], CodecError>
@@ -164,27 +175,6 @@ pub fn title_checksum(header: &[u8]) -> Option<u32>
     state = jooat_update(state, title);
     state = jooat_digest(state);
     return Some(state);
-}
-
-fn jooat_update(mut state: u32, bytes: &[u8]) -> u32
-{
-    for byte in bytes
-    {
-        let signed = i8::from_ne_bytes([*byte]);
-        let delta = u32::from_ne_bytes(i32::from(signed).to_ne_bytes());
-        state = state.wrapping_add(delta);
-        state = state.wrapping_add(state.wrapping_shl(10));
-        state ^= state >> 6;
-    }
-    return state;
-}
-
-fn jooat_digest(mut state: u32) -> u32
-{
-    state = state.wrapping_add(state.wrapping_shl(3));
-    state ^= state >> 11;
-    state = state.wrapping_add(state.wrapping_shl(15));
-    return state;
 }
 
 fn derive_save_key(install_root: &Path) -> Result<[u8; 32], CodecError>
@@ -279,6 +269,12 @@ fn read_u32_be(bytes: &[u8], offset: usize) -> Option<u32>
     return Some(u32::from_be_bytes(slice.try_into().ok()?));
 }
 
+fn read_u16_be(bytes: &[u8], offset: usize) -> Option<u16>
+{
+    let slice = bytes.get(offset..offset.checked_add(2)?)?;
+    return Some(u16::from_be_bytes(slice.try_into().ok()?));
+}
+
 fn read_u32_le(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let slice = bytes.get(offset..offset.checked_add(4)?)?;
@@ -292,6 +288,7 @@ fn read_u16_le(bytes: &[u8], offset: usize) -> Option<u16>
 }
 
 #[cfg(test)]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 mod tests
 {
     use super::*;
@@ -317,6 +314,10 @@ mod tests
         let mut encrypted = header;
         encrypted.extend_from_slice(&cipher);
         let decrypted = decrypt_save_with_key(&encrypted, &key).expect("decrypts");
-        assert_eq!(decrypted, plain);
+        assert_eq!(decrypted.get(..plain.len()), Some(plain.as_slice()));
+        assert_eq!(
+            decrypted.get(plain.len()..plain.len() + TABLE_MARKER.len()),
+            Some(TABLE_MARKER.as_slice())
+        );
     }
 }

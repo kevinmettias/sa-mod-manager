@@ -54,7 +54,7 @@ pub(crate) fn list_profile_assets(
     let pattern = filter.pattern;
     let from_mod = filter.from_mod;
     let mods = profile_mods(game_root, profile)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
     let context = GameContext::resolve(game_root);
     if family.is_some() && context.compatibility().is_none()
     {

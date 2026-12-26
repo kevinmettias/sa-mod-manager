@@ -172,6 +172,7 @@ pub(crate) fn rollback_journal_with_options(
     options: RollbackOptions,
 ) -> Result<(), AppError>
 {
+    let _packages = crate::planning::hold_packages();
     crate::logging::open_for_game_root(game_root);
     ensure_journal_allowed(game_root, journal_path)?;
     let content = read_capped(journal_path, MAX_JOURNAL_BYTES)

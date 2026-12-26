@@ -3,5 +3,6 @@
 use super::*;
 
 mod discovery;
+mod package_edits;
 mod resolution;
 mod adapter_strategies;

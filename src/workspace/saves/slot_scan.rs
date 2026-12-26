@@ -1,7 +1,8 @@
 //! Listing a save folder's slots using resolved package save rules.
 
 use super::{Serialize, Path, AppError, ErrorContext, fs, collect_files_recursive, OsStr, UNIX_EPOCH};
-use crate::game::SaveStrategy;
+use crate::capabilities::SaveMatcher;
+use crate::logging::log_warn;
 use crate::prelude::{SaveRules, SaveSpec};
 
 #[derive(Clone, Debug, Serialize)]
@@ -23,55 +24,39 @@ pub(crate) fn scan_saves_for_rules(
 {
     return match rules
     {
-        Some(SaveRules::Package(spec)) => scan_package_saves(root, spec),
+        // Views that only list saves show an empty folder for an error, so the
+        // reason is also kept in the log.
+        Some(SaveRules::Package(spec)) => scan_package_saves(root, spec)
+            .inspect_err(|error| log_warn!("saves under {}: {error}", root.display())),
         None => Ok(Vec::new()),
     };
 }
 
 fn scan_package_saves(root: &Path, spec: &SaveSpec) -> Result<Vec<SaveFile>, AppError>
 {
-    let Some(strategy) = spec.strategy.as_ref() else
+    let rules = match SaveMatcher::resolve(spec)?
     {
-        return Ok(Vec::new());
-    };
-    if let SaveStrategy::Custom(strategy_text) = strategy
-    {
-        let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
-            return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
-        })?;
-        let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-        let plugin = crate::capabilities::global_strategy_plugin(
-            crate::model::StrategyConcern::Saves,
-            &strategy_id,
-            &catalogs,
-        )?
-        .ok_or_else(|| {
-            return AppError::Usage(format!(
-                "saves strategy `{strategy_id}` has no plugin declared for the saves concern"
-            ));
-        })?;
-        return super::plugin::scan_saves_with_plugin(&plugin, root, &strategy_id);
-    }
-    let paths = match strategy
-    {
-        SaveStrategy::RuleScan => rule_scan_paths(root, spec)?,
-        SaveStrategy::Custom(_) => Vec::new(),
+        SaveMatcher::Rules(rules) => rules,
+        SaveMatcher::Plugin(plugin) =>
+        {
+            return super::plugin::scan_saves_with_plugin(&plugin, root);
+        }
     };
     let mut saves = Vec::new();
-    for path in paths
+    for path in rule_scan_paths(root, spec)?
     {
         let name = path
             .file_name()
             .and_then(OsStr::to_str)
             .unwrap_or("")
             .to_string();
-        if !spec.matches_file_name(&name)
+        let Some(save_name) = rules.recognise(&name) else
         {
             continue;
-        }
+        };
         let metadata = fs::metadata(&path)?;
         saves.push(SaveFile {
-            slot: spec.slot_for_file_name(&name),
+            slot: save_name.slot,
             name,
             path: path.display().to_string(),
             size: metadata.len(),

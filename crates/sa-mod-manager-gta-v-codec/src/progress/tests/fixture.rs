@@ -1,0 +1,289 @@
+//! A synthetic decrypted save body in the real PSO framing, with made-up
+//! content: `PSIN` data, `PMAP` block map, `PSCH` schema, `CHKS` checksum.
+
+use super::super::{INT_STAT, WIDE_STAT, items};
+use crate::HEADER_SIZE;
+use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
+use crate::pso::{CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE};
+
+const SCRIPT_BLOCK: u32 = 0xb000_0001;
+const LIST: u32 = 0xb000_0002;
+const LIST_ARRAY: u32 = 0xb000_0003;
+const LIST_ENTRY: u32 = 0xb000_0004;
+const MOSAICS: u32 = 0xb000_0005;
+const ENTRY_SIZE: usize = 96;
+/// Space before the list, so its members need the 18-bit member offset.
+const SCRIPT_PADDING: usize = 0x1_2340;
+
+/// The made-up content of one synthetic save.
+pub(super) struct Fixture
+{
+    pub(super) done: Vec<&'static str>,
+    pub(super) bridges: [i32; 3],
+    pub(super) wildlife: i32,
+    pub(super) mosaics: [i32; 2],
+    pub(super) int_stats: Vec<(&'static str, i32)>,
+    pub(super) wide_stats: Vec<(&'static str, u64)>,
+    pub(super) skipped_label: Option<&'static str>,
+}
+
+impl Default for Fixture
+{
+    fn default() -> Self
+    {
+        return Self {
+            done: Vec::new(),
+            bridges: [0; 3],
+            wildlife: 0,
+            mosaics: [0; 2],
+            int_stats: Vec::new(),
+            wide_stats: vec![
+                ("SP_PSTAT_BOOL0", 0),
+                ("SP_PSTAT_BOOL1", 0),
+                ("SP_PSTAT_BOOL2", 0),
+            ],
+            skipped_label: None,
+        };
+    }
+}
+
+struct Structure
+{
+    name: u32,
+    size: usize,
+    members: Vec<(u32, u8, usize, u32)>,
+}
+
+struct Block
+{
+    name: u32,
+    bytes: Vec<u8>,
+}
+
+impl Fixture
+{
+    /// The save: a zeroed plaintext header followed by the body.
+    pub(super) fn save(&self) -> Vec<u8>
+    {
+        let labels = self.labels();
+        let blocks = [
+            Block { name: SCRIPT_BLOCK, bytes: self.script_block(&labels) },
+            Block { name: INT_STAT, bytes: self.int_stat_block() },
+            Block { name: WIDE_STAT, bytes: self.wide_stat_block() },
+        ];
+        let mut body = b"PSIN\0\0\0\0\x70\x70\x70\x70\x70\x70\x70\x70".to_vec();
+        let mut entries = Vec::new();
+        for block in &blocks
+        {
+            entries.extend_from_slice(&block.name.to_be_bytes());
+            entries.extend_from_slice(&be(body.len()));
+            entries.extend_from_slice(&be(0));
+            entries.extend_from_slice(&be(block.bytes.len()));
+            body.extend_from_slice(&block.bytes);
+        }
+        let data_length = body.len();
+        overwrite(&mut body, 4, &be(data_length));
+        push_chunk(&mut body, *b"PMAP", &{
+            let mut map = be(1).to_vec();
+            map.extend_from_slice(&[0, 3, 0x70, 0x70]);
+            map.extend_from_slice(&entries);
+            map
+        });
+        push_chunk(&mut body, *b"PSCH", &schema(&structures(&labels)));
+        push_checksum(&mut body);
+        let padding = body.len().next_multiple_of(16);
+        body.resize(padding, 0x70);
+        let mut save = vec![0u8; HEADER_SIZE];
+        save.extend_from_slice(&body);
+        return save;
+    }
+
+    fn labels(&self) -> Vec<&'static str>
+    {
+        return items::MISSIONS
+            .iter()
+            .chain(&items::HOBBIES)
+            .chain(&items::STRANGERS)
+            .chain(&items::RANDOM_EVENTS)
+            .chain(&items::MISCELLANEOUS)
+            .chain(&items::FRIENDS)
+            .chain(&items::OPTIONAL_STRANGERS)
+            .chain(&items::OPTIONAL_ACTIVITIES)
+            .copied()
+            .filter(|label| return Some(*label) != self.skipped_label)
+            .collect();
+    }
+
+    fn script_block(&self, labels: &[&str]) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        for word in self.bridges.iter().chain([&self.wildlife]).chain(&self.mosaics)
+        {
+            bytes.extend_from_slice(&word.to_be_bytes());
+            bytes.extend_from_slice(&[0; 4]);
+        }
+        bytes.resize(SCRIPT_PADDING, 0);
+        for label in labels
+        {
+            let start = bytes.len();
+            bytes.resize(start + ENTRY_SIZE, 0);
+            overwrite(&mut bytes, start, label.as_bytes());
+            overwrite(&mut bytes, start + 32, &0.5f32.to_be_bytes());
+            overwrite(&mut bytes, start + 40, &i32::from(self.done.contains(label)).to_be_bytes());
+            overwrite(&mut bytes, start + 48, &1i32.to_be_bytes());
+        }
+        bytes.extend_from_slice(&12.5f32.to_be_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(&0i32.to_be_bytes());
+        bytes.extend_from_slice(&[0; 4]);
+        return bytes;
+    }
+
+    fn int_stat_block(&self) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        for (name, value) in &self.int_stats
+        {
+            bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+        return bytes;
+    }
+
+    fn wide_stat_block(&self) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        for (name, value) in &self.wide_stats
+        {
+            bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+        return bytes;
+    }
+}
+
+fn structures(labels: &[&str]) -> Vec<Structure>
+{
+    let list_size = labels.len() * ENTRY_SIZE + 16;
+    return vec![
+        Structure {
+            name: SCRIPT_BLOCK,
+            size: SCRIPT_PADDING + list_size,
+            members: vec![
+                (member_hash("BRIDGES_FLOWN_UNDER_FLAGS"), KIND_INT, 0, 0),
+                (member_hash("BRIDGES_FLOWN_UNDER_FLAGS_2"), KIND_INT, 8, 0),
+                (member_hash("BRIDGES_FLOWN_UNDER_FLAGS_3"), KIND_INT, 16, 0),
+                (member_hash("WILDLIFE_PHOTOGRAPHY_FLAGS"), KIND_INT, 24, 0),
+                (member_hash("PHOTOGRAPHY_MONKEY_FLAGS"), KIND_STRUCTURE, 32, MOSAICS),
+                (member_hash("COMP_PERCENT_SAVED_ARRAY"), KIND_STRUCTURE, SCRIPT_PADDING, LIST),
+            ],
+        },
+        Structure {
+            name: MOSAICS,
+            size: 16,
+            members: vec![
+                (member_hash("PHOTOGRAPHY_MONKEY_FLAGS_1"), KIND_INT, 0, 0),
+                (member_hash("PHOTOGRAPHY_MONKEY_FLAGS_2"), KIND_INT, 8, 0),
+            ],
+        },
+        Structure {
+            name: LIST,
+            size: list_size,
+            members: vec![
+                (member_hash("struct_g_CompletionPercentage"), KIND_STRUCTURE, 0, LIST_ARRAY),
+                (
+                    member_hash("Game_Complete_Percentage"),
+                    KIND_FLOAT,
+                    labels.len() * ENTRY_SIZE,
+                    0,
+                ),
+                (
+                    member_hash("Has_100_Percent_Been_Reached"),
+                    KIND_INT,
+                    labels.len() * ENTRY_SIZE + 8,
+                    0,
+                ),
+            ],
+        },
+        Structure {
+            name: LIST_ARRAY,
+            size: labels.len() * ENTRY_SIZE,
+            members: labels
+                .iter()
+                .enumerate()
+                .map(|(index, label)| {
+                    let name = member_hash(&format!("{label}_Saved"));
+                    return (name, KIND_STRUCTURE, index * ENTRY_SIZE, LIST_ENTRY);
+                })
+                .collect(),
+        },
+        Structure {
+            name: LIST_ENTRY,
+            size: ENTRY_SIZE,
+            members: vec![
+                (member_hash("Marked_as_Completed"), KIND_INT, 40, 0),
+                (member_hash("CompPercentage_Label"), KIND_STRING, 0, 0x10_0000),
+                (member_hash("CompPercentage_Weighting"), KIND_FLOAT, 32, 0),
+                (member_hash("CompPercentage_Grouping"), KIND_INT, 48, 0),
+                (member_hash("Runtime_defined_location_X"), KIND_FLOAT, 80, 0),
+                (member_hash("Runtime_defined_location_Y"), KIND_FLOAT, 88, 0),
+            ],
+        },
+    ];
+}
+
+fn schema(structures: &[Structure]) -> Vec<u8>
+{
+    let mut index = be(structures.len()).to_vec();
+    let mut definitions = Vec::new();
+    let first = 12 + structures.len() * 8;
+    for structure in structures
+    {
+        index.extend_from_slice(&structure.name.to_be_bytes());
+        index.extend_from_slice(&be(first + definitions.len()));
+        definitions.extend_from_slice(&be(structure.members.len()));
+        definitions.extend_from_slice(&be(structure.size));
+        definitions.extend_from_slice(&be(0));
+        for (name, kind, offset, reference) in &structure.members
+        {
+            definitions.extend_from_slice(&name.to_be_bytes());
+            let subtype = u8::try_from(offset >> 16).expect("offset fits 18 bits") << 6;
+            definitions.extend_from_slice(&[*kind, subtype]);
+            let low = u16::try_from(offset & 0xffff).expect("masked to 16 bits");
+            definitions.extend_from_slice(&low.to_be_bytes());
+            definitions.extend_from_slice(&reference.to_be_bytes());
+        }
+    }
+    index.extend_from_slice(&definitions);
+    return index;
+}
+
+fn push_chunk(body: &mut Vec<u8>, magic: [u8; 4], content: &[u8])
+{
+    body.extend_from_slice(&magic);
+    body.extend_from_slice(&be(content.len() + 8));
+    body.extend_from_slice(content);
+}
+
+fn push_checksum(body: &mut Vec<u8>)
+{
+    let start = body.len();
+    push_chunk(body, *b"CHKS", &[0, 0, 0, 0, 0, 0, 0, 0, 0x79, 0x70, 0x70, 0x70]);
+    let hash = jooat_digest(jooat_update(CHECKSUM_SEED, body));
+    let covered = body.len();
+    overwrite(body, start + 8, &be(covered));
+    overwrite(body, start + 12, &hash.to_be_bytes());
+}
+
+fn overwrite(bytes: &mut [u8], offset: usize, data: &[u8])
+{
+    bytes
+        .get_mut(offset..offset + data.len())
+        .expect("fixture range")
+        .copy_from_slice(data);
+}
+
+fn be(value: usize) -> [u8; 4]
+{
+    return u32::try_from(value).expect("fixture value fits").to_be_bytes();
+}

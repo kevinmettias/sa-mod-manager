@@ -36,7 +36,8 @@ impl SanAndreasModUi
         );
         let overwritten_color = ui.visuals().warn_fg_color;
         // Subsystem badges derived from each mod's install-root kinds through
-        // the package-declared content category catalogue.
+        // the content categories that apply to the managed game.
+        let content_categories = self.content_categories();
         let subsystems: std::collections::BTreeMap<String, Vec<crate::model::ContentCategory>> = self
             .state
             .mods
@@ -45,7 +46,7 @@ impl SanAndreasModUi
                 let mut categories = std::collections::BTreeSet::new();
                 for root in &item.config.install_roots
                 {
-                    if let Some(category) = crate::model::ContentCategory::matching_kind(&root.kind)
+                    if let Some(category) = content_categories.matching_kind(&root.kind)
                     {
                         categories.insert(category);
                     }

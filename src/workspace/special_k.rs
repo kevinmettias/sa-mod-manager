@@ -75,20 +75,33 @@ fn slash_path(path: &Path) -> String
     return path.to_string_lossy().replace('\\', "/");
 }
 
+/// The Special K plugin. Special K is one tool for every game, so any loaded
+/// package may ship it; `game_root` settles which one answers when several do.
+pub(super) fn special_k_plugin(
+    game_root: Option<&Path>,
+) -> Result<crate::capabilities::package_store::ExternalPluginSpec, AppError>
+{
+    let operation = crate::capabilities::PluginOperation::SpecialK;
+    let plugin = match game_root
+    {
+        Some(root) => crate::capabilities::resolve_tool_plugin(Some(root), operation)?,
+        None => crate::capabilities::resolve_operation_plugin(
+            crate::capabilities::PluginScope::Shared,
+            operation,
+        )?,
+    };
+    return plugin.ok_or_else(|| {
+        return AppError::Usage("no loaded package enables the Special K plugin".to_string());
+    });
+}
+
 fn special_k_plugin_path(
     payload: &serde_json::Value,
     install_root: &Path,
+    game_root: Option<&Path>,
 ) -> Result<serde_json::Value, AppError>
 {
-    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SpecialK.id(),
-    )?
-    else
-    {
-        return Err(AppError::Usage(
-            "no loaded package enables the Special K plugin".to_string(),
-        ));
-    };
+    let plugin = special_k_plugin(game_root)?;
     let response = crate::adapter_codecs::CodecSet::invoke_plugin(
         &plugin,
         install_root,
@@ -120,7 +133,22 @@ pub(crate) fn steam_instance_names(
         .collect();
 }
 
+/// The game a request is about when it is about one game only.
+fn single_game_root(instances: &[SteamInstanceNames]) -> Option<&Path>
+{
+    return match instances
+    {
+        [only] => Some(only.root.as_path()),
+        _ => None,
+    };
+}
+
 pub(crate) fn default_special_k_roots() -> Vec<PathBuf>
+{
+    return special_k_roots_for(None);
+}
+
+fn special_k_roots_for(game_root: Option<&Path>) -> Vec<PathBuf>
 {
     let program_files = std::env::var_os("ProgramFiles")
         .map(|value| return value.to_string_lossy().to_string());
@@ -128,9 +156,14 @@ pub(crate) fn default_special_k_roots() -> Vec<PathBuf>
         "action": "roots",
         "program_files": program_files,
     });
-    let Ok(response) = special_k_plugin_path(&payload, Path::new(".")) else
+    let response = match special_k_plugin_path(&payload, Path::new("."), game_root)
     {
-        return Vec::new();
+        Ok(response) => response,
+        Err(error) =>
+        {
+            crate::logging::log_debug!("Special K folders: {error}");
+            return Vec::new();
+        }
     };
     return response
         .get("roots")
@@ -155,7 +188,8 @@ pub(crate) fn collect_special_k_status(
         "special_k_root": slash_path(special_k_root),
         "instances": instances_payload(instances),
     });
-    let response = special_k_plugin_path(&payload, special_k_root)?;
+    let response =
+        special_k_plugin_path(&payload, special_k_root, single_game_root(instances))?;
     return serde_json::from_value(response)
         .map_err(|err| return AppError::Usage(format!("Special K plugin returned invalid status: {err}")));
 }
@@ -170,7 +204,8 @@ pub(crate) fn collect_special_k_logs(
         "special_k_root": slash_path(special_k_root),
         "instances": instances_payload(instances),
     });
-    let response = special_k_plugin_path(&payload, special_k_root)?;
+    let response =
+        special_k_plugin_path(&payload, special_k_root, single_game_root(instances))?;
     return serde_json::from_value(response)
         .map_err(|err| return AppError::Usage(format!("Special K plugin returned invalid logs: {err}")));
 }
@@ -181,7 +216,7 @@ pub(crate) fn render_special_k_status(status: &SpecialKStatus) -> String
         "action": "render_status",
         "status": status,
     });
-    let Ok(response) = special_k_plugin_path(&payload, Path::new(".")) else
+    let Ok(response) = special_k_plugin_path(&payload, Path::new("."), None) else
     {
         return "Special K support is not available in this build".to_string();
     };
@@ -198,7 +233,7 @@ pub(crate) fn render_special_k_logs(games: &[SpecialKGameLogs]) -> String
         "action": "render_logs",
         "games": games,
     });
-    let Ok(response) = special_k_plugin_path(&payload, Path::new(".")) else
+    let Ok(response) = special_k_plugin_path(&payload, Path::new("."), None) else
     {
         return "Special K support is not available in this build".to_string();
     };
@@ -221,7 +256,8 @@ fn special_k_injected_log(
         "instances": instances_payload(instances),
         "launched_unix": launched_unix,
     });
-    let response = special_k_plugin_path(&payload, special_k_root).ok()?;
+    let response =
+        special_k_plugin_path(&payload, special_k_root, single_game_root(instances)).ok()?;
     return response
         .get("log")
         .and_then(serde_json::Value::as_str)
@@ -285,7 +321,7 @@ pub(crate) fn special_k_session_note(game_root: &Path, launched_unix: u64) -> Op
 {
     let steam = super::collect_steam_status(&[(String::from("launch"), game_root.to_path_buf())]);
     let instances = steam_instance_names(&steam);
-    for root in default_special_k_roots()
+    for root in special_k_roots_for(Some(game_root))
     {
         let Some(log) = special_k_injected_log(&root, &instances, launched_unix) else
         {

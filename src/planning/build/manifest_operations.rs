@@ -1,5 +1,6 @@
 //! Operations for a wrap's recorded install roots, re-homed under the importing mod's own `modloader` folder.
 
+use super::super::content::LoaderFolders;
 use super::{SourceStatsIndex, CommandOptions, PackageReport, PlanBuildCollections, ManifestInstallRoot, normalize_path, path_from_package_root, is_excluded_path, is_option_selected, PlanPlacement, InstallOperation, Path, PathBuf};
 
 /// What turning a wrap's recorded roots into operations needs: the package's
@@ -66,7 +67,7 @@ pub(super) fn push_manifest_operation(
     // different ids would share one.
     let target_rel = if context.placement.is_loader_destination(&root.kind)
     {
-        own_modloader_folder(&target_rel, context.package_id)
+        own_modloader_folder(&target_rel, context.package_id, &LoaderFolders::of_game(&options.game_root))
     }
     else
     {
@@ -85,25 +86,18 @@ pub(super) fn push_manifest_operation(
     });
 }
 
-/// A target under `modloader/<folder>` with the mod's own folder in place of
-/// `<folder>`; any deeper part (`gta3.img`) keeps its place. Other targets
-/// are returned as they are.
-pub(super) fn own_modloader_folder(target: &Path, package_id: &str) -> PathBuf
+/// A target in a mod's folder of the game's loader with the mod's own folder
+/// in place of that one; any deeper part (`gta3.img`) keeps its place. Other
+/// targets are returned as they are.
+pub(super) fn own_modloader_folder(target: &Path, package_id: &str, loader_folders: &LoaderFolders) -> PathBuf
 {
-    let mut parts = target.components();
-    let first = parts
-        .next()
-        .map(|part| part.as_os_str().to_string_lossy().to_string());
-    let has_folder = parts.next().is_some();
-    let Some(first) = first else
+    let path = normalize_path(&target.to_string_lossy());
+    let Some(below) = loader_folders.below(&path).filter(|below| return !below.is_empty()) else
     {
         return target.to_path_buf();
     };
-    if !has_folder || !crate::constants::is_loader_folder_word(&first)
-    {
-        return target.to_path_buf();
-    }
-    let mut own = PathBuf::from(first).join(crate::settings::modloader_folder_name(package_id));
-    own.extend(parts);
+    let loader = path.strip_suffix(below).unwrap_or(&path);
+    let mut own = PathBuf::from(loader).join(crate::settings::modloader_folder_name(package_id));
+    own.extend(below.split('/').skip(1).filter(|part| return !part.is_empty()));
     return own;
 }

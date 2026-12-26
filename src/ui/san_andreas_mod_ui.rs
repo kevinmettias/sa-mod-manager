@@ -11,8 +11,14 @@ mod content_view;
 mod managed_launch;
 mod save_panel;
 mod save_editor;
+mod save_source;
+mod panel_load;
 mod completion_panel;
 mod map_panel;
+mod map_camera;
+mod map_picture;
+mod map_textures;
+mod window_capture;
 mod profile_panel;
 mod panel_summaries;
 mod update_panel;
@@ -34,9 +40,14 @@ pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
-pub(super) use self::save_editor::{SaveEditorState, SaveEditorLoaded, SaveEditorPackage, SaveEditorRow, SaveEditorTab};
-pub(super) use self::completion_panel::CompletionPanelState;
-pub(super) use self::map_panel::MapPanelState;
+pub(super) use self::save_editor::{RawTreeLine, SaveEditorState, SaveEditorLoaded, SaveEditorPackage, SaveEditorRow, SaveEditorTab};
+pub(super) use self::completion_panel::{Checklist, ChecklistFilter, CompletionPanelState};
+pub(super) use self::map_panel::{MapPanelState, MapReading, ShownMap};
+#[cfg(test)]
+pub(super) use self::map_panel::tests::sample_map;
+pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
+pub(super) use self::save_source::{SaveLabel, SaveSource};
+pub(crate) use self::window_capture::{CaptureRequest, run_ui_capture};
 pub(super) use self::save_watch::SaveWatchState;
 pub(super) use self::profile_panel::ProfilePanelState;
 pub(super) use self::panel_summaries::PanelSummaries;
@@ -123,7 +134,10 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marke
     let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
         let mut application = SanAndreasModUi::new(game_root, preferences);
         application.open_for_steam(window_handoff);
-        application.apply_map_deep_link(map_marker);
+        if let Some(marker) = map_marker
+        {
+            application.open_map_marker(marker);
+        }
         let boxed_application: Box<dyn eframe::App> = Box::new(application);
         Ok(boxed_application)
     });
@@ -134,6 +148,16 @@ pub(crate) fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map_marke
         return Ok(UiClosed::PlayActiveProfile);
     }
     return Ok(UiClosed::Done);
+}
+
+impl SanAndreasModUi
+{
+    /// Open the Map tab on one marker, given as `package:category:item`.
+    pub(super) fn open_map_marker(&mut self, link: String)
+    {
+        self.map_panel.follow_link(link);
+        self.tab = UiTab::Map;
+    }
 }
 
 /// An explicit `--game`/positional argument always wins; otherwise fall back to
@@ -198,9 +222,10 @@ pub(super) struct SanAndreasModUi
     pub(super) save_editor: SaveEditorState,
     /// The Completion panel's checklist report and separate manual marks.
     pub(super) completion: CompletionPanelState,
-    /// The Map view's loaded model and marker filters.
+    /// The Map view's loaded map, filters and camera.
     pub(super) map_panel: MapPanelState,
-    pub(super) map_deep_link: Option<String>,
+    /// Which save the Completion and Map panels read.
+    pub(super) save_source: SaveSource,
     /// Polls the live save root and object store for settled save writes.
     pub(super) save_watch: Option<SaveWatchState>,
     /// Explicit acknowledgement that a provider without write isolation can
@@ -295,6 +320,8 @@ pub(super) struct SanAndreasModUi
     /// Set when the Steam launch prompt opened the window: Play then hands
     /// the selected profile back to the prompt instead of launching it here.
     pub(super) steam_handoff: Option<SteamHandoff>,
+    /// A window that only takes a picture of itself remembers nothing.
+    capture: Option<window_capture::WindowCapture>,
     window_size: [f32; WINDOW_DIMENSIONS],
     prefs_signature: String,
 }

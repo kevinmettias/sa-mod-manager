@@ -84,7 +84,7 @@ impl SanAndreasModUi
             return;
         }
         let profile = self.selected_profile.clone();
-        let (roots, _adapter) = match self.resolve_save_roots_for_ui(&profile)
+        let (roots, _adapter) = match self.required_save_roots_for_ui(&profile)
         {
             Ok(resolved) => resolved,
             Err(err) =>
@@ -151,7 +151,7 @@ impl SanAndreasModUi
             return;
         };
         let profile = self.selected_profile.clone();
-        let (roots, _adapter) = match self.resolve_save_roots_for_ui(&profile)
+        let (roots, _adapter) = match self.required_save_roots_for_ui(&profile)
         {
             Ok(resolved) => resolved,
             Err(err) =>

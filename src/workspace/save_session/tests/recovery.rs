@@ -39,7 +39,7 @@ fn recovery_captures_progress_and_leaves_it_in_place()
     assert_eq!(fs::read(live.join("GTASAsf1.b")).fixture("read"), b"pre");
     let index = read_save_set_index(&root, "main").fixture("index");
     let recorded = index.last_live.clone().fixture("the folder's saves are recorded");
-    let live_now = manifest_for_root(&live, "saves").fixture("live manifest");
+    let live_now = manifest_for_root(&root, &live, "saves").fixture("live manifest");
     assert!(manifest_differences(&recorded, &[live_now]).is_empty(), "the next session sees no outside change");
     assert!(index
         .revisions

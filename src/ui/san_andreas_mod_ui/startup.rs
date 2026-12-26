@@ -3,7 +3,7 @@
 use super::{PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, MapPanelState, SaveEditorState, SanAndreasModUi, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, OivInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, MapPanelState, SaveSource, SaveEditorState, SanAndreasModUi, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, OivInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -147,15 +147,17 @@ impl SanAndreasModUi
                 sessions_checked: false,
                 policy: None,
                 files: Vec::new(),
+                files_error: None,
                 snapshots: Vec::new(),
                 force_restore: false,
                 provenance: Vec::new(),
+                newest: None,
                 last_pref_save: Instant::now(),
             },
             save_editor: SaveEditorState::default(),
             completion: CompletionPanelState::default(),
             map_panel: MapPanelState::default(),
-            map_deep_link: None,
+            save_source: SaveSource::default(),
             save_watch: None,
             vfs_accept_writes: false,
             allow_cloud: false,
@@ -215,6 +217,7 @@ impl SanAndreasModUi
             new_tool_args: String::new(),
             mod_info: None,
             steam_handoff: None,
+            capture: None,
             window_size: preferences.window_size(),
             prefs_signature: String::new(),
         };

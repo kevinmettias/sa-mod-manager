@@ -75,14 +75,105 @@ through `SaveStrategy::RuleScan`; bootstrap verification executes
 `bootstrap.toml` through `BootstrapStrategy::VerificationRules`; conflict
 behavior resolves through `ConflictStrategy` (`modloader-virtual` merges shared
 game resources, `path` does not); load order resolves through
-`LoadOrderStrategy` (`modloader-priority` and `none` use the profile's numeric
-load order then id, `asi-alpha` orders by id); launch resolution and deployment
-materialization resolve `LaunchStrategy` and `DeploymentStrategy`.
+`LoadOrderStrategy`; launch resolution and deployment materialization resolve
+`LaunchStrategy` and `DeploymentStrategy`.
 
-Save classification has one predicate: `SaveSpec::matches_file_name`, which
-scans through the resolved `SaveStrategy` and is asked by scanning, snapshots,
-package content classification, copy protection and session capture. A second
-hand-written list in any of them is a defect.
+Every built-in load-order strategy deploys the user's own order: ascending
+numeric `load_order`, equal numbers alphabetically by id. That includes
+`alphabetical` (`asi-alpha`): it names how the game's loader starts plugins, and
+it settles entries the user left on one number, but it never overrides the
+numbers. An import puts each new mod last and every reordering command writes
+contiguous numbers, so they always carry a choice; sorting by id instead would
+change which copy wins in existing GTA IV and GTA V profiles.
+
+### Who deploys what, and in what order
+
+`src/planning/profile_deployment.rs` is the one authority for which enabled
+entries a profile deploys, in what order, and which mod wins each shared
+target. The journaled run, the run preview and the environment build made from
+it, the VFS mount plan, ModLoader's rendered priorities, the order planner, the
+conflict report, `explain`, `compose` and the UI's content index all read it.
+No other code sorts entries or reads the profile's `winners` map to decide a
+deployment.
+
+- **Order.** The user's order, or a package strategy's `resolve_load_order`
+  answer, which starts from it and must be an exact permutation of the enabled
+  mod ids.
+- **Winners.** A `winners` rule stored in the profile comes first, whenever the
+  mod it names provides the target. A package conflict strategy
+  (`resolve_conflicts`) is asked about every shared target but decides only
+  those no rule decides; the report names it in `decided_by`. A target it leaves
+  out goes to the last provider in order.
+- **Refusal.** A strategy plugin that is missing, fails, or answers with an
+  unknown target, a mod that does not provide the target, the same target twice
+  or a wrong type refuses the run, the mount plan, the environment build and the
+  report, before anything is written. A package conflict strategy also refuses a
+  profile whose files cannot be listed without extracting an archive, because it
+  could not see every shared target.
+- **Staleness.** A profile's inputs revision (`workspace/inputs_revision.rs`)
+  holds both strategy ids and, for a package strategy, its plugin's id, contract
+  and module hash, so changing any of them marks a built environment stale. A
+  revision recorded before strategies were part of it still counts while both
+  strategies are built in.
+- **One package set.** The packages are reloaded when their files change, so a
+  running manager sees an edited package. An operation that changes files (a
+  run, an install, a rollback, an environment build) or plans a launch starts
+  with `planning::hold_packages()`: every lookup it makes, on its copy workers
+  too, then answers from the packages it began with.
+- **Runtime installs are not mod deployments.** `bootstrap-install` puts a loader
+  (ASI loader, ModLoader, CLEO) into the game folder with a manifest of its own.
+  It asks the package's plugins to approve the files and always copies them: the
+  deployment strategy decides about mod files, and a loader that was linked or
+  put into an archive would not be loaded.
+
+Save classification has one predicate: `SaveMatcher::recognise`
+(`src/capabilities/save_matching.rs`), asked by scanning, snapshots, the
+stored-revision lookup, package content classification, copy protection and
+session capture. A `SaveSpec` is data and cannot be asked about a file name:
+`SaveMatcher::resolve` first finds what its `SaveStrategy` names, the declared
+rules or the plugin of the package it was resolved for, which the `SaveSpec`
+carries. A second hand-written list in any of these callers is a defect.
+
+### Which package's plugin answers
+
+Packages for several games are loaded side by side, so
+`PluginOperation::owner()` says for every operation whether one game owns it.
+`src/capabilities/package_store/plugin_scope.rs` resolves them:
+
+- **A game's operation** is resolved for a scope. `GameRoot` takes the plugin of
+  the game installed there (its package and that package's dependencies), then
+  one from a package that belongs to no game, and never another game's.
+  `SaveFile` and `ArchiveFile` have no game folder; the owner is found from the
+  install or save folder around the file, then the save rules, save layouts and
+  archive extensions the packages declare, then the plugins' own reading of the
+  bytes. Several owners are an error that names them; `--game <folder>` chooses.
+- **A tool's operation** (Special K, `modloader.ini`, the CLEO inventory) may
+  come from any loaded package. When several ship it, the game it is asked about
+  answers with its own.
+
+### What one game's package says holds for that game
+
+A package that describes a game (it names an executable, `game.toml` data or an
+install discovery plugin) speaks for that game only. A package that belongs to
+no game adds to every game.
+
+- **Content categories and viewers.** A file is tried against the categories of
+  its game's own package, then against the shared ones. A game may therefore
+  claim a pattern or a category id a shared package has too: it overrides it for
+  that game, and neither package is refused. Another game never sees it. Two
+  shared packages that claim the same category id, pattern, capability or the
+  fallback are both refused, each with a message that names the other.
+- **The loader's folder.** Load order, priorities, conflicts between mod folders,
+  environments and the Content tab take the priority loader's folder and config
+  from the runtime with `folder-priorities` (`planning::LoaderFolders`),
+  whatever they are called. A shared category with a runtime's capability goes
+  by that runtime's name. The folder words of the component rules only recognise
+  unpacked archives, and stand in for a folder no package claims.
+- **Strategies.** A strategy id is looked up in the package that selects it and
+  in the packages that one depends on, for saves as for every other concern
+  (`package_store/strategy_owners.rs`), so two games may use one id with
+  different plugins. A package that takes one id from two dependencies with
+  different plugins is refused until it declares the strategy itself.
 
 Adapters also supply data the package layer consults without naming a mod:
 declared executables (a bundled game executable becomes an explicit manual
@@ -135,7 +226,9 @@ Under `<game-root>/.sa-mod-manager/`:
 3. Rollback preflights every path, then mutates; a changed external file aborts
    before anything is restored.
 4. Reverse-order restore/remove; every journaled path stays inside the game root.
-5. Load order is ascending `load_order`, then `id`; later copies win.
+5. Load order is ascending `load_order`, then `id`, unless the game's package
+   selects its own load-order strategy; later copies win unless a `winners` rule
+   or the package's conflict strategy names another provider.
 6. Disabled profile entries and roots are not materialized; bootstrap roots are
    never executed.
 7. `cleo_saves` is runtime user data, not a conflict.
@@ -208,7 +301,11 @@ extensions, loose-override/game-directory content rules, asset families, user-da
 detectors: replaced files/suffixes, single-provider files, missing/duplicate
 loaders, layered overlays and patcher-required folders), `saves` (locations, suffixes, digit prefixes, snapshot extras and exclusions),
 `variants` (launchable variants; the shared `component-recognition` package supplies the built-in component recognition rules and `runtime-loaders` supplies shared proxy/loader names), `bootstrap` and `diagnostics` (file/folder
-checks and log rules), `load-order`, `codecs` (versioned external module
+checks, log rules and the runtime files whose imported provider the doctor names), `infrastructure` (the runtime
+checklist: files, the loader, and runtimes of any `kind`; a runtime's `capabilities` select the host mechanisms
+it takes part in, `folder-priorities` and `script-inventory`; without the field it takes the ones of the shared
+content category named like its `kind`, and an empty list asks for none), `content-categories` (what the Content tab
+groups files into, each shown by the `[[viewer]]` description it names or by the host's `grouped` one), `load-order`, `codecs` (versioned external module
 declarations executed in a WebAssembly sandbox with a JSON `alloc`/`run`
 contract, fuel/memory limits and read-only install-root file access), `adopt` (loose folders, bootstrap items and runtime-patch folder prefixes) and `launch`
 (direct game programs, store-launcher handoff games and store launcher
@@ -220,17 +317,26 @@ JSON `alloc`/`run` contract in the same read-only sandbox) for codec,
 classification, validation verdict, operation proposal (`propose_operations`),
 installation discovery (`discover_install`), strategy resolution (placement,
 deployment, launch, conflicts, load order, saves and bootstrap; a
-`strategies.toml` entry names the plugin) and semantic merge
-(`semantic_merge`) operations; the host validates every returned path,
-package reference, operation target and merged payload before use. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
+`strategies.toml` entry names the plugin), semantic merge
+(`semantic_merge`) and archive rewriting (`archive_format`, for the
+`archive_extensions` the plugin entry lists) and `diagnose` (the game's own
+doctor) operations; the host validates every returned path,
+package reference, operation target and merged payload before use. A deployment
+strategy decides each mod file in a run, a permanent install, a manual edit and
+an environment build alike; when it puts a file into an archive, the plugin
+plans the new archive and the host writes it, has it verified and compares every
+other entry before it replaces anything. `GameResolution` reports `Resolved(GameId)`, `Ambiguous`, `MissingAdapter`
 (a known game id with no loaded package or compiled adapter) or `Unknown`;
 external package games are listed by `games` (with their `game.toml` display
 name); an ambiguous root (more than one loaded package claiming it) carries
 ambiguity state in `GameContext` and is refused by CLI, workspace, instance and
 UI entry points rather than resolved to the first package, and is accepted by `init`,
 resolved for save scanning/snapshots/restore, launch executables, bootstrap
-and doctor checks (an external package with no `diagnostics.toml` gets its
-own empty check set, never San Andreas doctor checks), version records (`game version`), completion-gate and
+and doctor checks (every game takes one path: its package's `diagnose` plugin,
+which gets neutral facts and answers with findings, then the checks and
+runtimes the package declares as data, then the library, launch, run and save
+checks the host shares; a package that declares none of them gets the shared
+ones alone), version records (`game version`), completion-gate and
 state/provenance reports, active-profile doctor launch/save checks, support
 bundle environment snapshots, runtime-bridge adapter validation, VFS save
 sessions, explicit-root Steam-intercept app discovery (package save

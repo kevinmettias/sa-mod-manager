@@ -1,10 +1,11 @@
 //! `saves edit`: write a checksum-recalculated derived GTA SA save; the original is never modified.
 
-use super::{AppError, PathBuf, usage_error, open_save_document, print_json_report};
+use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, open_save_document, print_json_report};
 
 pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut name: Option<String> = None;
     let mut money: Option<i64> = None;
@@ -15,6 +16,7 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves edit --output requires a path"));
@@ -61,7 +63,7 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
     {
         return Err(usage_error("saves edit needs --name and/or --money"));
     }
-    let mut document = open_save_document(&path)?;
+    let mut document = open_save_document(&path, game.as_deref())?;
     if let Some(name) = name.as_deref()
     {
         document.set_name(name)?;

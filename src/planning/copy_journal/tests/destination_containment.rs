@@ -78,10 +78,11 @@ fn single_file_and_generated_writes_never_follow_a_junction_out_of_the_game()
     let mut journal =
         fs::File::create(state.join("journals").join("tx.journal")).fixture("create journal");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
 
     let single = apply_copy_tree_with_journal(&source, &link, &mut context)

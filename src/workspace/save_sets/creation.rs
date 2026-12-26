@@ -10,7 +10,7 @@ pub(super) fn create_live_revision(
     index: &mut SaveSetIndex,
 ) -> Result<(), AppError>
 {
-        let manifests = manifest_for_roots(roots)?;
+        let manifests = manifest_for_roots(game_root, roots)?;
     let mut revision = revision_from_roots(
         &manifests,
         "created from live saves",

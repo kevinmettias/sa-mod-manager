@@ -69,13 +69,9 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         return source != folder && !source.starts_with(prefix.as_str());
     });
     let files: Vec<&PackageEntry> = entries.iter().filter(|entry| is_loader_file(entry)).collect();
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
     let note = format!(
-        "{loader_label}'s own global tree; the loader reads it from `{}`",
-        layout.folder_relative
+        "{}'s own global tree; the loader reads it from `{}`",
+        layout.name, layout.folder_relative
     );
     let mut component_paths = BTreeSet::new();
     if let Some(component) = crate::parsing::component_for_role("loader")

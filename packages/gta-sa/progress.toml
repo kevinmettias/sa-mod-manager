@@ -1,36 +1,755 @@
 # GTA SA progress checklist data (G8), read from the save layout in
 # packages/gta-sa/save-layout.toml.
+#
+# Every `script.global` index below comes from the game's own mission script;
+# docs/formats/gta-sa-progress.md records how each one was found and proven.
 
 [game_percent]
-# Sanny Builder SA stats: stat 0 "Progress made" (the save float stat array starts at ID 0).
+# Stat 0 "Progress made" counts points and stat 1 is their total (187), as
+# CStats::GetPercentageProgress computes it.
 field = "stats.float[0]"
+total_field = "stats.float[1]"
+
+# --- The 187 points of the game's own 100% -------------------------------
+#
+# The script awards each point once and records it in a global of its own.
+# `counts_toward_game_percent` makes the engine add the done items of these
+# categories up against stat 0: when they disagree (another script version, or
+# a mod that moves the globals) the items are reported unknown, not guessed.
+
+# A strand's global counts the missions passed in it, in playing order.
+[[category]]
+id = "missions_los_santos"
+name = "Missions: Los Santos"
+counts_toward_game_percent = true
+item = [
+    { id = "big-smoke", name = "Big Smoke", state = { field = "script.global[448]", at_least = 1 } },
+    { id = "ryder", name = "Ryder", state = { field = "script.global[448]", at_least = 2 } },
+    { id = "tagging-up-turf", name = "Tagging Up Turf", state = { field = "script.global[452]", at_least = 1 } },
+    { id = "cleaning-the-hood", name = "Cleaning the Hood", state = { field = "script.global[452]", at_least = 2 } },
+    { id = "drive-thru", name = "Drive-Thru", state = { field = "script.global[452]", at_least = 3 } },
+    { id = "nines-and-aks", name = "Nines and AKs", state = { field = "script.global[452]", at_least = 4 } },
+    { id = "drive-by", name = "Drive-By", state = { field = "script.global[452]", at_least = 5 } },
+    { id = "sweets-girl", name = "Sweet's Girl", state = { field = "script.global[452]", at_least = 6 } },
+    { id = "cesar-vialpando", name = "Cesar Vialpando", state = { field = "script.global[452]", at_least = 7 } },
+    { id = "doberman", name = "Doberman", state = { field = "script.global[452]", at_least = 8 } },
+    { id = "los-sepulcros", name = "Los Sepulcros", state = { field = "script.global[452]", at_least = 9 } },
+    { id = "og-loc", name = "OG Loc", state = { field = "script.global[454]", at_least = 1 } },
+    { id = "running-dog", name = "Running Dog", state = { field = "script.global[454]", at_least = 2 } },
+    { id = "wrong-side-of-the-tracks", name = "Wrong Side of the Tracks", state = { field = "script.global[454]", at_least = 3 } },
+    { id = "just-business", name = "Just Business", state = { field = "script.global[454]", at_least = 4 } },
+    { id = "home-invasion", name = "Home Invasion", state = { field = "script.global[453]", at_least = 1 } },
+    { id = "catalyst", name = "Catalyst", state = { field = "script.global[453]", at_least = 2 } },
+    { id = "robbing-uncle-sam", name = "Robbing Uncle Sam", state = { field = "script.global[453]", at_least = 3 } },
+    { id = "lifes-a-beach", name = "Life's a Beach", state = { field = "script.global[455]", at_least = 1 } },
+    { id = "madd-doggs-rhymes", name = "Madd Dogg's Rhymes", state = { field = "script.global[455]", at_least = 2 } },
+    { id = "management-issues", name = "Management Issues", state = { field = "script.global[455]", at_least = 3 } },
+    { id = "house-party", name = "House Party", state = { field = "script.global[455]", at_least = 5 } },
+    { id = "burning-desire", name = "Burning Desire", state = { field = "script.global[456]", at_least = 1 } },
+    { id = "gray-imports", name = "Gray Imports", state = { field = "script.global[456]", at_least = 2 } },
+    { id = "reuniting-the-families", name = "Reuniting the Families", state = { field = "script.global[458]", at_least = 1 } },
+    { id = "the-green-sabre", name = "The Green Sabre", state = { field = "script.global[458]", at_least = 2 } },
+]
+
+# Catalina's four robberies are played in any order and have a flag each.
+[[category]]
+id = "missions_badlands"
+name = "Missions: The Badlands"
+counts_toward_game_percent = true
+item = [
+    { id = "badlands", name = "Badlands", state = { field = "script.global[493]", at_least = 1 } },
+    { id = "tanker-commander", name = "Tanker Commander", state = { field = "script.global[716]" } },
+    { id = "against-all-odds", name = "Against All Odds", state = { field = "script.global[717]" } },
+    { id = "local-liquor-store", name = "Local Liquor Store", state = { field = "script.global[714]" } },
+    { id = "small-town-bank", name = "Small Town Bank", state = { field = "script.global[715]" } },
+    { id = "body-harvest", name = "Body Harvest", state = { field = "script.global[491]", at_least = 1 } },
+    { id = "are-you-going-to-san-fierro", name = "Are You Going to San Fierro?", state = { field = "script.global[491]", at_least = 2 } },
+]
+
+# Jizzy's strand counts his mission twice (at the club, then at the end).
+[[category]]
+id = "missions_san_fierro"
+name = "Missions: San Fierro"
+counts_toward_game_percent = true
+item = [
+    { id = "wear-flowers-in-your-hair", name = "Wear Flowers in Your Hair", state = { field = "script.global[541]", at_least = 1 } },
+    { id = "deconstruction", name = "Deconstruction", state = { field = "script.global[541]", at_least = 2 } },
+    { id = "555-we-tip", name = "555 WE TIP", state = { field = "script.global[546]", at_least = 1 } },
+    { id = "snail-trail", name = "Snail Trail", state = { field = "script.global[546]", at_least = 2 } },
+    { id = "mountain-cloud-boys", name = "Mountain Cloud Boys", state = { field = "script.global[543]", at_least = 1 } },
+    { id = "ran-fa-li", name = "Ran Fa Li", state = { field = "script.global[543]", at_least = 2 } },
+    { id = "lure", name = "Lure", state = { field = "script.global[543]", at_least = 3 } },
+    { id = "amphibious-assault", name = "Amphibious Assault", state = { field = "script.global[543]", at_least = 4 } },
+    { id = "the-da-nang-thang", name = "The Da Nang Thang", state = { field = "script.global[543]", at_least = 5 } },
+    { id = "photo-opportunity", name = "Photo Opportunity", state = { field = "script.global[545]", at_least = 1 } },
+    { id = "jizzy", name = "Jizzy", state = { field = "script.global[545]", at_least = 3 } },
+    { id = "t-bone-mendez", name = "T-Bone Mendez", state = { field = "script.global[545]", at_least = 4 } },
+    { id = "mike-toreno", name = "Mike Toreno", state = { field = "script.global[545]", at_least = 5 } },
+    { id = "outrider", name = "Outrider", state = { field = "script.global[545]", at_least = 6 } },
+    { id = "ice-cold-killa", name = "Ice Cold Killa", state = { field = "script.global[545]", at_least = 7 } },
+    { id = "pier-69", name = "Pier 69", state = { field = "script.global[545]", at_least = 8 } },
+    { id = "torenos-last-flight", name = "Toreno's Last Flight", state = { field = "script.global[545]", at_least = 9 } },
+    { id = "yay-ka-boom-boom", name = "Yay Ka-Boom-Boom", state = { field = "script.global[545]", at_least = 10 } },
+    { id = "zeroing-in", name = "Zeroing In", state = { field = "script.global[544]", at_least = 1 } },
+    { id = "test-drive", name = "Test Drive", state = { field = "script.global[544]", at_least = 2 } },
+    { id = "customs-fast-track", name = "Customs Fast Track", state = { field = "script.global[544]", at_least = 3 } },
+    { id = "puncture-wounds", name = "Puncture Wounds", state = { field = "script.global[544]", at_least = 4 } },
+    { id = "air-raid", name = "Air Raid", state = { field = "script.global[542]", at_least = 1 } },
+    { id = "supply-lines", name = "Supply Lines...", state = { field = "script.global[542]", at_least = 2 } },
+    { id = "new-model-army", name = "New Model Army", state = { field = "script.global[542]", at_least = 3 } },
+]
+
+[[category]]
+id = "missions_desert"
+name = "Missions: The Desert"
+counts_toward_game_percent = true
+item = [
+    { id = "monster", name = "Monster", state = { field = "script.global[593]", at_least = 1 } },
+    { id = "highjack", name = "Highjack", state = { field = "script.global[593]", at_least = 2 } },
+    { id = "interdiction", name = "Interdiction", state = { field = "script.global[593]", at_least = 3 } },
+    { id = "verdant-meadows", name = "Verdant Meadows", state = { field = "script.global[593]", at_least = 4 } },
+    { id = "learning-to-fly", name = "Learning to Fly", state = { field = "script.global[593]", at_least = 5 } },
+    { id = "n-o-e", name = "N.O.E.", state = { field = "script.global[593]", at_least = 6 } },
+    { id = "stowaway", name = "Stowaway", state = { field = "script.global[593]", at_least = 7 } },
+    { id = "black-project", name = "Black Project", state = { field = "script.global[593]", at_least = 8 } },
+    { id = "green-goo", name = "Green Goo", state = { field = "script.global[593]", at_least = 9 } },
+]
+
+[[category]]
+id = "missions_las_venturas"
+name = "Missions: Las Venturas"
+counts_toward_game_percent = true
+item = [
+    { id = "fender-ketchup", name = "Fender Ketchup", state = { field = "script.global[597]", at_least = 1 } },
+    { id = "explosive-situation", name = "Explosive Situation", state = { field = "script.global[597]", at_least = 2 } },
+    { id = "youve-had-your-chips", name = "You've Had Your Chips", state = { field = "script.global[597]", at_least = 3 } },
+    { id = "don-peyote", name = "Don Peyote", state = { field = "script.global[597]", at_least = 4 } },
+    { id = "intensive-care", name = "Intensive Care", state = { field = "script.global[597]", at_least = 5 } },
+    { id = "the-meat-business", name = "The Meat Business", state = { field = "script.global[597]", at_least = 6 } },
+    { id = "fish-in-a-barrel", name = "Fish in a Barrel", state = { field = "script.global[597]", at_least = 7 } },
+    { id = "freefall", name = "Freefall", state = { field = "script.global[597]", at_least = 8 } },
+    { id = "saint-marks-bistro", name = "Saint Mark's Bistro", state = { field = "script.global[597]", at_least = 9 } },
+    { id = "misappropriation", name = "Misappropriation", state = { field = "script.global[598]", at_least = 1 } },
+    { id = "high-noon", name = "High Noon", state = { field = "script.global[598]", at_least = 2 } },
+    { id = "madd-dogg", name = "Madd Dogg", state = { field = "script.global[599]", at_least = 1 } },
+    { id = "architectural-espionage", name = "Architectural Espionage", state = { field = "script.global[600]", at_least = 1 } },
+    { id = "key-to-her-heart", name = "Key to Her Heart", state = { field = "script.global[600]", at_least = 2 } },
+    { id = "dam-and-blast", name = "Dam and Blast", state = { field = "script.global[600]", at_least = 3 } },
+    { id = "cop-wheels", name = "Cop Wheels", state = { field = "script.global[600]", at_least = 4 } },
+    { id = "up-up-and-away", name = "Up, Up and Away!", state = { field = "script.global[600]", at_least = 5 } },
+    { id = "breaking-the-bank-at-caligulas", name = "Breaking the Bank at Caligula's", state = { field = "script.global[600]", at_least = 6 } },
+]
+
+# End of the Line is played in three parts and awards its point after the last.
+[[category]]
+id = "missions_return"
+name = "Missions: Return to Los Santos"
+counts_toward_game_percent = true
+item = [
+    { id = "a-home-in-the-hills", name = "A Home in the Hills", state = { field = "script.global[626]", at_least = 1 } },
+    { id = "vertical-bird", name = "Vertical Bird", state = { field = "script.global[626]", at_least = 2 } },
+    { id = "home-coming", name = "Home Coming", state = { field = "script.global[626]", at_least = 3 } },
+    { id = "cut-throat-business", name = "Cut Throat Business", state = { field = "script.global[626]", at_least = 4 } },
+    { id = "beat-down-on-b-dup", name = "Beat Down on B Dup", state = { field = "script.global[627]", at_least = 1 } },
+    { id = "grove-4-life", name = "Grove 4 Life", state = { field = "script.global[627]", at_least = 2 } },
+    { id = "riot", name = "Riot", state = { field = "script.global[629]", at_least = 1 } },
+    { id = "los-desperados", name = "Los Desperados", state = { field = "script.global[629]", at_least = 2 } },
+    { id = "end-of-the-line", name = "End of the Line", state = { field = "script.global[629]", at_least = 5 } },
+]
+
+# One flag per race, in the script's own race order.
+[[category]]
+id = "races"
+name = "Races"
+counts_toward_game_percent = true
+state = { array = "script.global", first = 2300 }
+item = [
+    { id = "high-stakes-low-rider", name = "High Stakes, Low-Rider" },
+    { id = "little-loop", name = "Little Loop" },
+    { id = "backroad-wanderer", name = "Backroad Wanderer" },
+    { id = "city-circuit", name = "City Circuit" },
+    { id = "vinewood", name = "Vinewood" },
+    { id = "freeway", name = "Freeway" },
+    { id = "into-the-country", name = "Into the Country" },
+    { id = "wu-zi-mu", name = "Wu Zi Mu (Badlands A)" },
+    { id = "farewell-my-love", name = "Farewell, My Love... (Badlands B)" },
+    { id = "dirtbike-danger", name = "Dirtbike Danger" },
+    { id = "bandito-county", name = "Bandito County" },
+    { id = "go-go-karting", name = "Go-Go Karting" },
+    { id = "san-fierro-fastlane", name = "San Fierro Fastlane" },
+    { id = "san-fierro-hills", name = "San Fierro Hills" },
+    { id = "country-endurance", name = "Country Endurance" },
+    { id = "sf-to-lv", name = "SF to LV" },
+    { id = "dam-rider", name = "Dam Rider" },
+    { id = "desert-tricks", name = "Desert Tricks" },
+    { id = "lv-ringroad", name = "LV Ringroad" },
+    { id = "world-war-ace", name = "World War Ace" },
+    { id = "barnstorming", name = "Barnstorming" },
+    { id = "military-service", name = "Military Service" },
+    { id = "chopper-checkpoint", name = "Chopper Checkpoint" },
+    { id = "whirly-bird-waypoint", name = "Whirly Bird Waypoint" },
+    { id = "heli-hell", name = "Heli Hell" },
+    { id = "8-track", name = "8-Track" },
+    { id = "dirt-track", name = "Dirt Track" },
+]
+
+# The pilot school's point belongs to the mission Learning to Fly.
+[[category]]
+id = "schools"
+name = "Schools"
+counts_toward_game_percent = true
+item = [
+    { id = "driving-school", name = "Driving school (Back to School)", state = { field = "script.global[86]" } },
+    { id = "boat-school", name = "Boat school", state = { field = "script.global[1969]" } },
+    { id = "bike-school", name = "Bike school", state = { field = "script.global[2201]" } },
+]
+
+[[category]]
+id = "vehicle_jobs"
+name = "Vehicle jobs"
+counts_toward_game_percent = true
+item = [
+    { id = "taxi-driver", name = "Taxi driver (50 fares)", state = { field = "script.global[1491]" } },
+    { id = "paramedic", name = "Paramedic (level 12)", state = { field = "script.global[1487]" } },
+    { id = "firefighter", name = "Firefighter (level 12)", state = { field = "script.global[1489]" } },
+    { id = "vigilante", name = "Vigilante (level 12)", state = { field = "script.global[1488]" } },
+    { id = "freight-train", name = "Freight train (level 2)", state = { field = "script.global[8239]" } },
+    { id = "pimping", name = "Pimping (level 10)", state = { field = "script.global[1991]" } },
+]
+
+[[category]]
+id = "assets"
+name = "Assets"
+counts_toward_game_percent = true
+item = [
+    { id = "trucking", name = "Trucking (8 deliveries)", state = { field = "script.global[1492]" } },
+    { id = "quarry", name = "Quarry (7 missions)", state = { field = "script.global[1493]" } },
+    { id = "valet-parking", name = "Valet parking", state = { field = "script.global[1900]" } },
+    { id = "courier-los-santos", name = "Courier: Los Santos", state = { field = "script.global[1992]" } },
+    { id = "courier-san-fierro", name = "Courier: San Fierro", state = { field = "script.global[1994]" } },
+    { id = "courier-las-venturas", name = "Courier: Las Venturas", state = { field = "script.global[1993]" } },
+]
+
+[[category]]
+id = "challenges"
+name = "Stadium events and challenges"
+counts_toward_game_percent = true
+item = [
+    { id = "bloodring", name = "Blood Ring", state = { field = "script.global[1941]" } },
+    { id = "kickstart", name = "Kickstart", state = { field = "script.global[90]" } },
+    { id = "chiliad-challenge", name = "Chiliad Challenge", state = { field = "script.global[1801]" } },
+    { id = "bmx-challenge", name = "BMX challenge", state = { field = "script.global[2795]" } },
+    { id = "nrg-500-challenge", name = "NRG-500 challenge", state = { field = "script.global[2796]" } },
+]
+
+[[category]]
+id = "gyms"
+name = "Gym fighting styles"
+counts_toward_game_percent = true
+item = [
+    { id = "gym-los-santos", name = "Los Santos gym move", state = { field = "script.global[8153]" } },
+    { id = "gym-san-fierro", name = "San Fierro gym move", state = { field = "script.global[8154]" } },
+    { id = "gym-las-venturas", name = "Las Venturas gym move", state = { field = "script.global[8158]" } },
+]
+
+# One global counts the rounds won: three for each weapon, in this order.
+[[category]]
+id = "shooting_range"
+name = "Shooting range"
+counts_toward_game_percent = true
+item = [
+    { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 } },
+    { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 } },
+    { id = "shotgun", name = "Shotgun", state = { field = "script.global[1861]", at_least = 9 } },
+    { id = "ak-47", name = "AK-47", state = { field = "script.global[1861]", at_least = 12 } },
+]
+
+# Finishing a list puts its reward vehicle's model into the import board.
+[[category]]
+id = "export_lists"
+name = "Import/Export"
+counts_toward_game_percent = true
+item = [
+    { id = "list-1", name = "First export list (10 vehicles)", state = { field = "script.global[1093]", equals = 555 } },
+    { id = "list-2", name = "Second export list (10 vehicles)", state = { field = "script.global[1105]", equals = 451 } },
+    { id = "list-3", name = "Third export list (10 vehicles)", state = { field = "script.global[1117]", equals = 541 } },
+]
+
+# The script keeps the handle of each property's sale pickup. The game removes
+# the pickup when the property is bought.
+[[category]]
+id = "properties"
+name = "Properties"
+counts_toward_game_percent = true
+state = { handles = "script.global", first = 1685, into = "pickup", generation = "index", removed = { field = "type", equals = 0 } }
+item = [
+    { id = "wang-cars-showroom", name = "Wang Cars showroom" },
+    { id = "zeros-rc-shop", name = "Zero's RC shop" },
+    { id = "verdant-meadows-airfield", name = "Verdant Meadows airfield" },
+    { id = "santa-maria-beach", name = "Santa Maria Beach safehouse" },
+    { id = "rockshore-west", name = "Rockshore West safehouse" },
+    { id = "fort-carson", name = "Fort Carson safehouse" },
+    { id = "prickle-pine", name = "Prickle Pine safehouse" },
+    { id = "whitewood-estates", name = "Whitewood Estates safehouse" },
+    { id = "palomino-creek", name = "Palomino Creek safehouse" },
+    { id = "redsands-west", name = "Redsands West safehouse" },
+    { id = "verdant-bluffs", name = "Verdant Bluffs safehouse" },
+    { id = "calton-heights", name = "Calton Heights safehouse" },
+    { id = "mulholland", name = "Mulholland safehouse" },
+    { id = "paradiso", name = "Paradiso safehouse" },
+    { id = "hashbury", name = "Hashbury safehouse" },
+    { id = "verona-beach", name = "Verona Beach safehouse" },
+    { id = "pirates-in-mens-pants", name = "Pirates in Men's Pants hotel suite" },
+    { id = "the-camels-toe", name = "The Camel's Toe hotel suite" },
+    { id = "chinatown", name = "Chinatown safehouse" },
+    { id = "whetstone", name = "Whetstone safehouse" },
+    { id = "doherty", name = "Doherty safehouse" },
+    { id = "queens", name = "Queens hotel suite" },
+    { id = "angel-pine", name = "Angel Pine safehouse" },
+    { id = "el-quebrados", name = "El Quebrados safehouse" },
+    { id = "tierra-robada", name = "Tierra Robada safehouse" },
+    { id = "dillimore", name = "Dillimore safehouse" },
+    { id = "jefferson", name = "Jefferson safehouse" },
+    { id = "old-venturas-strip", name = "Old Venturas Strip hotel suite" },
+    { id = "the-clowns-pocket", name = "The Clown's Pocket hotel suite" },
+    { id = "creek", name = "Creek safehouse" },
+    { id = "willowfield", name = "Willowfield safehouse" },
+    { id = "blueberry", name = "Blueberry safehouse" },
+]
+
+[[category]]
+id = "collection_awards"
+name = "Collection awards"
+counts_toward_game_percent = true
+item = [
+    { id = "all-tags", name = "All 100 gang tags", state = { field = "script.global[1519]" } },
+    { id = "all-snapshots", name = "All 50 snapshots", state = { field = "script.global[1518]" } },
+    { id = "all-horseshoes", name = "All 50 horseshoes", state = { field = "script.global[1517]" } },
+    { id = "all-oysters", name = "All 50 oysters", state = { field = "script.global[1516]" } },
+]
+
+# --- Collectibles, one item each -----------------------------------------
+#
+# Items are in the game's own order: tags as the map files place them, the rest
+# as the script creates them. Each is named after the game's map zone it is in,
+# with the number from its id.
 
 [[category]]
 id = "tags"
 name = "Gang tags"
-items = { count = 100, id_format = "tag-{:03}" }
-state = { array = "tags", equals = 255 }
+# The game counts a tag as sprayed when its paint is above 228 of 255.
+state = { array = "tags", at_least = 229 }
+item = [
+    { id = "tag-000", name = "Pershing Square (tag 0)" },
+    { id = "tag-001", name = "Commerce (tag 1)" },
+    { id = "tag-002", name = "Commerce (tag 2)" },
+    { id = "tag-003", name = "Little Mexico (tag 3)" },
+    { id = "tag-004", name = "Little Mexico (tag 4)" },
+    { id = "tag-005", name = "Little Mexico (tag 5)" },
+    { id = "tag-006", name = "Downtown Los Santos (tag 6)" },
+    { id = "tag-007", name = "Mulholland Intersection (tag 7)" },
+    { id = "tag-008", name = "Downtown Los Santos (tag 8)" },
+    { id = "tag-009", name = "Mulholland Intersection (tag 9)" },
+    { id = "tag-010", name = "Downtown Los Santos (tag 10)" },
+    { id = "tag-011", name = "El Corona (tag 11)" },
+    { id = "tag-012", name = "Los Santos International (tag 12)" },
+    { id = "tag-013", name = "Verdant Bluffs (tag 13)" },
+    { id = "tag-014", name = "El Corona (tag 14)" },
+    { id = "tag-015", name = "El Corona (tag 15)" },
+    { id = "tag-016", name = "El Corona (tag 16)" },
+    { id = "tag-017", name = "El Corona (tag 17)" },
+    { id = "tag-018", name = "El Corona (tag 18)" },
+    { id = "tag-019", name = "Los Santos International (tag 19)" },
+    { id = "tag-020", name = "Verona Beach (tag 20)" },
+    { id = "tag-021", name = "Willowfield (tag 21)" },
+    { id = "tag-022", name = "Playa del Seville (tag 22)" },
+    { id = "tag-023", name = "Ocean Docks (tag 23)" },
+    { id = "tag-024", name = "Willowfield (tag 24)" },
+    { id = "tag-025", name = "Willowfield (tag 25)" },
+    { id = "tag-026", name = "Willowfield (tag 26)" },
+    { id = "tag-027", name = "Ocean Docks (tag 27)" },
+    { id = "tag-028", name = "Playa del Seville (tag 28)" },
+    { id = "tag-029", name = "Willowfield (tag 29)" },
+    { id = "tag-030", name = "Ocean Docks (tag 30)" },
+    { id = "tag-031", name = "Willowfield (tag 31)" },
+    { id = "tag-032", name = "Ocean Docks (tag 32)" },
+    { id = "tag-033", name = "Ocean Docks (tag 33)" },
+    { id = "tag-034", name = "Playa del Seville (tag 34)" },
+    { id = "tag-035", name = "Playa del Seville (tag 35)" },
+    { id = "tag-036", name = "Playa del Seville (tag 36)" },
+    { id = "tag-037", name = "Idlewood (tag 37)" },
+    { id = "tag-038", name = "Idlewood (tag 38)" },
+    { id = "tag-039", name = "Idlewood (tag 39)" },
+    { id = "tag-040", name = "Idlewood (tag 40)" },
+    { id = "tag-041", name = "Idlewood (tag 41)" },
+    { id = "tag-042", name = "Idlewood (tag 42)" },
+    { id = "tag-043", name = "Idlewood (tag 43)" },
+    { id = "tag-044", name = "Idlewood (tag 44)" },
+    { id = "tag-045", name = "Idlewood (tag 45)" },
+    { id = "tag-046", name = "Idlewood (tag 46)" },
+    { id = "tag-047", name = "Jefferson (tag 47)" },
+    { id = "tag-048", name = "Jefferson (tag 48)" },
+    { id = "tag-049", name = "Jefferson (tag 49)" },
+    { id = "tag-050", name = "Jefferson (tag 50)" },
+    { id = "tag-051", name = "Jefferson (tag 51)" },
+    { id = "tag-052", name = "Glen Park (tag 52)" },
+    { id = "tag-053", name = "Jefferson (tag 53)" },
+    { id = "tag-054", name = "Glen Park (tag 54)" },
+    { id = "tag-055", name = "Glen Park (tag 55)" },
+    { id = "tag-056", name = "Glen Park (tag 56)" },
+    { id = "tag-057", name = "Las Colinas (tag 57)" },
+    { id = "tag-058", name = "Las Colinas (tag 58)" },
+    { id = "tag-059", name = "Las Colinas (tag 59)" },
+    { id = "tag-060", name = "Las Colinas (tag 60)" },
+    { id = "tag-061", name = "Las Colinas (tag 61)" },
+    { id = "tag-062", name = "East Los Santos (tag 62)" },
+    { id = "tag-063", name = "East Los Santos (tag 63)" },
+    { id = "tag-064", name = "East Los Santos (tag 64)" },
+    { id = "tag-065", name = "East Beach (tag 65)" },
+    { id = "tag-066", name = "East Beach (tag 66)" },
+    { id = "tag-067", name = "East Beach (tag 67)" },
+    { id = "tag-068", name = "East Beach (tag 68)" },
+    { id = "tag-069", name = "East Beach (tag 69)" },
+    { id = "tag-070", name = "East Beach (tag 70)" },
+    { id = "tag-071", name = "East Beach (tag 71)" },
+    { id = "tag-072", name = "East Beach (tag 72)" },
+    { id = "tag-073", name = "Los Flores (tag 73)" },
+    { id = "tag-074", name = "East Los Santos (tag 74)" },
+    { id = "tag-075", name = "East Los Santos (tag 75)" },
+    { id = "tag-076", name = "Los Flores (tag 76)" },
+    { id = "tag-077", name = "East Los Santos (tag 77)" },
+    { id = "tag-078", name = "East Los Santos (tag 78)" },
+    { id = "tag-079", name = "East Los Santos (tag 79)" },
+    { id = "tag-080", name = "East Los Santos (tag 80)" },
+    { id = "tag-081", name = "East Los Santos (tag 81)" },
+    { id = "tag-082", name = "Ganton (tag 82)" },
+    { id = "tag-083", name = "Ganton (tag 83)" },
+    { id = "tag-084", name = "East Los Santos (tag 84)" },
+    { id = "tag-085", name = "Las Colinas (tag 85)" },
+    { id = "tag-086", name = "Las Colinas (tag 86)" },
+    { id = "tag-087", name = "Market (tag 87)" },
+    { id = "tag-088", name = "Verona Beach (tag 88)" },
+    { id = "tag-089", name = "Marina (tag 89)" },
+    { id = "tag-090", name = "Marina (tag 90)" },
+    { id = "tag-091", name = "Market (tag 91)" },
+    { id = "tag-092", name = "Vinewood (tag 92)" },
+    { id = "tag-093", name = "Temple (tag 93)" },
+    { id = "tag-094", name = "Market (tag 94)" },
+    { id = "tag-095", name = "Market (tag 95)" },
+    { id = "tag-096", name = "Santa Maria Beach (tag 96)" },
+    { id = "tag-097", name = "Santa Maria Beach (tag 97)" },
+    { id = "tag-098", name = "Rodeo (tag 98)" },
+    { id = "tag-099", name = "Rodeo (tag 99)" },
+]
+
+# The script creates these pickups in item order and keeps their handles. The
+# game removes a pickup when it is collected, and counts it in the stat.
 
 [[category]]
 id = "snapshots"
 name = "Snapshots"
-items = { count = 50, id_format = "snapshot-{:02}" }
-state = { count_field = "stats.int[111]" }
+state = { handles = "script.global", first = 2932, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[111]" }
+item = [
+    { id = "snapshot-00", name = "Missionary Hill (snapshot 0)" },
+    { id = "snapshot-01", name = "Avispa Country Club (snapshot 1)" },
+    { id = "snapshot-02", name = "Easter Bay Airport (snapshot 2)" },
+    { id = "snapshot-03", name = "Garver Bridge (snapshot 3)" },
+    { id = "snapshot-04", name = "Garver Bridge (snapshot 4)" },
+    { id = "snapshot-05", name = "Easter Basin (snapshot 5)" },
+    { id = "snapshot-06", name = "Doherty (snapshot 6)" },
+    { id = "snapshot-07", name = "Avispa Country Club (snapshot 7)" },
+    { id = "snapshot-08", name = "City Hall (snapshot 8)" },
+    { id = "snapshot-09", name = "Palisades (snapshot 9)" },
+    { id = "snapshot-10", name = "Gant Bridge (snapshot 10)" },
+    { id = "snapshot-11", name = "San Fierro Bay (snapshot 11)" },
+    { id = "snapshot-12", name = "Esplanade North (snapshot 12)" },
+    { id = "snapshot-13", name = "Downtown (snapshot 13)" },
+    { id = "snapshot-14", name = "Easter Basin (snapshot 14)" },
+    { id = "snapshot-15", name = "Cranberry Station (snapshot 15)" },
+    { id = "snapshot-16", name = "King's (snapshot 16)" },
+    { id = "snapshot-17", name = "King's (snapshot 17)" },
+    { id = "snapshot-18", name = "King's (snapshot 18)" },
+    { id = "snapshot-19", name = "Downtown (snapshot 19)" },
+    { id = "snapshot-20", name = "Calton Heights (snapshot 20)" },
+    { id = "snapshot-21", name = "Juniper Hollow (snapshot 21)" },
+    { id = "snapshot-22", name = "Calton Heights (snapshot 22)" },
+    { id = "snapshot-23", name = "Financial (snapshot 23)" },
+    { id = "snapshot-24", name = "Downtown (snapshot 24)" },
+    { id = "snapshot-25", name = "Financial (snapshot 25)" },
+    { id = "snapshot-26", name = "Esplanade North (snapshot 26)" },
+    { id = "snapshot-27", name = "Queens (snapshot 27)" },
+    { id = "snapshot-28", name = "Juniper Hill (snapshot 28)" },
+    { id = "snapshot-29", name = "City Hall (snapshot 29)" },
+    { id = "snapshot-30", name = "San Fierro (snapshot 30)" },
+    { id = "snapshot-31", name = "Foster Valley (snapshot 31)" },
+    { id = "snapshot-32", name = "Foster Valley (snapshot 32)" },
+    { id = "snapshot-33", name = "Red County (snapshot 33)" },
+    { id = "snapshot-34", name = "Easter Basin (snapshot 34)" },
+    { id = "snapshot-35", name = "Doherty (snapshot 35)" },
+    { id = "snapshot-36", name = "Queens (snapshot 36)" },
+    { id = "snapshot-37", name = "Chinatown (snapshot 37)" },
+    { id = "snapshot-38", name = "Queens (snapshot 38)" },
+    { id = "snapshot-39", name = "Red County (snapshot 39)" },
+    { id = "snapshot-40", name = "Easter Bay Airport (snapshot 40)" },
+    { id = "snapshot-41", name = "Hashbury (snapshot 41)" },
+    { id = "snapshot-42", name = "Queens (snapshot 42)" },
+    { id = "snapshot-43", name = "Hashbury (snapshot 43)" },
+    { id = "snapshot-44", name = "Ocean Flats (snapshot 44)" },
+    { id = "snapshot-45", name = "Queens (snapshot 45)" },
+    { id = "snapshot-46", name = "Esplanade North (snapshot 46)" },
+    { id = "snapshot-47", name = "Garcia (snapshot 47)" },
+    { id = "snapshot-48", name = "Garcia (snapshot 48)" },
+    { id = "snapshot-49", name = "Downtown (snapshot 49)" },
+]
 
 [[category]]
 id = "horseshoes"
 name = "Horseshoes"
-items = { count = 50, id_format = "horseshoe-{:02}" }
-state = { count_field = "stats.int[121]" }
+state = { handles = "script.global", first = 2882, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[121]" }
+item = [
+    { id = "horseshoe-00", name = "Prickle Pine (horseshoe 0)" },
+    { id = "horseshoe-01", name = "The Camel's Toe (horseshoe 1)" },
+    { id = "horseshoe-02", name = "The Emerald Isle (horseshoe 2)" },
+    { id = "horseshoe-03", name = "Roca Escalante (horseshoe 3)" },
+    { id = "horseshoe-04", name = "Yellow Bell Golf Course (horseshoe 4)" },
+    { id = "horseshoe-05", name = "Rockshore West (horseshoe 5)" },
+    { id = "horseshoe-06", name = "The Clown's Pocket (horseshoe 6)" },
+    { id = "horseshoe-07", name = "Roca Escalante (horseshoe 7)" },
+    { id = "horseshoe-08", name = "Rockshore East (horseshoe 8)" },
+    { id = "horseshoe-09", name = "Old Venturas Strip (horseshoe 9)" },
+    { id = "horseshoe-10", name = "Royal Casino (horseshoe 10)" },
+    { id = "horseshoe-11", name = "Julius Thruway North (horseshoe 11)" },
+    { id = "horseshoe-12", name = "Redsands East (horseshoe 12)" },
+    { id = "horseshoe-13", name = "The Emerald Isle (horseshoe 13)" },
+    { id = "horseshoe-14", name = "Las Venturas Airport (horseshoe 14)" },
+    { id = "horseshoe-15", name = "Blackfield Intersection (horseshoe 15)" },
+    { id = "horseshoe-16", name = "Redsands East (horseshoe 16)" },
+    { id = "horseshoe-17", name = "Pirates in Men's Pants (horseshoe 17)" },
+    { id = "horseshoe-18", name = "Come-A-Lot (horseshoe 18)" },
+    { id = "horseshoe-19", name = "The Four Dragons Casino (horseshoe 19)" },
+    { id = "horseshoe-20", name = "Prickle Pine (horseshoe 20)" },
+    { id = "horseshoe-21", name = "Greenglass College (horseshoe 21)" },
+    { id = "horseshoe-22", name = "Creek (horseshoe 22)" },
+    { id = "horseshoe-23", name = "Starfish Casino (horseshoe 23)" },
+    { id = "horseshoe-24", name = "Las Venturas Airport (horseshoe 24)" },
+    { id = "horseshoe-25", name = "The Camel's Toe (horseshoe 25)" },
+    { id = "horseshoe-26", name = "Pilson Intersection (horseshoe 26)" },
+    { id = "horseshoe-27", name = "Las Venturas Airport (horseshoe 27)" },
+    { id = "horseshoe-28", name = "Las Venturas (horseshoe 28)" },
+    { id = "horseshoe-29", name = "Randolph Industrial Estate (horseshoe 29)" },
+    { id = "horseshoe-30", name = "Come-A-Lot (horseshoe 30)" },
+    { id = "horseshoe-31", name = "Julius Thruway East (horseshoe 31)" },
+    { id = "horseshoe-32", name = "Las Venturas (horseshoe 32)" },
+    { id = "horseshoe-33", name = "Prickle Pine (horseshoe 33)" },
+    { id = "horseshoe-34", name = "The Emerald Isle (horseshoe 34)" },
+    { id = "horseshoe-35", name = "Redsands West (horseshoe 35)" },
+    { id = "horseshoe-36", name = "LVA Freight Depot (horseshoe 36)" },
+    { id = "horseshoe-37", name = "Rockshore West (horseshoe 37)" },
+    { id = "horseshoe-38", name = "Starfish Casino (horseshoe 38)" },
+    { id = "horseshoe-39", name = "Whitewood Estates (horseshoe 39)" },
+    { id = "horseshoe-40", name = "The Emerald Isle (horseshoe 40)" },
+    { id = "horseshoe-41", name = "The Emerald Isle (horseshoe 41)" },
+    { id = "horseshoe-42", name = "Come-A-Lot (horseshoe 42)" },
+    { id = "horseshoe-43", name = "Starfish Casino (horseshoe 43)" },
+    { id = "horseshoe-44", name = "K.A.C.C. Military Fuels (horseshoe 44)" },
+    { id = "horseshoe-45", name = "Old Venturas Strip (horseshoe 45)" },
+    { id = "horseshoe-46", name = "Redsands West (horseshoe 46)" },
+    { id = "horseshoe-47", name = "The Visage (horseshoe 47)" },
+    { id = "horseshoe-48", name = "Whitewood Estates (horseshoe 48)" },
+    { id = "horseshoe-49", name = "Blackfield Chapel (horseshoe 49)" },
+]
 
 [[category]]
 id = "oysters"
 name = "Oysters"
-items = { count = 50, id_format = "oyster-{:02}" }
-state = { count_field = "stats.int[123]" }
+state = { handles = "script.global", first = 2982, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[123]" }
+item = [
+    { id = "oyster-00", name = "Verdant Bluffs (oyster 0)" },
+    { id = "oyster-01", name = "Ocean Docks (oyster 1)" },
+    { id = "oyster-02", name = "Mulholland (oyster 2)" },
+    { id = "oyster-03", name = "Playa del Seville (oyster 3)" },
+    { id = "oyster-04", name = "Los Santos (oyster 4)" },
+    { id = "oyster-05", name = "Los Santos (oyster 5)" },
+    { id = "oyster-06", name = "Ocean Docks (oyster 6)" },
+    { id = "oyster-07", name = "Los Santos (oyster 7)" },
+    { id = "oyster-08", name = "Verona Beach (oyster 8)" },
+    { id = "oyster-09", name = "Marina (oyster 9)" },
+    { id = "oyster-10", name = "Santa Maria Beach (oyster 10)" },
+    { id = "oyster-11", name = "Glen Park (oyster 11)" },
+    { id = "oyster-12", name = "Gant Bridge (oyster 12)" },
+    { id = "oyster-13", name = "Easter Basin (oyster 13)" },
+    { id = "oyster-14", name = "Easter Basin (oyster 14)" },
+    { id = "oyster-15", name = "San Fierro (oyster 15)" },
+    { id = "oyster-16", name = "San Fierro Bay (oyster 16)" },
+    { id = "oyster-17", name = "Missionary Hill (oyster 17)" },
+    { id = "oyster-18", name = "Garver Bridge (oyster 18)" },
+    { id = "oyster-19", name = "Easter Bay Airport (oyster 19)" },
+    { id = "oyster-20", name = "Easter Basin (oyster 20)" },
+    { id = "oyster-21", name = "Roca Escalante (oyster 21)" },
+    { id = "oyster-22", name = "The Visage (oyster 22)" },
+    { id = "oyster-23", name = "Come-A-Lot (oyster 23)" },
+    { id = "oyster-24", name = "Pirates in Men's Pants (oyster 24)" },
+    { id = "oyster-25", name = "Pilgrim (oyster 25)" },
+    { id = "oyster-26", name = "San Andreas (oyster 26)" },
+    { id = "oyster-27", name = "Tierra Robada (oyster 27)" },
+    { id = "oyster-28", name = "Red County (oyster 28)" },
+    { id = "oyster-29", name = "Flint County (oyster 29)" },
+    { id = "oyster-30", name = "Flint County (oyster 30)" },
+    { id = "oyster-31", name = "Flint County (oyster 31)" },
+    { id = "oyster-32", name = "Whetstone (oyster 32)" },
+    { id = "oyster-33", name = "Flint County (oyster 33)" },
+    { id = "oyster-34", name = "Flint County (oyster 34)" },
+    { id = "oyster-35", name = "Mount Chiliad (oyster 35)" },
+    { id = "oyster-36", name = "Tierra Robada (oyster 36)" },
+    { id = "oyster-37", name = "Tierra Robada (oyster 37)" },
+    { id = "oyster-38", name = "Tierra Robada (oyster 38)" },
+    { id = "oyster-39", name = "Red County (oyster 39)" },
+    { id = "oyster-40", name = "The Panopticon (oyster 40)" },
+    { id = "oyster-41", name = "Fisher's Lagoon (oyster 41)" },
+    { id = "oyster-42", name = "Frederick Bridge (oyster 42)" },
+    { id = "oyster-43", name = "The Sherman Dam (oyster 43)" },
+    { id = "oyster-44", name = "Tierra Robada (oyster 44)" },
+    { id = "oyster-45", name = "Tierra Robada (oyster 45)" },
+    { id = "oyster-46", name = "Tierra Robada (oyster 46)" },
+    { id = "oyster-47", name = "Gant Bridge (oyster 47)" },
+    { id = "oyster-48", name = "Bone County (oyster 48)" },
+    { id = "oyster-49", name = "Red County (oyster 49)" },
+]
 
 [[category]]
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
-items = { count = 70, id_format = "stunt_jump-{:02}" }
 state = { array = "stunt_jump", field = "completed" }
+item = [
+    { id = "stunt_jump-00", name = "El Corona (stunt jump 0)" },
+    { id = "stunt_jump-01", name = "Idlewood (stunt jump 1)" },
+    { id = "stunt_jump-02", name = "Verona Beach (stunt jump 2)" },
+    { id = "stunt_jump-03", name = "Jefferson (stunt jump 3)" },
+    { id = "stunt_jump-04", name = "Ocean Docks (stunt jump 4)" },
+    { id = "stunt_jump-05", name = "East Beach (stunt jump 5)" },
+    { id = "stunt_jump-06", name = "Ocean Docks (stunt jump 6)" },
+    { id = "stunt_jump-07", name = "Los Santos International (stunt jump 7)" },
+    { id = "stunt_jump-08", name = "Los Santos International (stunt jump 8)" },
+    { id = "stunt_jump-09", name = "Ocean Docks (stunt jump 9)" },
+    { id = "stunt_jump-10", name = "East Los Santos (stunt jump 10)" },
+    { id = "stunt_jump-11", name = "Market (stunt jump 11)" },
+    { id = "stunt_jump-12", name = "Red County (stunt jump 12)" },
+    { id = "stunt_jump-13", name = "Santa Flora (stunt jump 13)" },
+    { id = "stunt_jump-14", name = "Juniper Hollow (stunt jump 14)" },
+    { id = "stunt_jump-15", name = "Downtown (stunt jump 15)" },
+    { id = "stunt_jump-16", name = "Gant Bridge (stunt jump 16)" },
+    { id = "stunt_jump-17", name = "Downtown (stunt jump 17)" },
+    { id = "stunt_jump-18", name = "Doherty (stunt jump 18)" },
+    { id = "stunt_jump-19", name = "Las Payasadas (stunt jump 19)" },
+    { id = "stunt_jump-20", name = "Las Payasadas (stunt jump 20)" },
+    { id = "stunt_jump-21", name = "Arco del Oeste (stunt jump 21)" },
+    { id = "stunt_jump-22", name = "The Emerald Isle (stunt jump 22)" },
+    { id = "stunt_jump-23", name = "The Emerald Isle (stunt jump 23)" },
+    { id = "stunt_jump-24", name = "The Camel's Toe (stunt jump 24)" },
+    { id = "stunt_jump-25", name = "The Camel's Toe (stunt jump 25)" },
+    { id = "stunt_jump-26", name = "Creek (stunt jump 26)" },
+    { id = "stunt_jump-27", name = "Redsands West (stunt jump 27)" },
+    { id = "stunt_jump-28", name = "Julius Thruway North (stunt jump 28)" },
+    { id = "stunt_jump-29", name = "Redsands West (stunt jump 29)" },
+    { id = "stunt_jump-30", name = "The Emerald Isle (stunt jump 30)" },
+    { id = "stunt_jump-31", name = "Angel Pine (stunt jump 31)" },
+    { id = "stunt_jump-32", name = "Red County (stunt jump 32)" },
+    { id = "stunt_jump-33", name = "Mount Chiliad (stunt jump 33)" },
+    { id = "stunt_jump-34", name = "Whetstone (stunt jump 34)" },
+    { id = "stunt_jump-35", name = "Verdant Meadows (stunt jump 35)" },
+    { id = "stunt_jump-36", name = "Valle Ocultado (stunt jump 36)" },
+    { id = "stunt_jump-37", name = "Blueberry (stunt jump 37)" },
+    { id = "stunt_jump-38", name = "Blueberry (stunt jump 38)" },
+    { id = "stunt_jump-39", name = "Blueberry Acres (stunt jump 39)" },
+    { id = "stunt_jump-40", name = "Blueberry Acres (stunt jump 40)" },
+    { id = "stunt_jump-41", name = "Dillimore (stunt jump 41)" },
+    { id = "stunt_jump-42", name = "Randolph Industrial Estate (stunt jump 42)" },
+    { id = "stunt_jump-43", name = "Blueberry (stunt jump 43)" },
+    { id = "stunt_jump-44", name = "Red County (stunt jump 44)" },
+    { id = "stunt_jump-45", name = "The Panopticon (stunt jump 45)" },
+    { id = "stunt_jump-46", name = "Paradiso (stunt jump 46)" },
+    { id = "stunt_jump-47", name = "Juniper Hollow (stunt jump 47)" },
+    { id = "stunt_jump-48", name = "Juniper Hill (stunt jump 48)" },
+    { id = "stunt_jump-49", name = "Calton Heights (stunt jump 49)" },
+    { id = "stunt_jump-50", name = "Doherty (stunt jump 50)" },
+    { id = "stunt_jump-51", name = "Easter Bay Airport (stunt jump 51)" },
+    { id = "stunt_jump-52", name = "Easter Bay Airport (stunt jump 52)" },
+    { id = "stunt_jump-53", name = "Foster Valley (stunt jump 53)" },
+    { id = "stunt_jump-54", name = "East Beach (stunt jump 54)" },
+    { id = "stunt_jump-55", name = "Ocean Docks (stunt jump 55)" },
+    { id = "stunt_jump-56", name = "Ocean Docks (stunt jump 56)" },
+    { id = "stunt_jump-57", name = "East Los Santos (stunt jump 57)" },
+    { id = "stunt_jump-58", name = "Mulholland Intersection (stunt jump 58)" },
+    { id = "stunt_jump-59", name = "Mulholland Intersection (stunt jump 59)" },
+    { id = "stunt_jump-60", name = "Mulholland Intersection (stunt jump 60)" },
+    { id = "stunt_jump-61", name = "Rodeo (stunt jump 61)" },
+    { id = "stunt_jump-62", name = "Vinewood (stunt jump 62)" },
+    { id = "stunt_jump-63", name = "Commerce (stunt jump 63)" },
+    { id = "stunt_jump-64", name = "Montgomery Intersection (stunt jump 64)" },
+    { id = "stunt_jump-65", name = "Los Santos International (stunt jump 65)" },
+    { id = "stunt_jump-66", name = "Santa Maria Beach (stunt jump 66)" },
+    { id = "stunt_jump-67", name = "The Emerald Isle (stunt jump 67)" },
+    { id = "stunt_jump-68", name = "The Emerald Isle (stunt jump 68)" },
+    { id = "stunt_jump-69", name = "Doherty (stunt jump 69)" },
+]
+
+# Not part of the game's 187 points. A territory is held while Grove Street's
+# strength in it is above Ballas and Vagos together; gangs can take it back.
+[[category]]
+id = "territories"
+name = "Gang territories"
+item = [
+    { id = "ebe1", name = "East Beach (EBE1)", state = { field = "zone.pop[166].gang_1", exceeds = ["zone.pop[166].gang_0", "zone.pop[166].gang_2"] } },
+    { id = "ebe2a", name = "East Beach (EBE2A)", state = { field = "zone.pop[154].gang_1", exceeds = ["zone.pop[154].gang_0", "zone.pop[154].gang_2"] } },
+    { id = "ebe2b", name = "East Beach (EBE2B)", state = { field = "zone.pop[155].gang_1", exceeds = ["zone.pop[155].gang_0", "zone.pop[155].gang_2"] } },
+    { id = "ebe3c", name = "East Beach (EBE3C)", state = { field = "zone.pop[153].gang_1", exceeds = ["zone.pop[153].gang_0", "zone.pop[153].gang_2"] } },
+    { id = "els1a", name = "East Los Santos (ELS1A)", state = { field = "zone.pop[161].gang_1", exceeds = ["zone.pop[161].gang_0", "zone.pop[161].gang_2"] } },
+    { id = "els1b", name = "East Los Santos (ELS1B)", state = { field = "zone.pop[162].gang_1", exceeds = ["zone.pop[162].gang_0", "zone.pop[162].gang_2"] } },
+    { id = "els2", name = "East Los Santos (ELS2)", state = { field = "zone.pop[163].gang_1", exceeds = ["zone.pop[163].gang_0", "zone.pop[163].gang_2"] } },
+    { id = "els3a", name = "East Los Santos (ELS3A)", state = { field = "zone.pop[157].gang_1", exceeds = ["zone.pop[157].gang_0", "zone.pop[157].gang_2"] } },
+    { id = "els3b", name = "East Los Santos (ELS3B)", state = { field = "zone.pop[159].gang_1", exceeds = ["zone.pop[159].gang_0", "zone.pop[159].gang_2"] } },
+    { id = "els4", name = "East Los Santos (ELS4)", state = { field = "zone.pop[156].gang_1", exceeds = ["zone.pop[156].gang_0", "zone.pop[156].gang_2"] } },
+    { id = "gan1", name = "Ganton (GAN1)", state = { field = "zone.pop[151].gang_1", exceeds = ["zone.pop[151].gang_0", "zone.pop[151].gang_2"] } },
+    { id = "gan2", name = "Ganton (GAN2)", state = { field = "zone.pop[150].gang_1", exceeds = ["zone.pop[150].gang_0", "zone.pop[150].gang_2"] } },
+    { id = "gln1", name = "Glen Park (GLN1)", state = { field = "zone.pop[324].gang_1", exceeds = ["zone.pop[324].gang_0", "zone.pop[324].gang_2"] } },
+    { id = "gln2a", name = "Glen Park (GLN2A)", state = { field = "zone.pop[138].gang_1", exceeds = ["zone.pop[138].gang_0", "zone.pop[138].gang_2"] } },
+    { id = "iwd1", name = "Idlewood (IWD1)", state = { field = "zone.pop[136].gang_1", exceeds = ["zone.pop[136].gang_0", "zone.pop[136].gang_2"] } },
+    { id = "iwd2", name = "Idlewood (IWD2)", state = { field = "zone.pop[137].gang_1", exceeds = ["zone.pop[137].gang_0", "zone.pop[137].gang_2"] } },
+    { id = "iwd3a", name = "Idlewood (IWD3A)", state = { field = "zone.pop[133].gang_1", exceeds = ["zone.pop[133].gang_0", "zone.pop[133].gang_2"] } },
+    { id = "iwd3b", name = "Idlewood (IWD3B)", state = { field = "zone.pop[134].gang_1", exceeds = ["zone.pop[134].gang_0", "zone.pop[134].gang_2"] } },
+    { id = "iwd4", name = "Idlewood (IWD4)", state = { field = "zone.pop[135].gang_1", exceeds = ["zone.pop[135].gang_0", "zone.pop[135].gang_2"] } },
+    { id = "iwd5", name = "Idlewood (IWD5)", state = { field = "zone.pop[149].gang_1", exceeds = ["zone.pop[149].gang_0", "zone.pop[149].gang_2"] } },
+    { id = "jef1a", name = "Jefferson (JEF1A)", state = { field = "zone.pop[144].gang_1", exceeds = ["zone.pop[144].gang_0", "zone.pop[144].gang_2"] } },
+    { id = "jef1b", name = "Jefferson (JEF1B)", state = { field = "zone.pop[143].gang_1", exceeds = ["zone.pop[143].gang_0", "zone.pop[143].gang_2"] } },
+    { id = "jef2", name = "Jefferson (JEF2)", state = { field = "zone.pop[142].gang_1", exceeds = ["zone.pop[142].gang_0", "zone.pop[142].gang_2"] } },
+    { id = "jef3b", name = "Jefferson (JEF3B)", state = { field = "zone.pop[158].gang_1", exceeds = ["zone.pop[158].gang_0", "zone.pop[158].gang_2"] } },
+    { id = "jef3c", name = "Jefferson (JEF3C)", state = { field = "zone.pop[141].gang_1", exceeds = ["zone.pop[141].gang_0", "zone.pop[141].gang_2"] } },
+    { id = "chc1a", name = "Las Colinas (CHC1A)", state = { field = "zone.pop[145].gang_1", exceeds = ["zone.pop[145].gang_0", "zone.pop[145].gang_2"] } },
+    { id = "chc1b", name = "Las Colinas (CHC1B)", state = { field = "zone.pop[146].gang_1", exceeds = ["zone.pop[146].gang_0", "zone.pop[146].gang_2"] } },
+    { id = "chc2a", name = "Las Colinas (CHC2A)", state = { field = "zone.pop[148].gang_1", exceeds = ["zone.pop[148].gang_0", "zone.pop[148].gang_2"] } },
+    { id = "chc2b", name = "Las Colinas (CHC2B)", state = { field = "zone.pop[147].gang_1", exceeds = ["zone.pop[147].gang_0", "zone.pop[147].gang_2"] } },
+    { id = "chc3", name = "Las Colinas (CHC3)", state = { field = "zone.pop[169].gang_1", exceeds = ["zone.pop[169].gang_0", "zone.pop[169].gang_2"] } },
+    { id = "chc4a", name = "Las Colinas (CHC4A)", state = { field = "zone.pop[167].gang_1", exceeds = ["zone.pop[167].gang_0", "zone.pop[167].gang_2"] } },
+    { id = "chc4b", name = "Las Colinas (CHC4B)", state = { field = "zone.pop[168].gang_1", exceeds = ["zone.pop[168].gang_0", "zone.pop[168].gang_2"] } },
+    { id = "lfl1a", name = "Los Flores (LFL1A)", state = { field = "zone.pop[164].gang_1", exceeds = ["zone.pop[164].gang_0", "zone.pop[164].gang_2"] } },
+    { id = "lfl1b", name = "Los Flores (LFL1B)", state = { field = "zone.pop[165].gang_1", exceeds = ["zone.pop[165].gang_0", "zone.pop[165].gang_2"] } },
+    { id = "pls", name = "Playa del Seville (PLS)", state = { field = "zone.pop[369].gang_1", exceeds = ["zone.pop[369].gang_0", "zone.pop[369].gang_2"] } },
+    { id = "smb1", name = "Santa Maria Beach (SMB1)", state = { field = "zone.pop[202].gang_1", exceeds = ["zone.pop[202].gang_0", "zone.pop[202].gang_2"] } },
+    { id = "smb2", name = "Santa Maria Beach (SMB2)", state = { field = "zone.pop[203].gang_1", exceeds = ["zone.pop[203].gang_0", "zone.pop[203].gang_2"] } },
+    { id = "sun1", name = "Temple (SUN1)", state = { field = "zone.pop[192].gang_1", exceeds = ["zone.pop[192].gang_0", "zone.pop[192].gang_2"] } },
+    { id = "sun3a", name = "Temple (SUN3A)", state = { field = "zone.pop[185].gang_1", exceeds = ["zone.pop[185].gang_0", "zone.pop[185].gang_2"] } },
+    { id = "sun3b", name = "Temple (SUN3B)", state = { field = "zone.pop[186].gang_1", exceeds = ["zone.pop[186].gang_0", "zone.pop[186].gang_2"] } },
+    { id = "sun3c", name = "Temple (SUN3C)", state = { field = "zone.pop[187].gang_1", exceeds = ["zone.pop[187].gang_0", "zone.pop[187].gang_2"] } },
+    { id = "sun4", name = "Temple (SUN4)", state = { field = "zone.pop[193].gang_1", exceeds = ["zone.pop[193].gang_0", "zone.pop[193].gang_2"] } },
+    { id = "vero1", name = "Verona Beach (VERO1)", state = { field = "zone.pop[117].gang_1", exceeds = ["zone.pop[117].gang_0", "zone.pop[117].gang_2"] } },
+    { id = "vero2", name = "Verona Beach (VERO2)", state = { field = "zone.pop[121].gang_1", exceeds = ["zone.pop[121].gang_0", "zone.pop[121].gang_2"] } },
+    { id = "vero3", name = "Verona Beach (VERO3)", state = { field = "zone.pop[120].gang_1", exceeds = ["zone.pop[120].gang_0", "zone.pop[120].gang_2"] } },
+    { id = "vero4a", name = "Verona Beach (VERO4A)", state = { field = "zone.pop[112].gang_1", exceeds = ["zone.pop[112].gang_0", "zone.pop[112].gang_2"] } },
+    { id = "vero4b", name = "Verona Beach (VERO4B)", state = { field = "zone.pop[113].gang_1", exceeds = ["zone.pop[113].gang_0", "zone.pop[113].gang_2"] } },
+    { id = "vin2", name = "Vinewood (VIN2)", state = { field = "zone.pop[191].gang_1", exceeds = ["zone.pop[191].gang_0", "zone.pop[191].gang_2"] } },
+    { id = "lind1a", name = "Willowfield (LIND1A)", state = { field = "zone.pop[105].gang_1", exceeds = ["zone.pop[105].gang_0", "zone.pop[105].gang_2"] } },
+    { id = "lind1b", name = "Willowfield (LIND1B)", state = { field = "zone.pop[106].gang_1", exceeds = ["zone.pop[106].gang_0", "zone.pop[106].gang_2"] } },
+    { id = "lind2a", name = "Willowfield (LIND2A)", state = { field = "zone.pop[107].gang_1", exceeds = ["zone.pop[107].gang_0", "zone.pop[107].gang_2"] } },
+    { id = "lind2b", name = "Willowfield (LIND2B)", state = { field = "zone.pop[108].gang_1", exceeds = ["zone.pop[108].gang_0", "zone.pop[108].gang_2"] } },
+    { id = "lind3", name = "Willowfield (LIND3)", state = { field = "zone.pop[374].gang_1", exceeds = ["zone.pop[374].gang_0", "zone.pop[374].gang_2"] } },
+]

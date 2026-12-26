@@ -361,10 +361,20 @@ pub(crate) struct InfrastructureLoaderSpec
 pub(crate) struct InfrastructureRuntimeSpec
 {
     pub(crate) name: String,
+    /// The library file the game loads for this runtime.
     pub(crate) asi: String,
     pub(crate) folder: String,
     // typed-selection: kind
     pub(crate) kind: RuntimeKind,
+    /// The host mechanisms this runtime uses beyond presence checks.
+    pub(crate) capabilities: Vec<RuntimeCapability>,
+    /// The package has no `capabilities` for it, not even an empty list, and
+    /// its kind implied none.
+    pub(crate) lists_no_capabilities: bool,
+    /// Component roles whose files the runtime loads from its folder.
+    pub(crate) load_roles: Vec<String>,
+    /// How serious the runtime's absence is on its own, before any mod needs it.
+    pub(crate) missing_severity: Option<Severity>,
     /// CLEO plugin folder relative to `folder` when no placement destination
     /// overrides it.
     pub(crate) plugins_folder: Option<String>,
@@ -415,15 +425,15 @@ pub(crate) struct InfrastructureSpec
 
 impl InfrastructureSpec
 {
-    /// The one declared runtime of `kind`. More than one claiming runtime is
-    /// an ambiguity, not a first-runtime win.
-    // multi-match-resolution: runtime kind lookup
-    pub(crate) fn runtime_for_kind(&self, kind: RuntimeKind) -> Option<&InfrastructureRuntimeSpec>
+    /// The one declared runtime with `capability`. More than one claiming
+    /// runtime is an ambiguity, not a first-runtime win.
+    // multi-match-resolution: runtime capability lookup
+    pub(crate) fn runtime_with(&self, capability: RuntimeCapability) -> Option<&InfrastructureRuntimeSpec>
     {
         let mut found: Option<&InfrastructureRuntimeSpec> = None;
         for runtime in &self.runtimes
         {
-            if runtime.kind == kind
+            if runtime.capabilities.contains(&capability)
             {
                 let ambiguous = found.is_some();
                 if ambiguous
@@ -551,13 +561,16 @@ pub(crate) struct RuntimeLogSpec
 /// Health checks and log findings a package declares for its game root;
 /// `doctor` reports missing required checks as errors and optional ones as
 /// warnings, and log matches at the declared severity. `runtime_logs` names
-/// the loader/script-hook logs whose tails `last-run` prints.
+/// the loader/script-hook logs whose tails `last-run` prints. `provider_files`
+/// names runtime files, as alternatives of each other, that the package's
+/// doctor wants to know an imported provider of.
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub(crate) struct DiagnosticsSpec
 {
     pub(crate) checks: Vec<BootstrapCheckSpec>,
     pub(crate) logs: Vec<DiagnosticsLogSpec>,
     pub(crate) runtime_logs: Vec<RuntimeLogSpec>,
+    pub(crate) provider_files: Vec<Vec<String>>,
 }
 
 /// The external executable codec contract version this host understands.
@@ -657,6 +670,8 @@ impl ExternalPluginSpec
 pub(crate) struct PluginsSpec
 {
     pub(crate) plugins: Vec<ExternalPluginSpec>,
+    /// The archive files each plugin with `archive_format` handles.
+    pub(crate) archive_formats: Vec<ArchiveFormatSpec>,
 }
 
 /// A strategy a package contributes to a policy concern (`deployment`,
@@ -788,8 +803,6 @@ pub(crate) struct GameMetadataSpec
     pub(crate) openiv_game_name: Option<String>,
     /// Content extensions packaged by default by an OpenIV export.
     pub(crate) openiv_extensions: Vec<String>,
-    // typed-selection: doctor_profile
-    pub(crate) doctor_profile: Option<DoctorProfile>,
 }
 
 /// An extension a package's game cannot install by copying, and the external
@@ -1120,14 +1133,13 @@ pub(crate) struct PackageRecord
     pub(crate) shadows: Vec<PackageShadow>,
 }
 
-/// The loaded package set, passed by value to the engines that use it.
+/// The loaded package set, passed by value to the engines that use it. A clone
+/// shares the records and the values the host built from them.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PackageSet
 {
-    records: Vec<PackageRecord>,
-    plugin_operations: std::sync::Arc<
-        std::sync::OnceLock<BTreeMap<String, Global_Plugin_Choice>>,
-    >,
+    records: std::sync::Arc<Vec<PackageRecord>>,
+    host_values: std::sync::Arc<self::host_values::HostValues>,
 }
 
 impl PackageSet
@@ -1138,13 +1150,6 @@ impl PackageSet
         return &self.records;
     }
 
-    fn plugin_operation_catalog(&self) -> &BTreeMap<String, Global_Plugin_Choice>
-    {
-        return self
-            .plugin_operations
-            .get_or_init(|| return global_plugin_operation_catalog(self));
-    }
-
     /// Find a loaded compiled-adapter package by its open game identity.
     /// There is no default package: a game with no loaded package, or with
     /// more than one loaded compiled package claiming it, returns `None`.
@@ -1153,7 +1158,7 @@ impl PackageSet
     pub(crate) fn find(&self, game: &GameId) -> Option<&PackageRecord>
     {
         let mut found: Option<&PackageRecord> = None;
-        for record in &self.records
+        for record in self.records.iter()
         {
             let PackageOutcome::Loaded(package) = &record.outcome else
             {
@@ -1179,7 +1184,7 @@ impl PackageSet
     pub(crate) fn dependency_order(&self) -> Vec<&PackageRecord>
     {
         let mut loaded: BTreeMap<&str, &PackageRecord> = BTreeMap::new();
-        for record in &self.records
+        for record in self.records.iter()
         {
             if matches!(record.outcome, PackageOutcome::Loaded(_))
             {
@@ -1252,6 +1257,8 @@ impl PackageSet
         merge_codecs_dependencies(&mut resolved, &dependencies);
         merge_plugins_dependencies(&mut resolved, &dependencies);
         merge_strategies_dependencies(&mut resolved, &dependencies);
+        strategy_owners::bind_save_strategy(&mut resolved);
+        content_categories::merge_dependencies(&mut resolved, &dependencies);
         merge_scalar_policy_dependencies(&mut resolved, &dependencies);
         merge_discovery_dependencies(&mut resolved, &dependencies);
         return Some(resolved);
@@ -1420,7 +1427,8 @@ impl PackageSet
             }
             visiting.remove(&dependency);
         }
-        let empty = spec.documents_folders.is_empty()
+        let empty = spec.strategy.is_none()
+            && spec.documents_folders.is_empty()
             && spec.variant_documents_folders.is_empty()
             && spec.local_app_data_folder.is_none()
             && spec.steam_app_id.is_none()
@@ -1931,7 +1939,7 @@ impl PackageSet
     pub(crate) fn find_by_game(&self, game: &GameId) -> Option<&PackageRecord>
     {
         let mut found: Option<&PackageRecord> = None;
-        for record in &self.records
+        for record in self.records.iter()
         {
             let PackageOutcome::Loaded(package) = &record.outcome else
             {
@@ -2007,10 +2015,6 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 target.openiv_extensions.push(extension.clone());
             }
         }
-        if target.doctor_profile.is_none()
-        {
-            target.doctor_profile = metadata.doctor_profile.clone();
-        }
         for argument in &metadata.offline_launch_args
         {
             if !target.offline_launch_args.contains(argument)
@@ -2040,7 +2044,6 @@ fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[Loa
                 && metadata.openiv_target.is_none()
                 && metadata.openiv_game_name.is_none()
                 && metadata.openiv_extensions.is_empty()
-                && metadata.doctor_profile.is_none()
         })
     {
         resolved.metadata = None;
@@ -2196,11 +2199,19 @@ fn merge_diagnostics_dependencies(resolved: &mut LoadedPackage, dependencies: &[
                 spec.runtime_logs.push(runtime_log.clone());
             }
         }
+        for names in &diagnostics.provider_files
+        {
+            if !spec.provider_files.contains(names)
+            {
+                spec.provider_files.push(names.clone());
+            }
+        }
     }
     resolved.diagnostics = (declared
         || !spec.checks.is_empty()
         || !spec.logs.is_empty()
-        || !spec.runtime_logs.is_empty())
+        || !spec.runtime_logs.is_empty()
+        || !spec.provider_files.is_empty())
     .then_some(spec);
 }
 
@@ -2499,6 +2510,9 @@ fn merge_plugins_dependencies(resolved: &mut LoadedPackage, dependencies: &[Load
             }
         }
     }
+    let inherited: Vec<&PluginsSpec> =
+        dependencies.iter().filter_map(|dependency| return dependency.plugins.as_ref()).collect();
+    spec.archive_formats = self::archive_formats::with_dependency_formats(&spec.archive_formats, &inherited);
     resolved.plugins = (declared || !spec.plugins.is_empty()).then_some(spec);
 }
 
@@ -2656,32 +2670,20 @@ pub(crate) fn load_packages(roots: &PackageRoots) -> Result<PackageSet, AppError
     load_root(PackageSourceKind::Installed, &roots.installed, host_version, &mut records)?;
     load_root(PackageSourceKind::Bundled, &roots.bundled, host_version, &mut records)?;
     resolve_dependencies(&mut records);
+    runtime_identity::imply_capabilities_of_kind(&mut records);
     resolve_strategy_declarations(&mut records);
     return Ok(PackageSet {
-        records: records.into_values().collect(),
-        plugin_operations: std::sync::Arc::new(std::sync::OnceLock::new()),
+        records: std::sync::Arc::new(records.into_values().collect()),
+        host_values: std::sync::Arc::default(),
     });
 }
 
-/// One plugin claimed for a global operation or strategy, with the packages
-/// that claim it. More than one distinct package is an ambiguity, never a
-/// first-package win.
-#[derive(Clone, Debug)]
-struct Global_Plugin_Claim
-{
-    plugin: ExternalPluginSpec,
-    owners: Vec<String>,
-}
-
-type Global_Plugin_Choice = Result<Global_Plugin_Claim, Vec<String>>;
-
 /// Values the host builds from the loaded packages and passes to the
 /// capabilities that need them, instead of process-wide static caches.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct PackageCatalogs
 {
     builtin_codecs: Vec<BuiltinCodecSpec>,
-    strategy_plugins: BTreeMap<(StrategyConcern, StrategyId), Global_Plugin_Choice>,
 }
 
 impl PackageCatalogs
@@ -2708,187 +2710,21 @@ impl PackageCatalogs
                 }
             }
         }
-        return Self {
-            builtin_codecs,
-            strategy_plugins: global_strategy_plugin_catalog(packages),
-        };
+        return Self { builtin_codecs };
     }
 
-    /// Build the catalogues from the platform package roots; an unavailable
-    /// root or load failure leaves them empty.
+    /// The catalogues of the shared platform snapshot; an unavailable root or
+    /// load failure leaves them empty.
     pub(crate) fn from_platform() -> Self
     {
-        let Ok(roots) = platform_package_roots() else
-        {
-            return Self::default();
-        };
-        let Ok(packages) = load_packages(&roots) else
-        {
-            return Self::default();
-        };
-        return Self::from_packages(&packages);
+        return platform_packages()
+            .map(|packages| return packages.catalogs().clone())
+            .unwrap_or_default();
     }
 
     pub(crate) fn builtin_codecs(&self) -> &[BuiltinCodecSpec]
     {
         return &self.builtin_codecs;
-    }
-}
-
-/// The package-declared plugin implementing `operation` in the loaded package
-/// roots, independent of a game context. More than one loaded package
-/// declaring the operation is an ambiguous resolution error.
-// multi-match-resolution: global plugin operation resolution
-pub(crate) fn global_plugin_for_operation(
-    operation: &str,
-) -> Result<Option<ExternalPluginSpec>, AppError>
-{
-    let Some(packages) = crate::game::platform_packages() else
-    {
-        return Ok(None);
-    };
-    return match packages.plugin_operation_catalog().get(operation)
-    {
-        None => Ok(None),
-        Some(Ok(claim)) => Ok(Some(claim.plugin.clone())),
-        Some(Err(owners)) => Err(ambiguous_plugin_error("plugin operation", operation, owners)),
-    };
-}
-
-fn global_plugin_operation_catalog(packages: &PackageSet) -> BTreeMap<String, Global_Plugin_Choice>
-{
-    let mut catalog: BTreeMap<String, Global_Plugin_Choice> = BTreeMap::new();
-    for record in packages.records()
-    {
-        let PackageOutcome::Loaded(package) = &record.outcome else
-        {
-            continue;
-        };
-        let Some(plugins) = &package.plugins else
-        {
-            continue;
-        };
-        for plugin in &plugins.plugins
-        {
-            for operation in &plugin.operations
-            {
-                let choice = catalog.entry(operation.clone()).or_insert_with(|| {
-                    return Ok(Global_Plugin_Claim {
-                        plugin: plugin.clone(),
-                        owners: vec![record.id.clone()],
-                    });
-                });
-                record_plugin_claim(choice, plugin, &record.id);
-            }
-        }
-    }
-    return catalog;
-}
-
-/// The package-contributed strategy plugin for `concern` and `strategy_id` in
-/// the loaded package catalogues, independent of a game context. Used by
-/// operations whose input (for example a save folder) is not a game root.
-/// More than one loaded package declaring the strategy is an ambiguous
-/// resolution error.
-// multi-match-resolution: global strategy plugin resolution
-pub(crate) fn global_strategy_plugin(
-    concern: StrategyConcern,
-    strategy_id: &StrategyId,
-    catalogs: &PackageCatalogs,
-) -> Result<Option<ExternalPluginSpec>, AppError>
-{
-    let key = (concern, strategy_id.clone());
-    return match catalogs.strategy_plugins.get(&key)
-    {
-        None => Ok(None),
-        Some(Ok(claim)) => Ok(Some(claim.plugin.clone())),
-        Some(Err(owners)) => Err(ambiguous_plugin_error(
-            &format!("{concern} strategy"),
-            strategy_id.as_str(),
-            owners,
-        )),
-    };
-}
-
-fn global_strategy_plugin_catalog(
-    packages: &PackageSet,
-) -> BTreeMap<(StrategyConcern, StrategyId), Global_Plugin_Choice>
-{
-    let mut catalog: BTreeMap<(StrategyConcern, StrategyId), Global_Plugin_Choice> =
-        BTreeMap::new();
-    for record in packages.records()
-    {
-        let PackageOutcome::Loaded(_) = &record.outcome else
-        {
-            continue;
-        };
-        let Some(resolved) = packages.resolved(&record.id) else
-        {
-            continue;
-        };
-        let Some(strategies) = &resolved.strategies else
-        {
-            continue;
-        };
-        let Some(plugins) = &resolved.plugins else
-        {
-            continue;
-        };
-        for strategy in &strategies.strategies
-        {
-            let Some(plugin) = plugins
-                .plugins
-                .iter()
-                .find(|plugin| plugin.id == strategy.plugin)
-            else
-            {
-                continue;
-            };
-            let key = (strategy.concern, strategy.id.clone());
-            let choice = catalog.entry(key).or_insert_with(|| {
-                return Ok(Global_Plugin_Claim {
-                    plugin: plugin.clone(),
-                    owners: vec![record.id.clone()],
-                });
-            });
-            record_plugin_claim(choice, plugin, &record.id);
-        }
-    }
-    return catalog;
-}
-
-fn record_plugin_claim(
-    choice: &mut Global_Plugin_Choice,
-    plugin: &ExternalPluginSpec,
-    package_id: &str,
-)
-{
-    match choice
-    {
-        Ok(claim) =>
-        {
-            if same_plugin(&claim.plugin, plugin)
-            {
-                if !claim.owners.iter().any(|owner| return owner == package_id)
-                {
-                    claim.owners.push(package_id.to_string());
-                }
-                return;
-            }
-            let mut owners = claim.owners.clone();
-            if !owners.iter().any(|owner| return owner == package_id)
-            {
-                owners.push(package_id.to_string());
-            }
-            *choice = Err(owners);
-        }
-        Err(owners) =>
-        {
-            if !owners.iter().any(|owner| return owner == package_id)
-            {
-                owners.push(package_id.to_string());
-            }
-        }
     }
 }
 
@@ -2898,14 +2734,6 @@ fn same_plugin(left: &ExternalPluginSpec, right: &ExternalPluginSpec) -> bool
         && left.module == right.module
         && left.contract == right.contract
         && left.module_path == right.module_path;
-}
-
-fn ambiguous_plugin_error(kind: &str, name: &str, owners: &[String]) -> AppError
-{
-    return AppError::Usage(format!(
-        "{kind} `{name}` is ambiguous: more than one loaded package claims it ({})",
-        owners.join(", ")
-    ));
 }
 
 /// A loaded package version: numeric `MAJOR.MINOR` or `MAJOR.MINOR.PATCH`.
@@ -3179,8 +3007,8 @@ fn resolve_dependencies(records: &mut BTreeMap<String, PackageRecord>)
 fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
 {
     let resolved_set = PackageSet {
-        records: records.values().cloned().collect(),
-        plugin_operations: std::sync::Arc::new(std::sync::OnceLock::new()),
+        records: std::sync::Arc::new(records.values().cloned().collect()),
+        host_values: std::sync::Arc::default(),
     };
     let mut game_owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (id, record) in records.iter()
@@ -3199,13 +3027,9 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
     let mut component_claims: Vec<(String, PackageComponentRule)> = Vec::new();
     let mut dependency_claims: Vec<(String, DependencySpec)> = Vec::new();
     let mut plugin_claims: Vec<(String, ExternalPluginSpec)> = Vec::new();
-    let mut strategy_claims: Vec<(String, StrategyConcern, StrategyId, CodecId)> = Vec::new();
     let mut shape_owners: BTreeMap<PackageShape, Vec<String>> = BTreeMap::new();
     let mut shape_pattern_claims: Vec<(String, PackageShape, &'static str, String)> = Vec::new();
-    let mut category_owners: BTreeMap<ContentCategory, Vec<String>> = BTreeMap::new();
-    let mut category_claims: Vec<(String, ContentCategory, &'static str, String)> = Vec::new();
     let mut fallback_shape_owners: Vec<String> = Vec::new();
-    let mut fallback_category_owners: Vec<String> = Vec::new();
     for (id, record) in records.iter()
     {
         if !matches!(&record.outcome, PackageOutcome::Loaded(_))
@@ -3228,18 +3052,6 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
             for plugin in &plugins.plugins
             {
                 plugin_claims.push((id.clone(), plugin.clone()));
-            }
-        }
-        if let Some(strategies) = &resolved.strategies
-        {
-            for strategy in &strategies.strategies
-            {
-                strategy_claims.push((
-                    id.clone(),
-                    strategy.concern,
-                    strategy.id.clone(),
-                    strategy.plugin.clone(),
-                ));
             }
         }
         if let Some(codecs) = &resolved.codecs
@@ -3284,74 +3096,6 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
                 if rule.kind == PackageShapeRuleKind::Fallback && !fallback_shape_owners.contains(id)
                 {
                     fallback_shape_owners.push(id.clone());
-                }
-            }
-        }
-        if let Some(categories) = &resolved.content_categories
-        {
-            for rule in &categories.rules
-            {
-                category_owners
-                    .entry(rule.id.clone())
-                    .or_default()
-                    .push(id.clone());
-                for kind in &rule.match_kinds
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "match kind",
-                        kind.clone(),
-                    ));
-                }
-                for role in &rule.match_roles
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "match role",
-                        role.clone(),
-                    ));
-                }
-                for role in &rule.match_any_segment_roles
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "match any segment role",
-                        role.clone(),
-                    ));
-                }
-                for extension in &rule.match_extensions
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "match extension",
-                        extension.clone(),
-                    ));
-                }
-                for folder in &rule.match_folders
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "match folder",
-                        folder.clone(),
-                    ));
-                }
-                if rule.viewer != ContentViewerKind::Grouped
-                {
-                    category_claims.push((
-                        id.clone(),
-                        rule.id.clone(),
-                        "viewer",
-                        rule.viewer.id().to_string(),
-                    ));
-                }
-                if rule.fallback && !fallback_category_owners.contains(id)
-                {
-                    fallback_category_owners.push(id.clone());
                 }
             }
         }
@@ -3524,42 +3268,7 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
             }
         }
     }
-    let mut category_claim_reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for left_index in 0..category_claims.len()
-    {
-        for right_index in left_index.saturating_add(1)..category_claims.len()
-        {
-            let Some((left_owner, left_category, left_descriptor, left_value)) =
-                category_claims.get(left_index)
-            else
-            {
-                continue;
-            };
-            let Some((right_owner, right_category, right_descriptor, right_value)) =
-                category_claims.get(right_index)
-            else
-            {
-                continue;
-            };
-            if left_owner == right_owner
-                || left_descriptor != right_descriptor
-                || left_value != right_value
-            {
-                continue;
-            }
-            let reason = format!(
-                "content category {left_descriptor} `{left_value}` is claimed by both `{left_category}` and `{right_category}` (loaded packages `{left_owner}` and `{right_owner}`)"
-            );
-            for owner in [left_owner, right_owner]
-            {
-                let entry = category_claim_reasons.entry(owner.clone()).or_default();
-                if !entry.contains(&reason)
-                {
-                    entry.push(reason.clone());
-                }
-            }
-        }
-    }
+    let mut category_reasons = content_categories::shared_clashes(records);
     let mut shape_pattern_reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for left_index in 0..shape_pattern_claims.len()
     {
@@ -3629,43 +3338,6 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
             }
         }
     }
-    let mut strategy_reasons: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for left_index in 0..strategy_claims.len()
-    {
-        for right_index in left_index.saturating_add(1)..strategy_claims.len()
-        {
-            let Some((left_owner, left_concern, left_id, left_plugin)) =
-                strategy_claims.get(left_index)
-            else
-            {
-                continue;
-            };
-            let Some((right_owner, right_concern, right_id, right_plugin)) =
-                strategy_claims.get(right_index)
-            else
-            {
-                continue;
-            };
-            if left_owner == right_owner
-                || left_concern != right_concern
-                || left_id != right_id
-                || left_plugin == right_plugin
-            {
-                continue;
-            }
-            let reason = format!(
-                "strategy `{left_id}` for concern `{left_concern}` is claimed by more than one loaded package (`{left_owner}` and `{right_owner}`) with different plugins",
-            );
-            for owner in [left_owner, right_owner]
-            {
-                let entry = strategy_reasons.entry(owner.clone()).or_default();
-                if !entry.contains(&reason)
-                {
-                    entry.push(reason.clone());
-                }
-            }
-        }
-    }
     let mut rejections: Vec<(String, String)> = Vec::new();
     for (id, record) in records.iter()
     {
@@ -3724,7 +3396,7 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
                 }
             }
         }
-        if let Some(extra) = category_claim_reasons.remove(id)
+        if let Some(extra) = category_reasons.remove(id)
         {
             for reason in extra
             {
@@ -3754,16 +3426,7 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
                 }
             }
         }
-        if let Some(extra) = strategy_reasons.remove(id)
-        {
-            for reason in extra
-            {
-                if !reasons.contains(&reason)
-                {
-                    reasons.push(reason);
-                }
-            }
-        }
+        reasons.extend(strategy_owners::inherited_strategy_clashes(records, package));
         if let Some(saves) = &resolved.saves
         {
             let mut variant_owners: BTreeSet<String> = BTreeSet::new();
@@ -3842,29 +3505,6 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
                 ));
             }
         }
-        if let Some(categories) = &resolved.content_categories
-        {
-            for rule in &categories.rules
-            {
-                if let Some(owners) = category_owners.get(&rule.id)
-                    && owners.len() > 1
-                {
-                    reasons.push(format!(
-                        "content category `{}` is claimed by more than one loaded package ({})",
-                        rule.id,
-                        owners.join(", ")
-                    ));
-                }
-            }
-            if categories.rules.iter().any(|rule| return rule.fallback)
-                && fallback_category_owners.len() > 1
-            {
-                reasons.push(format!(
-                    "fallback category is declared by more than one loaded package ({})",
-                    fallback_category_owners.join(", ")
-                ));
-            }
-        }
         if let Some(codecs) = &resolved.codecs
         {
             for left_index in 0..codecs.builtins.len()
@@ -3895,7 +3535,7 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
             let mut owners: BTreeMap<&str, &str> = BTreeMap::new();
             for plugin in &plugins.plugins
             {
-                for operation in &plugin.operations
+                for operation in plugin.operations.iter().filter(|name| return !may_several_plugins_declare(name))
                 {
                     if let Some(other) = owners.insert(operation.as_str(), plugin.id.as_str())
                     {
@@ -3909,16 +3549,18 @@ fn resolve_strategy_declarations(records: &mut BTreeMap<String, PackageRecord>)
         }
         if let Some(infrastructure) = &resolved.infrastructure
         {
-            let mut runtime_owners: BTreeMap<&str, &str> = BTreeMap::new();
+            let mut runtime_owners: BTreeMap<String, &str> = BTreeMap::new();
             for runtime in &infrastructure.runtimes
             {
-                if let Some(other) = runtime_owners.insert(runtime.kind.id(), runtime.name.as_str())
+                for claim in runtime_identity::claims_of(&runtime.kind, &runtime.capabilities)
                 {
-                    reasons.push(format!(
-                        "runtime kind `{}` is declared by both `{other}` and `{}`",
-                        runtime.kind.id(),
-                        runtime.name
-                    ));
+                    if let Some(other) = runtime_owners.insert(claim.clone(), runtime.name.as_str())
+                    {
+                        reasons.push(format!(
+                            "runtime {claim} is declared by both `{other}` and `{}`",
+                            runtime.name
+                        ));
+                    }
                 }
             }
         }
@@ -6079,20 +5721,6 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
             }
             spec.placement_rules.push(trimmed.to_string());
         }
-        if let Some(profile) = table.get("doctor_profile")
-        {
-            let Some(text) = profile.as_str() else
-            {
-                return Err(format!(
-                    "{} field `ui.doctor_profile` must be a string",
-                    path.display()
-                ));
-            };
-            let trimmed = text.trim();
-            let selected = DoctorProfile::parse(trimmed)
-                .map_err(|reason| format!("{} field `ui.doctor_profile`: {reason}", path.display()))?;
-            spec.doctor_profile = Some(selected);
-        }
     }
     if root.contains_key("strategies")
     {
@@ -6112,7 +5740,6 @@ fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, String>
         && spec.openiv_target.is_none()
         && spec.openiv_game_name.is_none()
         && spec.openiv_extensions.is_empty()
-        && spec.doctor_profile.is_none()
     {
         return Err(format!(
             "{} declares no game metadata, integrations, runtime or online policy",
@@ -6678,7 +6305,10 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
             ));
         }
     }
-    if suffixes.is_empty()
+    // A custom strategy names the saves itself, so it needs no rules beside it.
+    let is_named_by_plugin = matches!(strategy, Some(crate::game::SaveStrategy::Custom(_)));
+    if !is_named_by_plugin
+        && suffixes.is_empty()
         && digit_prefixes.is_empty()
         && digit_prefix_suffixes.is_empty()
         && snapshot_extra_files.is_empty()
@@ -6704,6 +6334,7 @@ fn parse_saves_spec(path: &Path) -> Result<SaveSpec, String>
         })?;
     return Ok(SaveSpec {
         strategy,
+        strategy_plugin: None,
         documents_folders,
         variant_documents_folders,
         local_app_data_folder,
@@ -7231,7 +6862,7 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
         None
     };
     let mut runtimes = Vec::new();
-    let mut runtime_kind_owners: BTreeMap<&str, String> = BTreeMap::new();
+    let mut runtime_owners = runtime_identity::RuntimeOwners::default();
     if let Some(entries) = root.get("runtime")
     {
         let Some(entries) = entries.as_array() else
@@ -7247,31 +6878,18 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             let name = required_text(table, "name")?.trim().to_string();
             let asi = required_text(table, "asi")?.trim().to_string();
             let folder = required_text(table, "folder")?.trim().to_string();
-            let kind_text = required_text(table, "kind")?.trim();
-            let Some(kind) = RuntimeKind::from_id(kind_text) else
-            {
-                return Err(format!(
-                    // domain-vocabulary: allow: package policy schema field name
-                    "{} runtime needs name, asi, folder and kind modloader|cleo",
-                    path.display()
-                ));
-            };
             if name.is_empty() || asi.is_empty() || folder.is_empty()
             {
                 return Err(format!(
-                    // domain-vocabulary: allow: package policy schema field name
-                    "{} runtime needs name, asi, folder and kind modloader|cleo",
+                    "{} runtime needs name, asi, folder and kind",
                     path.display()
                 ));
             }
-            if let Some(other) = runtime_kind_owners.insert(kind.id(), name.clone())
-            {
-                return Err(format!(
-                    "{} declares runtime kind `{}` more than once (`{other}` and `{name}`)",
-                    path.display(),
-                    kind.id()
-                ));
-            }
+            validate_relative_destination(&format!("runtime {name} asi"), &asi)?;
+            validate_relative_destination(&format!("runtime {name} folder"), &folder)?;
+            let runtime_identity::RuntimeIdentity { kind, capabilities, load_roles, missing_severity } =
+                runtime_identity::parse(path, table, &name)?;
+            runtime_owners.claim(path, &name, &kind, &capabilities)?;
             let optional_rel = |key: &str| -> Result<Option<String>, String> {
                 let Some(value) = table.get(key) else
                 {
@@ -7297,12 +6915,13 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
             };
             let plugins_folder = optional_rel("plugins_folder")?;
             let modules_folder = optional_rel("modules_folder")?;
-            if kind == RuntimeKind::Cleo && (plugins_folder.is_none() || modules_folder.is_none())
+            if capabilities.contains(&RuntimeCapability::ScriptInventory)
+                && (plugins_folder.is_none() || modules_folder.is_none())
             {
                 return Err(format!(
-                    // domain-vocabulary: allow: package policy schema field name
-                    "{} CLEO runtime `{name}` needs plugins_folder and modules_folder",
-                    path.display()
+                    "{} runtime `{name}` with capability `{}` needs plugins_folder and modules_folder",
+                    path.display(),
+                    RuntimeCapability::ScriptInventory
                 ));
             }
             let mut cleo5_markers = Vec::new();
@@ -7499,6 +7118,10 @@ fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpec, String>
                 asi,
                 folder,
                 kind,
+                capabilities,
+                lists_no_capabilities: !table.contains_key("capabilities"),
+                load_roles,
+                missing_severity,
                 plugins_folder,
                 modules_folder,
                 cleo5_markers,
@@ -8160,6 +7783,7 @@ fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, S
     {
         return Err(format!("{} must have [[category]] entries", path.display()));
     };
+    let viewers = content_viewers::DeclaredViewers::parse(path, &root)?;
     let mut rules = Vec::with_capacity(entries.len());
     let mut seen: BTreeSet<ContentCategory> = BTreeSet::new();
     let mut pattern_owners: BTreeMap<(&'static str, String), ContentCategory> = BTreeMap::new();
@@ -8204,29 +7828,8 @@ fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, S
                 text.trim().to_string()
             }
         };
-        let viewer = match table.get("viewer")
-        {
-            None => ContentViewerKind::Grouped,
-            Some(value) =>
-            {
-                let Some(text) = value.as_str() else
-                {
-                    return Err(format!("category `{id}` viewer must be a string"));
-                };
-                let Some(viewer) = ContentViewerKind::from_id(text.trim()) else
-                {
-                    let known: Vec<&str> = ContentViewerKind::ALL
-                        .iter()
-                        .map(|viewer| return viewer.id())
-                        .collect();
-                    return Err(format!(
-                        "category `{id}` viewer `{text}` is not supported (known viewers: {})",
-                        known.join(", ")
-                    ));
-                };
-                viewer
-            }
-        };
+        let viewer = viewers.for_category(id.as_str(), table)?;
+        let capabilities = content_viewers::category_capabilities(id.as_str(), table)?;
         let read_lower = |key: &str| -> Result<Vec<String>, String> {
             let mut values = Vec::new();
             for value in optional_string_list(table, key)?
@@ -8269,9 +7872,9 @@ fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, S
             ));
         }
         let mut patterns: Vec<(&'static str, String)> = Vec::new();
-        if viewer != ContentViewerKind::Grouped
+        for capability in &capabilities
         {
-            patterns.push(("viewer", viewer.id().to_string()));
+            patterns.push(("capability", capability.id().to_string()));
         }
         for kind in &match_kinds
         {
@@ -8308,6 +7911,7 @@ fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, S
             short_label,
             description,
             viewer,
+            capabilities,
             match_kinds,
             match_roles,
             match_any_segment_roles,
@@ -8326,7 +7930,7 @@ fn parse_content_categories_spec(path: &Path) -> Result<ContentCategoriesSpec, S
         return Err(format!("{} declares more than one fallback category", path.display()));
     }
     if let Some(index) = rules.iter().position(|rule| return rule.fallback)
-        && index + 1 != rules.len()
+        && index.saturating_add(1) != rules.len()
     {
         return Err(format!(
             "{} fallback category must be the last category",
@@ -8344,19 +7948,13 @@ fn is_webassembly_binary(path: &Path) -> Result<bool, String>
     let mut file = fs::File::open(path)
         .map_err(|err| format!("open {}: {err}", path.display()))?;
     let mut header = [0u8; 8];
-    let mut read = 0usize;
-    while read < header.len()
+    return match file.read_exact(&mut header)
     {
-        let count = file
-            .read(&mut header[read..])
-            .map_err(|err| format!("read {}: {err}", path.display()))?;
-        if count == 0
-        {
-            return Ok(false);
-        }
-        read = read.saturating_add(count);
-    }
-    return Ok(header == *b"\0asm\x01\0\0\0");
+        Ok(()) => Ok(header == *b"\0asm\x01\0\0\0"),
+        // A file shorter than the header is not a module.
+        Err(err) if err.kind() == std::io::ErrorKind::UnexpectedEof => Ok(false),
+        Err(err) => Err(format!("read {}: {err}", path.display())),
+    };
 }
 
 fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
@@ -8901,6 +8499,14 @@ fn parse_codecs_spec(directory: &Path, path: &Path) -> Result<CodecsSpec, String
     return Ok(CodecsSpec { codecs, builtins });
 }
 
+/// Whether the named operation is one the host resolves per file, so several
+/// plugins of a package and its dependencies may declare it.
+fn may_several_plugins_declare(operation: &str) -> bool
+{
+    return crate::capabilities::PluginOperation::from_id(operation)
+        .is_some_and(|known| return known.allows_several_plugins());
+}
+
 fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, String>
 {
     let root = parse_toml_table(path)?;
@@ -8909,6 +8515,7 @@ fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, Stri
         return Err(format!("{} must have [[plugin]] entries", path.display()));
     };
     let mut plugins = Vec::with_capacity(entries.len());
+    let mut archive_formats: Vec<ArchiveFormatSpec> = Vec::new();
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let mut operation_owners: std::collections::BTreeMap<String, String> =
         std::collections::BTreeMap::new();
@@ -9018,6 +8625,10 @@ fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, Stri
                     "plugin `{id}` operation `{operation}` must be a short operation name"
                 ));
             }
+            if may_several_plugins_declare(operation)
+            {
+                continue;
+            }
             if let Some(other) = operation_owners.get(operation)
             {
                 return Err(format!(
@@ -9025,6 +8636,10 @@ fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, Stri
                 ));
             }
             operation_owners.insert(operation.clone(), id.as_str().to_string());
+        }
+        if let Some(format) = self::archive_formats::parse_archive_format(table, &id, &operations)?
+        {
+            self::archive_formats::add_package_format(&mut archive_formats, format)?;
         }
         plugins.push(ExternalPluginSpec {
             id,
@@ -9034,7 +8649,7 @@ fn parse_plugins_spec(directory: &Path, path: &Path) -> Result<PluginsSpec, Stri
             module_path,
         });
     }
-    return Ok(PluginsSpec { plugins });
+    return Ok(PluginsSpec { plugins, archive_formats });
 }
 
 fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
@@ -9142,14 +8757,19 @@ fn parse_diagnostics_spec(path: &Path) -> Result<DiagnosticsSpec, String>
         }
         None => Vec::new(),
     };
-    if checks.is_empty() && logs.is_empty() && runtime_logs.is_empty()
+    let provider_files = provider_files::parse(path, &root)?;
+    if checks.is_empty() && logs.is_empty() && runtime_logs.is_empty() && provider_files.is_empty()
     {
-        return Err(format!("{} declares no checks, logs or runtime logs", path.display()));
+        return Err(format!(
+            "{} declares no checks, logs, runtime logs or provider files",
+            path.display()
+        ));
     }
     return Ok(DiagnosticsSpec {
         checks,
         logs,
         runtime_logs,
+        provider_files,
     });
 }
 
@@ -9377,9 +8997,25 @@ fn collect_tree_entries(root: &Path, directory: &Path, entries: &mut Vec<TreeFil
 }
 
 
+mod archive_formats;
 mod capability_files;
+mod host_values;
+mod plugin_scope;
+mod provider_files;
+mod content_categories;
+mod content_viewers;
 mod roots;
-pub(crate) use self::roots::{PackageRootsSignature, package_roots_signature, platform_package_roots};
+mod runtime_identity;
+mod snapshot;
+mod strategy_owners;
+pub(crate) use self::archive_formats::ArchiveFormatSpec;
+pub(crate) use self::roots::platform_package_roots;
+use self::roots::{PackageRootsSignature, package_roots_signature};
+pub(crate) use self::snapshot::{HeldPackages, platform_packages};
+pub(crate) use self::plugin_scope::{
+    PluginScope, require_operation_plugin, resolve_operation_plugin, resolve_tool_plugin,
+    sole_operation_plugin,
+};
 use self::roots::list_package_directories;
 
 #[cfg(test)]

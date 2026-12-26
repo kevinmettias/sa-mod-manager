@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::{ContentCategory, ContentViewerKind};
+
 
 pub(super) const MODLOADER_DEFAULT_PRIORITY: i32 = 50;
 
@@ -16,28 +16,6 @@ pub(super) const MODLOADER_GRID_COLUMNS: usize = 3;
 
 pub(super) const GRID_MIN_COL_WIDTH: f32 = 64.0;
 
-/// The ModLoader mod folder a materialized target belongs to: the segment right
-/// after a `modloader` segment, when there is a path component beneath it (so a
-/// loose file at `modloader/` isn't mistaken for a mod folder). Reserved
-/// dot-folders (`.data`, …) yield `None`.
-pub(super) fn modloader_folder_of(target: &str) -> Option<String>
-{
-    let mut segments = target.split('/');
-    while let Some(segment) = segments.next()
-    {
-        if crate::constants::is_loader_folder_word(segment)
-        {
-            let folder = segments.next()?;
-            if folder.starts_with('.')
-            {
-                return None;
-            }
-            segments.next()?; // require a component beneath the folder
-            return Some(folder.to_string());
-        }
-    }
-    return None;
-}
 
 impl SanAndreasModUi
 {
@@ -48,9 +26,9 @@ impl SanAndreasModUi
     /// scan to know which mods are ModLoader mods.
     pub(in crate::ui) fn modloader_panel(&mut self, ui: &mut egui::Ui)
     {
-        let loader_label = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
-            .map(|category| return category.label())
-            .unwrap_or_else(|| return "Loader".to_string());
+        let categories = self.content_categories();
+        let loader_folders = categories.loader_folders();
+        let loader_label = loader_folders.label();
         ui.heading(format!("{loader_label} priority"));
         ui.label(format!(
             "Order and compare {loader_label} mods for this profile. Higher priority wins file conflicts; priority 0 disables the mod in {loader_label} — its files stay installed and it still shows in the in-game Mod Configuration menu. These override the load-order defaults and are applied automatically when you Play through the manager. Use Apply to also write them into your active {loader_label} profile for playing outside the manager."
@@ -61,17 +39,7 @@ impl SanAndreasModUi
             ui.weak(format!("Run Analyze content (left panel) to list {loader_label} mods."));
             return;
         };
-        let mut folders: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-        for entry in &index.entries
-        {
-            if entry.category.groups_by_loader_folder()
-            {
-                if let Some(folder) = modloader_folder_of(&entry.target)
-                {
-                    folders.insert(folder);
-                }
-            }
-        }
+        let folders = loader_folders.mod_folders_of_files(index.entries.iter().map(|entry| return entry.target.as_str()));
         if folders.is_empty()
         {
             ui.label(format!("No {loader_label} mods found in this profile's content."));

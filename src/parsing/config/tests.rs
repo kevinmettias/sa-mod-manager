@@ -141,27 +141,27 @@ fn legacy_mod_json_selectors_parse_and_serialize_to_the_same_strings()
     let source = config.update_source.expect("update source");
     assert_eq!(source.kind, crate::model::UpdateSourceKind::Nexus);
     assert_eq!(
-        serde_json::to_value(source).fixture("source json")["kind"],
-        serde_json::json!("nexus")
+        serde_json::to_value(source).fixture("source json").get("kind"),
+        Some(&serde_json::json!("nexus"))
     );
     let policy = config.update_policy.expect("update policy");
     assert_eq!(policy.mode, crate::model::UpdatePolicyMode::Pinned);
     assert_eq!(
-        serde_json::to_value(policy).fixture("policy json")["mode"],
-        serde_json::json!("pinned")
+        serde_json::to_value(policy).fixture("policy json").get("mode"),
+        Some(&serde_json::json!("pinned"))
     );
     let compatibility = config.game_compatibility.expect("compatibility");
     assert_eq!(compatibility.mode, crate::model::GameCompatMode::Block);
     assert_eq!(compatibility.origin, crate::model::GameCompatOrigin::Readme);
     assert_eq!(
-        serde_json::to_value(compatibility).fixture("compatibility json")["origin"],
-        serde_json::json!("readme")
+        serde_json::to_value(compatibility).fixture("compatibility json").get("origin"),
+        Some(&serde_json::json!("readme"))
     );
     let order = config.readme_order.first().fixture("readme order");
     assert_eq!(order.kind, crate::model::ReadmeOrderKind::After);
     assert_eq!(
-        serde_json::to_value(order).fixture("order json")["kind"],
-        serde_json::json!("after")
+        serde_json::to_value(order).fixture("order json").get("kind"),
+        Some(&serde_json::json!("after"))
     );
     assert_eq!(
         serde_json::to_value(config.shape).fixture("shape json"),

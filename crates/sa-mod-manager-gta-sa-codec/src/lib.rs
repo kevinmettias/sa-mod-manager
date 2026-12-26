@@ -1,13 +1,19 @@
-//! GTA San Andreas codecs: radar tiles from `models/gta3.img` and collectible
-//! positions read from the install's files.
+//! GTA San Andreas codecs: the radar map in `models/gta3.img` and the places of
+//! the collectibles, both read from the install's own files.
+//!
+//! The readers take their file access as a function, so the sandboxed guest and
+//! the tests share them. The format facts are in `docs/formats/`:
+//! `gta-sa-radar-map.md` and `gta-sa-progress.md`.
 
 mod positions;
 mod radar;
 
 use std::fmt;
-use std::path::Path;
 
-/// A decoded RGBA image a codec produces.
+pub use positions::{marker_positions, position_sources};
+pub use radar::{RADAR_ARCHIVE, RadarMap};
+
+/// A decoded, fully opaque RGBA image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MapImage
 {
@@ -18,102 +24,34 @@ pub struct MapImage
 
 /// A GTA SA codec failure with a user-readable reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CodecError
+pub struct CodecError(String);
+
+impl CodecError
 {
-    Usage(String),
+    fn new(message: impl Into<String>) -> Self
+    {
+        return Self(message.into());
+    }
 }
 
 impl fmt::Display for CodecError
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
     {
-        return match self
-        {
-            CodecError::Usage(message) => formatter.write_str(message),
-        };
+        return formatter.write_str(&self.0);
     }
 }
 
 impl std::error::Error for CodecError {}
 
-/// Adds a descriptive context prefix to an underlying error, matching the
-/// host's error-context convention.
-pub trait CodecContext<Output>
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16>
 {
-    fn with_context<F, S>(self, message: F) -> Result<Output, CodecError>
-    where
-        F: FnOnce() -> S,
-        S: fmt::Display;
+    let slice = bytes.get(offset..offset.checked_add(2)?)?;
+    return Some(u16::from_le_bytes(slice.try_into().ok()?));
 }
 
-impl<Output, Failure: fmt::Display> CodecContext<Output> for Result<Output, Failure>
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
-    fn with_context<F, S>(self, message: F) -> Result<Output, CodecError>
-    where
-        F: FnOnce() -> S,
-        S: fmt::Display,
-    {
-        return self.map_err(|err| CodecError::Usage(format!("{}: {err}", message())));
-    }
-}
-
-pub struct GtaSaCodecs
-{
-    _private: (),
-}
-
-impl Default for GtaSaCodecs
-{
-    fn default() -> Self
-    {
-        return Self::new();
-    }
-}
-
-impl GtaSaCodecs
-{
-    pub fn new() -> Self
-    {
-        return Self { _private: () };
-    }
-
-    pub fn radar_source_identity(
-        &self,
-        install_root: &Path,
-        grid: Option<[usize; 2]>,
-    ) -> Result<Option<String>, CodecError>
-    {
-        return radar::source_identity(install_root, grid);
-    }
-
-    pub fn radar_image(
-        &self,
-        install_root: &Path,
-        grid: Option<[usize; 2]>,
-    ) -> Result<Option<MapImage>, CodecError>
-    {
-        return radar::radar_image(install_root, grid);
-    }
-
-    pub fn knows_position_codec(&self, codec_id: &str) -> bool
-    {
-        return positions::knows_position_codec(codec_id);
-    }
-
-    pub fn position_source_identity(
-        &self,
-        install_root: &Path,
-    ) -> Result<Option<String>, CodecError>
-    {
-        return positions::source_identity(install_root);
-    }
-
-    pub fn marker_positions(
-        &self,
-        codec_id: &str,
-        install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, CodecError>
-    {
-        return positions::marker_positions(codec_id, install_root);
-    }
+    let slice = bytes.get(offset..offset.checked_add(4)?)?;
+    return Some(u32::from_le_bytes(slice.try_into().ok()?));
 }

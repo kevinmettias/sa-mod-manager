@@ -1,6 +1,7 @@
 //! The `--lines` limit and the keyed line differences behind text conflicts.
 
 use super::{AppError, usage_error, ConflictDifferenceReport, LineAt, pair_lines_by_key, LinePair};
+use crate::workspace::{SemanticMergeState, SemanticMergeStatus};
 
 /// Read `--lines N`: a positive count of line differences printed per target.
 pub(in crate::cli) fn parse_line_limit(iter: &mut impl Iterator<Item = String>) -> Result<usize, AppError>
@@ -79,19 +80,45 @@ pub(in crate::cli) fn print_conflict_differences(report: &ConflictDifferenceRepo
             }
         }
     }
-    for proposal in &report.semantic_merges
+    print_semantic_merges(&report.semantic_merges);
+}
+
+/// Say for each merge whether a deployment writes it, or why not. Conflicts
+/// every plugin declined are only counted: they were never merges. The merged
+/// bytes are named by size and hash; `--json` carries them.
+fn print_semantic_merges(statuses: &[SemanticMergeStatus])
+{
+    let mut declined = 0usize;
+    for status in statuses
     {
+        let target = &status.target;
+        let reason = status.reason.as_deref().unwrap_or_default();
+        match status.state
+        {
+            SemanticMergeState::Declined => declined = declined.saturating_add(1),
+            SemanticMergeState::Refused => println!("  semantic merge for {target}: a deployment is refused: {reason}"),
+            SemanticMergeState::NotMerged => println!("  semantic merge for {target}: not deployed: {reason}"),
+            SemanticMergeState::Deployed => println!("  semantic merge for {target}: deployed instead of the copy from {}", status.winner),
+        }
+        let Some(merge) = &status.merge else
+        {
+            continue;
+        };
         println!(
-            "  semantic merge for {} by plugin {} ({} byte(s), sha256 {})",
-            proposal.target,
-            proposal.plugin,
-            proposal.merged_bytes,
-            proposal.merged_sha256
+            "    merged by {} from {} ({} byte(s), {})",
+            merge.plugins.join(", "),
+            status.providers.join(", "),
+            merge.merged_bytes,
+            merge.merged_sha256
         );
-        for note in &proposal.notes
+        for note in status.reason.iter().chain(&merge.notes)
         {
             println!("    {note}");
         }
+    }
+    if declined > 0
+    {
+        println!("  {declined} conflict(s) no plugin merges; the winning copy is deployed (--json lists them)");
     }
 }
 

@@ -6,6 +6,14 @@ use super::*;
 
 const BASE_NANOS: u64 = 1_700_000_000_000_000_000;
 
+/// A game folder whose package orders equally dated saves by what was played.
+fn gta_iv_install() -> PathBuf
+{
+    let root = fixture();
+    fs::write(root.join("GTAIV.exe"), b"exe").fixture("write the executable");
+    return root;
+}
+
 fn profile(live: &Path) -> PathBuf
 {
     let path = live.join("Profiles").join("C3BFDF1A");
@@ -32,7 +40,7 @@ fn mtime_of(path: &Path) -> u64
 #[test]
 fn a_manifest_records_each_files_modification_time()
 {
-    let root = fixture();
+    let root = gta_iv_install();
     let live = root.join("live");
     let older = BASE_NANOS;
     let newer = BASE_NANOS + 13 * 60 * 1_000_000_000;
@@ -58,7 +66,7 @@ fn materializing_restores_the_recorded_times_over_a_cloud_sync_tie()
     // The Rockstar Launcher swaps changed saves into place and GTA IV loads the
     // file with the newest modification time. When a sync leaves both saves at
     // the same second, the lower slot (the older manual save) wins the tie.
-    let root = fixture();
+    let root = gta_iv_install();
     let live = root.join("live");
     let older = BASE_NANOS;
     let newer = BASE_NANOS + 13 * 60 * 1_000_000_000;
@@ -91,7 +99,7 @@ fn materializing_restores_the_recorded_times_over_a_cloud_sync_tie()
 #[test]
 fn a_tie_already_present_at_capture_is_broken_by_in_game_recency()
 {
-    let root = fixture();
+    let root = gta_iv_install();
     let live = root.join("live");
     let tied = BASE_NANOS + 2 * 3_600 * 1_000_000_000;
     write_gt_iv_saves(&live, tied, tied);
@@ -118,7 +126,7 @@ fn a_legacy_manifest_without_times_orders_tied_live_saves_by_in_game_recency()
     // Revisions written before modification times were kept still hold both
     // GTA IV saves. Their live files carry the cloud-sync tie; materializing
     // must still leave the newer in-game save newest.
-    let root = fixture();
+    let root = gta_iv_install();
     let live = root.join("live");
     let older = BASE_NANOS;
     let newer = BASE_NANOS + 13 * 60 * 1_000_000_000;
@@ -154,7 +162,7 @@ fn a_legacy_manifest_without_times_orders_tied_live_saves_by_in_game_recency()
 #[test]
 fn a_save_that_matches_its_manifest_but_has_a_tied_time_gets_its_old_time_back()
 {
-    let root = fixture();
+    let root = gta_iv_install();
     let live = root.join("live");
     let older = BASE_NANOS;
     let newer = BASE_NANOS + 13 * 60 * 1_000_000_000;

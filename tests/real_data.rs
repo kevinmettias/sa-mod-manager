@@ -1,439 +1,336 @@
 //! Opt-in end-to-end acceptance checks against copies of the owner's real
-//! saves. Every check skips and says why when its environment variable is not
-//! set; no save, image or screenshot is ever committed.
+//! saves and the games' own files. What a check expects comes from the save
+//! itself: the game's own counters and completion figure. Every check skips
+//! and says why when its environment variables are not set; no save, image or
+//! screenshot is ever committed.
+//!
+//! `SA_MOD_MANAGER_REAL_<GAME>_SAVES` names a folder of saves and
+//! `SA_MOD_MANAGER_REAL_<GAME>_ROOTS` one or more game folders (separated like
+//! `PATH`), for `SA`, `SR2`, `GTA_IV`, `GTA_V` and `SR3`.
 
 mod harness;
 
 use harness::{binary, temp_root};
+use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn env_path(name: &str) -> Option<PathBuf>
+/// The scratch folder of one check. It holds copies of real saves, so it goes
+/// when the check ends, a failed one included.
+struct Scratch
 {
-    return std::env::var_os(name)
-        .filter(|value| !value.as_os_str().is_empty())
-        .map(PathBuf::from);
+    root: PathBuf,
+    config: PathBuf,
 }
 
-fn repo_packages() -> PathBuf
+impl Scratch
 {
-    return PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages");
-}
-
-fn scratch_config(root: &Path) -> PathBuf
-{
-    let config = root.join("manager-config.json");
-    let packages = repo_packages().display().to_string();
-    let text = serde_json::json!({ "package_roots": [packages] }).to_string();
-    fs::write(&config, text).expect("write scratch config");
-    return config;
-}
-
-fn run_save_checked(
-    root: &Path,
-    config: &Path,
-    game_root: Option<&Path>,
-    arguments: &[String],
-) -> serde_json::Value
-{
-    let mut command = Command::new(binary());
-    command.current_dir(root);
-    command.env("SA_MOD_MANAGER_CONFIG", config);
-    command.env("SA_MOD_MANAGER_NO_METADATA_FETCH", "1");
-    command.env("SA_MOD_MANAGER_LOG_DIR", root.join("logs"));
-    command.env("SA_MOD_MANAGER_STATE_BACKUP_ROOT", root.join("state-backups"));
-    if let Some(game_root) = game_root
+    fn new(name: &str) -> Self
     {
-        command.env("SA_MOD_MANAGER_GAME_ROOT", game_root);
+        let root = temp_root(name);
+        let config = root.join("manager-config.json");
+        let packages = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("packages");
+        let text = serde_json::json!({ "package_roots": [packages] }).to_string();
+        fs::write(&config, text).expect("write scratch config");
+        return Self { root, config };
     }
-    command.args(arguments);
-    let output = command.output().expect("run the built manager binary");
-    let text = format!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
-    );
-    assert!(
-        output.status.success(),
-        "command {arguments:?} failed:\n{text}"
-    );
-    return serde_json::from_slice(&output.stdout)
-        .unwrap_or_else(|err| panic!("command {arguments:?} did not print JSON ({err}):\n{text}"));
-}
 
-fn copy_matching_saves(source: &Path, target: &Path, predicate: impl Fn(&str) -> bool) -> Vec<PathBuf>
-{
-    fs::create_dir_all(target).expect("create copied-save folder");
-    let entries = fs::read_dir(source).unwrap_or_else(|err| panic!("read {}: {err}", source.display()));
-    let mut paths: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            return path.is_file()
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| return predicate(name));
-        })
-        .collect();
-    paths.sort();
-    let mut copied = Vec::new();
-    for path in paths
+    fn command(&self, game_root: &Path, arguments: &[&str]) -> Value
     {
-        let destination = target.join(path.file_name().expect("a save has a file name"));
-        fs::copy(&path, &destination).expect("copy a real save for reading");
-        copied.push(destination);
-    }
-    return copied;
-}
-
-fn field_value<'a>(layout: &'a serde_json::Value, path: &str) -> Option<&'a serde_json::Value>
-{
-    return layout
-        .get("fields")
-        .and_then(serde_json::Value::as_array)
-        .and_then(|fields| {
-            fields.iter().find(|field| {
-                return field.get("path").and_then(serde_json::Value::as_str) == Some(path);
-            })
-        })
-        .and_then(|field| field.get("value"));
-}
-
-fn category<'a>(report: &'a serde_json::Value, id: &str) -> &'a serde_json::Value
-{
-    return report
-        .get("categories")
-        .and_then(serde_json::Value::as_array)
-        .and_then(|categories| {
-            categories.iter().find(|category| {
-                return category.get("id").and_then(serde_json::Value::as_str) == Some(id);
-            })
-        })
-        .unwrap_or_else(|| panic!("progress report has no category `{id}`: {report}"));
-}
-
-fn command_arguments(parts: &[&str]) -> Vec<String>
-{
-    return parts.iter().map(|part| return (*part).to_owned()).collect();
-}
-
-fn first_root_from_env(name: &str) -> Option<PathBuf>
-{
-    let value = std::env::var_os(name)?;
-    return std::env::split_paths(&value)
-        .filter(|path| !path.as_os_str().is_empty())
-        .next();
-}
-
-#[test]
-fn real_data_sr2_saves_route_progress_and_map()
-{
-    let (Some(saves_folder), Some(game_root)) = (
-        env_path("SA_MOD_MANAGER_REAL_SR2_SAVES"),
-        first_root_from_env("SA_MOD_MANAGER_REAL_SR2_ROOTS"),
-    )
-    else
-    {
-        eprintln!(
-            "real_data sr2: skipped (set SA_MOD_MANAGER_REAL_SR2_SAVES and SA_MOD_MANAGER_REAL_SR2_ROOTS)"
-        );
-        return;
-    };
-    let root = temp_root("real-data-sr2");
-    let config = scratch_config(&root);
-    let saves = copy_matching_saves(
-        &saves_folder,
-        &root.join("saves"),
-        |name| return name.to_ascii_lowercase().ends_with(".bbsave"),
-    );
-    assert!(!saves.is_empty(), "no .bbsave in {}", saves_folder.display());
-    for save in &saves
-    {
-        let save_arg = save.display().to_string();
-        let layout = run_save_checked(
-            &root,
-            &config,
-            Some(&game_root),
-            &command_arguments(&["saves", "layout", &save_arg, "--json"]),
-        );
-        assert_eq!(layout["format"], "bbsave", "{}", save.display());
-        assert_eq!(
-            layout["checksum"]["verified"], true,
-            "{} stored CRC must verify",
-            save.display()
-        );
-        let percent = field_value(&layout, "progress.percent_complete")
-            .cloned()
-            .unwrap_or_else(|| panic!("{} has no progress.percent_complete field", save.display()));
-
-        let progress = run_save_checked(
-            &root,
-            &config,
-            Some(&game_root),
-            &command_arguments(&["progress", &save_arg, "--json"]),
-        );
-        assert_eq!(progress["game_percent"], percent, "{}", save.display());
-        let cds = category(&progress, "cds");
-        assert_eq!(cds["total"], 50, "{}", save.display());
-        assert_eq!(cds["unknown"], 50, "{}", save.display());
-        assert_eq!(cds["done"], 0, "{}", save.display());
-        assert_eq!(cds["missing"], 0, "{}", save.display());
-
-        let map = run_save_checked(
-            &root,
-            &config,
-            Some(&game_root),
-            &command_arguments(&["map", &save_arg, "--json"]),
-        );
-        assert_eq!(map["calibrated"], false, "{}", save.display());
+        let output = Command::new(binary())
+            .current_dir(&self.root)
+            .env("SA_MOD_MANAGER_CONFIG", &self.config)
+            .env("SA_MOD_MANAGER_NO_METADATA_FETCH", "1")
+            .env("SA_MOD_MANAGER_LOG_DIR", self.root.join("logs"))
+            .env("SA_MOD_MANAGER_STATE_BACKUP_ROOT", self.root.join("state-backups"))
+            .env("SA_MOD_MANAGER_GAME_ROOT", game_root)
+            .args(arguments)
+            .arg("--json")
+            .output()
+            .expect("run the built manager binary");
         assert!(
-            map["uncalibrated_reason"].as_str().is_some_and(|reason| return !reason.is_empty()),
-            "{} must say why the SR2 map is uncalibrated: {map}",
-            save.display()
+            output.status.success(),
+            "command {arguments:?} on {} failed:\n{}",
+            game_root.display(),
+            String::from_utf8_lossy(&output.stderr)
         );
-        let markers = map["markers"]
+        return serde_json::from_slice(&output.stdout)
+            .unwrap_or_else(|err| panic!("command {arguments:?} did not print JSON: {err}"));
+    }
+}
+
+impl Drop for Scratch
+{
+    fn drop(&mut self)
+    {
+        if let Err(err) = fs::remove_dir_all(&self.root)
+        {
+            eprintln!("could not remove {}: {err}", self.root.display());
+        }
+    }
+}
+
+/// One save of a game, read by the built program from a game folder.
+struct Checked<'a>
+{
+    scratch: &'a Scratch,
+    game_root: &'a Path,
+    save: &'a Path,
+    layout: Value,
+    progress: Value,
+}
+
+impl Checked<'_>
+{
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn field(&self, path: &str) -> &Value
+    {
+        return self
+            .layout["fields"]
             .as_array()
-            .unwrap_or_else(|| panic!("{} map has no markers array", save.display()));
-        assert_eq!(markers.len(), 50, "{}", save.display());
+            .and_then(|fields| return fields.iter().find(|field| return field["path"] == path))
+            .map(|field| return &field["value"])
+            .unwrap_or_else(|| panic!("{} has no field `{path}`", self.save.display()));
+    }
+
+    fn number(&self, path: &str) -> f64
+    {
+        return self
+            .field(path)
+            .as_f64()
+            .unwrap_or_else(|| panic!("{}: `{path}` is no number", self.save.display()));
+    }
+
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn categories(&self) -> &Vec<Value>
+    {
+        return self.progress["categories"].as_array().expect("progress categories");
+    }
+
+    fn has_category(&self, id: &str) -> bool
+    {
+        return self.categories().iter().any(|category| return category["id"] == id);
+    }
+
+    fn count(&self, category: &str, figure: &str) -> u64
+    {
+        return self
+            .categories()
+            .iter()
+            .find(|entry| return entry["id"] == category)
+            .and_then(|entry| return entry[figure].as_u64())
+            .unwrap_or_else(|| panic!("{}: no `{figure}` for `{category}`", self.save.display()));
+    }
+
+    /// The done items of a category are as many as the game itself counted.
+    fn assert_done_equals(&self, category: &str, counter: &str)
+    {
+        let done = self.count(category, "done");
+        assert_same(done, self.number(counter), &format!("{}: {category}", self.save.display()));
+    }
+
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_checksum(&self)
+    {
+        assert_eq!(self.layout["checksum"]["verified"], true, "{}", self.save.display());
+    }
+
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_game_percent(&self, expected: f64, tolerance: f64)
+    {
+        let shown = self.progress["game_percent"]
+            .as_f64()
+            .unwrap_or_else(|| panic!("{} shows no completion figure", self.save.display()));
         assert!(
-            markers
-                .iter()
-                .all(|marker| return marker["state"] == "unknown"),
-            "{} CD markers should be unknown until SR2 save state is mapped: {map}",
-            save.display()
+            (shown - expected).abs() <= tolerance,
+            "{}: the save says {expected}%, the checklist {shown}%",
+            self.save.display()
         );
     }
-    let _ = fs::remove_dir_all(&root);
+
+    /// Read the map and check its picture and that every marker has a place.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_map(&self, smallest_side: u64, markers: usize)
+    {
+        let save = self.save.display().to_string();
+        let map = self.scratch.command(self.game_root, &["map", &save]);
+        for side in ["width", "height"]
+        {
+            let pixels = map["image"][side].as_u64().unwrap_or(0);
+            assert!(pixels >= smallest_side, "{save}: map {side} is {pixels}: {}", map["notes"]);
+        }
+        let shown = map["markers"].as_array().expect("map markers");
+        assert_eq!(shown.len(), markers, "{save}: {}", map["notes"]);
+        let unplaced = shown.iter().filter(|marker| return !marker["world"].is_array()).count();
+        assert_eq!(unplaced, 0, "{save}: markers without a place");
+        if markers == 0
+        {
+            let explains = map["notes"].as_array().is_some_and(|notes| return !notes.is_empty());
+            assert!(explains, "{save}: a map without markers must say why");
+        }
+    }
 }
 
-#[test]
-fn real_data_gta_sa_saves_evaluate_progress_and_map()
+fn assert_same(count: u64, stored: f64, what: &str)
 {
-    let Some(saves_folder) = env_path("SA_MOD_MANAGER_REAL_SA_SAVES")
-    else
-    {
-        eprintln!("real_data gta-sa: skipped (SA_MOD_MANAGER_REAL_SA_SAVES is not set)");
-        return;
-    };
-    let game_root = env_path("SA_MOD_MANAGER_REAL_SA_GAME_ROOT")
-        .or_else(|| env_path("SA_MOD_MANAGER_REAL_SA_ROOT"));
-    let root = temp_root("real-data-gta-sa");
-    let config = scratch_config(&root);
-    let saves = copy_matching_saves(
-        &saves_folder,
-        &root.join("saves"),
-        |name| {
-            return name.to_ascii_lowercase().ends_with(".b")
-                && !name.to_ascii_lowercase().ends_with(".bbsave");
-        },
-    );
-    assert!(!saves.is_empty(), "no GTA SA .b save in {}", saves_folder.display());
-    for save in &saves
-    {
-        let save_arg = save.display().to_string();
-        let progress = run_save_checked(
-            &root,
-            &config,
-            game_root.as_deref(),
-            &command_arguments(&["progress", &save_arg, "--json"]),
-        );
-        let categories = progress["categories"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{} progress has no categories", save.display()));
-        let totals = [
-            ("tags", 100),
-            ("snapshots", 50),
-            ("horseshoes", 50),
-            ("oysters", 50),
-            ("unique_stunt_jumps", 70),
-        ];
-        assert_eq!(categories.len(), totals.len(), "{}", save.display());
-        for (id, total) in totals
-        {
-            assert_eq!(category(&progress, id)["total"], total, "{}: {id}", save.display());
-        }
-        if let Some(game_root) = game_root.as_deref()
-        {
-            let map = run_save_checked(
-                &root,
-                &config,
-                Some(game_root),
-                &command_arguments(&["map", &save_arg, "--json"]),
-            );
-            assert_eq!(map["calibrated"], true, "{}", save.display());
-            let markers = map["markers"]
-                .as_array()
-                .unwrap_or_else(|| panic!("{} map has no markers array", save.display()));
-            assert!(!markers.is_empty(), "{} map placed no markers", save.display());
-            assert!(
-                markers.iter().all(|marker| {
-                    return marker["state"] == "done" || marker["state"] == "missing";
-                }),
-                "{} map markers must carry done/missing save state: {map}",
-                save.display()
-            );
-        }
-    }
-    if game_root.is_none()
+    let count = f64::from(u32::try_from(count).expect("a small count"));
+    assert!((count - stored).abs() < 0.001, "{what}: {count} done, the game counted {stored}");
+}
+
+fn variable(game: &str, kind: &str) -> Option<std::ffi::OsString>
+{
+    return std::env::var_os(format!("SA_MOD_MANAGER_REAL_{game}_{kind}"))
+        .filter(|value| return !value.is_empty());
+}
+
+/// Run `check` on every save of a game, for every game folder given.
+fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Checked<'_>))
+{
+    let (Some(folder), Some(roots)) = (variable(game, "SAVES"), variable(game, "ROOTS")) else
     {
         eprintln!(
-            "real_data gta-sa: progress checked; map skipped (set SA_MOD_MANAGER_REAL_SA_GAME_ROOT to the install root)"
-        );
-    }
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
-fn real_data_gta_iv_saves_verify_layouts_and_progress()
-{
-    let Some(saves_folder) = env_path("SA_MOD_MANAGER_REAL_GTA_IV_SAVES")
-    else
-    {
-        eprintln!("real_data gta-iv: skipped (SA_MOD_MANAGER_REAL_GTA_IV_SAVES is not set)");
-        return;
-    };
-    let root = temp_root("real-data-gta-iv");
-    let config = scratch_config(&root);
-    let saves = copy_matching_saves(
-        &saves_folder,
-        &root.join("saves"),
-        |name| return name.to_ascii_lowercase().starts_with("sgta4"),
-    );
-    assert!(!saves.is_empty(), "no SGTA4* save in {}", saves_folder.display());
-    for save in &saves
-    {
-        let save_arg = save.display().to_string();
-        let layout = run_save_checked(
-            &root,
-            &config,
-            None,
-            &command_arguments(&["saves", "layout", &save_arg, "--json"]),
-        );
-        assert_eq!(
-            layout["checksum"]["verified"], true,
-            "{} stored checksum must verify",
-            save.display()
-        );
-        let _ = run_save_checked(
-            &root,
-            &config,
-            None,
-            &command_arguments(&["progress", &save_arg, "--json"]),
-        );
-    }
-    let _ = fs::remove_dir_all(&root);
-}
-
-#[test]
-fn real_data_gta_v_saves_decrypt_and_report_title_percentage()
-{
-    let (Some(saves_folder), Some(game_root)) = (
-        env_path("SA_MOD_MANAGER_REAL_GTA_V_SAVES"),
-        env_path("SA_MOD_MANAGER_REAL_GTA_V_ROOT"),
-    )
-    else
-    {
-        eprintln!(
-            "real_data gta-v: skipped (set SA_MOD_MANAGER_REAL_GTA_V_SAVES and SA_MOD_MANAGER_REAL_GTA_V_ROOT)"
+            "real_data {game}: skipped (set SA_MOD_MANAGER_REAL_{game}_SAVES and SA_MOD_MANAGER_REAL_{game}_ROOTS)"
         );
         return;
     };
-    let root = temp_root("real-data-gta-v");
-    let config = scratch_config(&root);
-    let saves = copy_matching_saves(
-        &saves_folder,
-        &root.join("saves"),
-        |name| {
-            return name.to_ascii_lowercase().starts_with("sgta5")
-                && !name.to_ascii_lowercase().ends_with(".bak");
-        },
-    );
-    assert!(!saves.is_empty(), "no SGTA5* save in {}", saves_folder.display());
-    for save in &saves
+    let folder = PathBuf::from(folder);
+    let scratch = Scratch::new(&format!("real-data-{}", game.to_ascii_lowercase()));
+    let copies = scratch.root.join("saves");
+    fs::create_dir_all(&copies).expect("create the folder for copies");
+    let mut saves = Vec::new();
+    let entries = fs::read_dir(&folder).unwrap_or_else(|err| panic!("read {}: {err}", folder.display()));
+    // The files beside the saves come along: a checklist may read them.
+    for path in entries.flatten().map(|entry| return entry.path()).filter(|path| return path.is_file())
     {
-        let save_arg = save.display().to_string();
-        let layout = run_save_checked(
-            &root,
-            &config,
-            Some(&game_root),
-            &command_arguments(&["saves", "layout", &save_arg, "--json"]),
-        );
-        assert_eq!(
-            layout["checksum"]["verified"], true,
-            "{} stored checksum must verify",
-            save.display()
-        );
-        let title = field_value(&layout, "header.title")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_else(|| panic!("{} has no header.title field", save.display()));
-        let progress = run_save_checked(
-            &root,
-            &config,
-            Some(&game_root),
-            &command_arguments(&["progress", &save_arg, "--json"]),
-        );
-        if let Some(percent) = title_percentage(title)
+        let name = path.file_name().expect("a file has a name").to_string_lossy().into_owned();
+        let copy = copies.join(&name);
+        fs::copy(&path, &copy).expect("copy a real save for reading");
+        if is_save(&name.to_ascii_lowercase())
         {
-            let reported = progress["game_percent"]
-                .as_f64()
-                .unwrap_or_else(|| panic!("{} reports no numeric title percentage: {progress}", save.display()));
-            assert!(
-                (reported - percent).abs() < 0.051,
-                "{} title says {percent}%, progress reports {reported}: {progress}",
-                save.display()
-            );
+            saves.push(copy);
         }
     }
-    let _ = fs::remove_dir_all(&root);
+    saves.sort();
+    assert!(!saves.is_empty(), "no save of {game} in {}", folder.display());
+    let mut checked = 0usize;
+    for game_root in std::env::split_paths(&roots).filter(|root| return !root.as_os_str().is_empty())
+    {
+        for save in &saves
+        {
+            let argument = save.display().to_string();
+            // Every save command reads the save with the files of the game it
+            // names, whatever the default game folder is.
+            let named = game_root.display().to_string();
+            scratch.command(&scratch.root, &["saves", "inspect", &argument, "--game", &named]);
+            check(&Checked {
+                scratch: &scratch,
+                game_root: &game_root,
+                save,
+                layout: scratch.command(&game_root, &["saves", "layout", &argument]),
+                progress: scratch.command(&game_root, &["progress", &argument]),
+            });
+            checked = checked.saturating_add(1);
+        }
+    }
+    eprintln!("real_data {game}: {checked} save(s) checked");
+}
+
+#[test]
+fn saints_row_2_checklists_agree_with_the_games_own_figures()
+{
+    check_saves("SR2", |name| return name.ends_with(".bbsave"), |save| {
+        save.assert_checksum();
+        save.assert_game_percent(save.number("progress.percent_complete"), 0.0);
+        for (category, total) in [("cds", 50), ("tags", 50), ("missions", 44), ("strongholds", 14)]
+        {
+            assert_eq!(save.count(category, "total"), total, "{category}");
+            assert_eq!(save.count(category, "unknown"), 0, "{category}");
+        }
+        save.assert_map(2048, 247);
+    });
+}
+
+#[test]
+fn gta_san_andreas_awards_add_up_to_the_games_own_progress()
+{
+    const AWARDS: [&str; 16] = [
+        "missions_los_santos", "missions_badlands", "missions_san_fierro", "missions_desert",
+        "missions_las_venturas", "missions_return", "races", "schools", "vehicle_jobs", "assets",
+        "challenges", "gyms", "shooting_range", "export_lists", "properties", "collection_awards",
+    ];
+    check_saves("SA", |name| return name.starts_with("gtasasf") && name.ends_with(".b"), |save| {
+        save.assert_checksum();
+        let sum = |figure: &str| return AWARDS.iter().map(|id| return save.count(id, figure)).sum::<u64>();
+        assert_same(sum("done"), save.number("stats.float[0]"), "progress points");
+        assert_same(sum("total"), save.number("stats.float[1]"), "possible points");
+        save.assert_game_percent(save.number("stats.float[0]") / save.number("stats.float[1]") * 100.0, 0.01);
+        save.assert_done_equals("oysters", "stats.int[123]");
+        save.assert_done_equals("horseshoes", "stats.int[121]");
+        save.assert_done_equals("snapshots", "stats.int[111]");
+        save.assert_done_equals("territories", "stats.int[116]");
+        save.assert_map(1536, 320);
+    });
+}
+
+#[test]
+fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
+{
+    const BASE_GAME: f64 = 65055.0;
+    const LOST_AND_DAMNED: f64 = 39279.0;
+    check_saves("GTA_IV", |name| return name.starts_with("sgta4"), |save| {
+        save.assert_checksum();
+        let written_by = save.number("header.globals_size");
+        let is_base_game = (written_by - BASE_GAME).abs() < 0.5;
+        assert_eq!(save.has_category("story_contacts"), is_base_game, "{}", save.save.display());
+        if is_base_game
+        {
+            save.assert_game_percent(save.number("stats.game_progress"), 0.01);
+            save.assert_done_equals("most_wanted", "stats.most_wanted_completed");
+            save.assert_done_equals("pigeons", "stats.pigeons_exterminated");
+            save.assert_done_equals("unique_stunt_jumps", "stats.unique_stunt_jumps_completed");
+            save.assert_done_equals("car_thefts", "stats.cars_sold_to_stevie");
+            save.assert_map(1024, 280);
+            return;
+        }
+        let episode = if (written_by - LOST_AND_DAMNED).abs() < 0.5 { "tlad" } else { "tbogt" };
+        save.assert_game_percent(save.number(&format!("stats.{episode}.game_progress")), 0.01);
+        save.assert_done_equals(&format!("{episode}_seagulls"), &format!("stats.{episode}.seagulls"));
+        save.assert_map(1024, 0);
+    });
+}
+
+#[test]
+fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
+{
+    check_saves("GTA_V", |name| return name.starts_with("sgta5") && !name.ends_with(".bak"), |save| {
+        // The package declares no checksum for the file: the codec checks the
+        // title's and the body's own, and only a decrypted body shows this.
+        assert_eq!(save.field("psint.magic"), "PSIN");
+        let title = save.field("header.title").as_str().expect("a title");
+        let percent = title_percentage(title).unwrap_or_else(|| panic!("no percentage in `{title}`"));
+        save.assert_game_percent(percent, 0.051);
+        for (category, total) in [("missions", 69), ("hobbies", 42), ("strangers", 20)]
+        {
+            assert_eq!(save.count(category, "total"), total, "{category}");
+            assert_eq!(save.count(category, "unknown"), 0, "{category}");
+        }
+        save.assert_map(2048, 0);
+    });
 }
 
 fn title_percentage(title: &str) -> Option<f64>
 {
-    let start = title.find('(')?;
-    let rest = title.get(start.saturating_add(1)..)?;
-    let percent = rest.find('%')?;
-    return rest.get(..percent)?.trim().parse::<f64>().ok();
+    let (_, rest) = title.rsplit_once('(')?;
+    let (percent, _) = rest.split_once('%')?;
+    return percent.trim().parse::<f64>().ok();
 }
 
 #[test]
-fn real_data_saints_row_3_saves_verify_layouts_and_progress()
+fn saints_row_3_saves_verify_and_show_a_checklist()
 {
-    let Some(saves_folder) = env_path("SA_MOD_MANAGER_REAL_SR3_SAVES")
-    else
-    {
-        eprintln!("real_data sr3: skipped (SA_MOD_MANAGER_REAL_SR3_SAVES is not set)");
-        return;
-    };
-    let root = temp_root("real-data-sr3");
-    let config = scratch_config(&root);
-    let saves = copy_matching_saves(
-        &saves_folder,
-        &root.join("saves"),
-        |name| return name.to_ascii_lowercase().ends_with(".sr3s_pc"),
-    );
-    assert!(!saves.is_empty(), "no .sr3s_pc save in {}", saves_folder.display());
-    for save in &saves
-    {
-        let save_arg = save.display().to_string();
-        let layout = run_save_checked(
-            &root,
-            &config,
-            None,
-            &command_arguments(&["saves", "layout", &save_arg, "--json"]),
-        );
-        assert_eq!(
-            layout["checksum"]["verified"], true,
-            "{} stored checksum must verify",
-            save.display()
-        );
-        let _ = run_save_checked(
-            &root,
-            &config,
-            None,
-            &command_arguments(&["progress", &save_arg, "--json"]),
-        );
-    }
-    let _ = fs::remove_dir_all(&root);
+    check_saves("SR3", |name| return name.ends_with(".sr3s_pc"), |save| {
+        save.assert_checksum();
+        assert!(!save.categories().is_empty(), "{}", save.save.display());
+    });
 }

@@ -64,10 +64,11 @@ fn repeated_copy_to_one_destination_backs_up_only_the_original()
     let mut journal = fs::File::create(&journal_path)
         .expect("the test fixture is created before this assertion reads it");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context)
         .expect("the test fixture is created before this assertion reads it");
@@ -141,10 +142,11 @@ fn a_read_only_game_file_is_read_only_again_after_rollback()
         .open(&journal_path)
         .fixture("open the journal");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
     apply_copy_tree_with_journal(&source, &target, &mut context).fixture("deploy over the read-only file");
     drop(journal);

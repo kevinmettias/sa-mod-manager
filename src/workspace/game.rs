@@ -8,10 +8,10 @@ mod cleo_health_findings;
 mod cleo_files;
 mod script_inventory;
 
-use self::infrastructure_checklist::print_game_infrastructure;
+use self::infrastructure_checklist::{print_game_infrastructure, print_infrastructure_items};
 use self::adapter_content_folders::print_adapter_content_folders;
 pub(crate) use self::cleo_runtime::{CleoLayout, CleoRuntime, cleo_layout, detect_cleo_runtime, is_legacy_cleo_runtime};
-pub(crate) use self::modloader_runtime::{ModloaderLayout, modloader_layout};
+pub(crate) use self::modloader_runtime::{ModloaderLayout, loader_label, modloader_layout};
 pub(crate) use self::cleo_health_findings::{CleoDiagnostics, collect_cleo_diagnostics};
 use self::cleo_health_findings::{blacklisted_plugin_paths, collect_text_key_conflicts};
 use self::cleo_files::{collect_cleo_plugins, collect_cleo_scripts, plugin_stem_lower};
@@ -45,6 +45,7 @@ pub(crate) fn inspect_game(game_root: &Path) -> Result<(), AppError>
                 println!("    episodes: {}", variant.episodes.join(", "));
             }
         }
+        print_infrastructure_items(&inspect_infrastructure(game_root));
         return Ok(());
     }
     print_game_infrastructure(game_root, &context);

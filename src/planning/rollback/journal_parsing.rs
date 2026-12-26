@@ -26,7 +26,8 @@ pub(super) struct BackupEntry
     pub(super) dest: PathBuf,
     pub(super) backup: PathBuf,
     pub(super) backup_hash: Option<String>,
-    pub(super) copied_hash: Option<String>,
+    /// What the transaction wrote here, in order; empty when nothing recorded it.
+    pub(super) copied_hashes: Vec<String>,
     /// The original was read-only; rollback marks it read-only again.
     pub(super) read_only: bool,
 }
@@ -34,7 +35,8 @@ pub(super) struct BackupEntry
 pub(super) struct NewFileEntry
 {
     pub(super) dest: PathBuf,
-    pub(super) copied_hash: Option<String>,
+    /// What the transaction wrote here, in order; empty when nothing recorded it.
+    pub(super) copied_hashes: Vec<String>,
 }
 
 pub(super) fn parse_rollback_journal(content: &str, game_root: &Path) -> Result<RollbackJournal, AppError>
@@ -78,8 +80,10 @@ pub(super) struct RollbackJournal
     pub(super) new_files: Vec<NewFileEntry>,
     /// Post-write hashes keyed by case-folded destination identity: Windows
     /// resolves `ReadMe.txt` and `readme.txt` to one file, so both spellings
-    /// must share the last hash the transaction left.
-    pub(super) copy_hashes: BTreeMap<String, String>,
+    /// must share the hashes the transaction left. All are kept, not only the
+    /// last: an archive edit records its hash before it swaps the archive in, so
+    /// a killed transaction can leave the bytes of the write before.
+    pub(super) copy_hashes: BTreeMap<String, Vec<String>>,
     pub(super) actions: Vec<RollbackAction>,
     /// The journal records every directory the transaction created
     /// (`dirs=journaled`): rollback removes exactly those. A journal from an
@@ -146,7 +150,7 @@ pub(super) fn parse_rollback_line(
             dest,
             backup,
             backup_hash: fields.get(HASH_FIELD_INDEX).map(|value| unescape_value(value)),
-            copied_hash: None,
+            copied_hashes: Vec::new(),
             read_only: fields.get(READ_ONLY_FIELD_INDEX).is_some_and(|value| value == BACKUP_READ_ONLY_MARKER),
         });
         journal.actions.push(RollbackAction::Backup(index));
@@ -172,7 +176,7 @@ pub(super) fn parse_rollback_line(
         let index = journal.new_files.len();
         journal.new_files.push(NewFileEntry {
             dest,
-            copied_hash: fields.get(1).map(|value| unescape_value(value)),
+            copied_hashes: fields.get(1).map(|value| unescape_value(value)).into_iter().collect(),
         });
         journal.actions.push(RollbackAction::NewFile(index));
     }
@@ -187,10 +191,9 @@ pub(super) fn parse_rollback_line(
         };
         let dest = journal.located(unescape_value(dest_field));
         let hash = unescape_value(hash_field);
-        // The last write wins: a transaction may write the same physical file
-        // twice under different spellings, and rollback compares against what
-        // the transaction actually left.
-        journal.copy_hashes.insert(destination_identity(&dest), hash);
+        // A transaction may write the same physical file twice under different
+        // spellings; rollback compares against everything it wrote there.
+        journal.copy_hashes.entry(destination_identity(&dest)).or_default().push(hash);
     }
     return Ok(());
 }
@@ -222,19 +225,21 @@ pub(super) fn attach_copy_hashes(journal: &mut RollbackJournal)
 {
     for backup in &mut journal.backups
     {
-        backup.copied_hash = journal
+        backup.copied_hashes = journal
             .copy_hashes
             .get(&destination_identity(&backup.dest))
-            .cloned();
+            .cloned()
+            .unwrap_or_default();
     }
     for new_file in &mut journal.new_files
     {
-        if new_file.copied_hash.is_none()
+        if new_file.copied_hashes.is_empty()
         {
-            new_file.copied_hash = journal
+            new_file.copied_hashes = journal
                 .copy_hashes
                 .get(&destination_identity(&new_file.dest))
-                .cloned();
+                .cloned()
+                .unwrap_or_default();
         }
     }
 }

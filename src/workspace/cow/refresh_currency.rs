@@ -1,6 +1,9 @@
 //! Whether a refreshed modloader.ini makes the environment what a fresh build would, or why it still needs a rebuild.
 
 use crate::model::CowEntryKind;
+use crate::planning::DeploymentExecution;
+use super::archive_edits::{first_outdated_archive, placed_overlay};
+use super::placement_steps::{PlacementStep, StepAction, resolve_steps};
 use super::{Path, CowManifest, AppError, environment_status, state_directory, safe_name, read_profile_json, collect_run_plan_including_runtime, environment_root, BTreeMap, relative_string, entry_key, CowEntry, sha256_file, BTreeSet, PathBuf, base_relative_key, is_skipping_base_modloader};
 
 /// What a refresh makes of a built environment: the `ModLoader` folders it
@@ -35,6 +38,12 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
     {
         return Ok(RefreshCurrency::stale("the game version changed since the build".to_string()));
     }
+    if super::status::is_deployment_strategy_changed(game_root, manifest)
+    {
+        return Ok(RefreshCurrency::stale(
+            "the game's package deploys mod files differently since the build".to_string(),
+        ));
+    }
     let profile_path = state_directory(game_root)
         .join("profiles")
         .join(format!("{}.json", safe_name(profile_name)));
@@ -46,13 +55,30 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
         ));
     }
     let plan = collect_run_plan_including_runtime(game_root, profile_name)?;
-    let planned = match planned_files(game_root, &plan.placements)
+    let steps = DeploymentExecution::for_game(game_root)
+        .and_then(|deployment| return resolve_steps(&deployment, game_root, &plan.placements));
+    let steps = match steps
+    {
+        Ok(steps) => steps,
+        Err(err) => return Ok(RefreshCurrency::stale(format!("a build would be refused: {err}"))),
+    };
+    let planned = match planned_files(&steps)
     {
         Ok(planned) => planned,
         Err(reason) => return Ok(RefreshCurrency::stale(reason)),
     };
-    let recorded = effective_overlay(&manifest.overlay);
-    if let Some(reason) = first_unbuilt_placement(&planned, &recorded)?
+    let merged = match super::semantic_merges::merges_by_entry_key(game_root, profile_name)
+    {
+        Ok(merged) => merged,
+        Err(err) => return Ok(RefreshCurrency::stale(format!("a build would be refused: {err}"))),
+    };
+    if let Some(reason) = first_outdated_archive(&steps, merged.values(), manifest)?
+    {
+        return Ok(RefreshCurrency::stale(reason));
+    }
+    let placed = placed_overlay(manifest);
+    let recorded = effective_overlay(&placed);
+    if let Some(reason) = first_unbuilt_placement(&planned, &recorded, &merged)?
     {
         return Ok(RefreshCurrency::stale(reason));
     }
@@ -65,10 +91,12 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
                 .to_string_lossy()
                 .replace('\\', "/");
         });
+    let loader_folders = crate::planning::LoaderFolders::of_game(game_root);
     let ignore_folders = match leftover_modloader_folders(
         &planned,
         &recorded,
         runtime_ini_key.as_deref(),
+        &loader_folders,
     )
     {
         Ok(folders) => folders,
@@ -79,6 +107,7 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
         environment: &environment_root(game_root, profile_name),
         manifest,
         in_place: &plan.in_place,
+        loader_folders: &loader_folders,
     };
     if let Some(reason) = changed_in_place_file(&in_place)
     {
@@ -98,24 +127,31 @@ pub(super) struct PlannedFile<'a>
 }
 
 /// The file each game-relative path ends up holding: a later placement to a
-/// path overwrites an earlier one, as the build copies them in order.
+/// path overwrites an earlier one, as the build copies them in order. Files
+/// the strategy leaves out, or puts into an archive, hold no path.
 pub(super) fn planned_files<'a>(
-    game_root: &Path,
-    placements: &'a [super::super::run_plan::RunPlanPlacement],
+    steps: &[PlacementStep<'a>],
 ) -> Result<BTreeMap<String, PlannedFile<'a>>, String>
 {
     let mut planned = BTreeMap::new();
-    for placement in placements
+    for step in steps
     {
-        let Ok(relative) = placement.destination.strip_prefix(game_root) else {
-            return Err(format!(
-                "`{}` places {} outside the game folder",
-                placement.mod_id,
-                placement.destination.display()
-            ));
-        };
-        let path = relative_string(relative);
-        planned.insert(entry_key(&path), PlannedFile { path, placement });
+        match step.action
+        {
+            StepAction::LeaveOut | StepAction::EditArchive(_) => continue,
+            StepAction::Outside =>
+            {
+                return Err(format!(
+                    "`{}` places {} outside the game folder",
+                    step.placement.mod_id,
+                    step.relative.display()
+                ));
+            }
+            StepAction::Copy | StepAction::Link | StepAction::Missing =>
+            {}
+        }
+        let path = relative_string(&step.relative);
+        planned.insert(entry_key(&path), PlannedFile { path, placement: step.placement });
     }
     return Ok(planned);
 }
@@ -127,10 +163,12 @@ pub(super) fn effective_overlay(overlay: &[CowEntry]) -> BTreeMap<String, &CowEn
 }
 
 /// The first placed file the environment does not hold as the build would
-/// copy it now: missing, from another mod, or with other bytes.
+/// copy it now: missing, from another mod, or with other bytes. A file the
+/// build merges holds the merged bytes instead of its mod's own.
 pub(super) fn first_unbuilt_placement(
     planned: &BTreeMap<String, PlannedFile<'_>>,
     recorded: &BTreeMap<String, &CowEntry>,
+    merged: &BTreeMap<String, crate::workspace::DeployableMerge>,
 ) -> Result<Option<String>, AppError>
 {
     for (key, file) in planned
@@ -146,8 +184,12 @@ pub(super) fn first_unbuilt_placement(
         {
             return Ok(Some(format!("{} from `{mod_id}` lost its source", file.path)));
         }
-        let source_hash = sha256_file(&file.placement.source)?;
-        if entry.sha256.as_deref() != Some(source_hash.as_str())
+        let built_hash = match merged.get(key).filter(|deployable| return deployable.winner == mod_id)
+        {
+            Some(deployable) => deployable.merge.sha256.clone(),
+            None => sha256_file(&file.placement.source)?,
+        };
+        if entry.sha256.as_deref() != Some(built_hash.as_str())
         {
             return Ok(Some(format!("{} from `{mod_id}` changed since the build", file.path)));
         }
@@ -163,12 +205,13 @@ pub(super) fn leftover_modloader_folders(
     planned: &BTreeMap<String, PlannedFile<'_>>,
     recorded: &BTreeMap<String, &CowEntry>,
     runtime_ini_key: Option<&str>,
+    loader_folders: &crate::planning::LoaderFolders,
 ) -> Result<Vec<String>, String>
 {
-    let used: BTreeSet<String> = planned
-        .values()
-        .filter_map(|file| modloader_folder_of(&file.path))
-        .map(str::to_lowercase)
+    let used: BTreeSet<String> = loader_folders
+        .mod_folders_of_files(planned.values().map(|file| return file.path.as_str()))
+        .into_iter()
+        .map(|folder| return folder.to_lowercase())
         .collect();
     let mut folders: BTreeMap<String, String> = BTreeMap::new();
     let leftovers = recorded
@@ -180,14 +223,11 @@ pub(super) fn leftover_modloader_folders(
             .mod_id
             .as_deref()
             .map_or_else(|| "a patch".to_string(), |id| format!("`{id}`"));
-        let Some(folder) = modloader_folder_of(&entry.path).filter(|folder| !folder.starts_with('.')) else {
-            let loader_label = crate::model::ContentCategory::viewer_label(
-                crate::model::ContentViewerKind::LoaderFolders,
-                "Loader",
-            );
+        let Some(folder) = loader_folders.mod_folder_of_file(&entry.path) else {
             return Err(format!(
-                "{} from {owner} is no longer placed, and outside a {loader_label} mod folder it still loads",
-                entry.path
+                "{} from {owner} is no longer placed, and outside a {} mod folder it still loads",
+                entry.path,
+                loader_folders.label()
             ));
         };
         if used.contains(&folder.to_lowercase())
@@ -197,23 +237,11 @@ pub(super) fn leftover_modloader_folders(
                 entry.path
             ));
         }
-        folders.insert(folder.to_lowercase(), folder.to_string());
+        folders.insert(folder.to_lowercase(), folder);
     }
     return Ok(folders.into_values().collect());
 }
 
-/// The mod folder a game-relative path lies in under `modloader/`, when it
-/// is a file inside one.
-pub(super) fn modloader_folder_of(path: &str) -> Option<&str>
-{
-    let mut parts = path.split(['/', '\\']);
-    let first = parts.next()?;
-    let folder = parts.next()?;
-    let is_inside = crate::constants::is_loader_folder_word(first)
-        && !folder.is_empty()
-        && parts.next().is_some();
-    return is_inside.then_some(folder);
-}
 
 /// Whether a file the environment holds is a copy the profile no longer
 /// places, rather than the manager's own ini or a file never copied.
@@ -237,6 +265,7 @@ pub(super) struct InPlaceCheck<'a>
     pub(super) environment: &'a Path,
     pub(super) manifest: &'a CowManifest,
     pub(super) in_place: &'a [PathBuf],
+    pub(super) loader_folders: &'a crate::planning::LoaderFolders,
 }
 
 /// The first file used in place whose environment copy no longer matches:
@@ -265,6 +294,6 @@ pub(super) fn changed_in_place_file(check: &InPlaceCheck<'_>) -> Option<String>
         .manifest
         .base
         .iter()
-        .find(|entry| is_skipping_base_modloader(Path::new(&entry.path)) && !kept.contains(&entry_key(&entry.path)));
+        .find(|entry| is_skipping_base_modloader(Path::new(&entry.path), check.loader_folders) && !kept.contains(&entry_key(&entry.path)));
     return dropped.map(|entry| format!("{} is from a mod the profile no longer uses in place", entry.path));
 }

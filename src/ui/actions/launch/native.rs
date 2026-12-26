@@ -5,7 +5,7 @@ use super::super::super::san_andreas_mod_ui::{
     ActiveRun, LaunchSaveSet, SanAndreasModUi, SteamHandoff,
     TaskResult,
 };
-use super::{log_warn, launch_external_tool_from_arguments, PathBuf, DeploymentMode, CowBuildOptions, ForceMode, rebuild_environment_with_options, build_environment_with_options, launch_environment, LaunchWait, set_active_profile, AppError, profile_launch_settings, profile_online_policy, online_launch_gate, profile_variant, profile_launch_executable, game_executable_path_for_launch, acquire_run_lock, Path, BTreeMap, RunLock, materialize_profile_for_run_preflighted_with_force, Activation, remember_pending_run, rollback_journal, resolve_save_policy, SavePolicyOverrides, snapshot_saves, unix_now, launch_game_executable_with_launcher, GameLaunch, txid_from_journal, forget_pending_run, RunOutcome, RUN_RESULT_LAUNCH_FAILED, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory};
+use super::{log_warn, launch_external_tool_from_arguments, PathBuf, DeploymentMode, CowBuildOptions, ForceMode, rebuild_environment_with_options, build_environment_with_options, launch_environment, LaunchWait, set_active_profile, AppError, profile_launch_settings, profile_online_policy, online_launch_gate, profile_variant, profile_launch_executable, game_executable_path_for_launch, acquire_run_lock, Path, BTreeMap, RunLock, materialize_profile_for_run_preflighted_with_force, Activation, remember_pending_run, rollback_journal, resolve_save_policy, SavePolicyOverrides, unix_now, launch_game_executable_with_launcher, GameLaunch, txid_from_journal, forget_pending_run, RunOutcome, RUN_RESULT_LAUNCH_FAILED, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory};
 
 impl SanAndreasModUi
 {
@@ -285,6 +285,10 @@ pub(in crate::ui::actions) fn launch_prepared_profile(
         launcher,
         run_lock,
     } = prepared;
+    // Which saves this launch keeps a copy of is settled before anything is
+    // copied: a save strategy that cannot say stops the launch here.
+    let save_policy = resolve_save_policy(game_root, profile, &SavePolicyOverrides::default());
+    let save_snapshot = crate::workspace::RunSnapshot::settle(&save_policy)?;
     let journal = materialize_profile_for_run_preflighted_with_force(
         game_root,
         profile,
@@ -317,11 +321,7 @@ pub(in crate::ui::actions) fn launch_prepared_profile(
     // Capture the saves before the session starts. The manual button exists, but
     // a launch must not depend on remembering it; the snapshot is taken only
     // after materialization succeeded, and unchanged saves reuse the newest one.
-    let save_policy = resolve_save_policy(game_root, profile, &SavePolicyOverrides::default());
-    if let Err(err) = snapshot_saves(game_root, profile, &save_policy, "launch")
-    {
-        log_warn!("save snapshot failed (continuing): {err}");
-    }
+    save_snapshot.take(game_root, profile, "launch");
     let started_unix = unix_now();
     return match launch_game_executable_with_launcher(GameLaunch {
         game_root,

@@ -171,6 +171,7 @@ fn more_modloader_folders_than_the_priority_limit_keep_their_order()
             folder_overrides: &BTreeMap::new(),
             ignore_files: &[],
             modloader_root: &modloader,
+            loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
         },
     )
     .fixture("render profile")
@@ -230,6 +231,7 @@ fn a_folder_priority_pinned_above_the_limit_outranks_the_others()
             folder_overrides: &pinned,
             ignore_files: &[],
             modloader_root: &modloader,
+            loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
         },
     )
     .fixture("render profile")

@@ -3,3 +3,18 @@ id = "gta-iv.save-recency"
 module = "domain.wasm"
 contract = "1.0"
 operations = ["save_recency"]
+
+[[plugin]]
+id = "gta-iv.diagnose"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["diagnose"]
+
+# Reads the game's archives. Every one the game ships has an encrypted table of
+# contents, so the plugin refuses to rewrite them and says why.
+[[plugin]]
+id = "gta-iv.archive-format"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["archive_format"]
+archive_extensions = ["rpf"]

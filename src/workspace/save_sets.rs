@@ -27,8 +27,9 @@ use self::object_store::{ensure_objects_from_manifest, save_content_store};
 pub(crate) use self::index_files::{read_save_set_index, write_save_set_index, is_save_set_present, list_save_sets, find_revision};
 use self::index_files::{write_meta, read_meta, read_summary};
 pub(crate) use self::manifests::{is_cloud_sync_path, is_unowned_save_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences, manifests_content_equal};
-pub(crate) use self::save_times::{apply_manifest_timestamps, effective_mtimes, file_mtime_nanos, set_file_mtime_nanos};
-#[cfg(all(test, feature = "game-support"))]
+pub(crate) use self::save_times::{apply_manifest_timestamps, file_mtime_nanos, set_file_mtime_nanos};
+use self::save_times::{SaveRecency, effective_mtimes};
+#[cfg(test)]
 pub(crate) use self::save_times::sample_gta_iv_save_bytes;
 use self::manifests::is_manifest_path_safe;
 pub(crate) use self::revision_store::is_revision_present;

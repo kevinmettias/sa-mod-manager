@@ -84,7 +84,8 @@ pub(crate) struct CowManifest
     /// True when the environment was built entirely from copies. Hardlinked
     /// base files share storage with the install, so an in-place write through
     /// the environment can reach the base; older manifests compute this from
-    /// `stats.linked_base_files`.
+    /// `stats.linked_base_files`. Mod files the package's strategy links share
+    /// theirs with the library in the same way.
     #[serde(default)]
     pub(crate) write_isolated: bool,
     /// Stable digest of the environment's inputs (profile configuration, base
@@ -95,7 +96,28 @@ pub(crate) struct CowManifest
     pub(crate) recipe_sha256: String,
     pub(crate) base: Vec<CowEntry>,
     pub(crate) overlay: Vec<CowEntry>,
+    /// The deployment strategy that placed the overlay
+    /// (`DeploymentExecution::identity`). Absent when it was plain copying, as
+    /// in every manifest written before builds followed the strategy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) deployment_strategy: Option<String>,
+    /// Archives the strategy put mod files into. Each also has an overlay
+    /// entry with the edited file's own hash.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) edited_archives: Vec<super::archive_edits::CowEditedArchive>,
     pub(crate) stats: CowStats,
+}
+
+impl CowManifest
+{
+    /// Whether no file was linked: to the install for the game's own, or to
+    /// the mod library by a strategy that links. A program that writes into a
+    /// linked file through the environment changes the other name's file too.
+    pub(super) fn is_free_of_links(&self) -> bool
+    {
+        return self.stats.base.linked == 0
+            && self.overlay.iter().all(|entry| return entry.nlink.is_none());
+    }
 }
 
 pub(super) fn relative_string(relative: &Path) -> String

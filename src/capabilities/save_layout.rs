@@ -163,7 +163,8 @@ pub(crate) fn parse_save_layout(text: &str) -> Result<SaveLayout, AppError>
 
 /// The loaded package whose save layout has one unique format matching a file.
 /// More than one matching package is an ambiguity error, never a first-package
-/// choice.
+/// choice. A package whose layout cannot be read does not stop another game's
+/// save: its error is returned only when no package matches the file.
 // multi-match-resolution: package save layout routing
 pub(crate) fn unique_package_layout<'a>(
     packages: &'a PackageSet,
@@ -172,6 +173,7 @@ pub(crate) fn unique_package_layout<'a>(
 ) -> Result<Option<(&'a PackageRecord, SaveLayout)>, AppError>
 {
     let mut matches: Vec<(&PackageRecord, SaveLayout)> = Vec::new();
+    let mut unreadable: Option<AppError> = None;
     for record in packages.records()
     {
         if !matches!(&record.outcome, PackageOutcome::Loaded(_))
@@ -183,10 +185,22 @@ pub(crate) fn unique_package_layout<'a>(
         {
             continue;
         }
-        let layout_text = fs::read_to_string(&layout_path)
-            .map_err(|err| return AppError::Usage(format!("read {}: {err}", layout_path.display())))?;
-        let layout = parse_save_layout(&layout_text)
-            .map_err(|err| return AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+        let parsed = fs::read_to_string(&layout_path)
+            .map_err(|err| return AppError::Usage(format!("read {}: {err}", layout_path.display())))
+            .and_then(|text| {
+                return parse_save_layout(&text)
+                    .map_err(|err| return AppError::Usage(format!("package `{}`: {err}", record.id)));
+            });
+        let layout = match parsed
+        {
+            Ok(layout) => layout,
+            Err(err) =>
+            {
+                crate::logging::log_warn!("skipping an unreadable save layout: {err}");
+                unreadable.get_or_insert(err);
+                continue;
+            }
+        };
         if layout.match_file(file_name, size).is_some()
         {
             matches.push((record, layout));
@@ -196,11 +210,15 @@ pub(crate) fn unique_package_layout<'a>(
     {
         let ids: Vec<&str> = matches.iter().map(|(record, _)| return record.id.as_str()).collect();
         return Err(AppError::Usage(format!(
-            "save file `{file_name}` matches more than one package layout ({}); it is ambiguous, so select the package explicitly",
+            "save file `{file_name}` matches more than one package layout ({}); it is ambiguous, so name the game it belongs to (`--game <game folder>` on the saves commands)",
             ids.join(", ")
         )));
     }
-    return Ok(matches.into_iter().next());
+    return match (matches.into_iter().next(), unreadable)
+    {
+        (None, Some(err)) => Err(err),
+        (found, _) => Ok(found),
+    };
 }
 
 fn glob_matches(pattern: &str, name: &str) -> bool

@@ -49,6 +49,7 @@ fn conflict_summary_counts_wins_and_losses_per_mod()
         providers: providers.iter().map(|id| id.to_string()).collect(),
         winner: winner.to_string(),
         winner_override: None,
+        decided_by: None,
         protected: None,
         documentation: false,
         mergeable: false,
@@ -350,6 +351,7 @@ fn conflict_report(target: &str) -> ProfileConflict
         providers: vec!["a".to_string(), "b".to_string()],
         winner: "b".to_string(),
         winner_override: None,
+        decided_by: None,
         protected: None,
         documentation: false,
         mergeable: false,
@@ -366,7 +368,7 @@ fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
         fixture_entry("solo.dat", &["partial"]),
         fixture_entry("readme.txt", &["old", "new"]),
     ];
-    let shadowed = shadowed_mods(&entries, &BTreeMap::new(), None);
+    let shadowed = shadowed_mods(&entries, None);
     assert_eq!(shadowed.len(), 1, "only `old` wins nothing: {shadowed:?}");
     let old = shadowed.first().fixture("one shadowed mod");
     assert_eq!(old.mod_id, "old");
@@ -378,12 +380,13 @@ fn only_a_mod_that_wins_none_of_its_copyable_targets_is_shadowed()
 #[test]
 fn a_mod_with_an_undecided_claim_is_not_called_shadowed()
 {
-    let entries = [fixture_entry("a.dat", &["old", "new"])];
-    let mut winners = BTreeMap::new();
-    winners.insert("a.dat".to_string(), "old".to_string());
-    winners.insert("*.dat".to_string(), "new".to_string());
+    // Two winner rules name different providers of one file.
+    let entries = [ContentEntry {
+        claims: vec!["old".to_string(), "new".to_string()],
+        ..fixture_entry("a.dat", &["old", "new"])
+    }];
     assert!(
-        shadowed_mods(&entries, &winners, None).is_empty(),
+        shadowed_mods(&entries, None).is_empty(),
         "conflicting winner claims are a different problem, not shadowing"
     );
 }
@@ -396,53 +399,4 @@ fn fixture_entry(target: &str, providers: &[&str]) -> ContentEntry
         providers: providers.iter().map(|id| id.to_string()).collect(),
         claims: Vec::new(),
     };
-}
-
-#[test]
-fn custom_conflict_strategy_plugin_resolves_winner_and_mergeability()
-{
-    let root = crate::test_support::test_fixture_root("conflict-plugin");
-    let plugin = crate::test_support::stub_plugin(
-        &root.join("plugin"),
-        "seventh.conflicts",
-        &["resolve_conflicts"],
-        "{\"decisions\":[{\"target\":\"data/handling.cfg\",\"winner\":\"a\",\"mergeable\":true}]}",
-    );
-    let mut conflicts = vec![ProfileConflict {
-        target: "data/handling.cfg".to_string(),
-        providers: vec!["a".to_string(), "b".to_string()],
-        winner: "b".to_string(),
-        winner_override: None,
-        protected: None,
-        documentation: false,
-        mergeable: false,
-    }];
-    let strategy_id =
-        crate::model::StrategyId::parse("seventh-conflicts").expect("valid strategy id");
-    super::super::file_conflicts::apply_custom_conflict_strategy_with_plugin(
-        &plugin,
-        &root,
-        &strategy_id,
-        &mut conflicts,
-    )
-    .expect("custom conflict strategy applies");
-    assert_eq!(conflicts[0].winner, "a");
-    assert!(conflicts[0].mergeable);
-
-    let bad_plugin = crate::test_support::stub_plugin(
-        &root.join("bad-plugin"),
-        "seventh.bad-conflicts",
-        &["resolve_conflicts"],
-        "{\"decisions\":[{\"target\":\"data/handling.cfg\",\"winner\":\"missing\"}]}",
-    );
-    let bad_id = crate::model::StrategyId::parse("bad-conflicts").expect("valid strategy id");
-    let error = super::super::file_conflicts::apply_custom_conflict_strategy_with_plugin(
-        &bad_plugin,
-        &root,
-        &bad_id,
-        &mut conflicts,
-    )
-    .expect_err("winner outside the providers is refused");
-    assert!(error.to_string().contains("not one of its providers"), "{error}");
-    fs::remove_dir_all(&root).expect("remove fixture root");
 }

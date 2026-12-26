@@ -99,7 +99,7 @@ impl SanAndreasModUi
         {
             match self.resolve_save_roots_for_ui(&self.selected_profile)
             {
-                Ok((roots, adapter)) =>
+                Ok(Some((roots, adapter))) =>
                 {
                     self.pending_vault_choice = Some(PendingVaultChoice {
                         profile: self.selected_profile.clone(),
@@ -112,12 +112,13 @@ impl SanAndreasModUi
                         "choose how to initialize this profile's save vault".to_string();
                     return;
                 }
+                // The launch below finds no folder either and stays unmanaged.
+                Ok(None) =>
+                {}
                 Err(err) =>
                 {
-                    self.status = format!(
-                        "no save root to manage ({err}); launching with the live saves \
-                         unmanaged"
-                    );
+                    self.record_error(err);
+                    return;
                 }
             }
         }

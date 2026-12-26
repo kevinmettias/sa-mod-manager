@@ -43,7 +43,7 @@ fn single_file_roots_index_their_file_names()
         },
     ];
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     // Two different single-file roots at the game root are distinct targets,
     // never one empty path shared by both.
     assert!(!index.entries.iter().any(|entry| entry.target.is_empty()));
@@ -81,7 +81,7 @@ fn spellings_of_one_target_folder_index_as_one_target()
         })
         .collect();
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
 
     assert_eq!(index.entries.len(), 1, "{:?}", index.entries);
     let entry = index.entries.first().expect("the shared entry");
@@ -118,7 +118,7 @@ fn later_mod_wins_a_conflicting_target_and_is_flagged()
         },
     ];
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     assert_eq!(index.entries.len(), 1);
     let entry = index.entries.first().expect("the shared entry");
     assert_eq!(entry.target, "data/handling.cfg");
@@ -156,7 +156,7 @@ fn case_variant_targets_are_one_conflict()
             roots: vec![install_root_fixture(TestInstallRoot { source: "data", target: ".", kind: "direct" })],
         },
     ];
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     assert_eq!(
         index.conflict_count(),
         1,
@@ -198,7 +198,7 @@ fn cleo_saves_are_excluded_from_the_content_index()
         },
     ];
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     assert!(
         index.entries.is_empty(),
         "CLEO save data is user data and must not be indexed"
@@ -246,7 +246,7 @@ fn a_large_library_indexes_every_target_and_keeps_the_last_provider()
             })],
         });
     }
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     assert_eq!(index.entries.len(), MOD_COUNT * FILES_PER_MOD + 1);
     let shared = index
         .entries
@@ -287,7 +287,7 @@ fn targets_differing_only_in_non_ascii_case_are_one_conflict()
         })
         .collect();
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
 
     assert_eq!(index.conflict_count(), 1, "one file under two spellings");
     assert_eq!(

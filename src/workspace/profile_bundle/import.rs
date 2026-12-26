@@ -136,10 +136,7 @@ pub(super) fn import_bundle(
         .ok_or_else(|| AppError::Usage("bundle has no profile".to_string()))?;
     // A bundle written before priorities travelled has no such key and says
     // nothing about them; one that has it, even empty, is authoritative.
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+    let loader_label = crate::workspace::loader_label(game_root);
     let priorities: Option<BTreeMap<String, i32>> = bundle
         .get(super::super::modloader_priority::BUNDLE_PRIORITY_KEY)
         .map(|value| {

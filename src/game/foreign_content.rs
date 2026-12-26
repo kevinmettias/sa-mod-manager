@@ -56,8 +56,7 @@ pub(crate) fn refuse_content_for_another_game(made_for: Option<&str>, game_root:
 /// package roots are available.
 fn package_game_display_name(game_id: &str) -> Option<String>
 {
-    let roots = crate::capabilities::platform_package_roots().ok()?;
-    let packages = crate::capabilities::load_packages(&roots).ok()?;
+    let packages = crate::capabilities::package_store::platform_packages()?;
     for record in packages.records()
     {
         let crate::capabilities::PackageOutcome::Loaded(package) = &record.outcome else

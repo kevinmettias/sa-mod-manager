@@ -27,10 +27,7 @@ pub(super) fn handle_modloader_command(arguments: Vec<String>) -> Result<(), App
             }
         }
     }
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+    let loader_label = crate::workspace::loader_label(&game_root);
     if subcommand != "prune"
     {
         return Err(usage_error(&format!(

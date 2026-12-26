@@ -50,7 +50,7 @@ pub(crate) fn preflight_save_session(
                 .unwrap_or(false)
         });
     }
-    let actual_manifests = manifest_for_roots(roots)?;
+    let actual_manifests = manifest_for_roots(game_root, roots)?;
     let mut external_changes = index
         .last_live
         .as_ref()

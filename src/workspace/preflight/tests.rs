@@ -11,6 +11,7 @@ mod deployable_content;
 mod online_policy;
 mod duplicate_plugins;
 mod sa_runtimes;
+mod declared_runtimes;
 mod game_folder_mods;
 mod load_order_rules;
 mod content_hazards;

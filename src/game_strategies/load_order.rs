@@ -1,9 +1,5 @@
-//! Load-order strategy id and policy flags re-exported from the strategies crate.
+//! Load-order strategy id and policy flags a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::LoadOrderStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: LoadOrderStrategy
 pub(crate) enum LoadOrderStrategy
@@ -14,7 +10,6 @@ pub(crate) enum LoadOrderStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl LoadOrderStrategy
 {
     pub(crate) const ALL: [LoadOrderStrategy; 3] = [

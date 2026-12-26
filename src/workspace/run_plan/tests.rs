@@ -30,9 +30,12 @@ fn a_file_bound_for_the_managers_own_state_is_never_previewed_as_a_copy()
         &check,
         &source.join(".SA-Mod-Manager").join("active-profile"),
     )
+    .fixture("judge a manager-state file")
     .decision;
     assert_eq!(decision, RunFileDecision::ManagerState);
-    let ordinary = run_file_decision(&check, &source.join("scripts").join("mod.asi")).decision;
+    let ordinary = run_file_decision(&check, &source.join("scripts").join("mod.asi"))
+        .fixture("judge an ordinary file")
+        .decision;
     assert_eq!(ordinary, RunFileDecision::Copy);
 }
 

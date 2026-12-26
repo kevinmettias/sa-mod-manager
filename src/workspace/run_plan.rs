@@ -25,8 +25,25 @@ pub(crate) struct RunPlanRoot
 pub(crate) struct RunPlanPlacement
 {
     pub(crate) mod_id: String,
+    /// The install root the file came through: a folder, or the file itself
+    /// when the root is a single file.
+    pub(crate) root: PathBuf,
     pub(crate) source: PathBuf,
     pub(crate) destination: PathBuf,
+}
+
+impl RunPlanPlacement
+{
+    /// The folder `source` is named from when a deployment strategy is asked
+    /// about it, as a run names it.
+    pub(crate) fn source_folder(&self) -> &Path
+    {
+        if self.root != self.source
+        {
+            return &self.root;
+        }
+        return crate::reporting::containing_directory(&self.source);
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]

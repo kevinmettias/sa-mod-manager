@@ -2,7 +2,10 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::save_layout::UsedPackage;
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence, Endian};
 use crate::prelude::*;
-use super::layout::{SaveRoute, display_field, route_from_layout};
+use super::layout::{
+    SaveCommandRoute, SaveRoute, display_field, load_route, resolve_save_command_route,
+    route_from_layout,
+};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 
 fn repo_path(parts: &[&str]) -> PathBuf
@@ -55,6 +58,67 @@ fn temp_root(name: &str) -> PathBuf
     ));
     fs::create_dir_all(&root).expect("create test root");
     return root;
+}
+
+/// A layout that describes any `*.career` file as one byte of money.
+const CAREER_LAYOUT: &str = r#"
+[[format]]
+id = "career"
+match = { name_glob = "*.career" }
+route = true
+endian = "little"
+
+[[format.field]]
+path = "money"
+at = 0
+type = "u8"
+"#;
+
+#[test]
+fn a_save_two_games_describe_is_read_by_the_game_the_user_names()
+{
+    let root = temp_root("two-games");
+    let ids = ["alpha-game", "beta-game"];
+    for id in ids
+    {
+        let game = crate::test_support::StubGame {
+            id,
+            operations: &["save_codec"],
+            needle: "",
+            accepted: "{}",
+            refused: "{}",
+            capabilities: &[("save-layout", CAREER_LAYOUT)],
+        };
+        game.write(&root.join("packages"));
+        game.install(&root.join(id));
+    }
+    let packages = crate::test_support::AddedPackages::load(&root.join("packages"));
+    let save = root.join("one.career");
+
+    let error = resolve_save_command_route(&save, &[7], None)
+        .err()
+        .expect("two layouts match")
+        .to_string();
+    for part in ["alpha-game", "beta-game", "--game <game folder>"]
+    {
+        assert!(error.contains(part), "`{part}` in {error}");
+    }
+    assert!(load_route(&save, &[7], None).is_err(), "the read-only views refuse it as well");
+    for id in ids
+    {
+        let game = root.join(id);
+        let SaveCommandRoute::Interpreter(route) =
+            resolve_save_command_route(&save, &[7], Some(&game)).expect("the game settles it")
+        else
+        {
+            panic!("the format is routed to the interpreter");
+        };
+        assert_eq!(route.package.id, id);
+        let viewed = load_route(&save, &[7], Some(&game)).expect("the game settles it");
+        assert_eq!(viewed.expect("the layout matches").package.id, id);
+    }
+    drop(packages);
+    crate::test_support::remove_fixture_tree(&root);
 }
 
 #[test]
@@ -135,7 +199,7 @@ fn sr2_save_layout_interprets_the_fixture_with_literal_values()
     assert!(!cash.in_file_name);
 
     let percent = annotated_field(&annotated, "progress.percent_complete");
-    assert_eq!(percent.confidence, Confidence::Inferred);
+    assert_eq!(percent.confidence, Confidence::Verified);
     assert!(percent.edit.is_none());
 
     let world_objects = annotated
@@ -239,7 +303,7 @@ fn sr2_save_layout_patch_refuses_read_only_bounds_and_writes_derived()
         },
     };
     let error = edit_layout_save(&percent_request).expect_err("read-only progress field is refused");
-    assert!(error.to_string().contains("inferred"), "{error}");
+    assert!(error.to_string().contains("read-only"), "{error}");
 
     let too_much = vec![("player.cash".to_string(), "30000000".to_string())];
     let too_much_request = LayoutPatchRequest {

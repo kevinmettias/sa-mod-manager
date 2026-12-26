@@ -8,6 +8,18 @@ use crate::juiced_log::collect_saints_row_juiced_log_findings;
 use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
+/// Which Saints Row game an install holds; each has checks of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaintsRowEdition
+{
+    /// Saints Row 2, which loads loose mods through the Juiced patch.
+    Juiced,
+    /// The 32-bit Saints Row: The Third.
+    Legacy,
+    /// Saints Row: The Third Remastered.
+    Remastered,
+}
+
 /// Inputs the host resolves before inspecting a Saints Row install.
 pub struct SaintsRowContext<'a>
 {
@@ -28,7 +40,7 @@ pub struct SaintsRowContext<'a>
 
 pub fn collect_saints_row_findings(
     context: &SaintsRowContext<'_>,
-    doctor_profile: &str,
+    edition: SaintsRowEdition,
 ) -> Vec<Finding>
 {
     let game_root = context.game_root;
@@ -178,9 +190,10 @@ pub fn collect_saints_row_findings(
         .push(&mut findings);
     }
     // Juiced is the SR2 patch that loads Mods/<folder> content.
-    if doctor_profile == "volition-juiced"
+    if edition == SaintsRowEdition::Juiced
     {
         let juiced = fs::is_dir(&game_root.join("Juiced"))
+            || fs::is_file(&game_root.join("juiced.ini"))
             || fs::is_file(&game_root.join("JuicedPatch.exe"))
             || fs::is_file(&game_root.join("JuicedSteamXDel.bat"));
         if juiced
@@ -298,7 +311,7 @@ pub fn collect_saints_row_findings(
         collect_saints_row_juiced_log_findings(context, &mut findings);
     }
     // Legacy SR3 is 32-bit too; both launch targets benefit from the 4GB flag.
-    if doctor_profile == "volition-legacy"
+    if edition == SaintsRowEdition::Legacy
     {
         let changelist = (context.read_capped)(
             &game_root.join("changelist.txt"),

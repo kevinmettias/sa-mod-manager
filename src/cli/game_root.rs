@@ -7,6 +7,15 @@ pub(super) const GAME_FLAG: &str = "--game";
 
 pub(super) const GAME_FLAG_REQUIRES_PATH: &str = "--game requires a path";
 
+/// The folder given after `--game` where a command takes the flag to choose
+/// whose package reads a file. The value was resolved and checked on the way in.
+pub(super) fn game_flag_value(value: Option<String>) -> Result<PathBuf, AppError>
+{
+    return value
+        .map(PathBuf::from)
+        .ok_or_else(|| return usage_error(GAME_FLAG_REQUIRES_PATH));
+}
+
 /// Like [`optional_game_root_from_raw_arguments`], but returns `None` when the
 /// user gave no folder, so the UI can fall back to the last-used folder rather
 /// than always forcing the compiled default.

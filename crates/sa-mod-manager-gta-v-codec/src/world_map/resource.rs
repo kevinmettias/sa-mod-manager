@@ -1,0 +1,219 @@
+//! Texture dictionaries inside a game archive, found without the archive's
+//! index.
+//!
+//! A resource starts on a 512-byte block: 16 bytes the reader does not need,
+//! then a raw deflate stream. Inflated, it is a system segment followed by a
+//! graphics segment; a pointer names its segment in its top four bits.
+
+use miniz_oxide::inflate::decompress_to_vec_with_limit;
+
+use super::Archive;
+use super::pixels::PixelFormat;
+use crate::{CodecError, read_u16_le, read_u32_le};
+
+pub(super) const BLOCK_BYTES: usize = 512;
+/// The bytes before a resource's stream.
+pub(super) const RESOURCE_HEADER: usize = 16;
+/// The first system page, which holds a map tile's whole dictionary.
+pub(super) const SYSTEM_PAGE: usize = 0x2000;
+/// Enough packed bytes to inflate the first system page.
+const PAGE_INPUT: usize = SYSTEM_PAGE + 0x400;
+/// The largest system segment a map tile's dictionary may have.
+const MAX_SYSTEM_BYTES: usize = 0x1_0000;
+/// The largest side of one tile; the game's own are 512 and 1024.
+const MAX_TILE_SIDE: usize = 2048;
+const SYSTEM_SEGMENT: u32 = 5;
+const GRAPHICS_START: u32 = 0x6000_0000;
+
+/// Offsets in the dictionary at the start of the system segment.
+const PAGES_POINTER: usize = 0x08;
+const TEXTURE_LIST: usize = 0x30;
+const TEXTURE_COUNT: usize = 0x38;
+/// Offsets in a texture record.
+const PIXEL_BLOCK_COUNT: usize = 0x08;
+const PIXEL_BLOCK_BYTES: usize = 0x0c;
+const WIDTH: usize = 0x18;
+const HEIGHT: usize = 0x1a;
+const FORMAT: usize = 0x1f;
+const LEVELS: usize = 0x22;
+const NAME_POINTER: usize = 0x28;
+const DATA_POINTER: usize = 0x38;
+
+/// Fields of a dynamic deflate block's own header.
+const DYNAMIC_BLOCK: u128 = 2;
+const FIRST_CODE_LENGTH_BIT: u32 = 17;
+const CODE_LENGTH_BITS: u32 = 3;
+/// The most literal and distance codes a header may declare, less their base.
+const MAX_CODE_COUNT: u128 = 29;
+/// What the code lengths of a complete code add up to.
+const COMPLETE_CODE: u32 = 128;
+
+/// One texture's only level, still block-compressed.
+pub(super) struct TextureData
+{
+    pub(super) width: usize,
+    pub(super) height: usize,
+    pub(super) format: PixelFormat,
+    pub(super) blocks: Vec<u8>,
+}
+
+/// Whether a resource with a dynamic deflate stream may start at `block`. The
+/// stream's first code must be complete, which almost no other data is.
+pub(super) fn starts_deflate_stream(block: &[u8]) -> bool
+{
+    let Some(head) = block
+        .get(RESOURCE_HEADER..)
+        .and_then(|bytes| return bytes.first_chunk::<16>())
+    else
+    {
+        return false;
+    };
+    let bits = u128::from_le_bytes(*head);
+    let field = |at: u32, mask: u128| return bits.checked_shr(at).unwrap_or(0) & mask;
+    if field(1, 0b11) != DYNAMIC_BLOCK
+        || field(3, 0x1f) > MAX_CODE_COUNT
+        || field(8, 0x1f) > MAX_CODE_COUNT
+    {
+        return false;
+    }
+    let lengths = u32::try_from(field(13, 0xf)).unwrap_or(0).saturating_add(4);
+    let mut used = 0u32;
+    for index in 0..lengths
+    {
+        let at = FIRST_CODE_LENGTH_BIT.saturating_add(index.saturating_mul(CODE_LENGTH_BITS));
+        let length = u32::try_from(field(at, 0b111)).unwrap_or(0);
+        if length != 0
+        {
+            used = used.saturating_add(COMPLETE_CODE.checked_shr(length).unwrap_or(0));
+        }
+    }
+    return used == COMPLETE_CODE;
+}
+
+/// Read the single texture of the dictionary at `block_at` when `wants` its
+/// name. `None` for every other kind of data.
+pub(super) fn read_texture(
+    archive: &mut Archive<'_>,
+    block_at: u64,
+    wants: &mut dyn FnMut(&str) -> bool,
+) -> Result<Option<TextureData>, CodecError>
+{
+    let stream_at = block_at.saturating_add(RESOURCE_HEADER as u64);
+    let head = archive.read_up_to(stream_at, PAGE_INPUT)?;
+    let Some(record) = TextureRecord::read(&inflate_prefix(&head, SYSTEM_PAGE)) else
+    {
+        return Ok(None);
+    };
+    if !wants(&record.name)
+    {
+        return Ok(None);
+    }
+    let refusal = |reason: &str| {
+        return CodecError::usage(format!("map tile `{}` {reason}", record.name));
+    };
+    let data_bytes = record
+        .data_bytes()
+        .ok_or_else(|| return refusal("has a size or pixel format the map cannot use"))?;
+    let limit = data_bytes.saturating_add(MAX_SYSTEM_BYTES);
+    let packed = archive.read_up_to(stream_at, limit)?;
+    let inflated = decompress_to_vec_with_limit(&packed, limit)
+        .map_err(|_| return refusal("does not inflate to its declared size"))?;
+    // The graphics segment holds nothing but the pixels and ends the resource.
+    let system_bytes = inflated.len().checked_sub(data_bytes).filter(|bytes| {
+        return *bytes >= SYSTEM_PAGE && bytes.checked_rem(SYSTEM_PAGE) == Some(0);
+    });
+    let blocks = system_bytes
+        .and_then(|start| return inflated.get(start..))
+        .ok_or_else(|| return refusal("does not inflate to its declared size"))?;
+    return Ok(Some(TextureData {
+        width: record.width,
+        height: record.height,
+        format: record.format,
+        blocks: blocks.to_vec(),
+    }));
+}
+
+/// What a dictionary with one texture says about it.
+struct TextureRecord
+{
+    name: String,
+    width: usize,
+    height: usize,
+    format: PixelFormat,
+    levels: u8,
+    block_count: usize,
+    block_bytes: usize,
+    data_pointer: u32,
+}
+
+impl TextureRecord
+{
+    fn read(system: &[u8]) -> Option<Self>
+    {
+        system_offset(system, PAGES_POINTER)?;
+        if read_u16_le(system, TEXTURE_COUNT)? != 1
+        {
+            return None;
+        }
+        let list = system_offset(system, TEXTURE_LIST)?;
+        let record = system.get(system_offset(system, list)?..)?;
+        let name = system.get(system_offset(record, NAME_POINTER)?..)?;
+        let name = name.split(|byte| return *byte == 0).next()?;
+        return Some(Self {
+            name: std::str::from_utf8(name).ok()?.to_ascii_lowercase(),
+            width: usize::from(read_u16_le(record, WIDTH)?),
+            height: usize::from(read_u16_le(record, HEIGHT)?),
+            format: PixelFormat::from_code(record.get(FORMAT).copied()?)?,
+            levels: record.get(LEVELS).copied()?,
+            block_count: usize::try_from(read_u32_le(record, PIXEL_BLOCK_COUNT)?).ok()?,
+            block_bytes: usize::try_from(read_u32_le(record, PIXEL_BLOCK_BYTES)?).ok()?,
+            data_pointer: read_u32_le(record, DATA_POINTER)?,
+        });
+    }
+
+    /// The size of the pixels, when the record describes a texture with one
+    /// level at the start of the graphics segment.
+    fn data_bytes(&self) -> Option<usize>
+    {
+        let blocks = blocks_along(self.width)?.checked_mul(blocks_along(self.height)?)?;
+        if self.levels != 1
+            || self.data_pointer != GRAPHICS_START
+            || self.block_count != blocks
+            || self.block_bytes != self.format.block_bytes()
+        {
+            return None;
+        }
+        return blocks.checked_mul(self.block_bytes);
+    }
+}
+
+/// How many 4-pixel blocks lie along one side of a tile.
+fn blocks_along(pixels: usize) -> Option<usize>
+{
+    if pixels == 0 || pixels > MAX_TILE_SIDE || pixels.checked_rem(4)? != 0
+    {
+        return None;
+    }
+    return pixels.checked_div(4);
+}
+
+/// The offset held by the 64-bit system pointer at `at`.
+fn system_offset(bytes: &[u8], at: usize) -> Option<usize>
+{
+    let pointer = read_u32_le(bytes, at)?;
+    if pointer >> 28 != SYSTEM_SEGMENT || read_u32_le(bytes, at.checked_add(4)?)? != 0
+    {
+        return None;
+    }
+    return usize::try_from(pointer & 0x0fff_ffff).ok();
+}
+
+/// The first `limit` bytes of a stream, fewer when it ends or breaks earlier.
+fn inflate_prefix(packed: &[u8], limit: usize) -> Vec<u8>
+{
+    return match decompress_to_vec_with_limit(packed, limit)
+    {
+        Ok(bytes) => bytes,
+        Err(stopped) => stopped.output,
+    };
+}

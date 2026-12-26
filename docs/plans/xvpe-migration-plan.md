@@ -26,8 +26,8 @@ Where the authority lies:
   MM-D14 to MM-D17, MM-D19 to MM-D22 and MM-D23 to MM-D26, and corrections C1
   to C4. It is `f:/repos/xvpe/docs/plans/programs/mod-manager-adapter/README.md`.
 - MM-D12, MM-D13 and MM-D18 are this file's.
-- Steps M5 to M24 (save layouts, raw view, completion, world maps) are
-  specified in full in `docs/plans/save-progress-map.md`; the Saints Row 2
+- Save layouts, raw view, completion and world maps (steps M5 to M24) are
+  described in `docs/plans/save-progress-map.md`; the Saints Row 2
   facts are in `docs/formats/saints-row-2-save.md` and
   `docs/formats/saints-row-2-packfiles.md`.
 - The decision record is `docs/plans/xvpe-migration.md`; the module
@@ -185,33 +185,12 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
   created when a second adapter would otherwise duplicate data (MM-D7). With M3
   they follow MM-D18, and M4 adds its dependency guard.
 - **M5 to M24 - save layouts, raw view, completion and world maps**
-  (MM-D23 to MM-D26). They need no XVPE edge and do not wait on S5:
-  they write `packages/<game>/` in the MM-D18 shape with a `contract =
-  "1.0-draft"` envelope that S5 and S6 later replace, and keep the generic
-  engines in `src/capabilities/` for Phase 2 to move. Full territory,
-  requirements, prohibitions and predicates are in
-  `docs/plans/save-progress-map.md`:
-  - M5 package loading and the boundary guard;
-  - M6 the save-layout interpreter and checksum family;
-  - M7 GTA SA's save layout as data, at parity with the Rust reader;
-  - M8 Saints Row 2's save layout, view and safe edits;
-  - M9 the raw view;
-  - M10 the progress engine and GTA SA's checklist;
-  - M11 the world map and save sync;
-  - M12 Saints Row 2's codecs, checklist and map;
-  - M13 GTA IV and GTA V save research (documents only);
-  - M14 to M18, from the 2026-12-15 audit (M5 to M13 committed, green on
-    synthetic data, failing on the owner's real data): Saints Row 2's codecs
-    on the real formats, GTA SA's layout at parity on real saves, saves routing
-    by format, shipping and finding the packages, and end-to-end acceptance on
-    the owner's data. They come before any new game or feature, and a step is
-    done only when its real-data check passes;
-  - M19 to M24, from the 2026-12-16 review (M14, M15 and M17 verified; M16
-    and M18 open; GTA IV, GTA V and Saints Row 3 packages landed without a
-    step): one default save and live sync, the app's Saves panel for every
-    package game, an IGN-style Map view with calibration, Saints Row 2's
-    progress state and GTA SA's true 100% (both mapped with the owner in
-    game), and GTA IV and GTA V maps (research first).
+  (MM-D23 to MM-D26), built between 2026-12-14 and 2026-12-25. They need no XVPE
+  edge and do not wait on S5: they write `packages/<game>/` in the MM-D18 shape
+  with a `contract = "1.0-draft"` envelope that S5 and S6 later replace, and keep
+  the generic engines in `src/capabilities/` for Phase 2 to move.
+  `docs/plans/save-progress-map.md` says what works, how the data is written, what
+  was decided and what is left; the text of the steps is in its git history.
 
   Launch and deployment reach the packages through M3 and M4; the owner
   confirmed on 2026-12-14 that everything game-specific, launch and deployment
@@ -488,6 +467,6 @@ afterwards, one game or nothing, is the owner's choice.
     and GTA V;
   - all of it modular: games added without a host update and the reverse,
     launch and deployment included;
-  - steps M5 to M13, specified in `docs/plans/save-progress-map.md`; the Saints
+  - steps M5 to M13, now summed up in `docs/plans/save-progress-map.md`; the Saints
     Row 2 save format, checksum and completion figure measured and recorded in
     `docs/formats/saints-row-2-save.md`.

@@ -1,7 +1,7 @@
 //! The bottom status bar: task progress, readiness and the latest status line.
 
 use eframe::egui;
-use crate::prelude::{ContentCategory, ContentViewerKind};
+use crate::prelude::{ContentCategory, RuntimeCapability};
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
 use super::super::widgets::selected_profile_entries;
 use super::{readiness_label, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
@@ -93,7 +93,9 @@ impl SanAndreasModUi
                 {
                     ui.separator();
                     let warn = ui.visuals().warn_fg_color;
-                    let label = ContentCategory::for_viewer(ContentViewerKind::LoaderFolders)
+                    let label = self
+                        .content_categories()
+                        .for_capability(RuntimeCapability::FolderPriorities)
                         .map(|category| return category.short_label())
                         .unwrap_or_else(|| return "Loader".to_string());
                     ui.colored_label(warn, format!("{label} {} err", log.errors.len()))
@@ -111,7 +113,7 @@ impl SanAndreasModUi
                 {
                     ui.separator();
                     let warn = ui.visuals().warn_fg_color;
-                    let category = ContentCategory::for_viewer(ContentViewerKind::ScriptCompanions);
+                    let category = self.content_categories().for_capability(RuntimeCapability::ScriptInventory);
                     let label = category
                         .as_ref()
                         .map(|category| return category.short_label())

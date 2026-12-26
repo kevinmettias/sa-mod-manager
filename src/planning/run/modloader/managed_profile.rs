@@ -1,7 +1,7 @@
 //! Writing the run's manager-owned `SAMM_<profile>` section (priorities, `IgnoreMods`, `IgnoreFiles`) into `modloader.ini`.
 
 use super::super::super::content::{
-    ModLoaderManagedProfileRender, modloader_active_profile,
+    LoaderFolders, ModLoaderManagedProfileRender, modloader_active_profile,
     modloader_managed_profile_name, modloader_priority_limit, render_modloader_managed_profile,
     set_folder_config_profile,
 };
@@ -21,6 +21,7 @@ pub(in crate::planning::run) struct ModLoaderPriorityRunContext<'a>
     pub(in crate::planning::run) profile_name: &'a str,
     pub(in crate::planning::run) game_root: &'a Path,
     pub(in crate::planning::run) backup_root: &'a Path,
+    pub(in crate::planning::run) ledger: &'a crate::planning::DeploymentLedger,
     pub(in crate::planning::run) activate: bool,
 }
 
@@ -67,12 +68,13 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
     let existing_ref = existing.as_deref().unwrap_or("");
     let crlf = existing_ref.contains("\r\n");
     let ini_limit = modloader_priority_limit(existing_ref);
-    let mut folders = modloader_folder_priorities(context.entries, ini_limit)?;
+    let loader_folders = LoaderFolders::of_game(context.game_root);
+    let mut folders = modloader_folder_priorities(context.entries, ini_limit, &loader_folders)?;
     // Disabled modloader mods still sitting in `modloader/` (a persistent install)
     // are expressed as IgnoreMods so ModLoader skips them; never ignore a folder an
     // enabled mod is actively using.
     let mut ignore_folders =
-        undeployed_modloader_folders(context.game_root, context.profile_name, &folders.priorities)?;
+        undeployed_modloader_folders(&context, &loader_folders, &folders.priorities)?;
     let deployed_folders = deployed_modloader_folders(&layout.folder);
     let overrides =
         read_modloader_overrides(&state_directory(context.game_root), context.profile_name);
@@ -153,7 +155,8 @@ pub(in crate::planning::run) fn write_modloader_priorities_for_run(
         game_root: context.game_root,
         backup_root: context.backup_root,
         journal,
-        deployment: crate::planning::DeploymentExecution::default(),
+        deployment: crate::planning::DeploymentExecution::for_generated_files(),
+        ledger: context.ledger,
     };
     return apply_generated_bytes_with_journal(&bytes, &ini_path, &mut copy_context);
 }
@@ -169,15 +172,10 @@ pub(crate) fn render_profile_modloader_ini(
         folder_overrides,
         ignore_files,
         modloader_root,
+        loader_folders,
     } = render;
-    let mut ordered: Vec<ProfileModEntry> = entries.to_vec();
-    ordered.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
     let ini_limit = super::super::super::content::modloader_priority_limit(existing);
-    let mut folders = modloader_folder_priorities(&ordered, ini_limit)?;
+    let mut folders = modloader_folder_priorities(entries, ini_limit, loader_folders)?;
     let mut ignore_folders: Vec<String> = Vec::new();
     apply_folder_overrides(&mut folders, folder_overrides, &mut ignore_folders);
     let FolderPriorities { priorities: folder_priorities, limit } = folders;
@@ -210,10 +208,13 @@ pub(crate) fn render_profile_modloader_ini(
 /// The profile data a ModLoader ini render reads.
 pub(crate) struct ModloaderRender<'a>
 {
+    /// The entries in deployment order (`crate::planning::order_profile`).
     pub(crate) entries: &'a [ProfileModEntry],
     pub(crate) folder_overrides: &'a BTreeMap<String, i32>,
     pub(crate) ignore_files: &'a [String],
     pub(crate) modloader_root: &'a Path,
+    /// Where the game's loader reads its mods from.
+    pub(crate) loader_folders: &'a LoaderFolders,
 }
 
 /// Folder names physically present under a `modloader/` directory. ModLoader
@@ -249,14 +250,14 @@ pub(in crate::planning::run) fn deployed_modloader_folders(modloader_root: &Path
 /// active mod. Reads the full (unfiltered) profile; an entry whose config is
 /// missing or unreadable is skipped rather than failing the run.
 pub(in crate::planning::run) fn undeployed_modloader_folders(
-    game_root: &Path,
-    profile_name: &str,
+    context: &ModLoaderPriorityRunContext<'_>,
+    loader_folders: &LoaderFolders,
     enabled_priorities: &BTreeMap<String, i32>,
 ) -> Result<Vec<String>, AppError>
 {
-    let profile_path = state_directory(game_root)
+    let profile_path = state_directory(context.game_root)
         .join("profiles")
-        .join(format!("{profile_name}.json"));
+        .join(format!("{}.json", context.profile_name));
     let profile = read_profile_json(&profile_path)?;
     let enabled: BTreeSet<String> = enabled_priorities.keys().cloned().collect();
     let mut ignore: BTreeSet<String> = BTreeSet::new();
@@ -272,7 +273,7 @@ pub(in crate::planning::run) fn undeployed_modloader_folders(
         {
             continue;
         }
-        for folder in modloader_folders_of(&config, &entry.root_overrides)
+        for folder in modloader_folders_of(&config, &entry.root_overrides, loader_folders)
         {
             if !enabled.contains(&folder)
             {

@@ -1,0 +1,5 @@
+[[plugin]]
+id = "saints-row-3-remastered.diagnose"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["diagnose"]

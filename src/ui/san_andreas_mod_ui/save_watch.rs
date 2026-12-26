@@ -1,5 +1,5 @@
 //! Polls the live save root and save-set object store while the window is open,
-//! refreshing the Completion and Map panels after a save write settles.
+//! refreshing the Saves, Completion and Map panels after a save write settles.
 
 use super::{Duration, Instant, PathBuf, SanAndreasModUi};
 use crate::capabilities::world_map::watcher::SaveWatcher;
@@ -55,9 +55,33 @@ impl SanAndreasModUi
         {
             return;
         }
-        let install_root = self.game_root();
-        self.completion.refresh_after_save_change(&install_root);
-        self.map_panel.refresh_after_save_change(&install_root);
+        self.saves_changed_on_disk();
+    }
+
+    /// Show what the save folder holds now. The panels read the save again when
+    /// they are next drawn.
+    pub(in crate::ui) fn saves_changed_on_disk(&mut self)
+    {
+        self.save_source.read_again();
+        if self.save_panel.policy.is_some()
+        {
+            self.refresh_save_files();
+        }
+    }
+
+    /// Point the save panels at the open game folder and profile, dropping what
+    /// they show for another one.
+    pub(super) fn follow_open_game(&mut self)
+    {
+        let game_root = self.game_root();
+        if !self.save_source.open_for(&game_root, &self.selected_profile)
+        {
+            return;
+        }
+        self.completion.open_game(&game_root);
+        self.map_panel.close_game();
+        self.save_panel.policy = None;
+        self.save_panel.newest = None;
     }
 
     fn save_watch_roots(&self) -> Vec<PathBuf>
@@ -69,11 +93,14 @@ impl SanAndreasModUi
             &crate::workspace::SavePolicyOverrides::default(),
         );
         let mut roots = Vec::new();
-        if let Some(root) = policy.save_root
+        if let Some(root) = policy.save_root.as_ref()
         {
-            roots.push(root);
+            roots.push(root.clone());
         }
-        roots.push(crate::workspace::save_objects_root(&game_root));
+        // The whole save-set folder: switching a set's revision writes only its
+        // index, not a new object.
+        let objects = crate::workspace::save_objects_root(&game_root);
+        roots.push(objects.parent().map_or_else(|| return objects.clone(), std::path::Path::to_path_buf));
         roots.sort();
         roots.dedup();
         return roots;

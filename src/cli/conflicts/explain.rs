@@ -4,11 +4,6 @@ use super::{AppError, parse_line_limit, GAME_FLAG, usage_error, GAME_FLAG_REQUIR
 
 pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
-    let not_loader_label = format!("(not a {loader_label} folder)");
     let mut json = false;
     let mut diff = false;
     let mut patch_template = false;
@@ -106,6 +101,8 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
         println!("{text}");
         return Ok(());
     }
+    let loader_label = crate::workspace::loader_label(&game_root);
+    let not_loader_label = format!("(not a {loader_label} folder)");
     println!("query: {}", explanation.query);
     println!("profile: {}", explanation.profile);
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it

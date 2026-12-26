@@ -1,7 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-use super::copy_journal::{apply_generated_bytes_with_journal, sync_journal, write_journal_preamble};
+use super::copy_journal::{DeployAction, DeploymentExecution, DeploymentLedger, OwedArchiveEdit, apply_generated_bytes_with_journal, apply_owed_archive_edits, sync_journal, write_journal_preamble};
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
 
 /// Rewrite one game file (for example `modloader/modloader.ini`) through the
@@ -46,6 +46,16 @@ pub(crate) fn rewrite_game_file_journaled(
         )));
     }
     ensure_state(rewrite.game_root)?;
+    let _packages = crate::planning::hold_packages();
+    let deployment = DeploymentExecution::for_permanent_files(rewrite.game_root)?;
+    // The strategy is asked before the transaction is claimed, so a refusal
+    // leaves no journal behind. A rewrite that changes nothing asks nothing.
+    let staged = if unchanged { None } else { stage_for_plugin(&deployment, &rewrite)? };
+    let archive_edit = match &staged
+    {
+        Some(staged) => archive_edit_for(&deployment, &rewrite, staged)?,
+        None => None,
+    };
     let ClaimedTransaction {
         txid,
         journal_path,
@@ -60,15 +70,103 @@ pub(crate) fn rewrite_game_file_journaled(
     writeln!(journal, "mode=manual-edit")?;
     writeln!(journal, "description={}", escape_value(rewrite.description))?;
     writeln!(journal, "created_unix={}", unix_now())?;
+    let ledger = DeploymentLedger::default();
     let mut copy_context = CopyJournalContext {
         game_root: rewrite.game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: crate::planning::DeploymentExecution::default(),
+        deployment,
+        ledger: &ledger,
     };
-    apply_generated_bytes_with_journal(rewrite.content, rewrite.path, &mut copy_context)?;
+    match archive_edit
+    {
+        Some(edit) =>
+        {
+            ledger.owe(edit);
+            apply_owed_archive_edits(&mut copy_context)?;
+        }
+        None => apply_generated_bytes_with_journal(rewrite.content, rewrite.path, &mut copy_context)?,
+    }
     sync_journal(&mut journal)?;
     return Ok(journal_path);
+}
+
+/// The new file, at its own relative path in a folder a strategy plugin may
+/// read. The folder goes when this does.
+struct StagedRewrite
+{
+    folder: PathBuf,
+    relative: PathBuf,
+}
+
+impl Drop for StagedRewrite
+{
+    fn drop(&mut self)
+    {
+        if let Err(err) = fs::remove_dir_all(&self.folder)
+        {
+            log_warn!("could not remove {}: {err}", self.folder.display());
+        }
+    }
+}
+
+/// Write the new file where the package's strategy plugin can be asked about
+/// it. The built-in strategies ask nothing: whether they copy or link mod
+/// files, a rewritten file has no mod file to link to and is written whole.
+fn stage_for_plugin(
+    deployment: &DeploymentExecution,
+    rewrite: &GameFileRewrite<'_>,
+) -> Result<Option<StagedRewrite>, AppError>
+{
+    if !matches!(deployment.strategy(), crate::game::DeploymentStrategy::Custom(_))
+    {
+        return Ok(None);
+    }
+    let relative = rewrite.path.strip_prefix(rewrite.game_root).unwrap_or(rewrite.path).to_path_buf();
+    // One name is enough: the caller holds the run lock.
+    let folder = state_directory(rewrite.game_root).join("staging").join("manual-edit");
+    if folder.exists()
+    {
+        fs::remove_dir_all(&folder).with_context(|| format!("clear {}", folder.display()))?;
+    }
+    let staged = StagedRewrite { folder, relative };
+    let file = staged.folder.join(&staged.relative);
+    fs::create_dir_all(crate::reporting::containing_directory(&file))
+        .with_context(|| format!("create the folder of {}", file.display()))?;
+    fs::write(&file, rewrite.content).with_context(|| format!("write {}", file.display()))?;
+    return Ok(Some(staged));
+}
+
+/// What the strategy plugin makes of the rewrite: `None` to write the file as
+/// it is, or the archive entry it belongs in. A plugin that leaves the file
+/// out refuses the rewrite, because reporting it as done would be untrue.
+fn archive_edit_for(
+    deployment: &DeploymentExecution,
+    rewrite: &GameFileRewrite<'_>,
+    staged: &StagedRewrite,
+) -> Result<Option<OwedArchiveEdit>, AppError>
+{
+    let action = deployment.resolve_action(
+        rewrite.game_root,
+        &staged.folder,
+        &staged.relative,
+        &staged.relative,
+        "",
+    )?;
+    return match action
+    {
+        DeployAction::Copy | DeployAction::Link => Ok(None),
+        DeployAction::ArchiveReplace(edit) => Ok(Some(OwedArchiveEdit {
+            mod_id: String::new(),
+            target: staged.relative.clone(),
+            edit,
+        })),
+        DeployAction::Skip => Err(AppError::Usage(format!(
+            "the deployment strategy `{}` of this game's package leaves {} out; it was not changed",
+            deployment.strategy().id(),
+            staged.relative.display()
+        ))),
+    };
 }
 
 #[cfg(test)]
@@ -76,6 +174,7 @@ mod tests
 {
     use super::*;
     use crate::planning::rollback_journal;
+    use crate::test_support::{ArchiveGame, LEAVES_SLOT_OUT, PUTS_SLOT_IN_PACK, SLOT_FILE, StubStrategy, pack};
 
     #[test]
     fn manual_edit_is_journaled_and_rolls_back()
@@ -181,6 +280,64 @@ mod tests
             .fixture("a rewrite that changes nothing is not refused");
         drop(run_lock);
         fs::remove_dir_all(&root).fixture("remove fixture");
+    }
+
+    #[test]
+    fn a_game_deployed_through_an_overlay_refuses_a_rewrite()
+    {
+        let game = ArchiveGame::install("rewrite-overlay", StubStrategy::BuiltIn("overlay"));
+        let run_lock = crate::planning::acquire_run_lock(&game.root).fixture("lock");
+
+        let error = rewrite_test_game_file(&run_lock, &game.root, &game.pack_path(), "new")
+            .expect_err("an overlay leaves the game folder alone");
+
+        assert!(error.to_string().contains("overlay"), "{error}");
+        assert_eq!(game.pack_bytes(), pack(b"the game's bytes"));
+        assert_eq!(game.journals(), Vec::<PathBuf>::new());
+        drop(run_lock);
+        game.remove();
+    }
+
+    #[test]
+    fn a_rewrite_the_strategy_leaves_out_is_refused()
+    {
+        // Reported as done, the caller would tell the user a change was made
+        // that the game never sees.
+        let game = ArchiveGame::install("rewrite-left-out", LEAVES_SLOT_OUT);
+        let path = game.root.join("data").join(SLOT_FILE);
+        fs::write(&path, "before").fixture("write the game's file");
+        let run_lock = crate::planning::acquire_run_lock(&game.root).fixture("lock");
+
+        let error = rewrite_test_game_file(&run_lock, &game.root, &path, "after")
+            .expect_err("the strategy leaves the file out");
+
+        assert!(error.to_string().contains("leaves"), "{error}");
+        assert_eq!(fs::read_to_string(&path).fixture("read"), "before");
+        assert_eq!(game.journals(), Vec::<PathBuf>::new());
+        assert!(!state_directory(&game.root).join("staging").join("manual-edit").exists());
+        rewrite_test_game_file(&run_lock, &game.root, &path, "before")
+            .fixture("a rewrite that changes nothing asks nothing");
+        drop(run_lock);
+        game.remove();
+    }
+
+    #[test]
+    fn a_rewrite_goes_into_the_archive_the_strategy_names()
+    {
+        let game = ArchiveGame::install("rewrite-into-archive", PUTS_SLOT_IN_PACK);
+        let path = game.root.join("data").join(SLOT_FILE);
+        let run_lock = crate::planning::acquire_run_lock(&game.root).fixture("lock");
+
+        let journal = rewrite_test_game_file(&run_lock, &game.root, &path, "the new contents")
+            .fixture("rewrite");
+
+        assert_eq!(game.pack_bytes(), pack(b"the new contents"));
+        assert!(!path.exists(), "the file is inside the archive instead");
+        assert!(!state_directory(&game.root).join("staging").join("manual-edit").exists());
+        rollback_journal(&journal, &game.root).fixture("rollback");
+        assert_eq!(game.pack_bytes(), pack(b"the game's bytes"));
+        drop(run_lock);
+        game.remove();
     }
 
     fn rewrite_test_game_file(

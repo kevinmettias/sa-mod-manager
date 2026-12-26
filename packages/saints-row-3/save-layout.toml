@@ -10,6 +10,7 @@
 [[format]]
 id = "sr3s-pc"
 match = { name_glob = "*.sr3s_pc", size = 108776 }
+route = true
 struct_size = 0x1AA00
 endian = "little"
 

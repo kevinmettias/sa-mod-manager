@@ -177,7 +177,7 @@ fn a_save_set_manifest_cannot_name_a_file_outside_its_root()
         total_bytes: 7,
     };
 
-    let result = replace_root_from_sources(&save_root, &manifest, |_| object.clone());
+    let result = replace_root_from_sources(&root, &save_root, &manifest, |_| object.clone());
     assert!(result.is_err(), "{escaping} is refused");
     assert!(!outside.exists(), "nothing is written outside the save root");
     fs::remove_dir_all(&root).fixture("remove fixture");
@@ -224,7 +224,7 @@ fn a_restore_replaces_and_removes_saves_marked_read_only()
         total_bytes: size,
     };
 
-    replace_root_from_sources(&save_root, &manifest, |_| object.clone()).fixture("restore");
+    replace_root_from_sources(&root, &save_root, &manifest, |_| object.clone()).fixture("restore");
 
     assert_eq!(fs::read(&kept).fixture("read restored"), b"snapshot");
     assert!(!extra.exists(), "a save the revision does not hold is removed");

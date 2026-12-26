@@ -1,39 +1,64 @@
 //! Open content categories a package declares for grouping materialized files.
 
+use crate::model::RuntimeCapability;
 use crate::prelude::*;
 use std::borrow::Cow;
+use std::cmp::Ordering;
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
+mod viewer;
+
+pub(crate) use self::viewer::{
+    CompanionFiles, ContentViewer, DEFAULT_VIEWER_ID, ViewerBadge, ViewerColumn, ViewerColumnKind,
+    ViewerGrouping, ViewerSection, validate_viewer_id,
+};
 
 /// An open content category id defined by loaded package `categories.toml`
-/// data. The host renders its label, description and viewer kind from that
+/// data. The host renders its label, description and viewer from that
 /// data rather than naming a game family in core.
+///
+/// Two games may use one id for different things, so a category taken from the
+/// categories of a game (`planning::ContentCategories`) carries the rule it
+/// stands for there. A bare id has the meaning shared packages give it. Either
+/// way the id alone says whether two categories are the same one.
 /// open-identity: ContentCategory
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-pub(crate) struct ContentCategory(Cow<'static, str>);
+#[derive(Clone)]
+pub(crate) struct ContentCategory
+{
+    id: Cow<'static, str>,
+    rule: Option<Arc<ContentCategoryRule>>,
+}
 
 impl ContentCategory
 {
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub(crate) const ModLoader: Self = Self(Cow::Borrowed("modloader"));
+    pub(crate) const ModLoader: Self = Self::named("modloader");
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub(crate) const Cleo: Self = Self(Cow::Borrowed("cleo"));
+    pub(crate) const Cleo: Self = Self::named("cleo");
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub(crate) const Asi: Self = Self(Cow::Borrowed("asi"));
+    pub(crate) const Asi: Self = Self::named("asi");
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub(crate) const Text: Self = Self(Cow::Borrowed("text"));
+    pub(crate) const Text: Self = Self::named("text");
     #[cfg(test)]
     #[allow(non_upper_case_globals)]
-    pub(crate) const Data: Self = Self(Cow::Borrowed("data"));
+    pub(crate) const Data: Self = Self::named("data");
+
+    const fn named(id: &'static str) -> Self
+    {
+        return Self { id: Cow::Borrowed(id), rule: None };
+    }
 
     pub(crate) fn parse(text: &str) -> Result<Self, String>
     {
         let trimmed = text.trim();
         super::identifiers::validate_identifier("content category id", trimmed)?;
-        return Ok(Self(Cow::Owned(trimmed.to_string())));
+        return Ok(Self { id: Cow::Owned(trimmed.to_string()), rule: None });
     }
 
     pub(crate) fn from_str(value: &str) -> Option<Self>
@@ -42,35 +67,37 @@ impl ContentCategory
         return crate::settings::content_category_rule(&category).map(|_| category);
     }
 
+    /// The category `rule` declares, with that meaning.
+    pub(crate) fn of_rule(rule: &Arc<ContentCategoryRule>) -> Self
+    {
+        return Self { id: rule.id.id.clone(), rule: Some(Arc::clone(rule)) };
+    }
+
+    /// The category of a file no rule takes, where no package declares a
+    /// fallback.
+    pub(crate) fn uncategorized() -> Self
+    {
+        return Self::named("other");
+    }
+
     pub(crate) fn as_str(&self) -> &str
     {
-        return &self.0;
+        return &self.id;
     }
 
     pub(crate) fn id(&self) -> &str
     {
-        return &self.0;
+        return &self.id;
     }
 
     pub(crate) fn key(&self) -> String
     {
-        return self.0.to_string();
+        return self.id.to_string();
     }
 
-    /// Every declared category in package data order.
-    pub(crate) fn all() -> Vec<ContentCategory>
+    fn rule(&self) -> Option<&ContentCategoryRule>
     {
-        let rules = crate::settings::content_category_rules();
-        if rules.is_empty()
-        {
-            return Self::parse("other").into_iter().collect();
-        }
-        return rules.iter().map(|rule| return rule.id.clone()).collect();
-    }
-
-    fn rule(&self) -> Option<&'static ContentCategoryRule>
-    {
-        return crate::settings::content_category_rule(self);
+        return self.rule.as_deref().or_else(|| return crate::settings::content_category_rule(self));
     }
 
     pub(crate) fn label(&self) -> String
@@ -78,7 +105,7 @@ impl ContentCategory
         return self
             .rule()
             .map(|rule| return rule.label.clone())
-            .unwrap_or_else(|| return self.0.to_string());
+            .unwrap_or_else(|| return self.id.to_string());
     }
 
     pub(crate) fn short_label(&self) -> String
@@ -86,7 +113,7 @@ impl ContentCategory
         return self
             .rule()
             .map(|rule| return rule.short_label.clone())
-            .unwrap_or_else(|| return self.0.to_string());
+            .unwrap_or_else(|| return self.id.to_string());
     }
 
     pub(crate) fn description(&self) -> String
@@ -97,84 +124,69 @@ impl ContentCategory
             .unwrap_or_default();
     }
 
-    pub(crate) fn viewer(&self) -> ContentViewerKind
+    /// How the category's files are shown.
+    pub(crate) fn viewer(&self) -> ContentViewer
     {
         return self
             .rule()
-            .map(|rule| return rule.viewer)
-            .unwrap_or(ContentViewerKind::Grouped);
+            .map_or_else(ContentViewer::grouped, |rule| return rule.viewer.clone());
     }
 
-    pub(crate) fn groups_by_loader_folder(&self) -> bool
+    /// The runtime mechanisms the category's files take part in.
+    pub(crate) fn capabilities(&self) -> Vec<RuntimeCapability>
     {
-        return self.viewer() == ContentViewerKind::LoaderFolders;
+        return self.rule().map(|rule| return rule.capabilities.clone()).unwrap_or_default();
     }
+}
 
-    pub(crate) fn fallback() -> Self
+impl PartialEq for ContentCategory
+{
+    fn eq(&self, other: &Self) -> bool
     {
-        let rules = crate::settings::content_category_rules();
-        if let Some(rule) = rules.iter().find(|rule| return rule.fallback)
-        {
-            return rule.id.clone();
-        }
-        if let Some(rule) = rules.first()
-        {
-            return rule.id.clone();
-        }
-        return Self(Cow::Borrowed("other"));
+        return self.id == other.id;
     }
+}
 
-    // multi-match-resolution: content category viewer lookup
-    pub(crate) fn for_viewer(viewer: ContentViewerKind) -> Option<Self>
+impl Eq for ContentCategory {}
+
+impl PartialOrd for ContentCategory
+{
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering>
     {
-        let mut found: Option<Self> = None;
-        for rule in crate::settings::content_category_rules()
-        {
-            if rule.viewer != viewer
-            {
-                continue;
-            }
-            let ambiguous = found.is_some() && viewer != ContentViewerKind::Grouped;
-            if ambiguous
-            {
-                return None;
-            }
-            if found.is_none()
-            {
-                found = Some(rule.id.clone());
-            }
-        }
-        return found;
+        return Some(self.cmp(other));
     }
+}
 
-    /// The package-declared label for a viewer kind, or a generic fallback.
-    pub(crate) fn viewer_label(viewer: ContentViewerKind, fallback: &str) -> String
+impl Ord for ContentCategory
+{
+    fn cmp(&self, other: &Self) -> Ordering
     {
-        return Self::for_viewer(viewer)
-            .map(|category| return category.label())
-            .unwrap_or_else(|| return fallback.to_string());
+        return self.id.cmp(&other.id);
     }
+}
 
-    /// The category whose package data matches an install-root kind alone.
-    // multi-match-resolution: content category kind lookup
-    pub(crate) fn matching_kind(kind: &str) -> Option<Self>
+impl Hash for ContentCategory
+{
+    fn hash<Hashed: Hasher>(&self, state: &mut Hashed)
     {
-        let lower = kind.trim().to_ascii_lowercase();
-        let mut found: Option<Self> = None;
-        for rule in crate::settings::content_category_rules()
-        {
-            if !rule.match_kinds.iter().any(|candidate| return candidate == &lower)
-            {
-                continue;
-            }
-            let ambiguous = found.is_some();
-            if ambiguous
-            {
-                return None;
-            }
-            found = Some(rule.id.clone());
-        }
-        return found;
+        self.id.hash(state);
+    }
+}
+
+impl Serialize for ContentCategory
+{
+    fn serialize<Target: serde::Serializer>(&self, serializer: Target) -> Result<Target::Ok, Target::Error>
+    {
+        return serializer.serialize_str(&self.id);
+    }
+}
+
+/// Reports print a category this way, so it shows the id and nothing else.
+impl fmt::Debug for ContentCategory
+{
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
+    {
+        return formatter.debug_tuple("ContentCategory").field(&self.id).finish();
     }
 }
 
@@ -182,7 +194,7 @@ impl fmt::Display for ContentCategory
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
     {
-        return formatter.write_str(self.0.as_ref());
+        return formatter.write_str(&self.id);
     }
 }
 
@@ -194,7 +206,10 @@ pub(crate) struct ContentCategoryRule
     pub(crate) label: String,
     pub(crate) short_label: String,
     pub(crate) description: String,
-    pub(crate) viewer: ContentViewerKind,
+    pub(crate) viewer: ContentViewer,
+    /// The runtime mechanisms the category's files take part in, which bring
+    /// their own panels above the viewer. One category owns each.
+    pub(crate) capabilities: Vec<RuntimeCapability>,
     pub(crate) match_kinds: Vec<String>,
     pub(crate) match_roles: Vec<String>,
     pub(crate) match_any_segment_roles: Vec<String>,

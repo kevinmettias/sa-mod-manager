@@ -2,7 +2,7 @@
 
 use crate::adapter_codecs::ExternalCodec;
 use crate::capabilities::package_store::ExternalPluginSpec;
-use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::{MapImage, MarkerPosition};
 use crate::prelude::{AppError, Path};
 use sa_mod_manager_plugin_host as host;
 
@@ -149,10 +149,23 @@ pub(crate) fn decrypt_save(
 pub(crate) fn marker_positions(
     codec: &ExternalCodec,
     install_root: &Path,
-) -> Result<Option<Vec<[f64; 2]>>, AppError>
+) -> Result<Option<Vec<MarkerPosition>>, AppError>
 {
     let codec = host_codec(codec);
-    return host::marker_positions(&codec, install_root).map_err(map_error);
+    return host::marker_positions(&codec, install_root)
+        .map(|positions| positions.map(host_positions))
+        .map_err(map_error);
+}
+
+fn host_positions(positions: Vec<host::MarkerPosition>) -> Vec<MarkerPosition>
+{
+    return positions
+        .into_iter()
+        .map(|position| MarkerPosition {
+            id: position.id,
+            world: position.world,
+        })
+        .collect();
 }
 
 fn native_codec(codec_id: &str) -> host::ExternalCodec
@@ -223,8 +236,10 @@ pub(crate) fn native_marker_positions(
     plugin: &dyn host::NativePlugin,
     codec_id: &str,
     install_root: &Path,
-) -> Result<Option<Vec<[f64; 2]>>, AppError>
+) -> Result<Option<Vec<MarkerPosition>>, AppError>
 {
     let codec = native_codec(codec_id);
-    return host::native_marker_positions(plugin, &codec, install_root).map_err(map_error);
+    return host::native_marker_positions(plugin, &codec, install_root)
+        .map(|positions| positions.map(host_positions))
+        .map_err(map_error);
 }

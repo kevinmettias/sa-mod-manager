@@ -1,7 +1,7 @@
 //! The profile's save backup policy and save snapshots: refreshing, editing the policy, snapshotting and restoring.
 
 use super::super::super::san_andreas_mod_ui::{
-    ConfirmAction, PendingConfirm, SanAndreasModUi,
+    ConfirmAction, PendingConfirm, SanAndreasModUi, SaveSource,
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
 use crate::prelude::scan_saves_for_rules;
@@ -14,19 +14,8 @@ impl SanAndreasModUi
         let game_root = self.game_root();
         let profile = self.selected_profile.clone();
         let policy = resolve_save_policy(&game_root, &profile, &SavePolicyOverrides::default());
-        let saves = match &policy.save_root
-        {
-            // Match the CLI: scan for the install's adapter (SA slots vs GTA IV
-            // SGTA4xx / Saints Row), not the SA pattern only.
-            Some(root) =>
-            {
-                let rules = policy.save_rules();
-                scan_saves_for_rules(root, rules.as_ref()).unwrap_or_default()
-            }
-            None => Vec::new(),
-        };
         self.save_panel.policy = Some(policy.clone());
-        self.save_panel.snapshots = list_save_snapshots(&policy.backup_dir);
+        self.refresh_save_files();
         self.inputs.save.mode = policy.mode.label().to_string();
         self.inputs.save.root_input = policy
             .save_root
@@ -35,8 +24,45 @@ impl SanAndreasModUi
             .unwrap_or_default();
         self.inputs.save.backup_dir_input = policy.backup_dir.display().to_string();
         self.inputs.save.retention_input = policy.retention.to_string();
+    }
+
+    /// Read the save folder, the snapshots and the history again. The policy
+    /// fields the user may be typing in are left alone.
+    pub(in crate::ui) fn refresh_save_files(&mut self)
+    {
+        let game_root = self.game_root();
+        let Some(policy) = &self.save_panel.policy else
+        {
+            return;
+        };
+        let listed = policy.save_root.folder().and_then(|root| {
+            // Match the CLI: scan for the install's adapter (SA slots vs GTA IV
+            // SGTA4xx / Saints Row), not the SA pattern only.
+            return match root
+            {
+                Some(root) => scan_saves_for_rules(root, policy.save_rules().as_ref()),
+                None => Ok(Vec::new()),
+            };
+        });
+        let (mut saves, failure) = match listed
+        {
+            Ok(saves) => (saves, None),
+            Err(error) => (Vec::new(), Some(error)),
+        };
+        saves.sort_by(|left, right| {
+            return right.mtime_unix.cmp(&left.mtime_unix).then_with(|| return left.name.cmp(&right.name));
+        });
+        self.save_panel.snapshots = list_save_snapshots(&policy.backup_dir);
         self.save_panel.files = saves;
+        self.save_panel.files_error = failure.as_ref().map(ToString::to_string);
         self.save_panel.provenance = save_history(&game_root);
+        self.save_panel.newest = Some(SaveSource::default().request(&game_root).read().map(|save| return save.label));
+        // A list that could not be read looks like an empty folder, so the
+        // reason is shown with it.
+        if let Some(error) = failure
+        {
+            self.record_error(error);
+        }
     }
 }
 

@@ -183,6 +183,11 @@ fn format_placeholder(spec: &str, index: usize) -> Result<String, String>
     {
         return Ok(index.to_string());
     }
+    // For names: people count from 1.
+    if spec == "n"
+    {
+        return Ok(index.saturating_add(1).to_string());
+    }
     let Some(rest) = spec.strip_prefix(':') else
     {
         return Err(format!("unsupported placeholder `{{{spec}}}`"));

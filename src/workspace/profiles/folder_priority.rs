@@ -38,12 +38,13 @@ pub(crate) enum PinReach
 pub(super) fn pin_reach(game_root: &Path, profile_name: &str, folder: &str, priority: i32) -> Result<PinReach, AppError>
 {
     let profile = load_profile_for_edit(game_root, profile_name)?;
+    let loader_folders = crate::planning::LoaderFolders::of_game(game_root);
     let mut folders: BTreeSet<String> = BTreeSet::new();
     for entry in &profile.mods
     {
         if let Ok(config) = read_mod_config_json(&entry.config)
         {
-            let provided = crate::planning::modloader_folders_of(&config, &entry.root_overrides);
+            let provided = crate::planning::modloader_folders_of(&config, &entry.root_overrides, &loader_folders);
             folders.extend(provided);
         }
     }

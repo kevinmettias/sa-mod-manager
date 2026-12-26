@@ -1,6 +1,7 @@
 //! Tests that each game's save slots are found and other files ignored.
 
 use crate::prelude::FixtureValue;
+use crate::test_support::recognised_save;
 use super::*;
 
 fn scan_for(adapter: &str, root: &Path) -> Vec<SaveFile>
@@ -69,8 +70,8 @@ fn saints_row3_accepts_both_save_spellings_everywhere()
         let saves = scan_for(adapter, &root);
         assert_eq!(saves.len(), SAMPLE_COUNT, "{}", adapter);
         let spec = bundled_saves_spec(adapter);
-        assert!(spec.matches_file_name("sr3save_01.sr3s"));
-        assert!(!spec.matches_file_name("notes.txt"));
+        assert!(recognised_save(&spec, "sr3save_01.sr3s").is_some());
+        assert!(recognised_save(&spec, "notes.txt").is_none());
     }
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -92,6 +93,7 @@ fn package_save_rules_scan_matching_files()
 
     let spec = SaveSpec {
         strategy: Some(crate::game::SaveStrategy::RuleScan),
+        strategy_plugin: None,
         documents_folders: Vec::new(),
         variant_documents_folders: Vec::new(),
         local_app_data_folder: None,
@@ -107,6 +109,8 @@ fn package_save_rules_scan_matching_files()
         game_tree_user_data_folders: Vec::new(),
         recursive: true,
     };
+    assert!(recognised_save(&spec, "SLOT12").is_some());
+    assert!(recognised_save(&spec, "slot.bak").is_none());
     let rules = SaveRules::Package(spec);
 
     let saves = scan_saves_for_rules(&root, Some(&rules)).fixture("scan");
@@ -115,8 +119,6 @@ fn package_save_rules_scan_matching_files()
         .iter()
         .find(|save| save.name == "Slot07")
         .is_some_and(|save| save.slot.is_some()));
-    assert!(rules.matches_file_name("SLOT12"));
-    assert!(!rules.matches_file_name("slot.bak"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

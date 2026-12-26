@@ -1,6 +1,6 @@
 //! Building a revision from root manifests, giving it a unique id, and writing its directory so a failed store leaves nothing behind.
 
-use super::super::save_inspect::{SaveMetadata, inspect_save_metadata};
+use super::super::save_inspect::{SaveMetadata, SaveMetadataReader};
 use super::{log_warn, unix_now, SystemTime, UNIX_EPOCH, Path, revision_directory, SaveSetRevision, SaveRootManifest, SaveRootSource, collect_files_recursive, AppError, read_save_set_index, ErrorContext, fs, ensure_objects_from_manifest, write_text_atomic};
 
 // scope: allow: the counter only makes generated names unique within this process and carries no other state
@@ -42,12 +42,22 @@ pub(super) struct RevisionStore<'a>
 
 /// Read semantic metadata from a checksum-valid save in the captured roots,
 /// selecting files by the loaded package save policy. Other games/formats yield
-/// `None`, so no guessed values enter history.
+/// `None`, so no guessed values enter history. The metadata only describes a
+/// revision: a plugin that fails is logged, and the saves are kept without it.
 pub(super) fn save_metadata_from_roots(
     game_root: &Path,
     roots: &[SaveRootSource<'_>],
 ) -> Option<SaveMetadata>
 {
+    let reader = match SaveMetadataReader::for_game(game_root)
+    {
+        Ok(reader) => reader?,
+        Err(error) =>
+        {
+            log_warn!("no save metadata for this revision: {error}");
+            return None;
+        }
+    };
     let context = crate::game::GameContext::resolve(game_root);
     let save_spec = context.save_spec();
     for root in roots
@@ -63,13 +73,28 @@ pub(super) fn save_metadata_from_roots(
                 .file_name()
                 .map(|name| name.to_string_lossy().to_string())
                 .unwrap_or_default();
-            if save_spec.is_some() && !context.is_save_file_name(&name)
+            let is_save = match save_spec
             {
-                continue;
+                Some(_) => context.is_save_file_name(&name),
+                None => Ok(true),
+            };
+            match is_save
+            {
+                Ok(true) =>
+                {}
+                Ok(false) => continue,
+                Err(error) =>
+                {
+                    log_warn!("no save metadata for this revision: {error}");
+                    return None;
+                }
             }
-            if let Some(metadata) = inspect_save_metadata(&file)
+            match reader.metadata(&file)
             {
-                return Some(metadata);
+                Ok(Some(metadata)) => return Some(metadata),
+                Ok(None) =>
+                {}
+                Err(error) => log_warn!("save metadata of {}: {error}", file.display()),
             }
         }
     }

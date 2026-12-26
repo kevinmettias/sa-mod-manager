@@ -1,7 +1,7 @@
 //! `asset inspect|extract|replace|verify|remove`: GTA SA VER2 IMG archive entries.
 
 use crate::prelude::{AppError, extract_img_entry, human_bytes, inspect_img_archive, PathBuf, remove_img_entry, replace_img_entry, verify_img_archive};
-use super::{usage_error, print_json_report};
+use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 pub(super) const MAX_LIST_LIMIT: usize = 50;
 
@@ -45,6 +45,7 @@ pub(super) fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppErro
         )));
     }
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
     let mut limit = MAX_LIST_LIMIT;
     let mut filter: Option<String> = None;
@@ -53,6 +54,7 @@ pub(super) fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppErro
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--limit" =>
             {
                 let value = iter
@@ -86,7 +88,7 @@ pub(super) fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppErro
         }
     }
     let path = path.ok_or_else(|| usage_error("asset inspect needs an IMG path"))?;
-    let info = inspect_img_archive(&path, limit, filter.as_deref())?;
+    let info = inspect_img_archive(&path, game.as_deref(), limit, filter.as_deref())?;
     if json
     {
         print_json_report(&info)?;
@@ -128,6 +130,7 @@ pub(super) fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppErro
 pub(super) fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut entry: Option<String> = None;
     let mut output: Option<PathBuf> = None;
     let mut json = false;
@@ -137,6 +140,7 @@ pub(super) fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(),
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("asset extract --output requires a path"));
@@ -172,7 +176,7 @@ pub(super) fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(),
     let entry = entry.ok_or_else(|| usage_error("asset extract needs an entry name"))?;
     let output =
         output.ok_or_else(|| usage_error("asset extract needs --output <new-file>"))?;
-    let report = extract_img_entry(&path, &entry, &output)?;
+    let report = extract_img_entry(&path, game.as_deref(), &entry, &output)?;
     if json
     {
         print_json_report(&report)?;
@@ -192,6 +196,7 @@ pub(super) fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(),
 pub(super) fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut entry: Option<String> = None;
     let mut payload: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
@@ -202,6 +207,7 @@ pub(super) fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(),
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--payload" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("asset replace --payload requires a path"));
@@ -245,7 +251,7 @@ pub(super) fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(),
         payload.ok_or_else(|| usage_error("asset replace needs --payload <file>"))?;
     let output =
         output.ok_or_else(|| usage_error("asset replace needs --output <new-file>"))?;
-    let report = replace_img_entry(&path, &entry, &payload, &output)?;
+    let report = replace_img_entry(&path, game.as_deref(), &entry, &payload, &output)?;
     if json
     {
         print_json_report(&report)?;
@@ -271,12 +277,15 @@ pub(super) fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(),
 pub(super) fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
-    for argument in arguments
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
@@ -294,7 +303,7 @@ pub(super) fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), 
         }
     }
     let path = path.ok_or_else(|| usage_error("asset verify needs an IMG path"))?;
-    let report = verify_img_archive(&path)?;
+    let report = verify_img_archive(&path, game.as_deref())?;
     if json
     {
         print_json_report(&report)?;
@@ -347,6 +356,7 @@ pub(super) fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), 
 pub(super) fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut entry: Option<String> = None;
     let mut output: Option<PathBuf> = None;
     let mut json = false;
@@ -356,6 +366,7 @@ pub(super) fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), 
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("asset remove --output requires a path"));
@@ -391,7 +402,7 @@ pub(super) fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), 
     let entry = entry.ok_or_else(|| usage_error("asset remove needs an entry name"))?;
     let output =
         output.ok_or_else(|| usage_error("asset remove needs --output <new-file>"))?;
-    let report = remove_img_entry(&path, &entry, &output)?;
+    let report = remove_img_entry(&path, game.as_deref(), &entry, &output)?;
     if json
     {
         print_json_report(&report)?;

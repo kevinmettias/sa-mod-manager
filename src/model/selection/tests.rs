@@ -46,7 +46,7 @@ fn every_selection_enum_has_a_consistent_id_and_wire_contract()
 {
     selection_contract!(Severity);
     selection_contract!(AdoptStyle);
-    selection_contract!(RuntimeKind);
+    selection_contract!(RuntimeCapability);
     selection_contract!(HazardRuleKind);
     selection_contract!(CompatRuleKind);
     selection_contract!(CompatRuleFixKind);
@@ -63,7 +63,9 @@ fn every_selection_enum_has_a_consistent_id_and_wire_contract()
     selection_contract!(DeclaredDependencyKind);
     selection_contract!(MetadataFormat);
     selection_contract!(StrategyConcern);
-    selection_contract!(ContentViewerKind);
+    selection_contract!(crate::model::ViewerGrouping);
+    selection_contract!(crate::model::ViewerBadge);
+    selection_contract!(crate::model::ViewerColumnKind);
     selection_contract!(PackageShapeRuleKind);
 }
 

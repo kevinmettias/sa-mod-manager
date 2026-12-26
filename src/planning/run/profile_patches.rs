@@ -1,7 +1,7 @@
 //! Rendering a profile's line patches against the materialized files and journaling the edits.
 
 use super::super::copy_journal::apply_generated_bytes_with_journal;
-use super::{log_warn, log_info, BTreeMap, Path, fs, AppError, parse_profile_patches, path_from_package_root, Write, escape_value, CopyJournalContext, LinePatch, ErrorContext, decode_text_with_encoding, apply_line_patches, encode_text_strict};
+use super::{RunPaths, log_warn, log_info, BTreeMap, Path, fs, AppError, parse_profile_patches, path_from_package_root, Write, escape_value, CopyJournalContext, LinePatch, ErrorContext, decode_text_with_encoding, apply_line_patches, encode_text_strict};
 
 /// One profile patch rendered against the file now at `dest`: the bytes to
 /// write when it changed anything, in the file's own encoding. A run and an
@@ -20,11 +20,11 @@ pub(crate) struct RenderedProfilePatch
 /// restores the pre-run file.
 pub(super) fn apply_profile_patches_for_run(
     profile_extra: &BTreeMap<String, serde_json::Value>,
-    game_root: &Path,
-    backup_root: &Path,
+    paths: RunPaths<'_>,
     journal: &mut fs::File,
 ) -> Result<(), AppError>
 {
+    let RunPaths { game_root, backup_root, ledger } = paths;
     let patches = parse_profile_patches(profile_extra)?;
     for (target, operations) in patches
     {
@@ -43,13 +43,17 @@ pub(super) fn apply_profile_patches_for_run(
             log_warn!("patch target is the manager's own state, skipped: {target}");
             continue;
         }
-        if !dest.is_file()
+        // A strategy may have put the file into an archive: the patch then
+        // edits the copy that goes there.
+        let archived = ledger.deciding(&relative).map(|owed| return owed.edit.payload);
+        let holder = archived.as_ref().unwrap_or(&dest);
+        if !holder.is_file()
         {
             writeln!(journal, "patch_missing={}", escape_value(&target))?;
             log_warn!("patch target missing, skipped: {target}");
             continue;
         }
-        let rendered = render_profile_patch(&dest, &target, &operations)?;
+        let rendered = render_profile_patch(holder, &target, &operations)?;
         for unmatched in &rendered.unmatched
         {
             writeln!(
@@ -63,13 +67,17 @@ pub(super) fn apply_profile_patches_for_run(
         let Some(content) = rendered.content else {
             continue;
         };
-        let mut context = CopyJournalContext {
-            game_root,
-            backup_root,
-            journal,
-            deployment: crate::planning::DeploymentExecution::default(),
-        };
-        apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
+        if !ledger.owe_generated(game_root, &relative, &content)?
+        {
+            let mut context = CopyJournalContext {
+                game_root,
+                backup_root,
+                journal,
+                deployment: crate::planning::DeploymentExecution::for_generated_files(),
+                ledger,
+            };
+            apply_generated_bytes_with_journal(&content, &dest, &mut context)?;
+        }
         writeln!(
             journal,
             "patch_applied={}|{}",

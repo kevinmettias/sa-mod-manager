@@ -95,11 +95,7 @@ fn compat_rule_from_spec(
 
 fn package_compat_rules() -> Vec<CompatRule>
 {
-    let Ok(roots) = crate::capabilities::platform_package_roots() else
-    {
-        return Vec::new();
-    };
-    let Ok(packages) = crate::capabilities::load_packages(&roots) else
+    let Some(packages) = crate::capabilities::package_store::platform_packages() else
     {
         return Vec::new();
     };

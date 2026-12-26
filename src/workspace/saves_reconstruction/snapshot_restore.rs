@@ -132,11 +132,7 @@ pub(crate) fn restore_save_snapshot(
 ) -> Result<SaveRestoreResult, AppError>
 {
     let force = force.is_forced();
-    let Some(save_root) = &policy.save_root else {
-        return Err(AppError::Usage(
-            "no save root resolved; set save_root or pass --save-root".to_string(),
-        ));
-    };
+    let save_root = policy.required_save_root()?;
     let path = Path::new(selector);
     let directory = if path.is_dir() {
         path.to_path_buf()

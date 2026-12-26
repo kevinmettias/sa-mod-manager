@@ -15,9 +15,9 @@ pub(super) fn collect_environment_integration_findings(
     let steam = collect_steam_status(&[(String::from("doctor"), game_root.to_path_buf())]);
     if let Some(status) = steam.first()
     {
-        findings.extend(super::doctor_findings(
+        findings.extend(super::tool_findings(
             "steam_integration",
-            Path::new("."),
+            game_root,
             serde_json::json!({
                 "library": status.library,
                 "app_id": status.app_id,
@@ -36,9 +36,9 @@ pub(super) fn collect_environment_integration_findings(
     {
         return;
     };
-    findings.extend(super::doctor_findings(
+    findings.extend(super::tool_findings(
         "special_k_integration",
-        Path::new("."),
+        game_root,
         serde_json::json!({
             "special_k_root": special_k.root,
             "instances": special_k.instances.iter().map(|instance| {

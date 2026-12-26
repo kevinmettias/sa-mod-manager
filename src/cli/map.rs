@@ -89,6 +89,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
                     "total": total,
                     "done": done,
                     "missing": missing,
+                    "placed": placed_markers(&model, category),
                 })
             })
             .collect();
@@ -104,6 +105,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             "calibrated": model.layout.transform.is_calibrated(),
             "uncalibrated_reason": model.layout.transform.uncalibrated_reason(),
             "image": image,
+            "notes": model.notes(),
             "categories": counts,
             "markers": markers_json,
         }))?;
@@ -121,9 +123,16 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         println!("uncalibrated: {reason}");
     }
+    for note in model.notes()
+    {
+        println!("note: {note}");
+    }
     for (category, total, done, missing) in model.category_counts()
     {
-        println!("{category}: {total} marker(s), {done} done, {missing} missing");
+        let placed = placed_markers(&model, category);
+        println!(
+            "{category}: {total} marker(s), {done} done, {missing} missing, {placed} with a position"
+        );
     }
     for marker in filtered
     {
@@ -143,6 +152,16 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         );
     }
     return Ok(());
+}
+
+/// How many markers of a category have a world position.
+fn placed_markers(model: &WorldMapModel, category: &str) -> usize
+{
+    return model
+        .markers
+        .iter()
+        .filter(|marker| marker.category == category && marker.world.is_some())
+        .count();
 }
 
 fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>

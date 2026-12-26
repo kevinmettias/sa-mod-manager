@@ -18,7 +18,10 @@ pub(crate) use display::{
     summarize_text,
 };
 pub(crate) use identifiers::{CapabilityId, CodecId, ComponentId, DestinationId, GameId, PackageId, StrategyId, VariantId};
-pub(crate) use content_category::{ContentCategory, ContentCategoryRule};
+pub(crate) use content_category::{
+    CompanionFiles, ContentCategory, ContentCategoryRule, ContentViewer, DEFAULT_VIEWER_ID, ViewerBadge,
+    ViewerColumn, ViewerColumnKind, ViewerGrouping, ViewerSection, validate_viewer_id,
+};
 pub(crate) use config::{
     ModConfigJson, ModInstallRootJson, ReadmeConflictEntry, ReadmeOrderEntry,
 };
@@ -42,11 +45,11 @@ pub(crate) use rules::{
     CandidateDetection, CandidateMetadata, CandidateRootKey, Component, ComponentRule, ContextRule, InstallCandidate,
     TargetStrategy,
 };
-pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRules, SaveSpec};
+pub(crate) use save::{ResolvedSavePolicy, SaveBackupMode, SavePolicy, SaveRootLookup, SaveRules, SaveSpec};
 pub(crate) use selection::{
-    AdoptStyle, CompatRuleFixKind, CompatRuleKind, CowEntryKind, DeployEventKind, DoctorProfile,
-    GameCompatMode, GameCompatOrigin, HazardRuleKind, ReadmeOrderKind, ReviewState, RuntimeKind,
-    ContentViewerKind, CowBuildPhase, DeclaredDependencyKind, MetadataFormat, PackageShapeRuleKind,
+    AdoptStyle, CompatRuleFixKind, CompatRuleKind, CowEntryKind, DeployEventKind,
+    GameCompatMode, GameCompatOrigin, HazardRuleKind, ReadmeOrderKind, ReviewState, RuntimeCapability, RuntimeKind,
+    CowBuildPhase, DeclaredDependencyKind, MetadataFormat, PackageShapeRuleKind,
     Severity, StrategyConcern, UpdatePolicyMode, UpdateSourceKind,
     VersionScheme,
 };

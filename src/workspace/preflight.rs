@@ -64,6 +64,7 @@ pub(crate) fn preflight_profile(
     force: ForceMode,
 ) -> Result<PreflightOutcome, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     return preflight_profile_verified(game_root, profile_name, force, HashDepth::Quick);
 }
 

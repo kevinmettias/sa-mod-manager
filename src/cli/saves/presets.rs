@@ -1,11 +1,12 @@
 //! `saves preset`: list the built-in save presets or apply one to a save.
 
-use crate::prelude::{AppError, edit_save, PathBuf, preset_edits, preset_list, read_save};
-use super::{usage_error, print_json_report};
+use crate::prelude::{AppError, edit_save, PathBuf, preset_edits, read_save, SaveCodec};
+use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut paths: Vec<PathBuf> = Vec::new();
+    let mut game: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut backup_dir: Option<PathBuf> = None;
     let mut list = false;
@@ -17,6 +18,7 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
         {
             "--json" => json = true,
             "--list" => list = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves preset --output requires a path"));
@@ -40,7 +42,7 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
     }
     if list
     {
-        let presets = preset_list();
+        let presets = SaveCodec::for_game(game.as_deref())?.presets()?;
         if json
         {
             print_json_report(&serde_json::json!(presets))?;
@@ -66,9 +68,10 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
         ),
         _ => return Err(usage_error("saves preset needs a save file and a preset name")),
     };
-    let save = read_save(&path)?;
+    let save = read_save(&path, game.as_deref())?;
     let edits = preset_edits(&save, &name)?;
-    let report = edit_save(&path, output.as_deref(), backup_dir.as_deref(), &edits)?;
+    let report =
+        edit_save(&save.codec, &path, output.as_deref(), backup_dir.as_deref(), &edits)?;
     if json
     {
         print_json_report(&serde_json::json!({

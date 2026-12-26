@@ -165,6 +165,7 @@ pub(crate) fn end_save_session(
             };
                 let pre_root_directory_value_2 = pre_root_directory(game_root, &session_id, index);
             match replace_root_from_manifest(
+                game_root,
                 Path::new(&root.path),
                 &pre_root_directory_value_2,
                 &manifest,
@@ -216,7 +217,7 @@ pub(crate) fn end_save_session(
     }
     else
     {
-        manifest_for_roots(&sources)?
+        manifest_for_roots(game_root, &sources)?
     });
     write_save_set_index(game_root, &index)?;
 

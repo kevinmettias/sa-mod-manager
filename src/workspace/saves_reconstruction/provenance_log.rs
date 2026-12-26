@@ -13,11 +13,7 @@ pub(crate) fn record_current_saves(
     policy: &ResolvedSavePolicy,
 ) -> Result<usize, AppError>
 {
-    let Some(save_root) = &policy.save_root else {
-        return Err(AppError::Usage(
-            "no save root resolved; set save_root or pass --save-root".to_string(),
-        ));
-    };
+    let save_root = policy.required_save_root()?;
     let rules = policy.save_rules();
     let saves = scan_saves_for_rules(save_root, rules.as_ref())?;
     let path = provenance_path(game_root, "saves.jsonl");

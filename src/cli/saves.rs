@@ -1,7 +1,7 @@
 //! `saves`: save files, save sets, save sessions and the runtime bridge.
 
 use crate::prelude::{acquire_run_lock, AppError, begin_save_session, BeginSaveSession, branch_save_set, BranchSaveSet, capture_provider_descriptors, capture_save_set, CaptureOptions, CaptureRequest, create_save_set, diff_save_revisions, DryRun, dump_save, end_save_session, ForceMode, human_bytes, import_save_revision, ImportSaveRevision, ingest_runtime_response, inspect_artifact, inspect_save_file, is_save_set_present, label_save_revision, link_save_artifact, list_save_sets, list_sessions, LiveSaves, NewSaveSetSource, open_save_document, Path, PathBuf, prune_save_objects, prune_save_snapshots, read_active_profile, read_replay_trace, read_save, read_save_set_index, record_current_saves, recover_save_sessions, replay_report, request_runtime_capture, resolve_save_policy, ResolvedSavePolicy, restore_history, restore_save_snapshot, RevisionLabel, runtime_bridge_status, RuntimeCaptureSpec, safe_name, save_history, SaveArtifactKey, SaveArtifactLink, SaveBackupMode, SavePolicyOverrides, SaveRevisionTarget, SaveRootSource, set_profile_save_set, simulate_replay, snapshot_saves, unlink_save_artifact, write_replay_jsonl};
-use super::{usage_error, print_json_report, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, OutputMode, PROFILE_FLAG, PROFILE_FLAG_REQUIRES_NAME};
+use super::{usage_error, print_json_report, default_game_root_path, game_flag_value, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, OutputMode, PROFILE_FLAG, PROFILE_FLAG_REQUIRES_NAME};
 
 mod inspect;
 mod dump;
@@ -17,6 +17,7 @@ mod session;
 mod fields;
 mod copy;
 mod presets;
+pub(crate) mod beside;
 pub(crate) mod layout;
 pub(crate) mod layout_edit;
 pub(crate) mod layout_value;
@@ -35,7 +36,7 @@ pub(super) use self::snapshots::restore_saves_command;
 pub(super) use self::snapshots::print_saves_history;
 pub(super) use self::policy::print_saves_policy;
 pub(super) use self::policy::print_saves_discovery;
-pub(super) use self::roots::save_roots_for_command;
+pub(super) use self::roots::{find_save_roots_for_launch, save_roots_for_command};
 pub(super) use self::roots::save_root_sources;
 pub(super) use self::sets::handle_save_set_command;
 pub(super) use self::session::handle_save_session_command;

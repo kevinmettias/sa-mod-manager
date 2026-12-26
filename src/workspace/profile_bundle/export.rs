@@ -82,10 +82,7 @@ pub(crate) fn export_profile_bundle(
     let separators = serde_json::to_value(&separators)
         .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
     let priorities = read_modloader_overrides(&state, &profile_name);
-    let loader_label = crate::model::ContentCategory::viewer_label(
-        crate::model::ContentViewerKind::LoaderFolders,
-        "Loader",
-    );
+    let loader_label = crate::workspace::loader_label(game_root);
     let priorities = serde_json::to_value(&priorities)
         .map_err(|err| AppError::Tool(format!("serialize {loader_label} priorities: {err}")))?;
     if let Some(fields) = bundle.as_object_mut()

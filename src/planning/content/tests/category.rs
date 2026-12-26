@@ -31,7 +31,7 @@ fn kinds_and_paths_route_to_the_right_viewers()
         ],
     }];
 
-    let index = build_content_index(&mods);
+    let index = build_content_index(Path::new("no-known-game"), &mods);
     let category_of = |target: &str| {
         index
             .entries

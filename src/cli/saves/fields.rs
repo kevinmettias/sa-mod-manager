@@ -1,20 +1,23 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare a GTA SA save's fields by address.
 
-use crate::prelude::{AppError, BTreeMap, Serialize, edit_save, enumerate, fs, PathBuf, read_save, resolve};
+use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, read_save_with, resolve};
 use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
-use super::{usage_error, print_json_report};
+use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
     let mut address: Option<String> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
-    for argument in arguments
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
@@ -42,7 +45,7 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
     let address = address.ok_or_else(|| usage_error("saves get needs an address"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    match resolve_save_command_route(&path, &bytes)?
+    match resolve_save_command_route(&path, &bytes, game.as_deref())?
     {
         SaveCommandRoute::Interpreter(route) =>
         {
@@ -67,7 +70,7 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
         SaveCommandRoute::PackageReader =>
         {}
     }
-    let save = read_save(&path)?;
+    let save = read_save(&path, game.as_deref())?;
     let field = resolve(&save, &address)?;
     let value = field.read(&save.bytes).ok_or_else(|| {
         AppError::Usage(format!("address `{address}` has no readable value"))
@@ -90,6 +93,7 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     let mut output: Option<PathBuf> = None;
     let mut backup_dir: Option<PathBuf> = None;
     let mut edits: Vec<(String, String)> = Vec::new();
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -97,6 +101,7 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves patch --output requires a path"));
@@ -139,7 +144,7 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     let path = path.ok_or_else(|| usage_error("saves patch needs a save file"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    match resolve_save_command_route(&path, &bytes)?
+    match resolve_save_command_route(&path, &bytes, game.as_deref())?
     {
         SaveCommandRoute::Interpreter(route) =>
         {
@@ -156,7 +161,8 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         SaveCommandRoute::PackageReader =>
         {}
     }
-    let report = edit_save(&path, output.as_deref(), backup_dir.as_deref(), &edits)?;
+    let codec = SaveCodec::for_save(&path, game.as_deref())?;
+    let report = edit_save(&codec, &path, output.as_deref(), backup_dir.as_deref(), &edits)?;
     let summary = PatchSummary {
         source: report.source,
         source_sha256: report.source_sha256,
@@ -251,12 +257,15 @@ pub(super) fn handle_save_diff_command(arguments: Vec<String>) -> Result<(), App
 {
     let mut left: Option<PathBuf> = None;
     let mut right: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
-    for argument in arguments
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
@@ -282,17 +291,18 @@ pub(super) fn handle_save_diff_command(arguments: Vec<String>) -> Result<(), App
     }
     let left = left.ok_or_else(|| usage_error("saves diff needs two save files"))?;
     let right = right.ok_or_else(|| usage_error("saves diff needs two save files"))?;
-    let left_save = read_save(&left)?;
-    let right_save = read_save(&right)?;
+    let codec = SaveCodec::for_both_saves(&left, &right, game.as_deref())?;
+    let left_save = read_save_with(codec.clone(), &left)?;
+    let right_save = read_save_with(codec, &right)?;
     let mut values: BTreeMap<String, (Option<String>, Option<String>)> = BTreeMap::new();
-    for entry in enumerate(&left_save)
+    for entry in enumerate(&left_save)?
     {
         values
             .entry(entry.address)
             .or_insert((None, None))
             .0 = Some(entry.value);
     }
-    for entry in enumerate(&right_save)
+    for entry in enumerate(&right_save)?
     {
         values
             .entry(entry.address)

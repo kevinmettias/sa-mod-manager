@@ -1,0 +1,11 @@
+[package]
+name = "sa-mod-manager-rage-package"
+version = "0.1.0"
+edition = "2024"
+description = "RAGE package files (RPF): GTA V version 7 listings and entry replacement, GTA IV versions 2 and 3 listings"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }

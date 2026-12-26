@@ -1,19 +1,78 @@
 # Content categories the content index and viewer tabs group materialized files into.
+#
+# A category names one of the [[viewer]] entries below, or none for the host's
+# `grouped` viewer: files grouped by the mod that wins them. A category's
+# `capabilities` say which runtime mechanism handles its files; each brings its
+# own panel above the viewer. They also say what a runtime of the same id does
+# whose package lists no `capabilities` for it.
 
+# One group per folder the runtime loads, in the order of its own priorities.
+[[viewer]]
+id = "loader-folders"
+group_by = "runtime-folder"
+priority_source = "folder-priorities"
+badges = ["priority", "conflicts"]
+
+# Each script with the files of the same name beside it.
+[[viewer]]
+id = "script-companions"
+
+[[viewer.section]]
+title = "plugin modules"
+note = "Script modules load from their category folder; scripts may require a matching plugin."
+match_extensions = ["cleo"]
+
+[[viewer.section]]
+title = "scripts"
+show_empty = true
+match_extensions = ["cs", "cs4", "cs3"]
+companion_extensions = ["*"]
+columns = [
+    { show = "target", label = "Script" },
+    { show = "winner", hint = "Another mod ships a script with the same file name" },
+    "companions",
+    { show = "overwrites", hint = "" },
+]
+
+[[viewer.section]]
+title = "loose files (no matching script)"
+
+# Plugins apart from the proxy libraries that load them, so a clashing loader
+# is not taken for a duplicate plugin.
+[[viewer]]
+id = "plugin-loaders"
+
+[[viewer.section]]
+title = "ASI plugins"
+empty_text = "No .asi plugins in this profile."
+match_roles = ["plugin"]
+
+[[viewer.section]]
+title = "loader / proxy DLLs"
+note = "These hook the game to load ASI plugins (e.g. Ultimate ASI Loader). Normally only one should win."
+loader_files = true
+
+[[viewer.section]]
+title = "other files"
+
+# Files in the folder of the game's runtime with `folder-priorities` belong here
+# too, whatever the game's package calls that folder. For that game the category
+# goes by the runtime's name.
 [[category]]
 id = "modloader"
 label = "ModLoader"
 short_label = "ML"
 viewer = "loader-folders"
-description = "ModLoader sandboxes each mod in its own modloader/<name> folder, so these rarely collide — grouped by mod folder below."
+capabilities = ["folder-priorities"]
+description = "The game's loader reads each mod from a folder of its own, so these rarely collide — grouped by mod folder below."
 match_kinds = ["modloader"]
-match_any_segment_roles = ["loader"]
 
 [[category]]
 id = "cleo"
 label = "CLEO"
 short_label = "CS"
 viewer = "script-companions"
+capabilities = ["script-inventory"]
 description = "CLEO scripts (.cs CLEO5, .cs4/.cs3 compat), plugins (.cleo → cleo_plugins), modules (→ cleo_modules), text (.fxt → cleo_text). Two scripts with the same file name are the usual conflict."
 match_kinds = ["cleo", "cleo_text", "cleo_plugin", "cleo_plugins", "cleo_modules", "cleo_saves"]
 match_extensions = ["cs", "cs4", "cs3", "cleo", "fxt"]

@@ -2,9 +2,14 @@
 //!
 //! Metadata inspection goes through the package-declared `save_metadata`
 //! plugin operation; derived editing goes through the `save_codec` plugin.
+//! Both are the plugins of the game the save belongs to.
 
-use super::sa_save::invoke_save_plugin;
+use super::sa_save::{SaveCodec, answer_bytes, answer_field};
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::ExternalPluginSpec;
+use crate::capabilities::{
+    PluginOperation, PluginScope, require_operation_plugin, resolve_operation_plugin,
+};
 use crate::prelude::*;
 
 #[derive(Clone, Debug, Serialize, serde::Deserialize)]
@@ -57,6 +62,7 @@ pub(crate) struct SaSaveEditReport
 
 pub(crate) struct SaSaveDocument
 {
+    codec: SaveCodec,
     source: PathBuf,
     original_sha256: String,
     original_name: String,
@@ -66,17 +72,38 @@ pub(crate) struct SaSaveDocument
     bytes: Vec<u8>,
 }
 
-fn save_metadata_plugin_path(path: &Path, action: &str) -> Result<serde_json::Value, AppError>
+/// The save metadata plugin of one game.
+pub(super) struct SaveMetadataReader
 {
-    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SaveMetadata.id(),
-    )?
-    else
+    plugin: ExternalPluginSpec,
+}
+
+impl SaveMetadataReader
+{
+    /// The reader of the game installed at `game_root`, or `None` when no
+    /// package reads that game's save metadata.
+    pub(super) fn for_game(game_root: &Path) -> Result<Option<Self>, AppError>
     {
-        return Err(AppError::Usage(
-            "no loaded package enables save metadata inspection".to_string(),
-        ));
-    };
+        let scope = PluginScope::GameRoot(game_root);
+        let plugin = resolve_operation_plugin(scope, PluginOperation::SaveMetadata)?;
+        return Ok(plugin.map(|plugin| return Self { plugin }));
+    }
+
+    /// The metadata of a save whose checksum verifies, or `None` for any other
+    /// file.
+    pub(super) fn metadata(&self, path: &Path) -> Result<Option<SaveMetadata>, AppError>
+    {
+        let response = ask_metadata_plugin(&self.plugin, path, "inspect_save_metadata")?;
+        return answer_field(&response, "metadata");
+    }
+}
+
+fn ask_metadata_plugin(
+    plugin: &ExternalPluginSpec,
+    path: &Path,
+    action: &str,
+) -> Result<serde_json::Value, AppError>
+{
     let install_root = crate::reporting::containing_directory(path);
     let relative = path
         .strip_prefix(install_root)
@@ -94,9 +121,9 @@ fn save_metadata_plugin_path(path: &Path, action: &str) -> Result<serde_json::Va
         "file_name": file_name,
     });
     let response = CodecSet::invoke_plugin(
-        &plugin,
+        plugin,
         install_root,
-        crate::capabilities::PluginOperation::SaveMetadata.id(),
+        PluginOperation::SaveMetadata.id(),
         &payload,
     )?;
     if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
@@ -106,41 +133,44 @@ fn save_metadata_plugin_path(path: &Path, action: &str) -> Result<serde_json::Va
     return Ok(response);
 }
 
-pub(crate) fn inspect_save_file(path: &Path) -> Result<SaSaveInfo, AppError>
+/// Describe a save with the plugin of the game installed at `game`, or of the
+/// game the file belongs to when none is named.
+pub(crate) fn inspect_save_file(path: &Path, game: Option<&Path>) -> Result<SaSaveInfo, AppError>
 {
-    let value = save_metadata_plugin_path(path, "inspect_save_file")?;
+    let plugin = require_operation_plugin(
+        PluginScope::for_save(path, game),
+        PluginOperation::SaveMetadata,
+        "save metadata inspection",
+    )?;
+    let value = ask_metadata_plugin(&plugin, path, "inspect_save_file")?;
     return serde_json::from_value(value)
         .map_err(|err| return AppError::Usage(format!("save metadata plugin returned invalid data: {err}")));
 }
 
-pub(crate) fn inspect_save_metadata(path: &Path) -> Option<SaveMetadata>
+/// Open a save for derived editing with the codec of the game installed at
+/// `game`, or of the game the file belongs to when none is named.
+pub(crate) fn open_save_document(
+    path: &Path,
+    game: Option<&Path>,
+) -> Result<SaSaveDocument, AppError>
 {
-    let response = save_metadata_plugin_path(path, "inspect_save_metadata").ok()?;
-    let metadata = response.get("metadata")?;
-    if metadata.is_null()
-    {
-        return None;
-    }
-    return serde_json::from_value(metadata.clone()).ok();
+    return open_document_with(SaveCodec::for_save(path, game)?, path);
 }
 
-pub(crate) fn open_save_document(path: &Path) -> Result<SaSaveDocument, AppError>
+fn open_document_with(codec: SaveCodec, path: &Path) -> Result<SaSaveDocument, AppError>
 {
     let bytes = fs::read(path)?;
     let source_sha256 = sha256_file(path)?;
     let label = path.display().to_string();
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = codec.invoke(serde_json::json!({
         "action": "open_document",
         "bytes_hex": CodecSet::encode_plugin_hex(&bytes),
         "label": label,
     }))?;
-    let name = response
-        .get("name")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default()
-        .to_string();
-    let money = response.get("money").and_then(serde_json::Value::as_i64).unwrap_or(0);
+    let name: String = answer_field(&response, "name")?;
+    let money = answer_field(&response, "money")?;
     return Ok(SaSaveDocument {
+        codec,
         source: path.to_path_buf(),
         original_sha256: source_sha256,
         original_name: name.clone(),
@@ -165,7 +195,7 @@ impl SaSaveDocument
 
     pub(crate) fn set_name(&mut self, name: &str) -> Result<(), AppError>
     {
-        let response = invoke_save_plugin(serde_json::json!({
+        let response = self.codec.invoke(serde_json::json!({
             "action": "edit_document",
             "bytes_hex": CodecSet::encode_plugin_hex(&self.bytes),
             "label": self.source.display().to_string(),
@@ -176,7 +206,7 @@ impl SaSaveDocument
 
     pub(crate) fn set_money(&mut self, money: i64) -> Result<(), AppError>
     {
-        let response = invoke_save_plugin(serde_json::json!({
+        let response = self.codec.invoke(serde_json::json!({
             "action": "edit_document",
             "bytes_hex": CodecSet::encode_plugin_hex(&self.bytes),
             "label": self.source.display().to_string(),
@@ -187,20 +217,12 @@ impl SaSaveDocument
 
     fn apply_edit_response(&mut self, response: serde_json::Value) -> Result<(), AppError>
     {
-        let text = response
-            .get("bytes_hex")
-            .and_then(serde_json::Value::as_str)
-            .ok_or_else(|| return AppError::Usage("save plugin response is missing `bytes_hex`".to_string()))?;
-        self.bytes = CodecSet::decode_plugin_hex(text).map_err(AppError::Usage)?;
-        self.name = response
-            .get("name")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or(self.name.as_str())
-            .to_string();
-        self.money = response
-            .get("money")
-            .and_then(serde_json::Value::as_i64)
-            .unwrap_or(self.money);
+        let bytes = answer_bytes(&response)?;
+        let name = answer_field(&response, "name")?;
+        let money = answer_field(&response, "money")?;
+        self.bytes = bytes;
+        self.name = name;
+        self.money = money;
         return Ok(());
     }
 
@@ -262,7 +284,7 @@ impl SaSaveDocument
         sa_mod_manager_file_system::write_bytes_atomic(output, &self.bytes)
             .map_err(|err| return AppError::Io(err))?;
         let verified = (|| -> Result<(), AppError> {
-            let reopened = open_save_document(output)?;
+            let reopened = open_document_with(self.codec.clone(), output)?;
             if reopened.name() != self.name() || reopened.money() != self.money()
             {
                 return Err(AppError::Tool(format!(
@@ -293,3 +315,6 @@ impl SaSaveDocument
         });
     }
 }
+
+#[cfg(test)]
+mod tests;

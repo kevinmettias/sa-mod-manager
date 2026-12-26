@@ -84,8 +84,9 @@ pub(crate) struct ModConflictReport
 }
 
 /// Winner/loser pairs whose winner load order actually decides. Targets fixed
-/// by a `winners` override are left out: moving the loser cannot flip them, so
-/// they would make a pair's file count promise more than the action delivers.
+/// by a `winners` override or by the game's conflict strategy are left out:
+/// moving the loser cannot flip them, so they would make a pair's file count
+/// promise more than the action delivers.
 pub(in crate::workspace::compat) fn summarize_conflict_pairs(conflicts: &[ProfileConflict]) -> Vec<ConflictPairSummary>
 {
     let mut counts: BTreeMap<(String, String), usize> = BTreeMap::new();
@@ -97,7 +98,7 @@ pub(in crate::workspace::compat) fn summarize_conflict_pairs(conflicts: &[Profil
         {
             continue;
         }
-        if conflict.winner.is_empty() || conflict.winner_override.is_some()
+        if conflict.winner.is_empty() || !is_decided_by_load_order(conflict)
         {
             continue;
         }
@@ -129,6 +130,12 @@ pub(in crate::workspace::compat) fn summarize_conflict_pairs(conflicts: &[Profil
             .then_with(|| left.loser.cmp(&right.loser))
     });
     return pairs;
+}
+
+/// Whether neither a stored override nor a conflict strategy chose the winner.
+fn is_decided_by_load_order(conflict: &ProfileConflict) -> bool
+{
+    return conflict.winner_override.is_none() && conflict.decided_by.is_none();
 }
 
 /// Whether load order can meaningfully decide this conflict. Protected targets

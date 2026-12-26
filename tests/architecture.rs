@@ -261,7 +261,7 @@ fn compiled_fallback_flags_live_in_package_manifests()
 /// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
 fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
 {
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-strategies", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-archive-plan", "sa-mod-manager-rage-package", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-strategies", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
 }
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()
@@ -750,6 +750,32 @@ fn official_codec_wasm_modules_share_one_build()
     }
 }
 
+/// A module is published with the package, and the compiler writes the paths of
+/// its sources into panic messages. Those must not say who built it.
+#[test]
+fn modules_name_no_home_folder()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut modules = files_under(&root.join("crates/sa-mod-manager-builtin-codecs/modules"));
+    modules.extend(files_under(&root.join("packages")));
+    modules.retain(|path| {
+        return path.extension().and_then(|extension| return extension.to_str()) == Some("wasm");
+    });
+    assert!(!modules.is_empty(), "no module was found to check");
+    for path in &modules
+    {
+        let bytes = fs::read(path).unwrap_or_else(|err| panic!("read module {}: {err}", path.display()));
+        for folder in [r"\Users\", "/Users/", "/home/"]
+        {
+            assert!(
+                !bytes.windows(folder.len()).any(|window| return window == folder.as_bytes()),
+                "{} holds a path under `{folder}`; build it with --remap-path-prefix as the guest README shows",
+                path.display()
+            );
+        }
+    }
+}
+
 /// Bundled package plugin and codec manifests must declare checked-in WASM
 /// modules, never host-compiled native implementations, and every checked-in
 /// package module must be declared by a manifest.
@@ -956,6 +982,215 @@ fn every_plugin_operation_is_dispatched_by_production_source()
         missing.is_empty(),
         "plugin operations are declared but never passed to a production invoke_plugin call: {missing:?}"
     );
+}
+
+/// The code that decides a deployment's entry order and winners.
+const DEPLOYMENT_AUTHORITY: &str = "src/planning/profile_deployment";
+
+/// Files that compare the stored load-order numbers to list, edit, export or
+/// hash the user's own order. What a run deploys comes from the authority.
+const USER_ORDER_FILES: [&str; 13] = [
+    "src/ui/widgets.rs",
+    "src/workspace/compat/manual_steps/path_collisions.rs",
+    "src/workspace/declared_dependencies/satisfy.rs",
+    "src/workspace/external_order/profile_export.rs",
+    "src/workspace/external_order/profile_import.rs",
+    "src/workspace/integrity.rs",
+    "src/workspace/membership.rs",
+    "src/workspace/profile_diff/membership.rs",
+    "src/workspace/profile_diff/relative_order.rs",
+    "src/workspace/profiles/mod_addition.rs",
+    "src/workspace/profiles/show.rs",
+    "src/workspace/separators.rs",
+    "src/workspace/state_report.rs",
+];
+
+/// Files that read the stored winner rules to show or check what the user wrote.
+const STORED_RULE_FILES: [&str; 3] = [
+    "src/ui/views/run_tab/file_winners.rs",
+    "src/workspace/preflight/profile_pass.rs",
+    "src/workspace/profiles/show.rs",
+];
+
+/// One authority answers which entries a profile deploys, in what order, and
+/// who wins each target. Code that sorts entries or reads the stored winners
+/// for itself would ignore a package's strategies, as the run and the mount
+/// plan once did.
+#[test]
+fn only_the_deployment_authority_orders_entries_and_reads_stored_winners()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut strays = Vec::new();
+    for file in rust_files(&root.join("src"))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source under repository")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let is_test = relative.contains("/tests/") || relative.ends_with("/tests.rs") || relative.ends_with("_tests.rs");
+        if is_test || relative.starts_with(DEPLOYMENT_AUTHORITY)
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("read source file");
+        let code: String = text.chars().filter(|character| return !character.is_whitespace()).collect();
+        if code.contains("load_order.cmp(") && !USER_ORDER_FILES.contains(&relative.as_str())
+        {
+            strays.push(format!("{relative} orders entries by `load_order`"));
+        }
+        let is_reading_rules = code.contains("get(\"winners\")") || code.contains("WinnerClaims::from_rules(");
+        if is_reading_rules && !STORED_RULE_FILES.contains(&relative.as_str())
+        {
+            strays.push(format!("{relative} reads the stored winner rules"));
+        }
+    }
+    assert!(
+        strays.is_empty(),
+        "resolve the deployment through `crate::planning::resolve_profile_deployment` instead: {strays:?}"
+    );
+}
+
+/// The operations that change files or decide what a launch shows the game,
+/// with the function each starts in.
+const OPERATIONS_ON_ONE_PACKAGE_SET: [(&str, &str); 13] = [
+    ("src/planning/apply.rs", "apply_install_plan_with_overrides"),
+    ("src/planning/manual_edit.rs", "rewrite_game_file_journaled"),
+    ("src/planning/rollback.rs", "rollback_journal_with_options"),
+    ("src/planning/run/materialization.rs", "materialize_profile_for_run_preflighted_with_force"),
+    ("src/planning/run/materialization.rs", "materialize_profile_for_run_inner"),
+    ("src/planning/run/prepare.rs", "prepare_run"),
+    ("src/workspace/preflight.rs", "preflight_profile"),
+    ("src/workspace/cow/build.rs", "build_environment_with_options_and_progress"),
+    ("src/workspace/cow/rebuild.rs", "rebuild_environment_with_options_and_progress"),
+    ("src/workspace/cow/modloader_refresh.rs", "refresh_environment_modloader"),
+    ("src/workspace/vfs_plan/profile_mounts.rs", "collect_vfs_mount_plan"),
+    ("src/workspace/vfs_engine/profile_launch.rs", "launch_profile_via_vfs"),
+    // Its worker threads each hold the set of the thread that starts them.
+    ("src/planning/copy_journal/tree_copy.rs", "copy_files"),
+];
+
+/// The text of a function that starts at the margin, up to its closing brace.
+fn function_text<'a>(source: &'a str, name: &str) -> Option<&'a str>
+{
+    let start = source.find(&format!("fn {name}("))?;
+    let rest = source.get(start..)?;
+    let end = rest.find("\n}")?;
+    return rest.get(..end);
+}
+
+/// An edit to a package while an operation runs must not give its later steps
+/// other rules than its first ones, so each holds the packages it began with.
+#[test]
+fn an_operation_that_changes_files_works_from_one_package_set()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut loose = Vec::new();
+    for (path, function) in OPERATIONS_ON_ONE_PACKAGE_SET
+    {
+        let source = fs::read_to_string(root.join(path))
+            .unwrap_or_else(|err| panic!("read {path}: {err}"))
+            .replace("\r\n", "\n");
+        let text = function_text(&source, function)
+            .unwrap_or_else(|| panic!("{path} has no function `{function}`"));
+        let holds_callers_set = text.contains("HeldOperation::of_this_thread()") && text.contains("operation.hold()");
+        if !text.contains("hold_packages()") && !holds_callers_set
+        {
+            loose.push(format!("{path}: {function}"));
+        }
+    }
+    assert!(loose.is_empty(), "begin these with `crate::planning::hold_packages()`: {loose:?}");
+}
+
+/// Files that load the packages for themselves: the shared snapshot, commands
+/// that report on the packages, and the settings, which the snapshot needs.
+const PACKAGE_LOADERS: [&str; 7] = [
+    "src/capabilities/package_store.rs",
+    "src/capabilities/package_store/snapshot.rs",
+    "src/capabilities/raw_view.rs",
+    "src/cli/games.rs",
+    "src/cli/packages.rs",
+    "src/cli/saves/layout.rs",
+    "src/settings/resolution.rs",
+];
+
+/// Code that loads the packages for itself sees another set than the operation
+/// it is part of holds.
+#[test]
+fn lookups_read_the_shared_package_snapshot()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut strays = Vec::new();
+    for file in rust_files(&root.join("src"))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source under repository")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let is_test = relative.contains("/tests/")
+            || relative.ends_with("/tests.rs")
+            || relative.ends_with("_tests.rs")
+            || relative.starts_with("src/test_support");
+        if is_test || PACKAGE_LOADERS.contains(&relative.as_str())
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("read source file").replace("\r\n", "\n");
+        let mut is_test_item = false;
+        for line in text.lines()
+        {
+            is_test_item = is_test_item || line == "#[cfg(test)]";
+            if !is_test_item && line.contains("load_packages(")
+            {
+                strays.push(format!("{relative}: {}", line.trim()));
+            }
+            if line == "}"
+            {
+                is_test_item = false;
+            }
+        }
+    }
+    assert!(strays.is_empty(), "ask `platform_packages()` instead: {strays:?}");
+}
+
+/// Files that write what the manager itself renders, which no mod provides and
+/// no package strategy places.
+const GENERATED_FILE_WRITERS: [&str; 4] = [
+    "src/planning/copy_journal/deployment.rs",
+    "src/planning/run/modloader/managed_profile.rs",
+    "src/planning/run/profile_patches.rs",
+    "src/planning/run/semantic_merges.rs",
+];
+
+/// `DeploymentExecution::for_generated_files` always copies. Used for a mod's
+/// files it would ignore the package's deployment strategy, as permanent
+/// installs once did.
+#[test]
+fn only_generated_files_bypass_the_deployment_strategy()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut strays = Vec::new();
+    for file in rust_files(&root.join("src"))
+    {
+        let relative = file
+            .strip_prefix(root)
+            .expect("source under repository")
+            .to_string_lossy()
+            .replace('\\', "/");
+        if relative.contains("/tests/")
+            || relative.ends_with("/tests.rs")
+            || GENERATED_FILE_WRITERS.contains(&relative.as_str())
+        {
+            continue;
+        }
+        let text = fs::read_to_string(&file).expect("read source file");
+        if text.contains("for_generated_files(")
+        {
+            strays.push(relative);
+        }
+    }
+    assert!(strays.is_empty(), "ask the package's deployment strategy instead: {strays:?}");
 }
 
 /// The UI must never call the first-match compiled discovery helper directly:

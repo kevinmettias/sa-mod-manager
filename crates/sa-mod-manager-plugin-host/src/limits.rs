@@ -1,0 +1,132 @@
+//! Memory and fuel one sandboxed operation may use.
+
+use wasmi::errors::LimiterError;
+use wasmi::{ResourceLimiter, StoreLimits, StoreLimitsBuilder};
+
+const MEBIBYTE: usize = 1024 * 1024;
+
+/// Largest module linear memory for an operation that answers in JSON, and the
+/// largest JSON answer or file range any operation may move.
+pub(crate) const MAX_MEMORY_BYTES: usize = 64 * MEBIBYTE;
+/// Largest RGBA image a module may answer with: 8192x8192. The largest map
+/// known today, a 6144x6144 texture, takes 144 MB.
+pub(crate) const MAX_IMAGE_BYTES: usize = 256 * MEBIBYTE;
+/// Largest module linear memory for `map_image`: the largest image plus the
+/// 64 MB every operation gets, doubled because the packed source texture and
+/// the module's own working data are in memory while the pixels are written.
+const MAX_IMAGE_MEMORY_BYTES: usize = MAX_IMAGE_BYTES + 2 * MAX_MEMORY_BYTES;
+/// Fuel granted to one module invocation.
+const SANDBOX_FUEL: u64 = 5_000_000_000;
+/// Fuel granted to an operation that reads a whole map texture. Measured with
+/// DXT1 textures: decoding one of 6144x6144 takes 2.5 billion and one of
+/// 8192x8192 takes 4.4 billion, so slower pixel formats fit too.
+const IMAGE_FUEL: u64 = 20_000_000_000;
+
+/// What one operation may use.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct OperationLimits
+{
+    pub(crate) memory_bytes: usize,
+    pub(crate) fuel: u64,
+}
+
+impl OperationLimits
+{
+    /// Only the operations that read or return a whole map texture get more
+    /// than the standard limits.
+    pub(crate) fn for_operation(operation: &str) -> Self
+    {
+        return match operation
+        {
+            "map_image" => Self {
+                memory_bytes: MAX_IMAGE_MEMORY_BYTES,
+                fuel: IMAGE_FUEL,
+            },
+            "source_identity" => Self {
+                memory_bytes: MAX_MEMORY_BYTES,
+                fuel: IMAGE_FUEL,
+            },
+            _ => Self {
+                memory_bytes: MAX_MEMORY_BYTES,
+                fuel: SANDBOX_FUEL,
+            },
+        };
+    }
+}
+
+/// Bytes as whole megabytes, rounded up, for messages.
+pub(crate) fn megabytes(bytes: usize) -> usize
+{
+    return bytes.div_ceil(MEBIBYTE);
+}
+
+/// Store limits that remember the memory request they refused, so a module that
+/// dies on a failed allocation can be reported as out of memory.
+pub(crate) struct SandboxLimiter
+{
+    limits: StoreLimits,
+    refused_memory_bytes: Option<usize>,
+}
+
+impl SandboxLimiter
+{
+    pub(crate) fn new(limits: OperationLimits) -> Self
+    {
+        return Self {
+            limits: StoreLimitsBuilder::new()
+                .memory_size(limits.memory_bytes)
+                .table_elements(10_000)
+                .instances(1)
+                .tables(4)
+                .memories(1)
+                .build(),
+            refused_memory_bytes: None,
+        };
+    }
+
+    /// The last memory size the module asked for and did not get.
+    pub(crate) fn refused_memory_bytes(&self) -> Option<usize>
+    {
+        return self.refused_memory_bytes;
+    }
+}
+
+impl ResourceLimiter for SandboxLimiter
+{
+    fn memory_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> Result<bool, LimiterError>
+    {
+        let allowed = self.limits.memory_growing(current, desired, maximum)?;
+        self.refused_memory_bytes = if allowed { None } else { Some(desired) };
+        return Ok(allowed);
+    }
+
+    fn table_growing(
+        &mut self,
+        current: usize,
+        desired: usize,
+        maximum: Option<usize>,
+    ) -> Result<bool, LimiterError>
+    {
+        return self.limits.table_growing(current, desired, maximum);
+    }
+
+    fn instances(&self) -> usize
+    {
+        return self.limits.instances();
+    }
+
+    fn tables(&self) -> usize
+    {
+        return self.limits.tables();
+    }
+
+    fn memories(&self) -> usize
+    {
+        return self.limits.memories();
+    }
+}

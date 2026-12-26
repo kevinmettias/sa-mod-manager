@@ -1,6 +1,343 @@
-# GTA V progress data: the plaintext save title carries the completion
-# percentage. Inner completion state is encrypted and not yet mapped.
+# GTA V progress data. The game keeps its own 100% list in the save, with one
+# done flag per entry; the entries below are that list, in the order the
+# gta-v.save codec writes them. Item ids are the list's own text keys.
+# Collectibles come from the game's flag words, one flag per item. Names and
+# sources: docs/formats/gta-v-save.md.
 
 [game_percent]
 field = "header.title"
 extract = "percent"
+
+[[category]]
+id = "missions"
+name = "Missions"
+state = { array = "completion.missions", field = "done", equals = 1, verify_count = "counters.missions_completed" }
+item = [
+    { id = "m_arm1", name = "Franklin and Lamar" },
+    { id = "m_arm2", name = "Repossession" },
+    { id = "m_arm3", name = "Complications" },
+    { id = "m_car1", name = "I Fought the Law..." },
+    { id = "m_car2", name = "Eye in the Sky" },
+    { id = "m_car3", name = "Deep Inside" },
+    { id = "m_car4", name = "Pack Man" },
+    { id = "m_chn1", name = "Trevor Philips Industries" },
+    { id = "m_chn2", name = "Crystal Maze" },
+    { id = "m_exl1", name = "Minor Turbulence" },
+    { id = "m_exl2", name = "Predator" },
+    { id = "m_exl3", name = "Derailed" },
+    { id = "m_fam1", name = "Father/Son" },
+    { id = "m_fam2", name = "Daddy's Little Girl" },
+    { id = "m_fam3", name = "Marriage Counseling" },
+    { id = "m_fam4", name = "Fame or Shame" },
+    { id = "m_fam5", name = "Did Somebody Say Yoga?" },
+    { id = "m_fam6", name = "Reuniting the Family" },
+    { id = "m_fib1", name = "Dead Man Walking" },
+    { id = "m_fib2", name = "Three's Company" },
+    { id = "m_fib3", name = "By the Book" },
+    { id = "m_fb4p1", name = "Trash Truck" },
+    { id = "m_fb4p2", name = "Tow Truck" },
+    { id = "m_fb4p3", name = "Getaway Vehicle" },
+    { id = "m_fb4p4", name = "Masks" },
+    { id = "m_fb4p5", name = "Boiler Suits" },
+    { id = "m_fib4", name = "Blitz Play" },
+    { id = "m_fib5", name = "Monkey Business" },
+    { id = "m_fra0", name = "Chop" },
+    { id = "m_fra1", name = "Hood Safari" },
+    { id = "m_fra2", name = "Lamar Down" },
+    { id = "m_lm1", name = "The Long Stretch" },
+    { id = "m_ls1", name = "Friend Request" },
+    { id = "m_mic1", name = "Bury the Hatchet" },
+    { id = "m_mic2", name = "Fresh Meat" },
+    { id = "m_mic3", name = "The Wrap Up" },
+    { id = "m_mic4", name = "Meltdown" },
+    { id = "m_pro1", name = "Prologue" },
+    { id = "m_mar1", name = "Caida Libre" },
+    { id = "m_sol1", name = "Mr. Richards" },
+    { id = "m_sol2", name = "The Ballad of Rocco" },
+    { id = "m_sol3", name = "Legal Trouble" },
+    { id = "m_trv1", name = "Mr. Philips" },
+    { id = "m_trv2", name = "Nervous Ron" },
+    { id = "m_trv3", name = "Friends Reunited" },
+    { id = "m_trv4", name = "Hang Ten" },
+    { id = "m_ah1", name = "Cleaning out the Bureau" },
+    { id = "m_ah2", name = "Architect's Plans" },
+    { id = "m_ah3a", name = "The Bureau Raid" },
+    { id = "fhpb", name = "The Big Score preparation (FHPB)" },
+    { id = "m_fh1", name = "Surveying the Score" },
+    { id = "m_fh2a", name = "The Big Score" },
+    { id = "m_jh1", name = "Casing the Jewel Store" },
+    { id = "sc_jwl_p_choice", name = "Jewel Store Job Prep" },
+    { id = "m_jh2a", name = "The Jewel Store Job" },
+    { id = "m_rhp1", name = "Military Hardware" },
+    { id = "m_rh1", name = "Paleto Score Setup" },
+    { id = "m_rh2", name = "The Paleto Score" },
+    { id = "dhp1", name = "The Merryweather Heist preparation (DHP1)" },
+    { id = "m_dh1", name = "Scouting the Port" },
+    { id = "m_dh2a", name = "The Merryweather Heist" },
+    { id = "sc_finp1_choice", name = "The Big Score Stage 1" },
+    { id = "sc_finp2_choice", name = "The Big Score Stage 2" },
+    { id = "sc_fin_k_choice", name = "The Big Decision" },
+    { id = "ass1", name = "The Hotel Assassination" },
+    { id = "ass2", name = "The Multi Target Assassination" },
+    { id = "ass3", name = "The Vice Assassination" },
+    { id = "ass4", name = "The Bus Assassination" },
+    { id = "ass5", name = "The Construction Assassination" },
+]
+
+[[category]]
+id = "hobbies"
+name = "Hobbies and pastimes"
+state = { array = "completion.hobbies", field = "done", equals = 1, verify_count = "counters.hobbies_completed" }
+item = [
+    { id = "sc_mg_off1", name = "Off-road Race 1" },
+    { id = "sc_mg_off2", name = "Off-road Race 2" },
+    { id = "sc_mg_off3", name = "Off-road Race 3" },
+    { id = "sc_mg_off4", name = "Off-road Race 4" },
+    { id = "sc_mg_off5", name = "Off-road Race 5" },
+    { id = "sc_mg_off6", name = "Off-road Race 6" },
+    { id = "sc_mg_shhan", name = "Shooting Range: Hand Guns" },
+    { id = "sc_mg_shsub", name = "Shooting Range: Submachine Guns" },
+    { id = "sc_mg_shrif", name = "Shooting Range: Assault Rifles" },
+    { id = "sc_mg_shlmg", name = "Shooting Range: Light Machine Guns" },
+    { id = "sc_mg_shhvy", name = "Shooting Range: Heavy Gun" },
+    { id = "sc_mg_shsho", name = "Shooting Range: Shotguns" },
+    { id = "sc_mg_tenn", name = "Tennis" },
+    { id = "sc_mg_golf", name = "Golf" },
+    { id = "sc_mg_bjum", name = "Parachuting - Base Jumps" },
+    { id = "sc_mg_skyd", name = "Parachuting - Heli Jumps" },
+    { id = "sc_mg_dart", name = "Darts" },
+    { id = "sc_mg_strp", name = "Stripclub" },
+    { id = "sc_mg_snca", name = "Sea Race: North Coast" },
+    { id = "sc_mg_ssc", name = "Sea Race: South Coast" },
+    { id = "sc_mg_scaa", name = "Sea Race: Canyon" },
+    { id = "sc_mg_scab", name = "Sea Race: Los Santos" },
+    { id = "sc_mg_srcc", name = "Street Race: City Circuit" },
+    { id = "sc_mg_srap", name = "Street Race: Airport" },
+    { id = "sc_mg_srfw", name = "Street Race: Freeway" },
+    { id = "sc_mg_srvc", name = "Street Race: Vespucci Canals" },
+    { id = "sc_mg_srls", name = "Street Race: South Los Santos" },
+    { id = "sc_mg_tri1", name = "Triathlon 1: Trailer Park" },
+    { id = "sc_mg_tri2", name = "Triathlon 2: Muscle Beach" },
+    { id = "sc_mg_tri3", name = "Triathlon 3: Mountain Road" },
+    { id = "sc_mgps1", name = "Flight School - Training Take Off" },
+    { id = "sc_mgps2", name = "Flight School - Runway Landing" },
+    { id = "sc_mgps3", name = "Flight School - Inverted Flight" },
+    { id = "sc_mgps4", name = "Flight School - Knife Flight" },
+    { id = "sc_mgps5", name = "Flight School - Loop the loop" },
+    { id = "sc_mgps6", name = "Flight School - Flat Hatting" },
+    { id = "sc_mgps7", name = "Flight School - Touch Down" },
+    { id = "sc_mgps8", name = "Flight School - Earn Your Wings" },
+    { id = "sc_mgps9", name = "Flight School - Helicopter Course" },
+    { id = "sc_mgps10", name = "Flight School - Helicopter Speed Run" },
+    { id = "sc_mgps11", name = "Flight School - Skydiving" },
+    { id = "sc_mgps12", name = "Flight School - Drop Zone" },
+]
+
+[[category]]
+id = "strangers"
+name = "Strangers and freaks"
+state = { array = "completion.strangers", field = "done", equals = 1, verify_count = "counters.strangers_completed" }
+item = [
+    { id = "sc_rc_ome1", name = "Far Out" },
+    { id = "sc_rc_ome2", name = "The Final Frontier" },
+    { id = "sc_rc_dre1", name = "A Starlet in Vinewood" },
+    { id = "sc_rc_ba3", name = "Grass Roots - Franklin" },
+    { id = "sc_rc_ba4", name = "Grass Roots - The Smoke-in" },
+    { id = "sc_rc_ext1", name = "Risk Assessment" },
+    { id = "sc_rc_ext2", name = "Liquidity Risk" },
+    { id = "sc_rc_ext3", name = "Targeted Risk" },
+    { id = "sc_rc_ext4", name = "Uncalculated Risk" },
+    { id = "sc_rc_fan3", name = "Exercising Demons - Franklin" },
+    { id = "sc_rc_pa1", name = "Paparazzo" },
+    { id = "sc_rc_pa2", name = "Paparazzo - The Sex Tape" },
+    { id = "sc_rc_pa3", name = "Paparazzo - The Partnership" },
+    { id = "sc_rc_pa4", name = "Paparazzo - Reality Check" },
+    { id = "sc_rc_hao1", name = "Shift Work" },
+    { id = "sc_rc_ton1", name = "Pulling Favors" },
+    { id = "sc_rc_ton2", name = "Pulling Another Favor" },
+    { id = "sc_rc_ton3", name = "Pulling Favors Again" },
+    { id = "sc_rc_ton4", name = "Still Pulling Favors" },
+    { id = "sc_rc_ton5", name = "Pulling One Last Favor" },
+]
+
+# The game asks for any 14 of 60 random events, so only the count is checked.
+# Which events are done is listed under completion.random_events.
+[[category]]
+id = "random-events"
+name = "Random events"
+items = { count = 14, id_format = "random-event-{:02}", name_format = "Random event {n}" }
+state = { count_field = "progress.random_events_done" }
+
+[[category]]
+id = "miscellaneous"
+name = "Miscellaneous"
+state = { array = "completion.miscellaneous", field = "done", equals = 1 }
+item = [
+    { id = "sc_co_ufop1", name = "Collect Omega Spaceship Parts" },
+    { id = "sc_co_dls1", name = "Collect Dreyfuss Letter Scraps" },
+    { id = "sc_msc_cin", name = "Cinema Visit" },
+    { id = "sc_msc_stj", name = "Stunt Jumps" },
+    { id = "sc_msc_brg", name = "Under The Bridge" },
+    { id = "sc_msc_kft", name = "Knife Flights" },
+    { id = "sc_msc_ppy", name = "Property Purchase" },
+    { id = "sc_msc_veh", name = "Online Vehicle Purchase" },
+    { id = "sc_msc_chp", name = "Walk and Play with Chop" },
+    { id = "sc_msc_boo", name = "Booty Call" },
+    { id = "sc_msc_hkr", name = "Hooker Hire" },
+    { id = "sc_msc_hld", name = "Shop Hold Up" },
+]
+
+[[category]]
+id = "friends"
+name = "Friend activities"
+state = { array = "completion.friends", field = "done", equals = 1 }
+item = [
+    { id = "sc_fr_bar", name = "Friends: Bar Visit" },
+    { id = "sc_fr_cin", name = "Friends: Cinema Visit" },
+    { id = "sc_fr_dar", name = "Friends: Play Darts" },
+    { id = "sc_fr_str", name = "Friends: Strip Club Visit" },
+]
+
+# Collectibles are numbered from 0 by the game's own index.
+[[category]]
+id = "letter-scraps"
+name = "Letter scraps"
+items = { count = 50, id_format = "letter-scrap-{:02}", name_format = "Letter scrap {n}" }
+state = { array = "collectibles.letter_scraps", verify_count = "counters.letter_scraps_collected" }
+
+[[category]]
+id = "spaceship-parts"
+name = "Spaceship parts"
+items = { count = 50, id_format = "spaceship-part-{:02}", name_format = "Spaceship part {n}" }
+state = { array = "collectibles.spaceship_parts", verify_count = "counters.spaceship_parts_collected" }
+
+[[category]]
+id = "stunt-jumps"
+name = "Stunt jumps"
+items = { count = 50, id_format = "stunt-jump-{:02}", name_format = "Stunt jump {n}" }
+state = { array = "collectibles.stunt_jumps_completed", verify_count = "counters.stunt_jumps_completed" }
+
+# The game counts 50 flights and has 53 flags. Until it is proven which 50
+# count, only the number done is checked.
+[[category]]
+id = "under-the-bridge"
+name = "Under the bridge"
+items = { count = 50, id_format = "under-the-bridge-{:02}", name_format = "Flight under a bridge {n}" }
+state = { count_field = "progress.bridges_done" }
+
+[[category]]
+id = "knife-flights"
+name = "Knife flights"
+items = { count = 15, id_format = "knife-flight-{:02}", name_format = "Knife flight {n}" }
+state = { array = "collectibles.knife_flights", verify_count = "counters.knife_flights_completed" }
+
+[[category]]
+id = "nuclear-waste"
+name = "Nuclear waste"
+items = { count = 30, id_format = "nuclear-waste-{:02}", name_format = "Nuclear waste barrel {n}" }
+state = { array = "collectibles.nuclear_waste", verify_count = "counters.nuclear_waste_collected" }
+
+[[category]]
+id = "submarine-pieces"
+name = "Submarine pieces"
+items = { count = 30, id_format = "submarine-piece-{:02}", name_format = "Submarine piece {n}" }
+state = { array = "collectibles.submarine_pieces", verify_count = "counters.submarine_pieces_collected" }
+
+[[category]]
+id = "epsilon-tracts"
+name = "Epsilon tracts"
+items = { count = 10, id_format = "epsilon-tract-{:02}", name_format = "Epsilon tract {n}" }
+state = { array = "collectibles.epsilon_tracts", verify_count = "counters.epsilon_tracts_collected" }
+
+[[category]]
+id = "wildlife-photos"
+name = "Wildlife photographs"
+state = { array = "collectibles.wildlife_photos" }
+item = [
+    { id = "boar", name = "Boar" },
+    { id = "cat", name = "Cat" },
+    { id = "chicken-hawk", name = "Chicken hawk" },
+    { id = "cormorant", name = "Cormorant" },
+    { id = "cow", name = "Cow" },
+    { id = "coyote", name = "Coyote" },
+    { id = "crow", name = "Crow" },
+    { id = "deer", name = "Deer" },
+    { id = "hen", name = "Hen" },
+    { id = "husky", name = "Husky" },
+    { id = "mountain-lion", name = "Mountain lion" },
+    { id = "pig", name = "Pig" },
+    { id = "poodle", name = "Poodle" },
+    { id = "pug", name = "Pug" },
+    { id = "rabbit", name = "Rabbit" },
+    { id = "retriever", name = "Retriever" },
+    { id = "rottweiler", name = "Rottweiler" },
+    { id = "seagull", name = "Seagull" },
+    { id = "shepherd", name = "Shepherd" },
+    { id = "westy", name = "Westy" },
+]
+
+[[category]]
+id = "monkey-mosaics"
+name = "Monkey mosaics"
+items = { count = 50, id_format = "monkey-mosaic-{:02}", name_format = "Monkey mosaic {n}" }
+state = { array = "collectibles.monkey_mosaics" }
+
+[[category]]
+id = "optional-strangers"
+name = "Strangers and freaks (not counted by the game)"
+state = { array = "completion.optional_strangers", field = "done", equals = 1 }
+item = [
+    { id = "sc_rc_ba1", name = "Grass Roots - Michael" },
+    { id = "sc_rc_ba2", name = "Grass Roots - Trevor" },
+    { id = "sc_rc_eps1", name = "Seeking The Truth" },
+    { id = "sc_rc_eps2", name = "Accepting The Truth" },
+    { id = "sc_rc_eps3", name = "Assuming The Truth" },
+    { id = "sc_rc_eps4", name = "Chasing The Truth" },
+    { id = "sc_rc_eps5", name = "Bearing The Truth" },
+    { id = "sc_rc_eps6", name = "Delivering The Truth" },
+    { id = "sc_rc_eps7", name = "Exercising The Truth" },
+    { id = "sc_rc_eps8", name = "Unknowing The Truth" },
+    { id = "sc_rc_fan1", name = "Exercising Demons - Michael" },
+    { id = "sc_rc_fan2", name = "Exercising Demons - Trevor" },
+    { id = "sc_rc_jos1", name = "Extra Commission" },
+    { id = "sc_rc_jos2", name = "Closing the Deal" },
+    { id = "sc_rc_jos3", name = "Surreal Estate" },
+    { id = "sc_rc_jos4", name = "Breach of Contract" },
+    { id = "sc_rc_min1", name = "The Civil Border Patrol" },
+    { id = "sc_rc_min2", name = "An American Welcome" },
+    { id = "sc_rc_min3", name = "Minute Man Blues" },
+    { id = "sc_rc_ni1", name = "Nigel and Mrs. Thornhill" },
+    { id = "sc_rc_ni1a", name = "Vinewood Souvenirs - Willie" },
+    { id = "sc_rc_ni1b", name = "Vinewood Souvenirs - Tyler" },
+    { id = "sc_rc_ni1c", name = "Vinewood Souvenirs - Kerry" },
+    { id = "sc_rc_ni1d", name = "Vinewood Souvenirs - Mark" },
+    { id = "sc_rc_ni2", name = "Vinewood Souvenirs - Al Di Napoli" },
+    { id = "sc_rc_ni3", name = "Vinewood Souvenirs - The Last Act" },
+    { id = "sc_rc_mau1", name = "Special Bonds" },
+    { id = "sc_rc_sas1", name = "The Last One" },
+    { id = "sc_rc_abi1", name = "Death At Sea" },
+    { id = "sc_rc_mrs1", name = "Mrs Philips" },
+    { id = "sc_rc_mrs2", name = "Damaged Goods" },
+    { id = "sc_rc_hun1", name = "Target Practice" },
+    { id = "sc_rc_hun2", name = "Fair Game" },
+]
+
+[[category]]
+id = "optional-activities"
+name = "Activities (not counted by the game)"
+state = { array = "completion.optional_activities", field = "done", equals = 1 }
+item = [
+    { id = "sc_msc_div", name = "Diving Pickups" },
+    { id = "sc_msc_son", name = "Sonar Collections" },
+    { id = "sc_msc_yog", name = "Yoga" },
+    { id = "sc_msc_cab", name = "Cable Car Ride" },
+    { id = "sc_msc_wsh", name = "Car Wash" },
+    { id = "sc_msc_frg", name = "Fairground Visit" },
+    { id = "sc_msc_clt", name = "Clothes Purchase" },
+    { id = "sc_msc_mod", name = "Car Mod Purchase" },
+    { id = "sc_msc_brb", name = "Get a Haircut" },
+    { id = "sc_msc_tat", name = "Get a Tattoo" },
+    { id = "sc_msc_gun", name = "Weapon Purchase" },
+    { id = "sc_msc_wtv", name = "Watch TV" },
+    { id = "sc_msc_stk", name = "Deal in Stocks" },
+]

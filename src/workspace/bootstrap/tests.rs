@@ -216,9 +216,10 @@ fn package_bootstrap_spec_runs_checks_and_large_address_aware_flags()
         unix_now()
     ));
     fs::create_dir_all(&root).expect("create fixture");
-    let mut pe = vec![0u8; 0x60];
-    pe[0x3c..0x40].copy_from_slice(&0x40u32.to_le_bytes());
-    pe[0x40..0x44].copy_from_slice(b"PE\0\0");
+    let mut pe = vec![0u8; 0x3c];
+    pe.extend_from_slice(&0x40u32.to_le_bytes());
+    pe.extend_from_slice(b"PE\0\0");
+    pe.resize(0x60, 0);
     fs::write(root.join("Game.exe"), pe).expect("write PE fixture");
     let spec = BootstrapSpec {
         strategy: Some(crate::game::BootstrapStrategy::VerificationRules),
@@ -304,8 +305,9 @@ fn a_bootstrap_strategy_plugin_returns_validated_checks()
     let checks = collect_custom_bootstrap_with_plugin(&plugin, &root, &strategy_id)
         .expect("bootstrap plugin returns checks");
     assert_eq!(checks.len(), 1);
-    assert_eq!(checks[0].id, "runtime");
-    assert!(checks[0].ok);
+    let check = checks.first().expect("the plugin's check");
+    assert_eq!(check.id, "runtime");
+    assert!(check.ok);
 
     let bad = crate::test_support::stub_plugin(
         &root.join("bad-plugin"),

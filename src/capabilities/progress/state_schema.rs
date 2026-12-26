@@ -1,0 +1,376 @@
+//! The `state` tables of `progress.toml` (G8), resolved to one state per item
+//! when the data loads.
+//!
+//! - `{ field }`, `{ array, first, field }`: a value by path, or the array
+//!   element at the item's place, tested by `equals`, `at_least` or `bit`.
+//! - `{ field, exceeds = [...] }`: greater than the sum of the other fields.
+//! - `{ array, where = { field, equals }, field }`: the one element that holds a
+//!   value. A category whose items hold consecutive numbers gives `first`.
+//! - the same with `gone = true`: done when no such element meets the condition.
+//! - `{ array, contains }`: done when the array holds the value.
+//! - `{ handles, first, into, generation, removed }`: done when the stored
+//!   handle no longer names a live element.
+//! - `{ count_field }`: the save has only a count. `verify_count` beside another
+//!   form names the save's own count, which checks and completes the states.
+
+use crate::prelude::*;
+use super::save_fields::element_path;
+use super::state::{
+    ConditionValue, ElementKey, ElementState, HandleState, ItemState, StateCondition, StateSpec,
+};
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct StateSchema
+{
+    field: Option<String>,
+    array: Option<String>,
+    first: Option<usize>,
+    count_field: Option<String>,
+    verify_count: Option<String>,
+    equals: Option<ConditionValue>,
+    at_least: Option<ConditionValue>,
+    bit: Option<u8>,
+    exceeds: Option<Vec<String>>,
+    #[serde(rename = "where")]
+    element: Option<ElementSchema>,
+    /// The element found by `where` is the item while it is still to be had.
+    #[serde(default)]
+    gone: bool,
+    contains: Option<ConditionValue>,
+    handles: Option<String>,
+    into: Option<String>,
+    generation: Option<String>,
+    removed: Option<RemovedSchema>,
+}
+
+/// The value that names the array element to read: `equals` for one item, or
+/// `first` for a category whose items hold consecutive numbers.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ElementSchema
+{
+    field: String,
+    equals: Option<ConditionValue>,
+    first: Option<i64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemovedSchema
+{
+    field: String,
+    equals: Option<ConditionValue>,
+    at_least: Option<ConditionValue>,
+    bit: Option<u8>,
+}
+
+/// Resolve a category's declared state, and any state declared on an item, to
+/// one state per item.
+pub(super) fn resolve_states(
+    category_id: &str,
+    category_state: Option<&StateSchema>,
+    item_states: &[Option<StateSchema>],
+) -> Result<StateSpec, AppError>
+{
+    if let Some(state) = category_state
+        && let Some(count_field) = &state.count_field
+    {
+        if state.declares_item_state() || item_states.iter().any(Option::is_some)
+        {
+            return Err(invalid(category_id, "count_field state takes no other state keys"));
+        }
+        return Ok(StateSpec::Count {
+            field: non_empty(category_id, "count_field", count_field)?,
+        });
+    }
+    let mut states = Vec::with_capacity(item_states.len());
+    for (index, item_state) in item_states.iter().enumerate()
+    {
+        let resolved = if let Some(state) = item_state
+        {
+            if state.verify_count.is_some() || state.count_field.is_some()
+            {
+                return Err(invalid(category_id, "counts belong to the category's state"));
+            }
+            if state.element.as_ref().is_some_and(|element| return element.first.is_some())
+            {
+                return Err(invalid(
+                    category_id,
+                    "`where.first` numbers every item, so it belongs to the category's state",
+                ));
+            }
+            resolve_item_state(category_id, state, 0)?
+        }
+        else
+        {
+            let Some(state) = category_state else
+            {
+                return Err(invalid(category_id, "has an item without a state"));
+            };
+            let names_one_item = state
+                .element
+                .as_ref()
+                .is_some_and(|element| return element.equals.is_some());
+            if names_one_item || state.contains.is_some()
+            {
+                return Err(invalid(
+                    category_id,
+                    "`where.equals` and `contains` name one item, so they belong to that item's state",
+                ));
+            }
+            resolve_item_state(category_id, state, index)?
+        };
+        states.push(resolved);
+    }
+    let verify_count = category_state
+        .and_then(|state| state.verify_count.as_ref())
+        .map(|path| non_empty(category_id, "verify_count", path))
+        .transpose()?;
+    return Ok(StateSpec::PerItem {
+        states,
+        verify_count,
+    });
+}
+
+fn resolve_item_state(
+    category_id: &str,
+    state: &StateSchema,
+    index: usize,
+) -> Result<ItemState, AppError>
+{
+    let condition = StateCondition {
+        equals: state.equals.clone(),
+        at_least: state.at_least.clone(),
+        bit: state.bit,
+    };
+    validate_condition(category_id, &condition)?;
+    let element = state
+        .first
+        .unwrap_or(0)
+        .checked_add(index)
+        .ok_or_else(|| invalid(category_id, "state `first` is too large"))?;
+    if let Some(handles) = &state.handles
+    {
+        return resolve_handle_state(category_id, state, handles, element);
+    }
+    if state.into.is_some() || state.generation.is_some() || state.removed.is_some()
+    {
+        return Err(invalid(
+            category_id,
+            "`into`, `generation` and `removed` belong to a `handles` state",
+        ));
+    }
+    if state.element.is_some() || state.contains.is_some()
+    {
+        return resolve_search_state(category_id, state, condition, index);
+    }
+    if state.gone
+    {
+        return Err(invalid(category_id, "`gone` belongs to a `where` state"));
+    }
+    if let Some(array) = &state.array
+    {
+        if state.exceeds.is_some()
+        {
+            return Err(invalid(category_id, "`exceeds` belongs to a `field` state"));
+        }
+        let array = non_empty(category_id, "array", array)?;
+        let subfield = state
+            .field
+            .as_ref()
+            .map(|subfield| return non_empty(category_id, "field", subfield))
+            .transpose()?;
+        return Ok(ItemState::Field {
+            path: element_path(&array, element, subfield.as_deref()),
+            condition,
+        });
+    }
+    if state.first.is_some()
+    {
+        return Err(invalid(category_id, "`first` belongs to an `array` or `handles` state"));
+    }
+    let Some(path) = &state.field else
+    {
+        return Err(invalid(
+            category_id,
+            "state needs `field`, `array`, `handles` or `count_field`",
+        ));
+    };
+    let path = non_empty(category_id, "field", path)?;
+    if let Some(others) = &state.exceeds
+    {
+        if state.declares_condition() || others.is_empty()
+        {
+            return Err(invalid(
+                category_id,
+                "`exceeds` needs at least one field and takes no other condition",
+            ));
+        }
+        return Ok(ItemState::Exceeds {
+            path,
+            others: others.clone(),
+        });
+    }
+    return Ok(ItemState::Field { path, condition });
+}
+
+/// A state that finds its array element by value and not by position.
+fn resolve_search_state(
+    category_id: &str,
+    state: &StateSchema,
+    condition: StateCondition,
+    index: usize,
+) -> Result<ItemState, AppError>
+{
+    let Some(array) = &state.array else
+    {
+        return Err(invalid(category_id, "`where` and `contains` belong to an `array` state"));
+    };
+    let array = non_empty(category_id, "array", array)?;
+    if state.first.is_some() || state.exceeds.is_some()
+    {
+        return Err(invalid(
+            category_id,
+            "`where` and `contains` find an element by value and take no `first` or `exceeds`",
+        ));
+    }
+    let key = |value: &ConditionValue| {
+        return ElementKey::new(value).ok_or_else(|| {
+            return invalid(category_id, "`where` and `contains` cannot compare a float");
+        });
+    };
+    if let Some(value) = &state.contains
+    {
+        if state.element.is_some() || state.field.is_some() || state.gone || state.declares_condition()
+        {
+            return Err(invalid(category_id, "`contains` takes only `array`"));
+        }
+        return Ok(ItemState::Contains {
+            array,
+            value: key(value)?,
+        });
+    }
+    let (Some(element), Some(field)) = (&state.element, &state.field) else
+    {
+        return Err(invalid(category_id, "`where` needs the `field` to read"));
+    };
+    let key = match (&element.equals, element.first)
+    {
+        (Some(equals), None) => key(equals)?,
+        (None, Some(first)) =>
+        {
+            let number = i64::try_from(index)
+                .ok()
+                .and_then(|index| return first.checked_add(index))
+                .ok_or_else(|| return invalid(category_id, "`where.first` is too large"))?;
+            key(&ConditionValue::Integer(number))?
+        }
+        _ => return Err(invalid(category_id, "`where` needs either `equals` or `first`")),
+    };
+    return Ok(ItemState::Element(ElementState {
+        array,
+        key_field: non_empty(category_id, "where.field", &element.field)?,
+        key,
+        field: non_empty(category_id, "field", field)?,
+        condition,
+        gone: state.gone,
+    }));
+}
+
+fn resolve_handle_state(
+    category_id: &str,
+    state: &StateSchema,
+    handles: &str,
+    element: usize,
+) -> Result<ItemState, AppError>
+{
+    if state.array.is_some()
+        || state.field.is_some()
+        || state.exceeds.is_some()
+        || state.element.is_some()
+        || state.gone
+        || state.contains.is_some()
+        || state.declares_condition()
+    {
+        return Err(invalid(
+            category_id,
+            "handles state takes `first`, `into`, `generation` and `removed` only",
+        ));
+    }
+    let (Some(into), Some(generation), Some(removed)) =
+        (&state.into, &state.generation, &state.removed)
+    else
+    {
+        return Err(invalid(
+            category_id,
+            "handles state needs `into`, `generation` and `removed`",
+        ));
+    };
+    let handles = non_empty(category_id, "handles", handles)?;
+    let condition = StateCondition {
+        equals: removed.equals.clone(),
+        at_least: removed.at_least.clone(),
+        bit: removed.bit,
+    };
+    validate_condition(category_id, &condition)?;
+    return Ok(ItemState::Handle(HandleState {
+        handle: element_path(&handles, element, None),
+        into: non_empty(category_id, "into", into)?,
+        generation: non_empty(category_id, "generation", generation)?,
+        removed_field: non_empty(category_id, "removed.field", &removed.field)?,
+        removed: condition,
+    }));
+}
+
+impl StateSchema
+{
+    fn declares_condition(&self) -> bool
+    {
+        return self.equals.is_some() || self.at_least.is_some() || self.bit.is_some();
+    }
+
+    fn declares_item_state(&self) -> bool
+    {
+        return self.array.is_some()
+            || self.field.is_some()
+            || self.first.is_some()
+            || self.verify_count.is_some()
+            || self.exceeds.is_some()
+            || self.element.is_some()
+            || self.gone
+            || self.contains.is_some()
+            || self.handles.is_some()
+            || self.into.is_some()
+            || self.generation.is_some()
+            || self.removed.is_some()
+            || self.declares_condition();
+    }
+}
+
+fn validate_condition(category_id: &str, condition: &StateCondition) -> Result<(), AppError>
+{
+    if condition.equals.is_some() && condition.at_least.is_some()
+    {
+        return Err(invalid(category_id, "state cannot set both `equals` and `at_least`"));
+    }
+    if condition.bit.is_some_and(|bit| bit >= 64)
+    {
+        return Err(invalid(category_id, "state `bit` must be below 64"));
+    }
+    return Ok(());
+}
+
+fn non_empty(category_id: &str, key: &str, text: &str) -> Result<String, AppError>
+{
+    if text.is_empty()
+    {
+        return Err(invalid(category_id, &format!("state `{key}` is empty")));
+    }
+    return Ok(text.to_string());
+}
+
+fn invalid(category_id: &str, reason: &str) -> AppError
+{
+    return AppError::Usage(format!("progress.toml category `{category_id}` {reason}"));
+}

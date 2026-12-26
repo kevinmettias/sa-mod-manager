@@ -1,5 +1,7 @@
 //! Finding a game's save folder: the Documents, `LocalAppData` and Steam cloud candidates, ordered with the EFLC preference.
 
+use super::plugin::{SaveRootCandidate, select_save_root_with_plugin};
+use crate::capabilities::{SaveMatcher, SaveStrategyPlugin};
 use super::{log_warn, Path, PathBuf, AppError, SaveRules, SaveSpec, scan_saves_for_rules, DocumentHomes, env, BTreeSet, fs};
 
 /// A game's save folders as owned data, so compiled adapters and package
@@ -23,69 +25,19 @@ impl OwnedLocations
     }
 }
 
-/// Find the save root a resolved save policy names (or `explicit` when set).
-pub(crate) fn discover_save_root_for_policy(
-    policy: &crate::prelude::ResolvedSavePolicy,
-    explicit: Option<&Path>,
-) -> Result<PathBuf, AppError>
-{
-    if let Some(root) = explicit
-    {
-        return Ok(root.to_path_buf());
-    }
-    let Some(rules) = policy.save_rules() else
-    {
-        return Err(AppError::Usage(
-            "no save rules resolved for this game; load its package or pass --save-root"
-                .to_string(),
-        ));
-    };
-    return discover_save_root_for_rules(&rules, None, None);
-}
-
 /// Find the save root for resolved save rules (a compiled adapter or an
-/// external package's specification). Explicit wins; otherwise the first
-/// existing candidate that already holds saves, else the first existing one.
+/// external package's specification): the first existing candidate that
+/// already holds saves, else the first existing one, else `None`. A save
+/// strategy that cannot answer is an error.
 pub(crate) fn discover_save_root_for_rules(
     rules: &SaveRules,
     variant: Option<&str>,
-    explicit: Option<&Path>,
-) -> Result<PathBuf, AppError>
+) -> Result<Option<PathBuf>, AppError>
 {
-    if let Some(root) = explicit
-    {
-        return Ok(root.to_path_buf());
-    }
     let homes = DocumentHomes::current();
     let own = variant_save_candidates_for_rules(Some(rules), variant, &homes);
-    let custom = match rules
-    {
-        SaveRules::Package(spec) =>
-        {
-            match &spec.strategy
-            {
-                Some(crate::game::SaveStrategy::Custom(strategy_text)) =>
-                {
-                    let strategy_id = crate::model::StrategyId::parse(strategy_text).map_err(|reason| {
-                        return AppError::Usage(format!("saves strategy `{strategy_text}`: {reason}"));
-                    })?;
-                    let catalogs = crate::capabilities::PackageCatalogs::from_platform();
-                    let plugin = crate::capabilities::global_strategy_plugin(
-                        crate::model::StrategyConcern::Saves,
-                        &strategy_id,
-                        &catalogs,
-                    )?
-                    .ok_or_else(|| {
-                        return AppError::Usage(format!(
-                            "saves strategy `{strategy_id}` has no plugin declared for the saves concern"
-                        ));
-                    })?;
-                    Some((plugin, strategy_id))
-                }
-                _ => None,
-            }
-        }
-    };
+    let SaveRules::Package(spec) = rules;
+    let matcher = SaveMatcher::resolve(spec)?;
     let own_count = own.len();
     let mut candidates = own;
     candidates.extend(save_root_candidates_for_rules_from(Some(rules), &homes));
@@ -97,39 +49,14 @@ pub(crate) fn discover_save_root_for_rules(
                 .to_ascii_lowercase(),
         )
     });
-    if let Some((plugin, strategy_id)) = custom
+    if let SaveMatcher::Plugin(plugin) = &matcher
     {
-        let offered: Vec<super::SaveRootCandidate> = candidates
-            .iter()
-            .map(|path| {
-                let exists = path.is_dir();
-                let save_count = if exists
-                {
-                    scan_saves_for_rules(path, Some(rules))
-                        .map(|saves| return saves.len())
-                        .unwrap_or(0)
-                }
-                else
-                {
-                    0
-                };
-                return super::SaveRootCandidate {
-                    path: path.clone(),
-                    exists,
-                    save_count,
-                };
-            })
-            .collect();
-        return super::select_save_root_with_plugin(&plugin, &strategy_id, &offered);
+        return root_chosen_by_plugin(plugin, rules, &candidates);
     }
     let own_with_saves: Vec<&PathBuf> = candidates
         .iter()
         .take(own_count)
-        .filter(|candidate| {
-            return candidate.is_dir()
-                && scan_saves_for_rules(candidate, Some(rules))
-                    .is_ok_and(|saves| return !saves.is_empty());
-        })
+        .filter(|candidate| return holds_saves(candidate, rules))
         .collect();
     if let Some(first) = own_with_saves.first()
     {
@@ -145,16 +72,11 @@ pub(crate) fn discover_save_root_for_rules(
                 first.display()
             );
         }
-        return Ok((*first).clone());
+        return Ok(Some((*first).clone()));
     }
     let with_saves: Vec<&PathBuf> = candidates
         .iter()
-        .filter(|candidate| candidate.is_dir())
-        .filter(|candidate| {
-            scan_saves_for_rules(candidate, Some(rules))
-                .map(|saves| !saves.is_empty())
-                .unwrap_or(false)
-        })
+        .filter(|candidate| return holds_saves(candidate, rules))
         .collect();
     if let Some(first) = with_saves.first()
     {
@@ -170,16 +92,51 @@ pub(crate) fn discover_save_root_for_rules(
                 first.display()
             );
         }
-        return Ok((*first).clone());
+        return Ok(Some((*first).clone()));
     }
-    if let Some(existing) = candidates.iter().find(|candidate| candidate.is_dir())
+    return Ok(candidates.into_iter().find(|candidate| return candidate.is_dir()));
+}
+
+/// Offer the candidate folders to a package's save strategy. There is nothing
+/// to ask when none of them exists.
+fn root_chosen_by_plugin(
+    plugin: &SaveStrategyPlugin,
+    rules: &SaveRules,
+    candidates: &[PathBuf],
+) -> Result<Option<PathBuf>, AppError>
+{
+    let mut offered = Vec::with_capacity(candidates.len());
+    for path in candidates
     {
-        return Ok(existing.clone());
+        let exists = path.is_dir();
+        let save_count =
+            if exists { scan_saves_for_rules(path, Some(rules))?.len() } else { 0 };
+        offered.push(SaveRootCandidate { path: path.clone(), exists, save_count });
     }
-    return Err(AppError::Usage(
-        "could not find the game's save folder (the game may not have been launched yet); set save_root in the config or pass --save-root"
-            .to_string(),
-    ));
+    if !offered.iter().any(|candidate| return candidate.exists)
+    {
+        return Ok(None);
+    }
+    return select_save_root_with_plugin(plugin, &offered).map(Some);
+}
+
+/// Whether a folder holds saves. One that cannot be read is logged and left to
+/// the other candidates.
+fn holds_saves(candidate: &Path, rules: &SaveRules) -> bool
+{
+    if !candidate.is_dir()
+    {
+        return false;
+    }
+    return match scan_saves_for_rules(candidate, Some(rules))
+    {
+        Ok(saves) => !saves.is_empty(),
+        Err(error) =>
+        {
+            log_warn!("save folder {} is passed over: {error}", candidate.display());
+            false
+        }
+    };
 }
 
 /// Candidate save folders for resolved rules. No rules means no game is

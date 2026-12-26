@@ -20,10 +20,10 @@ pub(crate) fn observe_saves_for_journal(
         .unwrap_or(0);
     let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
     let rules = policy.save_rules();
-    let Some(root) = policy.save_root else {
+    let Some(root) = policy.save_root.folder()? else {
         return Ok(());
     };
-    let saves = scan_saves_for_rules(&root, rules.as_ref())?;
+    let saves = scan_saves_for_rules(root, rules.as_ref())?;
     let path = provenance_path(game_root, "saves.jsonl");
     let existing = fs::read_to_string(&path).unwrap_or_default();
     for save in saves

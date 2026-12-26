@@ -50,51 +50,6 @@ impl fmt::Display for Severity
     }
 }
 
-/// The doctor profile id a package's `game.toml` names. This is an open,
-/// validated identifier: compiled or plugin doctor implementations resolve it
-/// outside the core host.
-/// open-identity: DoctorProfile
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
-pub(crate) struct DoctorProfile(Cow<'static, str>);
-
-impl DoctorProfile
-{
-    pub(crate) fn parse(value: &str) -> Result<Self, String>
-    {
-        let trimmed = value.trim();
-        super::identifiers::validate_identifier("doctor profile id", trimmed)?;
-        return Ok(Self(Cow::Owned(trimmed.to_string())));
-    }
-
-    pub(crate) fn from_id(id: &str) -> Option<Self>
-    {
-        return Self::parse(id).ok();
-    }
-
-    pub(crate) fn as_str(&self) -> &str
-    {
-        return self.0.as_ref();
-    }
-
-    pub(crate) fn id(&self) -> &str
-    {
-        return self.0.as_ref();
-    }
-
-    pub(crate) fn key(&self) -> String
-    {
-        return self.0.to_string();
-    }
-}
-
-impl fmt::Display for DoctorProfile
-{
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
-    {
-        return formatter.write_str(self.0.as_ref());
-    }
-}
-
 /// How a package's `adopt.toml` reads the live game folder in place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -128,33 +83,63 @@ impl AdoptStyle
     }
 }
 
-/// What one runtime entry in `infrastructure.toml` represents.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-// closed-catalogue: allow: fixed host selection vocabulary
-// typed-selection-type: RuntimeKind
-pub(crate) enum RuntimeKind
-{
-    Modloader,
-    Cleo,
-}
+/// Which runtime one entry in `infrastructure.toml` represents. A package
+/// names its own: the host checks presence, reports mods that need the runtime
+/// and lists it for any kind. What the host does beyond that is selected by
+/// the entry's [`RuntimeCapability`] list, never by this id.
+/// open-identity: RuntimeKind
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub(crate) struct RuntimeKind(Cow<'static, str>);
 
 impl RuntimeKind
 {
-    pub(crate) const ALL: [RuntimeKind; 2] = [RuntimeKind::Modloader, RuntimeKind::Cleo];
+    pub(crate) fn parse(value: &str) -> Result<Self, String>
+    {
+        let trimmed = value.trim();
+        super::identifiers::validate_identifier("runtime kind", trimmed)?;
+        return Ok(Self(Cow::Owned(trimmed.to_string())));
+    }
+
+    pub(crate) fn id(&self) -> &str
+    {
+        return self.0.as_ref();
+    }
+}
+
+/// A host mechanism a runtime entry asks for beyond presence checks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+// closed-catalogue: allow: fixed host selection vocabulary
+// typed-selection-type: RuntimeCapability
+pub(crate) enum RuntimeCapability
+{
+    /// The runtime loads each mod from its own subfolder of the runtime
+    /// folder, in the order of the priorities its config file holds.
+    FolderPriorities,
+    /// The runtime loads scripts and plugin modules from its folder, which a
+    /// package plugin inventories and checks.
+    ScriptInventory,
+}
+
+impl RuntimeCapability
+{
+    pub(crate) const ALL: [RuntimeCapability; 2] = [
+        RuntimeCapability::FolderPriorities,
+        RuntimeCapability::ScriptInventory,
+    ];
 
     pub(crate) fn id(self) -> &'static str
     {
         return match self
         {
-            RuntimeKind::Modloader => "modloader", // domain-vocabulary: allow: host mechanism id selected by package data
-            RuntimeKind::Cleo => "cleo", // domain-vocabulary: allow: host mechanism id selected by package data
+            RuntimeCapability::FolderPriorities => "folder-priorities",
+            RuntimeCapability::ScriptInventory => "script-inventory",
         };
     }
 
     pub(crate) fn from_id(id: &str) -> Option<Self>
     {
-        return Self::ALL.into_iter().find(|kind| kind.id() == id);
+        return Self::ALL.into_iter().find(|capability| capability.id() == id);
     }
 }
 
@@ -825,6 +810,7 @@ macro_rules! display_via_id
 
 display_via_id!(
     AdoptStyle,
+    RuntimeCapability,
     RuntimeKind,
     HazardRuleKind,
     CompatRuleKind,
@@ -945,53 +931,6 @@ impl StrategyConcern
 }
 
 impl fmt::Display for StrategyConcern
-{
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
-    {
-        return formatter.write_str(self.id());
-    }
-}
-
-/// How a content category's entries are presented by the host.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-// closed-catalogue: allow: fixed host selection vocabulary
-// typed-selection-type: ContentViewerKind
-pub(crate) enum ContentViewerKind
-{
-    LoaderFolders,
-    ScriptCompanions,
-    PluginLoaders,
-    Grouped,
-}
-
-impl ContentViewerKind
-{
-    pub(crate) const ALL: [ContentViewerKind; 4] = [
-        ContentViewerKind::LoaderFolders,
-        ContentViewerKind::ScriptCompanions,
-        ContentViewerKind::PluginLoaders,
-        ContentViewerKind::Grouped,
-    ];
-
-    pub(crate) fn id(self) -> &'static str
-    {
-        return match self
-        {
-            ContentViewerKind::LoaderFolders => "loader-folders",
-            ContentViewerKind::ScriptCompanions => "script-companions",
-            ContentViewerKind::PluginLoaders => "plugin-loaders",
-            ContentViewerKind::Grouped => "grouped",
-        };
-    }
-
-    pub(crate) fn from_id(id: &str) -> Option<Self>
-    {
-        return Self::ALL.into_iter().find(|viewer| viewer.id() == id);
-    }
-}
-
-impl fmt::Display for ContentViewerKind
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result
     {

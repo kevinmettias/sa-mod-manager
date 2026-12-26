@@ -7,6 +7,10 @@
 //!   return `(output_ptr << 32) | output_len` for a UTF-8 JSON response in the
 //!   same memory.
 //!
+//! A module may also export `failure() -> i64`: the packed place of a UTF-8
+//! message saying why the module gave up. The host calls it only after `alloc`
+//! or `run` trapped and shows at most `MAX_FAILURE_BYTES` of it.
+//!
 //! Modules may optionally import read-only filesystem calls:
 //! - `host.read_file(path_ptr: i32, path_len: i32, out_ptr: i32, out_cap: i32)
 //!   -> i32` reads a whole contained file up to `MAX_FILE_BYTES`;
@@ -27,15 +31,22 @@
 //!
 //! The host validates every path stays inside the install root and never
 //! exposes filesystem writes, processes or network access. Execution is
-//! fuel-limited and memory-limited.
+//! fuel-limited and memory-limited; `map_image` and `source_identity` get
+//! larger limits because they read whole map textures (`limits`).
 //!
 //! Requests carry `{contract, codec_id, operation, ...}`. Operations and their
 //! response fields:
 //! - `source_identity`: `bytes?`/none -> `{"identity": string | null}`
-//! - `map_image`: `grid?`, `name?` -> `{"image": {"width", "height", "rgba_hex"} | null}`
+//! - `map_image`: `grid?`, `name?` -> `{"image": {"width", "height", "rgba_ptr",
+//!   "rgba_len"} | null}`, where the pixels are `width * height * 4` bytes at
+//!   `rgba_ptr` in the module's memory; `{"image": {"width", "height",
+//!   "rgba_hex"}}` is accepted too and suits small images only
 //! - `decrypt_save`: `bytes_hex` -> `{"bytes_hex": string | null}`
 //! - `item_names`: `file`, `prefix` -> `{"items": [[key, name], ...] | null}`
-//! - `marker_positions`: none -> `{"positions": [[x, y], ...] | null}`
+//! - `marker_positions`: none -> `{"positions": [[x, y], ...] | null,
+//!   "ids": [checklist item id, ...]?}`, with one id for each position; without
+//!   `ids` the positions are in checklist order. An empty list is refused: a
+//!   codec that finds nothing must fail and say why
 
 //! Package-declared executable plugin host: sandboxed WebAssembly codec and
 //! host-operation modules (contract 1.0).
@@ -46,8 +57,14 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 use wasmi::{
-    Caller, Config, Engine, Extern, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc,
+    Caller, Extern, Instance, Linker, Memory, Module, Store, TrapCode, TypedFunc,
 };
+
+mod compiled_modules;
+mod limits;
+mod map_image;
+
+use limits::{MAX_MEMORY_BYTES, OperationLimits, SandboxLimiter, megabytes};
 
 pub const EXTERNAL_CODEC_CONTRACT: &str = "1.0";
 pub const EXTERNAL_PLUGIN_CONTRACT: &str = "1.0";
@@ -70,6 +87,16 @@ pub trait NativePlugin
         request: &serde_json::Value,
         install_root: &Path,
     ) -> Result<serde_json::Value, PluginError>;
+}
+
+/// Where one checklist item is in the game world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkerPosition
+{
+    /// The checklist item's id, when the game files name the item. Without it
+    /// the position's place in the list says which item it is.
+    pub id: Option<String>,
+    pub world: [f64; 2],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,14 +138,14 @@ impl PluginError
 const MAX_MODULE_BYTES: u64 = 32 * 1024 * 1024;
 /// Largest file `host.read_file` returns to a module.
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
-/// Largest module linear memory.
-const MAX_MEMORY_BYTES: usize = 64 * 1024 * 1024;
 /// Host stack given to one sandboxed module execution. Rust guests compiled to
 /// WebAssembly can call deeply through JSON/formatting helpers; wasmi executes
 /// those calls on the host stack.
 const WASM_SANDBOX_STACK_BYTES: usize = 64 * 1024 * 1024;
-/// Fuel granted to one module invocation.
-const SANDBOX_FUEL: u64 = 5_000_000_000;
+/// Fuel for the `failure` export after a module trapped.
+const FAILURE_FUEL: u64 = 10_000_000;
+/// Longest failure message taken from a module.
+const MAX_FAILURE_BYTES: usize = 4096;
 /// Largest contained file range `host.find_sha256_window` reads.
 const MAX_WINDOW_SCAN_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -155,21 +182,6 @@ struct SourceIdentityResponse
 }
 
 #[derive(Deserialize)]
-struct MapImageResponse
-{
-    #[serde(default)]
-    image: Option<MapImagePayload>,
-}
-
-#[derive(Deserialize)]
-struct MapImagePayload
-{
-    width: u32,
-    height: u32,
-    rgba_hex: String,
-}
-
-#[derive(Deserialize)]
 struct SaveBytesResponse
 {
     #[serde(default)]
@@ -188,12 +200,42 @@ struct MarkerPositionsResponse
 {
     #[serde(default)]
     positions: Option<Vec<[f64; 2]>>,
+    #[serde(default)]
+    ids: Option<Vec<String>>,
 }
 
 struct SandboxHost
 {
     install_root: Option<PathBuf>,
-    limits: StoreLimits,
+    limiter: SandboxLimiter,
+}
+
+/// A finished module call: its JSON answer, and the module memory the answer
+/// may point into.
+struct ModuleRun
+{
+    text: String,
+    store: Store<SandboxHost>,
+    memory: Memory,
+}
+
+impl ModuleRun
+{
+    fn memory(&self) -> &[u8]
+    {
+        return self.memory.data(&self.store);
+    }
+}
+
+/// One module call: which module this is in messages, the operation, and the
+/// JSON request.
+#[derive(Clone, Copy)]
+struct ModuleCall<'a>
+{
+    label: &'a str,
+    operation: &'a str,
+    install_root: &'a Path,
+    input: &'a str,
 }
 
 #[derive(Debug)]
@@ -219,10 +261,12 @@ fn module_error(label: &str, message: impl std::fmt::Display) -> PluginError
 
 fn response_error(codec: &ExternalCodec, operation: &str, error: impl std::fmt::Display) -> PluginError
 {
-    return sandbox_error(
-        codec,
-        format!("`{operation}` returned an invalid response: {error}"),
-    );
+    return sandbox_error(codec, invalid_response(operation, error));
+}
+
+fn invalid_response(operation: &str, error: impl std::fmt::Display) -> String
+{
+    return format!("`{operation}` returned an invalid response: {error}");
 }
 
 pub fn encode_hex(bytes: &[u8]) -> String
@@ -907,7 +951,11 @@ fn host_find_sha256_window(
     };
 }
 
-fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<'_>) -> Result<String, PluginError>
+fn execute(
+    codec: &ExternalCodec,
+    install_root: &Path,
+    request: &SandboxRequest<'_>,
+) -> Result<ModuleRun, PluginError>
 {
     let input = serde_json::to_string(request)
         .map_err(|err| sandbox_error(codec, format!("cannot encode request: {err}")))?;
@@ -915,9 +963,12 @@ fn execute(codec: &ExternalCodec, install_root: &Path, request: &SandboxRequest<
         &codec.module_path,
         &codec.contract,
         EXTERNAL_CODEC_CONTRACT,
-        &format!("codec `{}`", codec.codec_id),
-        install_root,
-        &input,
+        ModuleCall {
+            label: &format!("codec `{}`", codec.codec_id),
+            operation: request.operation,
+            install_root,
+            input: &input,
+        },
     );
 }
 
@@ -952,26 +1003,31 @@ pub fn invoke_plugin(
         module_error(&format!("plugin `{plugin_id}`"), format!("cannot encode request: {err}"))
     })?;
     let label = format!("plugin `{plugin_id}`");
-    let output = execute_module(
+    let run = execute_module(
         module_path,
         contract,
         host_contract,
-        &label,
-        install_root,
-        &input,
+        ModuleCall {
+            label: &label,
+            operation,
+            install_root,
+            input: &input,
+        },
     )?;
-    return serde_json::from_str(&output)
+    return serde_json::from_str(&run.text)
         .map_err(|err| module_error(&label, format!("returned invalid JSON: {err}")));
 }
 
 /// Execute an embedded WebAssembly module with the same contract checks,
-/// filesystem confinement and instruction/memory limits as module files.
+/// filesystem confinement and instruction/memory limits as module files. The
+/// caller gets JSON only, so an image the module left in its own memory comes
+/// back in the `rgba_hex` form.
 pub fn invoke_embedded_module(
     module_bytes: &[u8],
     contract: &str,
     install_root: &Path,
-    input: &str,
-) -> Result<String, PluginError>
+    request: &serde_json::Value,
+) -> Result<serde_json::Value, PluginError>
 {
     let label = "embedded codec";
     if contract != EXTERNAL_CODEC_CONTRACT
@@ -987,18 +1043,47 @@ pub fn invoke_embedded_module(
     {
         return Err(module_error(label, "embedded module is too large"));
     }
-    return execute_wasm_module(module_bytes, label, install_root, input);
+    let operation = request
+        .get("operation")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default();
+    let input = serde_json::to_string(request)
+        .map_err(|err| module_error(label, format!("cannot encode request: {err}")))?;
+    let run = execute_wasm_module(
+        || return compiled_modules::module_of(module_bytes, label),
+        ModuleCall {
+            label,
+            operation,
+            install_root,
+            input: &input,
+        },
+    )?;
+    if operation == "map_image"
+    {
+        let image = map_image::decode_response(&run.text, Some(run.memory()))
+            .map_err(|err| module_error(label, invalid_response(operation, err)))?;
+        return Ok(serde_json::json!({
+            "image": image.map(|image| {
+                return serde_json::json!({
+                    "width": image.width,
+                    "height": image.height,
+                    "rgba_hex": encode_hex(&image.rgba),
+                });
+            }),
+        }));
+    }
+    return serde_json::from_str(&run.text)
+        .map_err(|err| module_error(label, format!("returned invalid JSON: {err}")));
 }
 
 fn execute_module(
     module_path: &Path,
     contract: &str,
     expected_contract: &str,
-    label: &str,
-    install_root: &Path,
-    input: &str,
-) -> Result<String, PluginError>
+    call: ModuleCall<'_>,
+) -> Result<ModuleRun, PluginError>
 {
+    let label = call.label;
     if contract != expected_contract
     {
         return Err(module_error(
@@ -1008,38 +1093,23 @@ fn execute_module(
             ),
         ));
     }
-    let metadata = fs::metadata(module_path).map_err(|err| {
-        module_error(
-            label,
-            format!("cannot read module {}: {err}", module_path.display()),
-        )
-    })?;
-    if metadata.len() > MAX_MODULE_BYTES
-    {
-        return Err(module_error(label, "module file is too large"));
-    }
-    let wasm = fs::read(module_path).map_err(|err| {
-        module_error(
-            label,
-            format!("cannot read module {}: {err}", module_path.display()),
-        )
-    })?;
-    return execute_wasm_module(&wasm, label, install_root, input);
+    return execute_wasm_module(|| return compiled_modules::module_at(module_path, label), call);
 }
 
+/// Run a module on a worker whose stack fits the sandbox; `load` gives the
+/// compiled module there, because compiling may need that stack too.
 fn execute_wasm_module(
-    wasm: &[u8],
-    label: &str,
-    install_root: &Path,
-    input: &str,
-) -> Result<String, PluginError>
+    load: impl FnOnce() -> Result<Module, PluginError> + Send,
+    call: ModuleCall<'_>,
+) -> Result<ModuleRun, PluginError>
 {
+    let label = call.label;
     return std::thread::scope(|scope| {
         let handle = std::thread::Builder::new()
             .name("wasm-sandbox".to_string())
             .stack_size(WASM_SANDBOX_STACK_BYTES)
             .spawn_scoped(scope, || {
-                return execute_wasm_module_on_stack(wasm, label, install_root, input);
+                return execute_wasm_module_on_stack(&load()?, call);
             })
             .map_err(|err| module_error(label, format!("cannot start sandbox worker: {err}")))?;
         return match handle.join()
@@ -1050,41 +1120,94 @@ fn execute_wasm_module(
     });
 }
 
-fn execute_wasm_module_on_stack(
-    wasm: &[u8],
-    label: &str,
-    install_root: &Path,
-    input: &str,
-) -> Result<String, PluginError>
+/// Split a packed `(ptr << 32) | len` result into its two halves.
+fn unpack_range(packed: i64) -> Option<(usize, usize)>
 {
-    let mut config = Config::default();
-    config.consume_fuel(true);
-    config.wasm_multi_memory(false);
-    config.wasm_tail_call(false);
-    config.wasm_extended_const(false);
-    let engine = Engine::new(&config);
-    let module = Module::new(&engine, wasm).map_err(|err| {
-        module_error(label, format!("module failed validation: {err}"))
-    })?;
-    let limits = StoreLimitsBuilder::new()
-        .memory_size(MAX_MEMORY_BYTES)
-        .table_elements(10_000)
-        .instances(1)
-        .tables(4)
-        .memories(1)
-        .build();
+    let packed = u64::from_ne_bytes(packed.to_ne_bytes());
+    let ptr = usize::try_from(packed >> 32).ok()?;
+    let len = usize::try_from(packed & u64::from(u32::MAX)).ok()?;
+    return Some((ptr, len));
+}
+
+/// The reason a trapped module recorded through its optional `failure` export.
+fn module_failure(
+    store: &mut Store<SandboxHost>,
+    instance: &Instance,
+    memory: Memory,
+) -> Option<String>
+{
+    let failure: TypedFunc<(), i64> = instance.get_typed_func(&*store, "failure").ok()?;
+    store.set_fuel(FAILURE_FUEL).ok()?;
+    let packed = failure.call(&mut *store, ()).ok()?;
+    let (start, len) = unpack_range(packed)?;
+    let end = start.checked_add(len.min(MAX_FAILURE_BYTES))?;
+    let text = String::from_utf8_lossy(memory.data(&*store).get(start..end)?)
+        .replace(char::is_control, " ");
+    let text = text.trim();
+    if text.is_empty()
+    {
+        return None;
+    }
+    return Some(text.to_string());
+}
+
+/// Say why a module call trapped: a refused memory request, the reason the
+/// module gave, or the trap itself.
+fn trap_reason(
+    store: &mut Store<SandboxHost>,
+    instance: &Instance,
+    memory: Memory,
+    operation: &str,
+    error: &wasmi::Error,
+) -> String
+{
+    let limits = OperationLimits::for_operation(operation);
+    let mut reasons = Vec::new();
+    if let Some(needed) = store.data().limiter.refused_memory_bytes()
+    {
+        reasons.push(format!(
+            "the module needed {} MB of memory; `{operation}` may use {} MB",
+            megabytes(needed),
+            megabytes(limits.memory_bytes)
+        ));
+    }
+    if error.as_trap_code() == Some(TrapCode::OutOfFuel)
+    {
+        reasons.push(format!(
+            "the module did more work than `{operation}` allows ({} fuel)",
+            limits.fuel
+        ));
+    }
+    if let Some(reason) = module_failure(store, instance, memory)
+    {
+        reasons.push(reason);
+    }
+    if reasons.is_empty()
+    {
+        reasons.push(error.to_string());
+    }
+    return reasons.join("; ");
+}
+
+fn execute_wasm_module_on_stack(
+    module: &Module,
+    call: ModuleCall<'_>,
+) -> Result<ModuleRun, PluginError>
+{
+    let ModuleCall { label, operation, install_root, input } = call;
+    let limits = OperationLimits::for_operation(operation);
     let mut store = Store::new(
-        &engine,
+        module.engine(),
         SandboxHost {
             install_root: install_root.canonicalize().ok(),
-            limits,
+            limiter: SandboxLimiter::new(limits),
         },
     );
-    store.limiter(|host| &mut host.limits);
+    store.limiter(|host| &mut host.limiter);
     store
-        .set_fuel(SANDBOX_FUEL)
+        .set_fuel(limits.fuel)
         .map_err(|err| module_error(label, format!("cannot configure sandbox fuel: {err}")))?;
-    let mut linker = Linker::new(&engine);
+    let mut linker = Linker::new(module.engine());
     linker
         .func_wrap("host", "read_file", host_read_file)
         .map_err(|err| module_error(label, format!("cannot define host.read_file: {err}")))?;
@@ -1104,7 +1227,7 @@ fn execute_wasm_module_on_stack(
         .func_wrap("host", "find_sha256_window", host_find_sha256_window)
         .map_err(|err| module_error(label, format!("cannot define host.find_sha256_window: {err}")))?;
     let instance = linker
-        .instantiate_and_start(&mut store, &module)
+        .instantiate_and_start(&mut store, module)
         .map_err(|err| module_error(label, format!("instantiation failed: {err}")))?;
     let input_len = i32::try_from(input.len())
         .map_err(|_| module_error(label, "request is too large"))?;
@@ -1114,15 +1237,16 @@ fn execute_wasm_module_on_stack(
     let memory = instance
         .get_memory(&store, "memory")
         .ok_or_else(|| module_error(label, "module has no `memory` export"))?;
-    let input_ptr = alloc
-        .call(&mut store, input_len)
-        .map_err(|err| module_error(label, format!("`alloc` failed: {err}")))?;
+    let input_ptr = alloc.call(&mut store, input_len).map_err(|err| {
+        let reason = trap_reason(&mut store, &instance, memory, operation, &err);
+        return module_error(label, format!("`alloc` failed: {reason}"));
+    })?;
     let input_start = usize::try_from(input_ptr)
         .map_err(|_| module_error(label, "`alloc` returned a negative pointer"))?;
     let input_end = input_start
         .checked_add(input.len())
         .ok_or_else(|| module_error(label, "`alloc` returned an overflowing pointer"))?;
-    if memory.data(&store).len() > MAX_MEMORY_BYTES
+    if memory.data(&store).len() > limits.memory_bytes
     {
         return Err(module_error(label, "module memory exceeds the sandbox limit"));
     }
@@ -1134,26 +1258,12 @@ fn execute_wasm_module_on_stack(
     let run: TypedFunc<(i32, i32), i64> = instance
         .get_typed_func(&store, "run")
         .map_err(|err| module_error(label, format!("module has no `run` export: {err}")))?;
-    let packed = run
-        .call(&mut store, (input_ptr, input_len))
-        .map_err(|err| module_error(label, format!("execution failed: {err}")))?;
-    let packed_u64 = u64::from_ne_bytes(packed.to_ne_bytes());
-    let packed_bytes = packed_u64.to_be_bytes();
-    let (ptr_bytes, len_bytes) = packed_bytes.split_at(4);
-    let ptr_value = u32::from_be_bytes(
-        ptr_bytes
-            .try_into()
-            .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?,
-    );
-    let len_value = u32::from_be_bytes(
-        len_bytes
-            .try_into()
-            .map_err(|_| module_error(label, "`run` returned an invalid result length"))?,
-    );
-    let output_start = usize::try_from(ptr_value)
-        .map_err(|_| module_error(label, "`run` returned an invalid result pointer"))?;
-    let output_len = usize::try_from(len_value)
-        .map_err(|_| module_error(label, "`run` returned an invalid result length"))?;
+    let packed = run.call(&mut store, (input_ptr, input_len)).map_err(|err| {
+        let reason = trap_reason(&mut store, &instance, memory, operation, &err);
+        return module_error(label, format!("execution failed: {reason}"));
+    })?;
+    let (output_start, output_len) = unpack_range(packed)
+        .ok_or_else(|| module_error(label, "`run` returned an invalid result range"))?;
     if output_len > MAX_MEMORY_BYTES
     {
         return Err(module_error(label, "`run` returned an oversized result"));
@@ -1168,7 +1278,9 @@ fn execute_wasm_module_on_stack(
         };
         slice.to_vec()
     };
-    return String::from_utf8(output).map_err(|_| module_error(label, "`run` returned non-UTF-8 JSON"));
+    let text = String::from_utf8(output)
+        .map_err(|_| module_error(label, "`run` returned non-UTF-8 JSON"))?;
+    return Ok(ModuleRun { text, store, memory });
 }
 
 fn base_request<'a>(codec: &'a ExternalCodec, operation: &'a str) -> SandboxRequest<'a>
@@ -1242,42 +1354,11 @@ fn parse_source_identity(
 fn parse_map_image(
     codec: &ExternalCodec,
     text: &str,
+    memory: Option<&[u8]>,
 ) -> Result<Option<MapImage>, PluginError>
 {
-    let response: MapImageResponse =
-        serde_json::from_str(text).map_err(|err| response_error(codec, "map_image", err))?;
-    let Some(payload) = response.image else
-    {
-        return Ok(None);
-    };
-    let rgba = decode_hex(&payload.rgba_hex)
-        .map_err(|err| response_error(codec, "map_image", format!("invalid rgba_hex: {err}")))?;
-    let width = usize::try_from(payload.width).map_err(|_| {
-        response_error(codec, "map_image", "image width does not fit this host")
-    })?;
-    let height = usize::try_from(payload.height).map_err(|_| {
-        response_error(codec, "map_image", "image height does not fit this host")
-    })?;
-    let expected = width
-        .checked_mul(height)
-        .and_then(|pixels| pixels.checked_mul(4))
-        .ok_or_else(|| response_error(codec, "map_image", "image dimensions overflow"))?;
-    if rgba.len() != expected
-    {
-        return Err(response_error(
-            codec,
-            "map_image",
-            format!(
-                "rgba has {} bytes, expected {expected}",
-                rgba.len()
-            ),
-        ));
-    }
-    return Ok(Some(MapImage {
-        width: payload.width,
-        height: payload.height,
-        rgba,
-    }));
+    return map_image::decode_response(text, memory)
+        .map_err(|err| response_error(codec, "map_image", err));
 }
 
 fn parse_decrypt_save(
@@ -1299,26 +1380,48 @@ fn parse_decrypt_save(
 fn parse_marker_positions(
     codec: &ExternalCodec,
     text: &str,
-) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+) -> Result<Option<Vec<MarkerPosition>>, PluginError>
 {
+    let refuse = |reason: &str| return response_error(codec, "marker_positions", reason);
     let response: MarkerPositionsResponse =
         serde_json::from_str(text).map_err(|err| response_error(codec, "marker_positions", err))?;
     let Some(positions) = response.positions else
     {
         return Ok(None);
     };
+    if positions.is_empty()
+    {
+        return Err(refuse("the codec found no positions and gave no reason"));
+    }
     if positions
         .iter()
         .flatten()
         .any(|value| !value.is_finite())
     {
-        return Err(response_error(
-            codec,
-            "marker_positions",
-            "positions must be finite numbers",
-        ));
+        return Err(refuse("positions must be finite numbers"));
     }
-    return Ok(Some(positions));
+    let ids: Vec<Option<String>> = match response.ids
+    {
+        None => vec![None; positions.len()],
+        Some(ids) =>
+        {
+            if ids.len() != positions.len()
+            {
+                return Err(refuse(&format!(
+                    "{} ids do not fit {} positions",
+                    ids.len(),
+                    positions.len()
+                )));
+            }
+            ids.into_iter().map(Some).collect()
+        }
+    };
+    return Ok(Some(
+        ids.into_iter()
+            .zip(positions)
+            .map(|(id, world)| return MarkerPosition { id, world })
+            .collect(),
+    ));
 }
 
 pub fn item_names(
@@ -1331,8 +1434,8 @@ pub fn item_names(
     let mut request = base_request(codec, "item_names");
     request.file = Some(file);
     request.prefix = Some(prefix);
-    let text = execute(codec, install_root, &request)?;
-    return parse_item_names(codec, &text);
+    let run = execute(codec, install_root, &request)?;
+    return parse_item_names(codec, &run.text);
 }
 
 pub fn native_item_names(
@@ -1360,8 +1463,8 @@ pub fn source_identity(
     let mut request = base_request(codec, "source_identity");
     request.grid = grid;
     request.name = name;
-    let text = execute(codec, install_root, &request)?;
-    return parse_source_identity(codec, &text);
+    let run = execute(codec, install_root, &request)?;
+    return parse_source_identity(codec, &run.text);
 }
 
 pub fn native_source_identity(
@@ -1389,8 +1492,8 @@ pub fn map_image(
     let mut request = base_request(codec, "map_image");
     request.grid = grid;
     request.name = name;
-    let text = execute(codec, install_root, &request)?;
-    return parse_map_image(codec, &text);
+    let run = execute(codec, install_root, &request)?;
+    return parse_map_image(codec, &run.text, Some(run.memory()));
 }
 
 pub fn native_map_image(
@@ -1405,7 +1508,7 @@ pub fn native_map_image(
     request.grid = grid;
     request.name = name;
     let text = execute_native(plugin, codec, install_root, &request)?;
-    return parse_map_image(codec, &text);
+    return parse_map_image(codec, &text, None);
 }
 
 pub fn decrypt_save(
@@ -1416,8 +1519,8 @@ pub fn decrypt_save(
 {
     let mut request = base_request(codec, "decrypt_save");
     request.bytes_hex = Some(encode_hex(bytes));
-    let text = execute(codec, install_root, &request)?;
-    return parse_decrypt_save(codec, &text);
+    let run = execute(codec, install_root, &request)?;
+    return parse_decrypt_save(codec, &run.text);
 }
 
 pub fn native_decrypt_save(
@@ -1436,18 +1539,18 @@ pub fn native_decrypt_save(
 pub fn marker_positions(
     codec: &ExternalCodec,
     install_root: &Path,
-) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+) -> Result<Option<Vec<MarkerPosition>>, PluginError>
 {
     let request = base_request(codec, "marker_positions");
-    let text = execute(codec, install_root, &request)?;
-    return parse_marker_positions(codec, &text);
+    let run = execute(codec, install_root, &request)?;
+    return parse_marker_positions(codec, &run.text);
 }
 
 pub fn native_marker_positions(
     plugin: &dyn NativePlugin,
     codec: &ExternalCodec,
     install_root: &Path,
-) -> Result<Option<Vec<[f64; 2]>>, PluginError>
+) -> Result<Option<Vec<MarkerPosition>>, PluginError>
 {
     let request = base_request(codec, "marker_positions");
     let text = execute_native(plugin, codec, install_root, &request)?;
@@ -1533,6 +1636,32 @@ mod tests
         )
         .expect_err("native responses pass the same validation");
         assert!(error.to_string().contains("invalid response"), "{error}");
+    }
+
+    #[test]
+    fn marker_positions_keep_their_ids_and_an_empty_answer_is_refused()
+    {
+        let parse = |text: &str| return parse_marker_positions(&codec("1.0"), text);
+        let at = |id: Option<&str>, world| {
+            return MarkerPosition { id: id.map(str::to_string), world };
+        };
+        assert_eq!(
+            parse(r#"{"positions":[[1.5,2.5],[3,4]]}"#),
+            Ok(Some(vec![at(None, [1.5, 2.5]), at(None, [3.0, 4.0])]))
+        );
+        assert_eq!(
+            parse(r#"{"positions":[[1.5,2.5]],"ids":["spot"]}"#),
+            Ok(Some(vec![at(Some("spot"), [1.5, 2.5])]))
+        );
+        assert_eq!(parse(r#"{"positions":null}"#), Ok(None));
+        for (text, reason) in [
+            (r#"{"positions":[]}"#, "found no positions"),
+            (r#"{"positions":[[1,2]],"ids":[]}"#, "0 ids do not fit 1 positions"),
+        ]
+        {
+            let error = parse(text).expect_err("refused").to_string();
+            assert!(error.contains(reason), "{text}: {error}");
+        }
     }
 
     #[test]
@@ -1643,12 +1772,15 @@ mod tests
             &module_path,
             EXTERNAL_CODEC_CONTRACT,
             EXTERNAL_CODEC_CONTRACT,
-            "test codec",
-            &root,
-            "{}",
+            ModuleCall {
+                label: "test codec",
+                operation: "source_identity",
+                install_root: &root,
+                input: "{}",
+            },
         )
         .expect("sandboxed filesystem calls execute");
-        assert_eq!(output, response);
+        assert_eq!(output.text, response);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -1665,7 +1797,7 @@ mod tests
         std::fs::create_dir_all(&root).expect("create fixture root");
         let mut contents = vec![0u8; 64];
         let key = [7u8; 32];
-        contents[16..48].copy_from_slice(&key);
+        contents.get_mut(16..48).expect("key range").copy_from_slice(&key);
         std::fs::write(root.join("game.bin"), &contents).expect("write fixture file");
         let canonical_root = root.canonicalize().expect("canonical root");
         let fingerprint: [u8; 32] = sha2::Sha256::digest(key).into();
@@ -1706,7 +1838,7 @@ mod tests
         std::fs::create_dir_all(&root).expect("create fixture root");
         let mut contents = vec![0u8; 64];
         let key = [7u8; 32];
-        contents[16..48].copy_from_slice(&key);
+        contents.get_mut(16..48).expect("key range").copy_from_slice(&key);
         std::fs::write(root.join("game.bin"), &contents).expect("write fixture file");
         let fingerprint: [u8; 32] = sha2::Sha256::digest(key).into();
         let escaped_fingerprint: String = fingerprint
@@ -1753,12 +1885,15 @@ mod tests
             &module_path,
             EXTERNAL_CODEC_CONTRACT,
             EXTERNAL_CODEC_CONTRACT,
-            "test codec",
-            &root,
-            "{}",
+            ModuleCall {
+                label: "test codec",
+                operation: "source_identity",
+                install_root: &root,
+                input: "{}",
+            },
         )
         .expect("sandboxed hash calls execute");
-        assert_eq!(output, response);
+        assert_eq!(output.text, response);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 }

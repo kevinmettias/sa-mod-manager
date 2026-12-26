@@ -4,24 +4,37 @@ use eframe::egui;
 use super::super::san_andreas_mod_ui::{
     ROW_HEIGHT, SanAndreasModUi,
 };
-use super::{ContentEntry, CONTENT_GRID_COLUMNS, ModLoaderPriorities, ModLoaderLogSummary, CleoDiagnostics, ContentCategory, UI_SMALL_GAP, modloader_conflicts, group_entries, MODLOADER_DEFAULT_PRIORITY, cleo_view, CARD_VERTICAL_GAP, asi_view, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
+use super::{ContentEntry, CONTENT_GRID_COLUMNS, ModLoaderPriorities, ModLoaderLogSummary, CleoDiagnostics, ContentCategory, UI_SMALL_GAP, modloader_conflicts, group_entries, MODLOADER_DEFAULT_PRIORITY, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
+
+use crate::planning::ContentCategories;
 
 mod file_table;
+mod viewer_table;
 mod viewer_routing;
-mod modloader_viewer;
-mod grouped_viewer;
-mod cleo_viewer;
-mod asi_viewer;
+mod declared_viewer;
+mod loader_folders;
+mod script_health;
 
-pub(super) use self::file_table::{CONTENT_GRID_MIN_COL_WIDTH, content_table};
-pub(super) use self::viewer_routing::{ContentViewContext, content_group_view};
-pub(super) use self::modloader_viewer::{ModLoaderViewContext, content_modloader_view};
-pub(super) use self::grouped_viewer::{DEFAULT_OPEN_GROUP_LIMIT, content_grouped};
-pub(super) use self::cleo_viewer::content_cleo_view;
-pub(super) use self::asi_viewer::content_asi_view;
+use self::file_table::{CONTENT_GRID_MIN_COL_WIDTH, ROW_CAP, content_table};
+use self::viewer_table::viewer_table;
+use self::viewer_routing::{ContentViewContext, content_group_view};
+use self::declared_viewer::{ViewerStyle, declared_viewer};
+use self::loader_folders::loader_folder_panels;
+use self::script_health::script_health_panel;
 
 impl SanAndreasModUi
 {
+    /// The content categories of the managed game: those of the last content
+    /// scan, or what the loaded packages declare before the first one.
+    pub(in crate::ui) fn content_categories(&self) -> ContentCategories
+    {
+        return match &self.content.index
+        {
+            Some(index) => index.categories.clone(),
+            None => ContentCategories::of_game(&self.game_root()),
+        };
+    }
+
     /// The SA-native "Data tab": what the selected profile actually materializes,
     /// grouped by category (ModLoader / CLEO / ASI / direct resources) with the
     /// load-order winner for every file and the mods it overwrites.
@@ -90,7 +103,7 @@ impl SanAndreasModUi
             {
                 self.content.category = None;
             }
-            for category in ContentCategory::all()
+            for category in index.categories.all()
             {
                 let count = index.category_count(&category);
                 if count == 0
@@ -159,8 +172,7 @@ impl SanAndreasModUi
             .auto_shrink([false, false])
             .show(ui, |ui| match selected_category
             {
-                // A specific category becomes its own tailored viewer, chosen
-                // by the package-declared viewer kind.
+                // A specific category is shown the way its package describes.
                 Some(category) => content_group_view(
                     ui,
                     &category,
@@ -170,6 +182,7 @@ impl SanAndreasModUi
                         priorities: priorities.as_ref(),
                         modloader_log: modloader_log.as_ref(),
                         cleo_diagnostics: cleo_diagnostics.as_ref(),
+                        categories: &index.categories,
                     },
                 ),
                 // "All" stays a single flat table across every category.

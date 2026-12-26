@@ -1,22 +1,21 @@
 //! The Save Editor's field list: filtering, and one row per typed field (unsigned, signed or text).
 
 use eframe::egui;
-use super::super::super::san_andreas_mod_ui::ROW_HEIGHT;
 use super::super::super::san_andreas_mod_ui::{SaveEditorRow, SaveEditorState};
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, BTreeMap, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, save_editor_stage_value, SAVE_EDITOR_VALUE_WIDTH};
 
 pub(in crate::ui::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEditorState)
 {
-    let signature = format!("{:?}|{}", editor.block_filter, editor.search);
+    let signature = format!("{:?}|{}|{}", editor.block_filter, editor.only_editable, editor.search);
     if editor.filter_signature != signature
     {
         save_editor_refilter(editor, &signature);
     }
     let total = editor.filtered.len();
-    ui.label(format!("{total} field(s)"));
+    ui.weak(format!("{total} fields"));
     egui::ScrollArea::vertical()
         .id_salt("save_editor_rows")
-        .max_height(SAVE_EDITOR_LIST_HEIGHT)
+        .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
         .auto_shrink([false, false])
         .show_rows(ui, SAVE_EDITOR_ROW_HEIGHT, total, |ui, range| {
             for row_index in range
@@ -51,7 +50,13 @@ pub(in crate::ui::views) fn save_editor_refilter(editor: &mut SaveEditorState, s
             {
                 continue;
             }
-            if !needle.is_empty() && !row.address.to_lowercase().contains(&needle)
+            if editor.only_editable && !row.editable
+            {
+                continue;
+            }
+            if !needle.is_empty()
+                && !row.address.to_lowercase().contains(&needle)
+                && !row.note.to_lowercase().contains(&needle)
             {
                 continue;
             }
@@ -69,13 +74,10 @@ pub(in crate::ui::views) fn save_editor_row(
 )
 {
     ui.horizontal(|ui| {
-        ui.add_sized(
-            [SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT],
-            egui::Label::new(egui::RichText::new(&row.address).monospace()).truncate(),
-        );
-        if let Some(metadata) = &row.metadata
+        let address = save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, egui::RichText::new(&row.address).monospace());
+        if !row.details.is_empty()
         {
-            ui.add(egui::Label::new(egui::RichText::new(metadata).weak().monospace()).truncate());
+            address.on_hover_text(&row.details);
         }
         let effective = edits
             .get(&row.address)
@@ -83,20 +85,16 @@ pub(in crate::ui::views) fn save_editor_row(
             .unwrap_or_else(|| row.value.clone());
         if !row.editable
         {
-            ui.label(egui::RichText::new(&effective).monospace());
+            save_editor_cell(ui, SAVE_EDITOR_VALUE_WIDTH, egui::RichText::new(&effective).monospace())
+                .on_hover_text(&effective);
+            save_editor_note(ui, row);
             return;
         }
         if row.text_input
         {
             save_editor_text_row(ui, row, edits, effective);
-            if edits.contains_key(&row.address)
-            {
-                if ui.small_button("reset").clicked()
-                {
-                    edits.remove(&row.address);
-                }
-                ui.label(egui::RichText::new(&row.value).weak());
-            }
+            save_editor_reset(ui, row, edits);
+            save_editor_note(ui, row);
             return;
         }
         match row.kind
@@ -122,15 +120,42 @@ pub(in crate::ui::views) fn save_editor_row(
                 save_editor_text_row(ui, row, edits, effective);
             }
         }
-        if edits.contains_key(&row.address)
-        {
-            if ui.small_button("reset").clicked()
-            {
-                edits.remove(&row.address);
-            }
-            ui.label(egui::RichText::new(&row.value).weak());
-        }
+        save_editor_reset(ui, row, edits);
     });
+}
+
+/// Text in a column of its own width, cut short with dots when it is longer.
+fn save_editor_cell(ui: &mut egui::Ui, width: f32, text: egui::RichText) -> egui::Response
+{
+    let layout = egui::Layout::left_to_right(egui::Align::Center);
+    return ui
+        .allocate_ui_with_layout(egui::vec2(width, SAVE_EDITOR_ROW_HEIGHT), layout, |ui| {
+            ui.set_min_width(width);
+            return ui.add(egui::Label::new(text).truncate());
+        })
+        .inner;
+}
+
+fn save_editor_note(ui: &mut egui::Ui, row: &SaveEditorRow)
+{
+    if !row.note.is_empty()
+    {
+        ui.add(egui::Label::new(egui::RichText::new(&row.note).weak()).truncate()).on_hover_text(&row.details);
+    }
+}
+
+/// The value the file holds, beside a changed field, and the way back to it.
+fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut BTreeMap<String, String>)
+{
+    if !edits.contains_key(&row.address)
+    {
+        return;
+    }
+    if ui.small_button("reset").clicked()
+    {
+        edits.remove(&row.address);
+    }
+    ui.weak(format!("was {}", row.value));
 }
 
 pub(in crate::ui::views) fn save_editor_unsigned_row(
@@ -191,7 +216,7 @@ pub(in crate::ui::views) fn save_editor_text_row(
 )
 {
     let response = ui.add_sized(
-        [SAVE_EDITOR_VALUE_WIDTH, ROW_HEIGHT],
+        [SAVE_EDITOR_VALUE_WIDTH, SAVE_EDITOR_ROW_HEIGHT],
         egui::TextEdit::singleline(&mut effective),
     );
     if response.changed()

@@ -1,7 +1,8 @@
 //! Plugins a run deploys where two loaders, or two folders of one loader, would load them twice.
 
 use super::{PreflightOutcome, Path, BTreeMap, BTreeSet};
-use crate::model::RuntimeKind;
+use crate::capabilities::package_store::InfrastructureRuntimeSpec;
+use crate::planning::LoaderFolders;
 
 /// A plugin in two places a loader reads is loaded twice.
 pub(super) const MIN_DUPLICATE_LOCATIONS: usize = 2;
@@ -24,17 +25,12 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
         .as_ref()
         .map(|loader| loader.search_folders.clone())
         .unwrap_or_default();
-    let cs_folders: Vec<String> = spec
-        .runtimes
-        .iter()
-        .filter(|runtime| runtime.kind == RuntimeKind::Cleo)
-        .map(|runtime| runtime.folder.to_ascii_lowercase())
-        .collect();
     let targets = super::super::compat::profile_run_targets(game_root, profile_name).unwrap_or_default();
+    let loader_folders = LoaderFolders::of_context(&context);
     let mut locations: BTreeMap<String, PluginCopies> = BTreeMap::new();
     for target in &targets
     {
-        let Some(location) = plugin_load_location(target, &asi_folders, &cs_folders) else {
+        let Some(location) = plugin_load_location(target, &asi_folders, &spec.runtimes, &loader_folders) else {
             continue;
         };
         locations
@@ -85,36 +81,61 @@ pub(super) struct PluginLocation
     pub(super) name: String,
 }
 
+/// The folders of the runtimes that load a file of this name: those declaring
+/// a component role whose suffix it has.
+fn runtime_folders(lower: &str, runtimes: &[InfrastructureRuntimeSpec]) -> Vec<String>
+{
+    return runtimes
+        .iter()
+        .filter(|runtime| {
+            return crate::settings::component_rules().iter().any(|rule| {
+                let is_loaded_role = rule
+                    .role
+                    .as_ref()
+                    .is_some_and(|role| runtime.load_roles.contains(role));
+                return is_loaded_role
+                    && rule
+                        .suffixes
+                        .iter()
+                        .any(|suffix| lower.ends_with(&suffix.to_ascii_lowercase()));
+            });
+        })
+        .map(|runtime| runtime.folder.replace('\\', "/").to_ascii_lowercase())
+        .collect();
+}
+
 /// Where a loader reads a deployed plugin from, when it reads it at all: one
-/// of the package-declared folders for its extension, or a folder inside the
-/// ModLoader tree.
+/// of the package-declared folders for its extension, or a mod's folder of
+/// the priority loader.
 pub(super) fn plugin_load_location(
     target: &str,
     asi_folders: &[String],
-    cs_folders: &[String],
+    runtimes: &[InfrastructureRuntimeSpec],
+    priority_loader: &LoaderFolders,
 ) -> Option<PluginLocation>
 {
     let lower = target.to_ascii_lowercase();
     let folders = if crate::parsing::component_rule_matches_role(&lower, "plugin")
     {
-        asi_folders
-    }
-    else if crate::constants::has_script_extension(&lower)
-    {
-        cs_folders
+        asi_folders.to_vec()
     }
     else
     {
-        return None;
+        runtime_folders(&lower, runtimes)
     };
+    let is_loadable = !folders.is_empty()
+        || crate::parsing::component_rule_matches_role(&lower, "plugin")
+        || crate::constants::has_script_extension(&lower);
+    if !is_loadable
+    {
+        return None;
+    }
     let (folder, name) = target.rsplit_once('/').unwrap_or(("", target));
     let folder_lower = folder.to_ascii_lowercase();
     let loader_folder = folders.iter().any(|candidate| candidate == folder || candidate == &folder_lower);
-    let in_modloader = folder.split('/').next().is_some_and(
-        crate::constants::is_loader_folder_word,
-    ) && folder.contains('/');
-    return (loader_folder || in_modloader).then(|| PluginLocation {
-        loader_folders: folders.to_vec(),
+    let in_mod_folder = priority_loader.below(folder).is_some_and(|below| return !below.is_empty());
+    return (loader_folder || in_mod_folder).then(|| PluginLocation {
+        loader_folders: folders,
         folder: folder.to_string(),
         name: name.to_string(),
     });

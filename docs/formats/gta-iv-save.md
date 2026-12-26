@@ -82,11 +82,62 @@ Sources:
   exterminated, and 494 last mission name. *Confidence: verified on
   SGTA400 (94 missions, 50 stunts, 30 most wanted, 200 pigeons) and
   SGTA403/414 (TBoGT: 26 missions, 3 stunts, 0 pigeons).*
-- Pigeons and most wanted have aggregate counters only, not per-item
-  flags; the package checklist derives their counts from stats 361 and
-  360. Friend activities and other completion items remain open.
-  *Confidence: verified for the counters; per-item state unknown.*
-  *Source: GTAMods List of statistics (GTA4); owner saves 2026-12-15.*
+- Each most wanted criminal has a record of 232 bytes in the police
+  database, which is one of the base game's script globals. Record 0 starts
+  at the block 3 anchor + 29172 (the globals start at anchor + 20076, and the
+  database is global 2274). Records 1 to 30 are the most wanted. A record
+  holds the text keys of the surname (+ 0), the first name (+ 16) and the
+  address (+ 32), the address position as three `f32` (+ 48), and a `u32` at
+  + 180 that `main.sco` sets to 1 when it adds the kill to stat 360. The
+  flags equal the stat: 30 of 30 in SGTA400, the first 10 in SGTA404 and
+  SGTA412. The `u32` at + 212 is set by the same kill but is 0 again for 20 of
+  the 30 in SGTA400, so it is not the state. The episodes keep other data at
+  this place. *Confidence: verified.* *Source: `main.sco`; SGTA400, 404 and 412
+  saves 2026-12-23.*
+- A pigeon is a pickup in block 7: object id 2268 (`cj_pigeon_1`, `i16` at
+  record + 0x44), pool index (`i32` at record + 0) 177 to 376 in the order the
+  script creates them. The save lists live pickups only, moved together, and a
+  free record has pool index -1. So pigeon *i* (from 0) is dead when no record
+  has pool index 177 + *i* with that object. This gives 200 dead in SGTA400, 0 in
+  SGTA404 and 1 (number 9) in SGTA412, and stat 361 is 200, 0 and 1. The object
+  must be compared too: SGTA400 reuses one of the indexes for another pickup.
+  *Confidence: verified for the two playthroughs; that every new game starts the
+  pigeons at index 177 is inferred from one of them.* *Source: `initial.sco`;
+  SGTA400, 404 and 412 saves 2026-12-23.*
+- Friend activities and other completion items remain open.
+
+## Completion statistics (block 13, base game)
+
+- Statistic 0 is the game's own completion percentage, a float from 0 to 100:
+  100 in SGTA400, 11.7 in SGTA404 and 21.7 in SGTA412. *Confidence: verified.*
+  *Source: GTAMods List of statistics (GTA4); owner saves 2026-12-25.*
+- Statistics 3, 4, 7 to 10, 13, 16 to 19 and 22 to 29 are mission progress per
+  contact, floats from 0 to 100. All 19 are 100 in SGTA400; the two early saves
+  hold plausible parts (Little Jacob 50, then 100). *Confidence: verified.*
+- Counters: 284 drug packages delivered (10 at 100%), 285 cars sold to Stevie
+  (30), 359 vigilante levels (20), 316, 319 and 325 pool, darts and bowling
+  games won, 351 QUB3D high score, and the odd ids 333 to 349 wins in Brucie's
+  nine races. The totals 10, 30, 20 and 9 are the documented requirements.
+  *Confidence: verified against SGTA400.* *Source: GTAMods; Grand Theft Wiki,
+  "Completion in GTA IV".*
+- The value at `0x8`, the size of the saved script data, tells the games apart:
+  65055 for Grand Theft Auto IV, 39279 for The Lost and Damned and 43847 for
+  The Ballad of Gay Tony. The episodes give these statistic ids other meanings,
+  so each checklist category names the size it is for. *Confidence: verified on
+  seven saves.*
+- The Lost and Damned (whole numbers stored as floats): 133 completion, 121,
+  122 and 125 to 128 progress per contact, 142 bike races won (12 at 100%), 143
+  seagulls (50), 144 bikes delivered (10), 145 dirty laundry missions (5), 177
+  gang wars (25 needed, 51 done in the save). *Confidence: verified on SGTA401,
+  a 100% save.* *Source: GTAMods List of statistics (GTA4).*
+- The Ballad of Gay Tony: 187 completion, 188, 191, 192, 200 and 201 progress
+  per contact, 207 base jumps (15), 211 seagulls (50), 243 drug wars (25), 244
+  club management (8). *Confidence: verified on SGTA402, SGTA403 and SGTA414,
+  all 100% saves.* *Source: GTAMods List of statistics (GTA4).*
+- Also required for 100% but not placed yet: Exotic Exports, The Fixer's nine
+  assassinations, the friends' special abilities and activities, the QUB3D
+  high score to beat, and which random characters are finished (statistic 286
+  only counts those met).
 
 ## Save selection at startup and in-game recency
 
@@ -106,30 +157,142 @@ Sources:
   that already share the newest modification time, or order a legacy
   manifest that recorded none.
 
-## Map image and world bounds (M24 research)
+## Map image, world bounds and marker positions (M24)
 
-- **Archive and textures.** `pc/models/cdimages/radar.img` (Complete Edition:
-  `update/pc/models/cdimages/radar.img`) is an IMG v3 archive holding 63
-  `radarNN.wtd` HUD tiles and 63 `fradarNN.wtd` pause-map tiles; the four
-  quarter-map `map.dds` images are in `pc/textures/frontend_360.wtd`; blips are
-  in `pc/textures/blips.wtd`. The image is extracted at run time and never
-  committed (OD3). *Confidence: documented from community tooling.* *Source:
-  galaxygas/Eyefinder PR #13 (`gta4_radar_seams.rs`, SparkIV WTD decoder);
-  GTAmodding/GTAIV-Issues-List #218.*
-- **Texture formats.** WTD dictionaries are pgDictionary of grcTexturePC in
-  RSC5 type 8, deflate-compressed, with DXT1/DXT3/DXT5/A8R8G8B8/L8 and mip
-  chains; `frontend_360.wtd` quarters are 512x512 in vanilla and `fradarNN`
-  tiles are reported as 512x512 by map mods (one mod claims 256x256 vanilla
-  `radarNN` tiles). *Confidence: inferred -- sources disagree on vanilla tile
-  size.* *Source: Eyefinder PR #13; GTAinside/Nexus map mod listings.*
-- **Zoom/tile role.** Zooms 1-3 use the four `map.dds` quarters; zooms 4-5 use
-  `fradarNN.wtd`; the in-game HUD uses `radarNN.wtd`. Pause-map seam offsets
-  are about 2.5 px for `frontend_360` and 0.5 px for `fradar`/`radar`.
-  *Confidence: documented.* *Source: GTAIV-Issues-List #218.*
-- **World bounds and marker positions.** No cited world-to-image transform or
-  per-category marker position source is established yet; these remain open
-  research items and are not guessed in package data. *Confidence: unknown.*
-  The map sources are [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pull/13)
-  and [GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218);
-  the save/stat tables are [GTAMods Saves (GTA 4)](https://gtamods.com/wiki/Saves_(GTA_4))
-  and [GTAMods List of statistics (GTA4)](https://gtamods.com/wiki/List_of_statistics_(GTA4)).
+`crates/sa-mod-manager-rage-codecs` implements this section. **Observed** means
+measured read-only on 2026-12-23 on the owner's Complete Edition install, on its
+`steam-original` environment and on the 16 map files of the mod *Another One Map
+and Radar 1.1.1*. Nothing from the game is committed (OD3); tests build
+synthetic files in these real layouts.
+
+### Where the files are
+
+- `pc/models/cdimages/radar.img` holds the close-zoom map tiles `fradarNN.wtd`
+  and the HUD tiles `radarNN.wtd`, 63 of each. *Observed.*
+- `pc/textures/frontend_360.wtd` holds the whole map in four quarters. *Observed.*
+- `common/data/cdimages/script.img` holds the compiled scripts. TLAD and TBoGT
+  have their own `script.img` and no map textures of their own. *Observed.*
+- With FusionFix, a file under `update/` replaces the same path in the game
+  folder. *Documented (FusionFix); `update/` is present on this install and holds
+  no map file.*
+- Pause-map zooms 1 to 3 draw the quarters, 4 and 5 the `fradarNN` tiles.
+  *Documented (GTAIV-Issues-List #218).*
+
+### IMG version 3
+
+All values are little-endian. An archive is either plain, or its header and its
+table are encrypted, each on its own. `radar.img`, `script.img` and the mod's
+archives are encrypted; `pc/data/cdimages/paths.img` is plain. *Observed.*
+
+| Offset | Meaning |
+|---|---|
+| `0x00` | `u32` magic `0xA94E2A52` |
+| `0x04` | `u32` version, `3` |
+| `0x08` | `u32` entry count |
+| `0x0C` | `u32` table size: 16 bytes an entry, then the NUL-terminated names in entry order |
+| `0x10` | `u16` entry size, `16` |
+| `0x12` | `u16`, `0x00E9` here; meaning unknown |
+| `0x14` | the table |
+
+An entry is a `u32` byte size (for a resource: its resource flags), a `u32`
+resource type (`8` for a texture dictionary), the `u32` number of its first
+sector, a `u16` sector count and `u16` flags. A sector is 2048 bytes. Flag
+`0x2000` marks a resource, and the low 11 bits then count the unused bytes in its
+last sector. *Observed on the 126 entries of `radar.img` and the 366 of
+`script.img`.*
+
+**Cipher.** AES-256 in ECB mode, applied 16 times over to every whole 16-byte
+block; a shorter tail is stored as it is. The 32-byte key lies in the `.data`
+section of the owner's `GTAIV.exe` on a 4-byte boundary. The codec finds it there
+by its SHA-256 (`41c72ce6` ... `087a27ec`); the key itself is never stored in this
+repository. *Observed: the decrypted headers, tables and scripts are well
+formed.* *Source of the scheme and of the key's SHA-1: SparkIV.*
+
+### Texture dictionaries (`.wtd`)
+
+A `.wtd` is an RSC5 resource: `u32` magic `0x05435352`, `u32` type `8`, `u32`
+flags, then one zlib stream (with its two-byte zlib header). The stream holds the
+virtual segment and then the physical one. A segment's size is its page count
+(11 bits) times 256 shifted left by its page shift (4 bits). In the flags, the
+virtual segment has bits 0 to 10 and 11 to 14, the physical one bits 15 to 25 and
+26 to 29. *Observed: the inflated size is the sum of both in every dictionary
+read.*
+
+A pointer's top four bits name its segment, `5` virtual and `6` physical, and the
+rest is the offset. The dictionary has the pointer to its list of texture pointers
+at `0x18` and the texture count (`u16`) at `0x1C`. A texture record has:
+
+| Offset | Meaning |
+|---|---|
+| `0x14` | pointer to the name, `pack:/<name>.dds` |
+| `0x1C`, `0x1E` | `u16` width and height |
+| `0x20` | Direct3D 9 format: `DXT1`, `DXT3`, `DXT5`, or 21 for A8R8G8B8 |
+| `0x24` | `u16` bytes in one pixel row, for a block format a quarter of a block row |
+| `0x27` | `u8` number of mip levels |
+| `0x48` | pointer to the pixels, largest level first |
+
+*Observed on the 126 tiles, the 37 textures of `frontend_360.wtd` and the mod's
+files.*
+
+| Textures | Pixels a side | Format |
+|---|---|---|
+| `fradarNN` as shipped | 512, one level | DXT1 (58), DXT3 (5) |
+| `radarNN` as shipped | 512, one level | DXT1 |
+| `map1` to `map4` as shipped | 512, one level | DXT3 (`map1`), DXT5 |
+| the mod's `map1` to `map4` | 1024, 2048 or 3072 | DXT1 or A8R8G8B8 |
+| the mod's `fradarNN` | 512 | DXT1, A8R8G8B8 |
+
+*Observed.* The report of 256-pixel vanilla `radarNN` tiles is wrong for this
+install. The largest dictionary inflates to 256 MB, so it must be read as a
+stream.
+
+### How the pieces fit
+
+- `NN` numbers a grid 12 tiles wide and 12 high from the north-west corner, row by
+  row. Tiles of open sea are missing. The tiles meet without a seam, so the whole
+  close-zoom map is 6144x6144. *Observed.*
+- `map1` to `map4` are the north-west, north-east, south-west and south-east
+  quarters. Each picture is cut too far out: a strip is missing at the outer
+  edges, and the two edges at the middle of the map are black for 2 of 512 pixels
+  (4 of 1024 and 15 of 3072 in the mod). The codec moves each quarter inwards by
+  2.5 of 512 pixels, rounded down. *Observed: a fit against the tiles puts each
+  shipped quarter 1.8 to 2.8 pixels too far out. #218 gives 2.5.*
+- Transparent texture pixels are open sea and are drawn black. *Observed: alpha
+  is 0 to 1 of 255 there in the shipped quarters.*
+
+### World bounds
+
+The tile map covers world x and y from -3000 to 3000, with north (greater y) at
+the top; one tile is 500 world units. *Observed: the 28,360 car nodes of the
+game's own `paths.img` lie on the drawn roads. Fitting the bounds to the
+brightest pixels under the nodes gives a middle of (-1, -1) and half spans of 3000
+and 2999. Half spans 20 units larger or smaller already lose a fifth of the
+score.* No published source for the bounds was found.
+
+A `nodesNN.nod` file has a 16-byte header (`u32` counts of nodes, car nodes, other
+nodes and links) and then 32-byte nodes, car nodes first, with x and y as `i16`
+eighths of a unit at `0x14`. *Observed.*
+
+### Marker positions from the scripts
+
+A compiled script (`.sco`) starts with six `u32`: magic (`0x0E726373` encrypted,
+`0x0D524353` plain), code size, local count, global count, flags and a signature.
+The code follows, encrypted by the cipher above, then the initial values of the
+locals and the globals. *Observed: the sizes add up in all 366 scripts, which are
+all encrypted.* *Instruction set and plain magic: GTAMods, SCO.* The positions are
+constants in the code.
+
+| Markers | Script | Position | Proof |
+|---|---|---|---|
+| 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump | equal to the block 15 records of SGTA400 bit for bit and in the same order; the other six saves hold the same records |
+| 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order | equal to the 200 pigeon pickups of SGTA404 bit for bit and in the same order |
+| 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument | equal to the database in SGTA400 bit for bit; `mostwanted.sco` places 29 of the 30 targets there and the other one 3 units away; the address texts in `american.gxt` name the matching districts |
+
+*Observed.* On the map image, 273 of the 280 markers lie on drawn land, although
+three quarters of it is open sea. The episode scripts were not read. The saves of
+both episodes carry the same 50 stunt jump records.
+
+Sources: [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pull/13),
+[GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218),
+[GTAMods Saves (GTA 4)](https://gtamods.com/wiki/Saves_(GTA_4)) and
+[GTAMods List of statistics (GTA4)](https://gtamods.com/wiki/List_of_statistics_(GTA4)).

@@ -12,10 +12,11 @@ Adapter packages (`package.toml` plus `save-layout.toml`, `progress.toml` and
 `world-map.toml` capability files) are loaded from the folders listed in
 `package_roots` in `config.json` (or `SA_MOD_MANAGER_PACKAGE_ROOTS`, separated
 by the platform path separator), then `%APPDATA%\sa-mod-manager\packages\`,
-then `packages\` beside the executable. Run `packages` to see the roots
-searched, each package's source, and any lower-precedence package it shadows.
-A local build can point `package_roots` at the repository's `packages\` folder
-so package data edits need no rebuild.
+then `packages\` beside the executable. A build in the repository's `target\`
+folder has none there: with no root configured it uses the repository's
+`packages\`, so package data edits need no rebuild. Run `packages` to see the
+roots searched, each package's source, and any lower-precedence package it
+shadows.
 
 ## Goals
 

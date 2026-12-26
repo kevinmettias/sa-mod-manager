@@ -26,10 +26,8 @@ impl SanAndreasModUi
                     .collect()
             })
             .unwrap_or_default();
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let categories = self.content_categories();
+        let loader_label = categories.loader_folders().label();
         ui.collapsing(format!("Files hidden from {loader_label} (IgnoreFiles)"), |ui| {
             let mut remove: Option<String> = None;
             for pattern in &ignore_patterns

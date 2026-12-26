@@ -27,7 +27,7 @@ pub(crate) fn diff_foreign_state(
     if let (Some(game_root), Some(profile)) = (game_root, profile)
     {
         let mods = crate::workspace::compose::profile_mods(game_root, profile)?;
-        let index = crate::planning::build_content_index(&mods);
+        let index = crate::planning::build_content_index(game_root, &mods);
         for entry in &index.entries
         {
             plan_targets.insert(entry.target.to_ascii_lowercase(), entry.target.clone());

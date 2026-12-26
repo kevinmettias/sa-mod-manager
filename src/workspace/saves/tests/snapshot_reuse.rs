@@ -18,7 +18,7 @@ fn an_unchanged_automatic_snapshot_is_reused()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(saves.clone()),
+        save_root: SaveRootLookup::Found(saves.clone()),
         backup_dir: root.join("backups"),
         retention: SAMPLE_DEFAULT_RETENTION,
     };
@@ -65,7 +65,7 @@ fn a_launch_after_saves_return_to_an_older_state_takes_a_fresh_snapshot()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(saves.clone()),
+        save_root: SaveRootLookup::Found(saves.clone()),
         backup_dir: root.join("backups"),
         // literal: allow: the fixture value is the specimen under judgment
         retention: 2,
@@ -111,7 +111,7 @@ fn a_snapshot_of_another_save_folder_is_neither_reused_nor_pruned()
             adapter: None,
         package_saves: Some(gta_sa_save_spec()),
             mode: SaveBackupMode::Snapshot,
-            save_root: Some(saves.to_path_buf()),
+            save_root: SaveRootLookup::Found(saves.to_path_buf()),
             backup_dir: backups.clone(),
             retention: 1,
         };

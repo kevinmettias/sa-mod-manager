@@ -11,8 +11,9 @@ pub enum LoadOrderStrategy
     /// ModLoader loads folders by their numeric priority prefix, so the
     /// profile's load order (then id) is the order that runs.
     ModLoaderPriority,
-    /// The game's loader walks its plugins folder alphabetically, so entries
-    /// are ordered by id.
+    /// The game's loader walks its plugins folder alphabetically. The
+    /// profile's numeric load order still decides which copy of a shared file
+    /// is deployed; entries with equal numbers go by id.
     AsiAlpha,
     /// No game-specific ordering; the manager's generic profile order applies.
     None,

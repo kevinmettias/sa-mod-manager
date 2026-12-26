@@ -3,7 +3,9 @@
 use eframe::egui;
 use super::super::super::san_andreas_mod_ui::ROW_HEIGHT;
 use super::super::super::san_andreas_mod_ui::{SaveEditorState, SaveEditorTab};
-use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_staged, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH, SAVE_EDITOR_ERROR_RED, SAVE_EDITOR_CHANNEL_MIN, SAVE_EDITOR_OK_GREEN};
+use super::super::state_marks::state_color;
+use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_staged, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH};
+use crate::capabilities::world_map::MarkerState;
 
 pub(in crate::ui::views) fn save_editor_draw_window(
     ctx: &egui::Context,
@@ -68,34 +70,25 @@ pub(in crate::ui::views) fn save_editor_top_bar(
         {
             *action = Some(SaveEditorAction::Open(editor.path_input.trim().to_string()));
         }
+        if ui.button("Choose...").clicked()
+            && let Some(path) = rfd::FileDialog::new().set_title("Select a save file").pick_file()
+        {
+            *action = Some(SaveEditorAction::Open(path.display().to_string()));
+        }
     });
     if let Some(loaded) = editor.loaded.as_ref()
     {
-        ui.monospace(&loaded.summary);
+        ui.add(egui::Label::new(&loaded.summary).wrap());
         if !loaded.regions.is_empty()
         {
             ui.collapsing(format!("Regions ({})", loaded.regions.len()), |ui| {
-                for region in &loaded.regions
-                {
-                    ui.monospace(region);
-                }
+                note_list(ui, "save_editor_regions", &loaded.regions);
             });
-        }
-        if let Some(package) = &loaded.package
-        {
-            ui.monospace(format!("format: {}", package.format));
-            if let Some(checksum) = &package.checksum
-            {
-                ui.monospace(format!("checksum: {checksum}"));
-            }
         }
         if !loaded.notes.is_empty()
         {
-            ui.collapsing("Parser notes", |ui| {
-                for note in &loaded.notes
-                {
-                    ui.monospace(note);
-                }
+            ui.collapsing(format!("Parser notes ({})", loaded.notes.len()), |ui| {
+                note_list(ui, "save_editor_notes", &loaded.notes);
             });
         }
     }
@@ -105,20 +98,22 @@ pub(in crate::ui::views) fn save_editor_status(ui: &mut egui::Ui, editor: &SaveE
 {
     if let Some(error) = &editor.error
     {
-        let color = egui::Color32::from_rgb(
-            SAVE_EDITOR_ERROR_RED,
-            SAVE_EDITOR_CHANNEL_MIN,
-            SAVE_EDITOR_CHANNEL_MIN,
-        );
-        ui.colored_label(color, error);
+        ui.colored_label(ui.visuals().error_fg_color, error);
     }
     if let Some(message) = &editor.message
     {
-        let color = egui::Color32::from_rgb(
-            SAVE_EDITOR_CHANNEL_MIN,
-            SAVE_EDITOR_OK_GREEN,
-            SAVE_EDITOR_CHANNEL_MIN,
-        );
-        ui.colored_label(color, message);
+        ui.colored_label(state_color(MarkerState::Done), message);
     }
+}
+
+/// Lines that wrap inside a list of their own height, so a save with many
+/// regions leaves room for its fields.
+fn note_list(ui: &mut egui::Ui, id: &str, lines: &[String])
+{
+    egui::ScrollArea::vertical().id_salt(id).max_height(160.0).show(ui, |ui| {
+        for line in lines
+        {
+            ui.add(egui::Label::new(egui::RichText::new(line).monospace()).wrap());
+        }
+    });
 }

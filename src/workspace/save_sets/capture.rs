@@ -50,7 +50,7 @@ pub(crate) fn capture_save_set_with_options(
         options,
     } = request;
     let mut index = read_save_set_index(game_root, name)?;
-    let manifests = manifest_for_roots(roots)?;
+    let manifests = manifest_for_roots(game_root, roots)?;
     let parent = options
         .parent_override
         .map(str::to_string)

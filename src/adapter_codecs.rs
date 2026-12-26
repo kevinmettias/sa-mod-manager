@@ -11,7 +11,7 @@ mod saints_row_2;
 #[cfg(test)]
 mod saints_row_3;
 
-use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::{MapImage, MarkerPosition};
 use crate::prelude::{AppError, CodecId, Path, PathBuf};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -63,14 +63,14 @@ pub(crate) trait SaveDecoder
     ) -> Result<Option<Vec<u8>>, AppError>;
 }
 
-/// Reads marker world positions in progress-item order.
+/// Reads the world positions of one checklist category.
 pub(crate) trait MarkerProvider
 {
     fn marker_positions(
         &self,
         codec_id: &str,
         install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, AppError>;
+    ) -> Result<Option<Vec<MarkerPosition>>, AppError>;
 }
 
 /// Package-declared official codec executed as a sandboxed WebAssembly module.
@@ -165,7 +165,7 @@ impl MarkerProvider for BuiltinPluginCodec
         &self,
         codec_id: &str,
         install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, AppError>
+    ) -> Result<Option<Vec<MarkerPosition>>, AppError>
     {
         let codec = self.codec(codec_id)?;
         return sandbox::marker_positions(&codec, install_root);
@@ -744,12 +744,12 @@ impl CodecSet
         };
     }
 
-    /// Read marker world positions in progress-item order.
+    /// Read the world positions of one checklist category.
     pub(crate) fn marker_positions(
         &self,
         codec_id: &str,
         install_root: &Path,
-    ) -> Result<Option<Vec<[f64; 2]>>, AppError>
+    ) -> Result<Option<Vec<MarkerPosition>>, AppError>
     {
         let Some(codec) = self.find(
             &self.registry.marker_providers,
@@ -790,6 +790,11 @@ mod tests
         let path = root.join("codec.wasm");
         std::fs::write(&path, wat).expect("write codec fixture");
         return path;
+    }
+
+    fn unnamed(worlds: &[[f64; 2]]) -> Vec<MarkerPosition>
+    {
+        return worlds.iter().map(|world| MarkerPosition { id: None, world: *world }).collect();
     }
 
     fn external_codec(id: &str, module_path: PathBuf) -> crate::capabilities::package_store::ExternalCodecSpec
@@ -1078,22 +1083,35 @@ mod tests
         ));
         let script = root.join("data").join("script");
         std::fs::create_dir_all(&script).expect("create install fixture");
-        std::fs::write(script.join("main.scm"), b"script bytes").expect("write fixture");
+        // CREATE_OYSTER_PICKUP 1.5 -2.5 0.0 -> global variable
+        let mut call = vec![0x5a, 0x09];
+        for value in [1.5f32, -2.5, 0.0]
+        {
+            call.push(6);
+            call.extend_from_slice(&value.to_le_bytes());
+        }
+        call.extend_from_slice(&[2, 0x98, 0x2e]);
+        std::fs::write(script.join("main.scm"), &call).expect("write fixture");
         let codecs = CodecSet::new();
         let identity = codecs
-            .source_identity("gta-sa.seventh-positions", &root, None, None)
+            .source_identity("gta-sa.oyster-positions", &root, None, None)
             .expect("embedded wasm codec executes")
             .expect("source identity present");
-        assert_eq!(
-            identity,
-            crate::workspace::sha256_bytes(b"script bytes")
-        );
+        assert_eq!(identity, crate::workspace::sha256_bytes(&call));
         assert_eq!(
             codecs
-                .marker_positions("gta-sa.seventh-positions", &root)
+                .marker_positions("gta-sa.oyster-positions", &root)
                 .expect("embedded wasm codec marker positions"),
-            Some(Vec::new())
+            Some(unnamed(&[[1.5, -2.5]]))
         );
+        for (codec, reason) in [
+            ("gta-sa.snapshot-positions", "creates no snapshots"),
+            ("gta-sa.seventh-positions", "names no collectible"),
+        ]
+        {
+            let error = codecs.marker_positions(codec, &root).expect_err("nothing found is refused");
+            assert!(error.to_string().contains(reason), "{codec}: {error}");
+        }
         std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 
@@ -1111,7 +1129,7 @@ mod tests
             .marker_positions("gta-sa.seventh-positions", Path::new("."))
             .expect("external family override executes")
             .expect("external positions present");
-        assert_eq!(positions, vec![[1.5, 2.5]]);
+        assert_eq!(positions, unnamed(&[[1.5, 2.5]]));
         std::fs::remove_dir_all(&root).expect("remove fixture root");
     }
 
@@ -1164,7 +1182,7 @@ mod tests
             codecs
                 .marker_positions("seventh.markers", Path::new("."))
                 .expect("marker response"),
-            Some(vec![[1.5, 2.5]])
+            Some(unnamed(&[[1.5, 2.5]]))
         );
         std::fs::remove_dir_all(&map_root).expect("remove map fixture");
         std::fs::remove_dir_all(&item_root).expect("remove item fixture");
@@ -1218,10 +1236,11 @@ mod tests
             );
         }
         for expected in [
+            "gta-iv.pause-map",
             "gta-sa.radar-tiles",
+            "gta-v.map-tiles",
             "gta-v.save",
             "saints-row-2.cts-navpoints",
-            "saints-row-2.cds-positions",
             "saints-row-2.peg-pc",
             "saints-row-3.vbm-pc",
         ]
@@ -1231,12 +1250,15 @@ mod tests
                 "bundled package data declares codec module `{expected}`"
             );
         }
-        assert!(
-            families
-                .iter()
-                .any(|(namespace, suffix)| namespace == "gta-sa" && suffix == "-positions"),
-            "bundled package data declares the GTA SA positions codec family"
-        );
+        for game in ["gta-iv", "gta-sa", "saints-row-2"]
+        {
+            assert!(
+                families
+                    .iter()
+                    .any(|(namespace, suffix)| namespace == game && suffix == "-positions"),
+                "bundled package data declares the {game} positions codec family"
+            );
+        }
     }
 
     #[test]

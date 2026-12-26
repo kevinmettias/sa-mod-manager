@@ -1,0 +1,256 @@
+//! The map's sidebar: search, the categories with their counts and shapes, the
+//! list of markers, and the calibration controls.
+
+use eframe::egui::{self, UiBuilder, vec2};
+use std::path::Path;
+use super::MapAction;
+use super::super::state_marks::{MarkShape, mark_icon, state_color, state_word};
+use super::super::super::san_andreas_mod_ui::{MapPanelState, ShownMap};
+use crate::capabilities::world_map::{MarkerState, calibration};
+
+const ROW_HEIGHT: f32 = 22.0;
+
+/// The room the counts need at the right of a category.
+const COUNT_WIDTH: f32 = 84.0;
+
+/// The part of the sidebar the categories may take before they scroll.
+const CATEGORY_SHARE: f32 = 0.45;
+
+pub(super) fn map_sidebar(
+    ui: &mut egui::Ui,
+    panel: &mut MapPanelState,
+    map: &ShownMap,
+    game_root: &Path,
+) -> Option<MapAction>
+{
+    if map.model.markers.is_empty()
+    {
+        ui.strong("No markers");
+        for note in map.model.notes()
+        {
+            ui.label(note.strip_prefix("No markers: ").unwrap_or(note));
+        }
+        ui.weak("The Completion tab still lists what this save has left to do.");
+        return None;
+    }
+    let mut action = None;
+    egui::TopBottomPanel::bottom("map_calibration").show_inside(ui, |ui| {
+        action = calibration_controls(ui, panel, map, game_root);
+    });
+    ui.add(
+        egui::TextEdit::singleline(&mut panel.search)
+            .desired_width(f32::INFINITY)
+            .hint_text("Search markers"),
+    );
+    ui.checkbox(&mut panel.only_missing, "Only missing");
+    ui.horizontal(|ui| {
+        for state in [MarkerState::Missing, MarkerState::Done, MarkerState::Unknown]
+        {
+            mark_icon(ui, MarkShape::Circle, state_color(state));
+            ui.weak(state_word(state));
+        }
+    });
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.strong("Categories");
+        if ui.small_button("Show all").clicked()
+        {
+            panel.hidden_categories.clear();
+        }
+        if ui.small_button("Hide all").clicked()
+        {
+            panel
+                .hidden_categories
+                .extend(map.model.layout.layers.iter().map(|layer| return layer.category.clone()));
+        }
+    });
+    let most = ui.available_height() * CATEGORY_SHARE;
+    egui::ScrollArea::vertical().id_salt("map_categories").max_height(most).show(ui, |ui| {
+        for (index, layer) in map.model.layout.layers.iter().enumerate()
+        {
+            category_row(ui, panel, map, &layer.category, MarkShape::of_category(index));
+        }
+    });
+    ui.separator();
+    if let Some(clicked) = marker_list(ui, panel, map)
+    {
+        action = Some(clicked);
+    }
+    return action;
+}
+
+/// A line of the sidebar that is clicked as a whole, and the room to fill it in.
+fn clickable_row(ui: &mut egui::Ui, is_selected: bool) -> (egui::Response, egui::Ui)
+{
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+    if is_selected
+    {
+        ui.painter().rect_filled(row, 3.0, ui.visuals().selection.bg_fill);
+    }
+    else if response.hovered()
+    {
+        ui.painter().rect_filled(row, 3.0, ui.visuals().widgets.hovered.weak_bg_fill);
+    }
+    let mut line = ui.new_child(
+        UiBuilder::new()
+            .max_rect(row.shrink2(vec2(4.0, 0.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    );
+    line.style_mut().interaction.selectable_labels = false;
+    return (response, line);
+}
+
+/// One category: click it to show or hide its markers.
+fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, category: &str, shape: MarkShape)
+{
+    let Some(report) = map.model.progress.categories.iter().find(|report| return report.id == category) else
+    {
+        return;
+    };
+    let is_shown = !panel.hidden_categories.contains(category);
+    let (response, mut line) = clickable_row(ui, false);
+    response.widget_info(|| {
+        return egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, is_shown, &report.name);
+    });
+    if !is_shown
+    {
+        line.set_opacity(0.4);
+    }
+    let color = if report.done >= report.total && report.total > 0
+    {
+        state_color(MarkerState::Done)
+    }
+    else
+    {
+        state_color(MarkerState::Missing)
+    };
+    mark_icon(&mut line, shape, color);
+    let name = egui::RichText::new(&report.name).color(line.visuals().strong_text_color());
+    let width = line.available_width() - COUNT_WIDTH;
+    line.allocate_ui_with_layout(vec2(width, ROW_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.set_min_width(width);
+        ui.add(egui::Label::new(name).truncate());
+    });
+    line.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.label(format!("{} / {}", report.done, report.total));
+    });
+    let has_positions = map
+        .model
+        .markers
+        .iter()
+        .any(|marker| return marker.category == category && marker.world.is_some());
+    let mut hint = if is_shown { "Click to hide" } else { "Click to show" }.to_string();
+    if !has_positions
+    {
+        hint.push_str("\nThe game's files give no positions for these, so they are listed but not on the map.");
+    }
+    if let Some(reason) = &report.unknown_reason
+    {
+        hint.push_str(&format!("\nNot known one by one: {reason}."));
+    }
+    if response.on_hover_text(hint).clicked() && !panel.hidden_categories.remove(category)
+    {
+        panel.hidden_categories.insert(category.to_string());
+    }
+}
+
+/// The markers the filters let through; clicking one goes to it.
+fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let mut action = None;
+    let listed: Vec<usize> = map
+        .model
+        .markers
+        .iter()
+        .enumerate()
+        .filter(|(_, marker)| return panel.shows(marker))
+        .map(|(index, _)| return index)
+        .collect();
+    ui.strong(format!("Markers ({})", listed.len()));
+    if listed.is_empty()
+    {
+        ui.weak("No marker fits the search and the filters.");
+        return None;
+    }
+    egui::ScrollArea::vertical()
+        .id_salt("map_markers")
+        .auto_shrink([false, false])
+        .show_rows(ui, ROW_HEIGHT, listed.len(), |ui, rows| {
+            for index in listed.get(rows).unwrap_or_default()
+            {
+                let Some(marker) = map.model.markers.get(*index) else
+                {
+                    continue;
+                };
+                let layer = map
+                    .model
+                    .layout
+                    .layers
+                    .iter()
+                    .position(|layer| return layer.category == marker.category)
+                    .unwrap_or(0);
+                let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
+                let (response, mut line) = clickable_row(ui, is_selected);
+                response.widget_info(|| {
+                    return egui::WidgetInfo::selected(
+                        egui::WidgetType::SelectableLabel,
+                        true,
+                        is_selected,
+                        &marker.item_name,
+                    );
+                });
+                mark_icon(&mut line, MarkShape::of_category(layer), state_color(marker.state));
+                let text = egui::RichText::new(&marker.item_name);
+                let text = if marker.world.is_some() { text } else { text.weak() };
+                line.add(egui::Label::new(text).truncate());
+                let hint = format!("{} - {}", map.category_name(&marker.category), state_word(marker.state));
+                if response.on_hover_text(hint).clicked()
+                {
+                    action = Some(MapAction::GoTo(*index));
+                }
+            }
+        });
+    return action;
+}
+
+/// Placing the map by hand, for a game whose package has no scale or whose
+/// files a mod moved.
+fn calibration_controls(
+    ui: &mut egui::Ui,
+    panel: &mut MapPanelState,
+    map: &ShownMap,
+    game_root: &Path,
+) -> Option<MapAction>
+{
+    if let Some(reason) = map.model.layout.transform.uncalibrated_reason()
+    {
+        ui.label(format!("The markers cannot be placed yet: {reason}."));
+    }
+    let mut action = None;
+    let is_open = (panel.calibrating || !map.can_place_markers()).then_some(true);
+    egui::CollapsingHeader::new("Markers in the wrong place?").open(is_open).show(ui, |ui| {
+        let pairs = calibration::load(game_root).len();
+        ui.label(
+            "Pick a marker in the list, then click where it belongs on the map. Two markers far \
+             apart are enough. This changes only your view.",
+        );
+        ui.horizontal(|ui| {
+            let text = if panel.calibrating { "Stop placing" } else { "Place markers" };
+            if ui.button(text).clicked()
+            {
+                panel.calibrating = !panel.calibrating;
+            }
+            if ui.add_enabled(pairs > 0, egui::Button::new("Undo my changes")).clicked()
+            {
+                action = Some(MapAction::ClearCalibration);
+            }
+        });
+        ui.weak(match pairs
+        {
+            0 => "You placed no marker yet.".to_string(),
+            1 => "You placed 1 marker; one more is needed.".to_string(),
+            count => format!("You placed {count} markers."),
+        });
+    });
+    return action;
+}

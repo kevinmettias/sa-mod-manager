@@ -10,3 +10,13 @@ lines = 30
 [[runtime_log]]
 path = "asiloader.log"
 lines = 30
+
+# Runtime files whose imported provider the doctor names when they are missing.
+[[provider_file]]
+names = ["dinput8.dll", "dsound.dll"]
+
+[[provider_file]]
+names = ["ScriptHookDotNet.asi"]
+
+[[provider_file]]
+names = ["ScriptHook.dll"]

@@ -1,15 +1,28 @@
-# GTA V PC save header layout as package data.
+# GTA V PC save layout as package data.
 # The first 0x108 bytes are plaintext: a big-endian header version, a
 # 256-byte UTF-16LE title carrying the completion percentage and save
-# timestamp, and a big-endian 32-bit title checksum. The save body from
-# 0x108 onward is AES-256-ECB encrypted with a key held in the user's own
-# GTA5 executable, so its inner fields are not mapped here.
+# timestamp, and a big-endian 32-bit title checksum. The body from 0x108 on is
+# AES-256-ECB encrypted with a key held in the user's own GTA5 executable.
+#
+# The gta-v.save codec decrypts the body and appends a progress table after it.
+# The body is a self-describing container whose blocks move from save to save,
+# so the codec finds each value by name and the table gives it a fixed place.
+# A section the save does not record has the count 0, and a number it does not
+# record is -1. Sources: docs/formats/gta-v-save.md.
 
 [[format]]
 id = "pc-save"
 match = { name_glob = "SGTA5????" }
+route = true
 decode = "gta-v.save"
 endian = "big"
+
+# The end of the marker the progress table starts with; every offset of the
+# table is counted from here.
+[[format.anchor]]
+id = "table"
+marker = "GTA-V-PROGRESS-1"
+position = "after"
 
 [[format.field]]
 path = "header.version"
@@ -48,6 +61,692 @@ category = "body"
 description = "Decrypted body magic, PSIN."
 confidence = "verified"
 source = "decrypted owner saves 2026-12-15"
+
+[[format.field]]
+path = "table.status"
+at = { anchor = "table", plus = 0x0 }
+type = "u32"
+category = "table"
+description = "1 when the save container was read; 0 when it could not be, and then nothing below is recorded."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.size"
+at = { anchor = "table", plus = 0x4 }
+type = "u32"
+category = "table"
+description = "Size of the progress table in bytes, marker included."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "container.checksum_stored"
+at = { anchor = "table", plus = 0x8 }
+type = "u32"
+category = "checksum"
+description = "Checksum the CHKS chunk stores: JOOAT with seed 0x3fac7125 over the container."
+confidence = "verified"
+source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-12-23"
+
+[[format.field]]
+path = "container.checksum_computed"
+at = { anchor = "table", plus = 0xc }
+type = "u32"
+category = "checksum"
+description = "The same checksum computed again; it differs from the stored one when the save is damaged."
+confidence = "verified"
+source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-12-23"
+
+[[format.field]]
+path = "progress.total"
+at = { anchor = "table", plus = 0x10 }
+type = "f32"
+category = "progress"
+description = "The game's own completion percentage, with its full precision."
+confidence = "verified"
+source = "script save member Game_Complete_Percentage; equals the title percentage in every owner save"
+
+[[format.field]]
+path = "progress.full_completion_reached"
+at = { anchor = "table", plus = 0x14 }
+type = "i32"
+category = "progress"
+description = "1 once the game has reported 100%; -1 when not recorded."
+confidence = "documented"
+source = "script save member Has_100_Percent_Been_Reached"
+
+[[format.field]]
+path = "table.list_at"
+at = { anchor = "table", plus = 0x18 }
+type = "i32"
+category = "table"
+description = "Where the game's completion list starts, counted from the end of the table marker."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.list_count"
+at = { anchor = "table", plus = 0x1c }
+type = "u32"
+category = "table"
+description = "Entries in the game's completion list; 0 when the list was not found."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "progress.random_events_done"
+at = { anchor = "table", plus = 0x20 }
+type = "i32"
+category = "progress"
+description = "Different random events done. The game asks for any 14 of them; -1 when not recorded."
+confidence = "verified"
+source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-12-23"
+
+[[format.field]]
+path = "progress.bridges_done"
+at = { anchor = "table", plus = 0x24 }
+type = "i32"
+category = "progress"
+description = "Flights under bridges done, counted as the game counts them; -1 when not recorded."
+confidence = "verified"
+source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.missions_completed"
+at = { anchor = "table", plus = 0x30 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MISSIONS_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.missions_available"
+at = { anchor = "table", plus = 0x34 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MISSIONS_AVAILABLE; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.hobbies_completed"
+at = { anchor = "table", plus = 0x38 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MINIGAMES_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.hobbies_available"
+at = { anchor = "table", plus = 0x3c }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MINIGAMES_AVAILABLE; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.strangers_completed"
+at = { anchor = "table", plus = 0x40 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_RNDPEOPLE_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.strangers_available"
+at = { anchor = "table", plus = 0x44 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_RNDPEOPLE_AVAILABLE; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.random_events_completed"
+at = { anchor = "table", plus = 0x48 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_RNDEVENTS_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.random_events_available"
+at = { anchor = "table", plus = 0x4c }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_RNDEVENTS_AVAILABLE; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.miscellaneous_completed"
+at = { anchor = "table", plus = 0x50 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MISC_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.miscellaneous_available"
+at = { anchor = "table", plus = 0x54 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_MISC_AVAILABLE; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.letter_scraps_collected"
+at = { anchor = "table", plus = 0x58 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_HIDDEN_PACKAGES_0; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.spaceship_parts_collected"
+at = { anchor = "table", plus = 0x5c }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_HIDDEN_PACKAGES_1; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.epsilon_tracts_collected"
+at = { anchor = "table", plus = 0x60 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_HIDDEN_PACKAGES_2; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.nuclear_waste_collected"
+at = { anchor = "table", plus = 0x64 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_HIDDEN_PACKAGES_3; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.submarine_pieces_collected"
+at = { anchor = "table", plus = 0x68 }
+type = "i32"
+category = "counters"
+description = "The game's own counter NUM_HIDDEN_PACKAGES_4; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.stunt_jumps_found"
+at = { anchor = "table", plus = 0x6c }
+type = "i32"
+category = "counters"
+description = "The game's own counter USJS_FOUND; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.stunt_jumps_completed"
+at = { anchor = "table", plus = 0x70 }
+type = "i32"
+category = "counters"
+description = "The game's own counter USJS_COMPLETED; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.bridges_flown_under"
+at = { anchor = "table", plus = 0x74 }
+type = "i32"
+category = "counters"
+description = "The game's own counter SP_UNDER_THE_BRIDGE_COUNT; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.knife_flights_completed"
+at = { anchor = "table", plus = 0x78 }
+type = "i32"
+category = "counters"
+description = "The game's own counter SP_KNIFE_FLIGHTS_COUNT; -1 when not recorded."
+confidence = "verified"
+source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "table.missions_count"
+at = { anchor = "table", plus = 0x90 }
+type = "u32"
+category = "table"
+description = "Items recorded in the missions section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.hobbies_count"
+at = { anchor = "table", plus = 0x94 }
+type = "u32"
+category = "table"
+description = "Items recorded in the hobbies section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.strangers_count"
+at = { anchor = "table", plus = 0x98 }
+type = "u32"
+category = "table"
+description = "Items recorded in the strangers section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.random_events_count"
+at = { anchor = "table", plus = 0x9c }
+type = "u32"
+category = "table"
+description = "Items recorded in the random events section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.miscellaneous_count"
+at = { anchor = "table", plus = 0xa0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the miscellaneous section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.friends_count"
+at = { anchor = "table", plus = 0xa4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the friends section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.optional_strangers_count"
+at = { anchor = "table", plus = 0xa8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the optional strangers section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.optional_activities_count"
+at = { anchor = "table", plus = 0xac }
+type = "u32"
+category = "table"
+description = "Items recorded in the optional activities section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.letter_scraps_count"
+at = { anchor = "table", plus = 0xb0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the letter scraps section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.spaceship_parts_count"
+at = { anchor = "table", plus = 0xb4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the spaceship parts section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.epsilon_tracts_count"
+at = { anchor = "table", plus = 0xb8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the epsilon tracts section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.nuclear_waste_count"
+at = { anchor = "table", plus = 0xbc }
+type = "u32"
+category = "table"
+description = "Items recorded in the nuclear waste section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.submarine_pieces_count"
+at = { anchor = "table", plus = 0xc0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the submarine pieces section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.stunt_jumps_found_count"
+at = { anchor = "table", plus = 0xc4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the stunt jumps found section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.stunt_jumps_completed_count"
+at = { anchor = "table", plus = 0xc8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the stunt jumps completed section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.bridges_count"
+at = { anchor = "table", plus = 0xcc }
+type = "u32"
+category = "table"
+description = "Items recorded in the bridges section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.knife_flights_count"
+at = { anchor = "table", plus = 0xd0 }
+type = "u32"
+category = "table"
+description = "Items recorded in the knife flights section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.wildlife_photos_count"
+at = { anchor = "table", plus = 0xd4 }
+type = "u32"
+category = "table"
+description = "Items recorded in the wildlife photos section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+[[format.field]]
+path = "table.monkey_mosaics_count"
+at = { anchor = "table", plus = 0xd8 }
+type = "u32"
+category = "table"
+description = "Items recorded in the monkey mosaics section; 0 when the save does not record it."
+confidence = "verified"
+source = "progress table written by the gta-v.save codec"
+
+# The game's own 100% list, read from the save itself. Entries keep the game's
+# order; the sections below pick them out by label.
+[[format.array]]
+path = "completion.list"
+at = { anchor = "table", add = [{ field = "table.list_at" }] }
+count = { field = "table.list_count" }
+stride = 96
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion", description = "Text key of the entry's name.", confidence = "verified", source = "script save member CompPercentage_Label" },
+    { path = "weight", at = 0x20, type = "f32", category = "completion", description = "Percentage points the entry is worth; random events count four times this, and only odd groups count.", confidence = "verified", source = "script save member CompPercentage_Weighting" },
+    { path = "done", at = 0x28, type = "i32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "script save member Marked_as_Completed; matches the packed flags in every owner save" },
+    { path = "group", at = 0x30, type = "i32", category = "completion", description = "1 missions, 3 hobbies, 7 strangers, 9 random events, 11 miscellaneous, 13 friends; even groups and 0 do not count.", confidence = "verified", source = "script save member CompPercentage_Grouping" },
+    { path = "event_x", at = 0x50, type = "f32", category = "completion", description = "World X where a finished random event took place, otherwise 0.", confidence = "documented", source = "script save member Runtime_defined_location_X" },
+    { path = "event_y", at = 0x58, type = "f32", category = "completion", description = "World Y where a finished random event took place, otherwise 0.", confidence = "documented", source = "script save member Runtime_defined_location_Y" },
+]
+
+[[format.array]]
+path = "completion.missions"
+at = { anchor = "table", plus = 0x100 }
+count = { field = "table.missions_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.hobbies"
+at = { anchor = "table", plus = 0x778 }
+count = { field = "table.hobbies_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.strangers"
+at = { anchor = "table", plus = 0xb68 }
+count = { field = "table.strangers_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.random_events"
+at = { anchor = "table", plus = 0xd48 }
+count = { field = "table.random_events_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.miscellaneous"
+at = { anchor = "table", plus = 0x12e8 }
+count = { field = "table.miscellaneous_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.friends"
+at = { anchor = "table", plus = 0x1408 }
+count = { field = "table.friends_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.optional_strangers"
+at = { anchor = "table", plus = 0x1468 }
+count = { field = "table.optional_strangers_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "completion.optional_activities"
+at = { anchor = "table", plus = 0x1780 }
+count = { field = "table.optional_activities_count" }
+stride = 24
+
+[format.array.element]
+fields = [
+    { path = "label", at = 0x0, type = "ascii", length = 16, category = "completion" },
+    { path = "done", at = 0x10, type = "u32", category = "completion", description = "1 when the entry is done.", confidence = "verified", source = "completion.list" },
+    { path = "done_at", at = 0x14, type = "u32", category = "table", description = "Offset of the entry's done flag in the decrypted save." },
+]
+
+[[format.array]]
+path = "collectibles.letter_scraps"
+at = { anchor = "table", plus = 0x18b8 }
+count = { field = "table.letter_scraps_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Letter scrap collected, by the game's own index (packed flags 705 to 754)."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.spaceship_parts"
+at = { anchor = "table", plus = 0x18ea }
+count = { field = "table.spaceship_parts_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Spaceship part collected, by the game's own index (packed flags 755 to 804)."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.epsilon_tracts"
+at = { anchor = "table", plus = 0x191c }
+count = { field = "table.epsilon_tracts_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Epsilon tract collected, by the game's own index (packed flags 805 to 814)."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.nuclear_waste"
+at = { anchor = "table", plus = 0x1926 }
+count = { field = "table.nuclear_waste_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Nuclear waste barrel collected, by the game's own index (packed flags 815 to 844)."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.submarine_pieces"
+at = { anchor = "table", plus = 0x1944 }
+count = { field = "table.submarine_pieces_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Submarine piece collected, by the game's own index (packed flags 845 to 874)."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.stunt_jumps_found"
+at = { anchor = "table", plus = 0x1962 }
+count = { field = "table.stunt_jumps_found_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Stunt jump found (USJS_FOUND_MASK), by the order the game registers the jumps."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.stunt_jumps_completed"
+at = { anchor = "table", plus = 0x1994 }
+count = { field = "table.stunt_jumps_completed_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Stunt jump landed (USJS_COMPLETED_MASK), by the order the game registers the jumps."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.bridges"
+at = { anchor = "table", plus = 0x19c6 }
+count = { field = "table.bridges_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Flight under a bridge, one per flag the game can set. The game asks for 50 and has 53 flags; which 50 count is not proven."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.knife_flights"
+at = { anchor = "table", plus = 0x19fb }
+count = { field = "table.knife_flights_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Knife flight between buildings, in flag order (bits 33 to 36 and 50 to 60)."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.wildlife_photos"
+at = { anchor = "table", plus = 0x1a0a }
+count = { field = "table.wildlife_photos_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Animal photographed for the wildlife photography challenge."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
+
+[[format.array]]
+path = "collectibles.monkey_mosaics"
+at = { anchor = "table", plus = 0x1a1e }
+count = { field = "table.monkey_mosaics_count" }
+
+[format.array.element]
+type = "bool8"
+category = "collectibles"
+description = "Monkey mosaic photographed, by the game's own index."
+confidence = "documented"
+source = "docs/formats/gta-v-save.md"
 
 [[format.region]]
 path = "header"

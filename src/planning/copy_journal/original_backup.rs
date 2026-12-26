@@ -1,16 +1,23 @@
 //! Recording a destination's prior state: a deduplicated backup of its original, or a record that it is new.
 
-use super::{Path, SharedJournal, AppError, backup_relative_for_destination, ErrorContext, fs, write_backup_line, write_new_line, file_hashes, state_directory, copy_file_atomic};
+use super::{DeploymentLedger, Path, SharedJournal, AppError, backup_relative_for_destination, ErrorContext, fs, write_backup_line, write_new_line, file_hashes, state_directory, copy_file_atomic};
 
 pub(super) fn journal_destination_state(
     dest: &Path,
     game_root: &Path,
     backup_root: &Path,
     journal: &SharedJournal,
+    ledger: &DeploymentLedger,
 ) -> Result<(), AppError>
 {
     if dest.exists()
     {
+        // This transaction created the file and rollback deletes it: there is
+        // no original to keep, and an archive a mod brought can be large.
+        if ledger.has_created(dest, game_root)
+        {
+            return Ok(());
+        }
         let relative_backup = backup_relative_for_destination(game_root, dest)?;
         let backup = backup_root.join(relative_backup);
         // A destination can be written more than once in one transaction (two
@@ -36,6 +43,7 @@ pub(super) fn journal_destination_state(
     else
     {
         write_new_line(journal, dest)?;
+        ledger.note_created(dest, game_root);
     }
     return Ok(());
 }

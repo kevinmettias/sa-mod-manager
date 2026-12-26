@@ -21,8 +21,7 @@ fn doctor_reports_another_managed_modloader_profile_left_active()
     )
     .expect("write fixture");
 
-    let mut findings = Vec::new();
-    super::super::collect_modloader_ini_findings(&root, &root, &mut findings);
+    let findings = collect_doctor_report(&root).fixture("doctor report").findings;
     let finding = findings
         .iter()
         .find(|finding| finding.id == "activation.managed_profile_inactive")

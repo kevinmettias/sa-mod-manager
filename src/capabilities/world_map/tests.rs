@@ -1,6 +1,9 @@
 use super::calibration;
 use super::cache::{TileCache, source_identity_for_file};
-use super::model::apply_user_calibration;
+use super::MarkerPosition;
+use super::model::{
+    MapMarker, MarkerState, apply_user_calibration, outside_picture, place_items,
+};
 use super::schema::{CalibrationPoint, parse_world_map};
 use super::transform::MapTransform;
 use super::watcher::SaveWatcher;
@@ -164,6 +167,45 @@ position = { codec = "demo.positions" }
     let error = MapTransform::fit(&layout.transform, 100.0, 100.0)
         .expect_err("collinear calibration cannot fit an affine transform");
     assert!(error.to_string().contains("degenerate"), "{error}");
+}
+
+/// The layout of a map calibrated with three places, each with its pixel.
+fn calibrated_layout(pairs: [([f64; 2], [f64; 2]); 3]) -> String
+{
+    let lines: String = pairs
+        .iter()
+        .map(|(world, pixel)| return format!("    {{ world = {world:?}, pixel = {pixel:?} }},\n"))
+        .collect();
+    return format!(
+        "[image]\nsource = {{ owner_file = true }}\n\n[transform]\nimage_y_down = true\ncalibration = [\n{lines}]\n\n[[layer]]\ncategory = \"tags\"\nposition = {{ codec = \"demo.positions\" }}\n"
+    );
+}
+
+/// At the size of real world coordinates, rounding leaves a little of what
+/// points on one line should cancel out. It must not count as a direction.
+#[test]
+fn world_map_transform_refuses_places_on_one_line_at_any_scale()
+{
+    for step in 1..200u32
+    {
+        let share = f64::from(step) / 201.0;
+        let on_line = |along: f64| return [-2911.7 + along * 5400.3, 1834.9 - along * 3777.1];
+        let text = calibrated_layout([
+            (on_line(0.0), [100.0, 200.0]),
+            (on_line(share), [400.0, 500.0]),
+            (on_line(1.0), [900.0, 700.0]),
+        ]);
+        let layout = parse_world_map(&text).expect("the layout parses");
+        assert!(MapTransform::fit(&layout.transform, 1000.0, 1000.0).is_err(), "step {step}");
+    }
+
+    let close_together = calibrated_layout([
+        ([2900.0, -2900.0], [100.0, 200.0]),
+        ([2950.0, -2900.0], [150.0, 200.0]),
+        ([2900.0, -2850.0], [100.0, 150.0]),
+    ]);
+    let layout = parse_world_map(&close_together).expect("the layout parses");
+    MapTransform::fit(&layout.transform, 1000.0, 1000.0).expect("three places near each other still fit");
 }
 
 #[test]
@@ -441,6 +483,8 @@ calibration = [ { world = [0.0, 0.0], pixel = [0.0, 0.0] } ]
 fn world_map_accepts_a_named_codec_image_without_bounds_as_uncalibrated()
 {
     let text = r#"
+no_markers = "The places are not known."
+
 [image]
 source = { codec = "demo.peg-pc", name = "ui_map_world_city" }
 
@@ -474,6 +518,68 @@ image_y_down = true
 }
 
 #[test]
+fn world_map_without_marker_layers_must_say_why()
+{
+    let image_only = r#"
+[image]
+source = { codec = "demo.radar" }
+
+[transform]
+image_y_down = true
+"#;
+    let layer = r#"
+[[layer]]
+category = "tags"
+position = { codec = "demo.positions" }
+"#;
+    let reason = "no_markers = \"The scripts are encrypted.\"\n";
+    let layout = parse_world_map(&format!("{reason}{image_only}")).expect("a reason is enough");
+    assert_eq!(layout.notes, vec!["No markers: The scripts are encrypted."]);
+    let layout = parse_world_map(&format!("{image_only}{layer}")).expect("a layer is enough");
+    assert!(layout.notes.is_empty());
+    for (text, expected) in [
+        (image_only.to_string(), "does not say why"),
+        (format!("no_markers = \" \"\n{image_only}"), "does not say why"),
+        (format!("{reason}{image_only}{layer}"), "one or the other"),
+    ]
+    {
+        let error = parse_world_map(&text).expect_err("refused").to_string();
+        assert!(error.contains(expected), "{expected}: {error}");
+    }
+}
+
+fn position(id: Option<&str>, world: [f64; 2]) -> MarkerPosition
+{
+    return MarkerPosition { id: id.map(str::to_string), world };
+}
+
+#[test]
+fn world_map_places_items_by_name_or_by_order_and_says_what_is_left()
+{
+    let named = [
+        position(Some("spot-c"), [3.0, 3.0]),
+        position(Some("added-by-a-mod"), [9.0, 9.0]),
+        position(Some("spot-a"), [1.0, 1.0]),
+    ];
+    let places = place_items(&["spot-a", "spot-c"], &named);
+    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([3.0, 3.0])]);
+    assert_eq!(places.gap, None);
+    let places = place_items(&["spot-a", "spot-b", "spot-c"], &named);
+    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), None, Some([3.0, 3.0])]);
+    let gap = places.gap.expect("spot-b has no place");
+    assert!(gap.contains("1 of 3") && gap.contains("spot-b"), "{gap}");
+
+    let ordered = [position(None, [1.0, 1.0]), position(None, [2.0, 2.0])];
+    let places = place_items(&["first", "second"], &ordered);
+    assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([2.0, 2.0])]);
+    assert_eq!(places.gap, None);
+    let places = place_items(&["first", "second", "third"], &ordered);
+    assert!(places.worlds.is_empty(), "order says nothing when the counts differ");
+    let gap = places.gap.expect("the counts differ");
+    assert!(gap.contains("2 positions for 3"), "{gap}");
+}
+
+#[test]
 fn world_map_user_calibration_replaces_package_pairs_only_when_two_or_more_exist()
 {
     let mut layout = parse_world_map(CALIBRATION_LAYOUT).expect("calibration layout parses");
@@ -502,4 +608,29 @@ fn world_map_user_calibration_replaces_package_pairs_only_when_two_or_more_exist
     let transform = MapTransform::fit(&layout.transform, 512.0, 512.0)
         .expect("two user pairs fit a transform");
     assert!(close(transform.world_to_pixel([25.0, 0.0]), [60.0, 10.0]));
+}
+
+#[test]
+fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
+{
+    let layout = parse_world_map(BOUNDS_LAYOUT).expect("bounds layout parses");
+    let marker = |name: &str, world: Option<[f64; 2]>| {
+        return MapMarker {
+            package: "demo".to_string(),
+            category: "tags".to_string(),
+            item_id: name.to_string(),
+            item_name: name.to_string(),
+            state: MarkerState::Missing,
+            world,
+        };
+    };
+    let mut markers = vec![
+        marker("centre", Some([0.0, 0.0])),
+        marker("corner", Some([1000.0, -1000.0])),
+        marker("unplaced", None),
+    ];
+    assert_eq!(outside_picture(&layout.transform, &markers, [200, 100]), None);
+    markers.push(marker("far island", Some([1200.0, 0.0])));
+    let note = outside_picture(&layout.transform, &markers, [200, 100]).expect("one is outside");
+    assert!(note.starts_with("1 marker(s)") && note.contains("far island"), "{note}");
 }

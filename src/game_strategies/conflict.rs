@@ -1,9 +1,5 @@
-//! Conflict strategy id and policy flags re-exported from the strategies crate.
+//! Conflict strategy id and policy flags a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::ConflictStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: ConflictStrategy
 pub(crate) enum ConflictStrategy
@@ -13,7 +9,6 @@ pub(crate) enum ConflictStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl ConflictStrategy
 {
     pub(crate) const ALL: [ConflictStrategy; 2] =

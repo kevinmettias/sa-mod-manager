@@ -1,12 +1,6 @@
 //! Launching a profile through the VFS provider: its options, its report and the launch itself.
 
-use super::{Serialize, ForceMode, Path, PathBuf, AppError, launch_variant, profile_launch_executable, game_executable_path_for_launch, CAP_MOUNT, CAP_LAUNCH, CAP_WRITE_ISOLATION, unix_now, state_directory, vfs_overwrite_root, fs, copy_file_atomic, profile_launch_settings, profile_online_policy, online_launch_gate, provider_arguments, save_roots_for_profile, read_profile_json, safe_name, profile_save_set, pick_save_set, SaveManagement, is_save_set_present, SaveRootSource, run_managed_save_session, BeginSaveSession, record_session_game_pid, wait_for_process, record_session_game_exit, sha256_file, verify_vfs_drift};
-
-#[cfg(windows)]
-pub(super) fn is_safe_relative(target: &str) -> bool
-{
-    return crate::reporting::is_contained_relative_path(target);
-}
+use super::{Serialize, ForceMode, Path, PathBuf, AppError, launch_variant, profile_launch_executable, game_executable_path_for_launch, CAP_MOUNT, CAP_LAUNCH, CAP_WRITE_ISOLATION, unix_now, state_directory, vfs_overwrite_root, fs, StagedOverlay, archives_changed_in_play, hash_file_overlays, profile_launch_settings, profile_online_policy, online_launch_gate, provider_arguments, save_roots_for_launch, read_profile_json, safe_name, profile_save_set, pick_save_set, SaveManagement, is_save_set_present, SaveRootSource, run_managed_save_session, BeginSaveSession, record_session_game_pid, wait_for_process, record_session_game_exit, verify_vfs_drift};
 
 #[cfg(windows)]
 #[derive(Clone, Debug, Serialize)]
@@ -18,6 +12,8 @@ pub(crate) struct VfsLaunchReport
     pub(crate) exit_code: u32,
     pub(crate) directory_mounts: usize,
     pub(crate) file_overlays: usize,
+    /// Archives mounted as copies with mod files put into them.
+    pub(crate) edited_archives: usize,
     pub(crate) overwrite_root: String,
     pub(crate) write_isolation_supported: bool,
     pub(crate) provider_log: String,
@@ -25,7 +21,8 @@ pub(crate) struct VfsLaunchReport
     pub(crate) managed_save_revision: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) live_restored: Option<bool>,
-    /// Library sources or file overlays that changed during the session.
+    /// Library sources, file overlays or edited archives that changed during
+    /// the session.
     pub(crate) drift: Vec<String>,
     pub(crate) notes: Vec<String>,
 }
@@ -97,6 +94,7 @@ pub(crate) fn launch_profile_via_vfs(
     options: VfsLaunchOptions,
 ) -> Result<VfsLaunchReport, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     // The mounts overlay the game folder, so a native run left in it would be
     // played with too. The lock is held only while it is taken out: a VFS
     // launch writes nothing to the game folder itself.
@@ -112,6 +110,20 @@ pub(crate) fn launch_profile_via_vfs(
     {
         return Err(AppError::Usage(preflight.blocker_message()));
     }
+    // As before a run: the package may refuse the files the profile places,
+    // and what its strategy does with each decides what is mounted. Either
+    // one failing stops the launch before a provider is loaded.
+    crate::planning::validate_deployment_plan(game_root, profile_name, false)?;
+    let plan = super::super::vfs_plan::collect_vfs_mount_plan(game_root, profile_name)?;
+    let save_management = if options.manage_saves
+    {
+        SaveManagement::Managed
+    }
+    else
+    {
+        SaveManagement::Unmanaged
+    };
+    let save_roots = save_roots_for_launch(game_root, profile_name, save_management)?;
     let api = super::super::vfs_provider::api::open()?;
     if api.capabilities & (CAP_MOUNT | CAP_LAUNCH) != (CAP_MOUNT | CAP_LAUNCH)
     {
@@ -130,33 +142,8 @@ pub(crate) fn launch_profile_via_vfs(
                 .to_string(),
         ));
     }
-    let plan = super::super::vfs_plan::collect_vfs_mount_plan(game_root, profile_name)?;
-
-    let unique = format!("vfs-launch-{}-{}", std::process::id(), unix_now());
-    let staging = state_directory(game_root).join("tmp").join(unique);
     let overwrite = vfs_overwrite_root(game_root, profile_name);
-    fs::create_dir_all(&staging)?;
     fs::create_dir_all(&overwrite)?;
-
-    // File-level overlays are staged into one tree and mounted at the game
-    // root after directory mounts; later mounts win.
-    for file in &plan.files
-    {
-        if !is_safe_relative(&file.target)
-        {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(AppError::Usage(format!(
-                "unsafe VFS file target: {}",
-                file.target
-            )));
-        }
-        let destination = staging.join(&file.target);
-        if let Some(parent) = destination.parent()
-        {
-            fs::create_dir_all(parent)?;
-        }
-        copy_file_atomic(Path::new(&file.source), &destination)?;
-    }
 
     let selected_variant = crate::settings::selected_variant();
     let variant = launch_variant(game_root, profile_name, selected_variant)?;
@@ -176,7 +163,8 @@ pub(crate) fn launch_profile_via_vfs(
         &arguments,
     )?;
     let arguments = provider_arguments(&arguments);
-    let mut notes = super::super::vfs_plan::settings_a_mount_leaves_out(game_root, profile_name);
+    // What the plan leaves out is as true of the game about to start.
+    let mut notes = plan.notes.clone();
     if !environment.is_empty()
     {
         notes.push(
@@ -199,7 +187,6 @@ pub(crate) fn launch_profile_via_vfs(
     // set wins; otherwise the first-use default vault is created from the live
     // saves once and bound. Without a resolvable save root the launch stays
     // unmanaged.
-    let save_roots = save_roots_for_profile(game_root, profile_name);
     let mut vault_note: Option<String> = None;
     let bound = if options.manage_saves && options.save_set.is_none()
     {
@@ -216,18 +203,7 @@ pub(crate) fn launch_profile_via_vfs(
         None
     };
     let mut save_set =
-        pick_save_set(
-            if options.manage_saves
-            {
-                SaveManagement::Managed
-            }
-            else
-            {
-                SaveManagement::Unmanaged
-            },
-            options.save_set.as_deref(),
-            bound,
-        );
+        pick_save_set(save_management, options.save_set.as_deref(), bound);
     if let Some(name) = save_set.as_deref()
         && !is_save_set_present(game_root, name)
     {
@@ -267,8 +243,13 @@ pub(crate) fn launch_profile_via_vfs(
         }
     }
 
+    // File overlays and edited archives are staged into one tree and mounted
+    // at the game root after the folders; later mounts win. The tree is
+    // removed when this function returns.
+    let staging = StagedOverlay::build(game_root, &plan)?;
     // Hash file overlays before launching so changes during the game are
     // detectable even though the provider cannot prevent in-place writes.
+    let overlay_hashes = if options.verify { hash_file_overlays(&plan) } else { Vec::new() };
 
     let log_path = state_directory(game_root)
         .join("logs")
@@ -277,23 +258,15 @@ pub(crate) fn launch_profile_via_vfs(
     {
         fs::create_dir_all(parent)?;
     }
-    let handle = match api.create(game_root, Some(&log_path))
-    {
-        Ok(handle) => handle,
-        Err(err) =>
-        {
-            let _ = fs::remove_dir_all(&staging);
-            return Err(err);
-        }
-    };
+    let handle = api.create(game_root, Some(&log_path))?;
     let result = (|| -> Result<VfsLaunchCore, AppError> {
         for mount in &plan.mounts
         {
             api.mount(handle, Path::new(&mount.source), &mount.target, 0)?;
         }
-        if !plan.files.is_empty()
+        if !plan.files.is_empty() || !plan.archives.is_empty()
         {
-            api.mount(handle, &staging, "", 0)?;
+            api.mount(handle, staging.folder(), "", 0)?;
         }
         api.mount(
             handle,
@@ -400,7 +373,6 @@ pub(crate) fn launch_profile_via_vfs(
         });
     })();
     api.destroy(handle);
-    let _ = fs::remove_dir_all(&staging);
     let core = result?;
     if let Some(note) = vault_note
     {
@@ -409,23 +381,9 @@ pub(crate) fn launch_profile_via_vfs(
 
     let drift = if options.verify
     {
-        let overlay_hashes: Vec<(String, String)> = if options.verify
-        {
-            let mut hashes = Vec::new();
-            for file in &plan.files
-            {
-                let Ok(sha256) = sha256_file(Path::new(&file.source)) else {
-                    continue;
-                };
-                hashes.push((file.target.clone(), sha256));
-            }
-            hashes
-        }
-        else
-        {
-            Vec::new()
-        };
-        verify_vfs_drift(game_root, &plan, &overlay_hashes)
+        let mut drift = verify_vfs_drift(game_root, &plan, &overlay_hashes);
+        drift.extend(archives_changed_in_play(&staging.archives));
+        drift
     }
     else
     {
@@ -447,6 +405,7 @@ pub(crate) fn launch_profile_via_vfs(
         exit_code: core.exit_code,
         directory_mounts: plan.mounts.len(),
         file_overlays: plan.files.len(),
+        edited_archives: plan.archives.len(),
         overwrite_root: overwrite.display().to_string(),
         write_isolation_supported,
         provider_log: log_path.display().to_string(),

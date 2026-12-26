@@ -108,10 +108,8 @@ impl SanAndreasModUi
                 ui.monospace(summary);
             }
         });
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let categories = self.content_categories();
+        let loader_label = categories.loader_folders().label();
         ui.checkbox(
             &mut self.profile_panel.activate,
             format!("Activate managed {loader_label} profile for this launch"),

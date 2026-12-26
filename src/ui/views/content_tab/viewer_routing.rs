@@ -1,11 +1,13 @@
-//! Routing a content category to its tailored viewer.
+//! What the Content tab shows for one category: the panels its declared
+//! capabilities bring, then the viewer its package describes.
 
 use eframe::egui;
-use super::{ModLoaderPriorities, ModLoaderLogSummary, CleoDiagnostics, ContentCategory, ContentEntry, content_cleo_view, content_asi_view, content_modloader_view, ModLoaderViewContext, content_grouped};
+use super::{
+    CleoDiagnostics, ContentCategories, ContentCategory, ContentEntry, ModLoaderLogSummary,
+    ModLoaderPriorities, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
+};
+use crate::model::RuntimeCapability;
 
-/// Route a category to its tailored viewer. CLEO, ASI, and ModLoader get bespoke
-/// layouts (scripts+companions; plugins vs loaders; folders by ModLoader
-/// priority); everything else groups into collapsing sections by winning mod.
 #[derive(Clone, Copy)]
 pub(in crate::ui::views) struct ContentViewContext<'a>
 {
@@ -13,6 +15,8 @@ pub(in crate::ui::views) struct ContentViewContext<'a>
     pub(in crate::ui::views) priorities: Option<&'a ModLoaderPriorities>,
     pub(in crate::ui::views) modloader_log: Option<&'a ModLoaderLogSummary>,
     pub(in crate::ui::views) cleo_diagnostics: Option<&'a CleoDiagnostics>,
+    /// The categories of the game whose files are shown, and its loader.
+    pub(in crate::ui::views) categories: &'a ContentCategories,
 }
 
 pub(in crate::ui::views) fn content_group_view(
@@ -22,27 +26,28 @@ pub(in crate::ui::views) fn content_group_view(
     context: ContentViewContext<'_>,
 )
 {
-    match category.viewer()
+    for capability in category.capabilities()
     {
-        crate::model::ContentViewerKind::ScriptCompanions => {
-            content_cleo_view(ui, rows, context.conflict_color, context.cleo_diagnostics)
-        }
-        crate::model::ContentViewerKind::PluginLoaders =>
+        match capability
         {
-            content_asi_view(ui, rows, context.conflict_color)
-        }
-        crate::model::ContentViewerKind::LoaderFolders => content_modloader_view(
-            ui,
-            rows,
-            ModLoaderViewContext {
-                conflict_color: context.conflict_color,
-                priorities: context.priorities,
-                modloader_log: context.modloader_log,
-            },
-        ),
-        crate::model::ContentViewerKind::Grouped =>
-        {
-            content_grouped(ui, category.clone(), rows, context.conflict_color)
+            RuntimeCapability::FolderPriorities => loader_folder_panels(ui, rows, context),
+            RuntimeCapability::ScriptInventory =>
+            {
+                if let Some(diagnostics) = context.cleo_diagnostics
+                {
+                    script_health_panel(ui, diagnostics, &category.label(), context.conflict_color);
+                }
+            }
         }
     }
+    let style = ViewerStyle {
+        key: &category.short_label(),
+        conflict_color: context.conflict_color,
+        priorities: context.priorities,
+        loader_folders: context.categories.loader_folders(),
+    };
+    declared_viewer(ui, &category.viewer(), rows, style);
 }
+
+#[cfg(test)]
+mod tests;

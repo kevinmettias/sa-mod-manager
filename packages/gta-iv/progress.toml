@@ -1,21 +1,234 @@
-# GTA IV progress checklist data.
-# Unique stunt jumps come from block 15; pigeons and most wanted come from
-# the block 13 stat counters. Friend activities and other items remain open.
+# GTA IV progress checklist data for the base game and its two episodes. The
+# three share one save format; the size of the saved script data, in
+# header.globals_size, tells them apart. Sources: docs/formats/gta-iv-save.md.
+
+[[game_percent]]
+field = "stats.game_progress"
+when = { field = "header.globals_size", equals = 65055 }
+
+[[game_percent]]
+field = "stats.tlad.game_progress"
+when = { field = "header.globals_size", equals = 39279 }
+
+[[game_percent]]
+field = "stats.tbogt.game_progress"
+when = { field = "header.globals_size", equals = 43847 }
+
+# One item per contact: the game keeps a percentage for each and the item is
+# done at 100. The contact progress in the save layout shows partial progress.
+[[category]]
+id = "story_contacts"
+name = "Story missions, by contact"
+when = { field = "header.globals_size", equals = 65055 }
+item = [
+    { id = "contact-roman", name = "Roman Bellic", state = { field = "stats.contact.roman", at_least = 100.0 } },
+    { id = "contact-vlad", name = "Vlad Glebov", state = { field = "stats.contact.vlad", at_least = 100.0 } },
+    { id = "contact-jacob", name = "Little Jacob", state = { field = "stats.contact.jacob", at_least = 100.0 } },
+    { id = "contact-faustin", name = "Mikhail Faustin", state = { field = "stats.contact.faustin", at_least = 100.0 } },
+    { id = "contact-manny", name = "Manny Escuela", state = { field = "stats.contact.manny", at_least = 100.0 } },
+    { id = "contact-elizabeta", name = "Elizabeta Torres", state = { field = "stats.contact.elizabeta", at_least = 100.0 } },
+    { id = "contact-dwayne", name = "Dwayne Forge", state = { field = "stats.contact.dwayne", at_least = 100.0 } },
+    { id = "contact-brucie", name = "Brucie Kibbutz", state = { field = "stats.contact.brucie", at_least = 100.0 } },
+    { id = "contact-playboy", name = "Playboy X", state = { field = "stats.contact.playboy", at_least = 100.0 } },
+    { id = "contact-francis", name = "Francis McReary", state = { field = "stats.contact.francis", at_least = 100.0 } },
+    { id = "contact-ulpaper", name = "United Liberty Paper", state = { field = "stats.contact.ulpaper", at_least = 100.0 } },
+    { id = "contact-packie", name = "Patrick McReary", state = { field = "stats.contact.packie", at_least = 100.0 } },
+    { id = "contact-ray", name = "Ray Boccino", state = { field = "stats.contact.ray", at_least = 100.0 } },
+    { id = "contact-gerry", name = "Gerald McReary", state = { field = "stats.contact.gerry", at_least = 100.0 } },
+    { id = "contact-derrick", name = "Derrick McReary", state = { field = "stats.contact.derrick", at_least = 100.0 } },
+    { id = "contact-bernie", name = "Bernie Crane", state = { field = "stats.contact.bernie", at_least = 100.0 } },
+    { id = "contact-bell", name = "Phil Bell", state = { field = "stats.contact.bell", at_least = 100.0 } },
+    { id = "contact-gambetti", name = "Jon Gravelli", state = { field = "stats.contact.gambetti", at_least = 100.0 } },
+    { id = "contact-jimmy", name = "Jimmy Pegorino", state = { field = "stats.contact.jimmy", at_least = 100.0 } },
+]
+
+[[category]]
+id = "races"
+name = "Brucie's races won"
+when = { field = "header.globals_size", equals = 65055 }
+item = [
+    { id = "race-south_broker", name = "South Broker", state = { field = "stats.race_wins.south_broker", at_least = 1 } },
+    { id = "race-airport_run", name = "Airport Run", state = { field = "stats.race_wins.airport_run", at_least = 1 } },
+    { id = "race-dukes_boulevard", name = "Dukes Boulevard", state = { field = "stats.race_wins.dukes_boulevard", at_least = 1 } },
+    { id = "race-south_algonquin", name = "South Algonquin", state = { field = "stats.race_wins.south_algonquin", at_least = 1 } },
+    { id = "race-star_junction", name = "Star Junction", state = { field = "stats.race_wins.star_junction", at_least = 1 } },
+    { id = "race-road_to_bohan", name = "Road to Bohan", state = { field = "stats.race_wins.road_to_bohan", at_least = 1 } },
+    { id = "race-north_alderney", name = "North Alderney", state = { field = "stats.race_wins.north_alderney", at_least = 1 } },
+    { id = "race-elevated", name = "Elevated", state = { field = "stats.race_wins.elevated", at_least = 1 } },
+    { id = "race-south_alderney", name = "South Alderney", state = { field = "stats.race_wins.south_alderney", at_least = 1 } },
+]
+
+[[category]]
+id = "minigames"
+name = "Win once at pool, darts and bowling"
+when = { field = "header.globals_size", equals = 65055 }
+item = [
+    { id = "pool", name = "Pool", state = { field = "stats.pool_wins", at_least = 1 } },
+    { id = "darts", name = "Darts", state = { field = "stats.darts_wins", at_least = 1 } },
+    { id = "bowling", name = "Bowling", state = { field = "stats.bowling_wins", at_least = 1 } },
+]
+
+[[category]]
+id = "vigilante"
+name = "Vigilante missions"
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
+state = { count_field = "stats.vigilante_levels_done" }
+
+[[category]]
+id = "drug_deliveries"
+name = "Drug deliveries for Little Jacob"
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 10, id_format = "drug_deliveries-{:02}", name_format = "Drug delivery {n}" }
+state = { count_field = "stats.drug_packages_delivered" }
+
+[[category]]
+id = "car_thefts"
+name = "Car thefts for Stevie"
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 30, id_format = "car_thefts-{:02}", name_format = "Car theft {n}" }
+state = { count_field = "stats.cars_sold_to_stevie" }
 
 [[category]]
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
-items = { count = 50, id_format = "stunt_jump-{:02}" }
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 50, id_format = "stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
 
 [[category]]
 id = "pigeons"
 name = "Pigeons"
-items = { count = 200, id_format = "pigeon-{:03}" }
-state = { count_field = "stats.pigeons_exterminated" }
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 200, id_format = "pigeon-{:03}", name_format = "Pigeon {n}" }
+# Pigeon i is the pickup with index 177 + i while it is alive; the game reuses
+# the index of a dead one for other pickups. The stat rejects the episodes, which
+# have no pigeons.
+state = { array = "pickup", where = { field = "index", first = 177 }, field = "object_id", equals = 2268, gone = true, verify_count = "stats.pigeons_exterminated" }
 
 [[category]]
 id = "most_wanted"
 name = "Most wanted"
-items = { count = 30, id_format = "most_wanted-{:02}" }
-state = { count_field = "stats.most_wanted_completed" }
+when = { field = "header.globals_size", equals = 65055 }
+# The police computer's records 1 to 30, in its order.
+state = { array = "police_record", first = 1, field = "deceased", equals = 1, verify_count = "stats.most_wanted_completed" }
+item = [
+    { id = "most_wanted-00", name = "Maxwell Caughlin" },
+    { id = "most_wanted-01", name = "Preston Pecinovsky" },
+    { id = "most_wanted-02", name = "Antonio Rivette" },
+    { id = "most_wanted-03", name = "Fernando Tisdel" },
+    { id = "most_wanted-04", name = "Bert Reker" },
+    { id = "most_wanted-05", name = "Scott Guzowski" },
+    { id = "most_wanted-06", name = "Freddy Paparo" },
+    { id = "most_wanted-07", name = "Rodrigo Stavnes" },
+    { id = "most_wanted-08", name = "Tyler Pickrel" },
+    { id = "most_wanted-09", name = "Alonso Goralski" },
+    { id = "most_wanted-10", name = "Shon Kikuchi" },
+    { id = "most_wanted-11", name = "Lino Friddell" },
+    { id = "most_wanted-12", name = "Darren Covey" },
+    { id = "most_wanted-13", name = "Leo Brodell" },
+    { id = "most_wanted-14", name = "Jimmy Kand" },
+    { id = "most_wanted-15", name = "Christov Mahonvic" },
+    { id = "most_wanted-16", name = "Simon Nashly" },
+    { id = "most_wanted-17", name = "Barry Lamora" },
+    { id = "most_wanted-18", name = "Juan Haimo" },
+    { id = "most_wanted-19", name = "Tommy Francovic" },
+    { id = "most_wanted-20", name = "Marty Boldenow" },
+    { id = "most_wanted-21", name = "Keenan Burdett" },
+    { id = "most_wanted-22", name = "Phil Bacerra" },
+    { id = "most_wanted-23", name = "Danny Hatmaker" },
+    { id = "most_wanted-24", name = "Mervin Eskuchen" },
+    { id = "most_wanted-25", name = "Noel Katsuda" },
+    { id = "most_wanted-26", name = "Frederick Harrison" },
+    { id = "most_wanted-27", name = "Rodney McEniry" },
+    { id = "most_wanted-28", name = "Glenn Lushbaugh" },
+    { id = "most_wanted-29", name = "Sergi Szerbin" },
+]
+
+[[category]]
+id = "tlad_contacts"
+name = "Story missions, by contact"
+when = { field = "header.globals_size", equals = 39279 }
+item = [
+    { id = "tlad-billy", name = "Billy Grey", state = { field = "stats.tlad.contact.billy", at_least = 100.0 } },
+    { id = "tlad-jim", name = "Jim Fitzgerald", state = { field = "stats.tlad.contact.jim", at_least = 100.0 } },
+    { id = "tlad-stubbs", name = "Thomas Stubbs", state = { field = "stats.tlad.contact.stubbs", at_least = 100.0 } },
+    { id = "tlad-ashley", name = "Ashley Butler", state = { field = "stats.tlad.contact.ashley", at_least = 100.0 } },
+    { id = "tlad-elizabeta", name = "Elizabeta Torres", state = { field = "stats.tlad.contact.elizabeta", at_least = 100.0 } },
+    { id = "tlad-ray", name = "Ray Boccino", state = { field = "stats.tlad.contact.ray", at_least = 100.0 } },
+]
+
+[[category]]
+id = "tlad_gang_wars"
+name = "Gang wars"
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 25, id_format = "tlad_gang_wars-{:02}", name_format = "Gang war {n}" }
+state = { count_field = "stats.tlad.gang_wars" }
+
+[[category]]
+id = "tlad_bike_races"
+name = "Bike races"
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 12, id_format = "tlad_bike_races-{:02}", name_format = "Bike race {n}" }
+state = { count_field = "stats.tlad.bike_race_wins" }
+
+[[category]]
+id = "tlad_bike_thefts"
+name = "Bikes delivered for Angus"
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 10, id_format = "tlad_bike_thefts-{:02}", name_format = "Bike delivery {n}" }
+state = { count_field = "stats.tlad.bikes_delivered" }
+
+[[category]]
+id = "tlad_dirty_laundry"
+name = "Stubbs' dirty laundry"
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 5, id_format = "tlad_dirty_laundry-{:02}", name_format = "Dirty laundry {n}" }
+state = { count_field = "stats.tlad.dirty_laundry" }
+
+[[category]]
+id = "tlad_seagulls"
+name = "Seagulls"
+when = { field = "header.globals_size", equals = 39279 }
+items = { count = 50, id_format = "tlad_seagulls-{:02}", name_format = "Seagull {n}" }
+state = { count_field = "stats.tlad.seagulls" }
+
+[[category]]
+id = "tbogt_contacts"
+name = "Story missions, by contact"
+when = { field = "header.globals_size", equals = 43847 }
+item = [
+    { id = "tbogt-tony", name = "Tony Prince", state = { field = "stats.tbogt.contact.tony", at_least = 100.0 } },
+    { id = "tbogt-yusuf", name = "Yusuf Amir", state = { field = "stats.tbogt.contact.yusuf", at_least = 100.0 } },
+    { id = "tbogt-mori", name = "Mori Kibbutz", state = { field = "stats.tbogt.contact.mori", at_least = 100.0 } },
+    { id = "tbogt-bulgarin", name = "Ray Bulgarin", state = { field = "stats.tbogt.contact.bulgarin", at_least = 100.0 } },
+    { id = "tbogt-rocco", name = "Rocco Pelosi", state = { field = "stats.tbogt.contact.rocco", at_least = 100.0 } },
+]
+
+[[category]]
+id = "tbogt_drug_wars"
+name = "Drug wars"
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 25, id_format = "tbogt_drug_wars-{:02}", name_format = "Drug war {n}" }
+state = { count_field = "stats.tbogt.drug_wars" }
+
+[[category]]
+id = "tbogt_base_jumps"
+name = "Base jumps"
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 15, id_format = "tbogt_base_jumps-{:02}", name_format = "Base jump {n}" }
+state = { count_field = "stats.tbogt.base_jumps" }
+
+[[category]]
+id = "tbogt_club_management"
+name = "Club management"
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 8, id_format = "tbogt_club_management-{:02}", name_format = "Club shift {n}" }
+state = { count_field = "stats.tbogt.club_management" }
+
+[[category]]
+id = "tbogt_seagulls"
+name = "Seagulls"
+when = { field = "header.globals_size", equals = 43847 }
+items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
+state = { count_field = "stats.tbogt.seagulls" }

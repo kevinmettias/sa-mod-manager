@@ -1,0 +1,15 @@
+# Codecs the GTA IV package provides for its own data. They are in the module
+# its plugins use.
+
+[[builtin]]
+id = "gta-iv.pause-map"
+module = "domain.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "map_image"]
+
+[[builtin]]
+namespace = "gta-iv"
+suffix = "-positions"
+module = "domain.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "marker_positions"]

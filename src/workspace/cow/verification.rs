@@ -233,6 +233,8 @@ pub(super) fn verify_environment_with(
         .base
         .iter()
         .chain(manifest.overlay.iter())
+        // A file the strategy left out is not part of the environment.
+        .filter(|entry| return entry.kind != CowEntryKind::Skip)
         .map(|entry| entry_key(&entry.path))
         .collect();
     if let Ok(files) = collect_files_recursive(&root)

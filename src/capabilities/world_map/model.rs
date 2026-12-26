@@ -1,16 +1,15 @@
 //! Markers for the world map: progress item state joined with codec positions.
 
 use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, parse_progress_with_codecs,
+    ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save,
 };
-use crate::capabilities::package_store::{
-    PackageOutcome, load_packages, platform_package_roots,
-};
-use crate::capabilities::save_layout::{UsedPackage, unique_package_layout};
+use crate::capabilities::save_layout::UsedPackage;
 use crate::prelude::*;
-use super::schema::{ImageSource, WorldMapLayout, parse_world_map};
-use super::MapImage;
+use super::schema::{ImageSource, TransformSpec, WorldMapLayout, parse_world_map};
+use super::transform::MapTransform;
+use super::{MapImage, MarkerPosition};
 
 /// The marker's state from the progress engine.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -57,7 +56,14 @@ impl WorldMapModel
         });
     }
 
-    /// Per-category marker counts: total, done and missing.
+    /// What the map lacks and why, in sentences for the user.
+    pub(crate) fn notes(&self) -> &[String]
+    {
+        return &self.layout.notes;
+    }
+
+    /// Marker counts (total, done and missing) of every category on the map.
+    /// A checklist category without a layer has no markers and is left out.
     pub(crate) fn category_counts(&self) -> Vec<(&str, usize, usize, usize)>
     {
         let mut counts = Vec::new();
@@ -82,7 +88,10 @@ impl WorldMapModel
                     missing = missing.saturating_add(1);
                 }
             }
-            counts.push((category.id.as_str(), total, done, missing));
+            if total > 0
+            {
+                counts.push((category.id.as_str(), total, done, missing));
+            }
         }
         return counts;
     }
@@ -100,87 +109,49 @@ pub(crate) struct WorldMapLoadRequest<'a>
 }
 
 /// Load the package world-map and progress data matching one save file.
-// multi-match-resolution: package save layout routing
 pub(crate) fn load_world_map_model(
     request: &WorldMapLoadRequest<'_>,
 ) -> Result<Option<WorldMapModel>, AppError>
 {
-    let path = request.path;
-    let bytes = request.bytes;
     let codecs = request.codecs;
-    let game_root = request.game_root;
     let install_root = request.install_root;
-    let marks = request.marks;
-    let file_name = path
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-    let size = u64::try_from(bytes.len())
-        .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
-    let roots = platform_package_roots()?;
-    let packages = load_packages(&roots)?;
-    let Some((record, layout)) = unique_package_layout(&packages, &file_name, size)? else
+    let loaded = load_progress_for_save(request.path, request.bytes, codecs, install_root)?;
+    let Some((annotated, progress)) = loaded else
     {
         return Ok(None);
     };
-    let PackageOutcome::Loaded(package) = &record.outcome else
+    let Some(used) = annotated.package.clone() else
     {
         return Ok(None);
     };
-    if let Some(resolved) = packages.resolved(&record.id)
-        && let Some(spec) = &resolved.codecs
-    {
-        for external in &spec.codecs
-        {
-            codecs.declare_external(external);
-        }
-    }
-    let Some(save_format) = layout.match_file(&file_name, size) else
-    {
-        return Ok(None);
-    };
-    let progress_text = read_package_text(&record.directory.join("progress.toml"), &record.id)?;
-    let progress = parse_progress_with_codecs(&progress_text, Some(codecs), Some(install_root))
-        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-    let world_map_text = read_package_text(&record.directory.join("world-map.toml"), &record.id)?;
-    let mut world_map = parse_world_map(&world_map_text)
-        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-    let user_pairs = super::calibration::load(game_root);
+    let mut world_map = package_world_map(&used.id)?;
+    let user_pairs = super::calibration::load(request.game_root);
     apply_user_calibration(&mut world_map, &user_pairs);
-    let mut annotated = save_format
-        .interpret_with_codecs(bytes, codecs, install_root)
-        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
-    let used = UsedPackage {
-        id: record.id.clone(),
-        version: package.version.clone(),
-        content_identity: package.content_identity.clone(),
-    };
-    annotated.package = Some(used.clone());
-    let report = evaluate_progress(&progress, &annotated, marks);
+    let report = evaluate_progress(&progress, &annotated, request.marks);
     let context = MarkerContext {
-        package_id: &record.id,
+        package_id: &used.id,
         layout: &world_map,
         progress: &progress,
         report: &report,
         codecs,
         install_root,
     };
-    let markers = build_markers(&context)?;
-    let image_source_identity = match &world_map.image
+    let mut notes = Vec::new();
+    let markers = build_markers(&context, &mut notes);
+    let (image, image_source_identity) = match load_picture(&context)
     {
-        ImageSource::OwnerFile => None,
-        ImageSource::Codec { codec, grid, name } =>
+        Ok(picture) => picture,
+        Err(reason) =>
         {
-            codecs.source_identity(codec, install_root, *grid, name.as_deref())?
+            notes.push(format!("No map picture: {reason}"));
+            (None, None)
         }
     };
-    let image = match &world_map.image
+    if let Some(image) = &image
     {
-        ImageSource::OwnerFile => None,
-        ImageSource::Codec { codec, grid, name } =>
-        {
-            codecs.map_image(codec, install_root, *grid, name.as_deref())?
-        }
-    };
+        notes.extend(outside_picture(&world_map.transform, &markers, [image.width, image.height]));
+    }
+    world_map.notes.extend(notes);
     return Ok(Some(WorldMapModel {
         package: used,
         layout: world_map,
@@ -204,17 +175,22 @@ pub(crate) fn apply_user_calibration(
     }
 }
 
-fn read_package_text(path: &Path, package_id: &str) -> Result<String, AppError>
+/// The map data of the loaded package `package_id`.
+fn package_world_map(package_id: &str) -> Result<WorldMapLayout, AppError>
 {
-    if !path.is_file()
-    {
-        let name = path
-            .file_name()
-            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
-        return Err(AppError::Usage(format!("package `{package_id}` has no {name}")));
-    }
-    return fs::read_to_string(path)
-        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())));
+    let packages = platform_packages()
+        .ok_or_else(|| AppError::Usage("the package folders cannot be read".to_string()))?;
+    let path = packages
+        .records()
+        .iter()
+        .find(|record| record.id == package_id)
+        .map(|record| record.directory.join("world-map.toml"))
+        .filter(|path| path.is_file())
+        .ok_or_else(|| AppError::Usage(format!("package `{package_id}` has no world-map.toml")))?;
+    let text = fs::read_to_string(&path)
+        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_world_map(&text)
+        .map_err(|err| AppError::Usage(format!("package `{package_id}`: {err}")));
 }
 
 struct MarkerContext<'a>
@@ -227,33 +203,59 @@ struct MarkerContext<'a>
     install_root: &'a Path,
 }
 
-fn build_markers(context: &MarkerContext<'_>) -> Result<Vec<MapMarker>, AppError>
+/// The map picture and the identity of the files it comes from.
+fn load_picture(context: &MarkerContext<'_>)
+-> Result<(Option<MapImage>, Option<String>), AppError>
+{
+    let ImageSource::Codec { codec, grid, name } = &context.layout.image else
+    {
+        return Err(AppError::Usage(
+            "the package expects a picture file of yours, which the manager cannot load yet"
+                .to_string(),
+        ));
+    };
+    let name = name.as_deref();
+    let Some(image) = context.codecs.map_image(codec, context.install_root, *grid, name)? else
+    {
+        return Err(AppError::Usage(format!("codec `{codec}` gives none for this install")));
+    };
+    let identity = context.codecs.source_identity(codec, context.install_root, *grid, name)?;
+    return Ok((Some(image), identity));
+}
+
+/// One marker for every checklist item that has a layer. A layer whose
+/// positions cannot be read keeps its markers and adds a note with the reason.
+fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
 {
     let mut markers = Vec::new();
+    let mut absent = Vec::new();
     for layer in &context.layout.layers
     {
-        let Some(definition) = context
+        let definition = context
             .progress
             .categories
             .iter()
-            .find(|category| category.id == layer.category)
-        else
-        {
-            continue;
-        };
-        let Some(report) = context
+            .find(|category| category.id == layer.category);
+        let report = context
             .report
             .categories
             .iter()
-            .find(|category| category.id == layer.category)
-        else
+            .find(|category| category.id == layer.category);
+        let (Some(definition), Some(report)) = (definition, report) else
         {
+            absent.push(format!("`{}`", layer.category));
             continue;
         };
-        let positions = context
-            .codecs
-            .marker_positions(&layer.position_codec, context.install_root)?
-            .unwrap_or_default();
+        let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
+        let places = match read_positions(context, &layer.position_codec)
+        {
+            Ok(positions) => place_items(&ids, &positions),
+            Err(reason) => ItemPlaces::unknown(reason.to_string()),
+        };
+        if let Some(reason) = places.gap
+        {
+            notes.push(format!("{}: {reason}", definition.name));
+        }
         for (index, item) in definition.items.iter().enumerate()
         {
             let state = match report.item_states.get(index).copied().flatten()
@@ -268,9 +270,129 @@ fn build_markers(context: &MarkerContext<'_>) -> Result<Vec<MapMarker>, AppError
                 item_id: item.id.clone(),
                 item_name: item.name.clone(),
                 state,
-                world: positions.get(index).copied(),
+                world: places.worlds.get(index).copied().flatten(),
             });
         }
     }
-    return Ok(markers);
+    if !absent.is_empty()
+    {
+        // Games that share a package and a map do not share every category.
+        notes.push(format!(
+            "No markers for {}: the checklist of this save has no such category",
+            absent.join(", ")
+        ));
+    }
+    return markers;
+}
+
+fn read_positions(context: &MarkerContext<'_>, codec: &str) -> Result<Vec<MarkerPosition>, AppError>
+{
+    return context
+        .codecs
+        .marker_positions(codec, context.install_root)?
+        .ok_or_else(|| AppError::Usage(format!("codec `{codec}` gives no positions")));
+}
+
+/// The world position of every item of one category, in checklist order.
+pub(super) struct ItemPlaces
+{
+    pub(super) worlds: Vec<Option<[f64; 2]>>,
+    /// Why items have no position, when some have none.
+    pub(super) gap: Option<String>,
+}
+
+impl ItemPlaces
+{
+    fn unknown(reason: String) -> Self
+    {
+        return Self {
+            worlds: Vec::new(),
+            gap: Some(reason),
+        };
+    }
+}
+
+/// How many items a note names.
+const NAMED_GAPS: usize = 3;
+
+/// Join positions to checklist items: by id when the game files name the items,
+/// otherwise by order. Order says nothing when the counts differ, so then no
+/// item is placed.
+pub(super) fn place_items(ids: &[&str], positions: &[MarkerPosition]) -> ItemPlaces
+{
+    let by_id: Option<BTreeMap<&str, [f64; 2]>> = positions
+        .iter()
+        .map(|position| Some((position.id.as_deref()?, position.world)))
+        .collect();
+    let Some(by_id) = by_id else
+    {
+        if positions.len() != ids.len()
+        {
+            return ItemPlaces::unknown(format!(
+                "the game files hold {} positions for {} checklist items, so none can be matched",
+                positions.len(),
+                ids.len()
+            ));
+        }
+        return ItemPlaces {
+            worlds: positions.iter().map(|position| Some(position.world)).collect(),
+            gap: None,
+        };
+    };
+    let worlds: Vec<Option<[f64; 2]>> = ids.iter().map(|id| by_id.get(id).copied()).collect();
+    let without: Vec<&str> = ids.iter().copied().filter(|id| !by_id.contains_key(id)).collect();
+    if without.is_empty()
+    {
+        return ItemPlaces { worlds, gap: None };
+    }
+    return ItemPlaces {
+        worlds,
+        gap: Some(format!(
+            "the game files have no position for {} of {} items ({})",
+            without.len(),
+            ids.len(),
+            first_names(&without)
+        )),
+    };
+}
+
+fn first_names(names: &[&str]) -> String
+{
+    let mut named: Vec<&str> = names.iter().copied().take(NAMED_GAPS).collect();
+    if names.len() > NAMED_GAPS
+    {
+        named.push("...");
+    }
+    return named.join(", ");
+}
+
+/// The markers whose place the picture does not show, such as islands beyond
+/// the edge of the game's own map.
+pub(super) fn outside_picture(
+    transform: &TransformSpec,
+    markers: &[MapMarker],
+    [width, height]: [u32; 2],
+) -> Option<String>
+{
+    let [width, height] = [f64::from(width), f64::from(height)];
+    let transform = MapTransform::fit(transform, width, height).ok()?;
+    let outside: Vec<&str> = markers
+        .iter()
+        .filter(|marker| {
+            return marker.world.is_some_and(|world| {
+                let [x, y] = transform.world_to_pixel(world);
+                return !(0.0..=width).contains(&x) || !(0.0..=height).contains(&y);
+            });
+        })
+        .map(|marker| marker.item_name.as_str())
+        .collect();
+    if outside.is_empty()
+    {
+        return None;
+    }
+    return Some(format!(
+        "{} marker(s) lie beyond the edge of the map picture ({})",
+        outside.len(),
+        first_names(&outside)
+    ));
 }

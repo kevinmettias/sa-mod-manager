@@ -426,7 +426,7 @@ fn package_component_rules_keep_open_component_ids()
     let rules = super::resolution::component_rules_from_packages(&packages);
     assert_eq!(rules.len(), 1);
     assert_eq!(
-        rules[0].component,
+        rules.first().expect("the package's rule").component,
         Component::custom(crate::prelude::ComponentId::parse("seventh-route").expect("id"))
     );
     let mut paths = BTreeSet::new();

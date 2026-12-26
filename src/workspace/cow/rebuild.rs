@@ -38,6 +38,7 @@ pub(crate) fn rebuild_environment_with_options_and_progress(
     progress: Option<&dyn Fn(CowBuildProgress)>,
 ) -> Result<CowBuildReport, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     let _lock = acquire_run_lock(game_root)?;
     // Refused before the current environment goes to the trash, so it stays.
     super::super::baseline::ensure_no_mods_in_place(game_root, "rebuilding an environment")?;

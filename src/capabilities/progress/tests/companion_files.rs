@@ -1,0 +1,75 @@
+//! Categories read from a file beside the save.
+
+use super::searched_elements::searched_save;
+use super::*;
+
+const COMPANION_LAYOUT: &str = r#"
+[[format]]
+id = "side"
+match = { name_glob = "side.dat", size = 4 }
+endian = "little"
+
+[[format.field]]
+path = "levels"
+at = 0
+type = "u32"
+"#;
+
+const COMPANION_PROGRESS: &str = r#"
+[[category]]
+id = "levels"
+name = "Levels"
+companion = "side.dat"
+item = [
+    { id = "one", name = "One", state = { field = "levels", at_least = 1 } },
+    { id = "two", name = "Two", state = { field = "levels", at_least = 2 } },
+]
+
+[[category]]
+id = "own"
+name = "In the save"
+items = { count = 1, id_format = "{}" }
+state = { field = "found_count" }
+"#;
+
+fn companion_report(beside: &companions::ReadBeside<'_>) -> ProgressReport
+{
+    let annotated = searched_save(&[9]);
+    let progress = parse_progress(COMPANION_PROGRESS).expect("companion progress parses");
+    let reader = companions::CompanionReader {
+        layout: &parse_save_layout(COMPANION_LAYOUT).expect("companion layout parses"),
+        codecs: &CodecSet::from_catalogs(&crate::capabilities::PackageCatalogs::default()),
+        install_root: Path::new("."),
+        beside,
+    };
+    let companions = reader.read_all(&progress);
+    return report::evaluate_with_companions(&progress, &annotated, &companions, &ManualMarks::default());
+}
+
+#[test]
+fn progress_reads_a_category_from_a_file_beside_the_save()
+{
+    let report = companion_report(&|name| {
+        assert_eq!(name, "side.dat");
+        return Ok(Some(vec![1, 0, 0, 0]));
+    });
+    assert_eq!(category_named(&report, "levels").item_states, vec![Some(true), Some(false)]);
+    assert_eq!(category_named(&report, "own").item_states, vec![Some(true)]);
+
+    let unread = |beside: &companions::ReadBeside<'_>, reason: &str| {
+        let report = companion_report(beside);
+        let levels = category_named(&report, "levels");
+        assert_eq!((levels.done, levels.missing, levels.unknown), (0, 0, 2));
+        assert_eq!(levels.unknown_reason.as_deref(), Some(reason));
+        assert_eq!(category_named(&report, "own").done, 1, "the save itself is still read");
+    };
+    unread(&|_| return Ok(None), "there is no `side.dat` beside this save");
+    unread(
+        &|_| return Ok(Some(vec![1, 0])),
+        "the `side.dat` beside this save has an unknown format (2 bytes)",
+    );
+    unread(
+        &|_| return Err(AppError::Usage("no access".to_string())),
+        "`side.dat` cannot be read: no access",
+    );
+}

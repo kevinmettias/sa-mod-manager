@@ -158,14 +158,16 @@ fn external_package_installs_are_discovered_under_search_roots()
 
     let found = discover_external_installs(&[wrapper.clone()], &packages);
     assert_eq!(found.len(), 1, "{found:?}");
-    let install = &found[0];
+    let install = found.first().expect("the discovered install");
     assert_eq!(install.game.as_str(), "the-seventh-game");
     assert_eq!(install.root, wrapper.join("Game"));
     assert_eq!(install.executable, "Seventh.exe");
 
     // A compiled adapter claiming the same folder hides the external match.
+    let with_compiled = packages_with_bundled(&root);
+    assert_eq!(discover_external_installs(&[wrapper.clone()], &with_compiled).len(), 1);
     fs::write(wrapper.join("Game").join("GTAIV.exe"), b"exe").expect("write fixture");
-    assert!(discover_external_installs(&[wrapper], &packages).is_empty());
+    assert!(discover_external_installs(&[wrapper], &with_compiled).is_empty());
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

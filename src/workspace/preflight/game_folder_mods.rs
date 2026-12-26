@@ -1,6 +1,7 @@
 //! Mods already in the game folder: runs still applied, and disabled mods adopted in place.
 
 use super::{PreflightOutcome, Path, state_directory, read_profile_json, EVIDENCE_LIMIT, read_mod_config_json, normalize_path};
+use crate::planning::LoaderFolders;
 
 /// Whether a manual payload lives inside an option folder the package has not
 /// selected. Such a step applies only if that option is chosen, so it does not
@@ -33,10 +34,11 @@ pub(super) fn push_disabled_in_place_warning(outcome: &mut PreflightOutcome, gam
     let Ok(profile) = read_profile_json(&path) else {
         return;
     };
+    let loader_folders = LoaderFolders::of_game(game_root);
     let loaded: Vec<&str> = profile
         .mods
         .iter()
-        .filter(|entry| !entry.enabled && is_loaded_where_it_lies(game_root, &entry.config))
+        .filter(|entry| !entry.enabled && is_loaded_where_it_lies(game_root, &entry.config, &loader_folders))
         .map(|entry| entry.id.as_str())
         .collect();
     if loaded.is_empty()
@@ -51,10 +53,10 @@ pub(super) fn push_disabled_in_place_warning(outcome: &mut PreflightOutcome, gam
     ));
 }
 
-/// Whether a mod's files are the game folder's own outside `ModLoader`: its
-/// source lies in the game folder (not the manager's state) and a root
-/// places it somewhere other than `modloader/`.
-pub(super) fn is_loaded_where_it_lies(game_root: &Path, config_path: &Path) -> bool
+/// Whether a mod's files are the game folder's own outside the priority
+/// loader's: its source lies in the game folder (not the manager's state) and
+/// a root places it somewhere other than the loader's folder.
+pub(super) fn is_loaded_where_it_lies(game_root: &Path, config_path: &Path, loader_folders: &LoaderFolders) -> bool
 {
     let Ok(config) = read_mod_config_json(config_path) else {
         return false;
@@ -64,13 +66,9 @@ pub(super) fn is_loaded_where_it_lies(game_root: &Path, config_path: &Path) -> b
     };
     let in_game = super::super::integrity::is_inside_folder(source, game_root)
         && !crate::reporting::is_in_state_directory(source, game_root);
-    let outside_modloader = config.install_roots.iter().any(|root| {
-        let target = normalize_path(&root.target).to_ascii_lowercase();
-        let inside_loader = target
-            .split('/')
-            .next()
-            .is_some_and(crate::constants::is_loader_folder_word);
-        return root.enabled && !inside_loader;
-    });
-    return in_game && outside_modloader;
+    let outside_loader = config
+        .install_roots
+        .iter()
+        .any(|root| return root.enabled && !loader_folders.holds(&normalize_path(&root.target)));
+    return in_game && outside_loader;
 }

@@ -1,7 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
-use super::copy_journal::{apply_copy_tree_with_journal, sync_journal, write_journal_preamble};
+use super::copy_journal::{CopyPolicy, DeploymentExecution, DeploymentLedger, apply_copy_tree_with_journal_and_policy, apply_owed_archive_edits, sync_journal, write_journal_preamble};
 use super::install_lock::{acquire_install_lock, release_install_lock};
 
 use super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
@@ -14,6 +14,7 @@ pub(crate) fn apply_install_plan_with_overrides(
     preflight_overrides: &[String],
 ) -> Result<(), AppError>
 {
+    let _packages = crate::planning::hold_packages();
     ensure_supported_install(&plan.game_root)?;
     if plan.operations.is_empty()
     {
@@ -34,6 +35,13 @@ pub(crate) fn apply_install_plan_with_overrides(
         )));
     }
 
+    // A strategy that cannot leave files in the game folder refuses here,
+    // before the install claims or extracts anything.
+    let deployment = DeploymentExecution::for_permanent_files(&plan.game_root)?;
+    // An archive is unpacked into the manager's own staging folder, whose files
+    // nobody else edits. A package that is a folder is the user's.
+    let deployment = if package.is_dir() { deployment.without_links() } else { deployment };
+
     let install_state = create_install_state(package, plan)?;
     // Claim the game folder before the destructive copy loop: blocks a second
     // concurrent install and refuses if a previous install is still unrecovered.
@@ -43,7 +51,7 @@ pub(crate) fn apply_install_plan_with_overrides(
         &install_state.journal_path,
         &run_lock,
     )?;
-    let apply_result = apply_locked_install(package, plan, &install_state, preflight_overrides);
+    let apply_result = apply_locked_install(package, plan, &install_state, &deployment, preflight_overrides);
     let result = finish_install(&plan.game_root, &install_state, apply_result);
     if result.is_ok()
         && let Err(err) = super::hash_cache::flush_hash_cache(&plan.game_root)
@@ -83,6 +91,7 @@ fn apply_locked_install(
     package: &Path,
     plan: &InstallPlan,
     install_state: &InstallApplyState,
+    deployment: &DeploymentExecution,
     preflight_overrides: &[String],
 ) -> Result<(), AppError>
 {
@@ -94,18 +103,37 @@ fn apply_locked_install(
         writeln!(journal, "preflight_override={}", escape_value(reason))?;
     }
 
+    settle_save_names_for_install(plan, &install_state.staging_root)?;
+    let ledger = DeploymentLedger::default();
+    let mut copy_context = CopyJournalContext {
+        game_root: &plan.game_root,
+        backup_root: &install_state.backup_root,
+        journal: &mut journal,
+        deployment: deployment.clone(),
+        ledger: &ledger,
+    };
     for operation in &plan.operations
     {
-        let mut copy_context = CopyJournalContext {
-            game_root: &plan.game_root,
-            backup_root: &install_state.backup_root,
-            journal: &mut journal,
-            deployment: crate::planning::DeploymentExecution::default(),
-        };
-        apply_install_operation(operation, &install_state.staging_root, &mut copy_context)?;
+        apply_install_operation(operation, plan, &install_state.staging_root, &mut copy_context)?;
     }
+    apply_owed_archive_edits(&mut copy_context)?;
     return sync_journal(&mut journal);
 }
+
+/// Refuse an install before it copies anything when the game's save strategy
+/// cannot say which of the package's files are saves.
+fn settle_save_names_for_install(plan: &InstallPlan, staging_root: &Path) -> Result<(), AppError>
+{
+    return super::save_names::settle_save_names(&plan.game_root, || {
+        return plan
+            .operations
+            .iter()
+            .filter(|operation| return operation.target_kind != TargetKind::BOOTSTRAP)
+            .map(|operation| return Ok(staging_root.join(path_from_package_root(&operation.source_root)?)))
+            .collect();
+    });
+}
+
 fn write_install_journal_header(
     journal: &mut fs::File,
     package: &Path,
@@ -128,6 +156,7 @@ fn write_install_journal_header(
 
 fn apply_install_operation(
     operation: &InstallOperation,
+    plan: &InstallPlan,
     staging_root: &Path,
     context: &mut CopyJournalContext,
 ) -> Result<(), AppError>
@@ -155,7 +184,20 @@ fn apply_install_operation(
         return Ok(());
     }
 
-    return apply_copy_tree_with_journal(&source_abs, &operation.target_root, context);
+    // An install has one source and no profile, so nothing is skipped or won;
+    // the policy names the package to a strategy plugin.
+    let policy = CopyPolicy {
+        skip: &[],
+        winners: None,
+        winner_provides: None,
+        mod_id: &plan.package_id,
+    };
+    return apply_copy_tree_with_journal_and_policy(
+        &source_abs,
+        &operation.target_root,
+        context,
+        Some(&policy),
+    );
 }
 
 fn finish_install(
@@ -208,6 +250,9 @@ fn recover_failed_install(
         ))),
     };
 }
+
+#[cfg(test)]
+mod strategy_tests;
 
 #[cfg(test)]
 mod tests

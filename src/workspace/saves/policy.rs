@@ -1,6 +1,6 @@
 //! The save backup policy: CLI, profile and config layers resolved field by field, and the profile-level policy a user stores.
 
-use super::{Deserialize, SaveBackupMode, SaveRules, PathBuf, Path, ResolvedSavePolicy, profile_variant, state_directory, read_profile_json, SavePolicy, AppError, load_profile_for_edit, write_profile_json};
+use super::{Deserialize, SaveBackupMode, SaveRootLookup, SaveRules, PathBuf, Path, ResolvedSavePolicy, profile_variant, state_directory, read_profile_json, SavePolicy, AppError, load_profile_for_edit, write_profile_json};
 
 /// Snapshot retention defaults to ten and is bounded at one hundred.
 pub(super) const DEFAULT_SNAPSHOT_RETENTION: usize = 10;
@@ -92,21 +92,29 @@ pub(crate) fn resolve_save_policy(
         adapter,
         package_saves,
         mode: policy.mode,
-        save_root: policy
-            .save_root
-            .clone()
-            .map(crate::reporting::absolute_path)
-            .or_else(|| {
-                let rules = package_rules.as_ref()?;
-                return crate::workspace::discover_save_root_for_rules(
-                    rules,
-                    variant.as_deref(),
-                    None,
-                )
-                .ok();
-            }),
+        save_root: match &policy.save_root
+        {
+            Some(root) => SaveRootLookup::Found(crate::reporting::absolute_path(root.clone())),
+            None => look_up_save_root(package_rules.as_ref(), variant.as_deref()),
+        },
         backup_dir,
         retention,
+    };
+}
+
+/// Look for the live save folder the package's rules describe. The policy
+/// carries a failure to whoever needs the folder, so it is reported there.
+fn look_up_save_root(rules: Option<&SaveRules>, variant: Option<&str>) -> SaveRootLookup
+{
+    let Some(rules) = rules else
+    {
+        return SaveRootLookup::Missing;
+    };
+    return match crate::workspace::discover_save_root_for_rules(rules, variant)
+    {
+        Ok(Some(root)) => SaveRootLookup::Found(root),
+        Ok(None) => SaveRootLookup::Missing,
+        Err(error) => SaveRootLookup::Failed(error.to_string()),
     };
 }
 

@@ -39,7 +39,14 @@ pub(super) fn collect_save_item(game_root: &Path, profile_name: &str, items: &mu
         },
     );
     let status = save_status.status;
-    let note = save_status.note;
+    let note = match policy.save_root.failure()
+    {
+        Some(reason) if policy.mode != crate::prelude::SaveBackupMode::Off =>
+        {
+            format!("; the save folder could not be looked up: {reason}")
+        }
+        _ => save_status.note.to_string(),
+    };
     let mut evidence = Vec::new();
     if let Some(root) = save_root
     {

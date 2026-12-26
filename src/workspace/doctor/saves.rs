@@ -278,12 +278,26 @@ pub(super) fn collect_save_session_findings(game_root: &Path, findings: &mut Vec
 }
 
 /// Report the resolved save folder and how many saves it holds. A supported
-/// game with no resolvable folder is a warning: snapshots cannot be taken.
+/// game with no resolvable folder is a warning: snapshots cannot be taken. So
+/// is a save strategy that cannot name the folder or the saves in it: until it
+/// can, a launch that protects the saves is refused.
 pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding>)
 {
     let profile = read_active_profile(game_root);
     let policy = resolve_save_policy(game_root, &profile, &SavePolicyOverrides::default());
-    let Some(root) = &policy.save_root else
+    if let Some(reason) = policy.save_root.failure()
+    {
+        FindingDraft::new(
+            "saves",
+            "saves.lookup-failed",
+            Severity::Warning,
+            "Save folder could not be looked up",
+        )
+        .detail(format!("{reason}. A launch that protects the saves is refused until this is fixed; setting `save_root` in the config names the folder without asking."))
+        .push(findings);
+        return;
+    }
+    let Some(root) = policy.save_root.as_ref() else
     {
         if crate::game::GameContext::resolve(game_root).has_resolved_game()
         {
@@ -299,8 +313,21 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
         return;
     };
     let rules = policy.save_rules();
-    let Ok(saves) = scan_saves_for_rules(root, rules.as_ref()) else {
-        return;
+    let saves = match scan_saves_for_rules(root, rules.as_ref())
+    {
+        Ok(saves) => saves,
+        Err(error) =>
+        {
+            FindingDraft::new(
+                "saves",
+                "saves.unreadable",
+                Severity::Warning,
+                "Saves could not be listed",
+            )
+            .detail(format!("{}: {error}", root.display()))
+            .push(findings);
+            return;
+        }
     };
     if saves.is_empty()
     {

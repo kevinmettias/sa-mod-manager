@@ -1,26 +1,39 @@
-//! Grouping one category's entries into labeled sections for its viewer.
+//! Grouping one category's entries into labeled groups for its viewer.
 
-use super::{ContentCategory, ContentEntry, BTreeMap, modloader_folder};
+use super::{BTreeMap, ContentEntry, LoaderFolders};
+use crate::model::ViewerGrouping;
 
-/// Split entries (already filtered to one category) into labeled sections for a
-/// tailored viewer. ModLoader groups by its sandboxed `modloader/<name>` folder
-/// — the way ModLoader actually isolates mods; every other category groups by
-/// the mod that ultimately wins those files. Groups and their rows keep a stable
-/// (target-sorted) order for a predictable display.
+/// The label of files that lie in no folder.
+const GAME_FOLDER_LABEL: &str = "Game folder";
+
+/// Split entries (already filtered to one category) into the groups the
+/// category's viewer asks for, ordered by label. Rows keep their order.
+/// Without a grouping every entry is in one group without a label.
 pub(crate) fn group_entries<'a>(
-    category: ContentCategory,
+    group_by: ViewerGrouping,
     entries: &[&'a ContentEntry],
+    loader_folders: &LoaderFolders,
 ) -> Vec<(String, Vec<&'a ContentEntry>)>
 {
     let mut groups: BTreeMap<String, Vec<&'a ContentEntry>> = BTreeMap::new();
     for entry in entries
     {
-        let key = if category.groups_by_loader_folder() {
-            modloader_folder(&entry.target)
-        } else {
-            entry.winner().to_string()
-        };
-        groups.entry(key).or_default().push(entry);
+        groups.entry(group_label(group_by, entry, loader_folders)).or_default().push(entry);
     }
     return groups.into_iter().collect();
+}
+
+fn group_label(group_by: ViewerGrouping, entry: &ContentEntry, loader_folders: &LoaderFolders) -> String
+{
+    return match group_by
+    {
+        ViewerGrouping::None => String::new(),
+        ViewerGrouping::Winner => entry.winner().to_string(),
+        ViewerGrouping::Folder => entry
+            .target
+            .rsplit_once('/')
+            .map_or(GAME_FOLDER_LABEL, |(folder, _)| return folder)
+            .to_string(),
+        ViewerGrouping::RuntimeFolder => loader_folders.group_label(&entry.target),
+    };
 }

@@ -1,9 +1,13 @@
 //! Package-plugin facade for GTA SA save parsing, field inspection, presets and
 //! derived editing.
 
+use crate::adapter_codecs::CodecSet;
+use crate::capabilities::package_store::ExternalPluginSpec;
+use crate::capabilities::{
+    PluginOperation, PluginScope, require_operation_plugin, sole_operation_plugin,
+};
 use crate::prelude::*;
 use std::cell::RefCell;
-use std::sync::OnceLock;
 
 #[cfg(test)]
 pub(crate) use sa_mod_manager_gta_sa_save::sample_save_for_editing;
@@ -289,9 +293,125 @@ impl Default for SaSaveDump
     }
 }
 
+/// What the packages are asked for when no save codec answers.
+const CODEC_FEATURE: &str = "the save codec plugin";
+
+/// The save codec of the game a save belongs to. Every later question about a
+/// save goes to the codec that read it.
+#[derive(Clone, Debug)]
+pub(crate) struct SaveCodec
+{
+    plugin: ExternalPluginSpec,
+}
+
+impl SaveCodec
+{
+    /// The codec for `save`: the one of the game installed at `game`, or of
+    /// the game the file belongs to when none is named.
+    pub(crate) fn for_save(save: &Path, game: Option<&Path>) -> Result<Self, AppError>
+    {
+        let scope = PluginScope::for_save(save, game);
+        return Ok(Self {
+            plugin: require_operation_plugin(scope, PluginOperation::SaveCodec, CODEC_FEATURE)?,
+        });
+    }
+
+    /// The one codec that reads both saves. Two saves read by different codecs
+    /// have no fields in common to compare or copy.
+    pub(crate) fn for_both_saves(
+        left: &Path,
+        right: &Path,
+        game: Option<&Path>,
+    ) -> Result<Self, AppError>
+    {
+        let codec = Self::for_save(left, game)?;
+        let other = Self::for_save(right, game)?;
+        if codec.plugin != other.plugin
+        {
+            return Err(AppError::Usage(format!(
+                "{} is read by save codec `{}` and {} by `{}`; both saves must belong to one game",
+                left.display(),
+                codec.plugin.id,
+                right.display(),
+                other.plugin.id
+            )));
+        }
+        return Ok(codec);
+    }
+
+    /// The codec to ask about itself, with no save at hand: the one of the game
+    /// installed at `game`, or the only one loaded.
+    pub(crate) fn for_game(game: Option<&Path>) -> Result<Self, AppError>
+    {
+        let operation = PluginOperation::SaveCodec;
+        let plugin = match game
+        {
+            Some(root) =>
+            {
+                require_operation_plugin(PluginScope::GameRoot(root), operation, CODEC_FEATURE)?
+            }
+            None => sole_operation_plugin(operation, CODEC_FEATURE)?,
+        };
+        return Ok(Self { plugin });
+    }
+
+    /// The edits this codec offers by name.
+    pub(crate) fn presets(&self) -> Result<Vec<PresetInfo>, AppError>
+    {
+        let response = self.invoke(serde_json::json!({ "action": "preset_list" }))?;
+        return answer_field(&response, "presets");
+    }
+
+    pub(super) fn invoke(&self, payload: serde_json::Value) -> Result<serde_json::Value, AppError>
+    {
+        let response = CodecSet::invoke_plugin(
+            &self.plugin,
+            Path::new("."),
+            PluginOperation::SaveCodec.id(),
+            &payload,
+        )?;
+        if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
+        {
+            return Err(AppError::Usage(error.to_string()));
+        }
+        return Ok(response);
+    }
+
+    /// Read edited bytes back, refusing a save whose checksum does not verify.
+    /// Returns the codec's notes about it.
+    fn verify(&self, bytes: &[u8]) -> Result<Vec<String>, AppError>
+    {
+        let response = self.invoke(serde_json::json!({
+            "action": "verify_bytes",
+            "bytes_hex": CodecSet::encode_plugin_hex(bytes),
+        }))?;
+        if !answer_field::<bool>(&response, "checksum_ok")?
+        {
+            return Err(AppError::Tool("the edited save checksum does not verify".to_string()));
+        }
+        return answer_field(&response, "notes");
+    }
+}
+
+/// Read one required field of a codec's answer.
+pub(super) fn answer_field<T: serde::de::DeserializeOwned>(
+    response: &serde_json::Value,
+    key: &str,
+) -> Result<T, AppError>
+{
+    let Some(value) = response.get(key) else
+    {
+        return Err(AppError::Usage(format!("save plugin response is missing `{key}`")));
+    };
+    return serde_json::from_value(value.clone()).map_err(|err| {
+        return AppError::Usage(format!("save plugin returned an invalid `{key}`: {err}"));
+    });
+}
+
 #[derive(Debug)]
 pub(crate) struct SaSaveFile
 {
+    pub(crate) codec: SaveCodec,
     pub(crate) bytes: Vec<u8>,
     pub(crate) blocks: Vec<SaveBlock>,
     pub(crate) padding_start: usize,
@@ -302,27 +422,35 @@ pub(crate) struct SaSaveFile
 
 impl SaSaveFile
 {
-    pub(crate) fn parse(bytes: Vec<u8>) -> Result<Self, AppError>
+    pub(crate) fn parse(codec: SaveCodec, bytes: Vec<u8>) -> Result<Self, AppError>
     {
-        let response = invoke_save_plugin(serde_json::json!({
+        let response = codec.invoke(serde_json::json!({
             "action": "parse_save",
             "bytes_hex": CodecSet::encode_plugin_hex(&bytes),
         }))?;
-        let blocks: Vec<SaveBlock> = serde_json::from_value(
-            response.get("blocks").cloned().unwrap_or_default(),
-        )
-        .map_err(|err| return AppError::Usage(format!("save plugin returned invalid blocks: {err}")))?;
+        let blocks: Vec<SaveBlock> = answer_field(&response, "blocks")?;
+        let outside = blocks.iter().find(|block| {
+            return block
+                .payload_offset
+                .checked_add(block.length)
+                .is_none_or(|end| return end > bytes.len());
+        });
+        if let Some(block) = outside
+        {
+            return Err(AppError::Usage(format!(
+                "save plugin returned block {} outside the {} byte save",
+                block.number,
+                bytes.len()
+            )));
+        }
         return Ok(Self {
-            bytes,
             blocks,
-            padding_start: response.get("padding_start").and_then(serde_json::Value::as_u64).unwrap_or(0) as usize,
-            notes: response
-                .get("notes")
-                .cloned()
-                .and_then(|value| serde_json::from_value(value).ok())
-                .unwrap_or_default(),
-            checksum_ok: response.get("checksum_ok").and_then(serde_json::Value::as_bool).unwrap_or(false),
-            stored_checksum: response.get("stored_checksum").and_then(serde_json::Value::as_u64).unwrap_or(0) as u32,
+            padding_start: answer_field(&response, "padding_start")?,
+            notes: answer_field(&response, "notes")?,
+            checksum_ok: answer_field(&response, "checksum_ok")?,
+            stored_checksum: answer_field(&response, "stored_checksum")?,
+            codec,
+            bytes,
         });
     }
 
@@ -347,8 +475,6 @@ impl SaSaveFile
     }
 }
 
-use crate::adapter_codecs::CodecSet;
-
 thread_local! {
     static FIELD_CACHE: RefCell<BTreeMap<(usize, usize), BTreeMap<String, ResolvedField>>> =
         const { RefCell::new(BTreeMap::new()) };
@@ -359,72 +485,34 @@ fn cache_key(save: &SaSaveFile) -> (usize, usize)
     return (save.bytes.as_ptr() as usize, save.bytes.len());
 }
 
-pub(super) fn invoke_save_plugin(payload: serde_json::Value) -> Result<serde_json::Value, AppError>
+/// One named field in the codec's listing of a save.
+#[derive(serde::Deserialize)]
+struct ListedField
 {
-    let Some(plugin) = crate::capabilities::global_plugin_for_operation(
-        crate::capabilities::PluginOperation::SaveCodec.id(),
-    )?
-    else
-    {
-        return Err(AppError::Usage(
-            "no loaded package enables the save codec plugin".to_string(),
-        ));
-    };
-    let response = CodecSet::invoke_plugin(
-        &plugin,
-        Path::new("."),
-        crate::capabilities::PluginOperation::SaveCodec.id(),
-        &payload,
-    )?;
-    if let Some(error) = response.get("error").and_then(serde_json::Value::as_str)
-    {
-        return Err(AppError::Usage(error.to_string()));
-    }
-    return Ok(response);
+    address: String,
+    value: String,
+    field: ResolvedField,
 }
 
-pub(crate) fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
+/// Every named field of the save with its current value.
+pub(crate) fn enumerate(save: &SaSaveFile) -> Result<Vec<FieldEntry>, AppError>
 {
-    let response = match invoke_save_plugin(serde_json::json!({
+    let response = save.codec.invoke(serde_json::json!({
         "action": "enumerate_resolved",
         "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
-    }))
-    {
-        Ok(response) => response,
-        Err(_) =>
-        {
-            return Vec::new();
-        }
-    };
+    }))?;
+    let listed: Vec<ListedField> = answer_field(&response, "entries")?;
     let mut entries = Vec::new();
     let mut fields = BTreeMap::new();
-    for item in response
-        .get("entries")
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
+    for ListedField { address, value, field } in listed
     {
-        let Some(address) = item.get("address").and_then(serde_json::Value::as_str) else
-        {
-            continue;
-        };
-        let Some(value) = item.get("value").and_then(serde_json::Value::as_str) else
-        {
-            continue;
-        };
-        if let Some(field) = item.get("field").cloned().and_then(|value| serde_json::from_value::<ResolvedField>(value).ok())
-        {
-            fields.insert(address.to_string(), field);
-        }
-        entries.push(FieldEntry {
-            address: address.to_string(),
-            value: value.to_string(),
-        });
+        fields.insert(address.clone(), field);
+        entries.push(FieldEntry { address, value });
     }
     FIELD_CACHE.with(|cache| {
         cache.borrow_mut().insert(cache_key(save), fields);
     });
-    return entries;
+    return Ok(entries);
 }
 
 pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
@@ -439,7 +527,7 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
     {
         return Ok(field);
     }
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = save.codec.invoke(serde_json::json!({
         "action": "resolve",
         "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
         "address": address,
@@ -448,50 +536,35 @@ pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField,
         .map_err(|err| return AppError::Usage(format!("save plugin returned invalid field: {err}")));
 }
 
-pub(crate) fn preset_list() -> &'static [PresetInfo]
-{
-    static PRESETS: OnceLock<Vec<PresetInfo>> = OnceLock::new();
-    return PRESETS.get_or_init(|| {
-        let Ok(response) = invoke_save_plugin(serde_json::json!({ "action": "preset_list" })) else
-        {
-            return Vec::new();
-        };
-        return response
-            .get("presets")
-            .cloned()
-            .and_then(|value| serde_json::from_value(value).ok())
-            .unwrap_or_default();
-    });
-}
-
 pub(crate) fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String)>, AppError>
 {
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = save.codec.invoke(serde_json::json!({
         "action": "preset_edits",
         "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
         "name": name,
     }))?;
-    let edits: Vec<Vec<String>> = serde_json::from_value(
-        response.get("edits").cloned().unwrap_or_default(),
-    )
-    .map_err(|err| return AppError::Usage(format!("save plugin returned invalid preset edits: {err}")))?;
-    return Ok(edits
-        .into_iter()
-        .filter_map(|pair| Some((pair.first()?.clone(), pair.get(1)?.clone())))
-        .collect());
+    return answer_field(&response, "edits");
 }
 
-pub(crate) fn read_save(path: &Path) -> Result<SaSaveFile, AppError>
+/// Read a save with the codec of `game`, or of the game the file belongs to.
+pub(crate) fn read_save(path: &Path, game: Option<&Path>) -> Result<SaSaveFile, AppError>
 {
-    let bytes = fs::read(path)
-        .map_err(|err| return AppError::Io(err))?;
-    return SaSaveFile::parse(bytes);
+    let codec = SaveCodec::for_save(path, game)?;
+    return read_save_with(codec, path);
 }
 
-pub(crate) fn dump_save(path: &Path) -> Result<SaSaveDump, AppError>
+/// Read a save with a codec already chosen.
+pub(crate) fn read_save_with(codec: SaveCodec, path: &Path) -> Result<SaSaveFile, AppError>
+{
+    return SaSaveFile::parse(codec, fs::read(path)?);
+}
+
+/// Describe a save's blocks and decoded sections, with the codec of `game` or
+/// of the game the file belongs to.
+pub(crate) fn dump_save(path: &Path, game: Option<&Path>) -> Result<SaSaveDump, AppError>
 {
     let bytes = fs::read(path)?;
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = SaveCodec::for_save(path, game)?.invoke(serde_json::json!({
         "action": "dump_save",
         "bytes_hex": CodecSet::encode_plugin_hex(&bytes),
     }))?;
@@ -499,30 +572,11 @@ pub(crate) fn dump_save(path: &Path) -> Result<SaSaveDump, AppError>
         .map_err(|err| return AppError::Usage(format!("save plugin returned invalid dump: {err}")));
 }
 
-fn decode_hex_field(response: &serde_json::Value, key: &str) -> Result<Vec<u8>, AppError>
+/// The edited save bytes of a codec's answer.
+pub(super) fn answer_bytes(response: &serde_json::Value) -> Result<Vec<u8>, AppError>
 {
-    let text = response
-        .get(key)
-        .and_then(serde_json::Value::as_str)
-        .ok_or_else(|| return AppError::Usage(format!("save plugin response is missing `{key}`")))?;
-    return CodecSet::decode_plugin_hex(text).map_err(AppError::Usage);
-}
-
-fn verify_bytes(bytes: &[u8]) -> Result<Vec<String>, AppError>
-{
-    let response = invoke_save_plugin(serde_json::json!({
-        "action": "verify_bytes",
-        "bytes_hex": CodecSet::encode_plugin_hex(bytes),
-    }))?;
-    if !response.get("checksum_ok").and_then(serde_json::Value::as_bool).unwrap_or(false)
-    {
-        return Err(AppError::Tool("the edited save checksum does not verify".to_string()));
-    }
-    return Ok(response
-        .get("notes")
-        .cloned()
-        .and_then(|value| serde_json::from_value(value).ok())
-        .unwrap_or_default());
+    let text: String = answer_field(response, "bytes_hex")?;
+    return CodecSet::decode_plugin_hex(&text).map_err(AppError::Usage);
 }
 
 fn unix_now() -> u64
@@ -557,7 +611,10 @@ fn backup_path(source: &Path, directory: &Path) -> PathBuf
     return candidate;
 }
 
+/// Apply edits to a save with the codec that reads it, either to `output` or in
+/// place after a verified backup.
 pub(crate) fn edit_save(
+    codec: &SaveCodec,
     source: &Path,
     output: Option<&Path>,
     backup_dir: Option<&Path>,
@@ -570,17 +627,14 @@ pub(crate) fn edit_save(
     }
     let original = fs::read(source)?;
     let source_sha256 = sha256_file(source)?;
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = codec.invoke(serde_json::json!({
         "action": "apply_edits",
         "bytes_hex": CodecSet::encode_plugin_hex(&original),
         "edits": edits,
     }))?;
-    let edited = decode_hex_field(&response, "bytes_hex")?;
-    let changes: Vec<EditChange> = serde_json::from_value(
-        response.get("changes").cloned().unwrap_or_default(),
-    )
-    .map_err(|err| return AppError::Usage(format!("save plugin returned invalid changes: {err}")))?;
-    let notes = verify_bytes(&edited)?;
+    let edited = answer_bytes(&response)?;
+    let changes: Vec<EditChange> = answer_field(&response, "changes")?;
+    let notes = codec.verify(&edited)?;
     let (destination, backup, backup_sha256) = match output
     {
         Some(output) =>
@@ -632,7 +686,10 @@ pub(crate) fn edit_save(
     });
 }
 
+/// Copy whole blocks or named fields from one save into a derived copy of
+/// another, with the codec that reads both.
 pub(crate) fn copy_state(
+    codec: &SaveCodec,
     source_path: &Path,
     target_path: &Path,
     output_path: &Path,
@@ -655,23 +712,17 @@ pub(crate) fn copy_state(
     }
     let source_bytes = fs::read(source_path)?;
     let target_bytes = fs::read(target_path)?;
-    let response = invoke_save_plugin(serde_json::json!({
+    let response = codec.invoke(serde_json::json!({
         "action": "copy_state",
         "source_hex": CodecSet::encode_plugin_hex(&source_bytes),
         "target_hex": CodecSet::encode_plugin_hex(&target_bytes),
         "blocks": blocks,
         "prefixes": address_prefixes,
     }))?;
-    let edited = decode_hex_field(&response, "bytes_hex")?;
-    let copied: Vec<String> = serde_json::from_value(
-        response.get("copied").cloned().unwrap_or_default(),
-    )
-    .unwrap_or_default();
-    let mut notes: Vec<String> = serde_json::from_value(
-        response.get("notes").cloned().unwrap_or_default(),
-    )
-    .unwrap_or_default();
-    notes.extend(verify_bytes(&edited)?);
+    let edited = answer_bytes(&response)?;
+    let copied: Vec<String> = answer_field(&response, "copied")?;
+    let mut notes: Vec<String> = answer_field(&response, "notes")?;
+    notes.extend(codec.verify(&edited)?);
     sa_mod_manager_file_system::write_bytes_atomic(output_path, &edited)
         .map_err(|err| return AppError::Io(err))?;
     return Ok(CopyReport {
@@ -706,25 +757,26 @@ mod tests
         fs::create_dir_all(&root).expect("create fixture root");
         let source = root.join("GTASAsf1.b");
         fs::write(&source, sample_save_for_editing()).expect("write source save");
-        let save = read_save(&source).expect("parse save through plugin");
-        assert!(enumerate(&save).len() > 1000);
-        assert!(!preset_list().is_empty());
+        let save = read_save(&source, None).expect("parse save through plugin");
+        assert!(enumerate(&save).expect("list the fields").len() > 1000);
+        assert!(!save.codec.presets().expect("list the presets").is_empty());
         let presets = preset_edits(&save, "money-rich").expect("preset edits");
         let edited = root.join("edited.b");
-        let report = edit_save(&source, Some(&edited), None, &presets).expect("edit save");
+        let report =
+            edit_save(&save.codec, &source, Some(&edited), None, &presets).expect("edit save");
         assert!(report.checksum_ok);
-        assert!(read_save(&edited).expect("reparse edited").checksum_ok());
+        assert!(read_save(&edited, None).expect("reparse edited").checksum_ok());
         let copy = root.join("copy.b");
-        copy_state(&source, &edited, &copy, &[15], &[]).expect("copy state");
-        assert!(read_save(&copy).expect("reparse copied").checksum_ok());
-        let mut document = open_save_document(&source).expect("open document");
+        copy_state(&save.codec, &source, &edited, &copy, &[15], &[]).expect("copy state");
+        assert!(read_save(&copy, None).expect("reparse copied").checksum_ok());
+        let mut document = open_save_document(&source, None).expect("open document");
         assert!(!document.name().is_empty());
         document.set_name("Edited Name").expect("set name");
         document.set_money(document.money().saturating_add(1)).expect("set money");
         let derived = root.join("derived.b");
         let derived_report = document.write_derived(&derived).expect("write derived");
         assert!(!derived_report.changes.is_empty());
-        let reopened = open_save_document(&derived).expect("reopen derived");
+        let reopened = open_save_document(&derived, None).expect("reopen derived");
         assert_eq!(reopened.name(), "Edited Name");
         fs::remove_dir_all(&root).expect("remove fixture root");
     }

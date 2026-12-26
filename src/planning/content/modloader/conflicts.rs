@@ -1,6 +1,6 @@
 //! Assets two or more `ModLoader` folders both provide, with the runtime winner decided by folder priority.
 
-use super::{Serialize, ContentEntry, ModLoaderPriorities, BTreeMap, BTreeSet, modloader_virtual_asset, modloader_folder, is_reserved_modloader_folder};
+use super::{Serialize, ContentEntry, LoaderFolders, ModLoaderPriorities, BTreeMap, BTreeSet};
 
 pub(in crate::planning::content) const CONFLICT_MIN_CONTENDERS: usize = 2;
 
@@ -69,28 +69,25 @@ pub(crate) struct ModLoaderContender
 }
 
 /// Find the assets that two or more distinct ModLoader folders both provide,
-/// with the runtime winner decided by ModLoader priority. `entries` should be
-/// the `ContentCategory::ModLoader` slice; `priorities` is the parsed
-/// `modloader.ini` (default priorities are assumed when absent).
+/// with the runtime winner decided by ModLoader priority. Entries outside
+/// `loader_folders` take no part; `priorities` is the parsed `modloader.ini`
+/// (default priorities are assumed when absent).
 pub(crate) fn modloader_conflicts(
     entries: &[&ContentEntry],
     priorities: &ModLoaderPriorities,
+    loader_folders: &LoaderFolders,
 ) -> Vec<ModLoaderConflict>
 {
     // asset -> set of contending folders.
     let mut by_asset: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for entry in entries
     {
-        let (Some(asset), folder) = (
-            modloader_virtual_asset(&entry.target),
-            modloader_folder(&entry.target),
+        let (Some(asset), Some(folder)) = (
+            loader_folders.virtual_asset(&entry.target),
+            loader_folders.mod_folder(&entry.target),
         ) else {
             continue;
         };
-        if is_reserved_modloader_folder(&folder)
-        {
-            continue;
-        }
         // ModLoader never loads a readme, licence or manual: two mods that
         // each ship one do not contend for it.
         if crate::workspace::is_documentation_target(&entry.target)

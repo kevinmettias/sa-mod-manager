@@ -1,4 +1,5 @@
 mod adopt;
+mod archive_format;
 mod asset_inspect;
 mod artifact_inspect;
 mod baseline;
@@ -106,6 +107,7 @@ mod wrap;
 
 pub(crate) use adopt::{
     AdoptApply, AdoptReport, ProfileMerge, apply_adopt, collect_adopt_report};
+pub(crate) use archive_format::{ArchiveEdit, write_edited_archive};
 pub(crate) use asset_inspect::{
     extract_img_entry, inspect_img_archive, remove_img_entry, replace_img_entry,
     verify_img_archive,
@@ -165,17 +167,20 @@ pub(crate) use compat::{
     collect_bootstrap_collisions,
     BootstrapCollision,
     collect_manual_step_targets,
+    ProfileConflict, shared_target_conflicts,
     collect_profile_conflicts, collect_profile_conflict_report, collect_profile_modloader_conflicts,
     collect_mod_conflict_summary,
     CrossKindCollision,
-    ModConflictReport, ShadowedMod, prefer_conflict_copy, ConflictPreference,
+    ModConflictReport, ShadowedMod, prefer_conflict_copy, pair_winners, ConflictPreference,
     losing_differences_for_mod, single_value_patch_document, clear_step_choice,
     apply_step_suggestions, suggest_step_choices,
     set_step_choice, ConflictDifferenceReport, ManualStepTarget,
     DifferenceDetail, ManualStepTargetReport, ProviderDifference, explain_target_with_diff,
-    patch_template_for_target, pick_effective_winner, profile_winner_map,
+    patch_template_for_target,
     protected_target_kind, protected_target_kind_for_context, is_documentation_target, is_config_conflict_target,
+    DeployableMerge, SemanticMergeState, SemanticMergeStatus, semantic_merges_to_deploy,
 };
+use compat::merging_plugins_revision;
 pub(crate) use content_identity::{hash_tree, sha256_bytes, sha256_file};
 pub(crate) use declared_dependencies::{
     DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
@@ -199,7 +204,7 @@ pub(crate) use executables::{Executable, read_executables, write_executables};
 pub(crate) use game::{
     CleoDiagnostics, CleoLayout, CleoRuntime, ModloaderLayout, cleo_layout,
     collect_cleo_diagnostics, detect_cleo_runtime, inspect_game, is_legacy_cleo_runtime,
-    modloader_layout,
+    loader_label, modloader_layout,
 };
 pub(crate) use game_compat::{
     GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,
@@ -267,7 +272,7 @@ pub(crate) use cow::{
     build_environment_with_options_and_progress, rebuild_environment_with_options_and_progress,
     delete_environment, environment_status, launch_environment, LaunchWait,
     launch_environment_with_pid_hook, prepare_environment_for_launch, prepare_environment_for_launch_with_progress, is_environment_build_due, rebuild_environment,
-    refresh_environment_modloader, verify_environment,
+    refresh_environment_modloader, should_link, verify_environment,
 };
 /// Tests across the crate build an environment with the default options.
 #[cfg(test)]
@@ -369,8 +374,8 @@ pub(crate) use runtime_bridge::{
 };
 pub(crate) use save_inspect::{inspect_save_file, open_save_document};
 pub(crate) use sa_save::{
-    FieldEntry, FieldKind, SaSaveFile, copy_state, dump_save, edit_save, enumerate,
-    preset_edits, preset_list, read_save, resolve,
+    FieldEntry, FieldKind, PresetInfo, SaSaveFile, SaveCodec, copy_state, dump_save, edit_save,
+    enumerate, preset_edits, read_save, read_save_with, resolve,
 };
 pub(crate) use save_session::{
     BeginSaveSession, SaveSession, SaveSessionEnd, active_session,
@@ -393,9 +398,10 @@ pub(crate) use save_sets::{
     profile_save_set, prune_save_objects, read_save_set_index, is_save_set_present, save_objects_root,
     set_profile_save_set,
 };
+#[cfg(test)]
+pub(crate) use saves::DocumentsAt;
 pub(crate) use saves::{
-    SaveFile, SavePolicyOverrides, discover_save_root_for_policy, discover_save_root_for_rules,
-    match_save_name_with_plugin, save_spec_matches_file_name,
+    RunSnapshot, SaveFile, SavePolicyOverrides, discover_save_root_for_rules,
     observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save,
     scan_saves_for_rules, set_profile_save_policy, snapshot_saves,
 };

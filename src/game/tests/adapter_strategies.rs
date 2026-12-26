@@ -1,6 +1,7 @@
 //! Tests that each per-game strategy (placement, content rules, runtime logs, bootstrap, adoption, catalog, saves) answers for every adapter.
 
 use super::*;
+use crate::test_support::recognised_save;
 
 fn bundled_packages() -> crate::capabilities::package_store::PackageSet
 {
@@ -77,7 +78,7 @@ fn save_and_user_data_file_names_are_adapter_specific()
 {
     let set = bundled_packages();
     let is_save = |adapter: &str, name: &str| {
-        return package_save_spec(&set, adapter).matches_file_name(name);
+        return recognised_save(&package_save_spec(&set, adapter), name).is_some();
     };
     let is_user_data = |adapter: &str, name: &str| {
         if is_save(adapter, name)
@@ -110,26 +111,26 @@ fn every_save_path_uses_one_classification_predicate()
     let spec_for = |adapter: &str| return package_save_spec(&set, adapter);
     for adapter in SAMPLE_ADAPTERS
     {
-        assert!(!spec_for(adapter).matches_file_name("notes.txt"));
+        assert!(recognised_save(&spec_for(adapter), "notes.txt").is_none());
     }
     let sa = spec_for(ADAPTER_SA);
-    assert!(sa.matches_file_name("GTASAsf1.b"));
-    assert_eq!(sa.slot_for_file_name("GTASAsf2.b"), Some(2));
-    assert!(!sa.matches_file_name("SGTA400"));
+    assert!(recognised_save(&sa, "GTASAsf1.b").is_some());
+    assert_eq!(recognised_save(&sa, "GTASAsf2.b").and_then(|save| return save.slot), Some(2));
+    assert!(recognised_save(&sa, "SGTA400").is_none());
     let iv = spec_for(ADAPTER_IV);
-    assert!(iv.matches_file_name("SGTA407"));
-    assert_eq!(iv.slot_for_file_name("SGTA407"), Some(7));
-    assert!(!iv.matches_file_name("GTASAsf1.b"));
+    assert!(recognised_save(&iv, "SGTA407").is_some());
+    assert_eq!(recognised_save(&iv, "SGTA407").and_then(|save| return save.slot), Some(7));
+    assert!(recognised_save(&iv, "GTASAsf1.b").is_none());
     let v = spec_for(ADAPTER_V);
-    assert!(v.matches_file_name("SGTA50015"));
-    assert_eq!(v.slot_for_file_name("SGTA50015"), Some(15));
-    assert!(spec_for(ADAPTER_ROW_2).matches_file_name("slot1.bbsave"));
+    assert!(recognised_save(&v, "SGTA50015").is_some());
+    assert_eq!(recognised_save(&v, "SGTA50015").and_then(|save| return save.slot), Some(15));
+    assert!(recognised_save(&spec_for(ADAPTER_ROW_2), "slot1.bbsave").is_some());
     for adapter in [ADAPTER_ROW_3, ADAPTER_ROW_3_REMASTERED]
     {
         let spec = spec_for(adapter);
-        assert!(spec.matches_file_name("sr3save_01.sr3s_pc"));
-        assert!(spec.matches_file_name("sr3save_01.sr3s"));
-        assert_eq!(spec.slot_for_file_name("sr3save_01.sr3s"), None);
+        assert!(recognised_save(&spec, "sr3save_01.sr3s_pc").is_some());
+        assert!(recognised_save(&spec, "sr3save_01.sr3s").is_some());
+        assert_eq!(recognised_save(&spec, "sr3save_01.sr3s").and_then(|save| return save.slot), None);
     }
 }
 

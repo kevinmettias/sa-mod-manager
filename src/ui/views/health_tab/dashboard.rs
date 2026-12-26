@@ -18,14 +18,12 @@ impl SanAndreasModUi
     /// disk work happens on every frame.
     pub(in crate::ui) fn health_panel(&mut self, ui: &mut egui::Ui)
     {
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
-        let loader_folder_example = crate::constants::loader_component_words()
-            .first()
-            .cloned()
-            .unwrap_or_else(|| return loader_label.to_lowercase());
+        let categories = self.content_categories();
+        let loader_label = categories.loader_folders().label();
+        let loader_folder_example = categories
+            .loader_folders()
+            .folder()
+            .map_or_else(|| return loader_label.to_lowercase(), str::to_string);
         ui.horizontal(|ui| {
             ui.heading("Health");
             if ui.button("Refresh").clicked()

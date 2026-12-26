@@ -15,7 +15,7 @@ pub(super) fn map_image(
 ) -> Result<Option<MapImage>, AppError>
 {
     let (header, pixels, header_name) = read_map_parts(install_root, name)?;
-    let (width, height) = read_gekv_header(
+    let texture = read_gekv_header(
         &header,
         &header_name,
         &GekvFormat {
@@ -28,7 +28,7 @@ pub(super) fn map_image(
             },
         },
     )?;
-    return decode_gekv_pixels(&pixels, width, height).map(Some);
+    return decode_gekv_pixels(&pixels, &texture).map(Some);
 }
 
 pub(super) fn texture_source_identity(

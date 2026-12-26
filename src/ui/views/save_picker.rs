@@ -1,0 +1,107 @@
+//! The row above the checklist and the map that says which save they show, and
+//! lets the user read another one without typing a path.
+
+use eframe::egui;
+use super::super::san_andreas_mod_ui::{SanAndreasModUi, SaveLabel};
+use super::human_datetime;
+use std::path::PathBuf;
+
+const PICKER_WIDTH: f32 = 300.0;
+
+/// What the user chose in the row, applied after it is drawn.
+enum SaveChoice
+{
+    Newest,
+    Save(PathBuf),
+    Browse,
+    Reload,
+}
+
+/// What the row shows about the panel below it.
+pub(super) struct PickerStatus<'a>
+{
+    pub(super) shown: Option<&'a SaveLabel>,
+    pub(super) is_loading: bool,
+    /// What is being read, for the text beside the spinner.
+    pub(super) reading: &'static str,
+}
+
+impl SanAndreasModUi
+{
+    pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
+    {
+        let mut choice = None;
+        ui.horizontal(|ui| {
+            ui.label("Save");
+            egui::ComboBox::from_id_salt("save_source")
+                .width(PICKER_WIDTH)
+                .selected_text(picked_text(self.save_source.picked(), status.shown))
+                .show_ui(ui, |ui| {
+                    let follows = self.save_source.picked().is_none();
+                    if ui.selectable_label(follows, "Newest save (follows the game)").clicked()
+                    {
+                        choice = Some(SaveChoice::Newest);
+                    }
+                    for save in &self.save_panel.files
+                    {
+                        let path = PathBuf::from(&save.path);
+                        let selected = self.save_source.picked() == Some(path.as_path());
+                        let text = format!("{}   {}", save.name, human_datetime(save.mtime_unix));
+                        if ui.selectable_label(selected, text).clicked()
+                        {
+                            choice = Some(SaveChoice::Save(path));
+                        }
+                    }
+                    ui.separator();
+                    if ui.selectable_label(false, "Another file...").clicked()
+                    {
+                        choice = Some(SaveChoice::Browse);
+                    }
+                });
+            if ui.button("Reload").on_hover_text("Read the save and the game files again").clicked()
+            {
+                choice = Some(SaveChoice::Reload);
+            }
+            if status.is_loading
+            {
+                ui.spinner();
+                ui.label(status.reading);
+            }
+            else if let Some(save) = status.shown
+            {
+                ui.add(egui::Label::new(egui::RichText::new(&save.origin).weak()).truncate())
+                    .on_hover_text(save.path.display().to_string());
+            }
+        });
+        match choice
+        {
+            None => {}
+            Some(SaveChoice::Newest) => self.save_source.follow_newest(),
+            Some(SaveChoice::Save(path)) => self.save_source.pick(path),
+            Some(SaveChoice::Browse) =>
+            {
+                if let Some(path) = rfd::FileDialog::new().set_title("Select a save file").pick_file()
+                {
+                    self.save_source.pick(path);
+                }
+            }
+            Some(SaveChoice::Reload) =>
+            {
+                self.map_panel.reload_from_files();
+                self.saves_changed_on_disk();
+            }
+        }
+    }
+}
+
+fn picked_text(picked: Option<&std::path::Path>, shown: Option<&SaveLabel>) -> String
+{
+    if let Some(name) = picked.and_then(std::path::Path::file_name)
+    {
+        return name.to_string_lossy().into_owned();
+    }
+    return shown.map_or_else(
+        || return "Newest save".to_string(),
+        |save| return format!("Newest: {}", save.file_name()),
+    );
+}

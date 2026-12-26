@@ -7,7 +7,8 @@ contract = "1.0"
 capabilities = ["item_names", "source_identity"]
 
 [[builtin]]
-id = "saints-row-2.cds-positions"
+namespace = "saints-row-2"
+suffix = "-positions"
 module = "codecs.wasm"
 contract = "1.0"
 capabilities = ["source_identity", "marker_positions"]

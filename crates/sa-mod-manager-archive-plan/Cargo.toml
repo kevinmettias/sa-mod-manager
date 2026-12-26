@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-archive-plan"
+version = "0.1.0"
+edition = "2024"
+description = "Format-neutral archive listings and write plans shared by the archive format crates"
+
+[lints]
+workspace = true

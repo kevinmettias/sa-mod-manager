@@ -26,7 +26,7 @@ fn every_supported_game_executable_and_launcher_is_left_alone()
 
         assert_eq!(install.skipped.len(), 1, "{name}: {:?}", install.skipped);
         assert!(
-            install.skipped[0].ends_with(name),
+            install.skipped.first().is_some_and(|skipped| return skipped.ends_with(name)),
             "{name}: {:?}",
             install.skipped
         );

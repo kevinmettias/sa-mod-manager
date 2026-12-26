@@ -107,8 +107,43 @@ pub(super) struct SnapshotCandidate
     pub(super) sha256: String,
 }
 
+/// The live save files one snapshot takes, as the game's save rules named them.
+pub(super) struct SnapshotFiles
+{
+    save_root: PathBuf,
+    files: Vec<PathBuf>,
+}
+
+/// Ask the game's save rules which live files a snapshot takes. `None` when
+/// snapshots are off or the game has no save folder yet.
+pub(super) fn files_to_snapshot(policy: &ResolvedSavePolicy) -> Result<Option<SnapshotFiles>, AppError>
+{
+    if policy.mode == SaveBackupMode::Off
+    {
+        return Ok(None);
+    }
+    let Some(save_root) = policy.save_root.folder()? else {
+        return Ok(None);
+    };
+    let files = snapshot_candidates_for_rules(save_root, policy.save_rules().as_ref())?;
+    return Ok(Some(SnapshotFiles { save_root: save_root.to_path_buf(), files }));
+}
+
 pub(crate) fn snapshot_saves_keeping(
     request: SnapshotRequest<'_>,
+) -> Result<Option<SaveSnapshot>, AppError>
+{
+    let Some(taken) = files_to_snapshot(request.policy)? else
+    {
+        return Ok(None);
+    };
+    return snapshot_files(request, &taken);
+}
+
+/// Copy the files `taken` lists into a timestamped snapshot directory.
+pub(super) fn snapshot_files(
+    request: SnapshotRequest<'_>,
+    taken: &SnapshotFiles,
 ) -> Result<Option<SaveSnapshot>, AppError>
 {
     let SnapshotRequest {
@@ -118,22 +153,14 @@ pub(crate) fn snapshot_saves_keeping(
         reason,
         keep,
     } = request;
-    if policy.mode == SaveBackupMode::Off
-    {
-        return Ok(None);
-    }
-    let Some(save_root) = &policy.save_root else {
-        return Ok(None);
-    };
-    let rules = policy.save_rules();
-    let files = snapshot_candidates_for_rules(save_root, rules.as_ref())?;
+    let SnapshotFiles { save_root, files } = taken;
     if files.is_empty()
     {
         log_warn!("no save files found under {}", save_root.display());
         return Ok(None);
     }
     let mut candidates = Vec::new();
-    for source in &files
+    for source in files
     {
         let relative = source.strip_prefix(save_root).unwrap_or(source);
         let metadata = fs::metadata(source)?;

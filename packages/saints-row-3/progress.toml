@@ -8,17 +8,17 @@ field = "progress.percent_complete"
 [[category]]
 id = "activities"
 name = "Activities"
-items = { count = 60, id_format = "activity-{:02}" }
+items = { count = 60, id_format = "activity-{:02}", name_format = "Activity {n}" }
 state = { array = "activity", field = "single_player" }
 
 [[category]]
 id = "collectibles"
 name = "Collectibles"
-items = { count = 80, id_format = "collectible-{:02}" }
+items = { count = 80, id_format = "collectible-{:02}", name_format = "Collectible {n}" }
 state = { count_field = "collectibles.count" }
 
 [[category]]
 id = "homies"
 name = "Homies"
-items = { count = 28, id_format = "homie-{:02}" }
+items = { count = 28, id_format = "homie-{:02}", name_format = "Homie {n}" }
 state = { array = "homie", field = "status", equals = 1 }

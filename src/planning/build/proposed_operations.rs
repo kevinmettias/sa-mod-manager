@@ -333,7 +333,7 @@ mod tests
         )
         .expect("plugin operation proposal validates");
         assert_eq!(plan.operations.len(), 1);
-        let operation = &plan.operations[0];
+        let operation = plan.operations.first().expect("the proposed operation");
         assert_eq!(operation.source_root, "folder");
         assert_eq!(operation.file_count, 1);
         assert_eq!(operation.total_bytes, 10);

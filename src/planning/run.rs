@@ -13,6 +13,7 @@ pub(crate) use self::deployment_plan::validate_deployment_plan;
 mod deployment_plan;
 mod managed_launch;
 mod materialization;
+mod semantic_merges;
 mod profile_patches;
 mod mod_copy;
 mod winner_claims;
@@ -27,10 +28,10 @@ use self::materialization::{CRASH_AFTER_COPY, FAIL_AFTER_COPY};
 pub(crate) use self::profile_patches::render_profile_patch;
 use self::profile_patches::apply_profile_patches_for_run;
 pub(crate) use self::mod_copy::is_mod_config_deployable;
-use self::mod_copy::{RunPaths, RunRules, apply_profile_mods_for_run};
-pub(crate) use self::winner_claims::{profile_winners, winner_provided_destinations};
-use self::winner_claims::{WinnerRules, extract_profile_winners};
-pub(crate) use self::skip_files::profile_skip_files;
+use self::mod_copy::{RunPaths, RunRules, apply_profile_mods_for_run, settle_save_names_for_run};
+pub(super) use self::winner_claims::winner_provided_destinations;
+use self::winner_claims::WinnerRules;
+pub(super) use self::skip_files::profile_skip_files;
 pub(crate) use self::modloader::{
     ModloaderRender, add_modloader_profile_argument, modloader_folders_of, render_profile_modloader_ini,
 };

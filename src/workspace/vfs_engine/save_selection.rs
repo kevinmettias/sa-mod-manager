@@ -1,6 +1,6 @@
 //! Which save set and save roots a VFS launch runs with.
 
-use super::{Path, PathBuf, resolve_save_policy, SavePolicyOverrides, discover_save_root_for_policy};
+use super::{AppError, Path, PathBuf, resolve_save_policy, SavePolicyOverrides};
 
 /// Per-run save-set precedence: an unmanaged launch has none, an explicit
 /// selection wins, otherwise the profile binding applies (and the caller may
@@ -39,20 +39,25 @@ impl SaveManagement
     }
 }
 
+/// The live save roots a launch manages: `None` when it manages none, or when
+/// the game has no save folder yet. A save strategy that cannot say where the
+/// saves are is an error, because the launch would play on them unprotected.
 #[cfg(windows)]
-pub(super) fn save_roots_for_profile(
+pub(super) fn save_roots_for_launch(
     game_root: &Path,
     profile_name: &str,
-) -> Option<Vec<(String, PathBuf)>>
+    saves: SaveManagement,
+) -> Result<Option<Vec<(String, PathBuf)>>, AppError>
 {
+    if !saves.is_managed()
+    {
+        return Ok(None);
+    }
     let policy = resolve_save_policy(
         game_root,
         profile_name,
         &SavePolicyOverrides::default(),
     );
-    let root = policy
-        .save_root
-        .clone()
-        .or_else(|| discover_save_root_for_policy(&policy, None).ok())?;
-    return Some(vec![("saves".to_string(), root)]);
+    let root = policy.save_root.folder()?;
+    return Ok(root.map(|root| return vec![("saves".to_string(), root.to_path_buf())]));
 }

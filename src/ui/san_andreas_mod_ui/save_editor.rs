@@ -1,6 +1,6 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
-use super::{BTreeMap, PathBuf, SaSaveFile, FieldKind};
+use super::{BTreeMap, PathBuf, PresetInfo, SaSaveFile, FieldKind};
 use crate::capabilities::raw_view::RawView;
 
 /// The Save Editor's two views: typed fields (editable) and raw bytes (read-only).
@@ -25,6 +25,7 @@ pub(in crate::ui) struct SaveEditorState
     pub(in crate::ui) raw_selected_field: Option<usize>,
     pub(in crate::ui) raw_selected_byte: Option<usize>,
     pub(in crate::ui) search: String,
+    pub(in crate::ui) only_editable: bool,
     pub(in crate::ui) block_filter: Option<usize>,
     pub(in crate::ui) filtered: Vec<usize>,
     pub(in crate::ui) filter_signature: String,
@@ -43,13 +44,30 @@ pub(in crate::ui) struct SaveEditorLoaded
 {
     pub(in crate::ui) path: PathBuf,
     pub(in crate::ui) save: Option<SaSaveFile>,
+    /// The edits the save's codec offers by name; none in the package view.
+    pub(in crate::ui) presets: Vec<PresetInfo>,
     pub(in crate::ui) package: Option<SaveEditorPackage>,
     pub(in crate::ui) rows: Vec<SaveEditorRow>,
+    /// The save's blocks, or a package layout's field categories, by the number
+    /// a row's `block` holds.
+    pub(in crate::ui) groups: Vec<(usize, String)>,
     pub(in crate::ui) raw: RawView,
+    /// The raw view's field tree, one line per node, so only the lines in sight
+    /// are drawn.
+    pub(in crate::ui) raw_tree: Vec<RawTreeLine>,
     pub(in crate::ui) originals: BTreeMap<String, String>,
     pub(in crate::ui) summary: String,
     pub(in crate::ui) notes: Vec<String>,
     pub(in crate::ui) regions: Vec<String>,
+}
+
+/// One line of the raw view's field tree.
+pub(in crate::ui) struct RawTreeLine
+{
+    pub(in crate::ui) depth: usize,
+    pub(in crate::ui) label: String,
+    /// The annotated field this line shows; `None` for a heading.
+    pub(in crate::ui) field: Option<usize>,
 }
 
 pub(in crate::ui) struct SaveEditorPackage
@@ -57,8 +75,6 @@ pub(in crate::ui) struct SaveEditorPackage
     pub(in crate::ui) route: crate::cli::saves::layout::SaveRoute,
     pub(in crate::ui) annotated: crate::capabilities::AnnotatedLayout,
     pub(in crate::ui) original: Vec<u8>,
-    pub(in crate::ui) format: String,
-    pub(in crate::ui) checksum: Option<String>,
 }
 
 /// One addressable field row in the Save Editor.
@@ -69,7 +85,10 @@ pub(in crate::ui) struct SaveEditorRow
     pub(in crate::ui) value: String,
     pub(in crate::ui) block: usize,
     pub(in crate::ui) kind: FieldKind,
-    pub(in crate::ui) metadata: Option<String>,
+    /// What the field is, in a few words; empty when nobody described it.
+    pub(in crate::ui) note: String,
+    /// Type, place, confidence and source, shown on request.
+    pub(in crate::ui) details: String,
     pub(in crate::ui) editable: bool,
     pub(in crate::ui) text_input: bool,
 }

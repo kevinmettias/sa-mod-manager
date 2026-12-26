@@ -3,6 +3,7 @@
 use super::{Path, Finding, read_active_profile, state_directory, read_profile_json, read_mod_config_json};
 
 fn version_findings(
+    game_root: &Path,
     refresh: &super::super::game_compat::GameVersionRefresh,
     incompatible: &[(String, String, Option<String>, bool)],
 ) -> Vec<Finding>
@@ -18,9 +19,9 @@ fn version_findings(
             });
         })
         .collect();
-    let response = super::invoke_game_doctors(
+    return super::tool_findings(
         "game_version",
-        Path::new("."),
+        game_root,
         serde_json::json!({
             "display": refresh.info.display,
             "variant": refresh.info.variant,
@@ -30,9 +31,7 @@ fn version_findings(
             "previous_display": refresh.previous_display,
             "incompatible_mods": mods,
         }),
-    )
-    .unwrap_or(serde_json::Value::Null);
-    return super::map_game_doctor_wire_findings(&response);
+    );
 }
 
 /// The installed game version and any enabled mod that explicitly declares it
@@ -48,7 +47,7 @@ pub(super) fn collect_game_compat_findings(game_root: &Path, findings: &mut Vec<
         .join("profiles")
         .join(format!("{profile_name}.json"));
     let Ok(profile) = read_profile_json(&profile_path) else {
-        findings.extend(version_findings(&refresh, &[]));
+        findings.extend(version_findings(game_root, &refresh, &[]));
         return;
     };
     let mut incompatible: Vec<(String, String, Option<String>, bool)> = Vec::new();
@@ -67,5 +66,5 @@ pub(super) fn collect_game_compat_findings(game_root: &Path, findings: &mut Vec<
         let block = evaluation.policy == crate::model::GameCompatMode::Block && evaluation.explicit;
         incompatible.push((config.id, evaluation.reason, evaluation.evidence, block));
     }
-    findings.extend(version_findings(&refresh, &incompatible));
+    findings.extend(version_findings(game_root, &refresh, &incompatible));
 }

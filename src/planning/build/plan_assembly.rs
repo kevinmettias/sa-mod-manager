@@ -1,6 +1,6 @@
 //! The finished plan assembled from its collected operations: user data dropped, duplicates collapsed, overlays routed and options listed.
 
-use super::{PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, PlanPlacement, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, is_readme_name};
+use super::{AppError, PackageReport, InstallOperation, BTreeSet, normalize_path, CommandOptions, CompletedPlanParts, InstallPlan, PlanPlacement, retarget_option_overlays, order_overlay_operations, includes_with_recorded_choices, skipped_options, is_readme_name};
 
 pub(super) fn build_plan_warnings(report: &PackageReport) -> Vec<String>
 {
@@ -94,13 +94,15 @@ pub(super) fn drop_user_data_operations(
             .filter_map(|entry| entry.path.rsplit('/').next())
             .filter(|name| !is_documentation_file_name(name))
             .collect();
-        let has_save = names
-            .iter()
-            .any(|name| context.is_save_file_name(name));
-        let user_data_only = has_save
-            && names
-                .iter()
-                .all(|name| context.is_user_data_file_name(name));
+        let user_data_only = is_user_data_only(&context, &names).unwrap_or_else(|error| {
+            // The plan is shown with the reason; an install of it is refused.
+            let warning = format!("which files are saves is not known: {error}");
+            if !warnings.contains(&warning)
+            {
+                warnings.push(warning);
+            }
+            return false;
+        });
         if user_data_only
         {
             warnings.push(format!(
@@ -110,6 +112,24 @@ pub(super) fn drop_user_data_operations(
         }
         return !user_data_only;
     });
+}
+
+/// Whether `names` hold a save and nothing but player data.
+fn is_user_data_only(context: &crate::game::GameContext, names: &[&str]) -> Result<bool, AppError>
+{
+    let mut has_save = false;
+    for name in names
+    {
+        if context.is_save_file_name(name)?
+        {
+            has_save = true;
+        }
+        else if !context.is_declared_user_data_name(name)
+        {
+            return Ok(false);
+        }
+    }
+    return Ok(has_save);
 }
 
 pub(super) fn is_documentation_file_name(name: &str) -> bool

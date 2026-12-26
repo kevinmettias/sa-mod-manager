@@ -1,6 +1,6 @@
 //! Root manifests: scanning a save root, copying the files a manifest names, comparing manifests, and leaving the player's media out.
 
-use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize_path, ErrorContext, fs, sha256_file, SaveFileManifest, SaveRootSource, copy_file_atomic, BTreeMap, UNIX_EPOCH, effective_mtimes};
+use super::{Path, SaveRootManifest, AppError, collect_files_recursive, normalize_path, ErrorContext, fs, sha256_file, SaveFileManifest, SaveRootSource, copy_file_atomic, BTreeMap, UNIX_EPOCH, SaveRecency, effective_mtimes};
 
 /// Folders a save root can hold that are the player's media, not game state:
 /// GTA San Andreas keeps the radio's own tracks and the camera's photos in
@@ -44,8 +44,19 @@ pub(crate) fn is_unowned_save_path(path: &str) -> bool
 
 /// Build a manifest of every file under `root` but the player's media.
 /// Missing roots yield an empty manifest so a set can still be created before
-/// the game has written saves.
+/// the game has written saves. Equally dated saves are ordered as the game at
+/// `game_root` played them.
 pub(crate) fn manifest_for_root(
+    game_root: &Path,
+    root: &Path,
+    label: &str,
+) -> Result<SaveRootManifest, AppError>
+{
+    return build_root_manifest(&SaveRecency::for_game(game_root), root, label);
+}
+
+fn build_root_manifest(
+    recency: &SaveRecency,
     root: &Path,
     label: &str,
 ) -> Result<SaveRootManifest, AppError>
@@ -84,7 +95,8 @@ pub(crate) fn manifest_for_root(
     }
     files.sort_by(|left, right| left.path.cmp(&right.path));
     let references: Vec<&SaveFileManifest> = files.iter().collect();
-    let times = effective_mtimes(&references, |_| None, |file| Some(root.join(&file.path)), None);
+    let source_for = |file: &SaveFileManifest| return Some(root.join(&file.path));
+    let times = effective_mtimes(recency, &references, |_| None, source_for, None);
     for file in &mut files
     {
         if let Some(time) = times.get(&file.path)
@@ -99,15 +111,17 @@ pub(crate) fn manifest_for_root(
     });
 }
 
+/// `manifest_for_root` for every save root of the game at `game_root`.
 pub(crate) fn manifest_for_roots(
+    game_root: &Path,
     roots: &[SaveRootSource<'_>],
 ) -> Result<Vec<SaveRootManifest>, AppError>
 {
+    let recency = SaveRecency::for_game(game_root);
     let mut manifests = Vec::new();
     for root in roots
     {
-        let manifest_for_root_value = manifest_for_root(root.path, root.label);
-        manifests.push(manifest_for_root_value?);
+        manifests.push(build_root_manifest(&recency, root.path, root.label)?);
     }
     return Ok(manifests);
 }

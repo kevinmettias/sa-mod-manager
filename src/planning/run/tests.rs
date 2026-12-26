@@ -11,6 +11,7 @@ mod deployment_plan;
 mod modloader_priorities;
 mod modloader_ignore_lists;
 mod modloader_managed_profile;
+mod declared_loader_folder;
 
 use self::fixtures::{
     FIRST_LOAD_ORDER, PAIR_WINDOW, SECOND_LOAD_ORDER, THIRD_LOAD_ORDER, TestModConfigRoot, TestModState,

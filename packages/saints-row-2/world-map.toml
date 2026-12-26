@@ -1,15 +1,39 @@
-# Saints Row 2 world-map data (G9): the pause-map texture codec and CD
-# marker positions from the effective navpoint file. The world-to-image
-# transform is not in the game's scripts and the package supplies no
-# calibration pairs, so the map is uncalibrated until OD6 is decided.
+# Saints Row 2 world-map data (G9): the pause-map texture codec, the game's own
+# world-to-map transform and the marker positions from the effective placement
+# files.
 
 [image]
 source = { codec = "saints-row-2.peg-pc", name = "ui_map_world_city" }
 
+# The game computes this transform itself (docs/formats/saints-row-2-packfiles.md,
+# "The world-to-map transform"). It takes the world bounds stored in
+# sr2_city.city_pc, x -2100..3420 and z -2995..2405, widens them by 144 in x and
+# 121 in z on both sides, and draws the 2048x2048 texture over the result with x
+# mirrored. The two pairs are the texture's opposite corners under that formula;
+# they are not fitted to any marker. World points are [x, z].
 [transform]
 image_y_down = true
-calibration = []
+calibration = [
+    { world = [3564.0, -3116.0], pixel = [0.0, 0.0] },
+    { world = [-2244.0, 2526.0], pixel = [2048.0, 2048.0] },
+]
 
 [[layer]]
 category = "cds"
 position = { codec = "saints-row-2.cds-positions" }
+
+[[layer]]
+category = "tags"
+position = { codec = "saints-row-2.tag-positions" }
+
+[[layer]]
+category = "stunt_jumps"
+position = { codec = "saints-row-2.stunt-jump-positions" }
+
+[[layer]]
+category = "secret_areas"
+position = { codec = "saints-row-2.secret-area-positions" }
+
+[[layer]]
+category = "barnstorming"
+position = { codec = "saints-row-2.barnstorming-positions" }

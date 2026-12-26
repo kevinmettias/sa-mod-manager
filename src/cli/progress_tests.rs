@@ -1,6 +1,11 @@
+use crate::adapter_codecs::CodecSet;
 use crate::capabilities::parse_save_layout;
-use crate::capabilities::progress::{ManualMarks, evaluate_progress, parse_progress};
+use crate::capabilities::progress::{
+    CategoryProgress, ManualMarks, ProgressReport, SaveToCheck, evaluate_progress, load_checklist,
+    parse_progress,
+};
 use crate::prelude::*;
+use super::saves::beside::read_beside_file;
 
 fn repo_path(parts: &[&str]) -> PathBuf
 {
@@ -12,20 +17,8 @@ fn repo_path(parts: &[&str]) -> PathBuf
     return path;
 }
 
-fn gta_progress_report() -> crate::capabilities::progress::ProgressReport
+fn gta_progress_report() -> ProgressReport
 {
-    let layout_text = fs::read_to_string(repo_path(&[
-        "packages",
-        "gta-sa",
-        "save-layout.toml",
-    ]))
-    .expect("read the save layout");
-    let progress_text = fs::read_to_string(repo_path(&[
-        "packages",
-        "gta-sa",
-        "progress.toml",
-    ]))
-    .expect("read the progress layout");
     let bytes = fs::read(repo_path(&[
         "packages",
         "gta-sa",
@@ -33,91 +26,339 @@ fn gta_progress_report() -> crate::capabilities::progress::ProgressReport
         "progress_fixture.b",
     ]))
     .expect("read the fixture save");
+    return package_report("gta-sa", "progress_fixture.b", &bytes);
+}
+
+/// The checklist of one package's data for a save given as bytes.
+fn package_report(package: &str, file_name: &str, bytes: &[u8]) -> ProgressReport
+{
+    let layout_text = fs::read_to_string(repo_path(&["packages", package, "save-layout.toml"]))
+        .expect("read the save layout");
+    let progress_text = fs::read_to_string(repo_path(&["packages", package, "progress.toml"]))
+        .expect("read the progress layout");
     let layout = parse_save_layout(&layout_text).expect("parse the save layout");
     let progress = parse_progress(&progress_text).expect("parse the progress layout");
     let size = u64::try_from(bytes.len()).expect("fixture size fits u64");
     let save_format = layout
-        .match_file("progress_fixture.b", size)
-        .expect("the layout matches the fixture");
-    let annotated = save_format.interpret(&bytes).expect("interpret the fixture");
+        .match_file(file_name, size)
+        .expect("the layout matches the save");
+    let annotated = save_format.interpret(bytes).expect("interpret the save");
     assert!(
         annotated
             .checksum
             .as_ref()
             .is_some_and(|checksum| checksum.verified),
-        "the fixture checksum verifies"
+        "the save's checksum verifies"
     );
     return evaluate_progress(&progress, &annotated, &ManualMarks::default());
 }
 
+fn category<'a>(report: &'a ProgressReport, id: &str) -> &'a CategoryProgress
+{
+    return report
+        .categories
+        .iter()
+        .find(|category| return category.id == id)
+        .expect("category exists");
+}
+
+/// The ids of the items a category reports as done.
+fn done_items(category: &CategoryProgress) -> usize
+{
+    return category
+        .item_states
+        .iter()
+        .filter(|state| return **state == Some(true))
+        .count();
+}
+
+const AWARD_CATEGORIES: [&str; 16] = [
+    "missions_los_santos",
+    "missions_badlands",
+    "missions_san_fierro",
+    "missions_desert",
+    "missions_las_venturas",
+    "missions_return",
+    "races",
+    "schools",
+    "vehicle_jobs",
+    "assets",
+    "challenges",
+    "gyms",
+    "shooting_range",
+    "export_lists",
+    "properties",
+    "collection_awards",
+];
+
 #[test]
-fn gta_progress_fixture_reports_literal_counts()
+fn gta_progress_fixture_reports_literal_collectibles()
 {
     let report = gta_progress_report();
-    assert_eq!(report.categories.len(), 5);
-    let category = |id: &str| {
-        return report
-            .categories
+    let tags = category(&report, "tags");
+    assert_eq!((tags.done, tags.missing, tags.unknown, tags.total), (3, 97, 0, 100));
+    assert_eq!(
+        tags.item_states.get(..5),
+        Some([Some(true), Some(true), Some(true), Some(false), Some(false)].as_slice()),
+        "255, 240 and 229 are sprayed; 228 and 128 are not"
+    );
+    let snapshots = category(&report, "snapshots");
+    assert_eq!((snapshots.done, snapshots.missing, snapshots.unknown), (12, 38, 0));
+    assert_eq!(snapshots.count, Some(12));
+    assert_eq!(snapshots.item_states.get(37).copied().flatten(), Some(false));
+    assert_eq!(snapshots.item_states.get(38).copied().flatten(), Some(true));
+    let horseshoes = category(&report, "horseshoes");
+    assert_eq!((horseshoes.done, horseshoes.missing, horseshoes.unknown), (7, 43, 0));
+    assert_eq!(
+        horseshoes.item_states.first().copied().flatten(),
+        Some(true),
+        "a slot the game used for another pickup still means collected"
+    );
+    let oysters = category(&report, "oysters");
+    assert_eq!((oysters.done, oysters.missing, oysters.unknown), (0, 50, 0));
+    let jumps = category(&report, "unique_stunt_jumps");
+    assert_eq!((jumps.done, jumps.missing, jumps.unknown), (2, 68, 0));
+    let territories = category(&report, "territories");
+    assert_eq!((territories.done, territories.missing, territories.total), (2, 51, 53));
+}
+
+#[test]
+fn gta_progress_fixture_awards_add_up_to_the_games_points()
+{
+    let report = gta_progress_report();
+    assert_eq!(
+        report.game_percent,
+        Some(serde_json::json!(11.76)),
+        "22 of the game's 187 points"
+    );
+    let mut total = 0usize;
+    let mut done = 0usize;
+    for id in AWARD_CATEGORIES
+    {
+        let awards = category(&report, id);
+        assert_eq!(awards.unknown, 0, "{id} is confirmed by the game's own figure");
+        total = total.saturating_add(awards.total);
+        done = done.saturating_add(done_items(awards));
+    }
+    assert_eq!(total, 187, "one item per point of the game's own 100%");
+    assert_eq!(done, 22);
+    let missing = |category_id: &str, item: &str| {
+        return category(&report, category_id)
+            .missing_items
             .iter()
-            .find(|category| category.id == id)
-            .expect("category exists");
+            .any(|missing| return missing.id == item);
+    };
+    assert!(!missing("missions_los_santos", "management-issues"));
+    assert!(missing("missions_los_santos", "house-party"), "half-played missions are missing");
+    assert!(missing("missions_san_fierro", "jizzy"));
+    assert!(!missing("vehicle_jobs", "paramedic"), "a flag of 2 is still done");
+    assert!(!missing("export_lists", "list-1"));
+    assert!(missing("export_lists", "list-2"));
+    assert!(!missing("properties", "zeros-rc-shop"));
+    assert!(missing("properties", "wang-cars-showroom"));
+}
+
+/// The diversion levels of a synthetic `profile.dat`: every statistic is a
+/// length byte and its value, at the places the package layout reads.
+const PROFILE_LEVELS: [(usize, u32); 8] = [
+    (0x268, 10),
+    (0x277, 3),
+    (0x281, 0),
+    (0x295, 1),
+    (0x2A4, 0),
+    (0x2E7, 8),
+    (0x2F6, 0),
+    (0x300, 2),
+];
+
+fn synthetic_profile() -> Vec<u8>
+{
+    let mut bytes = vec![0u8; 0x7AE];
+    for (offset, levels) in PROFILE_LEVELS
+    {
+        write_test_range(&mut bytes, offset.saturating_sub(1), &[4]);
+        write_test_range(&mut bytes, offset, &levels.to_le_bytes());
+    }
+    return bytes;
+}
+
+fn write_test_range(bytes: &mut [u8], offset: usize, data: &[u8])
+{
+    let end = offset.checked_add(data.len()).expect("range end fits");
+    bytes
+        .get_mut(offset..end)
+        .expect("test buffer range")
+        .copy_from_slice(data);
+}
+
+fn figures(category: &CategoryProgress) -> (usize, usize, usize, usize)
+{
+    return (category.done, category.missing, category.unknown, category.total);
+}
+
+#[test]
+fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save()
+{
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-sr2-checklist-{}",
+        std::process::id()
+    ));
+    fs::create_dir_all(&root).expect("create the save folder");
+    let save = root.join("progress_fixture.bbsave");
+    let bytes = fs::read(repo_path(&[
+        "packages",
+        "saints-row-2",
+        "fixtures",
+        "progress_fixture.bbsave",
+    ]))
+    .expect("read the fixture save");
+    fs::write(&save, &bytes).expect("write the save");
+    let report = || {
+        let codecs = CodecSet::new();
+        let to_check = SaveToCheck {
+            path: &save,
+            bytes: &bytes,
+            beside: &|name| return read_beside_file(&save, name),
+        };
+        return load_checklist(&to_check, &codecs, &root)
+            .expect("load the checklist")
+            .expect("a package knows the save")
+            .report(&ManualMarks::default());
     };
 
-    let tags = category("tags");
-    assert_eq!(tags.name, "Gang tags");
-    assert_eq!(tags.done, 3);
-    assert_eq!(tags.missing, 97);
-    assert_eq!(tags.unknown, 0);
-    assert_eq!(tags.total, 100);
-    assert_eq!(format!("{:.2}", tags.percent), "3.00");
+    let alone = report();
+    assert_eq!(alone.game_percent, Some(serde_json::json!(11)));
+    for (id, expected) in [
+        ("cds", (3, 47, 0, 50)),
+        ("stunt_jumps", (2, 78, 0, 80)),
+        ("secret_areas", (1, 24, 7, 32)),
+        ("barnstorming", (1, 34, 0, 35)),
+        ("missions", (7, 35, 0, 42)),
+        ("strongholds", (2, 12, 0, 14)),
+        ("activities", (8, 130, 0, 138)),
+        ("tags", (4, 46, 0, 50)),
+        ("hitman", (8, 22, 0, 30)),
+        ("chop_shops", (10, 30, 0, 40)),
+        ("races", (2, 25, 0, 27)),
+        ("cribs", (2, 9, 0, 11)),
+        ("territories", (6, 39, 0, 45)),
+        ("diversion_levels", (0, 0, 76, 76)),
+    ]
+    {
+        assert_eq!(figures(category(&alone, id)), expected, "{id}");
+    }
+    assert_eq!(alone.categories.len(), 14);
+    let left_out: Vec<&str> = alone
+        .categories
+        .iter()
+        .flat_map(|category| return &category.left_out_items)
+        .map(|item| return item.id.as_str())
+        .collect();
     assert_eq!(
-        tags.missing_items.first().map(|item| item.id.as_str()),
-        Some("tag-003")
+        left_out,
+        ["dlc04", "dlc05", "atv_mall", "SB_Aisha", "Ultor_Yacht", "Ultor_Phillips"],
+        "a stock save has no record of what a mod adds"
     );
-
-    let snapshots = category("snapshots");
-    assert_eq!(snapshots.done, 12);
-    assert_eq!(snapshots.missing, 0);
-    assert_eq!(snapshots.unknown, 50);
-    assert_eq!(snapshots.total, 50);
-    assert_eq!(snapshots.count, Some(12));
     assert_eq!(
-        snapshots.unknown_reason.as_deref(),
-        Some("the save stores only a count")
+        category(&alone, "secret_areas").unknown_reason.as_deref(),
+        Some("the save counts 2 done, but names only 1 of them"),
+        "the save cuts off the records of seven secret areas"
     );
-    assert_eq!(format!("{:.2}", snapshots.percent), "24.00");
-    assert!(snapshots.missing_items.is_empty());
-    assert_eq!(snapshots.unknown_items.len(), 50);
-    assert!(
-        snapshots.item_states.iter().all(Option::is_none),
-        "count-only items stay unknown so map markers are neutral"
+    assert_eq!(
+        category(&alone, "diversion_levels").unknown_reason.as_deref(),
+        Some("there is no `profile.dat` beside this save")
     );
 
-    let horseshoes = category("horseshoes");
-    assert_eq!(horseshoes.done, 7);
-    assert_eq!(horseshoes.missing, 0);
-    assert_eq!(horseshoes.unknown, 50);
-    assert_eq!(horseshoes.total, 50);
-    assert_eq!(format!("{:.2}", horseshoes.percent), "14.00");
+    fs::write(root.join("profile.dat"), synthetic_profile()).expect("write the profile");
+    let with_profile = report();
+    let levels = category(&with_profile, "diversion_levels");
+    assert_eq!(figures(levels), (24, 52, 0, 76));
+    let missing = |id: &str| return levels.missing_items.iter().any(|item| return item.id == id);
+    assert!(!missing("ambulance-10"));
+    assert!(!missing("fire-truck-3"));
+    assert!(missing("fire-truck-4"));
+    assert!(!missing("flashing-8"));
+    assert!(missing("ho-ing-3"));
+    assert_eq!(figures(category(&with_profile, "cds")), (3, 47, 0, 50));
 
-    let oysters = category("oysters");
-    assert_eq!(oysters.done, 0);
-    assert_eq!(oysters.missing, 0);
-    assert_eq!(oysters.unknown, 50);
-    assert_eq!(oysters.total, 50);
-    assert_eq!(format!("{:.2}", oysters.percent), "0.00");
+    let profile = root.join("profile.dat");
+    let codecs = CodecSet::new();
+    let companion = SaveToCheck {
+        path: &profile,
+        bytes: &synthetic_profile(),
+        beside: &|name| return read_beside_file(&profile, name),
+    };
+    let refused = load_checklist(&companion, &codecs, &root).expect_err("the profile is no save");
+    assert!(refused.to_string().contains("choose one of the saves"), "{refused}");
+    fs::remove_dir_all(&root).expect("remove the save folder");
+}
 
-    let jumps = category("unique_stunt_jumps");
-    assert_eq!(jumps.done, 2);
-    assert_eq!(jumps.missing, 68);
-    assert_eq!(jumps.unknown, 0);
-    assert_eq!(jumps.total, 70);
-    assert_eq!(format!("{:.2}", jumps.percent), "2.86");
+/// The blocks of a GTA IV save, and the data each needs for the layout.
+const IV_BLOCKS: usize = 32;
+const IV_BLOCK_BYTES: u32 = 0xE000;
+const IV_PICKUP_BLOCK: usize = 7;
+const IV_STATS_BLOCK: usize = 13;
+const IV_PICKUPS: usize = 650;
+const IV_PICKUP_BYTES: usize = 84;
+/// Where the pigeon count lies, back from the end of the stats block.
+const IV_PIGEON_STAT: usize = 4401;
 
-    assert_eq!(format!("{:.2}", report.true_percent_by_item), "7.50");
-    assert_eq!(format!("{:.2}", report.true_percent_by_category), "8.77");
-    assert!(
-        report.game_percent.is_some(),
-        "the game's own completion figure is read from stats.float[0]"
-    );
+/// A save in the game's framing (a marker and a size before every block) with
+/// the given live pickups, as index and object, and the stat of killed pigeons.
+fn synthetic_iv_save(pickups: &[(i32, i16)], pigeons_killed: u32) -> Vec<u8>
+{
+    let mut bytes = vec![0u8; 0x200];
+    let size = usize::try_from(IV_BLOCK_BYTES).expect("block size fits");
+    for block in 0..IV_BLOCKS
+    {
+        let mut data = vec![0u8; size];
+        write_test_range(&mut data, 0, &IV_BLOCK_BYTES.to_le_bytes());
+        if block == IV_PICKUP_BLOCK
+        {
+            let (_, records) = data.split_at_mut(8);
+            for (slot, record) in records.chunks_exact_mut(IV_PICKUP_BYTES).take(IV_PICKUPS).enumerate()
+            {
+                let (index, object) = pickups.get(slot).copied().unwrap_or((-1, 0));
+                write_test_range(record, 0, &index.to_le_bytes());
+                write_test_range(record, 0x44, &object.to_le_bytes());
+            }
+        }
+        if block == IV_STATS_BLOCK
+        {
+            let stat = size.checked_sub(IV_PIGEON_STAT).expect("the stat lies in its block");
+            write_test_range(&mut data, stat, &pigeons_killed.to_le_bytes());
+        }
+        bytes.extend_from_slice(b"BLOCK");
+        bytes.extend_from_slice(&data);
+    }
+    let last_block = bytes.len().checked_sub(size).expect("the save has blocks");
+    let store = last_block.checked_add(4).expect("the checksum offset fits");
+    let sum = bytes.iter().take(store).fold(0u32, |sum, byte| return sum.wrapping_add(u32::from(*byte)));
+    write_test_range(&mut bytes, store, &sum.to_le_bytes());
+    return bytes;
+}
+
+#[test]
+fn iv_progress_counts_a_pigeon_as_done_once_its_pickup_is_gone()
+{
+    const PIGEON: i16 = 2268;
+    let alive: Vec<(i32, i16)> = (0..200i32)
+        .filter(|pigeon| return *pigeon != 9)
+        .map(|pigeon| return (177 + pigeon, if pigeon == 20 { 500 } else { PIGEON }))
+        .collect();
+    let report = package_report("gta-iv", "SGTA407", &synthetic_iv_save(&alive, 2));
+    let pigeons = category(&report, "pigeons");
+    assert_eq!(figures(pigeons), (2, 198, 0, 200));
+    let done: Vec<usize> = pigeons
+        .item_states
+        .iter()
+        .enumerate()
+        .filter(|(_, state)| return **state == Some(true))
+        .map(|(index, _)| return index)
+        .collect();
+    assert_eq!(done, [9, 20], "one pickup is gone, one index went to another object");
+
+    let without_pigeons = package_report("gta-iv", "SGTA407", &synthetic_iv_save(&[], 0));
+    let pigeons = category(&without_pigeons, "pigeons");
+    assert_eq!((pigeons.missing, pigeons.unknown), (0, 200), "an episode save has no pigeons to miss");
 }

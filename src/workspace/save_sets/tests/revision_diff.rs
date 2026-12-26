@@ -16,6 +16,8 @@ pub(super) const NEW_MISSIONS: u32 = 6;
 fn diff_reports_semantic_save_progress()
 {
     let root = fixture();
+    // Save details come from the plugin of the game installed at the root.
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write the game");
     let live = root.join("live");
     fs::create_dir_all(&live).fixture("live");
         let sample_save_bytes_value_8 =

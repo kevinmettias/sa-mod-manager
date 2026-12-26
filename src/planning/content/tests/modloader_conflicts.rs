@@ -1,7 +1,7 @@
 //! Tests for the cross-folder asset conflicts `ModLoader` sandbox folders reveal.
 
-use super::super::{MODLOADER_BUILTIN_DEFAULT_PRIORITY, is_mergeable_game_resource_file, modloader_conflicts, modloader_folder_from_target};
-use super::{MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LOW_PRIORITY};
+use super::super::{MODLOADER_BUILTIN_DEFAULT_PRIORITY, is_mergeable_game_resource_file, modloader_conflicts};
+use super::{MODLOADER_TEST_HIGH_PRIORITY, MODLOADER_TEST_LOW_PRIORITY, loader_folders};
 use crate::prelude::*;
 
 #[test]
@@ -24,7 +24,7 @@ fn modloader_conflicts_detected_across_sandbox_folders_with_priority_winner()
         .by_folder
         .insert("modb".to_string(), MODLOADER_TEST_HIGH_PRIORITY);
 
-    let conflicts = modloader_conflicts(&refs, &priorities);
+    let conflicts = modloader_conflicts(&refs, &priorities, &loader_folders());
     assert_eq!(conflicts.len(), 1);
     let conflict = conflicts.first().expect("the infernus.dff conflict");
     assert_eq!(conflict.asset, "infernus.dff");
@@ -55,7 +55,7 @@ fn equal_priority_conflict_is_flagged_ambiguous()
         by_folder: BTreeMap::new(),
     };
 
-    let conflicts = modloader_conflicts(&refs, &priorities);
+    let conflicts = modloader_conflicts(&refs, &priorities, &loader_folders());
     assert_eq!(conflicts.len(), 1);
     assert!(
         conflicts.first().expect("the equal-priority conflict").ambiguous,
@@ -63,7 +63,7 @@ fn equal_priority_conflict_is_flagged_ambiguous()
     );
     // A single-folder asset is never a conflict.
     let solo = modloader_entry("modloader/ModA/unique.dff");
-    assert!(modloader_conflicts(&[&solo], &priorities).is_empty());
+    assert!(modloader_conflicts(&[&solo], &priorities, &loader_folders()).is_empty());
 }
 
 #[test]
@@ -102,14 +102,14 @@ fn conflict_marks_merge_against_override()
     // Two mods both ship handling.cfg -> mergeable (soft).
     let a = modloader_entry("modloader/ModA/data/handling.cfg");
     let b = modloader_entry("modloader/ModB/data/handling.cfg");
-    let merged = modloader_conflicts(&[&a, &b], &priorities);
+    let merged = modloader_conflicts(&[&a, &b], &priorities, &loader_folders());
     assert_eq!(merged.len(), 1);
     assert!(merged.first().expect("the handling.cfg conflict").mergeable, "handling.cfg is merged by ModLoader");
 
     // Two mods both ship an .ipl -> override (hard).
     let c = modloader_entry("modloader/ModA/data/maps/city.ipl");
     let d = modloader_entry("modloader/ModB/data/maps/city.ipl");
-    let overridden = modloader_conflicts(&[&c, &d], &priorities);
+    let overridden = modloader_conflicts(&[&c, &d], &priorities, &loader_folders());
     assert_eq!(overridden.len(), 1);
     assert!(!overridden.first().expect("the .ipl conflict").mergeable, ".ipl is override-only");
 }
@@ -121,12 +121,12 @@ fn reserved_dot_folders_are_never_treated_as_mods()
     // A file under modloader/.data must not become a conflicting "mod folder".
     let cached = modloader_entry("modloader/.data/plugins/x.dff");
     let real = modloader_entry("modloader/RealMod/x.dff");
-    assert!(modloader_conflicts(&[&cached, &real], &priorities).is_empty());
+    assert!(modloader_conflicts(&[&cached, &real], &priorities, &loader_folders()).is_empty());
     // And the priority/ignore writer never targets a reserved folder.
-    assert_eq!(modloader_folder_from_target("modloader/.data/x"), None);
-    assert_eq!(modloader_folder_from_target("modloader/.profiles/y"), None);
+    assert_eq!(loader_folders().mod_folder("modloader/.data/x"), None);
+    assert_eq!(loader_folders().mod_folder("modloader/.profiles/y"), None);
     assert_eq!(
-        modloader_folder_from_target("modloader/RealMod/x").as_deref(),
+        loader_folders().mod_folder("modloader/RealMod/x").as_deref(),
         Some("RealMod")
     );
 }
@@ -152,7 +152,7 @@ fn documentation_in_two_modloader_folders_is_not_an_asset_conflict()
         by_folder: BTreeMap::new(),
     };
 
-    let conflicts = modloader_conflicts(&refs, &priorities);
+    let conflicts = modloader_conflicts(&refs, &priorities, &loader_folders());
 
     let assets: Vec<&str> = conflicts.iter().map(|conflict| conflict.asset.as_str()).collect();
     assert_eq!(assets, vec!["infernus.dff"]);

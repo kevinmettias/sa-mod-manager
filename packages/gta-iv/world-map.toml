@@ -1,0 +1,26 @@
+# GTA IV world-map data (G9): the pause map stitched from the install's own
+# textures, and marker positions from the install's own scripts.
+# Sources: docs/formats/gta-iv-save.md, "Map image, world bounds and marker
+# positions (M24)".
+
+[image]
+source = { codec = "gta-iv.pause-map" }
+
+# The tile grid covers 12 by 12 tiles of 500 world units, north at the top.
+[transform]
+world_min = [-3000.0, -3000.0]
+world_max = [3000.0, 3000.0]
+image_y_down = true
+calibration = []
+
+[[layer]]
+category = "unique_stunt_jumps"
+position = { codec = "gta-iv.stunt-jump-positions" }
+
+[[layer]]
+category = "pigeons"
+position = { codec = "gta-iv.pigeon-positions" }
+
+[[layer]]
+category = "most_wanted"
+position = { codec = "gta-iv.most-wanted-positions" }

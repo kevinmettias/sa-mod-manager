@@ -47,8 +47,7 @@ pub(crate) use self::priorities::parse_modloader_priorities;
 pub(crate) use self::log_summary::{ModLoaderLogSummary, read_modloader_log};
 #[cfg(test)]
 pub(crate) use self::log_summary::parse_modloader_log;
-pub(super) use self::sandbox_paths::{is_reserved_modloader_folder, modloader_folder};
-pub(crate) use self::sandbox_paths::{modloader_folder_from_target, modloader_virtual_asset};
+pub(crate) use self::sandbox_paths::LoaderFolders;
 pub(crate) use self::conflicts::{ModLoaderConflict, is_mergeable_game_resource_file, modloader_conflicts};
 pub(super) use self::priority_writer::MODLOADER_PRIORITY_PAIR_DIVISOR_I32;
 pub(crate) use self::priority_writer::{render_modloader_priority_ini, spread_priority};

@@ -3,6 +3,8 @@ use crate::prelude::*;
 mod install_root_layout;
 mod copy_policy;
 mod deployment;
+mod ledger;
+mod archive_replacement;
 mod tree_copy;
 mod single_file_copy;
 mod protected_files;
@@ -16,12 +18,15 @@ mod content_hash;
 
 pub(crate) use self::install_root_layout::{install_root_destination, install_root_relative};
 pub(crate) use self::copy_policy::{
-    CopyPolicy, WinnerFiles, WinnerProvides, has_destination_winner_allowance, winner_claims, winner_destination_key,
+    CopyPolicy, WinnerClaims, WinnerFiles, WinnerProvides, destination_key, has_destination_winner_allowance,
+    winner_claims, winner_destination_key,
 };
-pub(crate) use self::deployment::DeploymentExecution;
-pub(super) use self::tree_copy::{apply_copy_tree_with_journal, apply_copy_tree_with_journal_and_policy};
+pub(crate) use self::deployment::{ArchiveReplacement, DeployAction, DeploymentExecution};
+pub(crate) use self::ledger::{ArchiveEdits, DeploymentLedger, OwedArchiveEdit, OwedArchiveEdits};
+pub(super) use self::archive_replacement::apply_owed_archive_edits;
+pub(super) use self::tree_copy::apply_copy_tree_with_journal_and_policy;
 #[cfg(test)]
-use self::tree_copy::{PARALLEL_COPY_TEST_FILE_COUNT, PARALLEL_COPY_TEST_NESTING_MODULUS};
+use self::tree_copy::{PARALLEL_COPY_TEST_FILE_COUNT, PARALLEL_COPY_TEST_NESTING_MODULUS, apply_copy_tree_with_journal};
 use self::single_file_copy::apply_single_file_with_journal;
 pub(crate) use self::protected_files::{is_runtime_layer_file, is_save_file};
 use self::protected_files::protected_file_kind;

@@ -10,6 +10,37 @@ pub(crate) use self::documentation_paths::is_documentation_path;
 pub(crate) use self::recovered::recovered_manual_payloads;
 use self::option_groups::option_group_for;
 
+/// The names among `entries` the game's save strategy calls saves. This only
+/// describes a package: a strategy that cannot say is logged once, and an
+/// install of the package is refused with the same reason.
+fn recognised_save_names(context: &crate::game::GameContext, entries: &[PackageEntry]) -> BTreeSet<String>
+{
+    let names: BTreeSet<String> = entries
+        .iter()
+        .filter(|entry| return !entry.is_dir)
+        .filter_map(|entry| return normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
+        .collect();
+    let mut saves = BTreeSet::new();
+    for name in names
+    {
+        match context.is_save_file_name(&name)
+        {
+            Ok(true) =>
+            {
+                saves.insert(name);
+            }
+            Ok(false) =>
+            {}
+            Err(error) =>
+            {
+                log_warn!("which files of the package are saves is not known: {error}");
+                break;
+            }
+        }
+    }
+    return saves;
+}
+
 /// Files that no install candidate claims but that need an external tool.
 /// Without this, an archive-only package (loose `.img`, `.rpf`, `.wtd`, ...)
 /// imports with zero operations and its payload silently disappears.
@@ -78,18 +109,14 @@ pub(crate) fn collect_manual_payloads_for_context(
         .flat_map(|candidate| candidate.file_paths.iter())
         .map(|path| normalize_path(path).to_ascii_lowercase())
         .collect();
-    let has_save = entries
-        .iter()
-        .filter(|entry| !entry.is_dir)
-        .filter_map(|entry| normalize_path(&entry.path).rsplit('/').next().map(str::to_string))
-        .any(|name| context.is_save_file_name(&name));
+    let saves = recognised_save_names(&context, entries);
     let mut payloads: Vec<ManualPayload> = Vec::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let path = normalize_path(&entry.path);
         let name = path.rsplit('/').next().unwrap_or(&path);
-        let user_data = context.is_save_file_name(name)
-            || (has_save && context.is_user_data_file_name(name));
+        let user_data = saves.contains(name)
+            || (!saves.is_empty() && context.is_declared_user_data_name(name));
         if user_data
         {
             payloads.push(ManualPayload {

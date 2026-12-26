@@ -9,7 +9,6 @@ vortex = "saintsrowthethirdremastered"
 services = true
 
 [ui]
-doctor_profile = "volition-remastered"
 placement_rules = [
     "Loose files are copied to the game root with a journal and backup.",
     "Packages carrying Mods/, packfiles/ or cache/ keep that tree (SR2 Juiced mods, SR3 archives, Remastered cache archives).",

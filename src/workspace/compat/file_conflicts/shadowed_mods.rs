@@ -1,6 +1,6 @@
 //! Enabled mods whose every copyable file loses to another mod.
 
-use super::{Serialize, ContentEntry, BTreeMap, winner_claims, pick_effective_winner, protected_target_kind_for_context, is_documentation_target};
+use super::{Serialize, ContentEntry, BTreeMap, protected_target_kind_for_context, is_documentation_target};
 
 /// One enabled mod whose copyable files all lose to another mod: it currently
 /// installs no game file through a run. A duplicate or older import left
@@ -17,9 +17,10 @@ pub(crate) struct ShadowedMod
     pub(crate) won_by_winner: usize,
 }
 
+/// `entries` carry the winner claims on them, so each names the copy a run
+/// deploys.
 pub(in crate::workspace::compat) fn shadowed_mods(
     entries: &[ContentEntry],
-    winners: &BTreeMap<String, String>,
     context: Option<&crate::game::GameContext>,
 ) -> Vec<ShadowedMod>
 {
@@ -37,19 +38,18 @@ pub(in crate::workspace::compat) fn shadowed_mods(
         {
             count_one(provided.entry(provider.clone()).or_default());
         }
-        let claims = winner_claims(winners, &entry.target);
-        match pick_effective_winner(&entry.providers, &claims)
+        match entry.deployed_winner()
         {
             Some(winner) =>
             {
-                count_one(won.entry(winner.clone()).or_default());
+                count_one(won.entry(winner.to_string()).or_default());
                 for provider in &entry.providers
                 {
                     count_one(
                         winner_counts
                             .entry(provider.clone())
                             .or_default()
-                            .entry(winner.clone())
+                            .entry(winner.to_string())
                             .or_default(),
                     );
                 }

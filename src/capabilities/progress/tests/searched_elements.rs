@@ -1,0 +1,197 @@
+//! Items found by a value an array element holds, and what the save's own count
+//! and records say about those it does not name.
+
+use super::*;
+
+const SEARCHED_LAYOUT: &str = r#"
+[[format]]
+id = "searched"
+match = { size = 64 }
+endian = "little"
+
+[[format.field]]
+path = "found_count"
+at = 0
+type = "u32"
+
+[[format.array]]
+path = "record"
+at = 4
+count = 4
+stride = 8
+element = { fields = [ { path = "hash", at = 0, type = "u32" }, { path = "level", at = 4, type = "u32" } ] }
+
+[[format.array]]
+path = "found"
+at = 36
+count = { field = "found_count" }
+stride = 4
+element = { type = "u32" }
+"#;
+
+const SEARCHED_PROGRESS: &str = r#"
+[[category]]
+id = "jobs"
+name = "Jobs"
+item = [
+    { id = "finished", name = "Finished", state = { array = "record", where = { field = "hash", equals = 4000000001 }, field = "level", at_least = 2 } },
+    { id = "started", name = "Started", state = { array = "record", where = { field = "hash", equals = 77 }, field = "level", at_least = 2 } },
+    { id = "unrecorded", name = "Unrecorded", state = { array = "record", where = { field = "hash", equals = 78 }, field = "level", at_least = 2 } },
+    { id = "repeated", name = "Recorded twice", state = { array = "record", where = { field = "hash", equals = 5 }, field = "level", at_least = 2 } },
+]
+
+[[category]]
+id = "finds"
+name = "Finds"
+state = { verify_count = "found_count" }
+item = [
+    { id = "first", name = "First", state = { array = "found", contains = 2589008247 } },
+    { id = "second", name = "Second", state = { array = "found", contains = 12 } },
+    { id = "third", name = "Third", state = { array = "found", contains = 13 } },
+]
+
+[[category]]
+id = "elsewhere"
+name = "Not in this save"
+item = [
+    { id = "record", name = "Record", state = { array = "nowhere", where = { field = "hash", equals = 5 }, field = "level" } },
+    { id = "subfield", name = "Subfield", state = { array = "record", where = { field = "nothing", equals = 5 }, field = "level" } },
+    { id = "id", name = "Id", state = { array = "nowhere", contains = 5 } },
+]
+"#;
+
+fn searched_report(found: &[u32]) -> ProgressReport
+{
+    return searched_report_of(SEARCHED_PROGRESS, found);
+}
+
+fn searched_report_of(progress: &str, found: &[u32]) -> ProgressReport
+{
+    let annotated = searched_save(found);
+    let progress = parse_progress(progress).expect("searched progress parses");
+    return evaluate_progress(&progress, &annotated, &ManualMarks::default());
+}
+
+/// A save with the records 5 (twice), 4000000001 at level 3 and 77 at level 1.
+pub(super) fn searched_save(found: &[u32]) -> AnnotatedLayout
+{
+    let count = u32::try_from(found.len()).expect("count fits u32");
+    let mut words = vec![count, 5, 2, 4_000_000_001, 3, 77, 1, 5, 2];
+    words.extend_from_slice(found);
+    let mut bytes: Vec<u8> = words.iter().flat_map(|word| return word.to_le_bytes()).collect();
+    bytes.resize(64, 0);
+    let layout = parse_save_layout(SEARCHED_LAYOUT).expect("searched layout parses");
+    let save_format = layout.match_file("save.searched", 64).expect("format matches");
+    return save_format.interpret(&bytes).expect("interpret");
+}
+
+#[test]
+fn progress_finds_an_element_by_the_value_it_holds()
+{
+    let report = searched_report(&[12, 2_589_008_247]);
+    assert_eq!(
+        category_named(&report, "jobs").item_states,
+        vec![Some(true), Some(false), None, None],
+        "no element, or two with the same value, leaves the item unknown"
+    );
+    let finds = category_named(&report, "finds");
+    assert_eq!(finds.item_states, vec![Some(true), Some(true), Some(false)]);
+    assert_eq!(finds.count, Some(2));
+    assert_eq!(
+        category_named(&searched_report(&[]), "finds").item_states,
+        vec![Some(false); 3],
+        "an array read as empty holds none of the items"
+    );
+    assert_eq!(category_named(&report, "elsewhere").item_states, vec![None, None, None]);
+}
+
+/// Two jobs with a record, one of them done, and two the save lost.
+const COUNTED_PROGRESS: &str = r#"
+[[category]]
+id = "jobs"
+name = "Jobs"
+state = { verify_count = "found_count" }
+item = [
+    { id = "finished", name = "Finished", state = { array = "record", where = { field = "hash", equals = 4000000001 }, field = "level", at_least = 2 } },
+    { id = "started", name = "Started", state = { array = "record", where = { field = "hash", equals = 77 }, field = "level", at_least = 2 } },
+    { id = "lost", name = "Lost", state = { array = "record", where = { field = "hash", equals = 78 }, field = "level", at_least = 2 } },
+    { id = "lost-too", name = "Lost too", state = { array = "record", where = { field = "hash", equals = 79 }, field = "level", at_least = 2 } },
+]
+"#;
+
+#[test]
+fn progress_settles_unknown_items_when_the_saves_own_count_leaves_one_reading()
+{
+    let jobs = |count: usize| {
+        let report = searched_report_of(COUNTED_PROGRESS, &vec![1; count]);
+        return category_named(&report, "jobs").clone();
+    };
+    let none_left = jobs(1);
+    assert_eq!(none_left.item_states, vec![Some(true), Some(false), Some(false), Some(false)]);
+    assert_eq!((none_left.done, none_left.missing, none_left.unknown), (1, 3, 0));
+    let all_lost_done = jobs(3);
+    assert_eq!(all_lost_done.item_states, vec![Some(true), Some(false), Some(true), Some(true)]);
+    assert_eq!(all_lost_done.unknown_reason, None);
+    let one_of_two = jobs(2);
+    assert_eq!(one_of_two.item_states, vec![Some(true), Some(false), None, None]);
+    assert_eq!(
+        one_of_two.unknown_reason.as_deref(),
+        Some("the save counts 2 done, but names only 1 of them")
+    );
+    let too_few = jobs(0);
+    assert_eq!(too_few.item_states, vec![None; 4], "a count below the done items refutes the states");
+}
+
+const OPTIONAL_PROGRESS: &str = r#"
+[[category]]
+id = "jobs"
+name = "Jobs"
+item = [
+    { id = "finished", name = "Finished", state = { array = "record", where = { field = "hash", equals = 4000000001 }, field = "level", at_least = 2 }, optional = true },
+    { id = "added", name = "Added", state = { array = "record", where = { field = "hash", equals = 78 }, field = "level", at_least = 2 }, optional = true },
+    { id = "started", name = "Started", state = { array = "record", where = { field = "hash", equals = 77 }, field = "level", at_least = 2 } },
+]
+
+[[category]]
+id = "elsewhere"
+name = "Not in this save"
+item = [
+    { id = "record", name = "Record", state = { array = "nowhere", where = { field = "hash", equals = 5 }, field = "level" }, optional = true },
+]
+"#;
+
+#[test]
+fn progress_leaves_out_an_optional_item_the_save_has_no_record_of()
+{
+    let report = searched_report_of(OPTIONAL_PROGRESS, &[]);
+    let jobs = category_named(&report, "jobs");
+    assert_eq!((jobs.done, jobs.missing, jobs.unknown, jobs.total), (1, 1, 0, 2));
+    assert_eq!(format!("{:.2}", jobs.percent), "50.00");
+    let left_out: Vec<&str> = jobs.left_out_items.iter().map(|item| return item.id.as_str()).collect();
+    assert_eq!(left_out, vec!["added"]);
+    assert_eq!(
+        jobs.item_states,
+        vec![Some(true), None, Some(false)],
+        "states keep the place of the declared items"
+    );
+    let elsewhere = category_named(&report, "elsewhere");
+    assert_eq!(
+        (elsewhere.unknown, elsewhere.total),
+        (1, 1),
+        "a save without the whole array does not show that the item does not exist"
+    );
+}
+
+#[test]
+fn progress_reads_an_item_as_done_once_its_element_is_gone()
+{
+    let tracked = |first: i64, level: i64| {
+        let text = format!(
+            "[[category]]\nid = \"c\"\nname = \"C\"\nitems = {{ count = 3, id_format = \"{{}}\" }}\nstate = {{ array = \"record\", where = {{ field = \"hash\", first = {first} }}, field = \"level\", equals = {level}, gone = true }}\n"
+        );
+        return category_named(&searched_report_of(&text, &[]), "c").item_states.clone();
+    };
+    assert_eq!(tracked(76, 1), vec![Some(true), Some(false), Some(true)], "77 is still there");
+    assert_eq!(tracked(76, 2), vec![Some(true); 3], "number 77 now belongs to something else");
+    assert_eq!(tracked(4, 2), vec![Some(true), None, Some(true)], "two records hold number 5");
+}

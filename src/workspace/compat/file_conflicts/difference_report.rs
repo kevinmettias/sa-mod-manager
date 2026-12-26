@@ -40,10 +40,11 @@ pub(crate) struct ConflictDifferenceReport
     /// Entries left out by `limit`.
     pub(crate) truncated: usize,
     pub(crate) entries: Vec<TextConflictDifference>,
-    /// Host-validated merged-content proposals from package plugins declaring
-    /// `semantic_merge`, for conflicts whose plugins can merge the formats.
+    /// Whether a deployment merges each conflict whose copies differ, or why
+    /// not. Covers every such conflict whatever `limit` says, and is empty
+    /// when no loaded package declares `semantic_merge`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub(crate) semantic_merges: Vec<super::super::semantic_merge::SemanticMergeProposal>,
+    pub(crate) semantic_merges: Vec<super::super::SemanticMergeStatus>,
 }
 
 /// A conflict that cannot be compared because the profile's winner overrides
@@ -70,7 +71,7 @@ pub(crate) fn collect_conflict_differences(
 ) -> Result<ConflictDifferenceReport, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
     let mut entries = Vec::new();
@@ -134,25 +135,13 @@ pub(crate) fn collect_conflict_differences(
     let with_differences = entries.len();
     let truncated = entries.len().saturating_sub(limit);
     entries.truncate(limit);
-    let targets: Vec<(String, String, Vec<String>)> = entries
-        .iter()
-        .map(|entry| {
-            return (entry.target.clone(), entry.winner.clone(), entry.providers.clone());
-        })
-        .collect();
-    let semantic_merges = match context.plugins_spec()
-    {
-        Some(spec) =>
-        {
-            super::super::semantic_merge::collect_semantic_merge_proposals(
-                &spec.plugins,
-                game_root,
-                &mods,
-                &targets,
-            )?
-        }
-        None => Vec::new(),
-    };
+    let semantic_merges = super::super::merge_deployment::semantic_merge_statuses(
+        &context,
+        game_root,
+        profile_name,
+        &index.entries,
+        &winners,
+    )?;
     return Ok(ConflictDifferenceReport {
         profile: profile_name.to_string(),
         conflicts,

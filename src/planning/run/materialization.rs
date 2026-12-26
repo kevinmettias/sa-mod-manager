@@ -4,8 +4,8 @@ use super::super::copy_journal::{
     sync_journal, write_journal_preamble,
 };
 use super::super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
-use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_supported_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, profile_skip_files, extract_profile_winners, winner_provided_destinations, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, state_directory, read_profile_json, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
-use crate::planning::DeploymentExecution;
+use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_supported_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
+use crate::planning::{DeploymentExecution, DeploymentLedger, ProfileDeployment, resolve_profile_deployment};
 
 #[cfg(test)]
 pub(crate) fn materialize_profile_for_run(
@@ -31,6 +31,7 @@ pub(crate) fn materialize_profile_for_run_preflighted_with_force(
     force: ForceMode,
 ) -> Result<PathBuf, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     let preflight = preflight_profile(game_root, profile_name, force)?;
     if preflight.is_blocked()
     {
@@ -83,6 +84,7 @@ pub(super) fn materialize_profile_for_run_inner(
     overrides: &[String],
 ) -> Result<PathBuf, AppError>
 {
+    let _packages = crate::planning::hold_packages();
     ensure_supported_install(game_root)?;
     ensure_state(game_root)?;
     // A crashed permanent install leaves a half-applied folder and its lock.
@@ -97,7 +99,10 @@ pub(super) fn materialize_profile_for_run_inner(
         )));
     }
     super::deployment_plan::validate_deployment_plan(game_root, profile_name, false)?;
-    let profile = read_enabled_profile(game_root, profile_name)?;
+    // Entries, order and winners are settled before anything is written: a
+    // package strategy that fails or answers wrongly refuses the run here.
+    let planned = resolve_profile_deployment(game_root, profile_name)?;
+    validate_profile_mods(&planned.profile)?;
     let context = crate::game::GameContext::resolve(game_root);
     let deployment_strategy = context
         .deployment_strategy()
@@ -115,6 +120,8 @@ pub(super) fn materialize_profile_for_run_inner(
         )));
     }
     let deployment = DeploymentExecution::for_strategy(game_root, deployment_strategy)?;
+    super::settle_save_names_for_run(&planned.profile.mods, game_root)?;
+    let winner_provides = planned.winner_provides(game_root)?;
     let run_state = create_run_state(game_root, profile_name)?;
     let mut journal = create_claimed_journal(&run_state.journal_path)?;
     write_run_journal_header(&mut journal, RunJournalHeader { txid: &run_state.txid, profile_name, game_root })?;
@@ -148,17 +155,16 @@ pub(super) fn materialize_profile_for_run_inner(
         ));
     }
 
-    let skip_files = profile_skip_files(&profile);
-    let winners = extract_profile_winners(&profile.extra);
-    let winner_provides =
-        winner_provided_destinations(&profile.mods, game_root, &winners, &skip_files);
+    let ledger = DeploymentLedger::default();
+    let paths = RunPaths { game_root, backup_root: &run_state.backup_root, ledger: &ledger };
+    let ProfileDeployment { profile, skip_files, winners } = planned;
     let winner_rules = WinnerRules {
         claims: &winners,
         provides: &winner_provides,
     };
     let materialize_result = apply_profile_mods_for_run(
         &profile.mods,
-        RunPaths { game_root, backup_root: &run_state.backup_root },
+        paths,
         &mut journal,
         RunRules {
             skip_files: &skip_files,
@@ -176,12 +182,28 @@ pub(super) fn materialize_profile_for_run_inner(
         ));
     }
 
+    // A semantic merge replaces the copy that won, before any patch edits it.
+    let merge_result = super::semantic_merges::apply_semantic_merges_for_run(
+        &context,
+        profile_name,
+        paths,
+        &mut journal,
+    );
+    if let Err(err) = merge_result
+    {
+        return Err(rollback_failed_materialization(
+            game_root,
+            &run_state.journal_path,
+            journal,
+            err,
+        ));
+    }
+
     // Profile line patches run after every mod copy, so they edit the file that
     // actually won. The write is journaled like any other materialization.
     let patch_result = apply_profile_patches_for_run(
         &profile.extra,
-        game_root,
-        &run_state.backup_root,
+        paths,
         &mut journal,
     );
     if let Err(err) = patch_result
@@ -199,28 +221,26 @@ pub(super) fn materialize_profile_for_run_inner(
     // sandboxed modloader mods, copy order into distinct folders decides nothing.
     // Journaled like any other write, so an ephemeral run's rollback restores the
     // prior modloader.ini.
-    // ModLoader priorities are an SA-specific runtime mechanism; other games use
-    // their own load-order/overlay strategies.
-    let sa_runtime = context.has_modloader_runtime();
-    if sa_runtime
+    // Nothing is written for a game without a runtime that declares
+    // `folder-priorities` and a config file.
+    let priority_context = ModLoaderPriorityRunContext {
+        entries: &profile.mods,
+        profile_name,
+        game_root,
+        backup_root: &run_state.backup_root,
+        ledger: &ledger,
+        activate: activate.is_active(),
+    };
+    let settled = write_modloader_priorities_for_run(priority_context, &mut journal)
+        .and_then(|()| return super::mod_copy::fill_archives_for_run(paths, &mut journal, &deployment));
+    if let Err(err) = settled
     {
-        let activate = activate.is_active();
-        let priority_context = ModLoaderPriorityRunContext {
-            entries: &profile.mods,
-            profile_name,
+        return Err(rollback_failed_materialization(
             game_root,
-            backup_root: &run_state.backup_root,
-            activate,
-        };
-        if let Err(err) = write_modloader_priorities_for_run(priority_context, &mut journal)
-        {
-            return Err(rollback_failed_materialization(
-                game_root,
-                &run_state.journal_path,
-                journal,
-                err,
-            ));
-        }
+            &run_state.journal_path,
+            journal,
+            err,
+        ));
     }
 
     if let Err(err) = sync_journal(&mut journal).and_then(|()| after_copy_failpoint())
@@ -241,22 +261,8 @@ pub(super) fn materialize_profile_for_run_inner(
     return Ok(run_state.journal_path);
 }
 
-pub(super) fn read_enabled_profile(game_root: &Path, profile_name: &str) -> Result<ProfileJson, AppError>
-{
-    let profile_path = state_directory(game_root)
-        .join("profiles")
-        .join(format!("{profile_name}.json"));
-    let mut profile = read_profile_json(&profile_path)?;
-    profile.mods.retain(|entry| entry.enabled);
-    profile.mods.sort_by(|left, right| {
-        left.load_order
-            .cmp(&right.load_order)
-            .then_with(|| left.id.cmp(&right.id))
-    });
-    validate_profile_mods(&profile)?;
-    return Ok(profile);
-}
-
+/// Refuse a deployment whose entries name one mod or one config twice, or a
+/// config that is not there.
 pub(super) fn validate_profile_mods(profile: &ProfileJson) -> Result<(), AppError>
 {
     let mut ids = BTreeSet::new();

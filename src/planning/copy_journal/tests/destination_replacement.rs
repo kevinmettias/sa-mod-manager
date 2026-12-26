@@ -44,10 +44,11 @@ fn a_read_only_game_file_is_replaced_and_restored()
         .open(&journal_path)
         .fixture("open the journal");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
 
     apply_copy_tree_with_journal(&source, &target, &mut context).fixture("deploy over the read-only file");
@@ -103,10 +104,11 @@ fn a_game_file_held_open_for_a_moment_is_still_replaced()
         .open(&journal_path)
         .fixture("open the journal");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
 
     let deployed = apply_copy_tree_with_journal(&source, &target, &mut context);

@@ -131,6 +131,8 @@ fn a_session_coordinates_multiple_save_roots()
 fn session_diff_reports_semantic_progress()
 {
     let SessionFixture { root, live } = fixture();
+    // Save details come from the plugin of the game installed at the root.
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("write the game");
         let sample_save_bytes_value_6 =
         super::super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
     fs::write(
@@ -505,7 +507,6 @@ fn a_launcher_rewriting_a_profile_file_does_not_make_the_old_saves_the_line()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
-#[cfg(feature = "game-support")]
 #[test]
 fn ending_a_kept_session_restores_the_newest_save_after_a_cloud_sync_tie()
 {
@@ -517,6 +518,8 @@ fn ending_a_kept_session_restores_the_newest_save_after_a_cloud_sync_tie()
     // in-game state) and writes the ordered times back to the live folder.
     use super::super::super::save_sets::{file_mtime_nanos, sample_gta_iv_save_bytes, set_file_mtime_nanos};
     let SessionFixture { root, live } = fixture();
+    // The game's own package says which save was played last.
+    fs::write(root.join("GTAIV.exe"), b"exe").fixture("write the executable");
     let profile = live.join("Profiles").join("C3BFDF1A");
     fs::create_dir_all(&profile).fixture("profile folder");
     let manual = profile.join("SGTA404");
@@ -560,7 +563,9 @@ fn ending_a_kept_session_restores_the_newest_save_after_a_cloud_sync_tie()
     assert_eq!(file_mtime_nanos(&manual), Some(tied), "the older manual save keeps its cloud-synced time");
     let index = read_save_set_index(&root, "main").fixture("index");
     let last_live = index.last_live.expect("last live manifest");
-    let recorded_autosave = last_live[0]
+    let recorded_autosave = last_live
+        .first()
+        .expect("the manifest of the save folder")
         .files
         .iter()
         .find(|file| file.path.ends_with("SGTA412"))

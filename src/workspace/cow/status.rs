@@ -16,7 +16,8 @@ pub(crate) struct CowStatus
     pub(crate) game_version_changed: bool,
     pub(crate) environment_root: String,
     /// False when any base file is hardlinked: the environment is not a
-    /// guaranteed write barrier for the install.
+    /// guaranteed write barrier for the install. Mod files the package's
+    /// strategy hardlinks to the library count the same.
     #[serde(default)]
     pub(crate) write_isolated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -66,10 +67,13 @@ pub(crate) fn environment_status(
             .and_then(|manifest| manifest.game_generation)
             .zip(current_game_generation(game_root))
             .is_some_and(|(built, current)| built != current);
-    let stale = profile_stale || inputs_changed || game_version_changed;
+    let strategy_changed = manifest
+        .as_ref()
+        .is_some_and(|manifest| return is_deployment_strategy_changed(game_root, manifest));
+    let stale = profile_stale || inputs_changed || game_version_changed || strategy_changed;
     let write_isolated = manifest
         .as_ref()
-        .map(|manifest| manifest.write_isolated || manifest.stats.base.linked == 0)
+        .map(|manifest| manifest.write_isolated || manifest.is_free_of_links())
         .unwrap_or(false);
     return Ok(CowStatus {
         profile: profile_name.to_string(),
@@ -84,6 +88,15 @@ pub(crate) fn environment_status(
         write_isolated,
         manifest,
     });
+}
+
+/// Whether a build would place the mod files by another strategy than the one
+/// that filled this environment. One that cannot be resolved now is a change:
+/// a rebuild then says what is wrong with it.
+pub(super) fn is_deployment_strategy_changed(game_root: &Path, manifest: &CowManifest) -> bool
+{
+    return crate::planning::DeploymentExecution::for_game(game_root)
+        .map_or(true, |deployment| return deployment.identity() != manifest.deployment_strategy);
 }
 
 /// What in a recorded game version names the game itself: the adapter, the

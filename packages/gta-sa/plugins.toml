@@ -33,3 +33,17 @@ id = "gta-sa.special-k"
 module = "domain.wasm"
 contract = "1.0"
 operations = ["special_k"]
+
+[[plugin]]
+id = "gta-sa.diagnose"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["diagnose"]
+
+# Puts a mod file into the game's archives, for a deployment strategy that asks.
+[[plugin]]
+id = "gta-sa.archive-format"
+module = "domain.wasm"
+contract = "1.0"
+operations = ["archive_format"]
+archive_extensions = ["img"]

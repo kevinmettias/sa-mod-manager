@@ -16,6 +16,12 @@ mod modloader_log;
 
 use crate::prelude::*;
 
+/// Where the loader of a folder no package claims is taken to read its mods.
+fn loader_folders() -> super::LoaderFolders
+{
+    return super::LoaderFolders::of_game(Path::new("no-known-game"));
+}
+
 #[cfg(test)]
 const MODLOADER_PRIORITY_PAIR_COUNT: usize = 2;
 

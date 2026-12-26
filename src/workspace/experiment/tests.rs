@@ -314,6 +314,8 @@ fn fixture() -> PathBuf
     let state = state_directory(&root);
     fs::create_dir_all(state.join("library").join("probe").join("source"))
         .fixture("library source");
+    // The game's own package reads its saves.
+    fs::write(root.join("gta_sa.exe"), b"exe").fixture("the game's executable");
     fs::write(
         state.join("library").join("probe").join("import.json"),
         r#"{"version":1,"id":"probe","package":"x","file_count":1,"total_bytes":1,"source_tree_sha256":"sha256:probe"}"#,

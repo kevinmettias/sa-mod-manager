@@ -1,8 +1,9 @@
 #![cfg_attr(not(test), allow(dead_code))]
-//! Saints Row: The Third codecs: VPP_PC v6 interface archive and the
-//! GEKV v13 DXT1 pause-map texture.
+//! Saints Row: The Third codecs: VPP_PC v6 interface archives, of the original
+//! game and of the Remastered, and the GEKV v13 pause-map texture.
 
 mod peg;
+mod remastered;
 pub mod vpp;
 
 pub use vpp::{parse_vpp6_index, read_vpp6_entry_from};

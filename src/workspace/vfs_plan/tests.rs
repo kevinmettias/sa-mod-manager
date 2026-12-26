@@ -447,3 +447,55 @@ fn a_mount_plan_says_what_a_run_applies_that_it_does_not()
     assert!(plan.notes.iter().any(|note| note.contains("ModLoader")), "so is the ModLoader order: {:?}", plan.notes);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+#[test]
+fn a_later_mods_folder_beats_an_earlier_mods_file_overlay()
+{
+    // The skipped file splits `first` into single overlays, which a launch
+    // lays over every folder: its shared.cfg beat the later mod's, where a run
+    // copies the later mod last.
+    let unique = NEXT_FIXTURE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!(
+        "sa-mod-manager-vfs-layers-{}-{}-{unique}",
+        std::process::id(),
+        unix_now()
+    ));
+    let state = state_directory(&root);
+    let mut entries = Vec::new();
+    for (id, load_order, names) in [
+        ("first", FIRST_WEIGHT, vec!["Shared.cfg", "only-first.cfg", "skipped.txt"]),
+        ("second", SECOND_WEIGHT, vec!["shared.cfg"]),
+    ]
+    {
+        let source = state.join("library").join(id).join("source");
+        fs::create_dir_all(source.join("payload")).fixture("source");
+        for name in names
+        {
+            fs::write(source.join("payload").join(name), id).fixture("payload file");
+        }
+        let config = state.join("mods").join(id).join("mod.json");
+        fs::create_dir_all(config.parent().fixture("config folder")).fixture("config folder");
+        let document = serde_json::json!({
+            "version": 1,
+            "id": id,
+            "package": "x",
+            "enabled": true,
+            "source_root": source,
+            "install_roots": [{"source": "payload", "target": "data", "kind": "direct-managed", "enabled": true, "optional": false}],
+        });
+        fs::write(&config, document.to_string()).fixture("config");
+        entries.push(serde_json::json!({"id": id, "enabled": true, "load_order": load_order, "config": config}));
+    }
+    let profiles = state.join("profiles");
+    fs::create_dir_all(&profiles).fixture("profiles");
+    let profile = serde_json::json!({"version": 1, "name": "p", "skip_files": ["skipped.txt"], "mods": entries});
+    fs::write(profiles.join("p.json"), profile.to_string()).fixture("write profile");
+
+    let plan = collect_vfs_mount_plan(&root, "p").fixture("plan");
+
+    let mounted: Vec<&str> = plan.mounts.iter().map(|mount| return mount.mod_id.as_str()).collect();
+    assert_eq!(mounted, ["second"]);
+    let overlaid: Vec<&str> = plan.files.iter().map(|file| return file.target.as_str()).collect();
+    assert_eq!(overlaid, ["data/only-first.cfg"], "the later folder's shared.cfg is not hidden");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

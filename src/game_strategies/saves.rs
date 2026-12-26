@@ -1,9 +1,5 @@
-//! Save strategy id re-exported from the strategies crate.
+//! Save strategy id a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::SaveStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: SaveStrategy
 pub(crate) enum SaveStrategy
@@ -12,7 +8,6 @@ pub(crate) enum SaveStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl SaveStrategy
 {
     pub(crate) const ALL: [SaveStrategy; 1] = [SaveStrategy::RuleScan];

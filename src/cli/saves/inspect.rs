@@ -2,17 +2,20 @@
 
 use crate::prelude::fs;
 use super::layout::{SaveCommandRoute, print_layout, resolve_save_command_route};
-use super::{AppError, PathBuf, usage_error, inspect_save_file, print_json_report};
+use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, inspect_save_file, print_json_report};
 
 pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut json = false;
-    for argument in arguments
+    let mut iter = arguments.into_iter();
+    while let Some(argument) = iter.next()
     {
         match argument.as_str()
         {
             "--json" => json = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
                 return Err(AppError::Usage(format!(
@@ -32,7 +35,7 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
     let path = path.ok_or_else(|| usage_error("saves inspect needs a save file"))?;
     let bytes = fs::read(&path)
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-    if let SaveCommandRoute::Interpreter(route) = resolve_save_command_route(&path, &bytes)?
+    if let SaveCommandRoute::Interpreter(route) = resolve_save_command_route(&path, &bytes, game.as_deref())?
     {
         let annotated = route.interpret(&bytes)?;
         if json
@@ -43,7 +46,7 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
         print_layout(&annotated, &path);
         return Ok(());
     }
-    let info = inspect_save_file(&path)?;
+    let info = inspect_save_file(&path, game.as_deref())?;
     if json
     {
         print_json_report(&info)?;

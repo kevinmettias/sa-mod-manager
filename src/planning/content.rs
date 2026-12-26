@@ -5,20 +5,17 @@ mod mod_flags;
 mod indexing;
 mod entry_groups;
 mod modloader;
-mod cleo_view;
-mod asi_view;
+mod viewer_sections;
 
-pub(crate) use self::category::ContentCategory;
-use self::category::{ContentCategoryTarget, categorize_content_target};
+pub(crate) use self::category::{ContentCategories, ContentCategory};
 pub(crate) use self::mod_flags::{ModContentFlags, per_mod_flags};
 pub(crate) use self::indexing::{build_content_index, effective_install_roots, locate_source_for_target};
 pub(crate) use self::entry_groups::group_entries;
-use self::modloader::modloader_folder;
 pub(crate) use self::modloader::{
     invoke_modloader_ini,
-    ModLoaderConflict, ModLoaderLogSummary, ModLoaderManagedProfileRender, ModLoaderPriorities,
-    is_mergeable_game_resource_file, modloader_active_profile, modloader_conflicts, modloader_folder_from_target,
-    modloader_managed_parent, modloader_managed_profile_name, modloader_priority_limit, modloader_virtual_asset,
+    LoaderFolders, ModLoaderConflict, ModLoaderLogSummary, ModLoaderManagedProfileRender, ModLoaderPriorities,
+    is_mergeable_game_resource_file, modloader_active_profile, modloader_conflicts,
+    modloader_managed_parent, modloader_managed_profile_name, modloader_priority_limit,
     parse_modloader_priorities_for, read_modloader_ini, read_modloader_log, read_modloader_priorities,
     read_modloader_priorities_for_profile, render_modloader_managed_profile, set_folder_config_profile,
     spread_priority,
@@ -27,9 +24,7 @@ pub(crate) use self::modloader::{
 use self::modloader::MODLOADER_BUILTIN_DEFAULT_PRIORITY;
 #[cfg(test)]
 pub(crate) use self::modloader::{parse_modloader_log, parse_modloader_priorities, render_modloader_priority_ini};
-pub(crate) use self::cleo_view::cleo_view;
-use self::cleo_view::{is_cleo_plugin, is_cleo_script};
-pub(crate) use self::asi_view::asi_view;
+pub(crate) use self::viewer_sections::{SectionRows, ViewerRow, viewer_sections};
 
 /// One enabled mod resolved to what it will actually copy: where its files live
 /// on disk (`source_root`) and the effective install roots (profile overrides
@@ -46,7 +41,7 @@ pub(crate) struct IndexedMod
 }
 
 /// One materialized target path and every enabled mod that writes it, listed in
-/// load order, with the profile's `winners` claims on it once applied
+/// deployment order, with the winner claims on it once applied
 /// ([`ContentIndex::apply_winner_rules`]). The winner is the mod whose copy a
 /// run deploys: the claimed provider, or the last in load order.
 #[derive(Clone, Debug)]
@@ -55,7 +50,8 @@ pub(crate) struct ContentEntry
     pub(crate) target: String,
     pub(crate) category: ContentCategory,
     pub(crate) providers: Vec<String>,
-    /// Mods the profile's `winners` rules name for this target.
+    /// Mods the profile's `winners` rules name for this target, then the one
+    /// the game's conflict strategy chose where no rule decides.
     pub(crate) claims: Vec<String>,
 }
 
@@ -88,6 +84,8 @@ pub(crate) struct ContentIndex
 {
     pub(crate) entries: Vec<ContentEntry>,
     pub(crate) not_indexed: Vec<String>,
+    /// The categories of the game whose files these are.
+    pub(crate) categories: ContentCategories,
 }
 
 /// The provider whose copy a run deploys, exactly as a run applies `winners`
@@ -115,14 +113,20 @@ pub(crate) fn effective_winner<'a>(providers: &'a [String], claims: &[String]) -
 
 impl ContentIndex
 {
-    /// Record the profile's `winners` claims on every entry, so each entry's
-    /// winner is the provider a run actually deploys.
-    pub(crate) fn apply_winner_rules(&mut self, winners: &BTreeMap<String, String>)
+    /// Record the winner claims on every entry, so each entry's winner is the
+    /// provider a run actually deploys.
+    pub(crate) fn apply_winner_rules(&mut self, winners: &crate::planning::WinnerClaims)
     {
         for entry in &mut self.entries
         {
             entry.claims = crate::planning::winner_claims(winners, &entry.target);
         }
+    }
+
+    /// Where the game's priority loader keeps its mods.
+    pub(crate) fn loader_folders(&self) -> &LoaderFolders
+    {
+        return self.categories.loader_folders();
     }
 
     pub(crate) fn conflict_count(&self) -> usize

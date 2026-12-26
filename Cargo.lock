@@ -117,6 +117,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "aes"
+version = "0.8.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+dependencies = [
+ "cfg-if",
+ "cipher",
+ "cpufeatures",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -626,6 +637,16 @@ name = "cfg_aliases"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
+
+[[package]]
+name = "cipher"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
+dependencies = [
+ "crypto-common",
+ "inout",
+]
 
 [[package]]
 name = "clipboard-win"
@@ -1507,6 +1528,15 @@ checksum = "d466e9454f08e4a911e14806c24e16fba1b4c121d1ea474396f396069cf949d9"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+]
+
+[[package]]
+name = "inout"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
+dependencies = [
+ "generic-array",
 ]
 
 [[package]]
@@ -2660,6 +2690,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "sa-mod-manager-archive-plan"
+version = "0.1.0"
+
+[[package]]
 name = "sa-mod-manager-builtin-codecs"
 version = "0.1.0"
 dependencies = [
@@ -2714,6 +2748,7 @@ dependencies = [
  "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-modloader-ini",
  "sa-mod-manager-script-logs",
+ "serde_json",
 ]
 
 [[package]]
@@ -2728,8 +2763,7 @@ version = "0.1.0"
 name = "sa-mod-manager-gta-sa-codec"
 version = "0.1.0"
 dependencies = [
- "image",
- "sa-mod-manager-content-identity",
+ "sa-mod-manager-volition-codecs",
 ]
 
 [[package]]
@@ -2764,6 +2798,7 @@ version = "0.1.0"
 name = "sa-mod-manager-gta-v-codec"
 version = "0.1.0"
 dependencies = [
+ "miniz_oxide",
  "sha2",
 ]
 
@@ -2784,6 +2819,22 @@ dependencies = [
  "sha2",
  "wasmi",
  "wat",
+]
+
+[[package]]
+name = "sa-mod-manager-rage-codecs"
+version = "0.1.0"
+dependencies = [
+ "aes",
+ "miniz_oxide",
+ "sha2",
+]
+
+[[package]]
+name = "sa-mod-manager-rage-package"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
 ]
 
 [[package]]
@@ -2817,6 +2868,7 @@ dependencies = [
 name = "sa-mod-manager-volition-codecs"
 version = "0.1.0"
 dependencies = [
+ "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
 ]
 
@@ -2824,18 +2876,21 @@ dependencies = [
 name = "sa-mod-manager-wasm-codec-guest"
 version = "0.1.0"
 dependencies = [
- "image",
+ "sa-mod-manager-archive-plan",
  "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "sa-mod-manager-game-doctors",
  "sa-mod-manager-gta-iv-save",
+ "sa-mod-manager-gta-sa-codec",
  "sa-mod-manager-gta-sa-img",
  "sa-mod-manager-gta-sa-readme",
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-sa-version",
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-modloader-ini",
+ "sa-mod-manager-rage-codecs",
+ "sa-mod-manager-rage-package",
  "sa-mod-manager-special-k",
  "sa-mod-manager-volition-codecs",
  "serde_json",

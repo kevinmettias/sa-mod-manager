@@ -21,9 +21,10 @@ fn runtime_layer_files_are_protected_at_copy_time()
     fs::write(root.join("GTAIV.exe"), b"exe").expect("write fixture");
     assert!(matches!(
         protected_file_kind(Path::new("saves/SGTA400"), &root.join("saves").join("SGTA400"), &root),
-        Some(ProtectedFileKind::SaveData)
+        Ok(Some(ProtectedFileKind::SaveData))
     ));
-    assert!(protected_file_kind(Path::new("plugins/thing.asi"), &root.join("plugins").join("thing.asi"), &root).is_none());
+    let script = protected_file_kind(Path::new("plugins/thing.asi"), &root.join("plugins").join("thing.asi"), &root);
+    assert!(matches!(script, Ok(None)));
     fs::remove_dir_all(&root).expect("remove fixture");
 
     // Both Saints Row 3 save spellings are saves for copy protection.
@@ -40,7 +41,7 @@ fn runtime_layer_files_are_protected_at_copy_time()
         assert!(
             matches!(
                 protected_file_kind(&sr3.join("saves").join(name), &path, &sr3),
-                Some(ProtectedFileKind::SaveData)
+                Ok(Some(ProtectedFileKind::SaveData))
             ),
             "{name} is save data"
         );
@@ -87,10 +88,11 @@ fn a_mod_never_writes_into_the_managers_own_state()
         .open(&journal_path)
         .fixture("open the journal");
     let mut context = CopyJournalContext {
+        ledger: &DeploymentLedger::default(),
         game_root: &game_root,
         backup_root: &backup_root,
         journal: &mut journal,
-        deployment: DeploymentExecution::default(),
+        deployment: DeploymentExecution::for_generated_files(),
     };
 
     apply_copy_tree_with_journal(&source, &game_root, &mut context).fixture("deploy");

@@ -141,6 +141,25 @@ fn a_script_loader_the_profile_deploys_is_not_reported_missing()
     fs::remove_dir_all(&gta_iv).fixture("remove fixture");
 }
 
+#[test]
+fn a_patch_the_profile_deploys_is_not_reported_missing()
+{
+    // The patch was looked for only in the game folder, so a profile that
+    // brings the patch itself was warned about on every launch.
+    let is_missing = |name: &str, files: &[(&str, &str, &str)]| -> bool {
+        let root = loader_profile(name, files);
+        let warnings = package_warnings(crate::prelude::ADAPTER_ROW_2, &root);
+        fs::remove_dir_all(&root).fixture("remove fixture");
+        return warnings.iter().any(|line| return line.contains("Juiced patch was not found"));
+    };
+    let content = ("content", "a.xtbl", "Mods/MyMod");
+    assert!(!is_missing("patch-file", &[content, ("patch", "Juiced.ini", ".")]));
+    assert!(!is_missing("patch-folder", &[content, ("patch", "readme.txt", "juiced\\docs")]));
+    assert!(is_missing("patch-absent", &[content]));
+    // A folder that only starts with the same letters is not the patch.
+    assert!(is_missing("patch-lookalike", &[content, ("patch", "readme.txt", "JuicedNotes")]));
+}
+
 /// A profile `p` with one mod `m` whose roots copy each `(folder, file)`
 /// from its library source to the given game target.
 pub(super) fn loader_profile(name: &str, files: &[(&str, &str, &str)]) -> PathBuf

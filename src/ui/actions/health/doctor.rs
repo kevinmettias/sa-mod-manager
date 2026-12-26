@@ -128,10 +128,7 @@ impl SanAndreasModUi
             self.status = "no game-specific safe fixes apply to this install".to_string();
             return;
         }
-        let loader_label = crate::model::ContentCategory::viewer_label(
-            crate::model::ContentViewerKind::LoaderFolders,
-            "Loader",
-        );
+        let loader_label = crate::workspace::loader_label(&game_root);
         let profile = read_active_profile(&game_root);
         // The same locked steps as `doctor --fix`: the lock is held from before
         // modloader.ini is read through the profile edits.

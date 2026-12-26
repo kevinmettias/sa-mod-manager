@@ -2,10 +2,12 @@
 name = "sa-mod-manager-gta-v-codec"
 version = "0.1.0"
 edition = "2024"
-description = "GTA V PC save codec: key derivation, AES-256-ECB body decryption and title checksum"
+description = "GTA V PC codecs: save decryption, the progress table, and the world map drawn from the radar tiles"
 
 [lints]
 workspace = true
 
 [dependencies]
+# Pure Rust, so the crate also builds for the sandboxed WebAssembly guest.
+miniz_oxide = { version = "0.8", default-features = false, features = ["with-alloc"] }
 sha2 = "0.10"

@@ -6,6 +6,10 @@ mod link_count;
 mod block_clone;
 mod disk_space;
 mod base_placement;
+mod placement_steps;
+mod overlay_placement;
+mod archive_edits;
+mod semantic_merges;
 mod profile_patches;
 mod modloader_activation;
 mod modloader_refresh;
@@ -26,6 +30,7 @@ use self::deployment_paths::{deployment_directory, manifest_path, has_environmen
 pub(crate) use self::link_count::link_count;
 use self::block_clone::{is_cloneable_file_block, is_clone_supported};
 use self::disk_space::{disk_space_shortfall, free_space_bytes};
+pub(crate) use self::base_placement::should_link;
 use self::base_placement::{place_base_file, PlacementOptions, is_skipping_base_modloader, base_relative_key, base_entry, BaseEntryFacts};
 use self::profile_patches::apply_environment_patches;
 use self::modloader_activation::activate_environment_modloader;

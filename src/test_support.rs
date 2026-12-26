@@ -3,6 +3,31 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
 
+mod stub_archives;
+mod stub_games;
+mod stub_saves;
+
+pub(crate) use self::stub_archives::{
+    LINKABLE_BYTES,
+    ArchiveGame, COPIES_AND_LISTS, LEAVES_SLOT_OUT, PACK, PUTS_SLOT_IN_PACK, SLOT_FILE, StubStrategy, pack,
+};
+pub(crate) use self::stub_games::{
+    AddedPackages, StubGame, added_package_root, packages_with_added,
+};
+pub(crate) use self::stub_saves::{SAVE_FILE, SaveGame};
+
+/// What the save rules of `spec` say about a file name, with its strategy
+/// resolved the way every production caller resolves it.
+pub(crate) fn recognised_save(
+    spec: &SaveSpec,
+    name: &str,
+) -> Option<crate::capabilities::SaveName>
+{
+    return crate::capabilities::SaveMatcher::resolve(spec)
+        .and_then(|matcher| return matcher.recognise(Path::new(env!("CARGO_MANIFEST_DIR")), name))
+        .fixture("the save strategy answers");
+}
+
 pub(crate) const ADAPTER_SA: &str = "gta-sa";
 pub(crate) const ADAPTER_IV: &str = "gta-iv";
 pub(crate) const ADAPTER_V: &str = "gta-v";
@@ -64,8 +89,9 @@ pub(crate) fn test_fixture_root(name: &str) -> PathBuf
     return root;
 }
 
-/// Tests wait up to five polls fifty milliseconds apart.
-const WAIT_ATTEMPTS: usize = 5;
+/// Tests wait up to three seconds, in polls fifty milliseconds apart: on a busy
+/// machine a virus scanner holds a new file open for longer than a moment.
+const WAIT_ATTEMPTS: usize = 60;
 const WAIT_POLL_MS: u64 = 50;
 
 /// Remove a fixture tree, retrying briefly: Windows can transiently report

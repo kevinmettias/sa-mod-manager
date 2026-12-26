@@ -70,7 +70,7 @@ pub(super) struct PlacementOptions
 /// Only large, immutable game assets are hardlinked. Anything the game or the
 /// manager may rewrite (executables, loaders, configs, data tables, logs) is a
 /// real copy, so an in-place write cannot reach the base install.
-pub(super) fn should_link(relative: &Path, bytes: u64) -> bool
+pub(crate) fn should_link(relative: &Path, bytes: u64) -> bool
 {
     let extension = relative
         .extension()
@@ -94,31 +94,19 @@ pub(super) fn should_link(relative: &Path, bytes: u64) -> bool
         .any(|known| return known.eq_ignore_ascii_case(&extension));
 }
 
-/// Base ModLoader folders not requested by the profile are left out of the
-/// environment; the profile's overlay supplies its own folders. `.data`,
-/// `.profiles` and files directly under `modloader` (the ini) are kept. Names
-/// compare as the file system does, so a `ModLoader` folder is the same one.
-pub(super) fn is_skipping_base_modloader(relative: &Path) -> bool
+/// Mod folders of the game's loader not requested by the profile are left out
+/// of the environment; the profile's overlay supplies its own. The loader's
+/// state folders and the files directly in its folder (its config) are kept.
+pub(super) fn is_skipping_base_modloader(relative: &Path, loader_folders: &crate::planning::LoaderFolders) -> bool
 {
-    let mut parts = relative.components();
-    let Some(first) = parts.next() else {
+    let path = relative.to_string_lossy();
+    // Only a file inside a mod's folder has a separator left here.
+    let Some((folder, _)) = loader_folders.below(&path).and_then(|below| return below.split_once(['/', '\\'])) else {
         return false;
     };
-    if !crate::constants::is_loader_folder_word(&first.as_os_str().to_string_lossy())
-    {
-        return false;
-    }
-    let Some(second) = parts.next() else {
-        return false;
-    };
-    let name = second.as_os_str().to_string_lossy().to_ascii_lowercase();
-    if crate::settings::loader_state_folders()
+    return !crate::settings::loader_state_folders()
         .iter()
-        .any(|folder| return folder.eq_ignore_ascii_case(&name))
-    {
-        return false;
-    }
-    return parts.next().is_some();
+        .any(|state| return state.eq_ignore_ascii_case(folder));
 }
 
 /// A game-relative path compared the way the file system does: separators

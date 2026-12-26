@@ -192,7 +192,7 @@ fn collect_modloader_adopt(
         .map_or(0, |folder| count_files(&game_root.join(folder)));
     let direct_changes = direct_changes(game_root, spec);
     let mut warnings = Vec::new();
-    let loader_label = crate::model::ContentCategory::viewer_label(ContentViewerKind::LoaderFolders, "Loader");
+    let loader_label = crate::workspace::loader_label(game_root);
     if !crate::workspace::modloader_layout(game_root)
         .is_some_and(|layout| layout.folder.is_dir())
     {

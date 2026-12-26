@@ -1,81 +1,11 @@
-//! The `progress.toml` schema (G8): categories, item definitions and state
-//! expressions, strictly parsed with no game knowledge.
+//! The `progress.toml` schema (G8): categories, item definitions and the
+//! game's own percentage, strictly parsed with no game knowledge.
 
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
-
-/// A literal condition value declared in package data.
-#[derive(Clone, Debug)]
-pub(crate) enum ConditionValue
-{
-    Bool(bool),
-    Integer(i64),
-    Float(f64),
-    String(String),
-}
-
-impl<'de> Deserialize<'de> for ConditionValue
-{
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: serde::Deserializer<'de>,
-    {
-        let value = toml::Value::deserialize(deserializer)?;
-        return match value
-        {
-            toml::Value::Boolean(flag) => Ok(ConditionValue::Bool(flag)),
-            toml::Value::Integer(number) => Ok(ConditionValue::Integer(number)),
-            toml::Value::Float(number) => Ok(ConditionValue::Float(number)),
-            toml::Value::String(text) => Ok(ConditionValue::String(text)),
-            other =>
-            {
-                Err(serde::de::Error::custom(format!(
-                    "expected a boolean, number or string, got {}",
-                    other.type_str()
-                )))
-            }
-        };
-    }
-}
-
-impl ConditionValue
-{
-    pub(crate) fn matches(&self, value: &serde_json::Value) -> bool
-    {
-        return match self
-        {
-            ConditionValue::Bool(expected) => value.as_bool() == Some(*expected),
-            ConditionValue::Integer(expected) =>
-            {
-                if value.as_i64() == Some(*expected)
-                {
-                    true
-                }
-                else
-                {
-                    value
-                        .as_u64()
-                        .and_then(|unsigned| i64::try_from(unsigned).ok())
-                        == Some(*expected)
-                }
-            }
-            ConditionValue::Float(expected) => value
-                .as_f64()
-                .is_some_and(|actual| actual.total_cmp(expected) == std::cmp::Ordering::Equal),
-            ConditionValue::String(expected) => value.as_str() == Some(expected.as_str()),
-        };
-    }
-
-    pub(crate) fn as_f64(&self) -> Option<f64>
-    {
-        return match self
-        {
-            ConditionValue::Integer(number) => number.to_string().parse::<f64>().ok(),
-            ConditionValue::Float(number) => Some(*number),
-            ConditionValue::Bool(_) | ConditionValue::String(_) => None,
-        };
-    }
-}
+use super::applies::AppliesWhen;
+use super::state::StateSpec;
+use super::state_schema::{StateSchema, resolve_states};
 
 /// Optional numeric category weight.
 #[derive(Clone, Copy, Debug)]
@@ -101,77 +31,6 @@ impl<'de> Deserialize<'de> for Weight
     }
 }
 
-/// The declared state condition for a field or array element.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct StateCondition
-{
-    pub(crate) equals: Option<ConditionValue>,
-    pub(crate) at_least: Option<ConditionValue>,
-    pub(crate) bit: Option<u8>,
-}
-
-impl StateCondition
-{
-    pub(crate) fn evaluate(&self, value: &serde_json::Value) -> Option<bool>
-    {
-        if let Some(bit) = self.bit
-        {
-            let integer = value
-                .as_i64()
-                .or_else(|| value.as_u64().and_then(|unsigned| i64::try_from(unsigned).ok()))?;
-            let mask = 1i64.checked_shl(u32::from(bit))?;
-            return Some(integer & mask != 0);
-        }
-        if let Some(equals) = &self.equals
-        {
-            return Some(equals.matches(value));
-        }
-        if let Some(at_least) = &self.at_least
-        {
-            let threshold = at_least.as_f64()?;
-            let actual = value.as_f64()?;
-            return Some(actual.total_cmp(&threshold) != std::cmp::Ordering::Less);
-        }
-        return Some(truthy_value(value));
-    }
-}
-
-fn truthy_value(value: &serde_json::Value) -> bool
-{
-    return match value
-    {
-        serde_json::Value::Null => false,
-        serde_json::Value::Bool(flag) => *flag,
-        serde_json::Value::Number(number) => number
-            .as_f64()
-            .is_some_and(|value| value.total_cmp(&0.0) != std::cmp::Ordering::Equal),
-        serde_json::Value::String(text) => !text.is_empty(),
-        serde_json::Value::Array(items) => !items.is_empty(),
-        serde_json::Value::Object(map) => !map.is_empty(),
-    };
-}
-
-/// Where each item's state comes from.
-#[derive(Clone, Debug)]
-pub(crate) enum StateSpec
-{
-    Field
-    {
-        path: String,
-        condition: StateCondition,
-    },
-    Array
-    {
-        array: String,
-        element_field: Option<String>,
-        condition: StateCondition,
-    },
-    Count
-    {
-        field: String,
-    },
-}
-
 /// One checklist item, with its stable id and display name.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub(crate) struct ProgressItem
@@ -189,6 +48,16 @@ pub(crate) struct ProgressCategory
     pub items: Vec<ProgressItem>,
     pub state: StateSpec,
     pub weight: f64,
+    /// Each done item is one unit of the game's own progress field, so the
+    /// done items of all such categories must add up to it.
+    pub counts_toward_game_percent: bool,
+    /// The file beside the save that holds the states, when it is not the save.
+    pub companion: Option<String>,
+    /// The items, by index, that a game may not have. They are left out of the
+    /// checklist of a save that has no record of them.
+    pub optional: BTreeSet<usize>,
+    /// The saves the category is for, when several games share the format.
+    pub when: Option<AppliesWhen>,
 }
 
 /// The validated progress data for one package.
@@ -196,8 +65,12 @@ pub(crate) struct ProgressCategory
 pub(crate) struct ProgressLayout
 {
     pub game_percent_field: Option<String>,
+    pub game_percent_total_field: Option<String>,
     pub game_percent_extract: Option<GamePercentExtract>,
     pub categories: Vec<ProgressCategory>,
+    /// Every declared completion figure. The three fields above hold the first
+    /// one until [`ProgressLayout::for_save`] picks the save's own.
+    pub(super) game_percents: Vec<GamePercent>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,7 +83,8 @@ pub(crate) enum GamePercentExtract
 #[serde(deny_unknown_fields)]
 struct ProgressFile
 {
-    game_percent: Option<GamePercentSchema>,
+    /// One table, or an array of tables whose `when` tells them apart.
+    game_percent: Option<toml::Value>,
     #[serde(default, rename = "category")]
     categories: Vec<CategorySchema>,
 }
@@ -220,8 +94,11 @@ struct ProgressFile
 struct GamePercentSchema
 {
     field: String,
+    /// The figure that means 100%, when `field` holds points and not a percentage.
+    total_field: Option<String>,
     #[serde(default)]
     extract: Option<String>,
+    when: Option<AppliesWhen>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -230,9 +107,28 @@ struct CategorySchema
 {
     id: String,
     name: String,
-    items: ItemsSchema,
-    state: StateSchema,
+    items: Option<ItemsSchema>,
+    #[serde(default, rename = "item")]
+    listed_items: Vec<ItemSchema>,
+    state: Option<StateSchema>,
     weight: Option<Weight>,
+    #[serde(default)]
+    counts_toward_game_percent: bool,
+    companion: Option<String>,
+    when: Option<AppliesWhen>,
+}
+
+/// One item listed by hand, with its own state when the category's state does
+/// not place it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ItemSchema
+{
+    id: String,
+    name: String,
+    state: Option<StateSchema>,
+    #[serde(default)]
+    optional: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -246,19 +142,6 @@ pub(super) struct ItemsSchema
     pub(super) codec: Option<String>,
     pub(super) file: Option<String>,
     pub(super) prefix: Option<String>,
-
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StateSchema
-{
-    field: Option<String>,
-    array: Option<String>,
-    count_field: Option<String>,
-    equals: Option<ConditionValue>,
-    at_least: Option<ConditionValue>,
-    bit: Option<u8>,
 }
 
 #[cfg(test)]
@@ -281,42 +164,100 @@ pub(crate) fn parse_progress_with_codecs(
             "progress.toml declares no [[category]] entries".to_string(),
         ));
     }
-    let (game_percent_field, game_percent_extract) = match parsed.game_percent
+    let game_percents = match parsed.game_percent
     {
-        Some(schema) =>
-        {
-            if schema.field.is_empty()
-            {
-                return Err(AppError::Usage(
-                    "progress.toml `game_percent.field` is empty".to_string(),
-                ));
-            }
-            let extract = match schema.extract.as_deref()
-            {
-                None => None,
-                Some("percent") => Some(GamePercentExtract::Percent),
-                Some(other) =>
-                {
-                    return Err(AppError::Usage(format!(
-                        "progress.toml `game_percent.extract` has unsupported value `{other}`"
-                    )));
-                }
-            };
-            (Some(schema.field), extract)
-        }
-        None => (None, None),
+        Some(declared) => validate_game_percents(declared)?,
+        None => Vec::new(),
     };
     let mut seen_ids = BTreeSet::new();
     let mut categories = Vec::with_capacity(parsed.categories.len());
     for schema in parsed.categories
     {
         let category = validate_category(&schema, &mut seen_ids, codecs, install_root)?;
+        if category.counts_toward_game_percent && game_percents.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` counts toward a `game_percent` that is not declared",
+                category.id
+            )));
+        }
         categories.push(category);
     }
-    return Ok(ProgressLayout {
-        game_percent_field,
-        game_percent_extract,
+    let first = game_percents.first().cloned();
+    let mut layout = ProgressLayout {
+        game_percent_field: None,
+        game_percent_total_field: None,
+        game_percent_extract: None,
         categories,
+        game_percents,
+    };
+    layout.use_game_percent(first);
+    return Ok(layout);
+}
+
+/// One validated completion figure of the game's own.
+#[derive(Clone, Debug)]
+pub(super) struct GamePercent
+{
+    pub(super) field: String,
+    pub(super) total_field: Option<String>,
+    pub(super) extract: Option<GamePercentExtract>,
+    pub(super) when: Option<AppliesWhen>,
+}
+
+fn validate_game_percents(declared: toml::Value) -> Result<Vec<GamePercent>, AppError>
+{
+    let entries = match declared
+    {
+        toml::Value::Array(entries) => entries,
+        single => vec![single],
+    };
+    return entries
+        .into_iter()
+        .map(|entry| {
+            let schema = GamePercentSchema::deserialize(entry)
+                .map_err(|err| return AppError::Usage(format!("invalid progress.toml: game_percent: {err}")))?;
+            return validate_game_percent(schema);
+        })
+        .collect();
+}
+
+fn validate_game_percent(schema: GamePercentSchema) -> Result<GamePercent, AppError>
+{
+    if schema.field.is_empty()
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent.field` is empty".to_string(),
+        ));
+    }
+    if schema.total_field.as_ref().is_some_and(String::is_empty)
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent.total_field` is empty".to_string(),
+        ));
+    }
+    let extract = match schema.extract.as_deref()
+    {
+        None => None,
+        Some("percent") => Some(GamePercentExtract::Percent),
+        Some(other) =>
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml `game_percent.extract` has unsupported value `{other}`"
+            )));
+        }
+    };
+    if extract.is_some() && schema.total_field.is_some()
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent` cannot set both `extract` and `total_field`".to_string(),
+        ));
+    }
+    return Ok(GamePercent {
+        field: schema.field,
+        total_field: schema.total_field,
+        extract,
+        when: schema.when,
     });
 }
 
@@ -340,8 +281,39 @@ fn validate_category(
             schema.id
         )));
     }
-    let items = super::items::build_items(&schema.id, &schema.items, codecs, install_root)?;
-    let state = normalize_state(&schema.state, &schema.id)?;
+    let items = match (&schema.items, schema.listed_items.is_empty())
+    {
+        (Some(items), true) =>
+        {
+            super::items::build_items(&schema.id, items, codecs, install_root)?
+        }
+        (None, false) => listed_items(schema)?,
+        _ =>
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` needs either `items` or [[category.item]] entries",
+                schema.id
+            )));
+        }
+    };
+    let item_states = if schema.listed_items.is_empty()
+    {
+        vec![None; items.len()]
+    }
+    else
+    {
+        schema.listed_items.iter().map(|item| item.state.clone()).collect()
+    };
+    let state = resolve_states(&schema.id, schema.state.as_ref(), &item_states)?;
+    let optional = optional_items(schema, &state)?;
+    if let Some(companion) = &schema.companion
+        && !is_plain_file_name(companion)
+    {
+        return Err(AppError::Usage(format!(
+            "progress.toml category `{}` needs a plain file name as `companion`, not `{companion}`",
+            schema.id
+        )));
+    }
     let weight = schema.weight.map_or(1.0, |weight| weight.0);
     if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
     {
@@ -356,90 +328,61 @@ fn validate_category(
         items,
         state,
         weight,
+        counts_toward_game_percent: schema.counts_toward_game_percent,
+        companion: schema.companion.clone(),
+        when: schema.when.clone(),
+        optional,
     });
 }
 
-fn normalize_state(state: &StateSchema, category_id: &str) -> Result<StateSpec, AppError>
+/// The items marked `optional`. Only a search by value can tell that a save
+/// has no record of an item, so any other state is refused.
+fn optional_items(
+    schema: &CategorySchema,
+    state: &StateSpec,
+) -> Result<BTreeSet<usize>, AppError>
 {
-    if state.equals.is_some() && state.at_least.is_some()
+    let mut optional = BTreeSet::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
     {
-        return Err(AppError::Usage(format!(
-            "progress.toml category `{category_id}` state cannot set both `equals` and `at_least`"
-        )));
+        if !item.optional
+        {
+            continue;
+        }
+        if !state.can_lack_record(index)
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` item `{}` is `optional`, which needs a `where` state without `gone`",
+                schema.id, item.id
+            )));
+        }
+        optional.insert(index);
     }
-    if let Some(bit) = state.bit
+    return Ok(optional);
+}
+
+/// Whether a declared name stays inside the folder it is looked up in.
+fn is_plain_file_name(name: &str) -> bool
+{
+    return !name.trim_matches(['.', ' ']).is_empty() && !name.contains(['/', '\\', ':']);
+}
+
+fn listed_items(schema: &CategorySchema) -> Result<Vec<ProgressItem>, AppError>
+{
+    let mut items = Vec::with_capacity(schema.listed_items.len());
+    for item in &schema.listed_items
     {
-        if bit >= 64
+        if item.id.is_empty() || item.name.is_empty()
         {
             return Err(AppError::Usage(format!(
-                "progress.toml category `{category_id}` state `bit` must be below 64"
+                "progress.toml category `{}` has an item without an id or name",
+                schema.id
             )));
         }
-    }
-    let condition = StateCondition {
-        equals: state.equals.clone(),
-        at_least: state.at_least.clone(),
-        bit: state.bit,
-    };
-    if let Some(count_field) = &state.count_field
-    {
-        if state.array.is_some()
-            || state.field.is_some()
-            || state.equals.is_some()
-            || state.at_least.is_some()
-            || state.bit.is_some()
-        {
-            return Err(AppError::Usage(format!(
-                "progress.toml category `{category_id}` count_field state takes no other state keys"
-            )));
-        }
-        if count_field.is_empty()
-        {
-            return Err(AppError::Usage(format!(
-                "progress.toml category `{category_id}` count_field is empty"
-            )));
-        }
-        return Ok(StateSpec::Count {
-            field: count_field.clone(),
+        items.push(ProgressItem {
+            id: item.id.clone(),
+            name: item.name.clone(),
         });
     }
-    if let Some(array) = &state.array
-    {
-        if array.is_empty()
-        {
-            return Err(AppError::Usage(format!(
-                "progress.toml category `{category_id}` array state has an empty path"
-            )));
-        }
-        if let Some(element_field) = &state.field
-        {
-            if element_field.is_empty()
-            {
-                return Err(AppError::Usage(format!(
-                    "progress.toml category `{category_id}` array element field is empty"
-                )));
-            }
-        }
-        return Ok(StateSpec::Array {
-            array: array.clone(),
-            element_field: state.field.clone(),
-            condition,
-        });
-    }
-    let Some(path) = &state.field else
-    {
-        return Err(AppError::Usage(format!(
-            "progress.toml category `{category_id}` state needs `field`, `array` or `count_field`"
-        )));
-    };
-    if path.is_empty()
-    {
-        return Err(AppError::Usage(format!(
-            "progress.toml category `{category_id}` field state has an empty path"
-        )));
-    }
-    return Ok(StateSpec::Field {
-        path: path.clone(),
-        condition,
-    });
+    return super::items::validate_items(&schema.id, items);
 }

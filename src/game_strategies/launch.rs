@@ -1,9 +1,5 @@
-//! Launch strategy id and policy flags re-exported from the strategies crate.
+//! Launch strategy id and policy flags a package selects.
 
-#[cfg(feature = "game-strategies")]
-pub(crate) use sa_mod_manager_game_strategies::LaunchStrategy;
-
-#[cfg(not(feature = "game-strategies"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 // strategy-selection-type: LaunchStrategy
 pub(crate) enum LaunchStrategy
@@ -12,7 +8,6 @@ pub(crate) enum LaunchStrategy
     Custom(String),
 }
 
-#[cfg(not(feature = "game-strategies"))]
 impl LaunchStrategy
 {
     pub(crate) const ALL: [LaunchStrategy; 1] = [LaunchStrategy::Exe];

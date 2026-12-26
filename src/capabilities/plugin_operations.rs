@@ -4,8 +4,21 @@
 use crate::prelude::*;
 use std::fmt;
 
-/// Invoke a package-declared plugin operation found in the loaded package
-/// roots, independent of a game context.
+/// Whose plugin may answer an operation when packages for several games are
+/// loaded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OperationOwner
+{
+    /// One game's rules or file formats: another game's plugin gives a wrong
+    /// answer, so the host resolves it for a game folder or for a file.
+    Game,
+    /// A tool or script runtime several games use. Its requests carry
+    /// everything the plugin needs, so any loaded package may ship it.
+    Tool,
+}
+
+/// Invoke an operation no game owns (`OperationOwner::Tool`). When several
+/// packages ship it, the game `install_root` lies in answers with its own.
 pub(crate) fn invoke_package_plugin(
     operation: PluginOperation,
     payload: &serde_json::Value,
@@ -13,7 +26,7 @@ pub(crate) fn invoke_package_plugin(
 ) -> Result<serde_json::Value, AppError>
 {
     let Some(plugin) =
-        crate::capabilities::package_store::global_plugin_for_operation(operation.id())?
+        crate::capabilities::resolve_tool_plugin(Some(install_root), operation)?
     else
     {
         return Err(AppError::Usage(format!(
@@ -82,15 +95,17 @@ pub(crate) enum PluginOperation
     SaveMetadata,
     SaveCodec,
     ImgArchive,
+    ArchiveFormat,
     SpecialK,
     ModloaderIni,
     CleoRuntime,
     GameDoctors,
+    Diagnose,
 }
 
 impl PluginOperation
 {
-    pub(crate) const ALL: [PluginOperation; 40] = [
+    pub(crate) const ALL: [PluginOperation; 42] = [
         PluginOperation::ValidateProposal,
         PluginOperation::ValidateLaunch,
         PluginOperation::ClassifyEntry,
@@ -127,10 +142,12 @@ impl PluginOperation
         PluginOperation::SaveMetadata,
         PluginOperation::SaveCodec,
         PluginOperation::ImgArchive,
+        PluginOperation::ArchiveFormat,
         PluginOperation::SpecialK,
         PluginOperation::ModloaderIni,
         PluginOperation::CleoRuntime,
         PluginOperation::GameDoctors,
+        PluginOperation::Diagnose,
     ];
 
     pub(crate) fn id(&self) -> &'static str
@@ -173,16 +190,93 @@ impl PluginOperation
             PluginOperation::SaveMetadata => "save_metadata",
             PluginOperation::SaveCodec => "save_codec",
             PluginOperation::ImgArchive => "img_archive",
+            PluginOperation::ArchiveFormat => "archive_format",
             PluginOperation::SpecialK => "special_k",
             PluginOperation::ModloaderIni => "modloader_ini", // domain-vocabulary: allow: stable plugin operation id
             PluginOperation::CleoRuntime => "cleo_runtime", // domain-vocabulary: allow: stable plugin operation id
             PluginOperation::GameDoctors => "game_doctors",
+            PluginOperation::Diagnose => "diagnose",
         };
     }
 
     pub(crate) fn from_id(id: &str) -> Option<Self>
     {
         return Self::ALL.into_iter().find(|operation| operation.id() == id);
+    }
+
+    /// Whether one package may hold several plugins for this operation, because
+    /// something other than the operation says whose answer counts. An archive
+    /// format is claimed by extension, the merges of one target must agree, and
+    /// a strategy is run by the plugin its declaration names.
+    pub(crate) fn allows_several_plugins(self) -> bool
+    {
+        return matches!(
+            self,
+            PluginOperation::ArchiveFormat
+                | PluginOperation::SemanticMerge
+                | PluginOperation::ResolveDeployment
+                | PluginOperation::ResolveLaunch
+                | PluginOperation::ResolveConflicts
+                | PluginOperation::ResolveLoadOrder
+                | PluginOperation::ResolvePlacement
+                | PluginOperation::ResolveSaves
+                | PluginOperation::ResolveBootstrap
+        );
+    }
+
+    /// Whose plugin may answer this operation. The match names every
+    /// operation, so a new one is classified before it can be resolved.
+    pub(crate) fn owner(self) -> OperationOwner
+    {
+        return match self
+        {
+            // Decisions about one game's folder, profile, archives or history.
+            PluginOperation::ValidateProposal
+            | PluginOperation::ValidateLaunch
+            | PluginOperation::ClassifyEntry
+            | PluginOperation::ValidateRollback
+            | PluginOperation::ValidateDeploymentPlan
+            | PluginOperation::ValidateAdopt
+            | PluginOperation::ValidateBootstrapInstall
+            | PluginOperation::ValidateBootstrapUninstall
+            | PluginOperation::AnalyzeConflict
+            | PluginOperation::ValidateEnvironmentDelete
+            | PluginOperation::ValidateImport
+            | PluginOperation::TransformArchiveEntry
+            | PluginOperation::ValidateModRemoval
+            | PluginOperation::ValidateSaveRestore
+            | PluginOperation::ValidateStateRestore
+            | PluginOperation::ValidateTrashRestore
+            | PluginOperation::ValidateTrashDelete
+            | PluginOperation::ValidateUpdateApply
+            | PluginOperation::ValidateUpdateRollback
+            | PluginOperation::ResolveDeployment
+            | PluginOperation::ResolveLaunch
+            | PluginOperation::ResolveConflicts
+            | PluginOperation::ResolveLoadOrder
+            | PluginOperation::ResolvePlacement
+            | PluginOperation::ResolveSaves
+            | PluginOperation::ResolveBootstrap
+            | PluginOperation::DiscoverInstall
+            | PluginOperation::ProposeOperations
+            | PluginOperation::SemanticMerge
+            | PluginOperation::DetectInstallCandidate
+            | PluginOperation::ReadmeCompatibility
+            | PluginOperation::DetectGameVersion
+            | PluginOperation::Diagnose => OperationOwner::Game,
+            // Readers of one game's save and archive formats.
+            PluginOperation::SaveRecency
+            | PluginOperation::SaveMetadata
+            | PluginOperation::SaveCodec
+            | PluginOperation::ImgArchive
+            | PluginOperation::ArchiveFormat => OperationOwner::Game,
+            // A graphics tool, two script runtimes that several games use, and
+            // findings about the tools around any game.
+            PluginOperation::SpecialK
+            | PluginOperation::ModloaderIni
+            | PluginOperation::CleoRuntime
+            | PluginOperation::GameDoctors => OperationOwner::Tool,
+        };
     }
 }
 

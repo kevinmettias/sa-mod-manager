@@ -57,20 +57,20 @@ source = "every save; SR2-Decomp 13"
 [[format.field]]
 path = "header.current_mission"
 at = 0x74
-type = "i32"
+type = "u32"
 category = "header"
-description = "Current mission / location id."
-confidence = "documented"
-source = "SR2-Decomp 13"
+description = "Name hash of the current or last story mission; file-name field 2 is its table position."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The .bbsave file"
 
 [[format.field]]
 path = "progress.percent_complete"
 at = 0x78
 type = "i32"
 category = "progress"
-description = "Completion % (integer copy), also file-name field 3; read-only until OD5 is confirmed in game."
-confidence = "inferred"
-source = "owner saves 2026-12-14; SR2-Decomp 13"
+description = "Completion %, also file-name field 3. The game computes it from the progress below when it saves and never reads it back, so it is read-only."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Completion percentage"
 
 [[format.field]]
 path = "header.flag_0xa8"
@@ -102,6 +102,234 @@ category = "header"
 description = "Co-op flag, bit 0 of file-name flags."
 confidence = "documented"
 source = "SR2-Decomp 13"
+
+[[format.field]]
+path = "collectibles.barnstorms_found"
+at = 0x1CC
+type = "u32"
+category = "collectible"
+description = "Barnstorming stunts found."
+confidence = "documented"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "collectibles.secret_areas_found"
+at = 0x1D0
+type = "u32"
+category = "collectible"
+description = "Secret areas found."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "collectibles.stunt_jumps_found"
+at = 0x1D4
+type = "u32"
+category = "collectible"
+description = "Stunt jumps found."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "collectibles.cds_found"
+at = 0x1D8
+type = "u32"
+category = "collectible"
+description = "CDs found; the length of collectibles.cds."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "territories.hood_count"
+at = 0x17304
+type = "u32"
+category = "progress"
+description = "Hood records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "missions.count"
+at = 0x37274
+type = "u32"
+category = "progress"
+description = "Mission, stronghold and activity records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "activities.count"
+at = 0x379BC
+type = "u32"
+category = "progress"
+description = "Activity progress records in activities.progress."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "triggers.count"
+at = 0x37AD0
+type = "u32"
+category = "progress"
+description = "Script-trigger records the game wrote; only the first 250 survive."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "cribs.count"
+at = 0x382A6
+type = "u16"
+category = "progress"
+description = "Crib records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "diversions.race_count"
+at = 0x388C4
+type = "u32"
+category = "progress"
+description = "Race records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "diversions.tag_count"
+at = 0x39894
+type = "u32"
+category = "progress"
+description = "Tagging-spot records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "diversions.hitman_list_count"
+at = 0x39C78
+type = "u32"
+category = "progress"
+description = "Hitman list records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+[[format.field]]
+path = "diversions.chop_shop_count"
+at = 0x39CA4
+type = "u32"
+category = "progress"
+description = "Chop shop records that follow."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+# Progress records. Each one but the hitman and chop shop lists starts with the
+# hash of its name in the game's tables; the game matches records by that hash.
+
+[[format.array]]
+path = "collectibles.cds"
+at = 0x1DC
+count = { field = "collectibles.cds_found" }
+stride = 4
+element = { type = "u32", category = "collectible", description = "Name hash of a collected CD, in the order they were picked up.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" }
+
+[[format.array]]
+path = "territories.hoods"
+at = 0x17308
+count = { field = "territories.hood_count" }
+stride = 0xc
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "owner", at = 0x4, type = "u32", category = "progress", description = "Owning team; 0 is the Saints.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "flags", at = 0x8, type = "u8", category = "progress", description = "Four flag bits; their meaning is not proven.", confidence = "unknown", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "missions.records"
+at = 0x37278
+count = { field = "missions.count" }
+stride = 8
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "unlocked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The mission or stronghold is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "completed", at = 0x4, type = "bits", bit_offset = 1, bit_count = 2, category = "progress", description = "Not zero when the mission or stronghold is completed.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "activities.progress"
+at = 0x376BC
+count = { field = "activities.count" }
+stride = 0xc
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "levels_done", at = 0x4, type = "u32", category = "progress", description = "Levels completed.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "level_mask", at = 0x8, type = "u8", category = "progress", description = "One bit per completed level, level 1 first.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "triggers.records"
+at = 0x37AD4
+count = 250
+stride = 8
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "done", at = 0x4, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Set once a stunt jump, secret area or barnstorming stunt is found.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "cribs.records"
+at = 0x382A8
+count = { field = "cribs.count" }
+stride = 0x28
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "locked", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Set until the crib is owned.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "diversions.races"
+at = 0x388C8
+count = { field = "diversions.race_count" }
+stride = 0x10
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "medal", at = 0x4, type = "u32", category = "progress", description = "Best medal: 0 none, 1 gold, 2 silver, 3 bronze.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "best_time", at = 0x8, type = "f32", unit = "s", category = "progress", description = "Best time of a timed race; 0 when there is none.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "diversions.tags"
+at = 0x39898
+count = { field = "diversions.tag_count" }
+stride = 8
+element = { fields = [
+    { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "done", at = 0x4, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The spot is tagged.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "diversions.hitman_lists"
+at = 0x39C7C
+count = { field = "diversions.hitman_list_count" }
+stride = 8
+element = { fields = [
+    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "killed_mask", at = 0x1, type = "u8", category = "progress", description = "One bit per killed target, in list order.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
+
+[[format.array]]
+path = "diversions.chop_shops"
+at = 0x39CA8
+count = { field = "diversions.chop_shop_count" }
+stride = 2
+element = { fields = [
+    { path = "unlocked", at = 0x0, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "The list is available.", confidence = "documented", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_1_wanted", at = 0x1, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Vehicle 1 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_2_wanted", at = 0x1, type = "bits", bit_offset = 1, bit_count = 1, category = "progress", description = "Vehicle 2 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_3_wanted", at = 0x1, type = "bits", bit_offset = 2, bit_count = 1, category = "progress", description = "Vehicle 3 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_4_wanted", at = 0x1, type = "bits", bit_offset = 3, bit_count = 1, category = "progress", description = "Vehicle 4 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_5_wanted", at = 0x1, type = "bits", bit_offset = 4, bit_count = 1, category = "progress", description = "Vehicle 5 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_6_wanted", at = 0x1, type = "bits", bit_offset = 5, bit_count = 1, category = "progress", description = "Vehicle 6 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_7_wanted", at = 0x1, type = "bits", bit_offset = 6, bit_count = 1, category = "progress", description = "Vehicle 7 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "vehicle_8_wanted", at = 0x1, type = "bits", bit_offset = 7, bit_count = 1, category = "progress", description = "Vehicle 8 of the list is still wanted; cleared on delivery.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+] }
 
 [[format.region]]
 path = "player.wardrobe"
@@ -150,3 +378,149 @@ to = 0x388C8
 category = "section"
 description = "Save/load section 21: diversions."
 source = "SR2-Decomp 13"
+
+[[format.region]]
+path = "section.10.script_triggers"
+from = 0x37AD0
+to = 0x382A4
+category = "section"
+description = "Save/load section 10: script triggers. The game writes past the end, into the cribs."
+source = "docs/formats/saints-row-2-save.md, Progress"
+
+# The player profile beside the saves. It holds one set of statistics for every
+# playthrough together, so nothing here belongs to a single save.
+[[format]]
+id = "profile"
+match = { name_glob = "profile.dat", size = 0x7AE }
+route = true
+endian = "little"
+
+[[format.field]]
+path = "statistics.time_played"
+at = 0x5
+type = "f32"
+unit = "s"
+category = "statistics"
+description = "Time played in all playthroughs, reloads included."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.total_respect"
+at = 0xA
+type = "i32"
+category = "statistics"
+description = "Respect earned in all playthroughs."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.total_money"
+at = 0xF
+type = "f32"
+unit = "USD"
+category = "statistics"
+description = "Money earned in all playthroughs."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.deaths"
+at = 0x1E
+type = "i32"
+category = "statistics"
+description = "Deaths."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.chop_shop_cash"
+at = 0x2B3
+type = "f32"
+unit = "USD"
+category = "statistics"
+description = "Cash earned from chop shops."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "statistics.hitman_cash"
+at = 0x2B8
+type = "f32"
+unit = "USD"
+category = "statistics"
+description = "Cash earned from hitman targets."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.ambulance_levels"
+at = 0x268
+type = "i32"
+category = "progress"
+description = "Ambulance levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.fire_truck_levels"
+at = 0x277
+type = "i32"
+category = "progress"
+description = "Fire truck levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.drive_by_levels"
+at = 0x281
+type = "i32"
+category = "progress"
+description = "Drive-by levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.taxi_levels"
+at = 0x295
+type = "i32"
+category = "progress"
+description = "Taxi levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.tow_truck_levels"
+at = 0x2A4
+type = "i32"
+category = "progress"
+description = "Tow truck levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.flashing_levels"
+at = 0x2E7
+type = "i32"
+category = "progress"
+description = "Flashing levels completed, of 8."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.streaking_levels"
+at = 0x2F6
+type = "i32"
+category = "progress"
+description = "Streaking levels completed, of 8."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"
+
+[[format.field]]
+path = "diversions.ho_ing_levels"
+at = 0x300
+type = "i32"
+category = "progress"
+description = "Ho-ing levels completed, of 10."
+confidence = "verified"
+source = "docs/formats/saints-row-2-save.md, The player profile"

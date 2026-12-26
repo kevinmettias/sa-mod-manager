@@ -3,10 +3,8 @@
 use crate::prelude::*;
 use super::PackageRoots;
 
-/// The installed overrides root under the user's application data and the
-/// bundled root beside the executable.
-/// A cache signature over every package root and every file under it, so an
-/// edit inside a package invalidates the repository catalogues too.
+/// The path, size and time of every file under every package root. It changes
+/// when a file inside a package is edited, added or removed.
 pub(crate) type PackageRootsSignature = Vec<(
     PathBuf,
     Option<std::time::SystemTime>,
@@ -58,6 +56,9 @@ fn collect_signature_files(directory: &Path, files: &mut Vec<(PathBuf, u64, Opti
     }
 }
 
+/// The configured package roots, the installed overrides root under the user's
+/// application data and the bundled root: beside the executable, or the
+/// repository's for a build that runs from its `target` folder.
 pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
 {
     let installed = installed_packages_root().ok_or_else(|| {
@@ -85,11 +86,35 @@ pub(crate) fn platform_package_roots() -> Result<PackageRoots, AppError>
         // exist. Environment-configured package roots are safe to read then.
         crate::settings::environment_package_roots().unwrap_or_default()
     };
+    #[cfg(test)]
+    let configured: Vec<PathBuf> =
+        crate::test_support::added_package_root().into_iter().chain(configured).collect();
+    let bundled = bundled_packages_root(folder, configured.is_empty());
     return Ok(PackageRoots {
         configured,
         installed,
-        bundled: folder.join("packages"),
+        bundled,
     });
+}
+
+/// The packages beside the executable. A build started from
+/// `<repository>/target/<profile>/` has none there; unless a package root is
+/// configured it uses the repository's, so a rebuilt launcher needs no setting.
+fn bundled_packages_root(folder: &Path, may_use_repository: bool) -> PathBuf
+{
+    let beside = folder.join("packages");
+    if !may_use_repository || beside.is_dir()
+    {
+        return beside;
+    }
+    return folder
+        .parent()
+        .filter(|target| return target.file_name().is_some_and(|name| return name == "target"))
+        .and_then(Path::parent)
+        .filter(|repository| return repository.join("Cargo.toml").is_file())
+        .map(|repository| return repository.join("packages"))
+        .filter(|packages| return packages.is_dir())
+        .unwrap_or(beside);
 }
 
 fn installed_packages_root() -> Option<PathBuf>
@@ -134,3 +159,28 @@ pub(super) fn list_package_directories(root: &Path) -> Result<Vec<(String, PathB
     return Ok(directories);
 }
 
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_build_in_the_target_folder_uses_the_repositorys_packages_unless_told_otherwise()
+    {
+        let repository = crate::test_support::test_fixture_root("bundled-packages");
+        let profile = repository.join("target").join("release");
+        fs::create_dir_all(&profile).expect("profile folder");
+        fs::create_dir_all(repository.join("packages")).expect("packages folder");
+        let beside = profile.join("packages");
+        // Without a manifest above `target` it is not a Cargo build.
+        assert_eq!(bundled_packages_root(&profile, true), beside);
+        fs::write(repository.join("Cargo.toml"), "").expect("manifest");
+        assert_eq!(bundled_packages_root(&profile, true), repository.join("packages"));
+        // A configured root says exactly which packages to use.
+        assert_eq!(bundled_packages_root(&profile, false), beside);
+        // Shipped packages come first.
+        fs::create_dir_all(&beside).expect("shipped packages");
+        assert_eq!(bundled_packages_root(&profile, true), beside);
+        fs::remove_dir_all(&repository).expect("clean up");
+    }
+}

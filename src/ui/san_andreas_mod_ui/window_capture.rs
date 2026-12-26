@@ -1,0 +1,211 @@
+//! A developer's picture of one tab: the window opens off the screen without
+//! taking the focus, waits until its panels have read their data, writes what
+//! it drew to a PNG and closes. It reads and saves no window preferences, and
+//! checks for no updates.
+
+use eframe::egui;
+use super::{AppError, ChecklistFilter, Duration, Instant, Path, PathBuf, SanAndreasModUi, SaveEditorTab, UiPreferences, UiTab};
+use super::resolve_initial_game_root;
+use std::sync::{Arc, Mutex, PoisonError};
+
+/// Far outside every monitor, so nothing on the screen is covered.
+const OFF_SCREEN: [f32; 2] = [-30_000.0, -30_000.0];
+
+/// Frames drawn after the last panel finished, so layout and textures settle.
+const SETTLED_FRAMES: u32 = 4;
+
+/// A panel that still reads after this long is pictured as it is.
+const LONGEST_WAIT: Duration = Duration::from_secs(300);
+
+/// What to picture. Every part but the output has a default.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct CaptureRequest
+{
+    pub(crate) output: PathBuf,
+    pub(crate) tab: Option<String>,
+    pub(crate) size: Option<[f32; 2]>,
+    /// View settings such as `search=ganton` or `zoom=4`; see [`apply_view`].
+    pub(crate) view: Vec<(String, String)>,
+}
+
+// this lock guards one leaf value that is written once before the window closes and read once after it, so it has no ordering relationship to the workspace lock
+type CaptureOutcome = Arc<Mutex<Option<Result<(), String>>>>;
+
+pub(super) struct WindowCapture
+{
+    output: PathBuf,
+    opened: Instant,
+    /// Do not take the picture before this long, to see a change arrive.
+    wait: Duration,
+    settled: u32,
+    is_requested: bool,
+    outcome: CaptureOutcome,
+}
+
+/// Open the window for one picture and write it.
+pub(crate) fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -> Result<(), AppError>
+{
+    let mut preferences = UiPreferences::default();
+    if let Some(tab) = &request.tab
+    {
+        if UiTab::from_key(tab).is_none()
+        {
+            let known: Vec<&str> = UiTab::ALL.iter().map(|tab| return tab.as_key()).collect();
+            return Err(AppError::Usage(format!("unknown tab `{tab}`; use one of {}", known.join(", "))));
+        }
+        preferences.tab.clone_from(tab);
+    }
+    if let Some([width, height]) = request.size
+    {
+        preferences.width = width;
+        preferences.height = height;
+    }
+    let game_root = resolve_initial_game_root(cli_game_root, &preferences);
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_inner_size(preferences.window_size())
+            .with_position(OFF_SCREEN)
+            .with_clamp_size_to_monitor_size(false)
+            .with_decorations(false)
+            .with_active(false)
+            .with_taskbar(false),
+        renderer: eframe::Renderer::Wgpu,
+        ..Default::default()
+    };
+    let outcome = CaptureOutcome::default();
+    let mut application = SanAndreasModUi::new(game_root, preferences);
+    let mut capture = WindowCapture {
+        output: request.output,
+        opened: Instant::now(),
+        wait: Duration::ZERO,
+        settled: 0,
+        is_requested: false,
+        outcome: outcome.clone(),
+    };
+    // Settled before the settings below: the first look at a game drops what
+    // the panels held for another one.
+    application.follow_open_game();
+    for (key, value) in &request.view
+    {
+        apply_view(&mut application, &mut capture, key, value)?;
+    }
+    application.capture = Some(capture);
+    let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
+        let boxed_application: Box<dyn eframe::App> = Box::new(application);
+        return Ok(boxed_application);
+    });
+    eframe::run_native("SA Mod Manager", options, application_factory)
+        .map_err(|err| return AppError::Tool(format!("failed to open UI: {err}")))?;
+    let written = outcome.lock().unwrap_or_else(PoisonError::into_inner).take();
+    return match written
+    {
+        Some(result) => result.map_err(AppError::Tool),
+        None => Err(AppError::Tool("the window closed before its picture was taken".to_string())),
+    };
+}
+
+/// Put the window into the state one `key=value` names.
+fn apply_view(
+    ui: &mut SanAndreasModUi,
+    capture: &mut WindowCapture,
+    key: &str,
+    value: &str,
+) -> Result<(), AppError>
+{
+    match key
+    {
+        "save" => ui.save_source.pick(PathBuf::from(value)),
+        "marker" => ui.open_map_marker(value.to_string()),
+        "search" =>
+        {
+            ui.map_panel.search = value.to_string();
+            ui.completion.search = value.to_string();
+        }
+        "zoom" => ui.map_panel.camera.zoom = view_number(key, value)?,
+        "only-missing" => ui.map_panel.only_missing = value == "true",
+        "calibrating" => ui.map_panel.calibrating = value == "true",
+        "hide" =>
+        {
+            ui.map_panel.hidden_categories.insert(value.to_string());
+        }
+        "expand" =>
+        {
+            ui.completion.expanded.insert(value.to_string());
+        }
+        "show" =>
+        {
+            ui.completion.filter = match value
+            {
+                "all" => ChecklistFilter::All,
+                "done" => ChecklistFilter::Done,
+                _ => ChecklistFilter::ToDo,
+            };
+        }
+        "editor" => ui.open_save_editor_for(value),
+        "editor-search" => ui.save_editor.search = value.to_string(),
+        "editor-raw" => ui.save_editor.tab = SaveEditorTab::Raw,
+        "light" => ui.dark_mode = value != "true",
+        "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
+        _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
+    }
+    return Ok(());
+}
+
+fn view_number(key: &str, value: &str) -> Result<f32, AppError>
+{
+    return value
+        .parse::<f32>()
+        .ok()
+        .filter(|number| return number.is_finite() && *number >= 0.0)
+        .ok_or_else(|| return AppError::Usage(format!("view setting `{key}` needs a number, not `{value}`")));
+}
+
+impl SanAndreasModUi
+{
+    /// Take the picture once the panels have settled, and close after it.
+    pub(super) fn tick_capture(&mut self, context: &egui::Context)
+    {
+        let is_busy = self.task.is_some() || self.completion.is_loading() || self.map_panel.is_loading();
+        let Some(capture) = &mut self.capture else
+        {
+            return;
+        };
+        context.request_repaint();
+        let picture = context.input(|input| {
+            return input.events.iter().find_map(|event| match event
+            {
+                egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                _ => None,
+            });
+        });
+        if let Some(picture) = picture
+        {
+            let written = write_png(&capture.output, &picture);
+            *capture.outcome.lock().unwrap_or_else(PoisonError::into_inner) = Some(written);
+            context.send_viewport_cmd(egui::ViewportCommand::Close);
+            return;
+        }
+        let elapsed = capture.opened.elapsed();
+        capture.settled = if is_busy { 0 } else { capture.settled.saturating_add(1) };
+        let is_ready = capture.settled > SETTLED_FRAMES && elapsed >= capture.wait;
+        if !capture.is_requested && (is_ready || elapsed >= LONGEST_WAIT)
+        {
+            capture.is_requested = true;
+            context.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+        }
+    }
+}
+
+fn write_png(output: &Path, picture: &egui::ColorImage) -> Result<(), String>
+{
+    let pixels: Vec<u8> = picture.pixels.iter().flat_map(|pixel| return pixel.to_array()).collect();
+    let width = u32::try_from(picture.width()).map_err(|err| return err.to_string())?;
+    let height = u32::try_from(picture.height()).map_err(|err| return err.to_string())?;
+    let Some(image) = image::RgbaImage::from_raw(width, height, pixels) else
+    {
+        return Err("the window's picture has no pixels".to_string());
+    };
+    return image
+        .save_with_format(output, image::ImageFormat::Png)
+        .map_err(|err| return format!("write {}: {err}", output.display()));
+}

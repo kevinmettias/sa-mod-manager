@@ -1,0 +1,304 @@
+//! The map itself: drag to move, wheel to zoom about the pointer, and markers
+//! that show their name under the pointer and are selected with a click.
+
+use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use super::MapAction;
+use super::super::state_marks::{MarkShape, state_color, state_word};
+use super::super::super::san_andreas_mod_ui::{MapPanelState, MapPicture, ShownMap, TILE_SIDE};
+use std::sync::Arc;
+use crate::capabilities::world_map::{MapMarker, MarkerState};
+
+/// The sea around the picture, the same in both themes.
+const BACKDROP: Color32 = Color32::from_rgb(24, 28, 36);
+
+const NOTE_COLOR: Color32 = Color32::from_rgb(225, 228, 235);
+
+/// Zoom per point the wheel scrolls.
+const WHEEL_ZOOM: f32 = 0.0025;
+
+/// One press of a zoom button, or a double click.
+const ZOOM_STEP: f32 = 1.6;
+
+const SMALLEST_MARKER: f32 = 5.0;
+const LARGEST_MARKER: f32 = 9.0;
+
+/// How far beside a marker the pointer still finds it.
+const MARKER_REACH: f32 = 4.0;
+
+const BUTTON_SIDE: f32 = 28.0;
+const OVERLAY_MARGIN: f32 = 12.0;
+
+pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let canvas = ui.available_rect_before_wrap();
+    let response = ui.allocate_rect(canvas, egui::Sense::click_and_drag());
+    let painter = ui.painter_at(canvas);
+    painter.rect_filled(canvas, 0.0, BACKDROP);
+    let Some(picture) = map.picture.clone() else
+    {
+        note(&painter, canvas.center(), Align2::CENTER_CENTER, "The package has no map picture. The markers are listed on the left.");
+        return None;
+    };
+    let [width, height] = picture.size();
+    // cast: allow a picture side is far below what an f32 holds exactly
+    let picture_size = vec2(width as f32, height as f32);
+    move_camera(ui, panel, &response, canvas, picture_size);
+    let placed = panel.camera.placed(canvas, picture_size);
+    draw_tiles(ui.ctx(), &painter, panel, &picture, placed);
+
+    let radius = (SMALLEST_MARKER + panel.camera.zoom * 0.5).min(LARGEST_MARKER);
+    let on_screen = |marker: &MapMarker| -> Option<Pos2> {
+        return map.place(marker).map(|point| return placed.lerp_inside(point.to_vec2()));
+    };
+    draw_markers(&painter, panel, map, radius, &on_screen);
+    let hovered = response
+        .hover_pos()
+        .and_then(|pointer| return nearest_marker(panel, map, pointer, radius + MARKER_REACH, &on_screen));
+
+    let mut action = None;
+    if response.clicked()
+        && let Some(pointer) = response.interact_pointer_pos()
+    {
+        action = if panel.calibrating
+        {
+            placed
+                .contains(pointer)
+                .then(|| return MapAction::PlaceSelected(picture_point(placed, pointer)))
+        }
+        else
+        {
+            Some(hovered.map_or(MapAction::Deselect, MapAction::Select))
+        };
+    }
+    let place_under_pointer = response.hover_pos().and_then(|pointer| {
+        return map.world_at(picture_point(placed, pointer));
+    });
+    if let Some([x, y]) = place_under_pointer
+    {
+        let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.bottom() - OVERLAY_MARGIN);
+        note(&painter, corner, Align2::LEFT_BOTTOM, &format!("{x:.0}, {y:.0}"));
+    }
+    top_note(&painter, panel, map, canvas);
+    if panel.calibrating
+    {
+        response.on_hover_cursor(egui::CursorIcon::Crosshair);
+    }
+    else if let Some(marker) = hovered.and_then(|index| return map.model.markers.get(index))
+    {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| {
+            ui.strong(&marker.item_name);
+            ui.label(format!("{} - {}", map.category_name(&marker.category), state_word(marker.state)));
+        });
+    }
+    zoom_buttons(ui, panel, canvas, picture_size);
+    return action;
+}
+
+fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Response, canvas: Rect, picture: Vec2)
+{
+    if response.dragged()
+    {
+        panel.camera.drag(canvas, picture, response.drag_delta());
+    }
+    let Some(pointer) = response.hover_pos() else
+    {
+        return;
+    };
+    let (scrolled, pinched) = ui.input(|input| return (input.smooth_scroll_delta.y, input.zoom_delta()));
+    let mut factor = (scrolled * WHEEL_ZOOM).exp() * pinched;
+    if response.double_clicked()
+    {
+        factor *= ZOOM_STEP;
+    }
+    if (factor - 1.0).abs() > f32::EPSILON
+    {
+        panel.camera.zoom_about(canvas, picture, pointer, factor);
+    }
+}
+
+fn draw_tiles(
+    context: &egui::Context,
+    painter: &egui::Painter,
+    panel: &mut MapPanelState,
+    picture: &Arc<MapPicture>,
+    placed: Rect,
+)
+{
+    let sharpness = context.pixels_per_point();
+    let [full_width, _] = picture.size();
+    // cast: allow picture and tile sides are far below what an f32 holds exactly
+    let level = picture.level_for(placed.width() * sharpness / full_width as f32);
+    let [width, height] = picture.level_size(level);
+    // Neighbouring tiles meet on whole screen pixels, so no gap shows between them.
+    let snapped = |column: usize, row: usize| -> Pos2 {
+        let corner = placed.lerp_inside(vec2(column as f32 / width as f32, row as f32 / height as f32));
+        return pos2((corner.x * sharpness).round() / sharpness, (corner.y * sharpness).round() / sharpness);
+    };
+    panel.textures.begin(picture);
+    for row in 0..height.div_ceil(TILE_SIDE)
+    {
+        for column in 0..width.div_ceil(TILE_SIDE)
+        {
+            let left = column.saturating_mul(TILE_SIDE);
+            let top = row.saturating_mul(TILE_SIDE);
+            let right = left.saturating_add(TILE_SIDE).min(width);
+            let bottom = top.saturating_add(TILE_SIDE).min(height);
+            let area = Rect::from_min_max(snapped(left, top), snapped(right, bottom));
+            if !area.intersects(painter.clip_rect())
+            {
+                continue;
+            }
+            let Some((texture, [tile_width, tile_height])) =
+                panel.textures.tile(context, picture, (level, column, row))
+            else
+            {
+                continue;
+            };
+            // Leave the one-pixel border out of the drawn part.
+            let bordered = vec2(tile_width as f32 + 2.0, tile_height as f32 + 2.0);
+            let inner = Rect::from_min_max(
+                pos2(1.0 / bordered.x, 1.0 / bordered.y),
+                pos2(1.0 - 1.0 / bordered.x, 1.0 - 1.0 / bordered.y),
+            );
+            painter.image(texture, area, inner, Color32::WHITE);
+        }
+    }
+    panel.textures.finish();
+}
+
+/// Done markers lie below unknown and missing ones; the selected one is on top.
+fn draw_markers(
+    painter: &egui::Painter,
+    panel: &MapPanelState,
+    map: &ShownMap,
+    radius: f32,
+    on_screen: &impl Fn(&MapMarker) -> Option<Pos2>,
+)
+{
+    let area = painter.clip_rect().expand(LARGEST_MARKER);
+    for state in [MarkerState::Done, MarkerState::Unknown, MarkerState::Missing]
+    {
+        for marker in map.model.markers.iter().filter(|marker| return marker.state == state && panel.shows(marker))
+        {
+            let Some(point) = on_screen(marker).filter(|point| return area.contains(*point)) else
+            {
+                continue;
+            };
+            let shape = shape_of(map, marker);
+            shape.paint(painter, point, radius, state_color(state));
+        }
+    }
+    if let Some(marker) = panel.selected_marker(map)
+        && let Some(point) = on_screen(marker)
+    {
+        painter.circle_stroke(point, radius + 7.0, Stroke::new(5.0_f32, Color32::from_black_alpha(150)));
+        painter.circle_stroke(point, radius + 7.0, Stroke::new(2.5_f32, Color32::WHITE));
+        shape_of(map, marker).paint(painter, point, radius + 1.0, state_color(marker.state));
+    }
+}
+
+fn shape_of(map: &ShownMap, marker: &MapMarker) -> MarkShape
+{
+    let layers = &map.model.layout.layers;
+    return MarkShape::of_category(
+        layers.iter().position(|layer| return layer.category == marker.category).unwrap_or(0),
+    );
+}
+
+/// The visible marker closest to `pointer`, within `reach` of it.
+fn nearest_marker(
+    panel: &MapPanelState,
+    map: &ShownMap,
+    pointer: Pos2,
+    reach: f32,
+    on_screen: &impl Fn(&MapMarker) -> Option<Pos2>,
+) -> Option<usize>
+{
+    let mut nearest: Option<(f32, usize)> = None;
+    for (index, marker) in map.model.markers.iter().enumerate()
+    {
+        if !panel.shows(marker)
+        {
+            continue;
+        }
+        let Some(distance) = on_screen(marker).map(|point| return point.distance(pointer)) else
+        {
+            continue;
+        };
+        if distance <= reach && nearest.is_none_or(|(best, _)| return distance < best)
+        {
+            nearest = Some((distance, index));
+        }
+    }
+    return nearest.map(|(_, index)| return index);
+}
+
+/// Where a place on the screen lies in the picture: (0, 0) is its top left
+/// corner and (1, 1) its bottom right one.
+fn picture_point(placed: Rect, screen: Pos2) -> Pos2
+{
+    return pos2(
+        (screen.x - placed.left()) / placed.width(),
+        (screen.y - placed.top()) / placed.height(),
+    );
+}
+
+/// What the map has to say: the answer to the last action, the calibration
+/// step, or that a category has no positions.
+fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect)
+{
+    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN);
+    if let Some(text) = &panel.notice
+    {
+        note(painter, corner, Align2::LEFT_TOP, text);
+        return;
+    }
+    if panel.calibrating
+    {
+        let text = panel.selected_marker(map).map_or_else(
+            || return "Pick a marker in the list first.".to_string(),
+            |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
+        );
+        note(painter, corner, Align2::LEFT_TOP, &text);
+        return;
+    }
+    // Without any marker the sidebar gives the package's own reason.
+    let has_markers = !map.model.markers.is_empty();
+    if has_markers && !map.model.markers.iter().any(|marker| return marker.world.is_some())
+    {
+        let text = "The game's files give no positions, so the markers are only listed.";
+        note(painter, corner, Align2::LEFT_TOP, text);
+    }
+}
+
+/// Text on a dark plate, readable on any part of the picture.
+fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str)
+{
+    let galley = painter.layout_no_wrap(text.to_string(), FontId::proportional(14.0), NOTE_COLOR);
+    let area = anchor.anchor_size(position, galley.size());
+    painter.rect_filled(area.expand2(vec2(8.0, 5.0)), 4.0, Color32::from_black_alpha(190));
+    painter.galley(area.min, galley, NOTE_COLOR);
+}
+
+fn zoom_buttons(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect, picture: Vec2)
+{
+    let inset = BUTTON_SIDE + OVERLAY_MARGIN;
+    let mut corner = pos2(canvas.right() - inset, canvas.bottom() - inset);
+    let buttons = [("⛶", "Show the whole map", None), ("−", "Zoom out", Some(1.0 / ZOOM_STEP)), ("+", "Zoom in", Some(ZOOM_STEP))];
+    for (text, hint, factor) in buttons
+    {
+        let area = Rect::from_min_size(corner, Vec2::splat(BUTTON_SIDE));
+        if ui.put(area, egui::Button::new(text)).on_hover_text(hint).clicked()
+        {
+            match factor
+            {
+                Some(factor) => panel.camera.zoom_about(canvas, picture, canvas.center(), factor),
+                None => panel.camera = Default::default(),
+            }
+        }
+        corner.y -= BUTTON_SIDE + 4.0;
+    }
+}
+
+#[cfg(test)]
+mod tests;

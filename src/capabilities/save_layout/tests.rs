@@ -1,6 +1,8 @@
 use super::*;
 use super::annotated::{AnnotatedField, ByteRange, Confidence, Endian, FieldType};
 
+mod shared_bits;
+
 const BASIC_LAYOUT: &str = r#"
 [[format]]
 id = "demo"
@@ -644,6 +646,14 @@ position = "after"
         "{header}\n[[format.field]]\npath = \"a\"\nat = {{ anchor = \"block\", index = 0, plus = 4, add = [ {{ field = \"a\" }} ] }}\ntype = \"u32\"\n"
     );
     assert!(parse_error_message(&self_reference).contains("not resolved before"));
+}
+
+#[test]
+fn save_layout_refuses_edits_in_a_format_that_is_decoded_first()
+{
+    let text = "[[format]]\nid = \"locked\"\nmatch = { name_glob = \"*.locked\" }\ndecode = \"demo.save\"\nendian = \"little\"\n\n[[format.field]]\npath = \"cash\"\nat = 0\ntype = \"u32\"\nedit = { min = 0 }\n";
+    let message = parse_error_message(text);
+    assert!(message.contains("read-only"), "{message}");
 }
 
 #[test]

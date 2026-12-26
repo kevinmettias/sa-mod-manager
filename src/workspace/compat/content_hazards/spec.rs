@@ -1,6 +1,7 @@
 //! Package-declared content hazard detectors: rules in `hazards.toml` examine
 //! the profile's deploying content and the game root.
 
+use super::super::is_runtime_layer_file;
 use super::{
     AppError, ARCHIVE_SAMPLE_LIMIT, BTreeSet, ContentEntry, Path, build_content_index,
     identity_mod_ids, indexed_mods, is_deployed_by_run, layered_overlay_conflicts_with_prefix,
@@ -15,7 +16,7 @@ pub(crate) fn collect_spec_warnings(
 ) -> Result<Vec<String>, AppError>
 {
     let mods = indexed_mods(game_root, profile_name)?;
-    let index = build_content_index(&mods);
+    let index = build_content_index(game_root, &mods);
     let identity = identity_mod_ids(&mods, game_root);
     let copying_providers = |entry: &ContentEntry| -> Vec<String> {
         entry
@@ -244,20 +245,38 @@ fn evaluate_rule(
             {
                 return;
             }
-            let patched = rule
-                .marker_files
-                .iter()
-                .any(|file| game_root.join(file).is_file())
-                || rule
-                    .marker_dirs
-                    .iter()
-                    .any(|dir| game_root.join(dir).is_dir());
-            if !patched
+            if !patch_is_present(rule, game_root, targets)
             {
                 warnings.push(render_message(&rule.message, count, "", ""));
             }
         }
     }
+}
+
+/// Whether a marker of the patch is in the game folder already, or the run
+/// puts it there from the profile's own mods. A run never copies runtime-layer
+/// files, so those do not count.
+fn patch_is_present(rule: &HazardRuleSpec, game_root: &Path, targets: &BTreeSet<String>) -> bool
+{
+    let comparable = |path: &str| -> String {
+        return path.replace('\\', "/").trim_matches('/').to_ascii_lowercase();
+    };
+    let deployed: Vec<String> = targets
+        .iter()
+        .filter(|target| return !is_runtime_layer_file(Path::new(target.as_str())))
+        .map(|target| return comparable(target))
+        .collect();
+    let file_is_present = |file: &String| -> bool {
+        let wanted = comparable(file);
+        return game_root.join(file).is_file() || deployed.contains(&wanted);
+    };
+    let folder_is_present = |folder: &String| -> bool {
+        let inside = format!("{}/", comparable(folder));
+        return game_root.join(folder).is_dir()
+            || deployed.iter().any(|target| return target.starts_with(&inside));
+    };
+    return rule.marker_files.iter().any(file_is_present)
+        || rule.marker_dirs.iter().any(folder_is_present);
 }
 
 fn target_matches(rule: &HazardRuleSpec, target: &str) -> bool

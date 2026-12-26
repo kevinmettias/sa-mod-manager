@@ -1,10 +1,11 @@
 //! `saves dump`: print a save file's blocks, as fields or hex.
 
-use super::{AppError, PathBuf, usage_error, read_save, print_json_report, dump_save};
+use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, read_save, print_json_report, dump_save};
 
 pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut path: Option<PathBuf> = None;
+    let mut game: Option<PathBuf> = None;
     let mut block: Option<usize> = None;
     let mut json = false;
     let mut hex = false;
@@ -15,6 +16,7 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
         {
             "--json" => json = true,
             "--hex" => hex = true,
+            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             "--block" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves dump --block requires a block number"));
@@ -43,7 +45,7 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
     let path = path.ok_or_else(|| usage_error("saves dump needs a save file"))?;
     if let Some(number) = block
     {
-        let save = read_save(&path)?;
+        let save = read_save(&path, game.as_deref())?;
         let Some(entry) = save.blocks.get(number) else {
             return Err(usage_error(&format!(
                 "the save has no block {number}; the table has {} blocks",
@@ -71,7 +73,7 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
         }
         return Ok(());
     }
-    let dump = dump_save(&path)?;
+    let dump = dump_save(&path, game.as_deref())?;
     if json
     {
         print_json_report(&dump)?;

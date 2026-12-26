@@ -171,8 +171,9 @@ pub fn replace_img_entry(
                 .ok_or_else(|| AppError::Usage("derived IMG size overflow".to_string()))?;
             let mut raw = [0u8; ENTRY_BYTES];
             raw[..U32_BYTES].copy_from_slice(&offset.to_le_bytes());
-            raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&0u16.to_le_bytes());
-            raw[ENTRY_ARCHIVE_AT..ENTRY_NAME_AT].copy_from_slice(&sectors.to_le_bytes());
+            // The game's own archives keep the size in the first field and
+            // leave the second at zero, for every entry.
+            raw[ENTRY_STREAMING_AT..ENTRY_ARCHIVE_AT].copy_from_slice(&sectors.to_le_bytes());
             let name_field = raw
                 .get_mut(ENTRY_NAME_AT..)
                 .and_then(|field| field.get_mut(..name.len()))

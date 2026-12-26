@@ -5,3 +5,9 @@ id = "gta-v.save"
 module = "codecs.wasm"
 contract = "1.0"
 capabilities = ["decrypt_save"]
+
+[[builtin]]
+id = "gta-v.map-tiles"
+module = "codecs.wasm"
+contract = "1.0"
+capabilities = ["source_identity", "map_image"]

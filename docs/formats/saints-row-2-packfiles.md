@@ -1,6 +1,6 @@
 # Saints Row 2 PC packfiles, the pause-map texture and the CD file
 
-The facts the Saints Row 2 codecs (`src/adapter_codecs/saints_row_2/`) rely on.
+The facts the Saints Row 2 codecs (`crates/sa-mod-manager-volition-codecs`) rely on.
 Every fact carries its confidence and source. **Observed** means measured
 read-only on the owner's Steam install on 2026-12-15, across all 18 `.vpp_pc`
 archives in the game folder and the `full` environment. Nothing from the game is
@@ -98,7 +98,38 @@ No compressed archive was seen. Compressed entries are undocumented here.
   (Gibbed's Saints Row 2 tools or SR2-Decomp) before relying on it beyond this
   texture.
 - The world-to-map transform is not in `pause_map.lua`, which only sets UI
-  properties. It lives in engine code. *Observed (script read).*
+  properties. *Observed (script read).* The engine holds it:
+
+## The world-to-map transform
+
+*Verified: read from the executable, then checked against the texture.*
+
+1. The world bounds are six floats at `0x88` of `sr2_city.city_pc`
+   (`chunks3.vpp_pc`), minimum x y z then maximum x y z: x −2100 to 3420,
+   z −2995 to 2405. The loader keeps the file's header at `[0xF7894C]`.
+2. The map setup (`0x7706E0`) widens them by 144 in x (`0xE5CBB0`) and 121 in z
+   (`0xE5CBA8`) on each side. It skips this only when `[0x2528B48]` is 1 and
+   `[0x2528B49]` is 0, a multiplayer match: the first flag is set where
+   `ui_multiplayer.peg` is loaded (`0x7F7702`) and cleared where it is unloaded
+   (`0x7F78EC`). SR2-Decomp calls the same test "single player" in places; the
+   code that writes the flag, and the check below, say otherwise.
+3. The pause map draws the whole texture over the widened area, about its centre
+   (`0x76FDE3`), and places a world point at (centre x − x, z − centre z)
+   (`0x771490`). So x grows to the left and z grows downward.
+
+With the 2048 × 2048 texture:
+
+```text
+column = (3564 − x) × 2048 / 5808
+row    = (z + 3116) × 2048 / 5642
+```
+
+Check against the texture: 49 of the 50 CDs, all 50 tagging spots and 78 of the
+80 stunt jumps land on a land pixel, while land is 26 % of the picture. Leaving
+out step 2, or not mirroring x, or mirroring z, drops the CDs to 33, 28 and 29.
+The one CD off the drawn land is `cds_sr2_city_47`, ten pixels from the docks at
+height −5.2. The game's "docks wood creaks" sound points stand at the same spot,
+so it lies on a jetty the picture leaves out.
 
 ## The CD navpoints, `cds_sr2_city.cts`
 
@@ -117,9 +148,46 @@ $Orient:		[I]
   to 113.2, while `x` runs from −1648 to 2219 and `z` from −2262 to 1752. The map
   plane is x/z. *Inferred from those ranges.*
 
+## Where the other checklist items stand
+
+The same `.cts` text form, all in `common.vpp_pc`. The entry name is the
+checklist id. *Observed.*
+
+| Items | Codec | File | Entry line | Entries |
+|---|---|---|---|---|
+| CDs | `saints-row-2.cds-positions` | `cds_sr2_city.cts` | `$Navpoint:` | 50 |
+| Tagging spots | `saints-row-2.tag-positions` | `tagging_spots.cts` | `$Tagging Spot:` | 50 |
+| Stunt jumps | `saints-row-2.stunt-jump-positions` | `stunt_jumps.cts` | `$Navpoint:` | 80 |
+| Secret areas | `saints-row-2.secret-area-positions` | `exploration.cts` | `$Navpoint:` | 32 |
+| Barnstorming | `saints-row-2.barnstorming-positions` | `barnstorming.cts` | `$Navpoint:` | 35 |
+
+The codecs answer with the entry names, and the map matches them to the checklist
+ids. An entry a mod adds or leaves out therefore does not move the others.
+
+Races, missions, strongholds, cribs, hitman lists and chop shops name a start
+point in their own table (`Start_Location`, `StartNav`, `CribIcon`), which is a
+`$Navpoint` in another `.cts` file.
+
+## The string tables, `.le_strings`
+
+*Verified on `static_US.le_strings` in `patch.vpp_pc`: all 12,309 entries sit in
+the bucket their hash selects, and every mission, stronghold and hood name
+resolves.*
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `0x0` | u32 | magic `0xA84C7F73` |
+| `0x4` | u16 | version, `1` |
+| `0x6` | u16 | bucket count |
+| `0x8` | u32 | string count |
+| `0xC` | 8 bytes per bucket | u32 entry count, u32 offset of its list of u32 string offsets |
+
+A string is its key hash as a **big-endian** u32, then UTF-16 **big-endian** text
+ended by a zero character. The key hash is the CRC-32 of the lower-case string
+id described in [saints-row-2-save.md](saints-row-2-save.md#progress); the bucket
+is that hash modulo the bucket count.
+
 ## Open questions
 
-1. The game's world-to-pause-map transform: find it in SR2-Decomp, or calibrate
-   it (plan OD6).
-2. The meaning of flag `2` and of index fields 3 and 7.
-3. Whether any shipped or mod archive is compressed, and its layout if so.
+1. The meaning of flag `2` and of index fields 3 and 7.
+2. Whether any shipped or mod archive is compressed, and its layout if so.

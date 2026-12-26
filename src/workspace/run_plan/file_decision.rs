@@ -1,6 +1,6 @@
 //! The per-file judgment a run preview, an environment build and a VFS mount plan share: what a run does with one file of an install root, and where it lands.
 
-use super::{PathBuf, Path, RootShape, install_root_relative, install_root_destination, is_runtime_layer_file, is_save_file, should_skip_file, has_destination_winner_allowance, CopyPolicy};
+use super::{AppError, PathBuf, Path, RootShape, install_root_relative, install_root_destination, is_runtime_layer_file, is_save_file, should_skip_file, has_destination_winner_allowance, CopyPolicy};
 
 /// What a run does with `file` of the checked root, and where it would land.
 /// The one judgment the run preview, an environment build and a VFS mount
@@ -11,7 +11,9 @@ pub(crate) struct RunFileRoute
     pub(crate) destination: PathBuf,
 }
 
-pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> RunFileRoute
+/// What a run does with one file. An error means the game's save strategy
+/// could not say whether it is a save, which no engine may pass over.
+pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> Result<RunFileRoute, AppError>
 {
     let shape = if check.single_file { RootShape::SingleFile } else { RootShape::Tree };
     let relative = install_root_relative(file, check.source, shape);
@@ -24,7 +26,7 @@ pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> RunFil
     {
         RunFileDecision::Runtime
     }
-    else if is_save_file(file, check.game_root)
+    else if is_save_file(file, check.game_root)?
     {
         RunFileDecision::Save
     }
@@ -45,7 +47,7 @@ pub(crate) fn run_file_decision(check: &RunFileCheck<'_>, file: &Path) -> RunFil
     {
         RunFileDecision::Copy
     };
-    return RunFileRoute { decision, destination };
+    return Ok(RunFileRoute { decision, destination });
 }
 
 /// What a run does with one file of an install root.

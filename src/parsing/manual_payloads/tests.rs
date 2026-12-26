@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::recognised_save;
 
 #[test]
 fn uncovered_archive_assets_become_manual_payloads()
@@ -44,12 +45,12 @@ fn game_saves_are_identified_per_adapter()
             .expect("bundled game package declares saves");
     };
     let sa = spec("gta-sa");
-    assert!(sa.matches_file_name("GTASAsf1.b"));
-    assert!(!sa.matches_file_name("scripts/GTASAsf1.cs"));
-    assert!(spec("gta-iv").matches_file_name("SGTA400"));
-    assert!(spec("gta-v").matches_file_name("SGTA50015"));
-    assert!(spec("saints-row-2").matches_file_name("slot1.bbsave"));
-    assert!(spec("saints-row-3").matches_file_name("sr3save_01.sr3s_pc"));
+    assert!(recognised_save(&sa, "GTASAsf1.b").is_some());
+    assert!(recognised_save(&sa, "scripts/GTASAsf1.cs").is_none());
+    assert!(recognised_save(&spec("gta-iv"), "SGTA400").is_some());
+    assert!(recognised_save(&spec("gta-v"), "SGTA50015").is_some());
+    assert!(recognised_save(&spec("saints-row-2"), "slot1.bbsave").is_some());
+    assert!(recognised_save(&spec("saints-row-3"), "sr3save_01.sr3s_pc").is_some());
 }
 
 #[test]

@@ -8,7 +8,10 @@ pub(crate) fn prune_save_snapshots(
     profile: &str,
 ) -> Result<(), AppError>
 {
-    let scope = SnapshotScope { backup_dir: &policy.backup_dir, profile, save_root: policy.save_root.as_deref() };
+    // The folder tells this game's snapshots from another's in a shared backup
+    // folder, so nothing is pruned while it cannot be looked up.
+    let save_root = policy.save_root.folder()?;
+    let scope = SnapshotScope { backup_dir: &policy.backup_dir, profile, save_root };
     return prune_snapshots(&scope, policy.retention, None);
 }
 

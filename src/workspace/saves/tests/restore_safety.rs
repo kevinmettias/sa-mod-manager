@@ -22,7 +22,7 @@ fn restore_refuses_newer_saves_and_records_safety_snapshot()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: backup_root.clone(),
         retention: SAMPLE_DEFAULT_RETENTION,
     };
@@ -62,7 +62,7 @@ fn damaged_snapshot_is_refused_before_overwriting()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: backup_root,
         retention: SAMPLE_DEFAULT_RETENTION,
     };
@@ -126,7 +126,7 @@ fn a_snapshot_cannot_restore_a_file_outside_the_save_folder()
         adapter: None,
         package_saves: Some(gta_sa_save_spec()),
         mode: SaveBackupMode::Snapshot,
-        save_root: Some(save_root.clone()),
+        save_root: SaveRootLookup::Found(save_root.clone()),
         backup_dir: backup_root.clone(),
         retention: SAMPLE_DEFAULT_RETENTION,
     };

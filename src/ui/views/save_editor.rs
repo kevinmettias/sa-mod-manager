@@ -2,9 +2,11 @@
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::super::san_andreas_mod_ui::{SaveEditorLoaded, SaveEditorRow};
-use super::{preset_list, BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, read_save, enumerate};
-use crate::capabilities::raw_view::RawView;
+use super::super::san_andreas_mod_ui::{RawTreeLine, SaveEditorLoaded, SaveEditorRow};
+use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, read_save, enumerate};
+use crate::capabilities::raw_view::{RawFieldNode, RawView};
+use std::path::Path;
+use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence};
 
 mod window_frame;
 mod edit_controls;
@@ -29,19 +31,14 @@ pub(super) const SAVE_EDITOR_HEIGHT: f32 = 640.0;
 
 pub(super) const SAVE_EDITOR_PATH_WIDTH: f32 = 420.0;
 
-pub(super) const SAVE_EDITOR_VALUE_WIDTH: f32 = 140.0;
+pub(super) const SAVE_EDITOR_VALUE_WIDTH: f32 = 160.0;
 
-pub(super) const SAVE_EDITOR_ADDRESS_WIDTH: f32 = 240.0;
+pub(super) const SAVE_EDITOR_ADDRESS_WIDTH: f32 = 300.0;
 
 pub(super) const SAVE_EDITOR_ROW_HEIGHT: f32 = 22.0;
 
-pub(super) const SAVE_EDITOR_LIST_HEIGHT: f32 = 360.0;
-
-pub(super) const SAVE_EDITOR_ERROR_RED: u8 = 200;
-
-pub(super) const SAVE_EDITOR_OK_GREEN: u8 = 150;
-
-pub(super) const SAVE_EDITOR_CHANNEL_MIN: u8 = 64;
+/// The lists fill the window, and never get shorter than this.
+pub(super) const SAVE_EDITOR_LIST_HEIGHT: f32 = 200.0;
 
 /// One deferred Save Editor action, handled after the window closure so the
 /// editor state is not borrowed by both the widgets and the edit engine.
@@ -115,7 +112,7 @@ impl SanAndreasModUi
     pub(super) fn save_editor_load_path(&mut self)
     {
         let path = self.save_editor.path_input.trim().to_string();
-        match load_save_editor(&path)
+        match load_save_editor(&path, &self.game_root())
         {
             Ok(loaded) =>
             {
@@ -179,13 +176,10 @@ impl SanAndreasModUi
                 return (summary, PathBuf::from(&report.output));
             })
         }
-        else if loaded.save.is_some()
+        else if let Some(save) = loaded.save.as_ref()
         {
-            let result = match output
-            {
-                Some(destination) => edit_save(&source, Some(destination.as_path()), None, &edits),
-                None => edit_save(&source, None, None, &edits),
-            };
+            let result =
+                edit_save(&save.codec, &source, output.map(PathBuf::as_path), None, &edits);
             result.map(|report| {
                 let summary = format!(
                     "wrote {} change(s) to {}; backup {}; checksum {}",
@@ -336,12 +330,16 @@ impl SanAndreasModUi
     }
 }
 
-pub(super) fn load_save_editor(path: &str) -> Result<SaveEditorLoaded, AppError>
+pub(super) fn load_save_editor(path: &str, game_root: &Path) -> Result<SaveEditorLoaded, AppError>
 {
     let path_buf = PathBuf::from(path);
     let bytes = std::fs::read(&path_buf)
         .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path_buf.display())))?;
-    match crate::cli::saves::layout::resolve_save_command_route(&path_buf, &bytes)?
+    // A save of the open game is read with that game's files. Any other file
+    // can still be opened; the default game folder then serves its codec.
+    let game = crate::cli::saves::layout::load_route(&path_buf, &bytes, Some(game_root))?
+        .map(|_| return game_root);
+    match crate::cli::saves::layout::resolve_save_command_route(&path_buf, &bytes, game)?
     {
         crate::cli::saves::layout::SaveCommandRoute::Interpreter(route) =>
         {
@@ -349,7 +347,7 @@ pub(super) fn load_save_editor(path: &str) -> Result<SaveEditorLoaded, AppError>
         }
         crate::cli::saves::layout::SaveCommandRoute::PackageReader =>
         {
-            let Some(route) = crate::cli::saves::layout::load_route(&path_buf, &bytes)?
+            let Some(route) = crate::cli::saves::layout::load_route(&path_buf, &bytes, game)?
             else
             {
                 return Err(AppError::Usage(format!(
@@ -360,27 +358,78 @@ pub(super) fn load_save_editor(path: &str) -> Result<SaveEditorLoaded, AppError>
             // OD7: GTA SA keeps its built-in editor; every other package
             // format opens the package-driven view. The built-in reader
             // decides by the save's own structure, not by an adapter name.
-            if let Ok(loaded) = load_builtin_save_editor(path_buf.clone())
+            return match load_builtin_save_editor(path_buf.clone())
             {
-                return Ok(loaded);
-            }
-            return load_package_save_editor(path_buf, bytes, route);
+                Ok(loaded) => Ok(loaded),
+                Err(error) =>
+                {
+                    crate::logging::log_debug!(
+                        "{} opens in the package view: {error}",
+                        path_buf.display()
+                    );
+                    load_package_save_editor(path_buf, bytes, route)
+                }
+            };
         }
     }
 }
 
 /// A package field is editable only with explicit edit bounds and a
 /// confidence that is not inferred or unknown.
-fn package_field_editable(
-    field: &crate::capabilities::save_layout::annotated::AnnotatedField,
-) -> bool
+fn package_field_editable(field: &AnnotatedField) -> bool
 {
-    return field.edit.is_some()
-        && !matches!(
-            field.confidence,
-            crate::capabilities::save_layout::annotated::Confidence::Inferred
-                | crate::capabilities::save_layout::annotated::Confidence::Unknown
-        );
+    return field.edit.is_some() && !matches!(field.confidence, Confidence::Inferred | Confidence::Unknown);
+}
+
+/// The row one package field shows; `group` is its category's number.
+fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
+{
+    let note = match (field.description.trim(), field.unit.trim())
+    {
+        (description, "" | "none") => description.to_string(),
+        ("", unit) => unit.to_string(),
+        (description, unit) => format!("{description} ({unit})"),
+    };
+    let confidence = match field.confidence
+    {
+        Confidence::Verified => "verified",
+        Confidence::Documented => "documented",
+        Confidence::Inferred => "inferred, so it cannot be edited",
+        Confidence::Unknown => "not established, so it cannot be edited",
+    };
+    return SaveEditorRow {
+        address: field.path.clone(),
+        value: crate::cli::saves::layout::display_field(field),
+        block: group,
+        kind: FieldKind::Text,
+        details: format!(
+            "{}\n{note}\ntype {} at {:#x} to {:#x}\nmeaning {confidence}\nsource: {}",
+            field.path,
+            field.kind.name(),
+            field.offset,
+            field.offset.saturating_add(field.length),
+            field.source
+        ),
+        note,
+        editable: package_field_editable(field),
+        text_input: true,
+    };
+}
+
+/// The raw view's field tree as lines, each deeper node after its parent.
+fn raw_tree_lines(raw: &RawView) -> Vec<RawTreeLine>
+{
+    fn add(nodes: Vec<RawFieldNode>, depth: usize, lines: &mut Vec<RawTreeLine>)
+    {
+        for node in nodes
+        {
+            lines.push(RawTreeLine { depth, label: node.label, field: node.field_index });
+            add(node.children, depth.saturating_add(1), lines);
+        }
+    }
+    let mut lines = Vec::new();
+    add(raw.field_tree(), 0, &mut lines);
+    return lines;
 }
 
 fn load_package_save_editor(
@@ -393,36 +442,22 @@ fn load_package_save_editor(
     let view_bytes = route.decode_bytes(&bytes)?;
     let mut rows = Vec::new();
     let mut originals = BTreeMap::new();
+    let mut categories: BTreeMap<String, usize> = BTreeMap::new();
     for field in &annotated.fields
     {
-        let value = crate::cli::saves::layout::display_field(field);
-        let editable = package_field_editable(field);
-        let metadata = format!(
-            "{:#x}..{:#x} {} unit={} confidence={:?} source={}",
-            field.offset,
-            field.offset.saturating_add(field.length),
-            field.kind.name(),
-            field.unit,
-            field.confidence,
-            field.source
-        );
-        originals.insert(field.path.clone(), value.clone());
-        rows.push(SaveEditorRow {
-            address: field.path.clone(),
-            value,
-            block: 0,
-            kind: FieldKind::Text,
-            metadata: Some(metadata),
-            editable,
-            text_input: true,
-        });
+        let next = categories.len();
+        let group = *categories.entry(field.category.clone()).or_insert(next);
+        let row = package_row(field, group);
+        originals.insert(row.address.clone(), row.value.clone());
+        rows.push(row);
     }
+    let groups = categories.into_iter().map(|(name, number)| return (number, name)).collect();
     let checksum = annotated.checksum.as_ref().map(|checksum| {
         return format!(
-            "{} {:#010x} ({})",
+            "{} {:#010x} {}",
             checksum.algorithm,
             checksum.stored,
-            if checksum.verified { "ok" } else { "mismatch" }
+            if checksum.verified { "ok" } else { "does not match" }
         );
     });
     let regions: Vec<String> = annotated
@@ -438,28 +473,30 @@ fn load_package_save_editor(
     let package_name = annotated
         .package
         .as_ref()
-        .map(|package| return format!("{} {} {}", package.id, package.version, package.content_identity))
+        .map(|package| return format!("{} {}", package.id, package.version))
         .unwrap_or_else(|| return "unknown package".to_string());
-    let format = annotated.format.clone();
     let summary = format!(
-        "package {package_name}; format {format}; checksum {}; {} field(s); {} region(s)",
+        "{} read by package {package_name}; checksum {}; {} fields, {} of them editable",
+        annotated.format,
         checksum.as_deref().unwrap_or("none"),
-        annotated.fields.len(),
-        annotated.regions.len()
+        rows.len(),
+        rows.iter().filter(|row| return row.editable).count()
     );
     let raw = RawView::build(view_bytes, annotated.clone());
+    let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
         path: path_buf,
         save: None,
+        presets: Vec::new(),
         package: Some(super::super::san_andreas_mod_ui::SaveEditorPackage {
             route,
             annotated,
             original: bytes,
-            format,
-            checksum,
         }),
         rows,
+        groups,
         raw,
+        raw_tree,
         originals,
         summary,
         notes: Vec::new(),
@@ -469,10 +506,11 @@ fn load_package_save_editor(
 
 fn load_builtin_save_editor(path_buf: PathBuf) -> Result<SaveEditorLoaded, AppError>
 {
-    let save = read_save(&path_buf)?;
+    let save = read_save(&path_buf, None)?;
+    let presets = save.codec.presets()?;
     let mut rows = Vec::new();
     let mut originals = BTreeMap::new();
-    for entry in enumerate(&save)
+    for entry in enumerate(&save)?
     {
         let Ok(field) = resolve(&save, &entry.address) else {
             continue;
@@ -483,7 +521,8 @@ fn load_builtin_save_editor(path_buf: PathBuf) -> Result<SaveEditorLoaded, AppEr
             value: entry.value,
             block: field.block,
             kind: field.kind,
-            metadata: None,
+            note: String::new(),
+            details: String::new(),
             editable: true,
             text_input: false,
         });
@@ -497,18 +536,28 @@ fn load_builtin_save_editor(path_buf: PathBuf) -> Result<SaveEditorLoaded, AppEr
     let version = read_named("header.version");
     let save_name = read_named("header.name");
     let summary = format!(
-        "{} block(s); checksum {}; version {version}; name `{save_name}`",
+        "\"{save_name}\", version {version}; checksum {}; {} blocks, {} fields",
+        if save.checksum_ok() { "ok" } else { "does not match" },
         save.blocks.len(),
-        if save.checksum_ok() { "ok" } else { "mismatch" }
+        rows.len()
     );
+    let groups = save
+        .blocks
+        .iter()
+        .map(|block| return (block.number, format!("{:2} {}", block.number, block.name)))
+        .collect();
     let notes = save.notes.clone();
     let raw = crate::capabilities::raw_view::raw_view_for_save(&path_buf, &save.bytes)?;
+    let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
         path: path_buf,
         save: Some(save),
+        presets,
         package: None,
         rows,
+        groups,
         raw,
+        raw_tree,
         originals,
         summary,
         notes,
@@ -534,6 +583,7 @@ mod tests
         return root;
     }
 
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn gta_iv_package_fixture() -> Vec<u8>
     {
         let mut bytes = vec![0u8; 0x110];
@@ -572,13 +622,13 @@ mod tests
         let path = root.join("SGTA400");
         std::fs::write(&path, gta_iv_package_fixture())
             .expect("write GTA IV package save");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("GTA IV package save editor loads");
         assert!(loaded.save.is_none(), "GTA IV must not use the GTA SA reader");
         let package = loaded.package.as_ref().expect("GTA IV package view");
         assert_eq!(package.route.package.id, "gta-iv");
-        assert_eq!(package.format, "pc-save");
-        assert!(package.checksum.is_some(), "package checksum state is shown");
+        assert_eq!(package.annotated.format, "pc-save");
+        assert!(package.annotated.checksum.is_some(), "package checksum state is shown");
         assert!(!loaded.regions.is_empty(), "package regions are shown");
         assert!(loaded.summary.contains("package gta-iv"));
         assert!(!loaded.rows.is_empty());
@@ -586,8 +636,8 @@ mod tests
             loaded
                 .rows
                 .iter()
-                .any(|row| return row.metadata.as_deref().is_some_and(|text| return text.contains("confidence="))),
-            "package rows carry byte range and confidence metadata"
+                .any(|row| return row.details.contains("source: ")),
+            "package rows say where a field is and who established it"
         );
         let version = loaded
             .rows
@@ -645,7 +695,7 @@ mod tests
         let path = root.join("SGTA400");
         std::fs::write(&path, gta_iv_package_fixture())
             .expect("write GTA IV package save");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("GTA IV package save loads");
         let package = loaded.package.as_ref().expect("package view");
         let money_row = loaded
@@ -655,7 +705,7 @@ mod tests
             .expect("GTA IV player.money row");
         assert!(money_row.editable, "documented bounded field is editable");
         assert!(money_row.text_input);
-        assert!(money_row.metadata.as_deref().is_some_and(|text| return text.contains("0x")));
+        assert!(money_row.details.contains("0x"));
 
         let output = root.join("derived-save");
         let edits = vec![("player.money".to_string(), "123456".to_string())];
@@ -716,6 +766,7 @@ mod tests
     }
 
     #[test]
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn save_editor_opens_gta_v_package_saves_through_the_decode_codec()
     {
         let root = fixture_root("gta-v");
@@ -737,12 +788,12 @@ mod tests
         let mut bytes = header;
         bytes.extend_from_slice(b"PSIN0123456789ab");
         std::fs::write(&path, bytes).expect("write GTA V plaintext save");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("GTA V package save editor loads through its decode codec");
         assert!(loaded.save.is_none(), "GTA V must use the package view");
         let package = loaded.package.as_ref().expect("GTA V package view");
         assert_eq!(package.route.package.id, "gta-v");
-        assert_eq!(package.format, "pc-save");
+        assert_eq!(package.annotated.format, "pc-save");
         let title_row = loaded
             .rows
             .iter()
@@ -759,12 +810,12 @@ mod tests
         let root = fixture_root("sr3");
         let path = root.join("sr3save_00.sr3s_pc");
         std::fs::write(&path, vec![0u8; 108_776]).expect("write SR3 sample save");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("SR3 package save editor loads");
         assert!(loaded.save.is_none(), "SR3 must use the package view");
         let package = loaded.package.as_ref().expect("SR3 package view");
         assert_eq!(package.route.package.id, "saints-row-3");
-        assert_eq!(package.format, "sr3s-pc");
+        assert_eq!(package.annotated.format, "sr3s-pc");
         assert!(!loaded.rows.is_empty());
         assert!(
             loaded
@@ -791,12 +842,12 @@ mod tests
             .join("fixtures")
             .join("sample.bbsave");
         std::fs::copy(&fixture, &path).expect("copy SR2 fixture");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("SR2 routed save editor loads");
         assert!(loaded.save.is_none(), "SR2 must use the package view");
         let package = loaded.package.as_ref().expect("SR2 package view");
         assert_eq!(package.route.package.id, "saints-row-2");
-        assert_eq!(package.format, "bbsave");
+        assert_eq!(package.annotated.format, "bbsave");
         assert!(
             package
                 .annotated
@@ -822,7 +873,7 @@ mod tests
         let path = root.join("GTASAsf1.b");
         std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing())
             .expect("write GTA SA sample save");
-        let loaded = load_save_editor(&path.display().to_string())
+        let loaded = load_save_editor(&path.display().to_string(), Path::new(""))
             .expect("GTA SA built-in save editor loads");
         assert!(loaded.save.is_some(), "GTA SA keeps the built-in editor");
         assert!(loaded.package.is_none());
