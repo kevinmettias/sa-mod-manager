@@ -51,11 +51,19 @@ impl Drop for Install
 }
 
 /// A shipped module, run the way the host runs a package's module.
-pub(super) fn shipped_codec(codec_id: &str, module: &str) -> ExternalCodec
+/// The codec as the package that owns it ships it: `<package>.<codec>`.
+pub(super) fn shipped_codec(codec_id: &str) -> ExternalCodec
 {
+    let (package, _) = codec_id.split_once('.').expect("a codec id starts with its package");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages").join(package);
+    let module_path = ["codecs.wasm", "domain.wasm"]
+        .into_iter()
+        .map(|module| return folder.join(module))
+        .find(|module| return module.is_file())
+        .expect("the package ships a module");
     return ExternalCodec {
         codec_id: codec_id.to_string(),
-        module_path: Path::new(env!("CARGO_MANIFEST_DIR")).join("modules").join(module),
+        module_path,
         contract: EXTERNAL_CODEC_CONTRACT.to_string(),
     };
 }
@@ -63,7 +71,7 @@ pub(super) fn shipped_codec(codec_id: &str, module: &str) -> ExternalCodec
 fn saints_row_2_map(install: &Install) -> Result<Option<MapImage>, PluginError>
 {
     return sa_mod_manager_plugin_host::map_image(
-        &shipped_codec("saints-row-2.peg-pc", "saints-row-2.peg.wasm"),
+        &shipped_codec("saints-row-2.peg-pc"),
         &install.root,
         None,
         Some(TEXTURE),

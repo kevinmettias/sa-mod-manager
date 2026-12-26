@@ -290,6 +290,19 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
             save.assert_done_equals("pigeons", "stats.pigeons_exterminated");
             save.assert_done_equals("unique_stunt_jumps", "stats.unique_stunt_jumps_completed");
             save.assert_done_equals("car_thefts", "stats.cars_sold_to_stevie");
+            // The game's own table of what counts must add up to its percentage.
+            let own_table: f64 = (0..8)
+                .map(|index| {
+                    let value = |name| save.number(&format!("completion.category[{index}].{name}"));
+                    return value("weight") * value("done") / value("total");
+                })
+                .sum();
+            let stored = save.number("stats.game_progress");
+            assert!(
+                (own_table - stored).abs() < 0.001,
+                "{}: the completion table gives {own_table}, the game says {stored}",
+                save.save.display()
+            );
             save.assert_map(1024, 280);
             return;
         }

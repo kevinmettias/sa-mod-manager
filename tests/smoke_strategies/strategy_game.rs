@@ -22,6 +22,11 @@ pub struct Strategies<'a>
     pub order: Option<&'a str>,
     /// The conflict plugin's answer; `None` selects the built-in `path`.
     pub conflicts: Option<&'a str>,
+    /// The deployment plugin's answer for every file; `None` selects no
+    /// deployment strategy.
+    pub deployment: Option<&'a str>,
+    /// What a plugin that checks deployment plans answers; `None` declares none.
+    pub verdict: Option<&'a str>,
     /// Whether the game runs ModLoader and each mod installs a folder of its
     /// own there instead of the shared file.
     pub has_loader: bool,
@@ -76,11 +81,12 @@ impl StrategyGame
         let package = &self.package;
         fs::create_dir_all(package.join("plugins")).expect("create package folder");
         let infrastructure = if strategies.has_loader { ", \"infrastructure\"" } else { "" };
+        let deployment = if strategies.deployment.is_some() { ", \"deployment\"" } else { "" };
         write(
             package,
             "package.toml",
             &format!(
-                "id = \"strategy-seventh\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"strategy-seventh\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\", \"strategies\", \"load-order\", \"conflicts\"{infrastructure}]\ndepends = []\n"
+                "id = \"strategy-seventh\"\nversion = \"0.1.0\"\ncontract = \"1.0-draft\"\nadapter = \"strategy-seventh\"\ncapabilities = [\"game\", \"discovery\", \"placement\", \"variants\", \"plugins\", \"strategies\", \"load-order\", \"conflicts\"{infrastructure}{deployment}]\ndepends = []\n"
             ),
         );
         write(package, "discovery.toml", "[discovery]\nexecutables = [\"StrategySeventh.exe\"]\n");
@@ -117,6 +123,22 @@ impl StrategyGame
         write(package, "load-order.toml", &format!("[load_order]\nstrategy = \"{order}\"\n"));
         let conflicts = if strategies.conflicts.is_some() { "seventh-conflicts" } else { "path" };
         write(package, "conflicts.toml", &format!("[conflicts]\nstrategy = \"{conflicts}\"\n"));
+        if let Some(answer) = strategies.deployment
+        {
+            write(package, "deployment.toml", "[deployment]\nstrategy = \"seventh-deployment\"\n");
+            append(package, "plugins.toml", &plugin_table("deployment", "resolve_deployment"));
+            append(
+                package,
+                "strategies.toml",
+                "\n[[strategy]]\nid = \"seventh-deployment\"\nconcern = \"deployment\"\nplugin = \"seventh.deployment\"\n",
+            );
+            write_answering_module(&package.join("plugins/deployment.wasm"), answer);
+        }
+        if let Some(answer) = strategies.verdict
+        {
+            append(package, "plugins.toml", &plugin_table("verdict", "validate_deployment_plan"));
+            write_answering_module(&package.join("plugins/verdict.wasm"), answer);
+        }
         write_answering_module(&package.join("plugins/order.wasm"), strategies.order.unwrap_or("{}"));
         write_answering_module(&package.join("plugins/conflicts.wasm"), strategies.conflicts.unwrap_or("{}"));
     }
@@ -386,6 +408,20 @@ fn managed_priorities(root: &Path) -> BTreeMap<String, i32>
             return (folder.trim().to_string(), priority);
         })
         .collect();
+}
+
+/// The declaration of one more plugin of the package, `seventh.<name>`.
+fn plugin_table(name: &str, operation: &str) -> String
+{
+    return format!(
+        "\n[[plugin]]\nid = \"seventh.{name}\"\nmodule = \"plugins/{name}.wasm\"\ncontract = \"1.0\"\noperations = [\"{operation}\"]\n"
+    );
+}
+
+fn append(package: &Path, name: &str, text: &str)
+{
+    let written = fs::read_to_string(package.join(name)).expect("read the package file");
+    write(package, name, &format!("{written}{text}"));
 }
 
 fn write(package: &Path, name: &str, text: &str)

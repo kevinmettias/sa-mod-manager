@@ -1,0 +1,85 @@
+//! Answers several packages give: a picture, and the identity of the files an
+//! answer came from.
+
+use crate::failure::refuse;
+use crate::host_files::contained_file_sha256;
+use serde_json::{Value, json};
+
+/// Leave bytes in this module's memory for the host to read and return their
+/// place as `(ptr << 32) | len`. The host drops the whole module afterwards.
+#[allow(clippy::arithmetic_side_effects, unsafe_code)]
+pub(crate) fn leak_to_host(mut bytes: Vec<u8>) -> i64
+{
+    let ptr = bytes.as_mut_ptr();
+    let len = bytes.len();
+    std::mem::forget(bytes);
+    let ptr = ptr as usize as u32;
+    let len = u32::try_from(len).unwrap_or(0);
+    let packed = (u64::from(ptr) << 32) | u64::from(len);
+    return packed as i64;
+}
+
+/// Answer `map_image` with pixels that stay in this module's memory. The host
+/// copies them out once; putting them in the JSON would hold them three times.
+pub fn image_response(width: u32, height: u32, rgba: Vec<u8>) -> Value
+{
+    let packed = leak_to_host(rgba).to_ne_bytes();
+    let packed = u64::from_ne_bytes(packed);
+    return json!({
+        "image": {
+            "width": width,
+            "height": height,
+            "rgba_ptr": packed >> 32,
+            "rgba_len": packed & u64::from(u32::MAX),
+        }
+    });
+}
+
+pub fn file_identity(path: &str) -> Value
+{
+    let hash = contained_file_sha256(path)
+        .unwrap_or_else(|| refuse(format!("the game folder has no readable `{path}`")));
+    return json!({ "identity": hash });
+}
+
+/// Identity of a picture kept in several files: the hash of their hashes, so no
+/// second copy of the pixels is needed.
+pub fn parts_identity(parts: &[&[u8]]) -> Value
+{
+    let hashes: Vec<String> = parts
+        .iter()
+        .map(|part| return sa_mod_manager_content_identity::sha256_bytes(part))
+        .collect();
+    let identity = sa_mod_manager_content_identity::sha256_bytes(hashes.join(" ").as_bytes());
+    return json!({ "identity": identity });
+}
+
+/// Identity of the files a codec reads: the one file's hash, or the hash of all
+/// their hashes.
+pub fn files_identity(paths: &[String]) -> Value
+{
+    let hashes: Vec<String> = paths
+        .iter()
+        .map(|path| {
+            return contained_file_sha256(path).unwrap_or_else(|| {
+                refuse(format!("the game folder has no readable `{path}`"))
+            });
+        })
+        .collect();
+    let identity = match hashes.as_slice()
+    {
+        [only] => only.clone(),
+        _ => sa_mod_manager_content_identity::sha256_bytes(hashes.join(" ").as_bytes()),
+    };
+    return json!({ "identity": identity });
+}
+
+/// Paths as the host reads them, with forward slashes.
+#[must_use]
+pub fn path_strings(paths: Vec<std::path::PathBuf>) -> Vec<String>
+{
+    return paths
+        .into_iter()
+        .map(|path| return path.to_string_lossy().replace('\\', "/"))
+        .collect();
+}

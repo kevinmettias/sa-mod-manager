@@ -1,4 +1,4 @@
-//! Marker positions read by the shipped WebAssembly module. The fixtures use the
+//! Marker positions read by each package's shipped WebAssembly module. The fixtures use the
 //! games' real file framing with made-up places.
 
 use super::map_images::{Install, shipped_codec};
@@ -8,7 +8,7 @@ use sa_mod_manager_plugin_host::MarkerPosition;
 fn positions(install: &Install, codec_id: &str) -> Result<Vec<MarkerPosition>, String>
 {
     return sa_mod_manager_plugin_host::marker_positions(
-        &shipped_codec(codec_id, "gta-sa.positions.wasm"),
+        &shipped_codec(codec_id),
         install.root(),
     )
     .map_err(|err| return err.to_string())
@@ -18,7 +18,7 @@ fn positions(install: &Install, codec_id: &str) -> Result<Vec<MarkerPosition>, S
 fn identity(install: &Install, codec_id: &str) -> String
 {
     return sa_mod_manager_plugin_host::source_identity(
-        &shipped_codec(codec_id, "gta-sa.positions.wasm"),
+        &shipped_codec(codec_id),
         install.root(),
         None,
         None,
@@ -134,7 +134,7 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
     ]
     {
         let error = sa_mod_manager_plugin_host::map_image(
-            &shipped_codec(codec_id, "gta-v.save.wasm"),
+            &shipped_codec(codec_id),
             install.root(),
             None,
             None,

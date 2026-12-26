@@ -5,7 +5,7 @@ use super::annotated::FieldType;
 
 mod add;
 mod overlap;
-use self::add::{AddScope, collect_field_types, validate_location_add};
+use self::add::{AddScope, collect_field_types, validate_location_add, validate_when};
 use self::overlap::{ElementSpan, bit_mask, validate_element_overlaps};
 use super::schema::{
     ArraySchema, ChecksumAlgorithm, ChecksumSchema, CountSchema, EditSchema, ElementSchema,
@@ -143,6 +143,7 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             current_field: Some(index),
         };
         validate_location_add(format, &field.at, &scope, &context)?;
+        validate_when(format, field.when.as_ref(), &scope, &context)?;
     }
     for array in &format.array
     {
@@ -516,6 +517,13 @@ fn validate_struct_element_fields(
                 &format!("{context}: duplicate element field path"),
             ));
         }
+        if field.when.is_some()
+        {
+            return Err(format_error(
+                format,
+                &format!("{context}: `when` belongs to the whole array"),
+            ));
+        }
         let LocationSchema::Absolute(offset) = field.at else
         {
             return Err(format_error(
@@ -611,6 +619,7 @@ fn validate_array(
         current_field: None,
     };
     validate_location_add(format, &array.at, &scope, &context)?;
+    validate_when(format, array.when.as_ref(), &scope, &context)?;
     let element_width = validate_element(format, array)?;
     if let Some(stride) = array.stride
     {

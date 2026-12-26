@@ -1,0 +1,17 @@
+[package]
+name = "sa-mod-manager-package-runtime-loaders"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the runtime-loaders package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+sa-mod-manager-modloader-ini = { path = "../../sa-mod-manager-modloader-ini" }
+serde_json = "1"

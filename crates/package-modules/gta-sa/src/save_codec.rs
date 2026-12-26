@@ -1,13 +1,7 @@
-//! Guest JSON operations for the package-declared save editor plugin.
+//! The `save_codec` operation: reading and editing a save.
 
+use sa_mod_manager_wasm_codec_guest::request::{decode_hex, encode_hex, text as request_text};
 use serde_json::{Value, json};
-
-use super::{decode_hex, encode_hex};
-
-fn request_text<'a>(request: &'a Value, key: &str) -> &'a str
-{
-    return request.get(key).and_then(Value::as_str).unwrap_or_default();
-}
 
 fn request_bytes(request: &Value, key: &str) -> Result<Vec<u8>, Value>
 {
@@ -49,7 +43,7 @@ fn edits_from_request(request: &Value) -> Vec<(String, String)>
         .unwrap_or_default();
 }
 
-pub(super) fn handle(request: &Value) -> Value
+pub(crate) fn handle(request: &Value) -> Value
 {
     let action = request_text(request, "action");
     return match action

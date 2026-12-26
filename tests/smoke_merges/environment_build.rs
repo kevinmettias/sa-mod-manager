@@ -1,6 +1,8 @@
 //! `environment build` writes the merge into the isolated root and records it.
 
-use super::fixture::{JOINED_BYTES, MergeAnswer, MergeFixture, SECOND_BYTES, SHARED, STOCK_BYTES};
+use super::fixture::{
+    ARCHIVE, JOINED_BYTES, MergeAnswer, MergeFixture, SECOND_BYTES, SHARED, STOCK_BYTES, archive_with,
+};
 
 fn is_stale(fixture: &MergeFixture) -> bool
 {
@@ -20,6 +22,22 @@ fn an_environment_holds_the_merge_and_verifies()
 
     assert_eq!(fixture.environment_file(SHARED), JOINED_BYTES);
     assert_eq!(fixture.game_file(SHARED), STOCK_BYTES, "the installed game is not touched");
+    fixture.succeed(&["environment", "verify", "default"]);
+    assert!(!is_stale(&fixture), "a fresh build is current");
+    fixture.remove();
+}
+
+#[test]
+fn an_environment_holds_the_merge_in_the_archive_its_copies_go_into()
+{
+    let fixture = MergeFixture::new("merge-environment-archived", &[("merge-game.joiner", MergeAnswer::Joined)]);
+    fixture.put_files_into_an_archive();
+
+    fixture.succeed(&["environment", "build", "default"]);
+
+    assert_eq!(fixture.environment_file(ARCHIVE), archive_with(JOINED_BYTES));
+    assert_eq!(fixture.environment_file(SHARED), STOCK_BYTES, "the loose file of that name is the game's");
+    assert_eq!(fixture.game_file(ARCHIVE), archive_with(b"the game's bytes"), "the installed game is not touched");
     fixture.succeed(&["environment", "verify", "default"]);
     assert!(!is_stale(&fixture), "a fresh build is current");
     fixture.remove();

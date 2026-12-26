@@ -1,7 +1,7 @@
 //! The mounts, file overlays and edited archives of a plan, kept so that the later mod wins across the three kinds.
 
 use super::{AppError, Path, PathBuf, VfsArchiveEdit, VfsEditedArchive, VfsFile, VfsMount};
-use crate::planning::ArchiveReplacement;
+use crate::planning::{ArchiveEdits, ArchiveReplacement, OwedArchiveEdit, OwedArchiveEdits};
 use crate::prelude::{BTreeMap, BTreeSet};
 
 /// A plan being built in deployment order.
@@ -11,38 +11,35 @@ use crate::prelude::{BTreeMap, BTreeSet};
 /// file overlay would beat a later mod's whole folder, so it is dropped when
 /// the folder brings the same file.
 ///
-/// An edited archive is one more file overlay, made from whatever is at its
-/// path when the first mod file goes into it. As in a run, a mod that later
-/// brings the archive whole replaces it with everything put into it.
+/// An edited archive is one more file overlay. As in a run, archives are
+/// filled last, and a mod that brings an archive whole replaces it with
+/// everything earlier mods put into it.
 #[derive(Debug, Default)]
 pub(super) struct LayeredOverlay
 {
     mounts: Vec<VfsMount>,
     files: Vec<VfsFile>,
-    /// By [`target_key`] of the archive's path.
-    archives: BTreeMap<String, VfsEditedArchive>,
-    /// The mod file last laid at each path, alone or in a folder, by
-    /// [`target_key`].
+    owed: OwedArchiveEdits,
+    /// The file last laid at each path, alone or in a folder, by [`target_key`].
     placed: BTreeMap<String, PathBuf>,
-    /// Edits a later mod's whole archive replaced.
-    notes: Vec<String>,
 }
 
 /// What a finished overlay holds.
+#[derive(Debug)]
 pub(super) struct OverlayLayers
 {
     pub(super) mounts: Vec<VfsMount>,
     pub(super) files: Vec<VfsFile>,
     pub(super) archives: Vec<VfsEditedArchive>,
-    pub(super) notes: Vec<String>,
 }
 
 impl LayeredOverlay
 {
-    /// Lay one file over everything added so far.
+    /// Lay one mod file over everything added so far.
     pub(super) fn push_file(&mut self, file: VfsFile)
     {
-        self.place(&file.mod_id, PathBuf::from(&file.source), &file.target);
+        self.owed.forget_archive(Path::new(&file.target));
+        self.placed.insert(target_key(&file.target), PathBuf::from(&file.source));
         self.files.push(file);
     }
 
@@ -54,91 +51,97 @@ impl LayeredOverlay
         self.files.retain(|file| return !covered.contains(&target_key(&file.target)));
         for (source, target) in brought
         {
-            self.place(&mount.mod_id, source, &target);
+            self.owed.forget_archive(Path::new(&target));
+            self.placed.insert(target_key(&target), source);
         }
         self.mounts.push(mount);
     }
 
-    /// Put a mod file into the archive at its path: the copy an earlier mod
-    /// laid there, or else the game's own.
-    pub(super) fn edit_archive(
-        &mut self,
-        game_root: &Path,
-        mod_id: &str,
-        edit: ArchiveReplacement,
-    ) -> Result<(), AppError>
+    /// Put a mod file, which would lie at `target`, into an archive instead.
+    pub(super) fn push_archive_edit(&mut self, mod_id: &str, target: &str, edit: ArchiveReplacement)
     {
-        let target = edit.archive.to_string_lossy().replace('\\', "/");
-        let key = target_key(&target);
-        let planned = VfsArchiveEdit {
-            mod_id: mod_id.to_string(),
-            entry: edit.entry,
-            payload: edit.payload.display().to_string(),
-        };
-        if let Some(known) = self.archives.get_mut(&key)
-        {
-            known.edits.push(planned);
-            return Ok(());
-        }
-        let archive = self.placed.get(&key).cloned().unwrap_or_else(|| return game_root.join(&edit.archive));
-        if !archive.is_file()
-        {
-            return Err(AppError::Usage(format!(
-                "`{mod_id}` cannot put {} into {target}: neither the game nor a mod before it has that archive",
-                edit.payload.display()
-            )));
-        }
-        // The edited copy covers the loose one it is made from.
-        self.files.retain(|file| return target_key(&file.target) != key);
-        self.archives.insert(key, VfsEditedArchive {
-            target,
-            archive: archive.display().to_string(),
-            edits: vec![planned],
-        });
-        return Ok(());
+        self.owed.owe(OwedArchiveEdit { mod_id: mod_id.to_string(), target: PathBuf::from(target), edit });
     }
 
-    /// The mod file the game sees at `target`. An archive with mod files put
-    /// into it is no mod's own any more.
-    pub(super) fn mod_file_at(&self, target: &str) -> Option<&Path>
+    /// The file whose bytes the game reads for `target`: the one that goes into
+    /// an archive for it, or else the one at the path.
+    pub(super) fn deciding_file(&self, target: &Path) -> Option<&Path>
     {
-        let key = target_key(target);
-        if self.archives.contains_key(&key)
+        if let Some(owed) = self.owed.deciding(target)
         {
-            return None;
+            return Some(&owed.edit.payload);
         }
-        return self.placed.get(&key).map(PathBuf::as_path);
+        return self.placed.get(&target_key(&target.to_string_lossy())).map(PathBuf::as_path);
     }
 
-    pub(super) fn into_layers(self) -> OverlayLayers
+    /// Lay a file the manager made where the mod file it was made from goes:
+    /// into the same archive, or over it. It brings no archive of a mod's, so
+    /// nothing that goes into one is forgotten.
+    pub(super) fn push_generated(&mut self, target: &Path, file: VfsFile)
     {
-        return OverlayLayers {
-            mounts: self.mounts,
-            files: self.files,
-            archives: self.archives.into_values().collect(),
-            notes: self.notes,
-        };
+        let source = PathBuf::from(&file.source);
+        if let Some(decided) = self.owed.deciding(target).cloned()
+        {
+            let edit = ArchiveReplacement { payload: source, ..decided.edit };
+            self.owed.owe(OwedArchiveEdit { edit, ..decided });
+            return;
+        }
+        self.placed.insert(target_key(&file.target), source);
+        self.files.push(file);
     }
 
-    fn place(&mut self, mod_id: &str, source: PathBuf, target: &str)
+    /// The finished layers. An archive is edited as the last mod to bring it
+    /// left it, or else as the game has it.
+    pub(super) fn into_layers(mut self, game_root: &Path) -> Result<OverlayLayers, AppError>
     {
-        let key = target_key(target);
-        if let Some(replaced) = self.archives.remove(&key)
+        let mut archives = Vec::new();
+        for wanted in self.owed.by_archive()
         {
-            let mut mods: Vec<&str> = replaced.edits.iter().map(|edit| return edit.mod_id.as_str()).collect();
-            mods.dedup();
-            self.notes.push(format!(
-                "{mod_id}: its {target} replaces the archive whole, without the {} file(s) put into it before ({})",
-                replaced.edits.len(),
-                mods.join(", ")
-            ));
+            let target = wanted.archive.to_string_lossy().replace('\\', "/");
+            let key = target_key(&target);
+            let archive = self
+                .placed
+                .get(&key)
+                .cloned()
+                .unwrap_or_else(|| return game_root.join(&wanted.archive));
+            if !archive.is_file()
+            {
+                return Err(missing_archive(&wanted, &target));
+            }
+            // The edited copy covers the loose one it is made from.
+            self.files.retain(|file| return target_key(&file.target) != key);
+            archives.push(VfsEditedArchive {
+                target,
+                archive: archive.display().to_string(),
+                edits: wanted.edits.into_iter().map(planned_edit).collect(),
+            });
         }
-        self.placed.insert(key, source);
+        return Ok(OverlayLayers { mounts: self.mounts, files: self.files, archives });
     }
+}
+
+fn planned_edit(owed: OwedArchiveEdit) -> VfsArchiveEdit
+{
+    return VfsArchiveEdit {
+        mod_id: owed.mod_id,
+        entry: owed.edit.entry,
+        payload: owed.edit.payload.display().to_string(),
+    };
+}
+
+fn missing_archive(wanted: &ArchiveEdits, target: &str) -> AppError
+{
+    let (mod_id, file) = wanted
+        .edits
+        .last()
+        .map_or_else(Default::default, |owed| return (owed.mod_id.clone(), owed.target.display().to_string()));
+    return AppError::Usage(format!(
+        "`{mod_id}` cannot put {file} into {target}: neither the game nor a mod has that archive"
+    ));
 }
 
 /// One path under any spelling, folded as a run folds its destinations.
 fn target_key(target: &str) -> String
 {
-    return target.to_lowercase();
+    return target.replace('\\', "/").to_lowercase();
 }

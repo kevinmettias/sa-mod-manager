@@ -2677,6 +2677,7 @@ dependencies = [
  "sa-mod-manager-gta-iv-save",
  "sa-mod-manager-gta-sa-save",
  "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-module-builder",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
  "sa-mod-manager-volition-codecs",
@@ -2810,6 +2811,104 @@ dependencies = [
 ]
 
 [[package]]
+name = "sa-mod-manager-module-builder"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-content-identity",
+ "toml",
+]
+
+[[package]]
+name = "sa-mod-manager-package-gta-iv"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-gta-iv-save",
+ "sa-mod-manager-rage-codecs",
+ "sa-mod-manager-rage-package",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-gta-sa"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
+ "sa-mod-manager-cleo-runtime",
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-gta-sa-codec",
+ "sa-mod-manager-gta-sa-img",
+ "sa-mod-manager-gta-sa-readme",
+ "sa-mod-manager-gta-sa-save",
+ "sa-mod-manager-gta-sa-version",
+ "sa-mod-manager-special-k",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-gta-v"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-rage-package",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-runtime-loaders"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-modloader-ini",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-saints-row-2"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-saints-row-3"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-archive-plan",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-saints-row-3-remastered"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
 name = "sa-mod-manager-plugin-host"
 version = "0.1.0"
 dependencies = [
@@ -2877,21 +2976,9 @@ name = "sa-mod-manager-wasm-codec-guest"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-archive-plan",
- "sa-mod-manager-cleo-runtime",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
- "sa-mod-manager-game-doctors",
- "sa-mod-manager-gta-iv-save",
- "sa-mod-manager-gta-sa-codec",
- "sa-mod-manager-gta-sa-img",
- "sa-mod-manager-gta-sa-readme",
- "sa-mod-manager-gta-sa-save",
- "sa-mod-manager-gta-sa-version",
- "sa-mod-manager-gta-v-codec",
- "sa-mod-manager-modloader-ini",
  "sa-mod-manager-rage-codecs",
- "sa-mod-manager-rage-package",
- "sa-mod-manager-special-k",
  "sa-mod-manager-volition-codecs",
  "serde_json",
 ]

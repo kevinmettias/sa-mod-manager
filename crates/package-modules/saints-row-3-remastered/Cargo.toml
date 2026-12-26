@@ -1,0 +1,16 @@
+[package]
+name = "sa-mod-manager-package-saints-row-3-remastered"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the Saints Row: The Third Remastered package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+serde_json = "1"

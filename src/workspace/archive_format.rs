@@ -51,8 +51,8 @@ struct Listing
     entries: Vec<ListedEntry>,
 }
 
-/// Write the archive with `edits` applied to `staged`, a new file in the
-/// archive's own folder. Of several edits of one entry the last one counts.
+/// Write the archive with `edits` applied to `staged`, a new file. Of several
+/// edits of one entry the last one counts.
 /// The archive itself is only read. On failure `staged` is not left behind.
 pub(crate) fn write_edited_archive(
     plugins: &PluginsSpec,
@@ -99,11 +99,10 @@ fn last_of_each_entry<'a>(edits: &[ArchiveEdit<'a>]) -> Vec<ArchiveEdit<'a>>
     return kept;
 }
 
-/// The plugin that claims an archive's extension, with the folder it may read.
+/// The plugin that claims an archive's extension.
 struct ArchiveReader<'a>
 {
     plugin: &'a ExternalPluginSpec,
-    folder: PathBuf,
 }
 
 impl<'a> ArchiveReader<'a>
@@ -120,22 +119,25 @@ impl<'a> ArchiveReader<'a>
                 archive.display()
             ));
         })?;
-        let folder = std::path::absolute(crate::reporting::containing_directory(archive))
-            .with_context(|| format!("resolve the folder of {}", archive.display()))?;
-        return Ok(Self { plugin, folder });
+        return Ok(Self { plugin });
     }
 
+    /// Ask about one file, which is all the plugin is told of. It may read the
+    /// folder that file lies in: an edited copy is not always beside its
+    /// original.
     fn ask(&self, archive: &Path, mut request: serde_json::Value) -> Result<serde_json::Value, AppError>
     {
+        let folder = std::path::absolute(crate::reporting::containing_directory(archive))
+            .with_context(|| format!("resolve the folder of {}", archive.display()))?;
         let name = archive.file_name().unwrap_or_default();
         if let Some(fields) = request.as_object_mut()
         {
-            fields.insert("root".to_string(), slash_text(&self.folder));
-            fields.insert("path".to_string(), slash_text(&self.folder.join(name)));
+            fields.insert("root".to_string(), slash_text(&folder));
+            fields.insert("path".to_string(), slash_text(&folder.join(name)));
         }
         let answer = CodecSet::invoke_plugin(
             self.plugin,
-            &self.folder,
+            &folder,
             PluginOperation::ArchiveFormat.id(),
             &request,
         )?;

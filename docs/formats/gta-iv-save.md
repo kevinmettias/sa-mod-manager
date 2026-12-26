@@ -104,7 +104,6 @@ Sources:
   *Confidence: verified for the two playthroughs; that every new game starts the
   pigeons at index 177 is inferred from one of them.* *Source: `initial.sco`;
   SGTA400, 404 and 412 saves 2026-12-23.*
-- Friend activities and other completion items remain open.
 
 ## Completion statistics (block 13, base game)
 
@@ -134,10 +133,45 @@ Sources:
   per contact, 207 base jumps (15), 211 seagulls (50), 243 drug wars (25), 244
   club management (8). *Confidence: verified on SGTA402, SGTA403 and SGTA414,
   all 100% saves.* *Source: GTAMods List of statistics (GTA4).*
-- Also required for 100% but not placed yet: Exotic Exports, The Fixer's nine
-  assassinations, the friends' special abilities and activities, the QUB3D
-  high score to beat, and which random characters are finished (statistic 286
-  only counts those met).
+
+## How the game counts 100% (script globals, base game)
+
+The base game's scripts keep their own table of what counts. The script globals
+start at the block 3 anchor + 20076, so global *g* is at anchor + 20076 + 4*g*. An
+array is a count followed by its elements. *Confidence for this section: verified.*
+*Source: `main.sco`, `initial.sco` and the activity scripts; SGTA400, 404 and 412
+saves 2026-12-26.*
+
+- Global 32871 holds eight categories of three words: entries in total, entries
+  done, and the weight as a float. The sum of weight x done / total is statistic 0:
+  100 in SGTA400, 11.7151 in SGTA404 and 21.6512 in SGTA412.
+- Each other category has a table of three words per entry, of which the first is 1
+  once the entry is done:
+
+| Category | Weight | Table | Entries, in order |
+|---|---|---|---|
+| Story missions | 60 | none | 86, counted only |
+| Services | 10 | 64792 | drug deliveries, Exotic Exports, assassinations, Brucie's races, car thefts |
+| Minigames | 5 | 64808 | pool, bowling, darts, QUB3D |
+| Friends | 5 | 64821 | Little Jacob, Brucie, Packie: every activity done |
+| Special abilities | 5 | 64838 | Little Jacob, Brucie, Packie |
+| Random characters | 5 | 64848 | Real Badman, Brian, Eddie, Gracie, Hossan, Ilyena, Marnie, Mel, Pathos, Sara |
+| Odd jobs | 5 | 64879 | Vigilante, most wanted |
+| Collectibles | 5 | 64886 | stunt jumps, pigeons |
+
+- The second word of a service, friend or character is its number in the game's
+  contact list. The scripts for Exotic Exports pass 22 and those for the
+  assassinations 19, which is how the two were told apart.
+- A single win does not always finish a minigame: SGTA404 has one bowling win and
+  its bowling entry is 0. What the game asks for there is not known.
+- The third word is a handle to a protected variable. Protected values are in a
+  table after the globals, at anchor + 280304 + handle. Handles 132 to 152 are the
+  activity masks of the three friends, required and done in turn. The bits are 4
+  boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12
+  shows and 13 strip club. The required mask is 0 until the friendship starts, then
+  14784 for Little Jacob, 13232 for Brucie and 14560 for Packie.
+- The save keeps no list of the cars exported or the targets killed that has been
+  found; each series is one entry.
 
 ## Save selection at startup and in-game recency
 

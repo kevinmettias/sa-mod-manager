@@ -213,11 +213,32 @@ pub(super) struct EditSchema
     pub(super) max: Option<Number>,
 }
 
+/// `when = { field = "<path>", equals = <integer> }`: only a save whose earlier
+/// integer field holds the value has this part. Games that share one format,
+/// such as a game and its episodes, are told apart this way.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct WhenSchema
+{
+    pub(super) field: String,
+    equals: i64,
+}
+
+impl WhenSchema
+{
+    /// Whether the integers read so far say that the save has the part.
+    pub(super) fn holds(&self, integers: &BTreeMap<String, i64>) -> bool
+    {
+        return integers.get(&self.field) == Some(&self.equals);
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct FieldSchema
 {
     pub(super) path: String,
+    pub(super) when: Option<WhenSchema>,
     pub(super) at: LocationSchema,
     #[serde(rename = "type")]
     pub(super) kind: FieldType,
@@ -240,6 +261,7 @@ pub(super) struct FieldSchema
 pub(super) struct ArraySchema
 {
     pub(super) path: String,
+    pub(super) when: Option<WhenSchema>,
     pub(super) at: LocationSchema,
     pub(super) count: CountSchema,
     pub(super) stride: Option<usize>,

@@ -1,0 +1,21 @@
+[package]
+name = "sa-mod-manager-package-gta-iv"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the GTA IV package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest", features = ["rage"] }
+sa-mod-manager-archive-plan = { path = "../../sa-mod-manager-archive-plan" }
+sa-mod-manager-file-system = { path = "../../sa-mod-manager-file-system" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+sa-mod-manager-gta-iv-save = { path = "../../sa-mod-manager-gta-iv-save" }
+sa-mod-manager-rage-codecs = { path = "../../sa-mod-manager-rage-codecs" }
+sa-mod-manager-rage-package = { path = "../../sa-mod-manager-rage-package" }
+serde_json = "1"

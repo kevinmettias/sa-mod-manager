@@ -1,4 +1,4 @@
-//! The profile's semantic merges as file overlays: each merged file is written under the manager's state folder and mounted over the winning copy.
+//! The profile's semantic merges in a mount plan: each merged file is written under the manager's state folder and takes the place of the winning copy.
 
 use super::layered_overlay::LayeredOverlay;
 use super::{AppError, Path, PathBuf, VfsFile, state_directory};
@@ -8,13 +8,12 @@ use crate::prelude::{safe_name, sha256_file, write_bytes_atomic};
 /// what it needs again, so `gc` may sweep it with the other scratch.
 const MERGED_FILES_FOLDER: &str = "vfs-merged";
 
-/// Mount every merge the profile deploys, and return why the others are not
-/// mounted. The overlays are added after the mods' own, so each hides the
-/// copies it was merged from.
+/// Add every merge the profile deploys, after the mods' own files, and return
+/// why any other is not mounted.
 ///
-/// As in a run, a merge replaces the winning copy and nothing else: where the
-/// deployment strategy left that copy out or put it into an archive, a merged
-/// file at the target would be a file no run places there.
+/// As in a run, a merge takes the place of the winning copy and nothing else:
+/// it hides a copy at its own path, goes into the archive the deployment
+/// strategy puts the copy into, and is left out with a copy it leaves out.
 pub(super) fn mount_semantic_merges(
     game_root: &Path,
     profile_name: &str,
@@ -25,13 +24,14 @@ pub(super) fn mount_semantic_merges(
     let context = crate::game::GameContext::resolve(game_root);
     for deployable in crate::workspace::semantic_merges_to_deploy(&context, game_root, &safe_name(profile_name))?
     {
+        let relative = deployable.relative_path()?;
         let is_winner_mounted = overlay
-            .mod_file_at(&deployable.target)
+            .deciding_file(&relative)
             .is_some_and(|winning| return deployable.is_made_from(winning));
         if !is_winner_mounted
         {
             notes.push(format!(
-                "{}: the merged file is not mounted, because the copy from {} is not at that path in the game",
+                "{}: the merged file is not mounted, because the game does not get the copy from {} that it replaces",
                 deployable.target, deployable.winner
             ));
             continue;
@@ -42,7 +42,7 @@ pub(super) fn mount_semantic_merges(
         {
             write_bytes_atomic(&source, &deployable.merge.content)?;
         }
-        overlay.push_file(VfsFile {
+        overlay.push_generated(&relative, VfsFile {
             mod_id: deployable.winner,
             load_order: deployable.load_order,
             source: source.display().to_string(),

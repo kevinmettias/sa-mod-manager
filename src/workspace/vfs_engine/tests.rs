@@ -3,6 +3,8 @@
 use super::*;
 use super::profile_launch::vfs_launch_executable;
 
+mod deployment_answers;
+
 const SAMPLE_SEGMENT_LEN: usize = 16;
 
 #[test]

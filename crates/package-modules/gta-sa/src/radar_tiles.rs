@@ -1,11 +1,10 @@
-//! The GTA SA radar map: the install's archive handed to the GTA SA codec.
+//! The radar map: the install's archive handed to the radar codec.
 
-use serde_json::{Value, json};
-
-use super::failure::refuse;
-use super::map_texture::image_response;
-use super::{contained_file_size, read_range_exact};
+use sa_mod_manager_wasm_codec_guest::answers::image_response;
+use sa_mod_manager_wasm_codec_guest::failure::refuse;
+use sa_mod_manager_wasm_codec_guest::host_files::{contained_file_size, read_range_exact};
 use sa_mod_manager_gta_sa_codec::{RADAR_ARCHIVE, RadarMap};
+use serde_json::{Value, json};
 
 fn with_map<Output>(grid: [usize; 2], answer: impl FnOnce(&RadarMap<'_>) -> Output) -> Output
 {
@@ -21,7 +20,7 @@ fn with_map<Output>(grid: [usize; 2], answer: impl FnOnce(&RadarMap<'_>) -> Outp
 }
 
 /// Identity of the tile files themselves, not of the archive around them.
-pub(super) fn source_identity(grid: [usize; 2]) -> Value
+pub(crate) fn source_identity(grid: [usize; 2]) -> Value
 {
     let hashes: Vec<String> = with_map(grid, |map| {
         return map
@@ -37,7 +36,7 @@ pub(super) fn source_identity(grid: [usize; 2]) -> Value
     return json!({ "identity": format!("{hash}:{columns}x{rows}") });
 }
 
-pub(super) fn map_image(grid: [usize; 2]) -> Value
+pub(crate) fn map_image(grid: [usize; 2]) -> Value
 {
     let image = with_map(grid, |map| return map.image().unwrap_or_else(|reason| refuse(reason)));
     return image_response(image.width, image.height, image.rgba);

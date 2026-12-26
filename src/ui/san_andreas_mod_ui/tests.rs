@@ -184,6 +184,45 @@ fn successful_run_outcome_enriches_event_detail_with_exit_and_duration()
     remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
 }
 
+#[test]
+fn a_file_that_went_into_an_archive_counts_for_the_mod_it_came_from()
+{
+    let game_root = test_root("telemetry_archive_entries");
+    let journals = state_directory(&game_root).join("journals");
+    fs::create_dir_all(&journals).fixture("create the journal folder");
+    fs::write(
+        journals.join("run-default-500.journal"),
+        concat!(
+            "version=1\n",
+            "profile=default\n",
+            "mode=ephemeral-run\n",
+            "created_unix=500\n",
+            "profile_mod=cars|100|mods/cars/mod.json\n",
+            "copy=src|dst|fnv64:1\n",
+            "profile_mod=roads|200|mods/roads/mod.json\n",
+            "archive_edits=1\n",
+            "archive_entry=cars|pack.img|one.bin|src\n",
+            "archive_entry=cars|pack.img|two.bin|src\n",
+            "archive_entry=roads|pack.img|three.bin|src\n",
+            "backup=pack.img|saved\n",
+            "copy=pack.img|pack.img|fnv64:2\n",
+        ),
+    )
+    .fixture("write the journal");
+
+    let summary = load_telemetry_summary(&game_root, 0).fixture("read the history");
+
+    let copied = |id: &str| {
+        return summary.mod_history.iter().find(|row| return row.id == id).map(|row| {
+            return (row.copied_files, row.overwritten_files);
+        });
+    };
+    assert_eq!(copied("cars"), Some((3, 0)), "one loose file and two entries");
+    assert_eq!(copied("roads"), Some((1, 0)), "the archive's own swap is no mod's file");
+    assert_eq!(summary.copied_files, 4);
+    remove_directory_if_exists(&game_root).fixture("remove the fixture");
+}
+
 fn test_root(name: &str) -> PathBuf
 {
     let root = env::temp_dir().join(format!(

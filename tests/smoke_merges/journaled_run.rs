@@ -2,7 +2,8 @@
 
 use std::fs;
 use super::fixture::{
-    ADDED, FIRST_BYTES, JOINED_BYTES, MergeAnswer, MergeFixture, SECOND_BYTES, SHARED, STOCK_BYTES, profile_entries,
+    ADDED, ARCHIVE, FIRST_BYTES, JOINED_BYTES, MergeAnswer, MergeFixture, SECOND_BYTES, SHARED, STOCK_BYTES,
+    archive_with, profile_entries,
 };
 use crate::harness::write_zip;
 
@@ -20,6 +21,42 @@ fn a_run_deploys_the_merge_and_cleanup_restores_the_exact_bytes()
 
     assert_eq!(fixture.game_file(SHARED), STOCK_BYTES, "cleanup restores what the run found");
     assert!(!fixture.game.join(ADDED).exists(), "cleanup removes what the run added");
+    fixture.remove();
+}
+
+#[test]
+fn a_run_puts_the_merge_into_the_archive_its_copies_go_into()
+{
+    let fixture = MergeFixture::new("merge-run-archived", &[("merge-game.joiner", MergeAnswer::Joined)]);
+    fixture.put_files_into_an_archive();
+
+    fixture.succeed(&["prepare-run", "default"]);
+
+    assert_eq!(fixture.game_file(ARCHIVE), archive_with(JOINED_BYTES));
+    assert_eq!(fixture.game_file(SHARED), STOCK_BYTES, "the loose file of that name is not touched");
+    assert!(!fixture.game.join(ADDED).exists(), "nothing is placed loose");
+
+    fixture.clean_up_run();
+
+    assert_eq!(fixture.game_file(ARCHIVE), archive_with(b"the game's bytes"));
+    fixture.remove();
+}
+
+#[test]
+fn a_patch_edits_the_file_that_goes_into_an_archive()
+{
+    let fixture = MergeFixture::new("merge-patch-archived", &[("merge-game.joiner", MergeAnswer::Joined)]);
+    fixture.put_files_into_an_archive();
+    fixture.write_profile(serde_json::json!({
+        "patches": { ADDED: [{ "op": "set-key", "key": "speed", "value": "9" }] }
+    }));
+
+    fixture.succeed(&["prepare-run", "default"]);
+
+    let patched = fixture.game_file(ARCHIVE);
+    assert_eq!(patched, archive_with(b"speed=9\ncolor=2\n"), "{}", String::from_utf8_lossy(&patched));
+    fixture.clean_up_run();
+    assert_eq!(fixture.game_file(ARCHIVE), archive_with(b"the game's bytes"));
     fixture.remove();
 }
 

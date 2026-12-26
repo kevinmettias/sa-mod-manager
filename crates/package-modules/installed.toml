@@ -1,0 +1,29 @@
+# Written by `cargo run -p sa-mod-manager-module-builder`. Do not edit.
+
+[gta-iv]
+source = "sha256:6ef978bdb4de7037c6c26974c09eeb09c45fd486e40f46d0c6e0ed295c02622f"
+module = "sha256:f60d3c0ebc0b1f9f53e431e1c479449851f5c5610cd1ae70f528fff939edbff8"
+
+[gta-sa]
+source = "sha256:b5d7e6a005bd402eca53f542433f1e536347c7d9130b526737b62a4d37764cb9"
+module = "sha256:d1ffcc31f62061c4485da0b019834af3ff288f7bbef6e7c020b9717238b344e1"
+
+[gta-v]
+source = "sha256:364e633d417a61db831cd79b998322bc894c638f0aa5ec12dc9423e583bbdb4e"
+module = "sha256:5b20a6eccf89942aa082886b16c5eb0e0d3134e6fa063a539b895d61b82285cc"
+
+[runtime-loaders]
+source = "sha256:df45f2a0ba8e0b67c7ec6008bbe586e2e09944c93143ea245ba80ba422272026"
+module = "sha256:92907275b99177b5c74d9a3111e54dd08cccf24659ba0fa3292f824a18768056"
+
+[saints-row-2]
+source = "sha256:ad8a879b263b3d68a4b170cfd127cc85f262a0095ba70af6b4f910a9210b3c5a"
+module = "sha256:d717b3eddec53b1bfa2ef97578ef185e484bdd510e730c743ff8fe03ba6bafed"
+
+[saints-row-3]
+source = "sha256:9540cefe361658fc2169dc911e7006174d8cac01b7882a918465c745af21643e"
+module = "sha256:33cfda458fe06e048d89d7e5413f4fa6920b5e54a61c75a27c3b0616900ab542"
+
+[saints-row-3-remastered]
+source = "sha256:555fbecc4186c533f1bd6fea18e468c3e9bc2b906d4ff08ff6846025998c45f1"
+module = "sha256:3f358113e95522abcf290bdacc05ae09a1b74a5d3b2ffaf6077d36a259c36692"

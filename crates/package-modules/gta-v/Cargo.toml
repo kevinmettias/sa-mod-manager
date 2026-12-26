@@ -1,0 +1,20 @@
+[package]
+name = "sa-mod-manager-package-gta-v"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the GTA V package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest" }
+sa-mod-manager-archive-plan = { path = "../../sa-mod-manager-archive-plan" }
+sa-mod-manager-file-system = { path = "../../sa-mod-manager-file-system" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+sa-mod-manager-gta-v-codec = { path = "../../sa-mod-manager-gta-v-codec" }
+sa-mod-manager-rage-package = { path = "../../sa-mod-manager-rage-package" }
+serde_json = "1"

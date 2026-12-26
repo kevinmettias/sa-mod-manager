@@ -6,7 +6,7 @@
 // domain-terms-exempt: crates/sa-mod-manager-gta-
 // domain-terms-exempt: crates/sa-mod-manager-modloader-ini/
 // domain-terms-exempt: crates/sa-mod-manager-volition-codecs/
-// domain-terms-exempt: crates/sa-mod-manager-wasm-codec-guest/
+// domain-terms-exempt: crates/package-modules/
 // domain-terms-exempt: src/cli/usage_text.rs
 // domain-terms-exempt: src/workspace/game/cleo_runtime.rs
 // domain-terms-exempt: src/workspace/game/infrastructure_checklist.rs
@@ -21,7 +21,7 @@
 // dispatch-table-exempt: crates/sa-mod-manager-gta-
 // dispatch-table-exempt: crates/sa-mod-manager-modloader-ini/
 // dispatch-table-exempt: crates/sa-mod-manager-volition-codecs/
-// dispatch-table-exempt: crates/sa-mod-manager-wasm-codec-guest/
+// dispatch-table-exempt: crates/package-modules/
 // dispatch-table-exempt: src/cli/
 /// CLEO script extensions (no leading dot) declared by loaded packages'
 /// component rules for the `cleo` component.

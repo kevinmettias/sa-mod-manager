@@ -62,7 +62,7 @@ fn pack_img(entries: &[(&str, Vec<u8>)]) -> Vec<u8>
 
 fn radar_codec() -> ExternalCodec
 {
-    return shipped_codec("gta-sa.radar-tiles", "gta-sa.radar.wasm");
+    return shipped_codec("gta-sa.radar-tiles");
 }
 
 fn radar_map(install: &Install, grid: Option<[usize; 2]>) -> Result<Option<MapImage>, PluginError>

@@ -278,6 +278,7 @@ fn cost_of_a_call()
         return cache.module_of(&fs::read(&path).expect("read"), |wasm| return compile(wasm, "timing"));
     };
     let warm = cached().expect("module");
+    println!("{}: {} bytes", path.display(), fs::metadata(&path).expect("metadata").len());
     report("read the file", 200, &mut || {
         let _ = std::hint::black_box(fs::read(&path).expect("read"));
         return;

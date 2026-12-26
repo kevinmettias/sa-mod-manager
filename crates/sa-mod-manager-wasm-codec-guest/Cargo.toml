@@ -2,30 +2,20 @@
 name = "sa-mod-manager-wasm-codec-guest"
 version = "0.1.0"
 edition = "2024"
-description = "Rust guest implementations of official codecs compiled to sandboxed WebAssembly modules"
+description = "What a package's sandboxed plugin module is made of: entry points, contained files and shared protocols"
 
-[lib]
-crate-type = ["cdylib"]
+[features]
+# The readers of a format family see the game folder through these.
+rage = ["dep:sa-mod-manager-rage-codecs"]
+volition = ["dep:sa-mod-manager-volition-codecs"]
 
 [lints]
 workspace = true
 
 [dependencies]
-sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
-sa-mod-manager-gta-sa-codec = { path = "../sa-mod-manager-gta-sa-codec" }
-sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
-sa-mod-manager-modloader-ini = { path = "../sa-mod-manager-modloader-ini" }
-sa-mod-manager-gta-sa-readme = { path = "../sa-mod-manager-gta-sa-readme" }
-sa-mod-manager-gta-sa-version = { path = "../sa-mod-manager-gta-sa-version" }
-sa-mod-manager-gta-iv-save = { path = "../sa-mod-manager-gta-iv-save" }
-sa-mod-manager-gta-sa-save = { path = "../sa-mod-manager-gta-sa-save" }
-sa-mod-manager-cleo-runtime = { path = "../sa-mod-manager-cleo-runtime" }
-sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
-sa-mod-manager-special-k = { path = "../sa-mod-manager-special-k" }
-sa-mod-manager-gta-sa-img = { path = "../sa-mod-manager-gta-sa-img" }
 sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
-sa-mod-manager-rage-package = { path = "../sa-mod-manager-rage-package" }
-sa-mod-manager-game-doctors = { path = "../sa-mod-manager-game-doctors" }
-sa-mod-manager-rage-codecs = { path = "../sa-mod-manager-rage-codecs" }
-sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
+sa-mod-manager-rage-codecs = { path = "../sa-mod-manager-rage-codecs", optional = true }
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs", optional = true }
 serde_json = "1"

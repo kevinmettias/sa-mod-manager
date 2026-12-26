@@ -121,7 +121,6 @@ fn conflicts_diff_names_a_target_whose_winner_claims_disagree()
 }
 
 #[test]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn conflict_prefer_given_the_pair_reversed_says_nothing_changed_hands()
 {
     // `conflict-prefer <profile> <winner> <loser>` makes the pair's current
@@ -144,7 +143,12 @@ fn conflict_prefer_given_the_pair_reversed_says_nothing_changed_hands()
         fs::create_dir_all(source.join("payload")).expect("create source");
         fs::write(source.join("payload").join("settings.ini"), content).expect("write payload");
         write_mod_config(&root, name, &source, "modloader/shared", "modloader");
-        profile["mods"][index]["config"] = mods.join(name).join("mod.json").display().to_string().into();
+        let config = mods.join(name).join("mod.json").display().to_string();
+        profile
+            .pointer_mut(&format!("/mods/{index}"))
+            .and_then(serde_json::Value::as_object_mut)
+            .expect("the mod's entry")
+            .insert("config".to_string(), config.into());
     }
     fs::write(root.join(".sa-mod-manager").join("profiles").join("p.json"), profile.to_string()).expect("write profile");
 

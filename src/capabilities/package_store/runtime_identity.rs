@@ -183,3 +183,6 @@ pub(super) fn claims_of(kind: &RuntimeKind, capabilities: &[RuntimeCapability]) 
     claims.extend(capabilities.iter().map(|capability| format!("capability `{capability}`")));
     return claims;
 }
+
+#[cfg(test)]
+mod tests;

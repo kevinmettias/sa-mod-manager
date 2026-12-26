@@ -1,41 +1,25 @@
-# Official codec WASM guest
+# What every package module shares
 
-Rust implementations of official codecs compiled to sandboxed WebAssembly
-modules. Generated modules are checked in at
-`crates/sa-mod-manager-builtin-codecs/modules/gta-sa.positions.wasm`,
-`crates/sa-mod-manager-builtin-codecs/modules/gta-sa.radar.wasm`,
-`crates/sa-mod-manager-builtin-codecs/modules/gta-v.save.wasm`,
-`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.cts.wasm`,
-`crates/sa-mod-manager-builtin-codecs/modules/saints-row-2.peg.wasm` and
-`crates/sa-mod-manager-builtin-codecs/modules/saints-row-3.vbm.wasm` and
-loaded through `sa-mod-manager-builtin-codecs`.
+The library the [package modules](../package-modules/README.md) are built on. It
+names no game and answers nothing itself: a package's crate decides which
+operations and codecs it has, and takes from here what is the same for all.
 
-Rebuild the checked-in modules when guest code changes. One release build is
-the source of truth for both the embedded modules and every package copy; do
-not build the package copies separately. The last command replaces every copy
-there is; `official_codec_wasm_modules_share_one_build` in
-`tests/architecture.rs` fails when one was missed:
+| Module | Holds |
+|---|---|
+| `lib.rs` | `export_plugin!`, which gives a module its entry points |
+| `request.rs` | the fields of a request, and the refusal of an operation or codec the module lacks |
+| `answers.rs` | pictures, positions and file identities as the host reads them |
+| `host_files.rs` | the game folder, through the host's contained imports |
+| `archive_format.rs` | the `archive_format` protocol, for a package that says how its archives are laid out |
+| `rage.rs`, `volition.rs` | archive layouts that several packages of one engine share |
+| `failure.rs` | how a refusal or a crash reaches the user |
 
-```sh
-rustup target add wasm32-unknown-unknown
-HOME_FOLDER=$(cygpath -w "$HOME" 2>/dev/null || echo "$HOME")
-RUSTFLAGS="--remap-path-prefix=$HOME_FOLDER=~" \
-cargo build -p sa-mod-manager-wasm-codec-guest --target wasm32-unknown-unknown --release
-WASM=target/wasm32-unknown-unknown/release/sa_mod_manager_wasm_codec_guest.wasm
-find crates/sa-mod-manager-builtin-codecs/modules packages -name '*.wasm' -exec cp "$WASM" {} \;
-```
-
-Rust writes the paths of its sources into panic messages, and by default those
-start with your home folder. The flag replaces it; `modules_name_no_home_folder` in
-`tests/architecture.rs` fails when it was left out.
-
-To add a module to a new package, copy the build there once under the name its
-`codecs.toml` or `plugins.toml` declares. A package needs one copy: both files may
-name the same module, as in `packages/gta-iv`.
+How to build the modules and add one is in the
+[package modules' README](../package-modules/README.md).
 
 ## Exports and answers
 
-The guest exports `memory`, `alloc`, `run` and `failure`, and reads only
+A module exports `memory`, `alloc`, `run` and `failure`, and reads only
 contained files through the `host.read_file`, `host.file_size`,
 `host.read_file_range`, `host.list_directory`, `host.sha256_file` and
 `host.find_sha256_window` imports.
@@ -59,8 +43,8 @@ contained files through the `host.read_file`, `host.file_size`,
 
 ## Codecs
 
-`pictures.rs` and `positions.rs` choose the reader for a codec id. The readers are
-in the format crates; the guest gives them the contained host imports.
+The `lib.rs` of a package's crate chooses the reader for a codec id. The readers
+are in the format crates; this library gives them the contained host imports.
 
 - The GTA SA radar-tiles codec joins the `radarNN.txd` tiles of
   `models/gta3.img` ([format](../../docs/formats/gta-sa-radar-map.md)). Its source
@@ -86,5 +70,5 @@ in the format crates; the guest gives them the contained host imports.
 
 Saints Row 2 effective-file resolution, the packfile indexes, the LZ4 blocks of
 the Remastered, CTS navpoint parsing and GEKV/DXT decoding live in
-`sa-mod-manager-volition-codecs`; the guest supplies a `FileSource`
-implementation backed by the contained host imports.
+`sa-mod-manager-volition-codecs`; `host_files.rs` supplies the `FileSource`
+backed by the contained host imports.

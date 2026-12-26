@@ -64,12 +64,13 @@ In the app these are the Saves, Completion and Map tabs. On the command line:
 | `src/capabilities/world_map*` | map data, transform, markers, calibration, save watcher |
 | `src/workspace/saves/default_save.rs` | the one rule for which save is read when none is named |
 | `src/adapter_codecs.rs`, `crates/sa-mod-manager-plugin-host` | run codec modules in a WebAssembly sandbox with fuel and memory limits |
-| `crates/sa-mod-manager-wasm-codec-guest` and the game crates it links | the source of the codecs: archives, textures, encrypted saves, positions |
+| `crates/package-modules/<package>`, with the format crates it links | the source of a package's codecs: archives, textures, encrypted saves, positions |
 | `src/ui/san_andreas_mod_ui/`, `src/ui/views/` | the three tabs; they call `src/capabilities` |
 
 `tests/architecture.rs` enforces the boundaries: the engines name no game and reach
 codecs only through the registry, every official codec is sandboxed WebAssembly,
-all module copies are one build, and no module contains a home folder path.
+each package's module is built from its own source and names no other package, and
+no module contains a home folder path.
 
 All packages ship the same codec module, so a change to one game's codec changes
 the module of every game. The guest crate's `README.md` has the build and copy
@@ -166,6 +167,9 @@ to = 0x39C75
   next marker.
 - **`element`:** one scalar with the same keys as a field, or
   `{ fields = [ … ] }` for a record; the offsets inside it count from its start.
+- **`when = { field, equals }`:** the field or array is only in saves whose earlier
+  integer field holds the value, such as a game and its episodes that share one
+  format. Other saves are read without it.
 - **`route`:** `true` sends `saves inspect`, `get` and `patch` through this layout.
   Without it those commands use the package's save plugin, which only GTA San
   Andreas has. Every other package sets it. `saves layout`, `saves raw`, the
@@ -320,7 +324,7 @@ the game, save, compare.
 
 | | Question | State |
 |---|---|---|
-| OD1 | How codecs run | Decided: sandboxed WebAssembly. Next: one module per package in place of the shared one |
+| OD1 | How codecs run | Decided: sandboxed WebAssembly, one module per package (`crates/package-modules`) |
 | OD2 | A sharper map image for GTA San Andreas | Open. The map uses the radar tiles of the install, which are 1536 pixels wide together |
 | OD3 | Game data in this public repository | Decided: no saves, images, textures or game files. Positions come from the install; hand-written names and structure are committed. Open for GTA V: its marker positions exist only in published decompiled scripts, so markers would mean committing coordinates |
 | OD4 | GTA V's save key | Decided: found at run time in the user's own executable; only a fingerprint is committed |
@@ -334,9 +338,9 @@ the game, save, compare.
 - **One codec module per package**, so that a game's fix ships only with that game
   (OD1).
 - **GTA V markers** (OD3).
-- **GTA IV:** Exotic Exports, the assassinations, friends' abilities and
-  activities, QUB3D and the random characters count toward 100% but have no place in
-  the checklist yet.
+- **GTA IV:** the checklist covers everything the game counts toward 100%. The story
+  is listed by contact, not by mission, and Exotic Exports and the assassinations
+  are one item each.
 - **Saints Row 2, in the game:** crack one safe between two saves, and save after
   the last story mission. The [format page](../formats/saints-row-2-save.md) says
   what each would settle.

@@ -41,6 +41,10 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
     };
     for field in &format.field
     {
+        if field.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
+        {
+            continue;
+        }
         let context = format!("field `{}`", field.path);
         let offset = layout.resolve(&field.at, &context, Some(&output.integers))?;
         let attributes = attributes_from_field(field);
@@ -53,6 +57,10 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
     }
     for array in &format.array
     {
+        if array.when.as_ref().is_some_and(|when| return !when.holds(&output.integers))
+        {
+            continue;
+        }
         interpret_array(&layout, array, &mut output)?;
     }
     let mut regions = Vec::new();

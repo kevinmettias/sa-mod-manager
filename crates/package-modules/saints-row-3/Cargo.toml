@@ -1,0 +1,19 @@
+[package]
+name = "sa-mod-manager-package-saints-row-3"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the Saints Row: The Third package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest", features = ["volition"] }
+sa-mod-manager-archive-plan = { path = "../../sa-mod-manager-archive-plan" }
+sa-mod-manager-file-system = { path = "../../sa-mod-manager-file-system" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+sa-mod-manager-volition-codecs = { path = "../../sa-mod-manager-volition-codecs" }
+serde_json = "1"

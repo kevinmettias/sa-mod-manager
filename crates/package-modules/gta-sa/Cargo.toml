@@ -1,0 +1,26 @@
+[package]
+name = "sa-mod-manager-package-gta-sa"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the GTA San Andreas package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest" }
+sa-mod-manager-archive-plan = { path = "../../sa-mod-manager-archive-plan" }
+sa-mod-manager-cleo-runtime = { path = "../../sa-mod-manager-cleo-runtime" }
+sa-mod-manager-content-identity = { path = "../../sa-mod-manager-content-identity" }
+sa-mod-manager-file-system = { path = "../../sa-mod-manager-file-system" }
+sa-mod-manager-game-doctors = { path = "../../sa-mod-manager-game-doctors" }
+sa-mod-manager-gta-sa-codec = { path = "../../sa-mod-manager-gta-sa-codec" }
+sa-mod-manager-gta-sa-img = { path = "../../sa-mod-manager-gta-sa-img" }
+sa-mod-manager-gta-sa-readme = { path = "../../sa-mod-manager-gta-sa-readme" }
+sa-mod-manager-gta-sa-save = { path = "../../sa-mod-manager-gta-sa-save" }
+sa-mod-manager-gta-sa-version = { path = "../../sa-mod-manager-gta-sa-version" }
+sa-mod-manager-special-k = { path = "../../sa-mod-manager-special-k" }
+serde_json = "1"

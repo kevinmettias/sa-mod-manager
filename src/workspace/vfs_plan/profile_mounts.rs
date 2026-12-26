@@ -55,8 +55,7 @@ pub(crate) fn collect_vfs_mount_plan(
     }
     let ProfileMounts { mut overlay, mut notes, .. } = mounts;
     let unmerged = super::semantic_merges::mount_semantic_merges(game_root, profile_name, &mut overlay)?;
-    let layers = overlay.into_layers();
-    notes.extend(layers.notes);
+    let layers = overlay.into_layers(game_root)?;
     notes.extend(unmerged);
     if layers.mounts.is_empty() && layers.files.is_empty() && layers.archives.is_empty()
     {
@@ -82,6 +81,19 @@ struct ProfileMounts<'a>
     strategy: DeploymentExecution,
     overlay: LayeredOverlay,
     notes: Vec<String>,
+}
+
+/// One install root whose files are about to be placed.
+#[derive(Clone, Copy)]
+struct PlacedRoot<'a>
+{
+    entry: &'a ProfileModEntry,
+    root: &'a ModInstallRootJson,
+    source: &'a Path,
+    /// The root's target, relative to the game folder.
+    relative_target: &'a Path,
+    /// Whether it is a folder of which a run copies every file.
+    is_whole_folder: bool,
 }
 
 impl ProfileMounts<'_>
@@ -229,7 +241,17 @@ impl ProfileMounts<'_>
                 entry.id, root.source
             ));
         }
-        let answers = ask_strategy(&self.strategy, self.game_root, &copied)?;
+        let is_whole_folder = !is_single_file && held_back == 0;
+        let placed = PlacedRoot { entry, root, source: &source, relative_target: &relative_target, is_whole_folder };
+        return self.place_files(&placed, &copied);
+    }
+
+    /// Add the files a run copies from one install root, each where the
+    /// deployment strategy puts it.
+    fn place_files(&mut self, placed: &PlacedRoot<'_>, copied: &[RunPlanPlacement]) -> Result<(), AppError>
+    {
+        let PlacedRoot { entry, root, source, relative_target, is_whole_folder } = *placed;
+        let answers = ask_strategy(&self.strategy, self.game_root, copied)?;
         if !answers.skipped.is_empty()
         {
             self.notes.push(format!(
@@ -241,15 +263,15 @@ impl ProfileMounts<'_>
         }
         // A folder mounts whole only when every file in it appears at its own
         // path; otherwise the files that do are overlaid one by one.
-        if !is_single_file && answers.loose.len() == files.len()
+        if is_whole_folder && answers.loose.len() == copied.len()
         {
             let mount = whole_folder_mount(WholeFolderMount {
                 mod_id: &entry.id,
                 load_order: entry.load_order,
-                source: &source,
+                source,
                 kind: &root.kind,
                 declared_target: &root.target,
-                relative_target: &relative_target,
+                relative_target,
             });
             self.overlay.push_mount(mount, answers.loose);
             return Ok(());
@@ -267,9 +289,9 @@ impl ProfileMounts<'_>
             });
         }
         // As in a run, after the root's own files: it may bring the archive.
-        for edit in answers.edits
+        for (target, edit) in answers.edits
         {
-            self.overlay.edit_archive(self.game_root, &entry.id, edit)?;
+            self.overlay.push_archive_edit(&entry.id, &target, edit);
         }
         return Ok(());
     }

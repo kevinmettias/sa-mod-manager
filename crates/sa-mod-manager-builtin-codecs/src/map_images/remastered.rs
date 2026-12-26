@@ -15,7 +15,7 @@ const FIRST_ROW_COMPRESSED_LENGTH: usize = ALIGN + 32;
 fn map(install: &Install) -> Result<Option<MapImage>, PluginError>
 {
     return sa_mod_manager_plugin_host::map_image(
-        &shipped_codec("saints-row-3.vbm-pc", "saints-row-3.vbm.wasm"),
+        &shipped_codec("saints-row-3.vbm-pc"),
         &install.root,
         None,
         Some(TEXTURE),

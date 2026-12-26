@@ -7,6 +7,12 @@ pub(in crate::ui::san_andreas_mod_ui) const MAX_LOG_BYTES: u64 = 64 * 1024 * 102
 
 pub(in crate::ui::san_andreas_mod_ui) const MILLIS_PER_SECOND: u64 = 1000;
 
+/// Starts the part of a journal that rewrites the game's archives.
+const ARCHIVE_EDITS: &str = "archive_edits=";
+
+/// One mod file that became an archive entry: `mod|archive|entry|file`.
+const ARCHIVE_ENTRY: &str = "archive_entry=";
+
 pub(in crate::ui::san_andreas_mod_ui) fn load_import_telemetry(
     state_root: &Path,
     summary: &mut TelemetrySummary,
@@ -163,6 +169,19 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_run_mod_telemetry(summary: &mut Tel
             current_mod = Some(id);
             continue;
         }
+        if line.starts_with(ARCHIVE_EDITS)
+        {
+            // The archives are rewritten for all mods at once. Each entry line
+            // names the mod its file came from.
+            current_mod = None;
+            continue;
+        }
+        if let Some(value) = line.strip_prefix(ARCHIVE_ENTRY)
+        {
+            let id = value.split('|').next().map(unescape_value).unwrap_or_default();
+            upsert_mod_telemetry(summary, &id, |mod_row| mod_row.copied_files = mod_row.copied_files.saturating_add(1));
+            continue;
+        }
         let Some(id) = current_mod.as_deref() else {
             continue;
         };
@@ -187,7 +206,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_run_mod_telemetry(summary: &mut Tel
 
 pub(in crate::ui::san_andreas_mod_ui) fn accumulate_journal_file_counts(summary: &mut TelemetrySummary, text: &str)
 {
-    summary.copied_files = summary.copied_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "copy=" }));
+    summary.copied_files = summary.copied_files.saturating_add(deployed_file_count(text));
     summary.new_files = summary.new_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "new=" }));
     summary.overwritten_files = summary.overwritten_files.saturating_add(line_count(TelemetryLinePattern { text, pattern: "backup=" }));
     summary.blocked_bootstrap = summary.blocked_bootstrap.saturating_add(line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" }));
@@ -212,7 +231,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn add_install_mod_telemetry(summary: &mut
     let Some(package_id) = telemetry_line_value(TelemetryLineKey { text, key: "package_id" }) else {
         return;
     };
-    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let copies = deployed_file_count(text);
     let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
     let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
     let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
@@ -275,7 +294,7 @@ pub(in crate::ui::san_andreas_mod_ui) fn upsert_mod_telemetry(
 
 pub(in crate::ui::san_andreas_mod_ui) fn journal_event_detail(text: &str) -> String
 {
-    let copies = line_count(TelemetryLinePattern { text, pattern: "copy=" });
+    let copies = deployed_file_count(text);
     let new_files = line_count(TelemetryLinePattern { text, pattern: "new=" });
     let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
     let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
@@ -283,6 +302,18 @@ pub(in crate::ui::san_andreas_mod_ui) fn journal_event_detail(text: &str) -> Str
     return format!(
         "{copies} copied, {new_files} new, {backups} overwritten, {blocked} blocked, {missing} missing"
     );
+}
+
+/// The files a transaction put into the game, loose or into an archive. The copy
+/// that swaps an edited archive in is not one of them.
+fn deployed_file_count(text: &str) -> usize
+{
+    let loose = text
+        .lines()
+        .take_while(|line| return !line.starts_with(ARCHIVE_EDITS))
+        .filter(|line| return line.starts_with("copy="))
+        .count();
+    return loose.saturating_add(line_count(TelemetryLinePattern { text, pattern: ARCHIVE_ENTRY }));
 }
 
 pub(in crate::ui::san_andreas_mod_ui) fn line_count(pattern: TelemetryLinePattern<'_>) -> usize

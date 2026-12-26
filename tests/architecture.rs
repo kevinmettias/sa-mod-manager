@@ -716,64 +716,96 @@ fn official_builtin_codecs_are_sandboxed_wasm_modules()
     }
 }
 
-/// Every checked-in official codec module is one build copied to every embedded
-/// module slot and package module slot; a stale copy is a real deployment defect.
+/// Every package module is the build of its own crate, from the source as it is
+/// now. A copy left behind when its source changed ships old behaviour.
 #[test]
-fn official_codec_wasm_modules_share_one_build()
+fn every_package_module_is_built_from_its_source()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut modules = files_under(&root.join("crates/sa-mod-manager-builtin-codecs/modules"));
-    modules.extend(files_under(&root.join("packages")));
-    modules.retain(|path| {
-        return path.extension().and_then(|extension| return extension.to_str()) == Some("wasm");
-    });
-    modules.sort();
-    assert!(
-        modules.len() >= 14,
-        "expected embedded and package wasm copies; found {}",
-        modules.len()
-    );
-    let reference_path = modules.first().expect("asserted non-empty above");
-    let reference = fs::read(reference_path)
-        .unwrap_or_else(|err| panic!("read codec module {}: {err}", reference_path.display()));
-    assert!(reference.starts_with(b"\0asm"), "{} is not WebAssembly", reference_path.display());
-    for path in &modules
+    let installed = sa_mod_manager_module_builder::read_installed(root).expect("read the module record");
+    let modules = sa_mod_manager_module_builder::package_modules(root).expect("list the package modules");
+    let mut stale = Vec::new();
+    for module in &modules
     {
-        let bytes = fs::read(path)
-            .unwrap_or_else(|err| panic!("read codec module {}: {err}", path.display()));
-        assert_eq!(
-            bytes, reference,
-            "codec module {} differs from {}; rebuild once and copy to every slot",
-            path.display(),
-            reference_path.display()
-        );
-    }
-}
-
-/// A module is published with the package, and the compiler writes the paths of
-/// its sources into panic messages. Those must not say who built it.
-#[test]
-fn modules_name_no_home_folder()
-{
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut modules = files_under(&root.join("crates/sa-mod-manager-builtin-codecs/modules"));
-    modules.extend(files_under(&root.join("packages")));
-    modules.retain(|path| {
-        return path.extension().and_then(|extension| return extension.to_str()) == Some("wasm");
-    });
-    assert!(!modules.is_empty(), "no module was found to check");
-    for path in &modules
-    {
-        let bytes = fs::read(path).unwrap_or_else(|err| panic!("read module {}: {err}", path.display()));
-        for folder in [r"\Users\", "/Users/", "/home/"]
+        let source = sa_mod_manager_module_builder::source_digest(root, &module.crate_directory())
+            .expect("digest the module's source");
+        let Some(record) = installed.get(&module.package) else
         {
-            assert!(
-                !bytes.windows(folder.len()).any(|window| return window == folder.as_bytes()),
-                "{} holds a path under `{folder}`; build it with --remap-path-prefix as the guest README shows",
-                path.display()
-            );
+            stale.push(format!("{} was never built", module.package));
+            continue;
+        };
+        if record.source != source
+        {
+            stale.push(format!("the source of {} changed since its module was built", module.package));
+        }
+        for file in &module.files
+        {
+            let digest = sa_mod_manager_module_builder::module_digest(&root.join(file))
+                .expect("digest a module");
+            if digest != record.module
+            {
+                stale.push(format!("{file} is not the module that was built for {}", module.package));
+            }
         }
     }
+    assert!(stale.is_empty(), "run `cargo run -p sa-mod-manager-module-builder`: {stale:?}");
+}
+
+/// A package that ships a module has its own crate for it, and a module crate
+/// names no other package. One module that chose between games by plugin id is
+/// what kept a new game from bringing its own code.
+#[test]
+fn each_package_with_a_module_has_its_own_crate()
+{
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let crates = root.join(sa_mod_manager_module_builder::MODULE_CRATES);
+    let mut packages: Vec<String> = Vec::new();
+    for file in files_under(&root.join("packages"))
+    {
+        let is_module = file.extension().and_then(|extension| return extension.to_str()) == Some("wasm");
+        let package = file
+            .strip_prefix(root.join("packages"))
+            .ok()
+            .and_then(|path| return path.components().next())
+            .map(|component| return component.as_os_str().to_string_lossy().into_owned());
+        if let Some(package) = package.filter(|_| return is_module)
+        {
+            packages.push(package);
+        }
+    }
+    packages.sort();
+    packages.dedup();
+    assert!(!packages.is_empty(), "no package ships a module");
+    let mut faults = Vec::new();
+    for package in &packages
+    {
+        let directory = crates.join(package);
+        if !directory.join("Cargo.toml").is_file()
+        {
+            faults.push(format!("packages/{package} ships a module without a crate of its own"));
+            continue;
+        }
+        for file in rust_files(&directory.join("src"))
+        {
+            let text = fs::read_to_string(&file).expect("read module source");
+            for other in packages.iter().filter(|other| return *other != package)
+            {
+                if text.contains(&format!("\"{other}.")) || text.contains(&format!("\"{other}\""))
+                {
+                    faults.push(format!("{} names the package `{other}`", file.display()));
+                }
+            }
+        }
+    }
+    for file in rust_files(&root.join("crates/sa-mod-manager-wasm-codec-guest/src"))
+    {
+        let text = fs::read_to_string(&file).expect("read library source");
+        for package in packages.iter().filter(|package| return text.contains(&format!("\"{package}.")))
+        {
+            faults.push(format!("{} names the package `{package}`", file.display()));
+        }
+    }
+    assert!(faults.is_empty(), "{faults:?}");
 }
 
 /// Bundled package plugin and codec manifests must declare checked-in WASM

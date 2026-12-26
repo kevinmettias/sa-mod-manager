@@ -120,6 +120,25 @@ deployment.
   run, an install, a rollback, an environment build) or plans a launch starts
   with `planning::hold_packages()`: every lookup it makes, on its copy workers
   too, then answers from the packages it began with.
+- **Where each file goes.** `DeploymentExecution::resolve_action`
+  (`src/planning/copy_journal/deployment.rs`) is the one place that asks the
+  package's deployment strategy: copy, link, skip, or replace an entry of an
+  archive. The run, a permanent install, the environment build and the VFS mount
+  plan follow the same answer, and a strategy that fails refuses all of them.
+  Archives are filled last, each written once with everything that goes into it
+  (`OwedArchiveEdits`): a merged file goes where the copy it was made from goes,
+  and a mod that brings the whole archive replaces what earlier mods put into it.
+- **A VFS launch writes nothing to the game folder.** A copied or linked file is
+  mounted from the library, and a skipped one is not mounted and named in the
+  plan's notes. An archive that takes mod files is listed in the plan's
+  `archives`. `vfs plan` only names it. A launch makes an edited copy of the
+  game's archive, or of the one a mod brings, in the state folder
+  (`tmp/vfs-archives/<profile>/`) and mounts that over the archive. The copy is
+  used again while the archive, the mod files, their entries and the package's
+  plugins hash the same and nothing has written into it; one the profile no
+  longer uses is removed by its next launch. An archive that neither the game nor
+  a mod has refuses the launch. The package's `validate_deployment_plan` is asked
+  before a VFS launch as it is before a run.
 - **Runtime installs are not mod deployments.** `bootstrap-install` puts a loader
   (ASI loader, ModLoader, CLEO) into the game folder with a manifest of its own.
   It asks the package's plugins to approve the files and always copies them: the
@@ -208,6 +227,8 @@ Under `<game-root>/.sa-mod-manager/`:
 - `library/<id>/source` + `import.json` — extracted package source, hashes.
 - `journals/<txid>.journal`, `backups/<txid>/` — run/install transactions.
 - `pending-runs/`, `staging/`, `tmp/` — transient run state and deep-inspection scratch.
+  `tmp/vfs-merged/` and `tmp/vfs-archives/` hold the merged files and edited
+  archives a VFS launch mounts; they are made again when missing.
 - `provenance/` — `saves.jsonl`, `runs.jsonl`, `fetch.jsonl`, `restores.jsonl`, `fixes.jsonl`.
 - `trash/<batch>/` — restorable pruned state (`manifest.json` per batch).
 - `backup-store/` — content-addressed originals backing hardlinked transaction backups.

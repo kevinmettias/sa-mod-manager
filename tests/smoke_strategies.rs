@@ -14,3 +14,5 @@ mod conflict_winners;
 mod environment_staleness;
 #[path = "smoke_strategies/loader_priorities.rs"]
 mod loader_priorities;
+#[path = "smoke_strategies/mount_answers.rs"]
+mod mount_answers;

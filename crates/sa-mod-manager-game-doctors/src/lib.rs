@@ -5,7 +5,6 @@
 //! [`games`], from the neutral facts the host sends; this crate owns the game-install inspection
 //! and returns plain findings the manager appends to its report.
 
-mod compiled;
 mod diagnose;
 mod dump_timestamp;
 mod environment_integration;
@@ -30,7 +29,6 @@ pub use self::environment_integration::{
     SteamIntegrationInput, special_k_integration_findings, special_k_local_finding,
     steam_integration_findings,
 };
-pub use self::compiled::diagnose;
 pub use self::diagnose::findings_json;
 pub use self::finding::{Finding, FindingDraft, Severity};
 pub use self::game_version::{

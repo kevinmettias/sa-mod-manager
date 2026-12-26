@@ -15,6 +15,24 @@ pub const SECOND_BYTES: &[u8] = b"color=2\n";
 /// The joining plugin's result: every copy in load order.
 pub const JOINED_BYTES: &[u8] = b"speed=1\ncolor=2\n";
 
+/// The archive [`MergeFixture::put_files_into_an_archive`] writes: a header and
+/// one entry, `any.cfg`.
+pub const ARCHIVE: &str = "data/pack.img";
+const ARCHIVE_HEADER: &[u8] = b"invented archive";
+/// Every mod file becomes the archive's one entry, which is as long as [`JOINED_BYTES`].
+const INTO_THE_ARCHIVE: &str = concat!(
+    r#"{"action":"archive-replace","archive":"data/pack.img","entry":"any.cfg","valid":true,"problems":[],"#,
+    r#""entries":[{"name":"any.cfg","offset":16,"length":16}],"edits":[{"entry":"any.cfg","replaced":true}],"#,
+    r#""prefix_hex":"","segments":[{"kind":"source","offset":0,"length":16},"#,
+    r#"{"kind":"payload","edit":0,"offset":0,"length":16}]}"#
+);
+
+/// The fixture's archive, holding `entry`.
+pub fn archive_with(entry: &[u8]) -> Vec<u8>
+{
+    return [ARCHIVE_HEADER, entry].concat();
+}
+
 const ANSWER_START: &str = r#"{"merged":true,"notes":["joined"],"content_hex":""#;
 
 /// What a fixture plugin answers.
@@ -220,6 +238,41 @@ impl MergeFixture
         )
         .expect("declare the conflict strategy");
         self.write_manifest(r#", "strategies", "conflicts""#);
+    }
+
+    /// Let a deployment plugin that always gives `answer` decide where each file goes.
+    pub fn select_deployment_strategy(&self, answer: &'static str)
+    {
+        const PLUGIN: &str = "merge-game.deployment";
+        self.write_plugin(PLUGIN, MergeAnswer::Fixed(answer));
+        let plugins = self.package.join("plugins.toml");
+        let declared = fs::read_to_string(&plugins).expect("read plugin declarations");
+        let deployment = plugin_declaration(PLUGIN).replace("semantic_merge", "resolve_deployment");
+        fs::write(plugins, format!("{declared}{deployment}")).expect("declare the deployment plugin");
+        fs::write(self.package.join("deployment.toml"), "[deployment]\nstrategy = \"merge-deployment\"\n")
+            .expect("select the deployment strategy");
+        fs::write(
+            self.package.join("strategies.toml"),
+            format!("[[strategy]]\nid = \"merge-deployment\"\nconcern = \"deployment\"\nplugin = \"{PLUGIN}\"\n"),
+        )
+        .expect("declare the deployment strategy");
+        self.write_manifest(r#", "strategies", "deployment""#);
+    }
+
+    /// Give the game an archive, and let a plugin that can rewrite it send
+    /// every mod file there.
+    pub fn put_files_into_an_archive(&self)
+    {
+        self.select_deployment_strategy(INTO_THE_ARCHIVE);
+        let plugins = self.package.join("plugins.toml");
+        let declared = fs::read_to_string(&plugins).expect("read plugin declarations");
+        let both = declared.replace(
+            "operations = [\"resolve_deployment\"]\n",
+            "operations = [\"resolve_deployment\", \"archive_format\"]\narchive_extensions = [\"img\"]\n",
+        );
+        assert_ne!(both, declared, "the deployment plugin is declared");
+        fs::write(plugins, both).expect("let the deployment plugin rewrite archives");
+        fs::write(self.game.join(ARCHIVE), archive_with(b"the game's bytes")).expect("write the archive");
     }
 
     /// Declare a folder of the game tree as the player's own data.

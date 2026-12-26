@@ -15,8 +15,9 @@ pub(super) struct StrategyAnswers
     pub(super) loose: Vec<(PathBuf, String)>,
     /// Targets the strategy leaves out.
     pub(super) skipped: Vec<String>,
-    /// Files that become archive entries, in the order a run puts them in.
-    pub(super) edits: Vec<ArchiveReplacement>,
+    /// Files that become archive entries instead, each with the target it would
+    /// lie at, in the order a run puts them in.
+    pub(super) edits: Vec<(String, ArchiveReplacement)>,
 }
 
 /// Ask the strategy about each file of one install root, as a run does. A
@@ -32,7 +33,7 @@ pub(super) fn ask_strategy(
 {
     let is_overlay = *deployment.strategy() == DeploymentStrategy::Overlay;
     let mut answers = StrategyAnswers::default();
-    let mut edits: Vec<(PathBuf, ArchiveReplacement)> = Vec::new();
+    let mut edits: Vec<(&Path, String, ArchiveReplacement)> = Vec::new();
     for file in files
     {
         let target = game_relative_target(&file.destination, game_root);
@@ -55,10 +56,10 @@ pub(super) fn ask_strategy(
         {
             DeployAction::Copy | DeployAction::Link => answers.loose.push((file.source.clone(), target)),
             DeployAction::Skip => answers.skipped.push(target),
-            DeployAction::ArchiveReplace(edit) => edits.push((file.source.clone(), edit)),
+            DeployAction::ArchiveReplace(edit) => edits.push((file.source.as_path(), target, edit)),
         }
     }
-    edits.sort();
-    answers.edits = edits.into_iter().map(|(_, edit)| return edit).collect();
+    edits.sort_by_key(|(source, _, _)| return *source);
+    answers.edits = edits.into_iter().map(|(_, target, edit)| return (target, edit)).collect();
     return Ok(answers);
 }

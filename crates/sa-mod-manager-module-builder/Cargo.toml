@@ -1,0 +1,12 @@
+[package]
+name = "sa-mod-manager-module-builder"
+version = "0.1.0"
+edition = "2024"
+description = "Builds each package's plugin module from its own crate and installs it"
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+toml = "0.8"

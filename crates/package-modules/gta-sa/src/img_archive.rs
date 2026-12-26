@@ -1,13 +1,7 @@
-//! Guest JSON operations for the package-declared IMG archive plugin.
+//! The `img_archive` operation: what an IMG archive holds and how to change it.
 
+use sa_mod_manager_wasm_codec_guest::request::{encode_hex, text as request_text};
 use serde_json::{Value, json};
-
-use super::encode_hex;
-
-fn request_text<'a>(request: &'a Value, key: &str) -> &'a str
-{
-    return request.get(key).and_then(Value::as_str).unwrap_or_default();
-}
 
 fn path(request: &Value, key: &str) -> std::path::PathBuf
 {
@@ -32,7 +26,7 @@ fn plan_json(plan: sa_mod_manager_gta_sa_img::plan::ArchivePlan) -> Value
     });
 }
 
-pub(super) fn handle(request: &Value) -> Value
+pub(crate) fn handle(request: &Value) -> Value
 {
     let root = request_text(request, "root").replace('\\', "/");
     sa_mod_manager_file_system::sandbox_fs::configure_root(std::path::Path::new(&root));

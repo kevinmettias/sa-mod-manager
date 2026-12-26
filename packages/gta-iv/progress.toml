@@ -1,6 +1,7 @@
 # GTA IV progress checklist data for the base game and its two episodes. The
 # three share one save format; the size of the saved script data, in
 # header.globals_size, tells them apart. Sources: docs/formats/gta-iv-save.md.
+# The weights of the base game's categories are the shares its own 100% gives them.
 
 [[game_percent]]
 field = "stats.game_progress"
@@ -19,6 +20,7 @@ when = { field = "header.globals_size", equals = 43847 }
 [[category]]
 id = "story_contacts"
 name = "Story missions, by contact"
+weight = 60
 when = { field = "header.globals_size", equals = 65055 }
 item = [
     { id = "contact-roman", name = "Roman Bellic", state = { field = "stats.contact.roman", at_least = 100.0 } },
@@ -45,6 +47,7 @@ item = [
 [[category]]
 id = "races"
 name = "Brucie's races won"
+weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 item = [
     { id = "race-south_broker", name = "South Broker", state = { field = "stats.race_wins.south_broker", at_least = 1 } },
@@ -60,17 +63,94 @@ item = [
 
 [[category]]
 id = "minigames"
-name = "Win once at pool, darts and bowling"
+name = "Minigames"
+weight = 5
 when = { field = "header.globals_size", equals = 65055 }
+# The game's own flags. A win in the statistics is not always enough: SGTA404 has
+# one bowling win and the game does not count it.
+state = { array = "completion.minigames", field = "done", equals = 1 }
 item = [
-    { id = "pool", name = "Pool", state = { field = "stats.pool_wins", at_least = 1 } },
-    { id = "darts", name = "Darts", state = { field = "stats.darts_wins", at_least = 1 } },
-    { id = "bowling", name = "Bowling", state = { field = "stats.bowling_wins", at_least = 1 } },
+    { id = "pool", name = "Pool" },
+    { id = "bowling", name = "Bowling" },
+    { id = "darts", name = "Darts" },
+    { id = "qub3d", name = "QUB3D: beat the high score" },
+]
+
+[[category]]
+id = "exports_and_assassinations"
+name = "Exotic Exports and assassinations"
+weight = 4
+when = { field = "header.globals_size", equals = 65055 }
+# The save keeps one flag for each series, not which cars or targets are done.
+item = [
+    { id = "exotic_exports", name = "Exotic Exports: all ten cars", state = { field = "completion.services[1].done", equals = 1 } },
+    { id = "assassinations", name = "The Fixer: all nine assassinations", state = { field = "completion.services[2].done", equals = 1 } },
+]
+
+[[category]]
+id = "friend_activities"
+name = "Activities with friends"
+weight = 5
+when = { field = "header.globals_size", equals = 65055 }
+# The three friends whose activities the game counts.
+item = [
+    { id = "friend-jacob-darts", name = "Little Jacob: darts", state = { field = "completion.friend_activities[0].done", bit = 6 } },
+    { id = "friend-jacob-drinking", name = "Little Jacob: drinking", state = { field = "completion.friend_activities[0].done", bit = 7 } },
+    { id = "friend-jacob-eating", name = "Little Jacob: eating", state = { field = "completion.friend_activities[0].done", bit = 8 } },
+    { id = "friend-jacob-pool", name = "Little Jacob: pool", state = { field = "completion.friend_activities[0].done", bit = 11 } },
+    { id = "friend-jacob-show", name = "Little Jacob: watch a show", state = { field = "completion.friend_activities[0].done", bit = 12 } },
+    { id = "friend-jacob-strip_club", name = "Little Jacob: strip club", state = { field = "completion.friend_activities[0].done", bit = 13 } },
+    { id = "friend-brucie-boating", name = "Brucie: boating", state = { field = "completion.friend_activities[1].done", bit = 4 } },
+    { id = "friend-brucie-bowling", name = "Brucie: bowling", state = { field = "completion.friend_activities[1].done", bit = 5 } },
+    { id = "friend-brucie-drinking", name = "Brucie: drinking", state = { field = "completion.friend_activities[1].done", bit = 7 } },
+    { id = "friend-brucie-eating", name = "Brucie: eating", state = { field = "completion.friend_activities[1].done", bit = 8 } },
+    { id = "friend-brucie-helicopter", name = "Brucie: helicopter ride", state = { field = "completion.friend_activities[1].done", bit = 9 } },
+    { id = "friend-brucie-show", name = "Brucie: watch a show", state = { field = "completion.friend_activities[1].done", bit = 12 } },
+    { id = "friend-brucie-strip_club", name = "Brucie: strip club", state = { field = "completion.friend_activities[1].done", bit = 13 } },
+    { id = "friend-packie-bowling", name = "Packie: bowling", state = { field = "completion.friend_activities[2].done", bit = 5 } },
+    { id = "friend-packie-darts", name = "Packie: darts", state = { field = "completion.friend_activities[2].done", bit = 6 } },
+    { id = "friend-packie-drinking", name = "Packie: drinking", state = { field = "completion.friend_activities[2].done", bit = 7 } },
+    { id = "friend-packie-pool", name = "Packie: pool", state = { field = "completion.friend_activities[2].done", bit = 11 } },
+    { id = "friend-packie-show", name = "Packie: watch a show", state = { field = "completion.friend_activities[2].done", bit = 12 } },
+    { id = "friend-packie-strip_club", name = "Packie: strip club", state = { field = "completion.friend_activities[2].done", bit = 13 } },
+]
+
+[[category]]
+id = "friend_abilities"
+name = "Friends' special abilities"
+weight = 5
+when = { field = "header.globals_size", equals = 65055 }
+state = { array = "completion.friend_abilities", field = "done", equals = 1 }
+item = [
+    { id = "ability-jacob", name = "Little Jacob: guns delivered" },
+    { id = "ability-brucie", name = "Brucie: helicopter" },
+    { id = "ability-packie", name = "Packie: car bomb" },
+]
+
+[[category]]
+id = "random_characters"
+name = "Random characters"
+weight = 5
+when = { field = "header.globals_size", equals = 65055 }
+# The ten that count toward 100%, in the order of the game's table.
+state = { array = "completion.random_characters", field = "done", equals = 1 }
+item = [
+    { id = "character-badman", name = "Real Badman" },
+    { id = "character-brian", name = "Brian Meech" },
+    { id = "character-eddie", name = "Eddie Low" },
+    { id = "character-gracie", name = "Gracie Ancelotti" },
+    { id = "character-hossan", name = "Hossan Ramzy" },
+    { id = "character-ilyena", name = "Ilyena Faustin" },
+    { id = "character-marnie", name = "Marnie Allen" },
+    { id = "character-mel", name = "Mel Toblowsky" },
+    { id = "character-pathos", name = "Pathos" },
+    { id = "character-sara", name = "Sara" },
 ]
 
 [[category]]
 id = "vigilante"
 name = "Vigilante missions"
+weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
 state = { count_field = "stats.vigilante_levels_done" }
@@ -78,6 +158,7 @@ state = { count_field = "stats.vigilante_levels_done" }
 [[category]]
 id = "drug_deliveries"
 name = "Drug deliveries for Little Jacob"
+weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 10, id_format = "drug_deliveries-{:02}", name_format = "Drug delivery {n}" }
 state = { count_field = "stats.drug_packages_delivered" }
@@ -85,6 +166,7 @@ state = { count_field = "stats.drug_packages_delivered" }
 [[category]]
 id = "car_thefts"
 name = "Car thefts for Stevie"
+weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 30, id_format = "car_thefts-{:02}", name_format = "Car theft {n}" }
 state = { count_field = "stats.cars_sold_to_stevie" }
@@ -92,6 +174,7 @@ state = { count_field = "stats.cars_sold_to_stevie" }
 [[category]]
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
+weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 50, id_format = "stunt_jump-{:02}", name_format = "Stunt jump {n}" }
 state = { array = "stunt_jump", field = "completed" }
@@ -99,6 +182,7 @@ state = { array = "stunt_jump", field = "completed" }
 [[category]]
 id = "pigeons"
 name = "Pigeons"
+weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 200, id_format = "pigeon-{:03}", name_format = "Pigeon {n}" }
 # Pigeon i is the pickup with index 177 + i while it is alive; the game reuses
@@ -109,6 +193,7 @@ state = { array = "pickup", where = { field = "index", first = 177 }, field = "o
 [[category]]
 id = "most_wanted"
 name = "Most wanted"
+weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 # The police computer's records 1 to 30, in its order.
 state = { array = "police_record", first = 1, field = "deceased", equals = 1, verify_count = "stats.most_wanted_completed" }

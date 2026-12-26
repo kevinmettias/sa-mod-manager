@@ -1,12 +1,8 @@
-//! Guest JSON operations for the package-declared `modloader_ini` plugin.
+//! The `modloader_ini` operation: reading and writing ModLoader's settings.
 
+use sa_mod_manager_wasm_codec_guest::request::text as request_text;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
-
-fn request_text<'a>(request: &'a Value, key: &str) -> &'a str
-{
-    return request.get(key).and_then(Value::as_str).unwrap_or_default();
-}
 
 fn request_strings(request: &Value, key: &str) -> Vec<String>
 {
@@ -62,7 +58,7 @@ fn sections_json(sections: Vec<sa_mod_manager_modloader_ini::IniSection>) -> Val
     );
 }
 
-pub(super) fn handle(request: &Value) -> Value
+pub(crate) fn handle(request: &Value) -> Value
 {
     let action = request_text(request, "action");
     return match action

@@ -33,6 +33,8 @@ pub(crate) struct ArchiveEdits
 pub(crate) struct OwedArchiveEdits
 {
     edits: Vec<OwedArchiveEdit>,
+    /// The archives the edits go into, by destination key.
+    archives: BTreeSet<String>,
     generated: GeneratedPayloads,
 }
 
@@ -40,6 +42,7 @@ impl OwedArchiveEdits
 {
     pub(crate) fn owe(&mut self, edit: OwedArchiveEdit)
     {
+        self.archives.insert(path_key(&edit.edit.archive));
         self.edits.push(edit);
     }
 
@@ -52,7 +55,10 @@ impl OwedArchiveEdits
             return;
         }
         let key = path_key(placed);
-        self.edits.retain(|owed| return path_key(&owed.edit.archive) != key);
+        if self.archives.remove(&key)
+        {
+            self.edits.retain(|owed| return path_key(&owed.edit.archive) != key);
+        }
     }
 
     /// The edit whose bytes the game would read for `target`: the last one.

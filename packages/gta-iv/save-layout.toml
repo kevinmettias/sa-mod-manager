@@ -516,10 +516,96 @@ element = { fields = [ { path = "pool_index", at = 0x0, type = "i32" }, { path =
 # are the most wanted. The episodes keep other script data at this place.
 [[format.array]]
 path = "police_record"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 3, plus = 29172 }
 count = 31
 stride = 232
 element = { fields = [ { path = "deceased", at = 0xb4, type = "u32", category = "most_wanted", description = "1 once the criminal is dead. Meaningless in a TLAD or TBoGT save.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-23" } ] }
+
+# How the base game counts toward 100%, from its script globals: eight
+# categories with a weight, and one table of done flags for each category but
+# the story. The weighted sum is the game's own percentage. The episodes keep
+# other script data at these places.
+[[format.array]]
+path = "completion.category"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 151564 }
+count = 8
+stride = 12
+element = { fields = [ { path = "total", at = 0, type = "u32", category = "completion", description = "Entries that count in this category. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Entries done. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "weight", at = 8, type = "f32", category = "completion", description = "Share of the 100%. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Drug deliveries, Exotic Exports, assassinations, races, car thefts.
+[[format.array]]
+path = "completion.services"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279248 }
+count = 5
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the whole series is done. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Pool, bowling, darts, QUB3D.
+[[format.array]]
+path = "completion.minigames"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279312 }
+count = 4
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the minigame is beaten. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Little Jacob, Brucie, Packie.
+[[format.array]]
+path = "completion.friends"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279364 }
+count = 3
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once every activity with the friend is done. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Little Jacob, Brucie, Packie.
+[[format.array]]
+path = "completion.friend_abilities"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279432 }
+count = 3
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the friend's special ability is unlocked. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# The ten random characters that count, in the order of the contact list.
+[[format.array]]
+path = "completion.random_characters"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279472 }
+count = 10
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the random character is finished. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Vigilante, most wanted.
+[[format.array]]
+path = "completion.odd_jobs"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279596 }
+count = 2
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once the series is done. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# Unique stunt jumps, pigeons.
+[[format.array]]
+path = "completion.collectibles"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 279624 }
+count = 2
+stride = 12
+element = { fields = [ { path = "done", at = 0, type = "u32", category = "completion", description = "1 once all are found. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
+
+# The activities with each friend, one bit each. They are protected script
+# variables, whose values follow the globals in a table of their own.
+[[format.array]]
+path = "completion.friend_activities"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 3, plus = 280436 }
+count = 3
+stride = 8
+element = { fields = [ { path = "required", at = 0, type = "u32", category = "completion", description = "Bits of the activities that count; 0 until the friendship starts. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" }, { path = "done", at = 4, type = "u32", category = "completion", description = "Bits of the activities done: 4 boating, 5 bowling, 6 darts, 7 drinking, 8 eating, 9 helicopter rides, 11 pool, 12 shows, 13 strip club. Base game only.", confidence = "verified", source = "main.sco; SGTA400, SGTA404 and SGTA412 saves 2026-12-26" } ] }
 
 [[format.field]]
 path = "stats.block_size"
@@ -651,6 +737,7 @@ source = "GTAMods Saves (GTA 4)"
 # Auto IV, 39279 for The Lost and Damned, 43847 for The Ballad of Gay Tony.
 [[format.field]]
 path = "stats.game_progress"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5845, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -660,6 +747,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.roman"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5833, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -669,6 +757,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.vlad"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5829, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -678,6 +767,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.jacob"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5817, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -687,6 +777,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.faustin"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5813, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -696,6 +787,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.manny"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5809, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -705,6 +797,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.elizabeta"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5805, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -714,6 +807,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.dwayne"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5793, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -723,6 +817,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.brucie"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5781, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -732,6 +827,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.playboy"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5777, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -741,6 +837,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.francis"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5773, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -750,6 +847,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.ulpaper"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5769, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -759,6 +857,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.packie"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5757, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -768,6 +867,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.ray"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5753, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -777,6 +877,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.gerry"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5749, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -786,6 +887,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.derrick"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5745, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -795,6 +897,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.bernie"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5741, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -804,6 +907,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.bell"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5737, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -813,6 +917,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.gambetti"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5733, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -822,6 +927,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.contact.jimmy"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -5729, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -831,6 +937,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.drug_packages_delivered"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4709, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -840,6 +947,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.cars_sold_to_stevie"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4705, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -849,6 +957,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.random_characters_met"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4701, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -858,6 +967,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.pool_wins"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4581, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -867,6 +977,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.darts_wins"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4569, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -876,6 +987,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.bowling_wins"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4545, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -885,6 +997,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.qub3d_high_score"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4441, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -894,6 +1007,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.vigilante_levels_done"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4409, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -903,6 +1017,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.south_broker"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4513, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -912,6 +1027,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.airport_run"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4505, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -921,6 +1037,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.dukes_boulevard"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4497, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -930,6 +1047,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.south_algonquin"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4489, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -939,6 +1057,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.star_junction"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4481, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -948,6 +1067,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.road_to_bohan"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4473, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -957,6 +1077,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.north_alderney"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4465, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -966,6 +1087,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.elevated"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4457, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -975,6 +1097,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 
 [[format.field]]
 path = "stats.race_wins.south_alderney"
+when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4449, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "i32"
 category = "stats"
@@ -985,6 +1108,7 @@ source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 
 # Statistics of the two episodes, stored as whole numbers in floats.
 [[format.field]]
 path = "stats.tlad.game_progress"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5313, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -994,6 +1118,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.billy"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5361, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1003,6 +1128,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.jim"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5357, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1012,6 +1138,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.stubbs"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5345, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1021,6 +1148,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.ashley"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5341, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1030,6 +1158,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.elizabeta"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5337, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1039,6 +1168,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.contact.ray"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5333, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1048,6 +1178,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.bike_race_wins"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5277, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1057,6 +1188,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.seagulls"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5273, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1066,6 +1198,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.bikes_delivered"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5269, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1075,6 +1208,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.dirty_laundry"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5265, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1084,6 +1218,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tlad.gang_wars"
+when = { field = "header.globals_size", equals = 39279 }
 at = { anchor = "block", index = 13, plus = -5137, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1093,6 +1228,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.game_progress"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5097, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1102,6 +1238,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.contact.tony"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5093, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1111,6 +1248,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.contact.yusuf"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5081, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1120,6 +1258,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.contact.mori"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5077, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1129,6 +1268,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.contact.bulgarin"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5045, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1138,6 +1278,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.contact.rocco"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5041, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1147,6 +1288,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.base_jumps"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5017, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1156,6 +1298,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.seagulls"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -5001, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1165,6 +1308,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.drug_wars"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -4873, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"
@@ -1174,6 +1318,7 @@ source = "GTAMods List of statistics (GTA4); SGTA401, SGTA402, SGTA403 and SGTA4
 
 [[format.field]]
 path = "stats.tbogt.club_management"
+when = { field = "header.globals_size", equals = 43847 }
 at = { anchor = "block", index = 13, plus = -4869, add = [ { field = "stats.block_size", mul = 1 } ] }
 type = "f32"
 category = "stats"

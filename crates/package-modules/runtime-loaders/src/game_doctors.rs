@@ -1,14 +1,10 @@
-//! Guest JSON operations of the shared doctor plugin: findings about the tools
-//! around any game (Steam, Special K) and the installed game version. A game's
-//! own checks answer the `diagnose` operation instead.
+//! The `game_doctors` operation: findings about the tools around any game
+//! (Steam, Special K) and the installed game version. A game's own checks
+//! answer the `diagnose` operation of its package instead.
 
+use sa_mod_manager_wasm_codec_guest::request::text as request_text;
 use sa_mod_manager_game_doctors::findings_json;
 use serde_json::{Value, json};
-
-fn request_text<'a>(request: &'a Value, key: &str) -> &'a str
-{
-    return request.get(key).and_then(Value::as_str).unwrap_or_default();
-}
 
 fn request_items<'a>(request: &'a Value, key: &str) -> &'a [Value]
 {
@@ -28,7 +24,7 @@ fn request_strings(request: &Value, key: &str) -> Vec<String>
         .collect();
 }
 
-pub(super) fn handle(request: &Value) -> Value
+pub(crate) fn handle(request: &Value) -> Value
 {
     let action = request_text(request, "action");
     return match action

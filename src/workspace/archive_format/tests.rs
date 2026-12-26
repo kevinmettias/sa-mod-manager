@@ -8,7 +8,6 @@ use crate::test_support::{remove_fixture_tree, test_fixture_root};
 const SECTOR: usize = 2048;
 
 /// A `VER2` archive: a directory sector, then each file in its own sectors.
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn sector_archive(files: &[(&str, &[u8])]) -> Vec<u8>
 {
     let mut directory = b"VER2".to_vec();
@@ -16,7 +15,7 @@ fn sector_archive(files: &[(&str, &[u8])]) -> Vec<u8>
     let mut contents: Vec<u8> = Vec::new();
     for (name, bytes) in files
     {
-        let sector = 1 + contents.len() / SECTOR;
+        let sector = contents.len().div_ceil(SECTOR).saturating_add(1);
         let sectors = bytes.len().div_ceil(SECTOR);
         directory.extend(u32::try_from(sector).fixture("a sector").to_le_bytes());
         directory.extend(u32::try_from(sectors).fixture("a size").to_le_bytes());
@@ -33,23 +32,30 @@ fn sector_archive(files: &[(&str, &[u8])]) -> Vec<u8>
 
 /// The files of a `VER2` archive, read here and not by the plugin. An entry
 /// has two size fields, of which one is zero.
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn files_of(archive: &[u8]) -> BTreeMap<String, Vec<u8>>
 {
-    let number = |at: usize| {
-        return u32::from_le_bytes(archive[at..at + 4].try_into().fixture("four bytes")) as usize;
-    };
+    let (header, directory) = archive.split_at_checked(8).fixture("a header");
+    let sectors = archive.chunks(SECTOR);
     let mut files = BTreeMap::new();
-    for index in 0..number(4)
+    for entry in directory.chunks_exact(32).take(number_at(header, 4))
     {
-        let entry = 8 + index * 32;
-        let sizes = number(entry + 4);
-        let (start, sectors) = (number(entry) * SECTOR, (sizes & 0xFFFF).max(sizes >> 16));
-        let name = archive[entry + 8..entry + 32].split(|byte| return *byte == 0).next().fixture("a name");
-        let name = String::from_utf8(name.to_vec()).fixture("a plain name");
-        files.insert(name, archive[start..start + sectors * SECTOR].to_vec());
+        let sizes = number_at(entry, 4);
+        let bytes = sectors
+            .clone()
+            .skip(number_at(entry, 0))
+            .take((sizes & 0xFFFF).max(sizes >> 16))
+            .collect::<Vec<_>>()
+            .concat();
+        let name = entry.iter().skip(8).copied().take_while(|byte| return *byte != 0).collect();
+        files.insert(String::from_utf8(name).fixture("a plain name"), bytes);
     }
     return files;
+}
+
+fn number_at(bytes: &[u8], at: usize) -> usize
+{
+    let field = bytes.get(at..).and_then(|rest| return rest.first_chunk::<4>()).fixture("four bytes");
+    return usize::try_from(u32::from_le_bytes(*field)).fixture("a number");
 }
 
 fn padded(bytes: &[u8]) -> Vec<u8>
@@ -102,7 +108,42 @@ fn a_shipped_plugin_replaces_and_adds_entries_and_keeps_every_other_byte()
 }
 
 #[test]
-#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn many_files_go_into_an_archive_in_one_write_and_the_copy_may_lie_elsewhere()
+{
+    const FILES: usize = 40;
+    let (root, plugins) = shipped_game("archive-format-many", "gta_sa.exe");
+    let archive = root.join("cars.img");
+    let original = sector_archive(&[("one.dff", &[0x11; 3000]), ("two.txd", &[0x22; 2048])]);
+    fs::write(&archive, &original).fixture("write the archive");
+    let names: Vec<String> = (0..FILES).map(|index| return format!("car{index}.dff")).collect();
+    let payloads: Vec<PathBuf> = names.iter().map(|name| return root.join(name)).collect();
+    let mut expected = files_of(&original);
+    let sizes = (1u8..).zip((700usize..).step_by(300));
+    for ((name, payload), (fill, size)) in names.iter().zip(&payloads).zip(sizes)
+    {
+        let bytes = vec![fill; size];
+        fs::write(payload, &bytes).fixture("write a payload");
+        expected.insert(name.clone(), padded(&bytes));
+    }
+    // An entry named twice holds the later file, however it is spelled.
+    let last = payloads.last().fixture("a last file");
+    expected.insert("one.dff".to_string(), padded(&fs::read(last).fixture("read the last file")));
+    let first = payloads.first().fixture("a first file");
+    let mut edits = vec![ArchiveEdit { entry: "one.dff", payload: first }];
+    edits.extend(names.iter().zip(&payloads).map(|(entry, payload)| return ArchiveEdit { entry, payload }));
+    edits.push(ArchiveEdit { entry: "ONE.dff", payload: last });
+    let elsewhere = root.join("state").join("copies");
+    fs::create_dir_all(&elsewhere).fixture("create another folder");
+    let staged = elsewhere.join("cars.img");
+
+    write_edited_archive(&plugins, &archive, &edits, &staged).fixture("edit the archive");
+
+    assert_eq!(files_of(&fs::read(&staged).fixture("read the result")), expected);
+    assert_eq!(fs::read(&archive).fixture("read the archive"), original);
+    remove_fixture_tree(&root);
+}
+
+#[test]
 fn each_shipped_plugin_refuses_the_archives_it_cannot_write_and_says_why()
 {
     // An RPF version 7 header whose table of contents is encrypted.
@@ -113,11 +154,13 @@ fn each_shipped_plugin_refuses_the_archives_it_cannot_write_and_says_why()
     }
     // A packfile header flagged as condensed, of the version each game reads.
     let condensed = |version: u8| {
-        let mut header = vec![0u8; 2048];
-        header[0..4].copy_from_slice(&0x5189_0ACEu32.to_le_bytes());
-        header[4] = version;
-        header[0x14C] = 2;
-        header[0x16C..0x170].fill(0xFF);
+        let mut header = 0x5189_0ACEu32.to_le_bytes().to_vec();
+        header.push(version);
+        header.resize(0x14C, 0);
+        header.push(2);
+        header.resize(0x16C, 0);
+        header.resize(0x170, 0xFF);
+        header.resize(2048, 0);
         return header;
     };
     for (executable, file, bytes, reason) in [

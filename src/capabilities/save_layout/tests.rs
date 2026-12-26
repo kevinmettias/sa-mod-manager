@@ -683,3 +683,39 @@ fn save_layout_format_route_defaults_to_false_and_reads_true()
     let routed_format = routed.match_file("save.bin", 1).expect("format matches");
     assert!(routed_format.is_routed());
 }
+
+/// Two games in one format: `game` is 1 or 2, and only game 1 has the table.
+const SHARED_FORMAT: &str = "[[format]]\nid = \"shared\"\nmatch = { name_glob = \"*.sav\" }\nendian = \"little\"\n\n[[format.field]]\npath = \"game\"\nat = 0\ntype = \"u8\"\n\n[[format.field]]\npath = \"first.score\"\nwhen = { field = \"game\", equals = 1 }\nat = 1\ntype = \"u8\"\n\n[[format.field]]\npath = \"second.score\"\nwhen = { field = \"game\", equals = 2 }\nat = 1\ntype = \"u8\"\n\n[[format.array]]\npath = \"first.table\"\nwhen = { field = \"game\", equals = 1 }\nat = 2\ncount = 4\nstride = 1\nelement = { type = \"u8\" }\n";
+
+#[test]
+fn save_layout_reads_only_the_parts_the_saves_own_game_has()
+{
+    let layout = parse_layout(SHARED_FORMAT);
+    let format = layout.match_file("slot.sav", 6).expect("format matches");
+    let paths = |bytes: &[u8]| -> Vec<String> {
+        let annotated = format.interpret(bytes).expect("the save reads");
+        return annotated.fields.iter().map(|field| return field.path.clone()).collect();
+    };
+
+    let first = paths(&[1, 7, 0, 0, 0, 0]);
+    assert!(first.contains(&"first.score".to_string()), "{first:?}");
+    assert!(first.contains(&"first.table[3]".to_string()), "{first:?}");
+    assert!(!first.contains(&"second.score".to_string()), "{first:?}");
+
+    // The other game's save is too short for the table, and reads all the same.
+    assert_eq!(paths(&[2, 7]), ["game", "second.score"]);
+}
+
+#[test]
+fn save_layout_refuses_a_condition_on_a_field_it_cannot_know_yet()
+{
+    let unknown = SHARED_FORMAT.replace("when = { field = \"game\"", "when = { field = \"gone\"");
+    assert!(parse_error_message(&unknown).contains("unknown field `gone`"));
+
+    let later = SHARED_FORMAT.replacen(
+        "at = 0\ntype = \"u8\"\n",
+        "when = { field = \"second.score\", equals = 1 }\nat = 0\ntype = \"u8\"\n",
+        1,
+    );
+    assert!(parse_error_message(&later).contains("not resolved before"));
+}

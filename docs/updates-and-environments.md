@@ -432,14 +432,21 @@ install roots, load order and root overrides) plus any file-level overlays,
 without mounting or launching anything. It mounts what a copy run would place:
 a bootstrap root is never mounted, and a folder holding a file a run leaves out
 (a loader proxy DLL, save data, a `skip_files` match, a copy another mod's
-`winners` claim takes) is overlaid file by file instead of whole. `vfs probe` performs an end-to-end
+`winners` claim takes) is overlaid file by file instead of whole. A package's
+deployment strategy counts as it does in a run: a file it skips is not mounted
+and is named in the notes, and a file it puts into an archive is listed under
+that archive (`archives` in the JSON). `vfs launch` then mounts an edited copy of
+the archive, kept under `.sa-mod-manager/tmp/vfs-archives` and made again only
+when the archive, the mods' files or the package change; the first launch after
+such a change takes as long as copying the archive. `vfs probe` performs an end-to-end
 check against a disposable directory: it mounts virtual files and launches both
 a 64-bit and a 32-bit hooked `cmd.exe` to read them, then checks that a new file
 was redirected to the overwrite directory. The 32-bit check requires the x86
 USVFS DLL and proxy beside the provider; GTA SA, IV and SR2 are 32-bit. It does
 not start the game. `vfs launch <profile>` first runs the profile's preflight,
 as `prepare-run` and an environment build do (`--force` overrides its
-blockers), then mounts
+blockers), and stops when the package refuses the deployment plan or its strategy
+fails, then mounts
 the profile's overlay plan, stages file-level overlays, mounts a per-profile
 overwrite directory at the root with create-target, launches the profile
 executable through the provider and waits for it; a bound save set runs inside a
@@ -452,7 +459,8 @@ the same choice to environment and VFS launches. A VFS first use from the UI
 shows the same inherit/empty dialog as an environment launch; the CLI
 `vfs launch` inherits the live saves once automatically.
 After the game exits it verifies every mounted library source against its import
-manifest and any file overlay against a pre-launch hash, reporting drift
+manifest and any file overlay against a pre-launch hash, and names an edited
+archive the game wrote into (the next launch makes it again), reporting drift
 (`--no-verify` skips that). The save-session journal is written before the game
 starts, so an interrupted VFS session is recovered on the next start like an
 environment session (progress captured, pre-session live saves restored).
