@@ -1,7 +1,7 @@
 //! Where session journals live on disk: naming, reading, writing and listing them.
 
 use super::super::transaction::Journal;
-use super::{log_warn, Path, PathBuf, state_directory, safe_name, SaveSession, AppError, fs, OsStr, read_capped, MAX_CONTROL_FILE_BYTES, SystemTime, UNIX_EPOCH, unix_now};
+use super::{log_warn, Path, PathBuf, state_directory, safe_name, SaveSession, AppError, fs, OsStr, read_capped, MAX_CONTROL_FILE_BYTES, SystemTime, UNIX_EPOCH};
 
 // scope: allow: the counter only makes generated names unique within this process and carries no other state
 pub(super) static NEXT_SESSION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -36,6 +36,7 @@ pub(crate) fn read_session(
         });
 }
 
+/// Every session, the newest first.
 pub(crate) fn list_sessions(game_root: &Path) -> Vec<SaveSession>
 {
     let Ok(entries) = fs::read_dir(sessions_root(game_root)) else {
@@ -57,9 +58,23 @@ pub(crate) fn list_sessions(game_root: &Path) -> Vec<SaveSession>
             sessions.push(session);
         }
     }
-    sessions.sort_by_key(|session| session.started_unix);
+    sessions.sort_by_key(start_order);
     sessions.reverse();
     return sessions;
+}
+
+/// Where a session comes in the order they started: the seconds, nanoseconds
+/// and sequence number in its id. As text the id would not do: the process id
+/// comes before the nanoseconds, and those are not padded.
+fn start_order(session: &SaveSession) -> (u64, u64, u64)
+{
+    let id = session.session_id.strip_prefix("save-").unwrap_or_default();
+    let numbers: Option<Vec<u64>> = id.split('-').map(|part| return part.parse().ok()).collect();
+    return match numbers.as_deref()
+    {
+        Some(&[seconds, _process, nanos, sequence]) => (seconds, nanos, sequence),
+        _ => (session.started_unix, 0, 0),
+    };
 }
 
 /// The newest session that has not been finalized, if any. More than one
@@ -89,15 +104,13 @@ pub(super) fn new_session_id() -> String
 {
     // atomic-ordering: allow: the counter only makes names unique within this process; it publishes no other memory, so no ordering is needed
     let sequence = NEXT_SESSION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.subsec_nanos())
-        .unwrap_or(0);
+    // One reading for both parts: between two, a second can pass.
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
     return format!(
         "save-{}-{}-{}-{}",
-        unix_now(),
+        now.as_secs(),
         std::process::id(),
-        nanos,
+        now.subsec_nanos(),
         sequence
     );
 }

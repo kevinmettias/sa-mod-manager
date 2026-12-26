@@ -10,6 +10,7 @@ mod game_process;
 mod abandoned;
 mod folder_holder;
 mod interrupted_play;
+mod session_order;
 
 /// Fixture values: the save session under judgment is what these name.
 const SAMPLE_ROOT_COUNT: usize = 2;
