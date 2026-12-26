@@ -3,10 +3,12 @@
 use crate::prelude::{BTreeMap, BTreeSet, Path, PathBuf, log_warn};
 use std::time::{Duration, Instant};
 
-/// How long a game's window must stay not responding before it is dumped:
-/// long enough that a loading screen or a stall does not count.
+/// How long a game's window must stay not responding before it is dumped.
+/// Short: a player closes a frozen game within seconds (a GTA San Andreas
+/// freeze was closed long before 30 s and left nothing). A brief stall costs
+/// at most one dump per process.
 #[cfg(not(test))]
-pub(super) const HUNG_FOR: Duration = Duration::from_secs(30);
+pub(super) const HUNG_FOR: Duration = Duration::from_secs(10);
 #[cfg(test)]
 pub(super) const HUNG_FOR: Duration = Duration::from_secs(3);
 
