@@ -14,9 +14,9 @@ codecs and doctor.
 | `saints-row-3-remastered` | `packages/saints-row-3-remastered/domain.wasm` |
 | `runtime-loaders` | `packages/runtime-loaders/modloader-ini.wasm`, `packages/runtime-loaders/game-doctors.wasm` |
 
-The files are those the package's `plugins.toml` and `codecs.toml` name. The
-copies under `crates/sa-mod-manager-builtin-codecs/modules` are the same builds,
-embedded for the codec tests.
+The files are those the package's `plugins.toml` and `codecs.toml` name.
+`tests/shipped_modules.rs` asks their codecs through the plugin host, on made-up
+game folders.
 
 ## Building
 

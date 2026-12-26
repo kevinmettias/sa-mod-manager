@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 
 /// The folder of the crates that build package modules, one per package.
 pub const MODULE_CRATES: &str = "crates/package-modules";
-/// Modules embedded for the codec tests, named `<package>.<codec>.wasm`.
-const EMBEDDED_MODULES: &str = "crates/sa-mod-manager-builtin-codecs/modules";
 /// A package's manifests that name module files, with the table each uses.
 const MANIFESTS: [(&str, &str); 2] = [("plugins.toml", "plugin"), ("codecs.toml", "builtin")];
 
@@ -57,18 +55,10 @@ pub fn package_modules(root: &Path) -> Result<Vec<PackageModule>, String>
         .filter(|name| return root.join(MODULE_CRATES).join(name).join("Cargo.toml").is_file())
         .collect();
     names.sort();
-    let embedded = folder_names(&root.join(EMBEDDED_MODULES))?;
     let mut modules = Vec::new();
     for package in names
     {
-        let mut files = declared_files(root, &package)?;
-        let prefix = format!("{package}.");
-        files.extend(
-            embedded
-                .iter()
-                .filter(|name| return name.starts_with(&prefix))
-                .map(|name| return format!("{EMBEDDED_MODULES}/{name}")),
-        );
+        let files = declared_files(root, &package)?;
         if files.is_empty()
         {
             return Err(format!("packages/{package} names no module of {MODULE_CRATES}/{package}"));

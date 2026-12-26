@@ -1,4 +1,4 @@
-//! Test harness for the GTA V save codec now owned by the builtin-codecs crate.
+//! Test harness for the GTA V save codec, as the package's module runs it.
 
 use crate::prelude::*;
 pub(crate) use sa_mod_manager_gta_v_codec::{HEADER_SIZE, PSIN_MAGIC, TITLE_END, title_checksum};

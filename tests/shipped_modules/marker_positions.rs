@@ -1,8 +1,7 @@
 //! Marker positions read by each package's shipped WebAssembly module. The fixtures use the
 //! games' real file framing with made-up places.
 
-use super::map_images::{Install, shipped_codec};
-use super::tests::pack_vpp;
+use crate::install::{Install, pack_vpp, shipped_codec};
 use sa_mod_manager_plugin_host::MarkerPosition;
 
 fn positions(install: &Install, codec_id: &str) -> Result<Vec<MarkerPosition>, String>
@@ -52,8 +51,6 @@ fn snapshot_call(x: f32, y: f32) -> Vec<u8>
 fn gta_sa_positions_come_from_the_script_and_the_level_files()
 {
     let install = Install::new("sa-positions");
-    std::fs::create_dir_all(install.root().join("data/script")).expect("create script folder");
-    std::fs::create_dir_all(install.root().join("data/maps")).expect("create map folder");
     let script = [vec![0; 7], snapshot_call(1.5, -2.5), vec![0; 3], snapshot_call(-8.0, 4.0)];
     install.write("data/script/main.scm", &script.concat());
     assert_eq!(
@@ -143,4 +140,35 @@ fn gta_iv_and_gta_v_say_what_the_install_lacks()
         .to_string();
         assert!(error.contains(reason), "{codec_id}: {error}");
     }
+}
+
+#[test]
+fn city_places_are_read_from_a_loose_file_and_from_an_archive()
+{
+    let at = |id: &str, world| return MarkerPosition { id: Some(id.to_string()), world };
+    let loose = Install::new("sr2-city-loose");
+    loose.write(
+        "Mods/cds_sr2_city.cts",
+        b"$Navpoint: cds_sr2_city_a\n$Pos: <1.5 2.5 3.5>\n\
+$Navpoint: cds_sr2_city_a\n$Pos: <9 9 9>\n\
+$Navpoint: \"other\"\n$Pos: <4 5 6>\n",
+    );
+    assert_eq!(positions(&loose, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_a", [1.5, 3.5])]));
+    assert_eq!(
+        identity(&loose, "saints-row-2.cds-positions"),
+        "sha256:6695be4b4e838b4f515a8c8fe8c5ee5f83694e30b46d3a34b1c1c2858e7befde"
+    );
+    let names = sa_mod_manager_plugin_host::item_names(
+        &shipped_codec("saints-row-2.cts-navpoints"),
+        loose.root(),
+        "cds_sr2_city.cts",
+        "cds_sr2_city_",
+    );
+    let item = "cds_sr2_city_a".to_string();
+    assert_eq!(names.expect("the module runs"), Some(vec![(item.clone(), item)]));
+
+    let archived = Install::new("sr2-city-archived");
+    let content = b"$Navpoint: cds_sr2_city_vpp\n$Pos: <7 8 9>\n";
+    archived.write("city.vpp_pc", &pack_vpp(&[("cds_sr2_city.cts", content)]));
+    assert_eq!(positions(&archived, "saints-row-2.cds-positions"), Ok(vec![at("cds_sr2_city_vpp", [7.0, 9.0])]));
 }

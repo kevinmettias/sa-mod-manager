@@ -1,6 +1,6 @@
 //! The GTA SA radar map: texture dictionary tiles in a VER2 archive.
 
-use super::{Install, put, shipped_codec};
+use crate::install::{Install, put, shipped_codec};
 use sa_mod_manager_plugin_host::{ExternalCodec, MapImage, PluginError};
 
 fn section(kind: u32, body: &[u8]) -> Vec<u8>
@@ -67,14 +67,14 @@ fn radar_codec() -> ExternalCodec
 
 fn radar_map(install: &Install, grid: Option<[usize; 2]>) -> Result<Option<MapImage>, PluginError>
 {
-    return sa_mod_manager_plugin_host::map_image(&radar_codec(), &install.root, grid, None);
+    return sa_mod_manager_plugin_host::map_image(&radar_codec(), install.root(), grid, None);
 }
 
 fn radar_identity(install: &Install, grid: [usize; 2]) -> Option<String>
 {
     return sa_mod_manager_plugin_host::source_identity(
         &radar_codec(),
-        &install.root,
+        install.root(),
         Some(grid),
         None,
     )

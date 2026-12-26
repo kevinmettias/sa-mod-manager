@@ -2695,16 +2695,6 @@ name = "sa-mod-manager-archive-plan"
 version = "0.1.0"
 
 [[package]]
-name = "sa-mod-manager-builtin-codecs"
-version = "0.1.0"
-dependencies = [
- "sa-mod-manager-gta-v-codec",
- "sa-mod-manager-plugin-host",
- "sa-mod-manager-volition-codecs",
- "serde_json",
-]
-
-[[package]]
 name = "sa-mod-manager-cleo-deps"
 version = "0.1.0"
 dependencies = [
@@ -2751,10 +2741,6 @@ dependencies = [
  "sa-mod-manager-script-logs",
  "serde_json",
 ]
-
-[[package]]
-name = "sa-mod-manager-game-strategies"
-version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-gta-iv-save"

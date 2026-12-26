@@ -200,10 +200,8 @@ fn game_specific_host_crates_are_optional_and_feature_bound()
         "default features must stay empty; package data and plugin modules own domain behavior"
     );
     for package_driven in [
-        "builtin-codecs",
         "cleo-runtime",
         "game-doctors",
-        "game-strategies",
         "game-support",
         "gta-sa-save",
         "special-k",
@@ -261,7 +259,7 @@ fn compiled_fallback_flags_live_in_package_manifests()
 /// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
 fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
 {
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-archive-plan", "sa-mod-manager-rage-package", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-builtin-codecs", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-strategies", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
+    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-archive-plan", "sa-mod-manager-rage-package", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
 }
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()
@@ -669,53 +667,6 @@ fn is_ordinal_name(name: &str) -> bool
     return followed_by_number || fused_with_number;
 }
 
-#[test]
-fn official_builtin_codecs_are_sandboxed_wasm_modules()
-{
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let source = fs::read_to_string(
-        root.join("crates/sa-mod-manager-builtin-codecs/src/lib.rs"),
-    )
-    .expect("read builtin codec crate");
-    assert_eq!(
-        source.matches("impl NativePlugin for").count(),
-        1,
-        "built-in codecs must execute only through the wasm sandbox plugin wrapper"
-    );
-    for native_implementation in [
-        "sa_mod_manager_gta_v_codec::GtaVCodecs",
-        "sa_mod_manager_gta_sa_codec::GtaSaCodecs",
-        "SaintsRow2Codecs",
-        "SaintsRow3Codecs",
-    ]
-    {
-        assert!(
-            !source.contains(native_implementation),
-            "built-in codec crate still links native implementation `{native_implementation}`"
-        );
-    }
-    for module in [
-        "gta-sa.positions.wasm",
-        "gta-sa.radar.wasm",
-        "gta-v.save.wasm",
-        "saints-row-2.cts.wasm",
-        "saints-row-2.peg.wasm",
-        "saints-row-3.vbm.wasm",
-    ]
-    {
-        let path = root
-            .join("crates/sa-mod-manager-builtin-codecs/modules")
-            .join(module);
-        let bytes = fs::read(&path)
-            .unwrap_or_else(|err| panic!("read checked-in module {}: {err}", path.display()));
-        assert!(
-            bytes.starts_with(b"\0asm"),
-            "checked-in codec module {} is not WebAssembly",
-            path.display()
-        );
-    }
-}
-
 /// Every package module is the build of its own crate, from the source as it is
 /// now. A copy left behind when its source changed ships old behaviour.
 #[test]
@@ -912,7 +863,6 @@ fn strategy_selection_types_stay_package_extensible()
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for relative in [
         "src/game_strategies",
-        "crates/sa-mod-manager-game-strategies/src",
     ]
     {
         for file in rust_files(&root.join(relative))

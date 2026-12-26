@@ -1,7 +1,8 @@
 //! The Saints Row: The Third Remastered map: a compressed archive with 64-bit
 //! fields inside the interface archive, holding a DXT5 texture.
 
-use super::{Install, TEXTURE, noise, put, shipped_codec};
+use crate::install::{Install, noise, put, shipped_codec};
+use crate::map_images::TEXTURE;
 use sa_mod_manager_plugin_host::{MapImage, PluginError};
 use sa_mod_manager_volition_codecs::volition_texture::decode_dxt5;
 
@@ -16,7 +17,7 @@ fn map(install: &Install) -> Result<Option<MapImage>, PluginError>
 {
     return sa_mod_manager_plugin_host::map_image(
         &shipped_codec("saints-row-3.vbm-pc"),
-        &install.root,
+        install.root(),
         None,
         Some(TEXTURE),
     );
@@ -134,7 +135,6 @@ fn texture_archive(header: &[u8], pixels: &[u8]) -> Vec<u8>
 
 fn write_interface(install: &Install, container: &str, nested: &[u8])
 {
-    std::fs::create_dir_all(install.root.join("cache")).expect("create cache folder");
     let archive = pack_archive(&[("game.vint_proj", b"other"), (container, nested)], false);
     install.write("cache/interface.vpp_pc", &archive);
 }

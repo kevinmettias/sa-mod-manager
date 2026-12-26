@@ -1,4 +1,4 @@
-//! Test harness for the Saints Row: The Third codecs now owned by the builtin-codecs crate.
+//! Test harness for the Saints Row: The Third codecs, as the package's module runs them.
 
 #[cfg(test)]
 mod tests;

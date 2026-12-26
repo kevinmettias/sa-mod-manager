@@ -22,7 +22,7 @@ rewriting the install engine.
 Every module is a real Rust module whose name says what it holds. A module
 that grows past about 500 lines becomes a facade file (`doctor.rs`) that
 declares named children in a folder of the same name (`doctor/report.rs`,
-`doctor/gta_iv.rs`, `doctor/tests/last_run.rs`) and re-exports what callers
+`doctor/library.rs`, `doctor/tests/last_run.rs`) and re-exports what callers
 use, so paths outside the module do not change. Tests live apart from
 production code, in `<module>/tests.rs` or `<module>/tests/<topic>.rs`.
 

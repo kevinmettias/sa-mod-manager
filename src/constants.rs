@@ -1,6 +1,5 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 // domain-terms: gta, gta3, gta4, gta5, gtaiv, gtasa, gtav, gtasasf, grand theft auto, grandtheftautosanandreas, san andreas, sanandreas, modloader, mod-loader, mod loader, cleo, cleo4, cleo5, rage-iv, rage-v, volition, saints-row, saints row, saintsrow, sr2, sr3, eflc, tlad, tbogt, rockstar, vice city, vicecity
-// domain-terms-exempt: crates/sa-mod-manager-builtin-codecs/
 // domain-terms-exempt: crates/sa-mod-manager-cleo-
 // domain-terms-exempt: crates/sa-mod-manager-game-
 // domain-terms-exempt: crates/sa-mod-manager-gta-
@@ -15,7 +14,6 @@
 // domain-terms-exempt: src/workspace/modloader_priority.rs
 // domain-terms-exempt: src/planning/content/modloader/
 // domain-terms-exempt: src/planning/run/modloader/
-// dispatch-table-exempt: crates/sa-mod-manager-builtin-codecs/
 // dispatch-table-exempt: crates/sa-mod-manager-cleo-
 // dispatch-table-exempt: crates/sa-mod-manager-game-
 // dispatch-table-exempt: crates/sa-mod-manager-gta-

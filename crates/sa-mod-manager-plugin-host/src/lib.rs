@@ -1018,64 +1018,6 @@ pub fn invoke_plugin(
         .map_err(|err| module_error(&label, format!("returned invalid JSON: {err}")));
 }
 
-/// Execute an embedded WebAssembly module with the same contract checks,
-/// filesystem confinement and instruction/memory limits as module files. The
-/// caller gets JSON only, so an image the module left in its own memory comes
-/// back in the `rgba_hex` form.
-pub fn invoke_embedded_module(
-    module_bytes: &[u8],
-    contract: &str,
-    install_root: &Path,
-    request: &serde_json::Value,
-) -> Result<serde_json::Value, PluginError>
-{
-    let label = "embedded codec";
-    if contract != EXTERNAL_CODEC_CONTRACT
-    {
-        return Err(module_error(
-            label,
-            format!(
-                "module contract `{contract}` is not supported (host contract is `{EXTERNAL_CODEC_CONTRACT}`)"
-            ),
-        ));
-    }
-    if u64::try_from(module_bytes.len()).map_or(true, |len| len > MAX_MODULE_BYTES)
-    {
-        return Err(module_error(label, "embedded module is too large"));
-    }
-    let operation = request
-        .get("operation")
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
-    let input = serde_json::to_string(request)
-        .map_err(|err| module_error(label, format!("cannot encode request: {err}")))?;
-    let run = execute_wasm_module(
-        || return compiled_modules::module_of(module_bytes, label),
-        ModuleCall {
-            label,
-            operation,
-            install_root,
-            input: &input,
-        },
-    )?;
-    if operation == "map_image"
-    {
-        let image = map_image::decode_response(&run.text, Some(run.memory()))
-            .map_err(|err| module_error(label, invalid_response(operation, err)))?;
-        return Ok(serde_json::json!({
-            "image": image.map(|image| {
-                return serde_json::json!({
-                    "width": image.width,
-                    "height": image.height,
-                    "rgba_hex": encode_hex(&image.rgba),
-                });
-            }),
-        }));
-    }
-    return serde_json::from_str(&run.text)
-        .map_err(|err| module_error(label, format!("returned invalid JSON: {err}")));
-}
-
 fn execute_module(
     module_path: &Path,
     contract: &str,
