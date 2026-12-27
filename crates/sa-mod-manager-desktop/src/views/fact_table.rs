@@ -42,6 +42,17 @@ pub(super) fn fact_table(ui: &mut egui::Ui, standing: &ItemStanding, can_go_to: 
     return clicked;
 }
 
+/// The one line of the table that is told wherever there is room for no other: what
+/// to be careful of.
+pub(super) fn risk_row(ui: &mut egui::Ui, standing: &ItemStanding)
+{
+    for (kind, text) in standing.facts.rows().into_iter().filter(|(kind, _)| return *kind == FactKind::Risk)
+    {
+        let ink = warning_ink(ui);
+        row(ui, kind.label(), |ui| value(ui, &text, ink));
+    }
+}
+
 /// A line of a table: a quiet word, and what it says beside it.
 pub(super) fn row(ui: &mut egui::Ui, label: &str, draw: impl FnOnce(&mut egui::Ui))
 {

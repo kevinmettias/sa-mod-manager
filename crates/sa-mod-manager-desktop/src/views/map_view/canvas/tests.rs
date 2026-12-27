@@ -226,8 +226,32 @@ fn beside_card(card: Rect) -> Pos2
     let mut panel = MapPanelState::default();
     frame(&context, &mut panel, &map, Vec::new());
     panel.look_at(&map, map.model.markers.get(1).expect("the sample has markers"));
-    panel.uncover(&map, SCREEN, card);
+    panel.uncover(&map, SCREEN, (card, SCREEN.bottom()));
     return panel.camera.placed(SCREEN, PICTURE).lerp_inside(SECOND_MARKER.to_vec2());
+}
+
+#[test]
+fn on_a_route_the_whole_way_to_the_stop_is_shown_beside_its_card()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    let second = map.model.markers.get(1).expect("the sample has markers");
+    let start = map.world_at(pos2(0.6, 0.6)).expect("a place on the map");
+    panel.plan_route(&map, start);
+    panel.go_there(&map, &MarkerKey::of(second));
+    let (card, floor) = (Rect::from_min_max(pos2(220.0, 10.0), pos2(390.0, 300.0)), 340.0);
+    panel.uncover(&map, SCREEN, (card, floor));
+    let placed = panel.camera.placed(SCREEN, PICTURE);
+    for place in [pos2(0.6, 0.6), SECOND_MARKER]
+    {
+        let seen = placed.lerp_inside(place.to_vec2());
+        assert!(SCREEN.contains(seen) && seen.x < card.left() && seen.y < floor, "{place:?} is at {seen:?}");
+    }
+    let before = panel.camera;
+    panel.uncover(&map, SCREEN, (card, floor));
+    assert_eq!(panel.camera, before, "the map is the user's to move after that");
 }
 
 #[test]

@@ -28,6 +28,11 @@ use std::sync::{Arc, OnceLock};
 /// How close a marker opened from a link or the list is shown.
 const MARKER_ZOOM: f32 = 3.0;
 
+/// The closest zoom for the way to a stop, which may be a few steps long, and the
+/// least room on the map to show one in.
+const WAY_ZOOM: f32 = 8.0;
+const LEAST_ROOM_FOR_WAY: f32 = 90.0;
+
 /// How close a district is shown, however small it is.
 const DISTRICT_ZOOM: f32 = 6.0;
 
@@ -505,6 +510,8 @@ pub(crate) struct MapPanelState
     pub(crate) boundaries_shown: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
+    /// Show the way to the next stop as soon as its card has a place.
+    pub(super) way_wanted: bool,
     /// Show the boundaries of these places when the map is next drawn.
     pub(super) area_wanted: Option<(Vec<String>, Approach)>,
     /// The places that were picked, whose boundaries are shown.
@@ -655,6 +662,28 @@ impl MapPanelState
         };
     }
 
+    /// Go to this item from where the game goes on. A route that is planned goes there
+    /// first, and on from there.
+    pub(crate) fn go_there(&mut self, map: &ShownMap, key: &MarkerKey)
+    {
+        let Some(marker) = map.marker(key) else
+        {
+            return;
+        };
+        match self.route.as_mut().filter(|route| return route.next_stop().is_some())
+        {
+            Some(route) => route.go_first_to(&map.model, marker),
+            None =>
+            {
+                let start = map.model.players.first().map(|player| return player.world);
+                let by = (self.travel, self.order);
+                self.route = start.and_then(|start| return MapRoute::plan(&map.model, by, start, std::iter::once(marker)));
+            }
+        }
+        self.look_at_stop(map);
+        self.selected = Some(key.clone());
+    }
+
     /// Whether the player is hunted where a marker is, or cannot even get there.
     pub(crate) fn is_in_closed_area(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
@@ -729,6 +758,7 @@ impl MapPanelState
         {
             self.camera.look_at(point, MARKER_ZOOM);
         }
+        self.way_wanted = true;
     }
 
     /// Drop everything read for the previous game.
@@ -942,11 +972,47 @@ impl MapPanelState
         self.card_opened = true;
     }
 
+    /// Show the way to the next stop from its start to its end, in the largest part of
+    /// the map that the card and the bar below `floor` leave. Returns whether there is
+    /// a way, and room for it.
+    fn show_way(&mut self, map: &ShownMap, canvas: egui::Rect, (card, floor): (egui::Rect, f32)) -> bool
+    {
+        let (Some(route), Some(picture)) = (&self.route, map.picture_size()) else
+        {
+            return false;
+        };
+        let (Some(leg), Some(stop)) = (route.next_leg(), route.next_stop()) else
+        {
+            return false;
+        };
+        let ends = [route.here(), stop.world];
+        let places = leg.line.iter().chain(&ends).filter_map(|world| return map.place_of(*world));
+        let Some(way) = places.map(|place| return egui::Rect::from_min_max(place, place)).reduce(|one, other| return one.union(other)) else
+        {
+            return false;
+        };
+        let covered = card.expand(CARD_DISTANCE);
+        let free = egui::Rect::from_min_max(canvas.min, egui::pos2(canvas.right(), floor)).shrink(CARD_DISTANCE);
+        let (beside, below) = (free.with_max_x(covered.left()), free.with_min_y(covered.bottom()));
+        let room = if beside.width() * beside.height() >= below.width() * below.height() { beside } else { below };
+        if room.width().min(room.height()) < LEAST_ROOM_FOR_WAY
+        {
+            return false;
+        }
+        self.camera.show_part_in(room, canvas, picture, way, WAY_ZOOM);
+        return true;
+    }
+
     /// Move the map when the card that has just opened lies on the place it is
-    /// about: beside the card, or below it where there is no room at its side.
-    pub(crate) fn uncover(&mut self, map: &ShownMap, canvas: egui::Rect, card: egui::Rect)
+    /// about: beside the card, or below it where there is no room at its side. On a
+    /// route the whole way to the place comes into view, above the bar at `floor`.
+    pub(crate) fn uncover(&mut self, map: &ShownMap, canvas: egui::Rect, (card, floor): (egui::Rect, f32))
     {
         if !std::mem::take(&mut self.card_opened)
+        {
+            return;
+        }
+        if std::mem::take(&mut self.way_wanted) && self.show_way(map, canvas, (card, floor))
         {
             return;
         }

@@ -3,10 +3,12 @@
 use eframe::egui;
 pub(super) use crate::capabilities::world_map::measures::distance_in_words;
 
-/// A reason as a sentence of its own: with a capital first and one stop at the end.
+/// A reason as a sentence of its own: with a capital first and one stop at the end,
+/// and without the backticks that a terminal shows around a file name.
 pub(super) fn as_sentence(reason: &str) -> String
 {
-    let mut letters = reason.trim_end_matches('.').chars();
+    let plain = reason.replace('`', "");
+    let mut letters = plain.trim_end_matches('.').chars();
     let first: String = letters.next().map(|letter| return letter.to_uppercase().collect()).unwrap_or_default();
     return format!("{first}{}.", letters.as_str());
 }

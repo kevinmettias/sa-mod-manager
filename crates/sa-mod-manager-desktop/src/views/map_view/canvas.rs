@@ -14,6 +14,7 @@ use super::keys::map_keys;
 use super::landings::draw_landings;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks};
+use super::no_map::no_picture_card;
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::pointed::draw_pointed;
@@ -57,7 +58,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let (Some(picture), Some(picture_size)) = (map.picture.clone(), map.picture_size()) else
     {
         painter.rect_filled(canvas, 0.0, colors(ui).sunken);
-        note(&painter, canvas.center(), Align2::CENTER_CENTER, "There is no map picture. The text on the left says why.");
+        no_picture_card(ui, canvas, map);
         return None;
     };
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);

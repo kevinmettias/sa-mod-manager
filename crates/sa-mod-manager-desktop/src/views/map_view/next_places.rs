@@ -2,14 +2,15 @@
 //! the nearest thing of each kind that can be done now, seen from where the
 //! player saved.
 
-use eframe::egui;
+use eframe::egui::{self, pos2, vec2};
 use super::MapAction;
+use super::category_list::shortened_line;
 use super::marker_list::{ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
 use super::route_line::way_to;
 use super::super::cards::heading;
 use super::super::first_of_kind::{first_of_each_kind, is_within_reach};
 use super::super::icons::Icon;
-use super::super::super::theme;
+use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, MarkerKey, ShownMap};
 
 /// The gap above the heading.
@@ -67,6 +68,95 @@ impl NextPlaces
     }
 }
 
+/// Less than this is too little for the categories with the block over them, and with
+/// one line over them.
+const ROOM_FOR_LIST: f32 = 440.0;
+const ROOM_FOR_SHORT_LIST: f32 = 220.0;
+
+/// The one line, where there is no room for more.
+const LINE_ROOM: f32 = 34.0;
+
+/// Where the next places stand in the list of the categories.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum NextUp
+{
+    /// In the room that the categories leave free below them.
+    Below,
+    /// Over the categories, as they need all the room.
+    Above,
+    /// Over them in one line.
+    InOneLine,
+    Nowhere,
+}
+
+impl NextUp
+{
+    /// In a list of this height, for `categories` that need so much of it. All that the
+    /// game has count, shown or not, so that nothing jumps while somebody types.
+    pub(super) fn within(room: f32, categories: f32) -> Self
+    {
+        // cast: allow three rows are counted exactly
+        let block = HEAD_HEIGHT + (ROW_HEIGHT + ROW_GAP) * LEAST_ROWS as f32;
+        return match room
+        {
+            room if room - categories >= block => Self::Below,
+            room if room - block >= ROOM_FOR_LIST => Self::Above,
+            room if room - LINE_ROOM >= ROOM_FOR_SHORT_LIST => Self::InOneLine,
+            _ => Self::Nowhere,
+        };
+    }
+}
+
+/// The nearest place to go to on one line, and the way to the whole list.
+pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    // Without a place to start from nothing is near.
+    if map.model.players.is_empty()
+    {
+        return None;
+    }
+    let next = NextPlaces::of(panel, map);
+    let index = *next.rows.first()?;
+    let marker = map.model.markers.get(index)?;
+    let mut action = None;
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), LINE_ROOM), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        whole_list(ui, panel, next.all);
+        let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), LINE_ROOM), egui::Sense::click());
+        response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("Next up: {}", marker.item_name)));
+        let inks = colors(ui);
+        if response.hovered() || response.has_focus()
+        {
+            ui.painter().rect_filled(row, theme::CONTROL_CORNER, inks.hovered);
+            panel.pointed = Some(MarkerKey::of(marker));
+        }
+        let middle = row.center().y;
+        Icon::Locate.paint(ui.painter(), pos2(row.left() + 16.0, middle), 16.0, inks.accent);
+        let small = egui::FontId::proportional(theme::SMALL_SIZE);
+        let title = ui.painter().layout_no_wrap("Next up".to_string(), small.clone(), inks.muted);
+        let far = ui.painter().layout_no_wrap(way_to(map, marker).unwrap_or_default(), small, inks.muted);
+        let (from, to) = (row.left() + 32.0 + title.size().x + 8.0, row.right() - far.size().x - 8.0);
+        let name = shortened_line(ui, &marker.item_name, to - from - 8.0, inks.text);
+        for (galley, left) in [(title, row.left() + 32.0), (far, to), (name, from)]
+        {
+            ui.painter().galley(pos2(left, middle - galley.size().y / 2.0), galley, inks.text);
+        }
+        if response.on_hover_text("Go to the nearest thing that you can do now").clicked()
+        {
+            action = Some(MapAction::GoTo(index));
+        }
+    });
+    return action;
+}
+
+/// The button that lists everything that can be done now.
+fn whole_list(ui: &mut egui::Ui, panel: &mut MapPanelState, all: usize)
+{
+    if ui.button(format!("All {all}")).on_hover_text("List everything that can be done now by its distance").clicked()
+    {
+        (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
+    }
+}
+
 /// How many rows fit into `room`; none when there are too few of them.
 fn rows_that_fit(room: f32) -> usize
 {
@@ -76,9 +166,28 @@ fn rows_that_fit(room: f32) -> usize
 }
 
 /// Draw them into the part of the scrolled list that is free below the cursor.
-pub(super) fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+pub(super) fn next_below(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
     let most = rows_that_fit(ui.clip_rect().bottom() - ui.cursor().top());
+    return next_places(ui, panel, map, (most, GAP));
+}
+
+/// Draw a few of them over the categories, with a line that parts them from those.
+pub(super) fn next_above(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let top = ui.cursor().top();
+    let action = next_places(ui, panel, map, (LEAST_ROWS, 2.0));
+    if ui.cursor().top() > top
+    {
+        ui.add_space(4.0);
+        ui.separator();
+    }
+    return action;
+}
+
+/// The heading and at `most` so many rows, with a gap above them.
+fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (most, gap): (usize, f32)) -> Option<MapAction>
+{
     // Without a place to start from nothing is near.
     if most == 0 || map.model.players.is_empty()
     {
@@ -89,24 +198,21 @@ pub(super) fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
     {
         return None;
     }
-    ui.add_space(GAP);
+    ui.add_space(gap);
     ui.horizontal(|ui| {
         heading(ui, Icon::Locate, "Next up");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let whole_list = ui.button(format!("All {}", next.all)).on_hover_text("List everything that can be done now by its distance");
-            if whole_list.clicked()
-            {
-                (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
-            }
+            whole_list(ui, panel, next.all);
         });
     });
     let is_start = map.model.players.iter().all(|player| return player.is_start);
     let from = if is_start { "where the game goes on" } else { "where you saved" };
     let nearest = if next.is_by_kind { "Nearest of its kind to" } else { "Nearest to" };
-    ui.label(theme::muted(ui, format!("{nearest} {from}")));
+    ui.label(theme::muted(ui, format!("{nearest} {from}, in a straight line")));
     ui.add_space(2.0);
-    ui.spacing_mut().item_spacing.y = ROW_GAP;
     let mut action = None;
+    // The gap of these rows is not that of what comes after them.
+    let spacing = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, ROW_GAP);
     for index in next.rows.iter().take(most)
     {
         let Some(marker) = map.model.markers.get(*index) else
@@ -129,6 +235,7 @@ pub(super) fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             action = Some(MapAction::GoTo(*index));
         }
     }
+    ui.spacing_mut().item_spacing.y = spacing;
     return action;
 }
 
@@ -149,6 +256,15 @@ mod tests
             marker.state = MarkerState::Missing;
         }
         return map;
+    }
+
+    #[test]
+    fn a_long_list_of_categories_has_the_next_places_over_it()
+    {
+        assert_eq!(NextUp::within(1000.0, 500.0), NextUp::Below);
+        assert_eq!(NextUp::within(1000.0, 970.0), NextUp::Above);
+        assert_eq!(NextUp::within(560.0, 970.0), NextUp::InOneLine, "the block would leave the list too little");
+        assert_eq!(NextUp::within(200.0, 970.0), NextUp::Nowhere);
     }
 
     #[test]

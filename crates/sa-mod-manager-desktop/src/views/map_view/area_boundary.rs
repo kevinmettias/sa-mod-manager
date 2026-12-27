@@ -6,6 +6,7 @@ use std::time::Duration;
 use super::hover_card::named_and_more;
 use super::lettering::name_inks;
 use super::mark_motion::drawn_part;
+use super::super::super::theme;
 use super::super::super::window::{MapLook, OutlinedArea, ShownMap};
 use crate::capabilities::world_map::MapMarker;
 
@@ -21,7 +22,9 @@ const EDGE_DENSITY: f32 = 0.62;
 const FAINT_LINE: f32 = 1.1;
 const FAINT_REGION_LINE: f32 = 2.4;
 const FAINT_EDGE: f32 = 2.6;
-const FAINT: f32 = 0.82;
+const FAINT: f32 = 0.9;
+/// They have some of the blue of the ground in them: many a map has white streets.
+const FAINT_BLUE: f32 = 0.45;
 
 /// What lies on the ground of a picked place: a colour that is seen on white blocks
 /// as well as on dark ones. A district that is picked within its city has both on
@@ -56,6 +59,7 @@ struct Line
     points: Vec<Pos2>,
     width: f32,
     edge: f32,
+    ink: Color32,
     strength: f32,
 }
 
@@ -71,17 +75,18 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
     }
     if all > 0.0
     {
+        let ink = theme::mixed(ink, GROUND, FAINT_BLUE);
         for area in map.boundaries()
         {
             let width = if area.is_region { FAINT_REGION_LINE } else { FAINT_LINE };
-            lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width, edge: FAINT_EDGE, strength: all * FAINT }));
+            lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width, edge: FAINT_EDGE, ink, strength: all * FAINT }));
         }
     }
     let is_picked = |name: &str| return picked.iter().any(|area| return area.name == name);
     if let Some(area) = choice.pointed.filter(|name| return !is_picked(name)).and_then(|name| return map.boundaries().iter().find(|area| return area.name == name))
     {
         draw_ground(painter, area, placed, GROUND.gamma_multiply(POINTED_TINT));
-        lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width: LINE, edge: FAINT_EDGE, strength: FAINT }));
+        lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width: LINE, edge: FAINT_EDGE, ink, strength: FAINT }));
     }
     // The line of a city lies below those of the districts in it.
     let (regions, districts): (Vec<&OutlinedArea>, Vec<&OutlinedArea>) = picked.iter().partition(|area| return area.is_region);
@@ -90,7 +95,7 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
         let shown = drawn_part(painter.ctx(), egui::Id::new(("map_boundary", &area.name)), &area.name);
         let (width, tint) = if area.is_region { (REGION_LINE, REGION_TINT) } else { (LINE, TINT) };
         draw_ground(painter, area, placed, GROUND.gamma_multiply(tint * shown));
-        lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width, edge: EDGE, strength: shown }));
+        lines.extend(lines_of(painter, area, placed).map(|points| return Line { points, width, edge: EDGE, ink, strength: shown }));
     }
     // Neighbours share their sides, so the edges of all lie below every line.
     for line in &lines
@@ -100,7 +105,7 @@ pub(super) fn draw_boundaries(painter: &egui::Painter, map: &ShownMap, picked: &
     }
     for line in lines
     {
-        painter.add(egui::Shape::closed_line(line.points, Stroke::new(line.width, ink.gamma_multiply(line.strength))));
+        painter.add(egui::Shape::closed_line(line.points, Stroke::new(line.width, line.ink.gamma_multiply(line.strength))));
     }
 }
 

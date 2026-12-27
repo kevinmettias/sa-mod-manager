@@ -9,7 +9,7 @@ use super::category_list::{ListedCategories, category_list};
 use super::hidden_list::{hidden_list, hidden_markers};
 use super::keys::search_id;
 use super::marker_list::marker_list;
-use super::own_map::{calibration_controls, map_notes, own_map_hint};
+use super::own_map::{about_this_map, own_map_hint};
 use super::own_pins::pin_list;
 use super::stop_list::stop_list;
 use super::super::chips::{NamePicker, choice, toggle};
@@ -73,8 +73,7 @@ pub(super) fn map_sidebar(
             .max_height(most)
             .min_scrolled_height(wanted.min(most))
             .show(ui, |ui| {
-                action = calibration_controls(ui, panel, map, game_root);
-                map_notes(ui, map, game_root);
+                action = about_this_map(ui, panel, map, game_root);
             });
         if (drawn.content_size.y - wanted).abs() > 0.5
         {
@@ -252,7 +251,8 @@ fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> 
 {
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
-        for (index, player) in map.model.players.iter().enumerate()
+        // Without a map there is nowhere to go to.
+        for (index, player) in map.model.players.iter().enumerate().filter(|_| return map.can_place_markers())
         {
             let text = match &player.name
             {

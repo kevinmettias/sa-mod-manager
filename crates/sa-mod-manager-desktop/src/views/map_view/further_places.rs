@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use eframe::egui::{self, Pos2, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
 use super::super::state_marks::Standing;
-use super::markers::{look_of, urgency_of};
+use super::markers::{look_of_marker, urgency_of};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 /// From this zoom on they are all shown, before only those of the item in question.
@@ -76,7 +76,7 @@ impl FurtherPlaces
         {
             if let Some(marker) = map.model.markers.get(place.marker)
             {
-                look_of(map, &marker.category).paint_marker(painter, place.at, self.radius, Standing::of(marker));
+                look_of_marker(map, marker).paint_marker(painter, place.at, self.radius, Standing::of(marker));
             }
         }
     }

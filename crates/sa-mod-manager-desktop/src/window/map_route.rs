@@ -26,6 +26,15 @@ impl RouteStop
         return !self.missing.is_empty();
     }
 
+    /// Add what another stop at the same place is for.
+    fn join(&mut self, other: Self)
+    {
+        for (own, others) in [(&mut self.items, other.items), (&mut self.missing, other.missing)]
+        {
+            own.extend(others.into_iter().filter(|key| return !own.contains(key)).collect::<Vec<_>>());
+        }
+    }
+
     /// The category that is done here; the first, where there are several.
     fn kind(&self) -> &str
     {
@@ -409,6 +418,34 @@ impl MapRoute
         return true;
     }
 
+    /// Go to this place first, and on with the route from there: no stop is passed by
+    /// for it. A stop the route has comes forward, and any other place becomes one.
+    pub(crate) fn go_first_to(&mut self, model: &WorldMapModel, marker: &MapMarker)
+    {
+        let Some(mut stop) = Self::stops_of(std::iter::once(marker)).pop() else
+        {
+            return;
+        };
+        let is_there = |other: &RouteStop| return other.world.map(f64::to_bits) == stop.world.map(f64::to_bits);
+        let known = self.stops.iter().position(is_there);
+        let closed = self.closed_off.iter().position(is_there);
+        if let Some(index) = known
+        {
+            stop.join(self.stops.remove(index));
+            if index < self.next
+            {
+                self.next = self.next.saturating_sub(1);
+            }
+        }
+        if let Some(index) = closed
+        {
+            stop.join(self.closed_off.remove(index));
+        }
+        self.next = self.next.min(self.stops.len());
+        self.stops.insert(self.next, stop);
+        self.find_legs(&model.ways(self.travel));
+    }
+
     /// Leave a stop out. The next one stays the next one, unless it is that.
     pub(crate) fn leave_out(&mut self, model: &WorldMapModel, index: usize)
     {
@@ -587,6 +624,27 @@ mod tests
         assert_eq!(route.next_index(), 0);
         route.leave_out(&model, 0);
         assert!(route.next_stop().is_none() && route.stops().is_empty());
+    }
+
+    #[test]
+    fn a_place_can_come_first_and_the_route_goes_on_from_there()
+    {
+        let markers = [10.0, 20.0, 30.0].map(|x| return marker(&format!("at-{x}"), x, MarkerState::Missing));
+        let model = sample_map().model;
+        let mut route = MapRoute::plan(&model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("something is missing");
+        route.step(&model, true);
+        route.go_first_to(&model, markers.get(2).expect("the third"));
+        assert_eq!((first_items(&route), route.next_index()), (vec!["at-10", "at-30", "at-20"], 1), "a stop comes forward");
+        assert!(is_near(route.left().0, 30.0), "over the third back to the second: {}", route.left().0);
+        route.go_first_to(&model, &marker("at-15", 15.0, MarkerState::Missing));
+        assert_eq!((first_items(&route), route.next_index()), (vec!["at-10", "at-15", "at-30", "at-20"], 1), "a new place is a stop");
+        route.go_first_to(&model, markers.first().expect("the first"));
+        assert_eq!((first_items(&route), route.next_index()), (vec!["at-10", "at-15", "at-30", "at-20"], 0), "back to one that was passed by");
+        route.go_first_to(&model, &marker("beside", 10.0, MarkerState::Missing));
+        assert_eq!(route.stops().len(), 4, "one stop for one place");
+        assert_eq!(route.next_stop().map(|stop| return stop.missing.len()), Some(2));
+        route.go_first_to(&model, &marker("done", 40.0, MarkerState::Done));
+        assert_eq!(route.stops().len(), 4, "there is nothing to do there");
     }
 
     #[test]

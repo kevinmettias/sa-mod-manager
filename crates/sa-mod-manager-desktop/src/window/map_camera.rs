@@ -92,15 +92,23 @@ impl MapCamera
     /// canvas has room for, but not closer than `closest`.
     pub(crate) fn show_part(&mut self, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
     {
-        self.zoom = zoom_for(canvas, picture, part, PART_SHARE).min(closest).max(WHOLE_MAP);
-        self.set_center(part.center());
+        self.show_part_in(canvas, canvas, picture, part, closest);
+    }
+
+    /// The same in the `room` that other windows leave of the canvas.
+    pub(crate) fn show_part_in(&mut self, room: Rect, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
+    {
+        self.zoom = zoom_for((room, canvas), picture, part, PART_SHARE).min(closest).max(WHOLE_MAP);
+        let size = self.placed(canvas, picture).size();
+        let (middle, all, free) = (part.center(), canvas.center(), room.center());
+        self.set_center(pos2(middle.x + (all.x - free.x) / size.x, middle.y + (all.y - free.y) / size.y));
     }
 
     /// The view a map opens with: its land as large as the canvas has room for.
     /// Land that reaches the edges of the picture shows the whole of it.
     pub(crate) fn on_land(canvas: Rect, picture: Vec2, land: Rect) -> Self
     {
-        let zoom = zoom_for(canvas, picture, land, LAND_SHARE);
+        let zoom = zoom_for((canvas, canvas), picture, land, LAND_SHARE);
         if zoom <= WHOLE_MAP || !zoom.is_finite()
         {
             return Self::default();
@@ -194,14 +202,14 @@ fn has_arrived(shown: MapCamera, wanted: MapCamera) -> bool
     return is_near && (shown.zoom / wanted.zoom - 1.0).abs() < ARRIVED * 4.0;
 }
 
-/// How close a part of the picture takes `share` of the canvas, on the axis on
-/// which it needs more of it.
-fn zoom_for(canvas: Rect, picture: Vec2, part: Rect, share: f32) -> f32
+/// How close a part of the picture takes `share` of a room on the canvas, on the
+/// axis on which it needs more of it.
+fn zoom_for((room, canvas): (Rect, Rect), picture: Vec2, part: Rect, share: f32) -> f32
 {
     let whole = MapCamera::default().placed(canvas, picture).size();
     // A part without width or height sets no limit on that axis.
-    let wide = canvas.width() * share / (part.width() * whole.x);
-    let high = canvas.height() * share / (part.height() * whole.y);
+    let wide = room.width() * share / (part.width() * whole.x);
+    let high = room.height() * share / (part.height() * whole.y);
     return wide.min(high);
 }
 
@@ -231,6 +239,20 @@ mod tests
         let everything = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         assert_eq!(MapCamera::on_land(CANVAS, PICTURE, everything), MapCamera::default());
         assert_eq!(MapCamera::on_land(CANVAS, PICTURE, Rect::from_min_max(MIDDLE, MIDDLE)), MapCamera::default(), "one place is no land");
+    }
+
+    #[test]
+    fn a_part_is_shown_whole_in_the_room_beside_a_card()
+    {
+        let part = Rect::from_min_max(pos2(0.42, 0.40), pos2(0.50, 0.46));
+        let room = Rect::from_min_max(CANVAS.min, pos2(450.0, 380.0));
+        let mut camera = MapCamera::default();
+        camera.show_part_in(room, CANVAS, PICTURE, part, 50.0);
+        let placed = camera.placed(CANVAS, PICTURE);
+        let seen = Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
+        assert!(room.contains_rect(seen), "{seen:?} is beside the card");
+        assert!(seen.width() > room.width() * 0.8 || seen.height() > room.height() * 0.8, "{seen:?} fills the room");
+        assert!(seen.center().distance(room.center()) < 0.5);
     }
 
     fn assert_near(left: Pos2, right: Pos2)

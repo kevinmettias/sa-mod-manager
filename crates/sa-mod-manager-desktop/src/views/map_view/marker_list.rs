@@ -5,7 +5,7 @@ use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::{shortened_line, shortened_small, whole_words};
 use super::hover_card::hint_beside;
-use super::markers::look_of;
+use super::markers::look_of_marker;
 use super::route_line::way_to;
 use super::super::icons::Icon;
 use super::super::scroll_fade::{end_exactly, fade_ends};
@@ -135,7 +135,7 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     }
     let standing = Standing::of(marker);
     let badge = pos2(row.left() + 8.0 + BADGE, row.center().y);
-    look_of(map, &marker.category).paint_marker(ui.painter(), badge, BADGE, standing);
+    look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, standing);
 
     let left = badge.x + BADGE + 10.0;
     let mut right = row.right() - 10.0;

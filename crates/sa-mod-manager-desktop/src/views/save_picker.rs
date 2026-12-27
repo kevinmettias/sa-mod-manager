@@ -356,7 +356,7 @@ fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], 
 /// Why this save is shown, to stand by itself: `Newest save in the game's save folder`.
 pub(super) fn origin_line(save: &SaveLabel) -> String
 {
-    return as_sentence(&save.origin.replace('`', "")).trim_end_matches('.').to_string();
+    return as_sentence(&save.origin).trim_end_matches('.').to_string();
 }
 
 fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String

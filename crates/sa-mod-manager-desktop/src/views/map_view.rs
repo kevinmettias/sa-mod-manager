@@ -25,6 +25,7 @@ mod keys;
 pub(super) mod land_around;
 mod landings;
 mod lettering;
+mod mark_legend;
 mod mark_motion;
 mod marker_card;
 mod marker_list;
@@ -42,10 +43,10 @@ mod stop_list;
 mod view_controls;
 
 use self::canvas::map_canvas;
-use self::marker_card::{CardFacts, marker_card};
+use self::marker_card::{CardFacts, OnRoute, marker_card};
 use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
-use self::floating_windows::card_over_map;
+use self::floating_windows::{WindowsOverMap, card_over_map};
 use self::route_line::route_bar;
 use self::sidebar::map_sidebar;
 
@@ -95,6 +96,9 @@ enum MapAction
     /// Plan the way from here through every shown marker that is missing.
     /// From this place, or from where the game goes on.
     PlanRoute(Option<[f64; 2]>),
+    /// Go to this item from where the game goes on; first of all, where a route is
+    /// planned.
+    GoThere(MarkerKey),
     /// Go to the stop after this one, or before it.
     StepRoute(bool),
     ShowStop,
@@ -205,14 +209,16 @@ impl ManagerWindow
                 let by_hand = self.completion.marks.get(category, item).filter(|_| return is_open);
                 let refused = self.marks_refused(&map.save);
                 let is_alone = self.map_panel.is_alone;
-                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone };
+                let on_route = OnRoute::of(&self.map_panel, marker);
+                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
+            action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
             if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)
             {
-                self.map_panel.uncover(&map, canvas, card);
+                let floor = WindowsOverMap::of(ui.ctx(), &self.map_panel, &map).top_of_bar(canvas);
+                self.map_panel.uncover(&map, canvas, (card, floor));
             }
-            action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
         });
         if let Some(action) = action
         {
@@ -295,6 +301,7 @@ impl ManagerWindow
                 }
             }
             MapAction::PlanRoute(start) => self.map_panel.want_route(start),
+            MapAction::GoThere(key) => self.map_panel.go_there(map, &key),
             MapAction::StepRoute(forward) =>
             {
                 if let Some(route) = &mut self.map_panel.route

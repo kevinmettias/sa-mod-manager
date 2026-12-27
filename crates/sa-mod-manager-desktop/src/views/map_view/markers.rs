@@ -38,6 +38,10 @@ const LEAST_GROUP: usize = 3;
 /// From this zoom on, every place is drawn by itself.
 const UNGROUPED_ZOOM: f32 = 7.0;
 
+/// The bubble of the legend: so many colours, and how large it is beside the words.
+const SAMPLE_CATEGORIES: usize = 5;
+const SAMPLE_SIZE: f32 = 0.7;
+
 const SMALLEST_BUBBLE: f32 = 14.0;
 const LARGEST_BUBBLE: f32 = 25.0;
 /// The room between two bubbles, and around the mark of the player.
@@ -802,7 +806,13 @@ pub(super) fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapM
     {
         painter.circle_stroke(point, radius + 3.0, ring);
     }
-    look_of(map, &marker.category).paint_marker(painter, point, radius, Standing::of(marker));
+    look_of_marker(map, marker).paint_marker(painter, point, radius, Standing::of(marker));
+}
+
+/// The colour and the sign of one item.
+pub(super) fn look_of_marker<'m>(map: &'m ShownMap, marker: &MapMarker) -> CategoryLook<'m>
+{
+    return look_of(map, &marker.category);
 }
 
 /// The colour and the sign of a category.
@@ -812,8 +822,25 @@ pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
     return CategoryLook::new(map.category_index(category), symbol);
 }
 
+/// A bubble as a sample: what is left of the first categories of the map.
+pub(super) fn draw_sample_bubble(painter: &egui::Painter, map: &ShownMap, at: Pos2)
+{
+    let mut spots: Vec<Spot> = Vec::new();
+    let mut categories: Vec<&str> = Vec::new();
+    let all = || return map.model.markers.iter().enumerate();
+    for (index, marker) in all().filter(|(_, marker)| return marker.can_be_done_now()).chain(all())
+    {
+        if categories.len() < SAMPLE_CATEGORIES && !categories.contains(&marker.category.as_str())
+        {
+            categories.push(&marker.category);
+            spots.push(Spot { at, front: index, items: vec![index], missing: 1, is_faded: false, is_done: false });
+        }
+    }
+    draw_bubble(painter, map, &Bubble { middle: at, spots }, at, [0.0, SAMPLE_SIZE]);
+}
+
 /// How many items are missing at a place that has several.
-fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
+pub(super) fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
 {
     let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE);
     let galley = painter.layout_no_wrap(count.to_string(), font, PLATE_TEXT);

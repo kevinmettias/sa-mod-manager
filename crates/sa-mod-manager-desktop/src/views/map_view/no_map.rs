@@ -16,6 +16,14 @@ const CARD_WIDTH: f32 = 560.0;
 /// So much of the free height is above the card.
 const ROOM_ABOVE: f32 = 0.1;
 
+/// The same card where only the picture is missing, and how high above the middle of
+/// the map it begins.
+const NO_PICTURE_WIDTH: f32 = 440.0;
+const NO_PICTURE_SHARE: f32 = 0.36;
+
+/// How the note begins that says why there is no picture.
+const NO_PICTURE: &str = "No map picture: ";
+
 /// Whether there is nothing at all to draw.
 pub(super) fn has_no_map(map: &ShownMap) -> bool
 {
@@ -55,6 +63,25 @@ pub(super) fn no_map_card(ui: &mut egui::Ui, map: &ShownMap, game_root: &Path) -
         });
     });
     return wants_checklist;
+}
+
+/// Say in the middle of an empty map why it has no picture. The list beside it still
+/// has all there is to do.
+pub(super) fn no_picture_card(ui: &mut egui::Ui, canvas: egui::Rect, map: &ShownMap)
+{
+    let width = NO_PICTURE_WIDTH.min(canvas.width() - 48.0);
+    let area = egui::Rect::from_center_size(canvas.center(), egui::vec2(width, canvas.height() * NO_PICTURE_SHARE));
+    let mut over = ui.new_child(egui::UiBuilder::new().id_salt("no_map_picture").max_rect(area).layout(egui::Layout::top_down(egui::Align::Min)));
+    card(&mut over, |ui| {
+        ui.spacing_mut().item_spacing.y = 8.0;
+        ui.horizontal(|ui| heading(ui, Icon::Map, "There is no map picture"));
+        let reasons = map.model.notes().iter().filter_map(|note| return note.strip_prefix(NO_PICTURE));
+        for reason in reasons
+        {
+            ui.add(egui::Label::new(theme::muted(ui, as_sentence(reason))).wrap());
+        }
+        ui.add(egui::Label::new("The list beside it works all the same: it has everything that is left to do.").wrap());
+    });
 }
 
 /// A note without the words that the heading says already.

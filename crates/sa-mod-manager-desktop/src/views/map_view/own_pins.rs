@@ -162,7 +162,7 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
             );
             ui.horizontal(|ui| {
                 switch_line(ui, &mut changed.is_done, "Done");
-                if labeled_button(ui, Icon::Route, "Route from here", Weight::Plain).clicked()
+                if labeled_button(ui, Icon::Route, "Start a route here", Weight::Plain).clicked()
                 {
                     action = Some(MapAction::PlanRoute(Some(pin.world)));
                 }
@@ -217,7 +217,7 @@ pub(super) fn place_menu(ui: &mut egui::Ui, place: [f64; 2]) -> Option<MapAction
     let [x, y] = place;
     let choices = [
         ("Set a pin here", MapAction::AddPin(place)),
-        ("Route from here", MapAction::PlanRoute(Some(place))),
+        ("Start a route here", MapAction::PlanRoute(Some(place))),
         ("Copy the place", MapAction::CopyText(format!("{x:.1}, {y:.1}"))),
     ];
     for (text, chosen) in choices

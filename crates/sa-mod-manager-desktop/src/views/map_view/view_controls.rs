@@ -4,13 +4,14 @@
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
+use super::mark_legend::mark_legend;
 use super::closed_areas::closed_legend;
 use super::ground_overlays::UNSEEN;
 use super::keys::KEYS_HINT;
 use super::super::compact_text::as_sentence;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
 use super::super::cards::overline;
-use super::super::state_marks::{Standing, legend_entry};
+use super::super::state_marks::legend_entry;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap, turf_color};
 
@@ -229,13 +230,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) ->
                 switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
                 ui.add_space(6.0);
                 overline(ui, "Markers");
-                ui.horizontal_wrapped(|ui| {
-                    for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
-                    {
-                        legend_entry(ui, standing.color(), standing.word());
-                    }
-                });
-                ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
+                mark_legend(ui, map, !panel.ungrouped);
                 ui.add_space(6.0);
                 action = picture_sizes(ui, map);
             });

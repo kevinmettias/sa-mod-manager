@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use super::MapAction;
 use super::hover_card::hint_beside;
 use super::markers::look_of;
-use super::next_places::next_places;
+use super::next_places::{NextUp, next_above, next_below, next_in_one_line};
 use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::icons::Icon;
@@ -19,6 +19,9 @@ use crate::capabilities::world_map::regions::Tally;
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
 
+/// The line over the rows: how many are shown, and the buttons for all of them.
+const HEAD_ROOM: f32 = 38.0;
+
 /// The room of the eye at the right of a row.
 const EYE_ROOM: f32 = 26.0;
 /// The room of the word that shows one category alone.
@@ -26,6 +29,10 @@ const ONLY_ROOM: f32 = 46.0;
 
 /// About the room that the figures of a category take beside its name.
 const FIGURES_ROOM: f32 = 116.0;
+
+/// The word after a count of what can be done now. Only that count is in the accent
+/// colour, so that it means the same with every filter.
+const NOW: &str = "now";
 
 /// One category in the list.
 pub(super) struct ListedCategory<'m>
@@ -35,8 +42,8 @@ pub(super) struct ListedCategory<'m>
     tally: Tally,
     /// How many of its items the filters look for; none while they let all through.
     wanted: Option<usize>,
-    /// How many can be done now, where no filter counts anything and the game tells.
-    now: Option<usize>,
+    /// The count beside its figures, with the word after it.
+    counted: Option<(usize, &'static str)>,
 }
 
 /// The categories to list. In a region these are the ones it has something of.
@@ -52,7 +59,7 @@ impl<'m> ListedCategories<'m>
     pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
     {
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
-        let now = (wanted.is_none() && tells_when(map)).then(|| return panel.let_through_now(map));
+        let now = counts_now(panel, map).then(|| return panel.let_through_now(map));
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
@@ -76,11 +83,23 @@ impl<'m> ListedCategories<'m>
                 return if wants_open { left_of(report, count) } else { count };
             });
             let part = if wanted == Some(0) { &mut listed.idle } else { &mut listed.fitting };
-            let now = now.as_ref().and_then(|counts| return counts.get(layer.category.as_str()).copied());
-            part.push(ListedCategory { report, tally, wanted, now });
+            let counted = match &now
+            {
+                Some(counts) => counts.get(layer.category.as_str()).map(|count| return (*count, NOW)),
+                None => wanted.filter(|count| return *count > 0).zip(panel.wanted_word()),
+            };
+            part.push(ListedCategory { report, tally, wanted, counted });
         }
         return listed;
     }
+}
+
+/// Whether the list counts what can be done now. What is left is told by the figures
+/// of a category, so the filter "Missing" alone does not count that once more.
+fn counts_now(panel: &MapPanelState, map: &ShownMap) -> bool
+{
+    let looks_for_some = panel.person.is_some() || panel.character.is_some() || !panel.search.trim().is_empty();
+    return !panel.only_now && !looks_for_some && tells_when(map);
 }
 
 /// How much is left of `items` items that the filters let through. Where the save
@@ -95,7 +114,7 @@ fn idle_title(panel: &MapPanelState, count: usize) -> String
 {
     let what = match panel.wanted_word()
     {
-        Some("now") => "Nothing to do now",
+        Some(NOW) => "Nothing to do now",
         Some("left") => "Nothing left",
         _ => "Nothing found",
     };
@@ -109,6 +128,14 @@ pub(super) fn category_list(
     listed: &ListedCategories<'_>,
 ) -> Option<MapAction>
 {
+    // cast: allow a game has a few dozen categories
+    let next_up = NextUp::within(ui.available_height() - HEAD_ROOM, map.model.layout.layers.len() as f32 * (ROW_HEIGHT + 2.0));
+    let next = match next_up
+    {
+        NextUp::Above => next_above(ui, panel, map),
+        NextUp::InOneLine => next_in_one_line(ui, panel, map),
+        NextUp::Below | NextUp::Nowhere => None,
+    };
     let is_hidden = |panel: &MapPanelState, listed: &ListedCategory<'_>| return panel.hidden_categories.contains(&listed.report.id);
     let hidden = listed.fitting.iter().filter(|category| return is_hidden(panel, category)).count();
     ui.horizontal(|ui| {
@@ -145,10 +172,10 @@ pub(super) fn category_list(
                 }
             });
         }
-        return next_places(ui, panel, map);
+        return (next_up == NextUp::Below).then(|| return next_below(ui, panel, map)).flatten();
     });
     fade_ends(ui, &drawn);
-    return drawn.inner;
+    return drawn.inner.or(next);
 }
 
 /// One category: a click shows or hides its markers.
@@ -197,10 +224,8 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
         (false, false) => inner.right() - EYE_ROOM,
     };
 
-    let wanted = listed.wanted.filter(|count| return *count > 0).zip(panel.wanted_word());
-    let counted = wanted.or(listed.now.map(|count| return (count, "now")));
     let room = Rect::from_x_y_ranges(left..=right, row.y_range());
-    tally_line(ui, &painter, room, &report.name, &tally, counted, if is_near { colors.pressed } else { colors.line });
+    tally_line(ui, &painter, room, &report.name, &tally, listed.counted, if is_near { colors.pressed } else { colors.line });
 
     if is_near && only_button(ui, only).clicked()
     {
@@ -254,15 +279,21 @@ pub(super) fn tally_line(
     let colors = colors(ui);
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
     let small = |text: String, font: egui::FontId, ink: Color32| return painter.layout_no_wrap(text, font, ink);
-    let accent = theme::ink(ui, colors.accent);
-    let count = counted.map(|(count, word)| return small(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), accent));
+    let count = counted.map(|(count, word)| {
+        let (font, ink) = match word
+        {
+            NOW => (theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.accent)),
+            _ => (egui::FontId::proportional(theme::SMALL_SIZE), colors.muted),
+        };
+        return (small(format!("{count} {word}"), font, ink), ink);
+    });
     let figure = small(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
     let whole_name = shortened_line(ui, name, f32::INFINITY, colors.text).size().x;
     let beside = |galley: &std::sync::Arc<egui::Galley>| return galley.size().x + 12.0;
-    let has_figure = count.as_ref().is_none_or(|count| return whole_name + beside(count) + beside(&figure) <= room.width());
+    let has_figure = count.as_ref().is_none_or(|(count, _)| return whole_name + beside(count) + beside(&figure) <= room.width());
     let text_middle = room.top() + room.height() * 0.38;
     let mut left = room.right();
-    for (galley, ink) in [has_figure.then_some((figure, ink)), count.map(|count| return (count, accent))].into_iter().flatten()
+    for (galley, ink) in [has_figure.then_some((figure, ink)), count].into_iter().flatten()
     {
         left -= galley.size().x;
         painter.galley(pos2(left, text_middle - galley.size().y / 2.0), galley, ink);
@@ -377,18 +408,23 @@ pub(super) mod tests
     {
         let mut map = sample_map();
         map.model.progress.categories = ["tags", "jumps"].map(category).to_vec();
-        let told = |panel: &MapPanelState, map: &ShownMap| -> Vec<Option<usize>> {
-            return ListedCategories::of(panel, map).fitting.iter().map(|category| return category.now).collect();
+        let told = |panel: &MapPanelState, map: &ShownMap| -> Vec<Option<(usize, &'static str)>> {
+            return ListedCategories::of(panel, map).fitting.iter().map(|category| return category.counted).collect();
         };
         let mut panel = MapPanelState::default();
         assert_eq!(told(&panel, &map), [None, None], "nothing is known of when");
-        let open: Vec<&MapMarker> = map.model.markers.iter().filter(|marker| return marker.can_be_done_now()).collect();
-        let of = |id: &str| return Some(open.iter().filter(|marker| return marker.category == id).count()).filter(|count| return *count > 0);
-        let counts = [of("tags"), of("jumps")];
+        let now_of = |map: &ShownMap, is_counted: fn(&MapMarker) -> bool| {
+            return ["tags", "jumps"].map(|id| {
+                let now = map.model.markers.iter().filter(|marker| return marker.category == id && marker.can_be_done_now());
+                return Some(now.filter(|marker| return is_counted(marker)).count()).filter(|count| return *count > 0).zip(Some(NOW));
+            });
+        };
         map.model.markers.first_mut().expect("the sample has markers").standing = Some(too_hard());
-        assert_eq!(told(&panel, &map), counts);
+        assert_eq!(told(&panel, &map), now_of(&map, |_| return true));
         panel.only_missing = true;
-        assert!(told(&panel, &map).iter().all(Option::is_none), "the filter counts what is left");
+        assert_eq!(told(&panel, &map), now_of(&map, MapMarker::is_open), "without those the save does not record; the figures tell what is left");
+        panel.search = "a".to_string();
+        assert!(told(&panel, &map).iter().flatten().all(|(_, word)| return *word == "left"), "the search counts what it finds");
     }
 
     #[test]

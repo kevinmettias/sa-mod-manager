@@ -1,23 +1,23 @@
 //! The card of the selected marker, over the top right corner of the map.
 
 use std::path::Path;
-use eframe::egui::{self, CornerRadius, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, pos2, vec2};
 use super::MapAction;
 use super::category_list::shortened_line;
 use super::closed_areas::closed_strip;
 use super::floating_windows::MARKER_CARD;
 use super::hover_card::{closed_unsaid, own_part};
-use super::markers::look_of;
+use super::markers::look_of_marker;
 use super::place::Place;
 use super::super::cards::floating_frame;
 use super::super::chips::{badge, choice};
 use super::super::compact_text::distance_in_words;
-use super::super::fact_table::{fact_table, row, value};
+use super::super::fact_table::{fact_table, risk_row, row, value};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MarkerKey, ShownMap};
+use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::distance;
@@ -35,6 +35,35 @@ const ITEMS_SHARE: f32 = 0.4;
 
 const TILE_SIDE: f32 = 36.0;
 const ITEM_ROW: f32 = 28.0;
+
+/// With less of the map than this beside it, the card of a stop opens folded: the
+/// way to the stop is what a route is about.
+const WAY_ROOM: f32 = 300.0;
+
+/// What an item has to do with the route that is planned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OnRoute
+{
+    /// There is no route, or none that goes on.
+    NoRoute,
+    /// The route goes on somewhere else.
+    Elsewhere,
+    /// The way leads there now.
+    Next,
+}
+
+impl OnRoute
+{
+    pub(super) fn of(panel: &MapPanelState, marker: &MapMarker) -> Self
+    {
+        return match panel.route.as_ref().and_then(MapRoute::next_stop)
+        {
+            None => Self::NoRoute,
+            Some(stop) if stop.missing.iter().any(|key| return key.is(marker)) => Self::Next,
+            Some(_) => Self::Elsewhere,
+        };
+    }
+}
 
 /// What the card needs beside the map.
 pub(super) struct CardFacts<'a>
@@ -54,6 +83,7 @@ pub(super) struct CardFacts<'a>
     pub(super) hiding: Option<Hiding>,
     /// It is about this item alone, not about all at its place.
     pub(super) is_alone: bool,
+    pub(super) on_route: OnRoute,
 }
 
 pub(super) fn marker_card(
@@ -140,12 +170,12 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding, is_alone } = *card;
+    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding, is_alone, on_route } = *card;
     let mut action = None;
     let whole = Place::of(map, marker);
     let beside = whole.items.len().saturating_sub(1);
     let place = if is_alone { Place::alone(map, marker) } else { whole };
-    let look = look_of(map, &marker.category);
+    let look = look_of_marker(map, marker);
     let tile = |ui: &mut egui::Ui| {
         look.tile(ui, TILE_SIDE);
     };
@@ -169,9 +199,8 @@ fn card_rows(
     {
         action = place.items.first().map(|(index, _)| return MapAction::Select(*index));
     }
-    let standing = Standing::of(marker);
     ui.horizontal(|ui| {
-        badge(ui, standing.word(), standing.color());
+        standing_badge(ui, marker);
         if let Some(person) = &marker.person
         {
             ui.label(theme::muted(ui, "from"));
@@ -181,6 +210,11 @@ fn card_rows(
     if let Some(area) = closed_unsaid(map, marker)
     {
         closed_strip(ui, area);
+    }
+    let beside_card = canvas.width() - CARD_WIDTH - FRAME_ROOM - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE;
+    if on_route == OnRoute::Next && beside_card < WAY_ROOM && !unfolded(ui, marker)
+    {
+        return action;
     }
     ui.add_space(2.0);
     if let Some(standing) = &marker.standing
@@ -218,6 +252,18 @@ fn card_rows(
     }
     // What is told ends here, and what can be done with it begins.
     ui.add_space(6.0);
+    if on_route != OnRoute::Next && can_be_gone_to(map, marker)
+    {
+        let hint = match on_route
+        {
+            OnRoute::Elsewhere => "Go there first, and on with the route from there",
+            _ => "Show the way from where the game goes on",
+        };
+        if labeled_button(ui, Icon::Locate, "Take me there", Weight::Main).on_hover_text(hint).clicked()
+        {
+            action = Some(MapAction::GoThere(MarkerKey::of(marker)));
+        }
+    }
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
@@ -244,8 +290,8 @@ fn card_rows(
     }
     ui.horizontal_wrapped(|ui| {
         if let Some(world) = marker.world.filter(|_| return map.can_place_markers())
-            && labeled_button(ui, Icon::Route, "Route from here", Weight::Plain)
-                .on_hover_text("Through every shown marker that is missing")
+            && labeled_button(ui, Icon::Route, "Start a route here", Weight::Plain)
+                .on_hover_text("From here through every shown marker that is missing")
                 .clicked()
         {
             action = Some(MapAction::PlanRoute(Some(world)));
@@ -268,6 +314,53 @@ fn card_rows(
         action = Some(MapAction::NoteSelected(written));
     }
     return action;
+}
+
+/// The chip that says how an item stands.
+pub(super) fn standing_badge(ui: &mut egui::Ui, marker: &MapMarker)
+{
+    let word = if is_known_to_be_open(marker) { "can be done now" } else { Standing::of(marker).word() };
+    badge(ui, word, standing_ink(ui, marker));
+}
+
+/// The colour of that chip. What can be done now has the accent, as its count in the
+/// list has: orange is the ground that is closed.
+pub(super) fn standing_ink(ui: &egui::Ui, marker: &MapMarker) -> Color32
+{
+    return if is_known_to_be_open(marker) { colors(ui).accent } else { Standing::of(marker).color() };
+}
+
+/// Not every game tells when something can be done.
+fn is_known_to_be_open(marker: &MapMarker) -> bool
+{
+    return marker.standing.is_some() && Standing::of(marker) == Standing::Open;
+}
+
+/// Whether there is a way to it, and something to do at the end of it.
+fn can_be_gone_to(map: &ShownMap, marker: &MapMarker) -> bool
+{
+    let has_way = marker.world.is_some() && map.can_place_markers() && !map.model.players.is_empty();
+    return has_way && marker.is_open() && marker.can_be_done_now();
+}
+
+/// The foot of a folded card: what to be careful of there, and the button that shows
+/// the rest. Returns whether the card is open as a whole.
+fn unfolded(ui: &mut egui::Ui, marker: &MapMarker) -> bool
+{
+    let id = egui::Id::new(("map_card_unfolded", &marker.category, &marker.item_id));
+    if ui.data(|data| return data.get_temp::<bool>(id)).unwrap_or(false)
+    {
+        return true;
+    }
+    if let Some(standing) = &marker.standing
+    {
+        risk_row(ui, standing);
+    }
+    if labeled_button(ui, Icon::ChevronDown, "More", Weight::Plain).on_hover_text("When, where and with what it can be done").clicked()
+    {
+        ui.data_mut(|data| data.insert_temp(id, true));
+    }
+    return false;
 }
 
 /// How the item is drawn on the map: as it is, faded, or not at all. At a place
@@ -358,7 +451,7 @@ fn mark_in_save(
     let done = marker.state != MarkerState::Done;
     let button = if done
     {
-        labeled_button(ui, Icon::Check, "Mark done in the save", Weight::Main)
+        labeled_button(ui, Icon::Check, "Mark done in the save", Weight::Plain)
     }
     else
     {
@@ -410,7 +503,7 @@ fn item_row(ui: &mut egui::Ui, map: &ShownMap, item: &MapMarker, text: &str, is_
         ui.painter().rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), fill);
     }
     let middle = row.center().y;
-    look_of(map, &item.category).paint_marker(ui.painter(), pos2(row.left() + 15.0, middle), 8.0, Standing::of(item));
+    look_of_marker(map, item).paint_marker(ui.painter(), pos2(row.left() + 15.0, middle), 8.0, Standing::of(item));
     let ink = if item.state == MarkerState::Done { colors.muted } else { colors.text };
     let galley = shortened_line(ui, text, row.width() - 40.0, ink);
     ui.painter().galley(pos2(row.left() + 32.0, middle - galley.size().y / 2.0), galley, ink);

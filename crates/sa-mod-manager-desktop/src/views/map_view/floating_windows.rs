@@ -70,6 +70,12 @@ impl WindowsOverMap
         return if room >= LEAST_ROOM { (corner, room) } else { (Pos2::new(corner.x, card.bottom() + BESIDE_CARD), all) };
     }
 
+    /// Where the bar of the route begins, or the lower edge of the map without one.
+    pub(super) fn top_of_bar(&self, canvas: Rect) -> f32
+    {
+        return self.route_bar.map_or(canvas.bottom(), |bar| return bar.top());
+    }
+
     /// The line that what lies at the foot of the map stands on: the lower edge,
     /// or the bar of the route. None where the bar takes the room for it.
     pub(super) fn floor(&self, canvas: Rect) -> Option<f32>

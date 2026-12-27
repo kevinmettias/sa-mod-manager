@@ -4,7 +4,7 @@
 use eframe::egui::{self, CornerRadius, Rect, UiBuilder, pos2, vec2};
 use super::MapAction;
 use super::category_list::shortened_line;
-use super::markers::look_of;
+use super::markers::look_of_marker;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
@@ -96,7 +96,7 @@ fn hidden_row(
     let badge = pos2(row.left() + 8.0 + BADGE, row.center().y);
     let mut faint = ui.painter().clone();
     faint.multiply_opacity(if hiding == Hiding::Faded { 0.55 } else { 0.25 });
-    look_of(map, &marker.category).paint_marker(&faint, badge, BADGE, Standing::of(marker));
+    look_of_marker(map, marker).paint_marker(&faint, badge, BADGE, Standing::of(marker));
 
     let buttons = Rect::from_min_max(pos2(row.right() - 2.0 * ICON_BUTTON_SIDE - 4.0, row.top()), pos2(row.right() - 4.0, row.bottom()));
     let left = badge.x + BADGE + 10.0;

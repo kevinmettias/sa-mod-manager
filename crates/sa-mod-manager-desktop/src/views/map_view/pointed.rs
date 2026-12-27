@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::mark_motion::beat;
-use super::markers::look_of;
+use super::markers::look_of_marker;
 use super::super::state_marks::Standing;
 use super::super::super::window::{MapPanelState, ShownMap};
 
@@ -24,7 +24,7 @@ pub(super) fn draw_pointed(painter: &egui::Painter, panel: &MapPanelState, map: 
     {
         return;
     };
-    let look = look_of(map, &marker.category);
+    let look = look_of_marker(map, marker);
     let point = placed.lerp_inside(place.to_vec2());
     let mut room = painter.clip_rect().shrink(EDGE);
     if panel.route.is_some()

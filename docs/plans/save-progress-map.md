@@ -679,11 +679,12 @@ calibration in the app. A file that cannot be used changes nothing, and the map 
 why. It also names a layer whose category none of the package's checklists has.
 
 **Routes.** "Plan a route" in the sidebar starts where the player saved; with several
-characters it asks from which one. "Route from here" starts at a marker, at a pin or, in
+characters it asks from which one. "Start a route here" starts at a marker, at a pin or, in
 the menu of a right-click, at any place on the map, which also serves a save that does not
 say where the player is. The route goes through every marker that is shown, missing and has
 a place, so hide categories or search first to leave others out. Items at one place are one
-stop.
+stop. "Take me there" on the card of a marker puts that place first in the route that is
+open, or starts one there from where the player saved.
 
 A route goes "By land" or "By air", for the package that names a codec for the roads. By air
 and without roads it is made of straight lines. By land each stop is joined to the nearest

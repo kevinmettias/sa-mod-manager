@@ -2,12 +2,12 @@
 
 use eframe::egui::{self, Rect, pos2, vec2};
 use super::category_list::{tally_line, tells_when};
-use super::markers::{Bubble, look_of, shares_of};
+use super::markers::{Bubble, look_of, look_of_marker, shares_of};
 use super::place::Place;
 use super::super::chips::badge;
+use super::marker_card::{standing_badge, standing_ink};
 use super::closed_areas::closed_strip;
 use super::super::fact_table::{HINT_WIDTH, fact_table};
-use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::{ClosedArea, MapMarker, MarkerState};
@@ -93,17 +93,18 @@ fn place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, (place, is_
 {
     let name = if place.is_shared() { place.name(marker) } else { marker.item_name.as_str() };
     ui.horizontal(|ui| {
-        look_of(map, &marker.category).tile(ui, TILE_SIDE);
+        look_of_marker(map, marker).tile(ui, TILE_SIDE);
         ui.label(theme::strong(ui, name, theme::SUBTITLE_SIZE));
     });
     ui.horizontal(|ui| {
         if place.is_shared()
         {
-            badge(ui, &place.summary(), Standing::of(marker).color());
+            let ink = standing_ink(ui, marker);
+            badge(ui, &place.summary(), ink);
         }
         else
         {
-            badge(ui, Standing::of(marker).word(), Standing::of(marker).color());
+            standing_badge(ui, marker);
         }
         let category = map.category_name(&marker.category);
         let given = marker.person.as_deref().filter(|person| return *person != name);

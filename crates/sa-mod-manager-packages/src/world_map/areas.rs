@@ -57,12 +57,17 @@ impl Districts
             {
                 continue;
             }
-            let middle = outline.around.middle();
-            let is_region = outline.region.is_none() && self.region_at(middle).is_none_or(|region| return region == outline.name);
+            let (middle, is_region) = (outline.around.middle(), self.is_own_region(outline));
             places.push(DistrictPlace { name: outline.name.clone(), middle, sides: outline.around.sides(), is_region });
         }
         places.sort_by_key(|place| return !place.is_region);
         return places;
+    }
+
+    /// Whether this outline, the largest of its name, is a region and not a part of one.
+    fn is_own_region(&self, outline: &Outline) -> bool
+    {
+        return outline.region.is_none() && self.region_at(outline.around.middle()).is_none_or(|region| return region == outline.name);
     }
 
     /// The regions that the districts themselves name, the largest first. The
@@ -144,25 +149,25 @@ impl Districts
     /// it, and that of a district without the smaller ones that lie in it.
     pub(super) fn ground_of(&self, name: &str) -> Option<AreaGround>
     {
-        let place = self.places().into_iter().find(|place| return place.name == name)?;
         let is_part = |outline: &Outline| return outline.region.as_deref() == Some(name);
         // The districts of such a region are what it is made of, and a borough
         // then ends at its shore.
         let is_said = self.outlines.iter().any(is_part);
         let own = || return self.outlines.iter().filter(|outline| return if is_said { is_part(outline) } else { outline.name == name });
-        let whole = own().next()?.whole;
+        let largest = own().filter(|outline| return !outline.corners.is_empty()).last()?;
+        let (whole, is_region) = (largest.whole, is_said || self.is_own_region(largest));
         let around = Bounds::of(own().flat_map(|outline| return &outline.corners));
         // A bridge that is in no region takes no ground from one that is made of
         // its districts. Of a region that holds them only what is as large does,
         // and they would only make the search longer.
         let near = self.outlines.iter().filter(|outline| {
-            let counts = outline.region.is_some() || !(is_said || place.is_region) || (!is_said && outline.whole >= whole);
+            let counts = outline.region.is_some() || !is_region || (!is_said && outline.whole >= whole);
             return counts && outline.around.meets(&around);
         });
         let near = Self { outlines: settled(near.cloned().collect()) };
         let outlines: Vec<&[[f64; 2]]> = near.outlines.iter().map(|outline| return outline.corners.as_slice()).collect();
         let owns = |at| {
-            return match (is_said, place.is_region)
+            return match (is_said, is_region)
             {
                 (true, _) => near.found_at(at).is_some_and(|(district, _)| return is_part(district)),
                 (false, true) => near.region_at(at) == Some(name),

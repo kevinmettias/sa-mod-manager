@@ -1,5 +1,6 @@
 use super::*;
 use super::super::super::super::window::sample_map;
+use crate::capabilities::world_map::PlayerPlace;
 
 #[test]
 fn the_link_names_the_game_and_keeps_the_dollar_sign_of_an_item()
@@ -28,6 +29,31 @@ fn an_apostrophe_in_a_folder_is_read_back_by_the_shell()
 {
     assert_eq!(quoted("D:\\Kevin's games"), "\"D:\\Kevin's games\"");
     assert_eq!(quoted("D:\\Kevin's $ave"), "'D:\\Kevin''s $ave'");
+}
+
+#[test]
+fn a_card_knows_whether_the_route_leads_to_its_item_now()
+{
+    let mut map = sample_map();
+    map.model.players = vec![PlayerPlace { name: None, world: [1.0, 1.0], area: None, is_start: false, is_home: false, is_played: true }];
+    for marker in &mut map.model.markers
+    {
+        marker.state = MarkerState::Missing;
+    }
+    let missing: Vec<&MapMarker> = map.model.markers.iter().filter(|marker| return can_be_gone_to(&map, marker)).collect();
+    let [one, other, ..] = missing.as_slice() else
+    {
+        panic!("the sample has two markers to go to");
+    };
+    let mut panel = MapPanelState::default();
+    assert_eq!(OnRoute::of(&panel, one), OnRoute::NoRoute);
+    panel.go_there(&map, &MarkerKey::of(one));
+    assert_eq!((OnRoute::of(&panel, one), OnRoute::of(&panel, other)), (OnRoute::Next, OnRoute::Elsewhere));
+    panel.go_there(&map, &MarkerKey::of(other));
+    assert_eq!((OnRoute::of(&panel, one), OnRoute::of(&panel, other)), (OnRoute::Elsewhere, OnRoute::Next));
+    assert_eq!(panel.route.as_ref().map(|route| return route.stops().len()), Some(2), "the first one is still on the route");
+    map.model.players.clear();
+    assert!(!map.model.markers.iter().any(|marker| return can_be_gone_to(&map, marker)), "nobody knows from where");
 }
 
 /// Draw the note of the sample's first marker once, with these events.

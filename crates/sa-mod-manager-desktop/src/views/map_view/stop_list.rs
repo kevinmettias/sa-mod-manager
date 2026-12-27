@@ -5,7 +5,7 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2
 use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
 use super::hover_card::{hint_beside, marker_hint};
-use super::markers::look_of;
+use super::markers::look_of_marker;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::icons::{Icon, icon_button};
 use super::super::scroll_fade::{end_exactly, fade_ends};
@@ -151,7 +151,7 @@ fn stop_row(
     if let Some(marker) = marker
     {
         let badge = pos2(left + BADGE, row.center().y);
-        look_of(map, &marker.category).paint_marker(ui.painter(), badge, BADGE, Standing::of(marker));
+        look_of_marker(map, marker).paint_marker(ui.painter(), badge, BADGE, Standing::of(marker));
         left = badge.x + BADGE + 9.0;
     }
     let mut right = row.right() - 10.0;

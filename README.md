@@ -116,9 +116,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
   one opens the map there. The checklist has the same picture under its cards where they leave room for it. While
   you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.
-  Where the list beside the map has room, "Next up" under the categories names the nearest place of each
-  kind, and how far away it is where the package knows that, out of what the filters and the shown
-  categories leave.
+  "Next up" beside the map names the nearest place of each kind, and how far away it is where the package
+  knows that, out of what the filters and the shown categories leave; in a low window it is one line with the
+  nearest of all.
+  "Take me there" on the card of an item shows the way to it: from where you saved, or from where the open route
+  is, which then goes there first. In a small window the card folds to its first lines, so that the way stays in view.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
   has it done; "Remove route" takes its lines off the map. The list "Stops" beside the map names them in
   their order, each with the length and the time of the way to it: a click goes on from there, the cross
