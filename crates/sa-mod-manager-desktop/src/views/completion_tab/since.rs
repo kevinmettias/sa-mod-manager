@@ -7,6 +7,7 @@ use super::story_card::item_link;
 use super::super::cards::{card, fold, heading};
 use super::super::local_datetime;
 use super::super::icons::Icon;
+use super::super::super::theme;
 use super::super::super::window::{Checklist, SincePanelState};
 use crate::capabilities::progress::ChangedItem;
 use crate::workspace::{SaveHistory, SavePlace};
@@ -60,11 +61,16 @@ fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&S
         {
             ui.strong(local_datetime(shown.written_unix));
         }
-        ui.strong(change_in_words(done, undone));
+        let mut words = egui::text::LayoutJob::default();
+        let color = ui.visuals().text_color();
+        let changed = egui::TextFormat::simple(theme::strong_font(ui.style(), theme::BODY_SIZE), color);
+        words.append(&change_in_words(done, undone), 0.0, changed);
         if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
         {
-            ui.label(format!("and the game's percentage went from {then}% to {now}%"));
+            let text = format!(" and the game's percentage went from {then}% to {now}%");
+            words.append(&text, 0.0, egui::TextFormat::simple(egui::TextStyle::Body.resolve(ui.style()), color));
         }
+        ui.label(words);
     });
 }
 
@@ -110,8 +116,10 @@ fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelStat
 fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SaveHistory, shown_unix: u64)
 {
     let mut choice: Option<Option<SavePlace>> = None;
+    // A line that wraps gives the width of a whole line as the available one.
+    let room = ui.available_size_before_wrap().x;
     picker("since_save")
-        .width(PICKER_WIDTH)
+        .width(room.min(PICKER_WIDTH))
         .selected_text(local_datetime(shown_unix))
         .show_ui(ui, |ui| {
             if ui.selectable_label(state.chosen().is_none(), "The save before").clicked()

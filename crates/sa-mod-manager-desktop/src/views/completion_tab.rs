@@ -1,11 +1,13 @@
 //! The Completion tab: how far the save is and where it stands in the story at
-//! the left, and beside it the checklist, a card for each group of items.
+//! the left, and beside it the checklist, a card for each group of items. A wide
+//! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, UiBuilder, vec2};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
+use self::next_card::{Narrowed, next_card};
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
@@ -26,6 +28,7 @@ mod group_cards;
 mod history_chart;
 mod item_cell;
 mod listing;
+mod next_card;
 mod region_table;
 mod sections;
 mod since;
@@ -36,6 +39,40 @@ mod summary;
 /// From this width on, the figures stand beside the checklist.
 const SIDE_BY_SIDE: f32 = 1020.0;
 const FIGURES_WIDTH: f32 = 350.0;
+
+/// From this width on, there is room at both sides of the checklist.
+const BOTH_SIDES: f32 = 1660.0;
+const NEXT_WIDTH: f32 = 390.0;
+
+/// How many kinds of things to do next are listed: in a column of their own, and
+/// above the story, which is to stay in sight.
+const MOST_KINDS: usize = 9;
+const FEW_KINDS: usize = 5;
+
+/// What stands beside the checklist.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PageShape
+{
+    /// Nothing: the figures stand above it.
+    Stacked,
+    /// The figures, with what to do next among them.
+    OneSide,
+    /// The figures at the left and what to do next at the right.
+    TwoSides,
+}
+
+impl PageShape
+{
+    fn of(width: f32) -> Self
+    {
+        return match width
+        {
+            width if width >= BOTH_SIDES => Self::TwoSides,
+            width if width >= SIDE_BY_SIDE => Self::OneSide,
+            _ => Self::Stacked,
+        };
+    }
+}
 
 /// The narrowest column an item's name still reads well in.
 const ITEM_COLUMN_WIDTH: f32 = 330.0;
@@ -62,6 +99,10 @@ enum ChecklistAction
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
     ShowRegionOnMap,
+    /// List what can be done now by its distance.
+    ListNearest,
+    /// Open the map with a way through what can be done now.
+    PlanRoute,
 }
 
 /// An item that is to be marked, and how the save has it.
@@ -122,14 +163,27 @@ impl ManagerWindow
         // The list borrows the whole panel, so these two are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
         let mut chart = std::mem::take(&mut self.completion.history);
-        let is_beside = ui.available_width() >= SIDE_BY_SIDE;
-        if is_beside
+        let shape = PageShape::of(ui.available_width());
+        let narrowed = Narrowed { counted_only, region: region.map(|(name, _)| return name) };
+        if shape != PageShape::Stacked
         {
             let frame = egui::Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 });
             let side = egui::SidePanel::left("completion_figures").frame(frame).resizable(false).show_separator_line(false);
             side.exact_width(FIGURES_WIDTH).show_inside(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]).show(ui, |ui| {
-                    action = figures(ui, checklist, history, (&mut since, &mut chart));
+                    action = figures(ui, checklist, (shape, narrowed), history, (&mut since, &mut chart));
+                });
+            });
+        }
+        if shape == PageShape::TwoSides
+        {
+            let frame = egui::Frame::new().inner_margin(Margin { left: 14, right: 0, top: 0, bottom: 0 });
+            let side = egui::SidePanel::right("completion_next").frame(frame).resizable(false).show_separator_line(false);
+            side.exact_width(NEXT_WIDTH).show_inside(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("completion_next_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = CARD_GAP;
+                    action = next_card(ui, checklist, narrowed, MOST_KINDS).or(action.take());
+                    self::skills_card::skills_card(ui, checklist);
                 });
             });
         }
@@ -147,9 +201,9 @@ impl ManagerWindow
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 // What is searched for comes first.
-                if !is_beside && search.is_empty()
+                if shape == PageShape::Stacked && search.is_empty()
                 {
-                    action = figures(ui, checklist, history, (&mut since, &mut chart));
+                    action = figures(ui, checklist, (shape, narrowed), history, (&mut since, &mut chart));
                     ui.add_space(CARD_GAP);
                 }
                 match &listed
@@ -232,6 +286,22 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
+            Some(ChecklistAction::ListNearest) =>
+            {
+                self.completion.grouping = ChecklistGrouping::Nearest;
+                self.completion.filter = ChecklistFilter::Now;
+                self.completion.search.clear();
+            }
+            Some(ChecklistAction::PlanRoute) =>
+            {
+                // What the user hid on the map stays out of the way there.
+                self.map_panel.search.clear();
+                self.map_panel.person = None;
+                self.map_panel.region.clone_from(&self.completion.region);
+                (self.map_panel.only_missing, self.map_panel.only_now) = (true, checklist.report.story.is_some());
+                self.map_panel.route_wanted = true;
+                self.tab = UiTab::Map;
+            }
             Some(ChecklistAction::ShowOnMap { category, item }) =>
             {
                 let package = checklist.report.package.as_ref().map(|package| return package.id.clone());
@@ -288,7 +358,7 @@ impl ManagerWindow
         let is_open = |group: &ItemGroup| {
             return opens_all || groups.len() == 1 || self.completion.expanded.contains(&group.key);
         };
-        let (columns, width) = card_columns(ui.available_width());
+        let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         for row in shown.chunks(columns)
         {
@@ -451,14 +521,22 @@ fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 fn figures(
     ui: &mut egui::Ui,
     checklist: &Checklist,
+    (shape, narrowed): (PageShape, Narrowed<'_>),
     history: Option<&SaveHistory>,
     (since, chart): (&mut SincePanelState, &mut HistoryPanelState),
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
-    let counted = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
-    let action = self::story_card::story_card(ui, checklist).or(counted);
-    self::skills_card::skills_card(ui, checklist);
+    let mut action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
+    if shape == PageShape::OneSide
+    {
+        action = next_card(ui, checklist, narrowed, FEW_KINDS).or(action);
+    }
+    let action = self::story_card::story_card(ui, checklist).or(action);
+    if shape != PageShape::TwoSides
+    {
+        self::skills_card::skills_card(ui, checklist);
+    }
     let action = self::since::since_card(ui, checklist, since, history).or(action);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
     return action;
@@ -583,6 +661,15 @@ fn nothing_listed(filter: ChecklistFilter) -> &'static str
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_wider_page_has_more_beside_the_checklist()
+    {
+        let shapes = [800.0, 1300.0, 2300.0].map(PageShape::of);
+        assert_eq!(shapes, [PageShape::Stacked, PageShape::OneSide, PageShape::TwoSides]);
+        // The checklist keeps the room of its cards between the two sides.
+        assert!(BOTH_SIDES - FIGURES_WIDTH - NEXT_WIDTH > SIDE_BY_SIDE - FIGURES_WIDTH);
+    }
 
     #[test]
     fn a_search_tells_what_it_found_under_the_other_filters()

@@ -92,7 +92,10 @@ Third has a small checklist and a picture of its map.
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
   shows what each part of the story adds; "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
-  mission it waits for. Each filter says how many items it would list.
+  mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
+  each kind that you can do now, and until when where the story takes it away; a click shows it on the map,
+  and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
+  their own at the right, and cards wide enough for whole names.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.

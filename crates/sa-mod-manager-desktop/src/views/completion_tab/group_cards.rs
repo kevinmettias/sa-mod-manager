@@ -2,7 +2,7 @@
 //! items on a plate below its row, so no card moves when it is opened.
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, Stroke, Vec2, pos2, vec2};
-use super::listing::ItemGroup;
+use super::listing::{EXTRA_CONTENT, ItemGroup};
 use super::super::cards::CARD_GAP;
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, paint_tile, share_of};
@@ -18,6 +18,9 @@ const WORDS_GAP: f32 = 9.0;
 
 /// The narrowest card whose name and figures still read well.
 const LEAST_CARD: f32 = 300.0;
+
+/// A card is not made wider than this to have its name in full.
+const MOST_CARD: f32 = 420.0;
 
 /// The sign on the tile of a group.
 #[derive(Clone, Copy)]
@@ -38,10 +41,23 @@ pub(super) fn columns_in(width: f32, least: f32, gap: f32) -> (usize, f32)
     return (usize::from(count), ((width - taken) / f32::from(count)).max(0.0));
 }
 
-/// The columns of the cards, and the width of one.
-pub(super) fn card_columns(width: f32) -> (usize, f32)
+/// The columns of so many cards, and the width of one. Where the page is high
+/// enough for all of them, there are fewer in a row and each has more room.
+pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
 {
-    return columns_in(width, LEAST_CARD, CARD_GAP);
+    let (mut columns, mut width) = columns_in(room.x, LEAST_CARD, CARD_GAP);
+    while let Some(fewer) = columns.checked_sub(1).filter(|fewer| return *fewer > 0)
+    {
+        // cast: allow the counts of columns and rows are a handful
+        let (across, rows) = (fewer as f32, cards.div_ceil(fewer) as f32);
+        let wider = (room.x - CARD_GAP * (across - 1.0)) / across;
+        if wider > MOST_CARD || rows * (CARD_HEIGHT + CARD_GAP) > room.y
+        {
+            break;
+        }
+        (columns, width) = (fewer, wider);
+    }
+    return (columns, width);
 }
 
 /// One group. Returns whether it was clicked.
@@ -114,6 +130,10 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
             let format = egui::TextFormat::simple(theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.warning));
             job.append(&ending, WORDS_GAP, format);
         }
+        if group.is_extra
+        {
+            job.append(EXTRA_CONTENT, WORDS_GAP, egui::TextFormat::simple(small.clone(), colors.faint));
+        }
         job.wrap = egui::text::TextWrapping::truncate_at_width((card.right() - PADDING - percent.size().x - 10.0 - left).max(0.0));
         ui.fonts(|fonts| return fonts.layout_job(job))
     };
@@ -152,5 +172,16 @@ mod tests
         let (count, width) = columns_in(1000.0, 300.0, 10.0);
         assert_eq!(count, 3);
         assert!((width * 3.0 + 20.0 - 1000.0).abs() < 0.01, "the cards fill the row");
+    }
+
+    #[test]
+    fn a_high_page_has_wider_cards_in_more_rows()
+    {
+        let columns = |height: f32| return card_columns(vec2(1626.0, height), 26).0;
+        assert_eq!(columns(1180.0), 4, "seven rows of four fit");
+        assert_eq!(columns(560.0), 5, "six rows of five are less to scroll");
+        let (count, width) = card_columns(vec2(1626.0, 5000.0), 4);
+        assert!(count == 4 && width <= MOST_CARD, "a card grows no wider than it needs");
+        assert_eq!(card_columns(vec2(200.0, 100.0), 0).0, 1);
     }
 }

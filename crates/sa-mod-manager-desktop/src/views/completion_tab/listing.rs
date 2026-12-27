@@ -56,6 +56,8 @@ pub(super) struct ItemGroup
     pub(super) left: String,
     /// How much of that can be done now.
     pub(super) open: OpenNow,
+    /// The game's own 100% needs nothing of it.
+    pub(super) is_extra: bool,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
     pub(super) items: Vec<ListedItem>,
@@ -73,11 +75,12 @@ impl ItemGroup
         return self.key == NEAREST;
     }
 
-    /// All that is said of what is left: `7 missing, 3 now, 1 ends`.
+    /// All that is said of what is left: `7 missing, 3 now, 1 ends, extra content`.
     pub(super) fn left_in_words(&self) -> String
     {
-        let open = [self.open.now_in_words(), self.open.ending_in_words()];
-        return std::iter::once(self.left.clone()).chain(open.into_iter().flatten()).collect::<Vec<_>>().join(", ");
+        let extra = self.is_extra.then(|| return EXTRA_CONTENT.to_string());
+        let words = [Some(self.left.clone()), self.open.now_in_words(), self.open.ending_in_words(), extra];
+        return words.into_iter().flatten().collect::<Vec<_>>().join(", ");
     }
 
     /// The group as it is written to a file.
@@ -375,6 +378,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 percent: category.percent,
                 left: left_over(category.missing, category.unknown, category.unknown_reason.as_deref()),
                 open: OpenNow::of(seen.iter().filter(|item| return item.category_index == index)),
+                is_extra: false,
                 category: Some(index),
                 items: Vec::new(),
                 drawn: usize::MAX,
@@ -383,7 +387,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
             match needed
             {
                 None if request.counted_only => return None,
-                None if tells_needed => group.left.push_str(EXTRA_CONTENT),
+                None if tells_needed => group.is_extra = true,
                 None => {}
                 Some(part) if request.counted_only =>
                 {
@@ -490,6 +494,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         percent: f64::from(share_of(done, items.len())) * 100.0,
         left: left_over(missing, unknown, None),
         open: OpenNow::of(items.iter().copied()),
+        is_extra: false,
         category: None,
         items: items
             .iter()
@@ -597,6 +602,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
             total => format!("{total} items"),
         },
         open: OpenNow::default(),
+        is_extra: false,
         category: None,
         items,
         drawn: NEAREST_DRAWN,
@@ -626,7 +632,7 @@ fn left_over(missing: usize, unknown: usize, unknown_reason: Option<&str>) -> St
 }
 
 /// Behind the figures of a category that the game's own 100% does not need.
-const EXTRA_CONTENT: &str = ", extra content";
+pub(super) const EXTRA_CONTENT: &str = "extra content";
 
 /// What the game still needs of a category, in words.
 fn left_for_the_game(part: &NeededPart, needed: &CategoryProgress) -> String
