@@ -14,7 +14,7 @@ fn config_set_edits_a_config_saved_with_a_byte_order_mark()
     let config = root.join("config.json");
     fs::write(&config, "\u{feff}{\"allow_cloud_saves\": false}\n").expect("write config");
 
-    let output = std::process::Command::new(binary())
+    let output = command_of(binary())
         .current_dir(&root)
         .env("SA_MOD_MANAGER_CONFIG", &config)
         .env("SA_MOD_MANAGER_STATE_BACKUP_ROOT", root.join("state-backups"))

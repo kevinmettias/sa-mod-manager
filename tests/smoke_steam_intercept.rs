@@ -126,7 +126,7 @@ fn shim_dry_run_plans_the_steam_command()
     fs::write(game.join(".sa-mod-manager").join("active-profile"), "save-july-2026\n")
         .expect("write active profile");
     let shim = env!("CARGO_BIN_EXE_sa-mod-manager-shim");
-    let output = std::process::Command::new(shim)
+    let output = harness::command_of(shim)
         .args([
             "--game",
             game.to_str().expect("game path"),
@@ -177,7 +177,7 @@ fn a_launch_without_mods_backs_the_saves_up_when_there_are_new_ones()
     fs::write(state.join("active-profile"), "played").expect("choose the profile");
     let packages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
     let started = |program: &str, arguments: &[&str]| {
-        let mut child = std::process::Command::new(program)
+        let mut child = harness::command_of(program)
             .args(arguments)
             .env("SA_MOD_MANAGER_PACKAGE_ROOTS", &packages)
             .env("SA_MOD_MANAGER_CONFIG", root.join("config.json"))

@@ -107,9 +107,28 @@ pub fn remove_at_exit(path: &Path)
     });
 }
 
+/// A program without the settings of whoever runs the tests. With the folder of
+/// a real game among them, a test would write into that game.
+pub fn command_of(program: &str) -> Command
+{
+    let mut command = Command::new(program);
+    const PREFIX: &str = "SA_MOD_MANAGER_";
+    // Where the archiver is, which no test can know.
+    const KEPT: &str = "SA_MOD_MANAGER_7Z";
+    for name in std::env::vars_os().filter_map(|(name, _)| return name.into_string().ok())
+    {
+        let name = name.to_ascii_uppercase();
+        if name.starts_with(PREFIX) && name != KEPT
+        {
+            command.env_remove(name);
+        }
+    }
+    return command;
+}
+
 fn manager_command(root: &Path) -> Command
 {
-    let mut command = Command::new(binary());
+    let mut command = command_of(binary());
     command.current_dir(root);
     command.env("SA_MOD_MANAGER_STATE_BACKUP_ROOT", state_backup_root());
     // Failed commands are expected here; their shared log entries must not

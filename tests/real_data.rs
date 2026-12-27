@@ -10,11 +10,10 @@
 
 mod harness;
 
-use harness::{binary, temp_root};
+use harness::{binary, command_of, temp_root};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// How many categories of a save are marked at the same time.
@@ -50,7 +49,7 @@ impl Scratch
     /// What the command prints, or the error it ends with.
     fn try_command(&self, game_root: &Path, arguments: &[&str]) -> Result<Value, String>
     {
-        let output = Command::new(binary())
+        let output = command_of(binary())
             .current_dir(&self.root)
             .env("SA_MOD_MANAGER_CONFIG", &self.config)
             .env("SA_MOD_MANAGER_NO_METADATA_FETCH", "1")
