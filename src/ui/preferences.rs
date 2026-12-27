@@ -5,6 +5,7 @@ use crate::prelude::*;
 #[cfg(test)]
 const SAMPLE_LARGE_HEIGHT: f32 = 999_999.0;
 
+use super::san_andreas_mod_ui::GameView;
 use super::state::UiTab;
 
 const UI_STATE_FILE: &str = "ui-state.json";
@@ -34,6 +35,22 @@ pub(super) struct UiPreferences
     pub(super) width: f32,
     #[serde(default = "default_height")]
     pub(super) height: f32,
+    /// How the map and the checklist of each game were left, by its folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "readable_views")]
+    pub(super) views: BTreeMap<String, GameView>,
+}
+
+/// A view that another version wrote differently is left out; the rest of the
+/// preferences do not depend on it.
+fn readable_views<'d, D>(deserializer: D) -> Result<BTreeMap<String, GameView>, D::Error>
+where
+    D: serde::Deserializer<'d>,
+{
+    let written = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+    let read = written.into_iter().filter_map(|(game, view)| {
+        return serde_json::from_value(view).ok().map(|view| return (game, view));
+    });
+    return Ok(read.collect());
 }
 
 fn is_default_dark_mode() -> bool
@@ -62,6 +79,7 @@ impl Default for UiPreferences
             dark_mode: is_default_dark_mode(),
             width: DEFAULT_WIDTH,
             height: DEFAULT_HEIGHT,
+            views: BTreeMap::new(),
         };
     }
 }
@@ -126,13 +144,14 @@ impl UiPreferences
     pub(super) fn signature(&self) -> String
     {
         return format!(
-            "{}|{}|{}|{}|{}x{}",
+            "{}|{}|{}|{}|{}x{}|{:?}",
             self.game_root,
             self.profile,
             self.tab,
             self.dark_mode,
             self.width.round(),
-            self.height.round()
+            self.height.round(),
+            self.views
         );
     }
 }
@@ -159,6 +178,13 @@ mod tests
         assert!(partial.dark_mode);
         assert_eq!(partial.window_size(), [DEFAULT_WIDTH, DEFAULT_HEIGHT]);
         assert!(matches!(partial.tab(), UiTab::Run));
+
+        // One unreadable view costs that view and nothing else.
+        let later: UiPreferences =
+            serde_json::from_str(r#"{"tab":"run","views":{"a":{"looked_at":"here"},"b":{"only_missing":true}}}"#)
+                .expect("a later version's file reads");
+        assert_eq!(later.tab, "run");
+        assert_eq!(later.views.keys().collect::<Vec<_>>(), ["b"]);
 
         // Out-of-range or malformed sizes are clamped into a usable window.
         let hostile = UiPreferences {

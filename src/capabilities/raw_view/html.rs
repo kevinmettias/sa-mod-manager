@@ -203,7 +203,8 @@ const SCRIPT: &str = r#"
 })();
 "#;
 
-fn escape_html(text: &str) -> String
+/// Text that a page shows as it is, inside an element or an attribute.
+pub(crate) fn escape_html(text: &str) -> String
 {
     let mut out = String::with_capacity(text.len());
     for character in text.chars()

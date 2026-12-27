@@ -315,6 +315,30 @@ fn decode_value(
     };
 }
 
+/// A field as it is declared, holding zeros, with no place in a save.
+pub(super) fn blank_field(path: &str, attributes: &ValueAttributes) -> AnnotatedField
+{
+    let default_length = if attributes.kind == FieldType::Bits { 1 } else { 0 };
+    let length = attributes.kind.fixed_width().or(attributes.length).unwrap_or(default_length);
+    return AnnotatedField {
+        path: path.to_string(),
+        offset: 0,
+        length,
+        kind: attributes.kind,
+        raw_bytes: vec![0; length],
+        value: serde_json::json!(0),
+        scale: attributes.scale,
+        unit: attributes.unit.clone(),
+        category: attributes.category.clone(),
+        description: attributes.description.clone(),
+        confidence: attributes.confidence,
+        source: attributes.source.clone(),
+        edit: attributes.edit.clone(),
+        in_file_name: attributes.in_file_name,
+        bits: bit_range(attributes, length),
+    };
+}
+
 /// The bits a `bits` field of `length` bytes is; nothing for any other type.
 fn bit_range(attributes: &ValueAttributes, length: usize) -> Option<BitRange>
 {

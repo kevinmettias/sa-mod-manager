@@ -95,3 +95,22 @@ position = { codec = "saints-row-2.crib-positions" }
 [[layer]]
 category = "territories"
 position = { codec = "saints-row-2.territory-positions" }
+
+# The character that stands for each category on a marker that is large enough.
+[symbols]
+cds = "💿"
+stunt_jumps = "🚗"
+secret_areas = "🔍"
+barnstorming = "✈"
+missions = "🎬"
+strongholds = "🏰"
+activities = "🎮"
+tags = "🎨"
+hitman = "🎯"
+chop_shops = "🔧"
+races = "🏁"
+cribs = "🏠"
+territories = "🚩"
+diversion_levels = "⭐"
+race_golds = "🏅"
+optional_activities = "🎲"

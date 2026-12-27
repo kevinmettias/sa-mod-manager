@@ -4,7 +4,7 @@ use super::super::families;
 use super::super::garages;
 use super::super::layout::{SaSaveFile, read_u32};
 use super::super::world;
-use super::{Serialize, resolve};
+use super::{ResolvedField, Serialize, resolve};
 
 /// A named field for dump/diff listing: address and value display.
 #[derive(Clone, Debug, Serialize)]
@@ -14,17 +14,28 @@ pub struct FieldEntry
     pub value: String,
 }
 
-pub(super) fn push_field(save: &SaSaveFile, out: &mut Vec<FieldEntry>, address: &str)
+fn push_field(save: &SaSaveFile, out: &mut Vec<ResolvedField>, address: &str)
 {
     if let Ok(field) = resolve(save, address)
-        && let Some(value) = field.read(&save.bytes)
     {
-        out.push(FieldEntry { address: address.to_string(), value });
+        out.push(field);
     }
 }
 
 /// Every named editable field with its current value.
 pub fn enumerate(save: &SaSaveFile) -> Vec<FieldEntry>
+{
+    return list_fields(save)
+        .into_iter()
+        .filter_map(|field| {
+            let value = field.read(&save.bytes)?;
+            return Some(FieldEntry { address: field.address, value });
+        })
+        .collect();
+}
+
+/// Every named editable field and where it is.
+pub fn list_fields(save: &SaSaveFile) -> Vec<ResolvedField>
 {
     let mut out = Vec::new();
     for name in [

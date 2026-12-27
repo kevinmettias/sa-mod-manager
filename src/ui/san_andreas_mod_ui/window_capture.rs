@@ -126,6 +126,21 @@ fn apply_view(
         }
         "zoom" => ui.map_panel.camera.zoom = view_number(key, value)?,
         "only-missing" => ui.map_panel.only_missing = value == "true",
+        // Planned once the map is read, from where the player saved.
+        "route" => ui.map_panel.route_wanted = value == "true",
+        // Shown and not kept: a picture sets no pin.
+        "pin" =>
+        {
+            let (x, y) = value.split_once(',').unwrap_or_default();
+            let (Ok(x), Ok(y)) = (x.trim().parse::<f64>(), y.trim().parse::<f64>()) else
+            {
+                return Err(AppError::Usage(format!("view setting `pin` needs a place as X,Y, not `{value}`")));
+            };
+            let game_root = ui.game_root();
+            ui.map_panel.pins.show_unkept(&game_root, [x, y]);
+        }
+        "fit" => ui.map_panel.fit_wanted = value == "true",
+        "list" => ui.map_panel.list_folded = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",
         "hide" =>
         {
@@ -144,6 +159,8 @@ fn apply_view(
                 _ => ChecklistFilter::ToDo,
             };
         }
+        "counted" => ui.completion.counted_only = value == "true",
+        "history" => ui.completion.history.is_open = value == "true",
         "group" =>
         {
             (ui.completion.grouping, ui.map_panel.nearest_first) = match value
@@ -175,6 +192,15 @@ fn apply_view(
             ui.show_item_in_editor(category, item);
         }
         "editor-raw" => ui.save_editor.tab = SaveEditorTab::Raw,
+        // Staged and not written, as with `tick`.
+        "editor-set" => ui.stage_in_editor(value)?,
+        "editor-preset" => ui.stage_preset_in_editor(value)?,
+        "editor-changed" => ui.save_editor.only_changed = value == "true",
+        "editor-compare" =>
+        {
+            ui.save_editor.tab = SaveEditorTab::Compare;
+            ui.save_editor.comparison.choose(PathBuf::from(value).into(), PathBuf::from(value));
+        }
         "light" => ui.dark_mode = value != "true",
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
@@ -203,7 +229,13 @@ impl SanAndreasModUi
     /// Take the picture once the panels have settled, and close after it.
     pub(super) fn tick_capture(&mut self, context: &egui::Context)
     {
-        let is_busy = self.task.is_some() || self.completion.is_loading() || self.map_panel.is_loading();
+        let is_busy = self.task.is_some()
+            || self.completion.is_loading()
+            || self.completion.is_placing()
+            || self.completion.history.is_loading()
+            || self.completion.since.is_loading()
+            || self.map_panel.is_loading()
+            || self.save_editor.comparison.is_loading();
         let Some(capture) = &mut self.capture else
         {
             return;

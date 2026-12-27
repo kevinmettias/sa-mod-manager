@@ -98,3 +98,87 @@ fn dragging_moves_the_map_and_selects_nothing()
     assert!(action.is_none(), "a drag is no click");
     assert!(panel.camera.center.x < 0.5, "{:?}", panel.camera);
 }
+
+fn key(key: egui::Key) -> egui::Event
+{
+    return egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+}
+
+#[test]
+fn the_keys_belong_to_the_map_unless_something_lies_over_it()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    let action = frame(&context, &mut panel, &map, vec![key(egui::Key::Escape)]);
+    assert!(matches!(action, Some(MapAction::Deselect)));
+    let action = frame(&context, &mut panel, &map, vec![key(egui::Key::N)]);
+    assert!(action.is_none(), "there is no route to go along");
+    frame(&context, &mut panel, &map, vec![key(egui::Key::Plus)]);
+    let zoomed = panel.camera.zoom;
+    assert!(zoomed > 1.0);
+
+    panel.is_covered = true;
+    let action = frame(&context, &mut panel, &map, vec![key(egui::Key::Escape), key(egui::Key::Plus)]);
+    assert!(action.is_none());
+    assert!((panel.camera.zoom - zoomed).abs() < f32::EPSILON);
+}
+
+#[test]
+fn the_list_folds_away_and_comes_back_for_a_search()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    let corner = pos2(OVERLAY_MARGIN + 5.0, OVERLAY_MARGIN + 5.0);
+    assert!(click(&context, &mut panel, &map, corner).is_none(), "the button takes the click");
+    assert!(panel.list_folded);
+    frame(&context, &mut panel, &map, vec![key(egui::Key::L)]);
+    assert!(!panel.list_folded);
+    frame(&context, &mut panel, &map, vec![key(egui::Key::L)]);
+    let search = egui::Event::Key {
+        key: egui::Key::F,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::COMMAND,
+    };
+    frame(&context, &mut panel, &map, vec![search]);
+    assert!(!panel.list_folded, "the search field is in the list");
+}
+
+#[test]
+fn enter_in_the_search_brings_every_hit_into_view()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    panel.search = map.model.markers.get(1).expect("a second marker").item_name.clone();
+    panel.fit_wanted = true;
+    frame(&context, &mut panel, &map, Vec::new());
+    assert!(!panel.fit_wanted);
+    assert!(panel.camera.zoom > 1.0);
+    // The sample's second marker lies at three quarters across, one quarter down.
+    assert!((panel.camera.center - pos2(0.75, 0.25)).length() < 0.001, "{:?}", panel.camera);
+}
+
+#[test]
+fn a_right_click_opens_the_menu_of_that_place_and_selects_nothing()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    let place = pos2(300.0, 100.0);
+    let press = |pressed: bool| {
+        let button = egui::PointerButton::Secondary;
+        return egui::Event::PointerButton { pos: place, button, pressed, modifiers: egui::Modifiers::NONE };
+    };
+    frame(&context, &mut panel, &map, vec![egui::Event::PointerMoved(place)]);
+    frame(&context, &mut panel, &map, vec![press(true)]);
+    let action = frame(&context, &mut panel, &map, vec![press(false)]);
+    assert!(action.is_none());
+    let [world_x, world_y] = map.model.markers.get(1).and_then(|marker| return marker.world).expect("its place");
+    let [x, y] = panel.menu_place.expect("the menu knows the place");
+    assert!((x - world_x).abs() < 0.01 && (y - world_y).abs() < 0.01, "{x}, {y}");
+}

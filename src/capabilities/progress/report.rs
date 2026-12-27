@@ -316,7 +316,7 @@ fn done_ratio(done: usize, total: usize) -> f64
     return numerator / denominator;
 }
 
-fn progress_percent(done: usize, total: usize) -> f64
+pub(super) fn progress_percent(done: usize, total: usize) -> f64
 {
     return done_ratio(done, total) * 100.0;
 }

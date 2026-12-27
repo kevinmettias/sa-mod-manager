@@ -37,16 +37,33 @@ each format, with their evidence, are in [`docs/formats/`](../formats/).
 | Saints Row: The Third | cash | 3 categories, 168 items | 2048 × 2048, no transform and no markers |
 
 Except for GTA V, the marker counts are items whose place the installed game's files give.
-Work to do is placed where it starts, a territory in its middle.
+Work to do is placed where it starts, a territory in its middle. The map also plans a route
+through what is missing and keeps the user's own pins and notes; see
+[Maps](#maps-world-maptoml).
 
 In the app these are the Saves, Completion and Map tabs. The checklist can be listed by
 category, by district, or from where the player saved outwards, and shows what changed
-since the save before. A tick on an item, or "Mark done in the save" on a marker's card,
+since the save before. "Only what the game counts" leaves out the extra content.
+"Progress over the saves" draws the game's percentage and the checklist over the saves of
+the save set; a click on a point compares the shown save with that one. "Export…" writes
+the list as it is shown; its web page keeps ticks of its own for each game until "Clear my
+ticks" is clicked. A tick on an item, or "Mark done in the save" on a marker's card,
 is collected in a bar at the top; "Write to the save" writes all of them at once. Without
 a file, `saves patch` and `saves mark` change the save the active profile goes on from. A field that holds a checklist
 item is listed by the item's name (`Races: Motorcycle race`), which the search finds, in
 the app and in `saves layout`. A right-click on an item in the checklist, or "Find in
-save" on a marker's card, opens the save editor on that item's record. On the command line:
+save" on a marker's card, opens the save editor on that item's record.
+
+The save editor collects edits before it writes them. Undo and Redo (Ctrl+Z, Ctrl+Y) take back
+one step at a time, a preset or a field typed into; "Changed only" lists what is not saved yet,
+and each of these fields has a button back to the value the save has. A value the field does not
+take is shown in red, and nothing can be saved until it fits. "Compare" lists the fields in which
+another save of the profile, or a file, differs; "Take" stages the other save's value. It is offered
+only where the value means the same in both saves: not for a record that is about another weapon or
+person there, and not for counts, handles and running scripts. The save of a running session is not
+written, as on the command line.
+
+On the command line:
 
 | Command | Does |
 |---|---|
@@ -55,10 +72,16 @@ save" on a marker's card, opens the save editor on that item's record. On the co
 | `saves layout <save>` | prints every field, region, checksum and unmapped range |
 | `saves raw <save> [--diff <other>] [--html <file>]` | raw view, comparison of two saves, self-contained HTML |
 | `saves mark [<save>] --done <category>[:<item>] --not-done …` | makes checklist items done or not done in the save |
+| `saves preset --list [<save>]` | the presets of every loaded package, or those that would change something in this save |
+| `saves patch <save> --preset <id>… [--set <field>=<value>]…` | writes presets, and single fields on top of them; `saves preset <save> <id>` does the same for one |
 | `saves inspect`, `saves get`, `saves patch` | summary, one field, edit with a verified backup; see `route` below for the games they serve |
 | `progress [<save>]` | the checklist; `--json` also names the items that cannot be marked, and why |
-| `map [<save>] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
-| `ui [game-root] --screenshot <file.png> --tab <name>` | draws a tab off the screen, to check the interface |
+| `progress [<save>] --counted` | only what the game's own 100% needs, with the figures of that part |
+| `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
+| `progress [<save>] --export <file.md, .csv or .html> [--counted]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
+| `map [<save>] [--category <id>]… [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
+| `map [<save>] --route [--from X,Y] [--category <id>]… [--json]` | a short way through the missing markers, stop by stop |
+| `ui [game-root] --screenshot <file.png> --tab <name> [--view <key>=<value>]…` | draws a tab off the screen, to check the interface; `--view route=true` plans a route on the map first |
 
 ## How it is built
 
@@ -71,8 +94,9 @@ save" on a marker's card, opens the save editor on that item's record. On the co
 | `src/capabilities/save_layout*` | interprets a save with its layout data and produces the **annotated layout** that everything else reads |
 | `src/capabilities/raw_view*` | rows, colours, search, comparison and HTML |
 | `src/capabilities/progress*` | the checklist engine |
-| `src/capabilities/world_map*` | map data, transform, markers, calibration, save watcher |
+| `src/capabilities/world_map*` | map data, transform, markers, routes, the user's pins and notes, calibration, save watcher |
 | `src/workspace/saves/default_save.rs` | the one rule for which save is read when none is named |
+| `src/workspace/saves/set_history.rs`, `set_progress.rs` | the saves of a save set in their order, and the checklist in each of them |
 | `src/adapter_codecs.rs`, `crates/sa-mod-manager-plugin-host` | run codec modules in a WebAssembly sandbox with fuel and memory limits |
 | `crates/package-modules/<package>`, with the format crates it links | the source of a package's codecs: archives, textures, encrypted saves, positions |
 | `src/ui/san_andreas_mod_ui/`, `src/ui/views/` | the three tabs; they call `src/capabilities` |
@@ -196,6 +220,41 @@ to = 0x39C75
 - An edit is refused for a field whose confidence is `inferred` or `unknown`. An
   accepted one is backed up, written with a new checksum, read again and verified.
 
+**Presets** are edits with a name, such as "Full ammunition". They stand in the package, and the
+editor and `saves patch --preset` offer those that fit the opened save. A preset counts what is staged
+already: a higher number that was typed in stays where a preset only asks for at least so much, a later
+preset wins over an earlier one, and where the save itself has what a preset wants, an edit against it is
+taken back.
+
+```toml
+[[format.preset]]
+id = "stores"
+name = "All stores owned"
+description = "The player owns every store of the city, and has $100,000 for the start."
+when = { field = "header.episode", equals = 0 }          # optional, as on a field
+set = [
+    { field = "stores.owned[*].*", to = true },
+    { field = "player.cash", at_least = 100000 },
+]
+```
+
+| Key | Meaning |
+|---|---|
+| `id`, `name`, `description` | the name for the command line, the one the app shows, and one line that also says what the preset does not do |
+| `when` | only a save whose field holds the value is offered the preset |
+| `set[].field` | a field's path; `*` stands for one part of it, as in `stores.owned[*].*` or `skills.*` |
+| `set[].to` | a value as the editor shows it, `true`, `false`, or `"max"` for the highest one the field's `edit` allows. `"max"` never lowers a value |
+| `set[].at_least` | raises a lower value and leaves a higher one alone |
+
+A preset may only name fields that take `edit`; one that names a read-only field, or a value out of
+bounds, is refused when the package loads. Of two entries for the same field the later one counts.
+Fields a save does not have are passed over, and so is a field that holds a number outside its own bounds:
+that stands for something else, such as "not recorded" or "without end". A field whose confidence is `documented` is named as
+"documented, not yet checked in the game" before anything is written.
+
+**Transfer rules** (`[[format.transfer]]`) say which values mean the same in another save, for "Compare".
+[Writing a package](../package-authors.md#values-of-another-save) has them in full.
+
 ### Checklists (`progress.toml`)
 
 ```toml
@@ -239,6 +298,7 @@ first that fits the save is used.
 | `when = { field, equals }` | the category is only for saves whose field holds the value, such as an episode that shares the base game's format |
 | `companion = "profile.dat"` | the state is in this file beside the save, which needs a format of its own in the package's layout |
 | `counts_toward_game_percent` | the done items of all such categories must add up to `game_percent.field`. If they cannot, those items are reported unknown |
+| `needed_for_game_percent` | what the game's own 100% needs of the category: `true` for all of it, a number when that many of its items are enough, `false` for extra content. Items of a category with `counts_toward_game_percent` are needed without it. An item can have the key too, with `true` or `false` |
 
 `optional = true` on an item says that some installs do not have it, for example a
 mission that a mod adds. It is left out of every total when the save has no record
@@ -276,6 +336,35 @@ of it. It needs a `where` state without `gone`.
 The report gives done, missing and unknown per category, which always add up to its
 total, a reason for what is unknown, the true percentage by item and by category, and
 the game's own figure. A category that the game does not count says so in its name.
+
+**What the game counts.** A package that uses `needed_for_game_percent` (or
+`counts_toward_game_percent`) says which part of its checklist the game's own 100% needs.
+The report then has a figure for that part, and the window and the command line can leave
+out the rest. A package that says nothing has no such filter. Once enough items of a
+category are done, those still open are extra content. The part is counted in items, while
+a game gives its items different weights, so its figure is not the game's percentage; both
+reach 100% together. What the four games need, and how it is known:
+
+| Game | Needed | Shown by |
+|---|---|---|
+| GTA San Andreas | the 187 points, and every tag, snapshot, horseshoe and oyster: each complete set is one of the points | [progress page](../formats/gta-sa-progress.md) |
+| Saints Row 2 | CDs, missions, strongholds, activity levels and tags; not the two missions of Gentlemen of the Row | the formula on the [format page](../formats/saints-row-2-save.md), which gives the stored percentage of 24 real saves |
+| GTA IV and its episodes | every category with a weight above 0 | the scripts' own table on the [format page](../formats/gta-iv-save.md) |
+| GTA V | missions, hobbies, strangers, the miscellaneous list, friends, letter scraps and spaceship parts; any 14 random events, 25 stunt jumps, 25 flights under a bridge and 8 knife flights | the counted groups on the [format page](../formats/gta-v-save.md) |
+
+**Progress over the saves.** A save set keeps every save, so its history is the player's.
+Each save counts once, the oldest first; saves of the same second are in the game's own
+order. A save made by an edit in the manager is marked as edited. Left out, and listed
+with the reason, are saves of another game or episode, saves that cannot be read, and
+saves of another playthrough. A save belongs to another playthrough when most of what
+one of the two had done is open again in the later one; where the package says what the
+game needs, only that counts, because districts and other extra content can be lost. A
+game that was just begun could lead to nearly every later save. It is passed over when
+another save is further on, leads to the same later one and does not lead to the new game.
+One case stays open: an early save shown right before a finished save of somebody else's.
+A shown save that is not from the save set gets the story of the newest save of the set
+that leads up to it, and a sentence that says so when there is none.
+
 Where the weights are the game's own (GTA IV), such a category weighs 0: the
 percentage by category then follows the game's, and the one by item covers everything.
 In the app an item can be marked by hand only when the save leaves it unknown. A
@@ -336,8 +425,15 @@ position = { codec = "saints-row-2.cds-positions" }
 category = "activities"
 shared = true                    # the place `crowd_ht` holds the items `crowd_ht-1`, `crowd_ht-2` and so on
 position = { codec = "saints-row-2.activity-positions" }
+
+[symbols]                        # optional: one character for a category
+cds = "C"
 ```
 
+- `[symbols]` gives a category the character that is drawn in its markers once the map
+  is zoomed in far enough, and beside its name in the sidebar. Without one a category
+  has only its plain mark. A program that does not know the table refuses the whole
+  file, so build the program first and add the table after.
 - `[areas]` gives the names of the world's districts, and `[[player]]` where the player
   was when the game was saved; see below.
 - The image source takes `grid = [columns, rows]` for a picture made of tiles, or
@@ -408,6 +504,48 @@ outline = [[0.0, 0.0], [500.0, 0.0], [500.0, 400.0], [0.0, 400.0]]
 A picture given without an area needs a package that states its bounds, or a
 calibration in the app. A file that cannot be used changes nothing, and the map says
 why.
+
+**Routes.** "Plan a route" in the sidebar starts where the player saved; with several
+characters it asks from which one. "Route from here" starts at a marker, at a pin or, in
+the menu of a right-click, at any place on the map, which also serves a save that does not
+say where the player is. The route goes through every marker that is shown, missing and has
+a place, so hide categories or search first to leave others out. Items at one place are one
+stop. The nearest stop comes next, and then the order is improved until turning no part of
+the way around makes it shorter. Distances are straight lines in the game's own units.
+
+The bar at the lower edge of the map names the next stop and how far it is. Its arrows go
+one stop on or back, "Skip" leaves the stop out and "End route" ends the route. When a save
+is read in which nothing is missing at a stop any more, the stop is passed over; the others
+keep their numbers, and a save in which something is still missing there opens it again. If
+that stop's card was open, the map goes on to the next one. A route is not stored: it ends
+with the window, or when another game or profile is opened.
+
+On the command line `map --route` starts where the player saved, with several characters
+at the first one, or at `--from X,Y`. `--category` can be repeated, and `--search` works
+too. `--json` prints `package`, `start`, `length` and `stops`. A stop has its place in
+`world`, the `distance` from the stop before it, and its missing items in `markers`,
+written as `map --json` writes them.
+
+**Pins and notes.** "Set a pin here" in the menu of a right-click marks a place. The pin's
+card takes its name, a note and whether it is done, and removes it; the sidebar lists all
+pins. "Add a note" on a marker's card keeps a note on that item. The marker then has a
+small dot, shows the note under the pointer, and is found by the note's text in the map's
+search, where Enter brings all hits into view. Pins and notes belong to the game, whatever the save, and change neither the save
+nor the checklist. They are kept in `<game>\.sa-mod-manager\map\pins.json`. The file is read
+again before each write, so two windows on one game keep each other's pins; what is typed
+is written when the typing rests. A file that cannot be read is left as it is: the sidebar
+says why, and pins can be set again once it is repaired.
+
+**Keys.** The arrow keys move the map, `+` and `-` zoom, `0` shows the whole map, `N` and
+`P` go to the next and the previous stop of a route, `L` folds the list away or brings it
+back, as the button in the corner of the map does, and `Escape` closes the card. They rest
+while a text field has the keyboard or another window of the app lies over the map.
+`Ctrl+F` goes to the search.
+
+**The view of each game.** A game opens the way it was left: the hidden categories, "Only
+missing", "Nearest first", whether the list is folded away, the zoom and place of the map, and the filters, the grouping and
+the opened categories of the checklist. The window keeps this for each game folder in
+`ui-state.json`, beside its `config.json`.
 
 ### Which save is read, and live sync
 

@@ -6,6 +6,8 @@ use super::{BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
 use super::map_camera::MapCamera;
 use super::map_picture::MapPicture;
+use super::map_pins::PinBoard;
+use super::map_route::MapRoute;
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::progress::{ManualMarks, ProgressLayout, ProgressReport};
@@ -313,9 +315,23 @@ pub(in crate::ui) struct MapPanelState
     /// List the markers from where the player saved outwards.
     pub(in crate::ui) nearest_first: bool,
     pub(in crate::ui) hidden_categories: BTreeSet<String>,
+    /// The list is folded away, so the map has the whole width.
+    pub(in crate::ui) list_folded: bool,
     pub(in crate::ui) selected: Option<MarkerKey>,
     pub(in crate::ui) camera: MapCamera,
     pub(in crate::ui) calibrating: bool,
+    /// The user's own pins and notes.
+    pub(in crate::ui) pins: PinBoard,
+    /// The way through what is still missing, while the user follows one.
+    pub(in crate::ui) route: Option<MapRoute>,
+    /// Bring every shown marker into view when the map is next drawn.
+    pub(in crate::ui) fit_wanted: bool,
+    /// Plan a route from where the player saved as soon as the map is read.
+    pub(in crate::ui) route_wanted: bool,
+    /// Another window of the program lies over the map and gets the keys.
+    pub(in crate::ui) is_covered: bool,
+    /// The place of the world that the open context menu is about.
+    pub(in crate::ui) menu_place: Option<[f64; 2]>,
     pub(in crate::ui) textures: super::map_textures::MapTextures,
     /// A marker to open once the map is there: `package:category:item`.
     link: Option<String>,
@@ -334,6 +350,7 @@ impl MapPanelState
         reading: MapReading<'_>,
     )
     {
+        self.pins.follow(reading.install_root);
         if let Some(result) = self.load.take_finished()
         {
             self.show(result);
@@ -351,6 +368,14 @@ impl MapPanelState
             self.last_read = None;
         }
         self.open_link();
+        if let Some(map) = self.map.clone().filter(|_| return self.route_wanted)
+        {
+            self.route_wanted = false;
+            if let Some(player) = map.model.players.first()
+            {
+                self.plan_route(&map, player.world);
+            }
+        }
     }
 
     pub(in crate::ui) fn is_loading(&self) -> bool
@@ -364,6 +389,7 @@ impl MapPanelState
         {
             Ok(map) =>
             {
+                self.follow_route(&map);
                 self.map = Some(Arc::new(map));
                 self.last_read = self.map.clone();
                 self.error = None;
@@ -373,6 +399,58 @@ impl MapPanelState
                 self.map = None;
                 self.error = Some(message);
             }
+        }
+    }
+
+    /// See what this save has done of the route. When that was the stop whose
+    /// card is open, go on to the next one.
+    fn follow_route(&mut self, map: &ShownMap)
+    {
+        let Some(route) = &mut self.route else
+        {
+            return;
+        };
+        let before = route.next_index();
+        let was_at_stop = route.next_stop().is_some_and(|stop| {
+            return self.selected.as_ref().is_some_and(|selected| return stop.missing.contains(selected));
+        });
+        let done = route.follow_save(map);
+        if done == 0
+        {
+            return;
+        }
+        let is_finished = route.next_stop().is_none();
+        if was_at_stop && route.next_index() != before
+        {
+            self.look_at_stop(map);
+        }
+        let count = format!("{done} {} of the route done.", if done == 1 { "stop" } else { "stops" });
+        self.notice = Some(if is_finished { "Nothing on the route is missing any more.".to_string() } else { count });
+    }
+
+    /// Plan the way from `start` through every marker that is shown and
+    /// missing, and go to its first stop.
+    pub(in crate::ui) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
+    {
+        let shown = map.model.markers.iter().filter(|marker| return self.shows(marker));
+        self.route = MapRoute::plan(start, shown);
+        self.notice = self.route.is_none().then(|| return "None of the shown markers is missing.".to_string());
+        self.look_at_stop(map);
+    }
+
+    /// Show the next stop of the route and select what is missing there.
+    pub(in crate::ui) fn look_at_stop(&mut self, map: &ShownMap)
+    {
+        let Some(stop) = self.route.as_ref().and_then(MapRoute::next_stop) else
+        {
+            return;
+        };
+        self.selected = stop.missing.first().cloned();
+        self.pins.selected = None;
+        self.notice = None;
+        if let Some(point) = map.place_of(stop.world)
+        {
+            self.camera.look_at(point, MARKER_ZOOM);
         }
     }
 
@@ -387,6 +465,11 @@ impl MapPanelState
         self.search.clear();
         self.hidden_categories.clear();
         self.selected = None;
+        self.route = None;
+        self.menu_place = None;
+        self.link = None;
+        self.fit_wanted = false;
+        self.route_wanted = false;
         self.camera = MapCamera::default();
         self.calibrating = false;
         self.from_files = true;
@@ -417,7 +500,11 @@ impl MapPanelState
         return wanted.is_empty()
             || marker.item_name.to_lowercase().contains(&wanted)
             || marker.item_id.to_lowercase().contains(&wanted)
-            || marker.area.as_ref().is_some_and(|area| return area.to_lowercase().contains(&wanted));
+            || marker.area.as_ref().is_some_and(|area| return area.to_lowercase().contains(&wanted))
+            || self
+                .pins
+                .note(&marker.category, &marker.item_id)
+                .is_some_and(|note| return note.to_lowercase().contains(&wanted));
     }
 
     pub(in crate::ui) fn selected_marker<'a>(&self, map: &'a ShownMap) -> Option<&'a MapMarker>
@@ -429,6 +516,7 @@ impl MapPanelState
     pub(in crate::ui) fn select(&mut self, marker: &MapMarker)
     {
         self.selected = Some(MarkerKey::of(marker));
+        self.pins.selected = None;
         self.notice = None;
     }
 
@@ -446,6 +534,44 @@ impl MapPanelState
     pub(in crate::ui) fn look_at_player(&mut self, map: &ShownMap, player: usize)
     {
         let place = map.model.players.get(player).and_then(|player| return map.place_of(player.world));
+        if let Some(point) = place
+        {
+            self.camera.look_at(point, MARKER_ZOOM);
+        }
+    }
+
+    /// The smallest part of the picture that holds every marker that is shown.
+    fn shown_part(&self, map: &ShownMap) -> Option<egui::Rect>
+    {
+        let places = map.model.markers.iter().filter(|marker| return self.shows(marker));
+        let mut places = places.filter_map(|marker| return map.place(marker));
+        let first = places.next()?;
+        return Some(places.fold(egui::Rect::from_min_max(first, first), |mut part, place| {
+            part.extend_with(place);
+            return part;
+        }));
+    }
+
+    /// Bring every shown marker into view when that was asked for.
+    pub(in crate::ui) fn fit_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
+    {
+        if !std::mem::take(&mut self.fit_wanted)
+        {
+            return;
+        }
+        match self.shown_part(map)
+        {
+            Some(part) => self.camera.show_part(canvas, picture, part, MARKER_ZOOM),
+            None => self.notice = Some("None of the shown markers has a place on the map.".to_string()),
+        }
+    }
+
+    /// Show one of the user's pins, and open its card.
+    pub(in crate::ui) fn look_at_pin(&mut self, map: &ShownMap, id: u32)
+    {
+        self.selected = None;
+        self.pins.selected = Some(id);
+        let place = self.pins.selected_pin().and_then(|pin| return map.place_of(pin.world));
         if let Some(point) = place
         {
             self.camera.look_at(point, MARKER_ZOOM);

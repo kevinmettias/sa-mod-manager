@@ -1200,3 +1200,58 @@ at = { anchor = "block", index = 27, plus = 0x0 }
 count = 5
 stride = 28
 element = { fields = [ { path = "exists", at = 0x0, type = "u32" }, { path = "x", at = 0x4, type = "f32" }, { path = "y", at = 0x8, type = "f32" }, { path = "z", at = 0xc, type = "f32" }, { path = "color_r", at = 0x10, type = "u32" }, { path = "color_g", at = 0x14, type = "u32" }, { path = "color_b", at = 0x18, type = "u32" } ] }
+
+# Compare in the save editor. Counts and sizes say how much follows them, handles
+# and pointers name things of the running game, an entrance leads to a place in
+# the list of entrances, and a script goes on from where
+# it stood, with the variables it had then: none of them fits another save.
+
+[[format.transfer]]
+fields = [
+    "script.globals_bytes", "script.scm_size", "script.max_mission_size", "script.mission_count",
+    "script.highest_mission_local", "script.thread_count", "script.on_mission_flag_offset", "script.thread[*].*", "script.global[*]",
+    "player.count", "player[*].handle", "player[*].model", "player[*].ped_type", "player[*].ped_ref",
+    "garage.count", "game_logic.count", "path.count", "restart.wasted_count", "restart.busted_count",
+    "zone.info_count", "zone.pop_count", "zone.map_count", "car_generator.count", "numberplate.count",
+    "set_piece.count", "tags.count", "ipl.limit", "shopping.count", "shopping.size", "stunt_jump.count",
+    "enex.path_count", "enex.path[*]", "enex.record[*].destination", "header.target_marker_handle", "gang_wars.hood_attack_marker",
+    "pickup.active_count", "pickup.message_counter", "pickup.picked_up[*]", "pickup[*].object_ptr", "pickup[*].index",
+    "blip[*].entity_handle", "blip[*].index", "blip[*].enex_marker", "car_generator[*].index", "numberplate[*].*",
+]
+never = true
+
+# These lists are filled as the game goes on, so a place in them is another thing
+# in another save.
+
+[[format.transfer]]
+fields = ["player[*].*"]
+same = []
+
+[[format.transfer]]
+fields = ["pickup[*].*"]
+same = ["pickup[*].model", "pickup[*].type", "pickup[*].x", "pickup[*].y", "pickup[*].z"]
+
+[[format.transfer]]
+fields = ["blip[*].*"]
+same = ["blip[*].icon_id", "blip[*].x", "blip[*].y", "blip[*].z", "blip[*].properties"]
+
+[[format.transfer]]
+fields = ["path[*].*"]
+same = ["path[*].x1", "path[*].x2", "path[*].y1", "path[*].y2", "path[*].z1", "path[*].z2"]
+
+[[format.transfer]]
+fields = ["car_generator[*].*"]
+same = ["car_generator[*].model", "car_generator[*].x", "car_generator[*].y", "car_generator[*].z"]
+
+[[format.transfer]]
+fields = ["garage.entry[*].*"]
+same = ["garage.entry[*].name"]
+
+# The parts and the paint of a car in a garage only fit its own model.
+[[format.transfer]]
+fields = ["stored_car[*].*", "stored_car.mod.*[*]"]
+same = ["stored_car[*].model"]
+
+[[format.transfer]]
+fields = ["enex.record[*].*"]
+same = ["enex.record[*].source"]

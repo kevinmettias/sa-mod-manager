@@ -126,6 +126,7 @@ impl SanAndreasModUi
     pub(in crate::ui) fn saves_changed_on_disk(&mut self)
     {
         self.save_source.read_again();
+        self.map_panel.pins.read_again();
         if self.save_panel.policy.is_some()
         {
             self.refresh_save_files();
@@ -137,12 +138,18 @@ impl SanAndreasModUi
     pub(in crate::ui) fn follow_open_game(&mut self)
     {
         let game_root = self.game_root();
+        let rested = self.map_panel.pins.write_rested();
+        self.report_unkept(rested);
         if !self.save_source.open_for(&game_root, &self.selected_profile)
         {
             return;
         }
+        let kept = self.map_panel.pins.flush();
+        self.report_unkept(kept);
+        let view = self.view_now();
         self.completion.open_game(&game_root);
         self.map_panel.close_game();
+        self.show_view_of(&game_root, view);
         self.save_panel.policy = None;
         self.save_panel.newest = None;
     }

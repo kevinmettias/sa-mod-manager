@@ -13,6 +13,10 @@ const FARTHEST: f32 = 0.5;
 /// Screen points one picture pixel may cover at the closest zoom.
 const CLOSEST_PIXEL: f32 = 8.0;
 
+/// The share of the canvas that a part shown as a whole takes, so that nothing
+/// lies on its edge.
+const PART_SHARE: f32 = 0.85;
+
 const MIDDLE: Pos2 = pos2(0.5, 0.5);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,6 +82,19 @@ impl MapCamera
         self.set_center(point);
     }
 
+    /// Show this part of the picture, 0 to 1 on both axes, as large as the
+    /// canvas has room for, but not closer than `closest`.
+    pub(in crate::ui) fn show_part(&mut self, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
+    {
+        let whole = Self::default().placed(canvas, picture).size();
+        let room = Vec2::new(canvas.width() * PART_SHARE, canvas.height() * PART_SHARE);
+        // A part without width or height sets no limit on that axis.
+        let wide = room.x / (part.width() * whole.x);
+        let high = room.y / (part.height() * whole.y);
+        self.zoom = wide.min(high).min(closest).max(WHOLE_MAP);
+        self.set_center(part.center());
+    }
+
     /// The middle of the canvas always stays on the picture, so the map cannot
     /// be dragged out of sight.
     fn set_center(&mut self, center: Pos2)
@@ -139,6 +156,25 @@ mod tests
 
         camera.drag(CANVAS, PICTURE, vec2(1.0e6, 1.0e6));
         assert!(camera.placed(CANVAS, PICTURE).contains(CANVAS.center()));
+    }
+
+    #[test]
+    fn a_part_is_shown_whole_and_no_closer_than_asked()
+    {
+        let canvas = Rect::from_min_size(pos2(200.0, 50.0), vec2(800.0, 600.0));
+        let picture = vec2(1000.0, 1000.0);
+        let mut camera = MapCamera::default();
+        let part = Rect::from_min_max(pos2(0.6, 0.1), pos2(0.8, 0.2));
+        camera.show_part(canvas, picture, part, 50.0);
+        let placed = camera.placed(canvas, picture);
+        for corner in [part.min, part.max]
+        {
+            assert!(canvas.contains(placed.lerp_inside(corner.to_vec2())), "{corner:?} is in view");
+        }
+        assert!(camera.zoom > 1.0);
+        // One place has no size to fill the canvas with.
+        camera.show_part(canvas, picture, Rect::from_min_max(part.min, part.min), 6.0);
+        assert_eq!((camera.zoom, camera.center), (6.0, part.min));
     }
 
     #[test]

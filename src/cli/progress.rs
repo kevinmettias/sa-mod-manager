@@ -1,77 +1,125 @@
-//! `progress`: evaluate a package's checklist data against a save file.
+//! `progress`: evaluate a package's checklist data against a save file, show how
+//! it grew over the saves of a save set, or write it to a file.
+
+mod export;
+mod history;
+mod report;
 
 use crate::capabilities::package_store::platform_packages;
-use crate::capabilities::progress::{
-    ManualMarks, ProgressReport, SaveToCheck, load_checklist, unmarkable_items,
-};
+use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
 use crate::prelude::{AppError, Path, PathBuf, fs};
+use crate::workspace::{DefaultSaveOrigin, SetSave};
 use super::saves::beside::{read_beside_default_save, read_beside_file};
-use super::{default_game_root_path, print_json_report, usage_error};
+use super::{default_game_root_path, usage_error};
 
-/// What `progress --json` prints.
-#[derive(serde::Serialize)]
-struct PrintedChecklist<'r>
+/// What the command line asks for.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct ProgressArguments
 {
-    #[serde(flatten)]
-    report: &'r ProgressReport,
-    /// The items `saves mark` cannot change in this save.
-    cannot_mark: Vec<FixedItem>,
+    /// The save to read; the one the active profile goes on from without it.
+    save: Option<PathBuf>,
+    json: bool,
+    /// Only what the game's own 100% needs.
+    counted: bool,
+    history: bool,
+    export: Option<PathBuf>,
 }
 
-#[derive(serde::Serialize)]
-struct FixedItem
+/// The save the command works on, with its checklist.
+struct OpenedChecklist
 {
-    category: String,
-    item: String,
-    reason: String,
+    path: PathBuf,
+    checklist: SaveChecklist,
+    /// Where the profile's save set has it, when it is from there.
+    in_set: Option<SetSave>,
 }
 
 pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let mut path: Option<PathBuf> = None;
-    let mut json = false;
-    for argument in arguments
-    {
-        match argument.as_str()
-        {
-            "--json" => json = true,
-            other if other.starts_with('-') =>
-            {
-                return Err(AppError::Usage(format!(
-                    "unexpected argument `{other}`"
-                )));
-            }
-            other =>
-            {
-                if path.is_some()
-                {
-                    return Err(usage_error("progress takes at most one save file"));
-                }
-                path = Some(PathBuf::from(other));
-            }
-        }
-    }
+    let arguments = parse_progress_arguments(arguments)?;
     // The rule that finds the save, the codecs that open it and the checklist
     // all come from one look at the packages.
     let packages = platform_packages()
         .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
     let _run = packages.hold_for_run();
     let install_root = default_game_root_path();
-    let (path, bytes, origin) = match path
+    let codec_root = codec_game_root(&install_root);
+    let opened = open_checklist(arguments.save.as_deref(), &install_root, &codec_root)?;
+    if arguments.history
+    {
+        return self::history::print_history(&opened, &install_root, &codec_root, arguments.json);
+    }
+    if arguments.counted && !opened.checklist.progress.tells_needed()
+    {
+        return Err(AppError::Usage(
+            "the game's package does not say which items the game's own 100% needs, so --counted cannot tell them apart"
+                .to_string(),
+        ));
+    }
+    if let Some(output) = &arguments.export
+    {
+        return self::export::export_checklist(&opened, output, arguments.counted, &install_root, &codec_root);
+    }
+    return self::report::print_checklist(&opened, arguments.counted, arguments.json);
+}
+
+fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments, AppError>
+{
+    let mut parsed = ProgressArguments::default();
+    let mut arguments = arguments.into_iter();
+    while let Some(argument) = arguments.next()
+    {
+        match argument.as_str()
+        {
+            "--json" => parsed.json = true,
+            "--counted" => parsed.counted = true,
+            "--history" => parsed.history = true,
+            "--export" =>
+            {
+                let output = arguments.next().ok_or_else(|| return usage_error("--export needs a file"))?;
+                parsed.export = Some(PathBuf::from(output));
+            }
+            other if other.starts_with('-') =>
+            {
+                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+            }
+            other =>
+            {
+                if parsed.save.is_some()
+                {
+                    return Err(usage_error("progress takes at most one save file"));
+                }
+                parsed.save = Some(PathBuf::from(other));
+            }
+        }
+    }
+    if parsed.history && (parsed.counted || parsed.export.is_some())
+    {
+        return Err(usage_error("--history goes with --json alone"));
+    }
+    if parsed.export.is_some() && parsed.json
+    {
+        return Err(usage_error("--export writes .md, .csv or .html, not JSON"));
+    }
+    return Ok(parsed);
+}
+
+fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -> Result<OpenedChecklist, AppError>
+{
+    let (path, bytes, origin) = match save
     {
         Some(path) =>
         {
-            let bytes = fs::read(&path)
-                .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-            (path, bytes, None)
+            let bytes = fs::read(path)
+                .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+            (path.to_path_buf(), bytes, None)
         }
         None =>
         {
-            let save = default_save(&install_root)?;
+            let save = default_save(install_root)?;
             (save.path.clone(), save.bytes.clone(), Some(save))
         }
     };
-    let codec_root = codec_game_root(&install_root);
     let beside = |name: &str| {
         return match &origin
         {
@@ -79,30 +127,17 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
             None => read_beside_file(&path, name),
         };
     };
-    let save = SaveToCheck {
-        path: &path,
-        bytes: &bytes,
-        beside: &beside,
-    };
-    let Some(checklist) = load_checklist(&save, &codec_root)? else
+    let save = SaveToCheck { path: &path, bytes: &bytes, beside: &beside };
+    let Some(checklist) = load_checklist(&save, codec_root)? else
     {
-        return Err(AppError::Usage(format!(
-            "no loaded package save layout matches {}",
-            path.display()
-        )));
+        return Err(AppError::Usage(format!("no loaded package save layout matches {}", path.display())));
     };
-    let report = checklist.report(&ManualMarks::default());
-    if json
+    let in_set = origin.and_then(|save| match save.origin
     {
-        let cannot_mark = unmarkable_items(&checklist.progress, &checklist.annotated)
-            .into_iter()
-            .map(|((category, item), reason)| return FixedItem { category, item, reason })
-            .collect();
-        print_json_report(&PrintedChecklist { report: &report, cannot_mark })?;
-        return Ok(());
-    }
-    print_progress_report(&report, &path);
-    return Ok(());
+        DefaultSaveOrigin::Vault(save) => Some(save),
+        DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => None,
+    });
+    return Ok(OpenedChecklist { path, checklist, in_set });
 }
 
 pub(super) fn default_save_bytes() -> Result<(PathBuf, Vec<u8>), AppError>
@@ -114,60 +149,11 @@ pub(super) fn default_save_bytes() -> Result<(PathBuf, Vec<u8>), AppError>
 fn default_save(game_root: &Path) -> Result<crate::workspace::DefaultSave, AppError>
 {
     return crate::workspace::resolve_default_save(game_root)?.ok_or_else(|| {
-        AppError::Usage(
+        return AppError::Usage(
             "no default save was found; pass a save file or check the save set and save root"
                 .to_string(),
-        )
+        );
     });
-}
-
-fn print_progress_report(report: &ProgressReport, path: &Path)
-{
-    println!("save: {}", path.display());
-    if let Some(package) = &report.package
-    {
-        println!(
-            "package: {} {} {}",
-            package.id, package.version, package.content_identity
-        );
-    }
-    if let Some(game_percent) = report.game_percent_text()
-    {
-        println!("game percent: {game_percent}");
-    }
-    println!(
-        "true percent: {:.2}% by item, {:.2}% by category",
-        report.true_percent_by_item, report.true_percent_by_category
-    );
-    for category in &report.categories
-    {
-        println!(
-            "{} ({}) {}/{} {:.2}% missing {} unknown {}",
-            category.name,
-            category.id,
-            category.done,
-            category.total,
-            category.percent,
-            category.missing,
-            category.unknown
-        );
-        for item in &category.missing_items
-        {
-            println!("  missing {} ({})", item.id, item.name);
-        }
-        for item in &category.unknown_items
-        {
-            match &category.unknown_reason
-            {
-                Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
-                None => println!("  unknown {} ({})", item.id, item.name),
-            }
-        }
-        for item in &category.left_out_items
-        {
-            println!("  left out {} ({}) — this save has no record of it", item.id, item.name);
-        }
-    }
 }
 
 fn codec_game_root(install_root: &Path) -> PathBuf
@@ -177,4 +163,42 @@ fn codec_game_root(install_root: &Path) -> PathBuf
         return install_root.to_path_buf();
     }
     return crate::workspace::active_environment_root(install_root);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn parse(arguments: &[&str]) -> Result<ProgressArguments, AppError>
+    {
+        return parse_progress_arguments(arguments.iter().map(|argument| return (*argument).to_string()).collect());
+    }
+
+    #[test]
+    fn the_ways_to_ask_are_told_apart()
+    {
+        assert_eq!(parse(&[]).expect("the newest save"), ProgressArguments::default());
+        let export = parse(&["save.b", "--counted", "--export", "list.html"]).expect("an export");
+        assert_eq!(export.save.as_deref(), Some(Path::new("save.b")));
+        assert_eq!(export.export.as_deref(), Some(Path::new("list.html")));
+        assert!(export.counted && !export.json && !export.history);
+        assert!(parse(&["--history", "--json"]).expect("the history").history);
+    }
+
+    #[test]
+    fn what_does_not_go_together_is_refused()
+    {
+        for refused in [
+            ["--history", "--counted"].as_slice(),
+            &["--history", "--export", "list.md"],
+            &["--export", "list.md", "--json"],
+            &["--export"],
+            &["one.b", "two.b"],
+            &["--missing"],
+        ]
+        {
+            assert!(parse(refused).is_err(), "{refused:?}");
+        }
+    }
 }

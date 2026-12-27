@@ -1,26 +1,31 @@
-//! The floating Save Editor window: browse a save's typed fields by block, search them, stage edits and apply them to a derived copy.
+//! The floating Save Editor window: browse a save's typed fields by block, search them, stage edits, compare with another save, and write.
 
 use eframe::egui;
 use super::super::san_andreas_mod_ui::SanAndreasModUi;
-use super::super::san_andreas_mod_ui::{RawTreeLine, SaveEditorLoaded, SaveEditorRow, SavePlace};
+use super::super::san_andreas_mod_ui::{
+    ComparedSave, FieldDifference, RawTreeLine, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace, WaitingSave,
+};
 use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, enumerate};
 use crate::prelude::{SaSaveFile, SaveCodec};
-use crate::workspace::SetSave;
-use crate::workspace::save_write::OpenedSave;
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;
+use crate::capabilities::save_layout::{Transfer, UNPROVEN};
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, FieldType};
 
 mod window_frame;
+mod save_bar;
 mod edit_controls;
 mod field_rows;
+mod compare_tab;
 mod item_rows;
 mod raw_tab;
+mod staging;
+mod value_check;
+mod writing;
 
 pub(super) use self::window_frame::save_editor_draw_window;
 pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
-pub(super) use self::edit_controls::save_editor_staged;
 pub(super) use self::edit_controls::save_editor_new_address;
 pub(super) use self::edit_controls::save_editor_preset;
 pub(super) use self::edit_controls::save_editor_stage_value;
@@ -49,11 +54,20 @@ pub(super) const SAVE_EDITOR_LIST_HEIGHT: f32 = 200.0;
 /// editor state is not borrowed by both the widgets and the edit engine.
 pub(super) enum SaveEditorAction
 {
-    Open(String),
+    Open(PathBuf),
+    /// Open the save that was asked for, and drop the staged edits.
+    OpenWaiting,
     Apply,
-    SaveAs(String),
+    SaveAs(PathBuf),
+    Undo,
+    Redo,
+    Discard,
     StageAddress { address: String, value: String },
-    StagePreset(String),
+    /// By its place among the loaded save's presets.
+    StagePreset(usize),
+    CompareWith(SavePlace, PathBuf),
+    /// Stage the other save's values.
+    Take(Vec<FieldDifference>),
 }
 
 impl SanAndreasModUi
@@ -63,21 +77,24 @@ impl SanAndreasModUi
     pub(in crate::ui) fn open_save_editor_for(&mut self, place: &SavePlace, shown: &Path)
     {
         self.save_editor.open = true;
-        let editor = &mut self.save_editor;
-        if let Some(loaded) = editor.loaded.as_ref().filter(|_| return !editor.edits.is_empty())
+        let editor = &self.save_editor;
+        let goes_on = editor.loaded.as_ref().is_some_and(|loaded| return loaded.place == *place);
+        if goes_on && !editor.edits.is_empty()
         {
-            // Edits that are not written yet are not thrown away.
-            if loaded.place != *place
-            {
-                editor.error = Some(format!(
-                    "{} has edits that are not written yet; apply or discard them before opening {}",
-                    loaded.place.describe(),
-                    place.describe()
-                ));
-            }
             return;
         }
-        self.save_editor_load(place.clone(), shown.to_path_buf());
+        self.save_editor_open(place.clone(), shown.to_path_buf());
+    }
+
+    /// Open a save, once the user has decided about edits that are not saved.
+    fn save_editor_open(&mut self, place: SavePlace, shown: PathBuf)
+    {
+        if self.save_editor.edits.is_empty()
+        {
+            let _ = self.save_editor_load(place, shown);
+            return;
+        }
+        self.save_editor.waiting = Some(WaitingSave { place, shown });
     }
 
     /// The Save Editor window, drawn while it is open.
@@ -90,6 +107,15 @@ impl SanAndreasModUi
         let mut editor = std::mem::take(&mut self.save_editor);
         let mut action: Option<SaveEditorAction> = None;
         let mut open_window = true;
+        self::save_bar::undo_keys(ctx, &mut editor);
+        if let Some(loaded) = &editor.loaded
+        {
+            self::value_check::review_edits(&mut editor.review, loaded, &editor.edits);
+            if editor.tab == SaveEditorTab::Compare
+            {
+                editor.comparison.follow(ctx, loaded, self.save_source.request(&self.game_root()), read_compared);
+            }
+        }
         save_editor_draw_window(ctx, &mut editor, &mut open_window, &mut action);
         editor.open = open_window;
         self.save_editor = editor;
@@ -101,41 +127,33 @@ impl SanAndreasModUi
         match action
         {
             None => {}
-            Some(SaveEditorAction::Open(path)) =>
+            Some(SaveEditorAction::Open(path)) => self.save_editor_open(SavePlace::File(path.clone()), path),
+            Some(SaveEditorAction::OpenWaiting) =>
             {
-                self.save_editor.path_input = path;
-                self.save_editor_load_path();
+                if let Some(waiting) = self.save_editor.waiting.take()
+                {
+                    let _ = self.save_editor_load(waiting.place, waiting.shown);
+                }
             }
             Some(SaveEditorAction::Apply) => self.save_editor_apply(None),
-            Some(SaveEditorAction::SaveAs(path)) =>
+            Some(SaveEditorAction::SaveAs(path)) => self.save_editor_apply(Some(&path)),
+            Some(step @ (SaveEditorAction::Undo | SaveEditorAction::Redo | SaveEditorAction::Discard)) =>
             {
-                let trimmed = path.trim();
-                if trimmed.is_empty()
-                {
-                    self.save_editor.error = Some("Save As needs an output path".to_string());
-                }
-                else
-                {
-                    let destination = PathBuf::from(trimmed);
-                    self.save_editor_apply(Some(&destination));
-                }
+                self::save_bar::save_editor_history(&mut self.save_editor, &step);
             }
             Some(SaveEditorAction::StageAddress { address, value }) =>
             {
                 self.save_editor_stage_address(&address, &value);
             }
-            Some(SaveEditorAction::StagePreset(name)) => self.save_editor_stage_preset(&name),
+            Some(SaveEditorAction::StagePreset(index)) => self.save_editor_stage_preset(index),
+            Some(SaveEditorAction::CompareWith(place, shown)) => self.save_editor.comparison.choose(place, shown),
+            Some(SaveEditorAction::Take(wanted)) => self::compare_tab::take_differences(&mut self.save_editor, &wanted),
         }
     }
 
-    /// Load the file whose path the user typed or chose.
-    pub(super) fn save_editor_load_path(&mut self)
-    {
-        let path = PathBuf::from(self.save_editor.path_input.trim());
-        self.save_editor_load(SavePlace::File(path.clone()), path);
-    }
-
-    fn save_editor_load(&mut self, place: SavePlace, shown: PathBuf)
+    /// Read a save into the editor; returns whether it is open now. The one
+    /// before it stays when it cannot be read.
+    fn save_editor_load(&mut self, place: SavePlace, shown: PathBuf) -> bool
     {
         // The box holds paths of files; a save of a set has none of its own.
         self.save_editor.path_input = match &place
@@ -148,8 +166,12 @@ impl SanAndreasModUi
         {
             Ok(loaded) =>
             {
+                self.save_editor.comparison.opened(&loaded);
                 self.save_editor.loaded = Some(loaded);
-                self.save_editor.edits.clear();
+                self.save_editor.edits.reset();
+                self.save_editor.waiting = None;
+                self.save_editor.only_changed = false;
+                self.save_editor.preset_choice = None;
                 self.save_editor.filtered.clear();
                 self.save_editor.filter_signature.clear();
                 self.save_editor.block_filter = None;
@@ -158,226 +180,25 @@ impl SanAndreasModUi
                 self.save_editor.raw_selected_byte = None;
                 self.save_editor.error = None;
                 self.save_editor.message = Some(opened);
+                return true;
             }
             Err(err) =>
             {
                 self.save_editor.error = Some(err.to_string());
                 self.save_editor.message = None;
-            }
-        }
-    }
-
-    pub(super) fn save_editor_apply(&mut self, output: Option<&PathBuf>)
-    {
-        let Some(loaded) = self.save_editor.loaded.as_ref() else {
-            self.save_editor.error = Some("no save is loaded".to_string());
-            return;
-        };
-        if self.save_editor.edits.is_empty()
-        {
-            self.save_editor.error = Some("no edits are staged".to_string());
-            return;
-        }
-        let place = loaded.place.clone();
-        let source = loaded.path.clone();
-        let in_set = match &place
-        {
-            SavePlace::File(_) => None,
-            SavePlace::InSet(save) => Some(save),
-        };
-        let edits: Vec<(String, String)> = self
-            .save_editor
-            .edits
-            .iter()
-            .map(|(address, value)| (address.clone(), value.clone()))
-            .collect();
-        let outcome: Result<(String, SavePlace), AppError> = if let Some(package) = loaded.package.as_ref()
-        {
-            let request = crate::cli::saves::layout_edit::LayoutPatchRequest {
-                opened: OpenedSave { path: &source, bytes: &package.original, in_set },
-                route: &package.route,
-                edits: &edits,
-                marks: &[],
-                options: crate::cli::saves::layout_edit::LayoutPatchOptions {
-                    output: output.cloned(),
-                    backup_dir: None,
-                },
-            };
-            crate::cli::saves::layout_edit::edit_layout_save(&request).map(|report| {
-                let summary = format!(
-                    "wrote {} change(s) to {}; backup {}; checksum {}",
-                    report.changes.len(),
-                    report.output,
-                    report.backup.as_deref().unwrap_or("(none)"),
-                    if report.checksum_ok { "ok" } else { "mismatch" }
-                );
-                return (summary, written_place(report.in_set, &report.output));
-            })
-        }
-        else if let Some(save) = loaded.save.as_ref()
-        {
-            let result =
-                edit_save(&save.codec, OpenedSave { in_set, ..save.opened(&source) }, output.map(PathBuf::as_path), None, &edits);
-            result.map(|report| {
-                let summary = format!(
-                    "wrote {} change(s) to {}; backup {}; checksum {}",
-                    report.changes.len(),
-                    report.output,
-                    report.backup.as_deref().unwrap_or("(none)"),
-                    if report.checksum_ok { "ok" } else { "mismatch" }
-                );
-                return (summary, written_place(report.in_set, &report.output));
-            })
-        }
-        else
-        {
-            Err(AppError::Usage("no save is loaded".to_string()))
-        };
-        match outcome
-        {
-            Ok((summary, destination)) =>
-            {
-                if self.save_source.picked() == Some(&place) && output.is_none()
-                {
-                    // The panels go on with the save as it is now.
-                    self.save_source.pick(destination.clone());
-                }
-                let name = destination.path();
-                let shown = name.file_name().map_or_else(|| return name.clone(), |name| return source.with_file_name(name));
-                let shown = if matches!(destination, SavePlace::InSet(_)) { shown } else { name };
-                self.save_editor_load(destination, shown);
-                self.save_editor.message = Some(summary);
-                self.save_editor.raw_selected_field = None;
-                self.save_editor.raw_selected_byte = None;
-            }
-            Err(err) =>
-            {
-                self.save_editor.error = Some(err.to_string());
-                self.save_editor.message = None;
-            }
-        }
-    }
-
-    pub(super) fn save_editor_stage_address(&mut self, address: &str, value: &str)
-    {
-        let address = address.trim();
-        if address.is_empty()
-        {
-            self.save_editor.error = Some("enter an address to stage".to_string());
-            return;
-        }
-        let Some(loaded) = self.save_editor.loaded.as_ref() else {
-            self.save_editor.error = Some("no save is loaded".to_string());
-            return;
-        };
-        if let Some(package) = loaded.package.as_ref()
-        {
-            let Some(field) = package.annotated.fields.iter().find(|field| field.path == address) else
-            {
-                self.save_editor.error = Some(format!("unknown save field `{address}`"));
-                self.save_editor.message = None;
-                return;
-            };
-            let editable = package_field_editable(field);
-            if !editable
-            {
-                self.save_editor.error = Some(format!("field `{address}` is read-only"));
-                self.save_editor.message = None;
-                return;
-            }
-            let current = crate::cli::saves::layout::display_field(field);
-            if value == current
-            {
-                self.save_editor.edits.remove(address);
-                self.save_editor.message = Some(format!("{address} already holds that value"));
-            }
-            else
-            {
-                self.save_editor.edits.insert(address.to_string(), value.to_string());
-                self.save_editor.message = Some(format!("staged {address} = {value}"));
-            }
-            self.save_editor.error = None;
-            return;
-        }
-        let Some(save) = loaded.save.as_ref() else
-        {
-            self.save_editor.error = Some("no save is loaded".to_string());
-            return;
-        };
-        match resolve(save, address)
-        {
-            Ok(field) =>
-            {
-                let current = field.read(&save.bytes).unwrap_or_default();
-                if value == current
-                {
-                    self.save_editor.edits.remove(address);
-                    self.save_editor.message = Some(format!("{address} already holds that value"));
-                }
-                else
-                {
-                    self.save_editor
-                        .edits
-                        .insert(address.to_string(), value.to_string());
-                    self.save_editor.message = Some(format!("staged {address} = {value}"));
-                }
-                self.save_editor.error = None;
-            }
-            Err(err) =>
-            {
-                self.save_editor.error = Some(err.to_string());
-                self.save_editor.message = None;
-            }
-        }
-    }
-
-    pub(super) fn save_editor_stage_preset(&mut self, name: &str)
-    {
-        let Some(loaded) = self.save_editor.loaded.as_ref() else {
-            self.save_editor.error = Some("no save is loaded".to_string());
-            return;
-        };
-        let Some(save) = loaded.save.as_ref() else
-        {
-            self.save_editor.error = Some("presets are only available for GTA SA saves".to_string());
-            self.save_editor.message = None;
-            return;
-        };
-        match preset_edits(save, name)
-        {
-            Ok(preset) =>
-            {
-                let mut staged = 0usize;
-                for (address, value) in preset
-                {
-                    let current = loaded.originals.get(&address).cloned().unwrap_or_default();
-                    if value == current
-                    {
-                        self.save_editor.edits.remove(&address);
-                    }
-                    else
-                    {
-                        self.save_editor.edits.insert(address, value);
-                        staged = staged.saturating_add(1);
-                    }
-                }
-                self.save_editor.message =
-                    Some(format!("staged preset {name} ({staged} write(s))"));
-                self.save_editor.error = None;
-            }
-            Err(err) =>
-            {
-                self.save_editor.error = Some(err.to_string());
-                self.save_editor.message = None;
+                return false;
             }
         }
     }
 }
 
-/// Where an edit went: the set the save is in, or the file.
-fn written_place(in_set: Option<SetSave>, output: &str) -> SavePlace
+/// Read a save to compare with, the way the editor opens one.
+fn read_compared(place: SavePlace, shown: PathBuf, game_root: &Path) -> Result<ComparedSave, String>
 {
-    return in_set.map_or_else(|| return SavePlace::File(PathBuf::from(output)), SavePlace::InSet);
+    let name = place.describe();
+    return load_save_editor(place, shown, game_root)
+        .map(ComparedSave::of)
+        .map_err(|error| return format!("{name} cannot be compared: {error}"));
 }
 
 pub(super) fn load_save_editor(place: SavePlace, path_buf: PathBuf, game_root: &Path) -> Result<SaveEditorLoaded, AppError>
@@ -423,18 +244,13 @@ pub(super) fn load_save_editor(place: SavePlace, path_buf: PathBuf, game_root: &
                         "{} opens in the package view: {error}",
                         path_buf.display()
                     );
-                    load_package_save_editor(opened, route)
+                    let mut loaded = load_package_save_editor(opened, route)?;
+                    loaded.warning = Some(format!("The editor of this game could not list the save, so it can only be read here: {error}"));
+                    Ok(loaded)
                 }
             };
         }
     }
-}
-
-/// A package field is editable only with explicit edit bounds and a
-/// confidence that is not inferred or unknown.
-fn package_field_editable(field: &AnnotatedField) -> bool
-{
-    return field.edit.is_some() && !matches!(field.confidence, Confidence::Inferred | Confidence::Unknown);
 }
 
 /// What a package field is, and its unit.
@@ -454,16 +270,12 @@ fn package_details(field: &AnnotatedField) -> String
     let confidence = match field.confidence
     {
         Confidence::Verified => "verified",
-        Confidence::Documented => "documented",
+        Confidence::Documented => UNPROVEN,
         Confidence::Inferred => "inferred, so it cannot be edited",
         Confidence::Unknown => "not established, so it cannot be edited",
     };
-    let bounds = field.edit.as_ref().filter(|_| return package_field_editable(field)).map_or_else(String::new, |edit| {
-        // The bounds are of the number in the file, and the row shows it scaled.
-        let shown = |bound: &serde_json::Number| {
-            let scaled = field.scale.zip(bound.as_f64()).map(|(scale, bound)| return bound * scale);
-            return scaled.map_or_else(|| return bound.to_string(), |bound| return bound.to_string());
-        };
+    let bounds = field.edit.as_ref().filter(|_| return field.is_editable()).map_or_else(String::new, |edit| {
+        let shown = |bound: &serde_json::Number| return field.shown_bound(bound);
         return match (edit.min.as_ref().map(shown), edit.max.as_ref().map(shown))
         {
             (Some(min), Some(max)) => format!("\ntakes {min} to {max}"),
@@ -494,15 +306,24 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
 {
     return SaveEditorRow {
         address: field.path.clone(),
-        value: crate::cli::saves::layout::display_field(field),
+        value: field.shown(),
         block: group,
         kind: if is_flag(field) { FieldKind::Bool } else { FieldKind::Text },
         details: package_details(field),
         note: package_note(field),
         items: Vec::new(),
-        editable: package_field_editable(field),
+        editable: field.is_editable(),
+        is_unproven: field.confidence == Confidence::Documented,
         text_input: !is_flag(field),
+        is_added: false,
+        transfer: Transfer::Free,
+        is_out_of_bounds: !field.is_within_bounds(),
     };
+}
+
+fn positions_of(rows: &[SaveEditorRow]) -> BTreeMap<String, usize>
+{
+    return rows.iter().enumerate().map(|(index, row)| return (row.address.clone(), index)).collect();
 }
 
 /// The raw view's field tree as lines, each deeper node after its parent.
@@ -540,15 +361,13 @@ fn load_package_save_editor(
     let mut notes = Vec::new();
     let item_fields = self::item_rows::item_fields_or_note(&route, &annotated, &mut notes);
     let mut rows = Vec::new();
-    let mut originals = BTreeMap::new();
     let mut categories: BTreeMap<String, usize> = BTreeMap::new();
-    for field in &annotated.fields
+    for (field, transfer) in annotated.fields.iter().zip(route.transfers(&annotated)?)
     {
         let next = categories.len();
         let group = *categories.entry(field.category.clone()).or_insert(next);
         let row = package_row(field, group).holding(item_fields.at(&field.path));
-        originals.insert(row.address.clone(), row.value.clone());
-        rows.push(row);
+        rows.push(SaveEditorRow { transfer, ..row });
     }
     let groups = categories.into_iter().map(|(name, number)| return (number, name)).collect();
     let checksum = annotated.checksum.as_ref().map(|checksum| {
@@ -581,24 +400,31 @@ fn load_package_save_editor(
         rows.len(),
         rows.iter().filter(|row| return row.editable).count()
     );
+    let presets = route.presets_for(&annotated).unwrap_or_else(|error| {
+        notes.push(format!("the package's presets cannot be used: {error}"));
+        return Vec::new();
+    });
+    let reader = format!("{} ({})", route.package.id, route.save_format_id());
     let raw = RawView::build(view_bytes, annotated.clone());
     let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
         place,
         path,
         save: None,
-        presets: Vec::new(),
+        reader,
+        presets,
         package: Some(super::super::san_andreas_mod_ui::SaveEditorPackage {
             route,
             annotated,
             original: bytes,
         }),
+        positions: positions_of(&rows),
         rows,
         groups,
         raw,
         raw_tree,
-        originals,
         summary,
+        warning: None,
         notes,
         regions,
     });
@@ -607,27 +433,17 @@ fn load_package_save_editor(
 fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<SaveEditorLoaded, AppError>
 {
     let save = SaSaveFile::parse(SaveCodec::for_save(&opened.path, game)?, opened.bytes.clone())?;
-    let presets = save.codec.presets()?;
     let mut rows = Vec::new();
-    let mut originals = BTreeMap::new();
     for entry in enumerate(&save)?
     {
         let Ok(field) = resolve(&save, &entry.address) else {
             continue;
         };
-        originals.insert(entry.address.clone(), entry.value.clone());
-        rows.push(SaveEditorRow {
-            address: entry.address,
-            value: entry.value,
-            block: field.block,
-            kind: field.kind,
-            note: String::new(),
-            details: String::new(),
-            items: Vec::new(),
-            editable: true,
-            text_input: false,
-        });
+        rows.push(SaveEditorRow::plain(entry.address, entry.value, field.block, field.kind));
     }
+    // After the listing, which the reader remembers: a preset asks for many fields.
+    let mut notes = save.notes.clone();
+    let presets = self::staging::builtin_presets(&save, &mut notes)?;
     let read_named = |address: &str| -> String {
         return resolve(&save, address)
             .ok()
@@ -647,21 +463,22 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
         .iter()
         .map(|block| return (block.number, format!("{:2} {}", block.number, block.name)))
         .collect();
-    let notes = save.notes.clone();
     let raw = crate::capabilities::raw_view::raw_view_for_save(&opened.path, &save.bytes)?;
     let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
         place: opened.place.clone(),
         path: opened.path.clone(),
         save: Some(save),
+        reader: "the built-in editor".to_string(),
         presets,
         package: None,
+        positions: positions_of(&rows),
         rows,
         groups,
         raw,
         raw_tree,
-        originals,
         summary,
+        warning: None,
         notes,
         regions: Vec::new(),
     });
@@ -671,8 +488,9 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
 mod tests
 {
     use super::*;
+    use crate::workspace::save_write::OpenedSave;
 
-    fn fixture_root(name: &str) -> PathBuf
+    pub(super) fn fixture_root(name: &str) -> PathBuf
     {
         let nanos = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -685,8 +503,19 @@ mod tests
         return root;
     }
 
+    /// The editor with a small San Andreas save open.
+    pub(super) fn editor_on_sample(root: &Path) -> (SanAndreasModUi, PathBuf)
+    {
+        let path = root.join("GTASAsf1.b");
+        std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing()).expect("write GTA SA sample save");
+        let mut ui = SanAndreasModUi::new(root.to_path_buf(), crate::ui::preferences::UiPreferences::default());
+        ui.open_save_editor_for(&SavePlace::File(path.clone()), &path);
+        assert!(ui.save_editor.loaded.is_some(), "{:?}", ui.save_editor.error);
+        return (ui, path);
+    }
+
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
-    fn gta_iv_package_fixture() -> Vec<u8>
+    pub(super) fn gta_iv_package_fixture() -> Vec<u8>
     {
         let mut bytes = vec![0u8; 0x110];
         bytes[0..4].copy_from_slice(&57u32.to_le_bytes());
@@ -791,7 +620,7 @@ mod tests
         });
         field.scale = Some(0.5);
         let row = package_row(&field, 0);
-        assert!(row.details.contains("takes 0 to 250"), "{}", row.details);
+        assert!(row.details.contains("takes 0.0 to 250.0"), "{}", row.details);
         assert!(row.text_input);
 
         field.confidence = Confidence::Inferred;
@@ -809,11 +638,12 @@ mod tests
     fn save_editor_package_fields_require_bounds_and_known_confidence_to_edit()
     {
         use crate::capabilities::save_layout::annotated::Confidence;
-        assert!(!package_field_editable(&annotated_field(Confidence::Verified, false)));
-        assert!(package_field_editable(&annotated_field(Confidence::Verified, true)));
-        assert!(package_field_editable(&annotated_field(Confidence::Documented, true)));
-        assert!(!package_field_editable(&annotated_field(Confidence::Inferred, true)));
-        assert!(!package_field_editable(&annotated_field(Confidence::Unknown, true)));
+        let row = |confidence, bounded| return package_row(&annotated_field(confidence, bounded), 0);
+        assert!(!row(Confidence::Verified, false).editable);
+        assert!(row(Confidence::Verified, true).editable && !row(Confidence::Verified, true).is_unproven);
+        assert!(row(Confidence::Documented, true).editable && row(Confidence::Documented, true).is_unproven);
+        assert!(!row(Confidence::Inferred, true).editable);
+        assert!(!row(Confidence::Unknown, true).editable);
     }
 
     #[test]
@@ -1016,10 +846,9 @@ mod tests
         std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing())
             .expect("write GTA SA sample save");
         let mut ui = SanAndreasModUi::new(root.clone(), crate::ui::preferences::UiPreferences::default());
-        ui.save_editor.path_input = path.display().to_string();
-        ui.save_editor_load_path();
+        ui.open_save_editor_for(&SavePlace::File(path.clone()), &path);
         assert!(ui.save_editor.loaded.is_some(), "{:?}", ui.save_editor.error);
-        ui.save_editor.edits.insert("player_info.money".to_string(), "7".to_string());
+        ui.save_editor_stage_address("player_info.money", "7");
         std::fs::write(&path, b"the game saved").expect("the game saves");
 
         ui.save_editor_apply(None);

@@ -4,7 +4,9 @@
 use eframe::egui::{self, UiBuilder, vec2};
 use std::path::Path;
 use super::MapAction;
-use super::canvas::player_text;
+use super::canvas::{player_text, symbol_of};
+use super::keys::search_id;
+use super::own_pins::pin_list;
 use super::super::state_marks::{CategoryMark, mark_icon, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::MarkerState;
@@ -84,17 +86,23 @@ pub(super) fn map_sidebar(
     // With the controls open in a low window there is room for one list, and
     // that is the one a marker is picked from.
     let has_filters = ui.available_height() >= FILTERS_ROOM;
-    ui.add(
+    let search = ui.add(
         egui::TextEdit::singleline(&mut panel.search)
+            .id(search_id())
             .desired_width(f32::INFINITY)
             .hint_text("Search markers"),
     );
+    let search = search.on_hover_text("Names, districts and your notes. Enter shows all hits on the map.");
+    if search.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter))
+    {
+        panel.fit_wanted = true;
+    }
     if has_filters
     {
         marker_filters(ui, panel, map);
-        if let Some(clicked) = player_line(ui, panel, map)
+        for clicked in [player_line(ui, panel, map), route_line(ui, panel, map), pin_list(ui, &panel.pins)]
         {
-            action = Some(clicked);
+            action = clicked.or(action.take());
         }
     }
     if let Some(clicked) = marker_list(ui, panel, map)
@@ -128,6 +136,47 @@ fn player_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> 
         }
         ui.checkbox(&mut panel.nearest_first, "Nearest first").on_hover_text("List the markers from there outwards");
     });
+    return action;
+}
+
+/// Plan a route through what is shown and missing.
+fn route_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    if panel.route.is_some() || !map.can_place_markers()
+    {
+        return None;
+    }
+    let mut action = None;
+    let hint = "The shortest way found through every marker that is shown and missing. \
+                Hide categories or search first to leave the others out. \
+                Right-click the map to start from another place.";
+    match map.model.players.as_slice()
+    {
+        [] =>
+        {}
+        [player] =>
+        {
+            if ui.small_button("Plan a route").on_hover_text(hint).clicked()
+            {
+                action = Some(MapAction::PlanRoute(player.world));
+            }
+        }
+        players =>
+        {
+            let menu = ui.menu_button("Plan a route", |ui| {
+                for player in players
+                {
+                    let name = player.name.as_deref().unwrap_or("where you saved");
+                    if ui.button(format!("From {name}")).clicked()
+                    {
+                        action = Some(MapAction::PlanRoute(player.world));
+                        ui.close_menu();
+                    }
+                }
+            });
+            menu.response.on_hover_text(hint);
+        }
+    }
     return action;
 }
 
@@ -212,6 +261,10 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, ca
         state_color(MarkerState::Missing)
     };
     mark_icon(&mut line, mark, color);
+    if let Some(symbol) = symbol_of(map, category)
+    {
+        line.weak(symbol);
+    }
     let name = egui::RichText::new(&report.name).color(line.visuals().strong_text_color());
     let width = line.available_width() - COUNT_WIDTH;
     line.allocate_ui_with_layout(vec2(width, ROW_HEIGHT), egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -408,6 +461,7 @@ fn calibration_controls(
             if ui.button(text).clicked()
             {
                 panel.calibrating = !panel.calibrating;
+                panel.notice = None;
             }
             if ui.add_enabled(pairs > 0, egui::Button::new("Undo my changes")).clicked()
             {

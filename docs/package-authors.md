@@ -1425,7 +1425,12 @@ An unknown field is an error in this file.
 | `[format.checksum]` | table | – | See below. |
 | `[[format.field]]` | tables | – | Single values. |
 | `[[format.array]]` | tables | – | Repeated values or records. |
+| `[[format.preset]] id`, `name`, `description`, `set` | strings, tables | **required** in the table | Edits offered under one name in the save editor and by `saves patch --preset`. `set` holds `{ field = "stores.owned[*].*", to = true }` entries; `to` is a value or `"max"`, and `at_least` raises only a lower value. Optional `when`, as on a field. See [Save layouts](plans/save-progress-map.md#save-layouts-save-layouttoml). |
+| `[[format.transfer]] fields`, `same`, `never` | texts, texts, true/false | `fields` and one of the others **required** in the table | When a value means the same in another save, for "Compare" in the save editor. See [below](#values-of-another-save). |
 | `[[format.region]] path`, `from`, `to` | string, numbers | **required** in the table | A stretch of bytes whose meaning you only name. Also `category`, `description`, `source`. |
+
+A program that does not know `[[format.preset]]` or `[[format.transfer]]` yet refuses this file because of
+it, as it does any unknown field, and then reads no save of the package at all.
 
 **A place** (`at`) is one of these:
 
@@ -1478,6 +1483,24 @@ A value with `confidence = "inferred"` is never edited, whatever `edit` says, an
 - `{ until_next = true, trailing = 4, divisor = 32 }`: the bytes from the start of the array to the next
   occurrence of the anchor in `at`, less `trailing`, divided by `divisor`. Write the size of an element as
   `divisor`: it is 1 if left out, and then the count is the number of *bytes*.
+
+<a id="values-of-another-save"></a>**Values of another save.** "Compare" in the save editor takes values over from another save. Many games
+keep records in the order they made them, so `weapons[2].ammo` can be the rounds of another weapon there, and
+counts, handles and running scripts only fit the save they are in. `[[format.transfer]]` says which is which:
+
+```toml
+[[format.transfer]]
+fields = ["weapons[*].*"]            # as in a preset, `*` is one part of a path
+same = ["weapons[*].name_hash"]      # taken only where these are equal in both saves; `[*]` is the same record
+
+[[format.transfer]]
+fields = ["weapon_count", "scripts[*].*"]
+never = true                         # never taken from another save
+```
+
+For a record no rule is about, all of its read-only fields have to be equal in both saves. `same = []` lifts
+that. A field that already holds a number outside its own `edit` is never replaced, by a value of another save
+or by a preset: such a number stands for something else, such as "not recorded" or "without end".
 
 **The checksum** is a number in the save by which the game notices damage. With this table the host checks
 it, and writes the right one after an edit.
@@ -1568,13 +1591,15 @@ An unknown field is an error in this file.
 | `[game_percent] when`, `[[category]] when` | `{ field = "…", equals = 1 }` | – | Only for such saves. For a category, other saves count as another game's. |
 | `[[category]] id`, `name` | string | **required** | The id is used once. |
 | `[[category]] weight` | number, 0 or more | 1.0 | How much it counts in the true percentage. |
-| `[[category]] counts_toward_game_percent` | true/false | false | The game's own percentage includes it. Needs `[game_percent]`. |
+| `[[category]] counts_toward_game_percent` | true/false | false | Each item is a point of the game's own percentage, and the points add up to it. Needs `[game_percent]`. |
+| `[[category]] needed_for_game_percent` | true/false or a number | as `counts_toward_game_percent` | Whether the game's own 100% needs these items, or how many of them are enough. The user can then hide the rest. Needs `[game_percent]`. |
 | `[[category]] companion` | file name | – | The state is in this file beside the save, which needs a format in `save-layout.toml` too. |
 | `[[category]] items` | table | this or `[[category.item]]` is **required** | Numbered items, or items from a codec; see below. |
 | `[[category]] state` | table | see below | How to see whether an item is done. |
 | `[[category]] mark` | table | – | How to mark an item; see below. |
 | `[[category.item]] id`, `name` | string | **required** in the table | An item. Its id is used once in the category. |
 | `[[category.item]] state`, `mark` | table | those of the category | Its own state. |
+| `[[category.item]] needed_for_game_percent` | true/false | that of the category | For one item that differs from the others. |
 | `[[category.item]] optional` | true/false | false | A save without this item is all right. Needs a `where` state without `gone`. |
 
 **Items without a list.** `items = { count = 8, id_format = "relic-{n}", name_format = "Relic {n}" }` makes
@@ -1660,6 +1685,7 @@ An unknown field is an error in this file.
 | `[[layer]] category` | category id | **required** in the table | A category of `progress.toml`, once. |
 | `[[layer]] position` | `{ codec = "…" }` | **required** in the table | The codec that gives the places with [`marker_positions`](#codec-operations). |
 | `[[layer]] shared` | true/false | false | One place stands for several items: `docks` for `docks-1`, `docks-2` and so on. |
+| `[symbols]` | table of category id to string | empty | Exactly one character for a category. It is drawn in the category's markers when they are large enough, and beside its name in the list of categories. |
 | `no_markers` | string | **required** without a layer | Why there are none. Refused together with a layer. |
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
@@ -1679,9 +1705,14 @@ world_max = [3000.0, 3000.0]
 category = "relics"
 position = { codec = "skylark.relics" }
 
+[symbols]
+relics = "R"
+
 [areas]
 source = { codec = "skylark.areas" }
 ```
+
+A program that does not know `[symbols]` yet refuses this file because of it, as it does any unknown field.
 
 Places are matched with items by id when the codec gives ids for all of them, and by order if not; then
 there have to be as many places as items.
@@ -2285,8 +2316,8 @@ refuses. The `action` is one of these:
 |---|---|---|
 | `parse_save` | `bytes_hex` | `{"blocks": [{"number", "name", "payload_offset", "length", "gap_after"?: […]}], "padding_start", "notes": […], "checksum_ok", "stored_checksum"}`. Blocks have to lie inside the save. |
 | `verify_bytes` | `bytes_hex` | `{"checksum_ok", "notes": […]}` |
-| `enumerate_resolved` | `bytes_hex` | `{"entries": [{"address", "value", "field"}]}`, all values with a name. `field` is `{"address", "block", "offset", "kind", "text_len"}`, `kind` one of `U8`, `U16`, `U32`, `I32`, `F32`, `Bool`, `Text`. |
-| `resolve` | `bytes_hex`, `address` | One such `field`, by itself. |
+| `list_fields` | `bytes_hex` | `{"fields": "…"}`, a text with one line for every value that has a name: `address`, `block`, `offset`, `kind` and `text_len` with a tab between them. `kind` is one of `U8`, `U16`, `U32`, `I32`, `F32`, `Bool`, `Text`. The program reads the values from the save itself. |
+| `resolve` | `bytes_hex`, `address` | One such field: `{"address", "block", "offset", "kind", "text_len"}`. |
 | `apply_edits` | `bytes_hex`, `edits`: `[[address, value], …]` | `{"bytes_hex", "changes": [{"address", "old", "new"}]}`. The host then asks `verify_bytes` and refuses a wrong checksum. |
 | `preset_list` | – | `{"presets": [{"name", "description"}]}` |
 | `preset_edits` | `bytes_hex`, `name` | `{"edits": [[address, value], …]}` |

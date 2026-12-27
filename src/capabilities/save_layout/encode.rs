@@ -1,6 +1,7 @@
-//! Encoding one edited field value back into its stored bytes.
+//! Encoding one edited field value back into its stored bytes, within the
+//! bounds the layout gives it.
 
-use crate::capabilities::save_layout::annotated::{AnnotatedField, BitRange, EditBounds, Endian, FieldType};
+use super::annotated::{AnnotatedField, BitRange, EditBounds, Endian, FieldType};
 use crate::prelude::AppError;
 
 /// The bytes of a field with a new value. `stored` is what they are now: a
@@ -49,7 +50,7 @@ pub(crate) fn encode_field_value(
         return encode_float_field(field, edit, endian, input);
     }
     let raw = parse_stored_integer(field, input)?;
-    check_bounds(field, edit, raw.to_string().parse::<f64>().unwrap_or_default())?;
+    check_bounds(field, edit, raw.to_string().parse::<f64>().unwrap_or_default(), input)?;
     return encode_integer_field(field, endian, raw);
 }
 
@@ -107,7 +108,7 @@ fn encode_bits(
         "false" if bits.count == 1 => 0,
         text => text.parse().map_err(|_| return refuse(format!("needs a whole number; got `{text}`")))?,
     };
-    check_bounds(field, edit, value.to_string().parse::<f64>().unwrap_or_default())?;
+    check_bounds(field, edit, value.to_string().parse::<f64>().unwrap_or_default(), input)?;
     let mut buffer = [0u8; 8];
     let (Some(mask), Some(low)) = (bits.mask(), buffer.get_mut(..stored.len())) else
     {
@@ -131,7 +132,9 @@ fn encode_bits(
     return Ok(encoded);
 }
 
-fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64) -> Result<(), AppError>
+/// Refuse a stored number outside the field's bounds. The message has it, and
+/// the bound, the way they are typed.
+fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64, input: &str) -> Result<(), AppError>
 {
     if let Some(min) = &edit.min
     {
@@ -139,8 +142,10 @@ fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64) -> Result
         if value.total_cmp(&bound) == std::cmp::Ordering::Less
         {
             return Err(AppError::Usage(format!(
-                "field `{}` value {value} is below the edit minimum {bound}",
-                field.path
+                "field `{}` value {} is below the edit minimum {}",
+                field.path,
+                input.trim(),
+                field.shown_bound(min)
             )));
         }
     }
@@ -150,8 +155,10 @@ fn check_bounds(field: &AnnotatedField, edit: &EditBounds, value: f64) -> Result
         if value.total_cmp(&bound) == std::cmp::Ordering::Greater
         {
             return Err(AppError::Usage(format!(
-                "field `{}` value {value} is above the edit maximum {bound}",
-                field.path
+                "field `{}` value {} is above the edit maximum {}",
+                field.path,
+                input.trim(),
+                field.shown_bound(max)
             )));
         }
     }
@@ -178,7 +185,7 @@ fn encode_float_field(
         return Err(AppError::Tool(format!("field `{}` has a zero scale", field.path)));
     }
     let raw = parsed / scale;
-    check_bounds(field, edit, raw)?;
+    check_bounds(field, edit, raw, input)?;
     let raw_f32 = raw.to_string().parse::<f32>().map_err(|err| {
         AppError::Usage(format!("field `{}` value does not fit f32: {err}", field.path))
     })?;

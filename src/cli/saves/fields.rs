@@ -1,8 +1,9 @@
-//! `saves get`, `saves patch` and `saves diff`: read, edit and compare a GTA SA save's fields by address.
+//! `saves get`, `saves patch` and `saves diff`: read, edit and compare the fields of saves by address.
 
 use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, read_save_with, resolve};
 use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
 use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
+use super::presets::{edits_of_builtin_presets, edits_of_presets};
 use super::{default_game_root_path, GAME_FLAG, game_flag_value, usage_error, print_json_report};
 use crate::prelude::Path;
 use crate::workspace::save_write::OpenedSave;
@@ -90,13 +91,23 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
     return Ok(());
 }
 
+/// What to change in a save, and where the result goes.
+#[derive(Default)]
+pub(super) struct PatchWanted
+{
+    /// Without one, the save the active profile goes on from.
+    pub(super) path: Option<PathBuf>,
+    pub(super) game: Option<PathBuf>,
+    pub(super) output: Option<PathBuf>,
+    pub(super) backup_dir: Option<PathBuf>,
+    pub(super) presets: Vec<String>,
+    /// Fields to set after the presets, so that these win.
+    pub(super) edits: Vec<(String, String)>,
+}
+
 pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), AppError>
 {
-    let mut path: Option<PathBuf> = None;
-    let mut output: Option<PathBuf> = None;
-    let mut backup_dir: Option<PathBuf> = None;
-    let mut edits: Vec<(String, String)> = Vec::new();
-    let mut game: Option<PathBuf> = None;
+    let mut wanted = PatchWanted::default();
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -104,18 +115,24 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
         match argument.as_str()
         {
             "--json" => json = true,
-            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
+            GAME_FLAG => wanted.game = Some(game_flag_value(iter.next())?),
+            "--preset" => {
+                let Some(value) = iter.next() else {
+                    return Err(usage_error("saves patch --preset requires the name of a preset"));
+                };
+                wanted.presets.push(value);
+            }
             "--output" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves patch --output requires a path"));
                 };
-                output = Some(PathBuf::from(value));
+                wanted.output = Some(PathBuf::from(value));
             }
             "--backup-dir" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves patch --backup-dir requires a path"));
                 };
-                backup_dir = Some(PathBuf::from(value));
+                wanted.backup_dir = Some(PathBuf::from(value));
             }
             "--set" => {
                 let Some(value) = iter.next() else {
@@ -126,7 +143,7 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
                         "saves patch --set needs address=value, got `{value}`"
                     )));
                 };
-                edits.push((address.to_string(), new_value.to_string()));
+                wanted.edits.push((address.to_string(), new_value.to_string()));
             }
             other if other.starts_with('-') =>
             {
@@ -136,18 +153,25 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
             }
             other =>
             {
-                if path.is_some()
+                if wanted.path.is_some()
                 {
                     return Err(usage_error("saves patch takes one save file"));
                 }
-                path = Some(PathBuf::from(other));
+                wanted.path = Some(PathBuf::from(other));
             }
         }
     }
-    if edits.is_empty()
+    if wanted.edits.is_empty() && wanted.presets.is_empty()
     {
-        return Err(usage_error("saves patch needs --set address=value"));
+        return Err(usage_error("saves patch needs --set address=value or --preset name"));
     }
+    return print_patch_summary(&patch_save(wanted)?, json);
+}
+
+/// Change a save as `wanted` says.
+pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
+{
+    let PatchWanted { path, game, output, backup_dir, presets, edits } = wanted;
     let (path, bytes, in_set) = match path
     {
         Some(path) =>
@@ -163,6 +187,12 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
     {
         SaveCommandRoute::Interpreter(route) =>
         {
+            let of_presets = match presets.as_slice()
+            {
+                [] => Vec::new(),
+                names => edits_of_presets(&route, &route.interpret(&bytes)?, names)?,
+            };
+            let edits = last_of_each(of_presets, edits)?;
             let request = LayoutPatchRequest {
                 opened,
                 route: &route,
@@ -171,14 +201,15 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
                 options: LayoutPatchOptions { output, backup_dir },
             };
             let report = edit_layout_save(&request)?;
-            return print_patch_summary(&summarize_layout_report(report), json);
+            return Ok(summarize_layout_report(report));
         }
         SaveCommandRoute::PackageReader =>
         {}
     }
     let codec = SaveCodec::for_save(&path, game.as_deref())?;
+    let edits = last_of_each(edits_of_builtin_presets(&codec, &bytes, &presets)?, edits)?;
     let report = edit_save(&codec, opened, output.as_deref(), backup_dir.as_deref(), &edits)?;
-    let summary = PatchSummary {
+    return Ok(PatchSummary {
         source: report.source,
         source_sha256: report.source_sha256,
         output: report.output,
@@ -196,8 +227,30 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
             })
             .collect(),
         notes: report.notes,
-    };
-    return print_patch_summary(&summary, json);
+    });
+}
+
+/// The edits of the presets and then the others, with one value for each
+/// address: the last.
+fn last_of_each(
+    of_presets: Vec<(String, String)>,
+    others: Vec<(String, String)>,
+) -> Result<Vec<(String, String)>, AppError>
+{
+    let mut edits: Vec<(String, String)> = Vec::new();
+    for (address, value) in of_presets.into_iter().chain(others)
+    {
+        match edits.iter_mut().find(|(known, _)| return *known == address)
+        {
+            Some((_, known)) => *known = value,
+            None => edits.push((address, value)),
+        }
+    }
+    if edits.is_empty()
+    {
+        return Err(AppError::Usage("the save holds all of it already; nothing was written".to_string()));
+    }
+    return Ok(edits);
 }
 
 /// The save the active profile goes on from, and the save set it is in. While
@@ -211,10 +264,7 @@ pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Opt
     {
         DefaultSaveOrigin::Vault(stored) => Ok((save.path, save.bytes, Some(stored))),
         DefaultSaveOrigin::LiveRoot => Ok((save.path, save.bytes, None)),
-        DefaultSaveOrigin::LiveSession { .. } => Err(AppError::Usage(format!(
-            "a session is running on {}; end it before editing its save",
-            save.path.display()
-        ))),
+        DefaultSaveOrigin::LiveSession { .. } => Err(super::running_session::running_session_error(&save.path)),
     };
 }
 
@@ -290,6 +340,56 @@ pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<
     return Ok(());
 }
 
+/// The named values of two saves, by address; `None` where a save has no such
+/// field.
+type ValuesOfBoth = BTreeMap<String, (Option<String>, Option<String>)>;
+
+/// Read both saves with the package of their game. Two saves that are not read
+/// alike have no fields to compare.
+fn values_of_both(left: &Path, right: &Path, game: Option<&Path>) -> Result<ValuesOfBoth, AppError>
+{
+    let read = |path: &Path| -> Result<(SaveCommandRoute, Vec<u8>), AppError> {
+        let bytes = fs::read(path)
+            .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+        return Ok((resolve_save_command_route(path, &bytes, game)?, bytes));
+    };
+    let (left_values, right_values) = match (read(left)?, read(right)?)
+    {
+        ((SaveCommandRoute::Interpreter(route), bytes), (SaveCommandRoute::Interpreter(other), other_bytes))
+            if route.package.id == other.package.id && route.save_format_id() == other.save_format_id() =>
+        {
+            (route.named_values(&bytes)?, other.named_values(&other_bytes)?)
+        }
+        ((SaveCommandRoute::PackageReader, _), (SaveCommandRoute::PackageReader, _)) =>
+        {
+            let codec = SaveCodec::for_both_saves(left, right, game)?;
+            let listed = |path: &Path, codec: SaveCodec| -> Result<Vec<(String, String)>, AppError> {
+                let entries = enumerate(&read_save_with(codec, path)?)?;
+                return Ok(entries.into_iter().map(|entry| return (entry.address, entry.value)).collect());
+            };
+            (listed(left, codec.clone())?, listed(right, codec)?)
+        }
+        _ =>
+        {
+            return Err(AppError::Usage(format!(
+                "{} and {} are saves of different games or formats, so they have no fields to compare",
+                left.display(),
+                right.display()
+            )));
+        }
+    };
+    let mut values = ValuesOfBoth::new();
+    for (address, value) in left_values
+    {
+        values.entry(address).or_default().0 = Some(value);
+    }
+    for (address, value) in right_values
+    {
+        values.entry(address).or_default().1 = Some(value);
+    }
+    return Ok(values);
+}
+
 pub(super) fn handle_save_diff_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let mut left: Option<PathBuf> = None;
@@ -328,24 +428,7 @@ pub(super) fn handle_save_diff_command(arguments: Vec<String>) -> Result<(), App
     }
     let left = left.ok_or_else(|| usage_error("saves diff needs two save files"))?;
     let right = right.ok_or_else(|| usage_error("saves diff needs two save files"))?;
-    let codec = SaveCodec::for_both_saves(&left, &right, game.as_deref())?;
-    let left_save = read_save_with(codec.clone(), &left)?;
-    let right_save = read_save_with(codec, &right)?;
-    let mut values: BTreeMap<String, (Option<String>, Option<String>)> = BTreeMap::new();
-    for entry in enumerate(&left_save)?
-    {
-        values
-            .entry(entry.address)
-            .or_insert((None, None))
-            .0 = Some(entry.value);
-    }
-    for entry in enumerate(&right_save)?
-    {
-        values
-            .entry(entry.address)
-            .or_insert((None, None))
-            .1 = Some(entry.value);
-    }
+    let values = values_of_both(&left, &right, game.as_deref())?;
     let rows: Vec<serde_json::Value> = values
         .into_iter()
         .filter(|(_, (a, b))| a != b)

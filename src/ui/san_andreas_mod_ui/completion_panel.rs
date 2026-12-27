@@ -5,15 +5,18 @@
 use eframe::egui;
 use super::{BTreeMap, BTreeSet, PathBuf};
 use super::panel_load::PanelLoad;
+use super::save_history::HistoryPanelState;
 use super::save_marks::SaveMarks;
 use super::save_since::SincePanelState;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
 use crate::capabilities::package_store::platform_packages;
+pub(in crate::ui) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
-    ManualMarks, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
+    ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
 };
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
+use crate::workspace::SaveReading;
 use std::path::Path;
 
 /// One save's checklist, with what is needed to evaluate it again after a mark.
@@ -21,6 +24,8 @@ pub(in crate::ui) struct Checklist
 {
     pub(in crate::ui) save: SaveLabel,
     pub(in crate::ui) report: ProgressReport,
+    /// The report counts marks of the user that no save holds.
+    pub(in crate::ui) has_own_marks: bool,
     /// The categories whose items the package also puts on its map.
     pub(in crate::ui) mapped: BTreeSet<String>,
     pub(in crate::ui) data: SaveChecklist,
@@ -29,15 +34,6 @@ pub(in crate::ui) struct Checklist
     /// Where each item is, category by category, once the game's files were read.
     pub(in crate::ui) places: Vec<Vec<Option<KnownPlace>>>,
     pub(in crate::ui) players: Vec<PlayerPlace>,
-}
-
-/// Where an item is in the game's world.
-#[derive(Clone, Debug, PartialEq)]
-pub(in crate::ui) struct KnownPlace
-{
-    pub(in crate::ui) area: Option<String>,
-    /// How far it is from where the player saved.
-    pub(in crate::ui) distance: Option<f64>,
 }
 
 impl Checklist
@@ -55,6 +51,7 @@ impl Checklist
             return Err(no_package_reads(&opened.label));
         };
         let report = data.report(marks);
+        let has_own_marks = has_own_marks(&data, &report, marks);
         let mapped = data
             .annotated
             .package
@@ -65,6 +62,7 @@ impl Checklist
         return Ok(Self {
             save: opened.label,
             report,
+            has_own_marks,
             mapped,
             data,
             unmarkable,
@@ -76,37 +74,8 @@ impl Checklist
     /// Put the items where the game's files say they are.
     fn take_places(&mut self, places: &ChecklistPlaces)
     {
-        self.players = places.players(&self.data.progress, &self.data.annotated);
-        let by_item = places.by_item();
-        self.places = self
-            .data
-            .progress
-            .categories
-            .iter()
-            .map(|category| {
-                return category
-                    .items
-                    .iter()
-                    .map(|item| {
-                        let marker = by_item.get(&(category.id.as_str(), item.id.as_str()))?;
-                        let distance = marker.world.and_then(|world| return self.nearest_player(world));
-                        return Some(KnownPlace { area: marker.area.clone(), distance });
-                    })
-                    .collect();
-            })
-            .collect();
-    }
-
-    fn nearest_player(&self, [x, y]: [f64; 2]) -> Option<f64>
-    {
-        return self
-            .players
-            .iter()
-            .map(|player| {
-                let [across, along] = player.world;
-                return (x - across).hypot(y - along);
-            })
-            .min_by(f64::total_cmp);
+        let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated);
+        (self.places, self.players) = (placed.places, placed.players);
     }
 
     pub(in crate::ui) fn place(&self, category: usize, item: usize) -> Option<&KnownPlace>
@@ -126,7 +95,30 @@ impl Checklist
     fn evaluate_again(&mut self, marks: &ManualMarks)
     {
         self.report = self.data.report(marks);
+        self.has_own_marks = has_own_marks(&self.data, &self.report, marks);
     }
+
+    /// What the save itself says, to be held against other saves.
+    pub(super) fn reading(&self) -> SaveReading
+    {
+        if self.has_own_marks
+        {
+            return SaveReading::of_shown(&self.data, &self.data.report(&ManualMarks::default()));
+        }
+        return SaveReading::of_shown(&self.data, &self.report);
+    }
+}
+
+/// Whether the user's own marks change what the save alone says.
+fn has_own_marks(data: &SaveChecklist, report: &ProgressReport, marks: &ManualMarks) -> bool
+{
+    if marks.is_empty()
+    {
+        return false;
+    }
+    let unmarked = data.report(&ManualMarks::default());
+    let both = report.categories.iter().zip(&unmarked.categories);
+    return both.into_iter().any(|(marked, unmarked)| return marked.item_states != unmarked.item_states);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -196,8 +188,11 @@ pub(in crate::ui) struct CompletionPanelState
     pub(in crate::ui) search: String,
     pub(in crate::ui) filter: ChecklistFilter,
     pub(in crate::ui) grouping: ChecklistGrouping,
+    /// List only what the game's own 100% needs, where the package says that.
+    pub(in crate::ui) counted_only: bool,
     pub(in crate::ui) save_marks: SaveMarks,
     pub(in crate::ui) since: SincePanelState,
+    pub(in crate::ui) history: HistoryPanelState,
     places: Option<(PlacesKey, ChecklistPlaces)>,
     places_load: PanelLoad<(PlacesKey, ChecklistPlaces)>,
     /// What the running read of places is for, or the last one was.
@@ -228,7 +223,11 @@ impl CompletionPanelState
             self.is_read_behind_marks = false;
         }
         self.follow_places(context, install_root);
-        self.since.follow(context, self.checklist.as_ref(), &source.request(install_root));
+        let request = source.request(install_root);
+        self.since.follow(context, self.checklist.as_ref(), &request);
+        // The chart is about the save on screen: a read of it that runs comes first.
+        let checklist = self.checklist.as_ref().filter(|_| return !self.load.is_running());
+        self.history.follow(context, checklist, &request, source.revision());
     }
 
     /// Read where the items are once per game: it takes the game's own files,
@@ -321,6 +320,7 @@ impl CompletionPanelState
         self.search.clear();
         self.save_marks.clear();
         self.since = SincePanelState::default();
+        self.history.forget();
         self.places = None;
         self.places_asked = None;
         self.places_load.abandon();

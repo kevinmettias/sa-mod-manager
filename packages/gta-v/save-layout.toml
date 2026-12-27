@@ -1414,3 +1414,80 @@ from = 0x0
 to = 0x108
 category = "header"
 description = "Plaintext save header; the encrypted body starts at 0x108 and extends to the end of the file."
+
+# Presets: edits offered by name in the save editor and by `saves patch --preset`.
+# A field that has as much already, or more, keeps it under "max" and `at_least`.
+
+[[format.preset]]
+id = "cash"
+name = "Ten million for each of the three"
+description = "Raises the cash of Michael, Franklin and Trevor to $10,000,000. Who has more keeps it. It buys nothing."
+set = [{ field = "*.cash", at_least = 10000000 }]
+
+[[format.preset]]
+id = "armour"
+name = "Full body armour"
+description = "All three characters wear full body armour when the save is loaded. The game does not restore health from a save, so there is no preset for it."
+set = [{ field = "*.armour", to = "max" }]
+
+[[format.preset]]
+id = "special-ability"
+name = "Full special ability bars"
+description = "Makes the special ability bar of each of the three as long as it can be. The skills stay as they are."
+set = [{ field = "*.special_ability", to = "max" }]
+
+[[format.preset]]
+id = "skills"
+name = "All skills of all three at 100"
+description = "Stamina, strength, lung capacity, driving, flying, shooting and stealth of Michael, Franklin and Trevor. The special ability stays as it is."
+set = [
+    { field = "*.stamina", to = "max" },
+    { field = "*.strength", to = "max" },
+    { field = "*.lung_capacity", to = "max" },
+    { field = "*.driving", to = "max" },
+    { field = "*.flying", to = "max" },
+    { field = "*.shooting", to = "max" },
+    { field = "*.stealth", to = "max" },
+]
+
+[[format.preset]]
+id = "skills-michael"
+name = "All skills of Michael at 100"
+description = "Stamina, strength, lung capacity, driving, flying, shooting and stealth. The special ability stays as it is."
+set = [
+    { field = "michael.stamina", to = "max" },
+    { field = "michael.strength", to = "max" },
+    { field = "michael.lung_capacity", to = "max" },
+    { field = "michael.driving", to = "max" },
+    { field = "michael.flying", to = "max" },
+    { field = "michael.shooting", to = "max" },
+    { field = "michael.stealth", to = "max" },
+]
+
+[[format.preset]]
+id = "skills-franklin"
+name = "All skills of Franklin at 100"
+description = "Stamina, strength, lung capacity, driving, flying, shooting and stealth. The special ability stays as it is."
+set = [
+    { field = "franklin.stamina", to = "max" },
+    { field = "franklin.strength", to = "max" },
+    { field = "franklin.lung_capacity", to = "max" },
+    { field = "franklin.driving", to = "max" },
+    { field = "franklin.flying", to = "max" },
+    { field = "franklin.shooting", to = "max" },
+    { field = "franklin.stealth", to = "max" },
+]
+
+[[format.preset]]
+id = "skills-trevor"
+name = "All skills of Trevor at 100"
+description = "Stamina, strength, lung capacity, driving, flying, shooting and stealth. The special ability stays as it is."
+set = [
+    { field = "trevor.stamina", to = "max" },
+    { field = "trevor.strength", to = "max" },
+    { field = "trevor.lung_capacity", to = "max" },
+    { field = "trevor.driving", to = "max" },
+    { field = "trevor.flying", to = "max" },
+    { field = "trevor.shooting", to = "max" },
+    { field = "trevor.stealth", to = "max" },
+]

@@ -73,19 +73,34 @@ Third has a small checklist and a picture of its map.
 
 - **Saves:** every known field of a save by name, with the ones that can be changed. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
-  new revision, and the one before can be played again. The raw view shows the bytes coloured by field.
+  new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
+  at once, edits can be undone before they are saved, and "Compare" takes single values over from another save.
+  The raw view shows the bytes coloured by field.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
   district, or from where you saved outwards, and what changed since the save before. Tick an item
-  to have it done, or not done, in the save itself.
+  to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
+  100% does not need, a chart shows how far you were in each save of the save set, and "Export…"
+  writes the list to a page you can tick on your phone, a table or Markdown.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
+  "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
+  has it done. Right-click the map to set a pin of your own or to start a route there; a marker's
+  card also takes a note. The arrow in the corner of the map folds the list away.
+
+The checklist and the map of each game open the way you left them.
 
 ```powershell
 cargo run -- progress --install <game>                    # the checklist of the newest save
+cargo run -- progress --install <game> --counted          # only what the game's own 100% needs
+cargo run -- progress --install <game> --history          # how it grew over the saves of the save set
+cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app
+cargo run -- map --install <game> --route                 # a way through what is missing, from where you saved
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
+cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"
+cargo run -- saves patch <save> --preset ammunition       # one of them, written after a backup
 cargo run -- saves mark --done tags:tag-004 --game <game> # an item done in the save you play next
 cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured by field
 ```

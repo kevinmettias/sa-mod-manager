@@ -82,6 +82,19 @@ fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_rea
     );
     assert_eq!(String::from_utf8_lossy(&got.stdout).trim(), "61791.00");
 
+    // Any two saves of one game are compared field by field, and never two of
+    // different games.
+    let (sample_text, patched_text) = (sample.display().to_string(), patched.display().to_string());
+    let differing = run_with_env(&root, &["saves", "diff", &sample_text, &patched_text, "--json"], &env);
+    let differing: serde_json::Value = serde_json::from_slice(&differing.stdout).expect("parse the differences");
+    let rows = differing["differences"].as_array().expect("a list of differences");
+    let cash = rows.iter().find(|row| return row["address"] == "player.cash").expect("the cash differs");
+    assert_eq!(cash["right"], "61791.00");
+    assert!(rows.len() < 5, "one edit changes the field and what hangs on it: {rows:?}");
+    let refused = run_failing_with_env(&root, &["saves", "diff", &sample_text, &gta_save.display().to_string()], &env);
+    let refused = String::from_utf8_lossy(&refused.stderr).into_owned();
+    assert!(refused.contains("different games or formats"), "{refused}");
+
     let gta_inspected = run_with_env(
         &root,
         &["saves", "inspect", &gta_save.display().to_string(), "--json"],
@@ -372,4 +385,132 @@ fn the_save_of_a_set_is_edited_and_marked_as_revisions_that_can_be_gone_back_to(
     assert_eq!(set.done("tags"), tags, "the first revision still has the save as it was");
     assert_eq!(fs::read(&file).expect("read the save"), before, "the save folder is never written");
     fs::remove_dir_all(&set.root).expect("remove the fixture");
+}
+
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn the_checklist_is_followed_over_the_saves_of_a_set_and_written_to_files()
+{
+    let set = PlayedSet::new("progress-of-a-set");
+    let found = set.json(&["progress", "--json"]);
+    let tags = found["categories"].as_array().expect("categories").iter().find(|entry| return entry["id"] == "tags");
+    let open = tags.expect("the tags")["missing_items"][0].clone();
+    let item = format!("tags:{}", open["id"].as_str().expect("an id"));
+    set.run(&["saves", "mark", "--done", &item]);
+
+    let history = set.json(&["progress", "--history", "--json"]);
+    assert_eq!(history["save_set"], "main");
+    let saves = history["saves"].as_array().expect("the saves");
+    assert_eq!(saves.len(), 2, "{history}");
+    assert_eq!((&saves[0]["edited"], &saves[1]["edited"]), (&false.into(), &true.into()));
+    assert_eq!(saves[0]["changed"].as_array().map(Vec::len), Some(0));
+    assert_eq!(saves[1]["changed"][0]["id"], open["id"]);
+    assert_eq!(saves[1]["done"].as_u64(), saves[0]["done"].as_u64().map(|done| return done + 1));
+    let told = set.run(&["progress", "--history"]);
+    assert!(told.contains(open["name"].as_str().expect("a name")) && told.contains("edited"), "{told}");
+
+    let name = open["name"].as_str().expect("a name");
+    for (file, ticked) in [("list.md", "- [x] "), ("list.csv", "done"), ("list.html", " checked>")]
+    {
+        let path = set.root.join(file);
+        set.run(&["progress", "--export", &path.display().to_string()]);
+        let written = fs::read_to_string(&path).expect("read the file");
+        let line = written.lines().find(|line| return line.contains(name)).expect("the item is listed");
+        assert!(line.contains(ticked), "{line}");
+    }
+    let wrong = set.root.join("list.txt").display().to_string();
+    let refused = run_failing_with_env(&set.game, &["progress", "--export", &wrong], &set.environment());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains(".md, .csv or .html"));
+    assert!(!PathBuf::from(&wrong).exists());
+    fs::remove_dir_all(&set.root).expect("remove the fixture");
+}
+
+/// A copy of the packages in which the one of Saints Row 2 has a preset more.
+fn package_with_a_preset(root: &std::path::Path) -> PathBuf
+{
+    let packages = root.join("packages");
+    copy_folder(&repo_packages(), &packages);
+    let layout_path = packages.join("saints-row-2").join("save-layout.toml");
+    let layout = fs::read_to_string(&layout_path).expect("read the save layout").replace("\r\n", "\n");
+    let preset = r#"
+[[format.preset]]
+id = "well-off"
+name = "Well off"
+description = "At least $50,000 and every store. The player keeps more cash if he has it."
+set = [
+    { field = "player.cash", at_least = 50000 },
+    { field = "stores.owned[*].*", to = true },
+]
+"#;
+    // A preset belongs to the format above it, and the save's own format comes first.
+    let second = layout
+        .match_indices("\n[[format]]\n")
+        .nth(1)
+        .map_or(layout.len(), |(offset, _)| return offset);
+    let (save_format, others) = layout.split_at(second);
+    fs::write(&layout_path, format!("{save_format}\n{preset}{others}")).expect("write the save layout");
+    return packages;
+}
+
+fn copy_folder(from: &std::path::Path, to: &std::path::Path)
+{
+    fs::create_dir_all(to).expect("create the copied folder");
+    for entry in fs::read_dir(from).expect("read the folder to copy")
+    {
+        let entry = entry.expect("read an entry to copy");
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir()
+        {
+            copy_folder(&entry.path(), &target);
+        }
+        else
+        {
+            fs::copy(entry.path(), &target).expect("copy a package file");
+        }
+    }
+}
+
+#[test]
+#[allow(clippy::indexing_slicing)]
+fn a_package_preset_is_listed_and_written_with_single_edits_on_top()
+{
+    let root = temp_root("save-preset");
+    let sample = root.join("sample.bbsave");
+    fs::copy(repo_fixture(&["packages", "saints-row-2", "fixtures", "sample.bbsave"]), &sample)
+        .expect("copy the SR2 save fixture");
+    let original = fs::read(&sample).expect("read the save");
+    let packages = package_with_a_preset(&root).display().to_string();
+    let config = root.join("manager-config.json").display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let sample = sample.display().to_string();
+
+    let listed = run_with_env(&root, &["saves", "preset", "--list", &sample], &env);
+    let listed = String::from_utf8_lossy(&listed.stdout).into_owned();
+    assert!(listed.contains("well-off") && listed.contains("every store"), "{listed}");
+
+    let richer = root.join("richer.bbsave").display().to_string();
+    run_with_env(&root, &["saves", "patch", &sample, "--preset", "well-off", "--output", &richer], &env);
+    let value_in = |save: &str, field: &str| -> String {
+        let got = run_with_env(&root, &["saves", "get", save, field], &env);
+        return String::from_utf8_lossy(&got.stdout).trim().to_string();
+    };
+    assert_eq!(value_in(&richer, "player.cash"), "50000.00");
+    assert_eq!(value_in(&richer, "stores.owned[0].ap_gun"), "1");
+    let inspected = run_with_env(&root, &["saves", "inspect", &richer, "--json"], &env);
+    let inspected: serde_json::Value = serde_json::from_slice(&inspected.stdout).expect("parse the written save");
+    assert_eq!(inspected["checksum"]["verified"], true);
+
+    // A single edit counts over the preset, and a preset never takes cash away.
+    let richest = root.join("richest.bbsave").display().to_string();
+    let edit = ["saves", "patch", &sample, "--preset", "well-off", "--set", "player.cash=70000.00", "--output", &richest];
+    run_with_env(&root, &edit, &env);
+    assert_eq!(value_in(&richest, "player.cash"), "70000.00");
+    let refused = run_failing_with_env(&root, &["saves", "patch", &richest, "--preset", "well-off"], &env);
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("holds all of it already"), "{refused:?}");
+
+    let unknown = run_failing_with_env(&root, &["saves", "patch", &sample, "--preset", "invisible"], &env);
+    let unknown = String::from_utf8_lossy(&unknown.stderr).into_owned();
+    assert!(unknown.contains("invisible") && unknown.contains("well-off"), "{unknown}");
+    assert_eq!(fs::read(&sample).expect("read the save again"), original, "the opened save is left alone");
+    fs::remove_dir_all(&root).expect("remove fixture");
 }

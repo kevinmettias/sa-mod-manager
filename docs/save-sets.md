@@ -450,15 +450,19 @@ an array can grow and its new entries be filled in one write:
   a verified backup** under the manager's `save-editor-backups` directory;
   `--output <new>` writes a derived file and leaves the source untouched. The
   file must not exist yet: no save is ever replaced by a derived one.
-- `saves diff <a> <b> [--json]` — named-field differences between two saves.
+- `saves diff <a> <b> [--json]` — named-field differences between two saves of the same game,
+  for every game whose package reads its saves.
 - `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
   copy whole blocks (rebuilding the layout and echo padding when a variable
   block changes length) or named-field prefixes onto another save.
-- `saves preset <file> <name>` — built-in state presets (`tags-complete`,
+- `saves preset <file> <name>` — state presets; `saves preset --list [file]` names them.
+  Other games have theirs in their package. GTA San Andreas has built-in ones (`tags-complete`,
   `tags-clear`, `money-rich`, `wanted-clear`, `health-armor`, `weapons-loadout`,
   `stunt-jumps-complete`, `snapshots-complete`, `horseshoes-complete`, `oysters-complete`), each expanded to explicit field writes.
-  `weapons-loadout` fills the slots 1 to 8 and leaves the camera, gift,
-  parachute and detonator slots as they are.
+  `weapons-loadout` puts a weapon in the empty slots from 1 to 8 and fills up the
+  ammunition of the weapons already there. It leaves the camera, gift, parachute
+  and detonator slots as they are. No preset lowers what the player has, except
+  the ones that say they clear something.
 
 Every command that writes a save refuses in three cases, and then writes
 nothing: the save does not match its own checksum (writing it would sign the
@@ -467,8 +471,8 @@ or the output file already exists.
 
 The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
 into a searchable, block-filtered field tree with typed widgets, stages edits
-with a diff preview, stages presets, and writes either in place (backup) or via
-Save As. Writes always re-parse and verify the checksum and every edited value
+that can be undone and redone, stages presets, compares with another save and takes
+its values over, and writes either in place (backup) or to a copy. Writes always re-parse and verify the checksum and every edited value
 before reporting success.
 
 A save inside a save set can be edited too, from the Saves tab, the checklist, the

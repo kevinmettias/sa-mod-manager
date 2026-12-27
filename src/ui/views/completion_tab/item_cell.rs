@@ -1,7 +1,7 @@
 //! One item in the checklist: its box, its name and what can be done with it.
 
 use eframe::egui::{self, vec2};
-use super::ChecklistAction;
+use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
 use super::super::state_marks::checklist_box;
 use crate::capabilities::world_map::MarkerState;
@@ -12,6 +12,7 @@ const ITEM_ROW_HEIGHT: f32 = 20.0;
 const MARK_BUTTONS_WIDTH: f32 = 130.0;
 
 /// How the item can be marked.
+#[derive(Clone, Copy)]
 pub(super) enum Marking<'a>
 {
     /// In the save. `wanted` is what the user asked for and is not written yet.
@@ -20,6 +21,28 @@ pub(super) enum Marking<'a>
     Refused(&'a str),
     /// The save says nothing about it: the user keeps their own mark.
     ByHand(Option<bool>),
+}
+
+/// The items a click on "Mark all" changes: those of the listed ones that can
+/// be marked in the save and are not asked for that way already.
+pub(super) fn items_to_mark(listed: &[(&ListedItem, Marking<'_>)], done: bool) -> Vec<ItemToMark>
+{
+    let would_change = |(item, marking): &&(&ListedItem, Marking<'_>)| {
+        let is_done = item.state == MarkerState::Done;
+        return item.state != MarkerState::Unknown
+            && matches!(marking, Marking::InSave { wanted } if wanted.unwrap_or(is_done) != done);
+    };
+    return listed
+        .iter()
+        .filter(would_change)
+        .map(|(item, _)| {
+            return ItemToMark {
+                category: item.category_id.clone(),
+                item: item.id.clone(),
+                is_done: item.state == MarkerState::Done,
+            };
+        })
+        .collect();
 }
 
 pub(super) struct ItemCell<'a>
@@ -105,7 +128,10 @@ impl ItemCell<'_>
             Marking::InSave { wanted: None } if state == MarkerState::Done => shown.on_hover_text("Click to mark it not done in the save"),
             Marking::InSave { wanted: None } => shown.on_hover_text("Click to mark it done in the save"),
             Marking::Refused(reason) => shown.on_hover_text(format!("It cannot be marked in the save: {reason}.")),
-            Marking::ByHand(_) => shown,
+            Marking::ByHand(_) =>
+            {
+                shown.on_hover_text("The save does not say whether this is done. Mark it yourself at the end of the line.")
+            }
         };
         return (can_mark && shown.clicked()).then(|| return self.want(state != MarkerState::Done));
     }
@@ -174,5 +200,54 @@ impl ItemCell<'_>
             category: self.item.category_id.clone(),
             item: self.item.id.clone(),
         };
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn item(id: &str, state: MarkerState) -> ListedItem
+    {
+        return ListedItem {
+            category_id: "tags".to_string(),
+            category: "Tags".to_string(),
+            id: id.to_string(),
+            name: id.to_string(),
+            state,
+            place: None,
+            is_needed: None,
+            hint: String::new(),
+        };
+    }
+
+    #[test]
+    fn mark_all_changes_the_listed_items_and_no_others()
+    {
+        let marking = |item: &ListedItem| {
+            return match item.id.as_str()
+            {
+                "fixed" => Marking::Refused("the game works it out"),
+                "own" => Marking::ByHand(None),
+                "asked" => Marking::InSave { wanted: Some(true) },
+                _ => Marking::InSave { wanted: None },
+            };
+        };
+        let ids = |items: &[ListedItem], done: bool| {
+            let listed: Vec<(&ListedItem, Marking<'_>)> = items.iter().map(|item| return (item, marking(item))).collect();
+            return items_to_mark(&listed, done).into_iter().map(|item| return item.item).collect::<Vec<String>>();
+        };
+        // The list holds what a search or the filter let through.
+        let to_do = [
+            item("open", MarkerState::Missing),
+            item("fixed", MarkerState::Missing),
+            item("own", MarkerState::Unknown),
+            item("asked", MarkerState::Missing),
+        ];
+        assert_eq!(ids(&to_do, true), ["open"], "nothing but what is listed and would change");
+        assert_eq!(ids(&to_do, false), ["asked"], "takes back what was asked for");
+        assert!(ids(&[], true).is_empty(), "no button for an empty list");
+        assert_eq!(ids(&[item("open", MarkerState::Missing), item("found", MarkerState::Done)], false), ["found"]);
     }
 }

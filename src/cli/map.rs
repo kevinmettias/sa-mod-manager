@@ -4,6 +4,7 @@ use crate::capabilities::progress::ManualMarks;
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
+use crate::capabilities::world_map::route::{distance, stops_through, way_length};
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::progress::default_save_bytes;
 use super::{default_game_root_path, print_json_report, usage_error};
@@ -17,6 +18,12 @@ struct MapArguments
     only_missing: bool,
     json: bool,
     open: bool,
+    /// Only the markers of these categories; empty for all of them.
+    categories: Vec<String>,
+    /// List the missing markers as a way to go.
+    route: bool,
+    /// Where the way starts instead of where the player saved.
+    from: Option<[f64; 2]>,
 }
 
 impl MapArguments
@@ -77,7 +84,22 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         crate::ui::run_ui(Some(install_root), crate::ui::UiOpener::User, Some(opening))?;
         return Ok(());
     }
-    let filtered = filtered_markers(&model, arguments.search.as_deref(), arguments.only_missing);
+    for category in &arguments.categories
+    {
+        if !model.markers.iter().any(|marker| return marker.category == *category)
+        {
+            return Err(AppError::Usage(format!("this map has no category `{category}`")));
+        }
+    }
+    let mut filtered = filtered_markers(&model, arguments.search.as_deref(), arguments.only_missing);
+    if !arguments.categories.is_empty()
+    {
+        filtered.retain(|marker| return arguments.categories.contains(&marker.category));
+    }
+    if arguments.route
+    {
+        return print_route(&model, &filtered, arguments.from, arguments.json);
+    }
     if arguments.json
     {
         let counts: Vec<serde_json::Value> = model
@@ -165,6 +187,76 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
+/// The way through the missing markers among `shown`, stop by stop.
+fn print_route(
+    model: &WorldMapModel,
+    shown: &[&MapMarker],
+    from: Option<[f64; 2]>,
+    json: bool,
+) -> Result<(), AppError>
+{
+    let saved_at = model.players.first().map(|player| return player.world);
+    let start = from.or(saved_at).ok_or_else(|| {
+        return usage_error("this save does not say where the player is; name the start with --from X,Y");
+    })?;
+    let stops = stops_through(start, shown.iter().copied());
+    let length = way_length(start, stops.iter().map(|stop| return stop.world));
+    if json
+    {
+        let mut here = start;
+        let rows: Vec<serde_json::Value> = stops
+            .iter()
+            .map(|stop| {
+                let leg = distance(here, stop.world);
+                here = stop.world;
+                return serde_json::json!({ "world": stop.world, "distance": leg, "markers": stop.markers });
+            })
+            .collect();
+        return print_json_report(&serde_json::json!({
+            "package": model.package,
+            "start": start,
+            "length": length,
+            "stops": rows,
+        }));
+    }
+    if stops.is_empty()
+    {
+        println!("nothing with a position is missing");
+        return Ok(());
+    }
+    println!("{} stop(s), {length:.0} from one to the next in straight lines", stops.len());
+    let mut here = start;
+    for (index, stop) in stops.iter().enumerate()
+    {
+        let [x, y] = stop.world;
+        let names: Vec<String> = stop
+            .markers
+            .iter()
+            .map(|marker| return format!("{} ({}:{})", marker.item_name, marker.category, marker.item_id))
+            .collect();
+        let area = stop.markers.first().and_then(|marker| return marker.area.as_deref());
+        println!(
+            "{:>4}. {:>6.0}  [{x:.1}, {y:.1}]{}  {}",
+            index.saturating_add(1),
+            distance(here, stop.world),
+            in_area(area),
+            names.join(", ")
+        );
+        here = stop.world;
+    }
+    return Ok(());
+}
+
+/// A place as `X,Y`.
+fn place_from(text: &str) -> Result<[f64; 2], AppError>
+{
+    let number = |part: &str| return part.trim().parse::<f64>().ok().filter(|number| return number.is_finite());
+    return text
+        .split_once(',')
+        .and_then(|(x, y)| return Some([number(x)?, number(y)?]))
+        .ok_or_else(|| return AppError::Usage(format!("--from needs a place as X,Y, not `{text}`")));
+}
+
 /// How many markers of a category have a world position.
 fn placed_markers(model: &WorldMapModel, category: &str) -> usize
 {
@@ -183,6 +275,9 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut only_missing = false;
     let mut json = false;
     let mut open = false;
+    let mut categories: Vec<String> = Vec::new();
+    let mut route = false;
+    let mut from: Option<[f64; 2]> = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -199,6 +294,23 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                 };
                 marker_spec_parts(&value)?;
                 marker = Some(value);
+            }
+            "--route" => route = true,
+            "--from" =>
+            {
+                let Some(value) = iter.next() else
+                {
+                    return Err(usage_error("--from requires a place as X,Y"));
+                };
+                from = Some(place_from(&value)?);
+            }
+            "--category" =>
+            {
+                let Some(value) = iter.next() else
+                {
+                    return Err(usage_error("--category requires a category id"));
+                };
+                categories.push(value);
             }
             "--search" =>
             {
@@ -236,6 +348,18 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
         }
     }
+    if from.is_some() && !route
+    {
+        return Err(usage_error("--from belongs to --route"));
+    }
+    if open && (only_missing || search.is_some() || !categories.is_empty())
+    {
+        return Err(usage_error("--open shows the map in the window; --search, --category and --only-missing filter the list here"));
+    }
+    if route && (open || marker.is_some())
+    {
+        return Err(usage_error("--route lists the way here; it goes with neither --open nor --marker"));
+    }
     return Ok(MapArguments {
         save,
         marker,
@@ -243,6 +367,9 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         only_missing,
         json,
         open,
+        categories,
+        route,
+        from,
     });
 }
 
@@ -366,7 +493,6 @@ mod tests
             "Ganton",
             "--only-missing",
             "--json",
-            "--open",
             "save.b",
         ]))
         .expect("map arguments parse");
@@ -374,8 +500,30 @@ mod tests
         assert_eq!(parsed.search.as_deref(), Some("Ganton"));
         assert!(parsed.only_missing);
         assert!(parsed.json);
-        assert!(parsed.open);
+        assert!(!parsed.open);
         assert_eq!(parsed.save.as_deref(), Some(Path::new("save.b")));
+    }
+
+    #[test]
+    fn a_route_takes_its_start_and_its_categories()
+    {
+        let parsed = parse_map_arguments(args(&[
+            "--route", "--from", "-10.5, 20", "--category", "tags", "--category", "oysters", "save.b",
+        ]))
+        .expect("map arguments parse");
+        assert!(parsed.route);
+        assert_eq!(parsed.from, Some([-10.5, 20.0]));
+        assert_eq!(parsed.categories, ["tags", "oysters"]);
+        for wrong in [
+            &["--route", "--from", "12"][..],
+            &["--route", "--from", "a,b"],
+            &["--from", "1,2"],
+            &["--route", "--open"],
+            &["--open", "--category", "tags"],
+        ]
+        {
+            assert!(parse_map_arguments(args(wrong)).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

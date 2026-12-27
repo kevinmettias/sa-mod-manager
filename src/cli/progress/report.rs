@@ -1,0 +1,155 @@
+//! Printing the checklist of one save, for people and as JSON.
+
+use crate::capabilities::progress::{
+    CategoryProgress, ManualMarks, NeededPart, ProgressCategory, ProgressReport, unmarkable_items,
+};
+use crate::capabilities::UsedPackage;
+use crate::cli::print_json_report;
+use crate::prelude::AppError;
+use super::OpenedChecklist;
+
+/// What `progress --json` prints.
+#[derive(serde::Serialize)]
+struct PrintedChecklist<'r>
+{
+    #[serde(skip_serializing_if = "Option::is_none")]
+    package: Option<&'r UsedPackage>,
+    game_percent: Option<&'r serde_json::Value>,
+    true_percent_by_item: f64,
+    true_percent_by_category: f64,
+    /// What the game's own 100% needs, when the package says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_needs: Option<NeededPart>,
+    categories: Vec<PrintedCategory>,
+    /// The items `saves mark` cannot change in this save.
+    cannot_mark: Vec<FixedItem>,
+}
+
+#[derive(serde::Serialize)]
+struct PrintedCategory
+{
+    #[serde(flatten)]
+    report: CategoryProgress,
+    /// What the game's own 100% needs of it; left out when that is nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_needs: Option<NeededPart>,
+}
+
+#[derive(serde::Serialize)]
+struct FixedItem
+{
+    category: String,
+    item: String,
+    reason: String,
+}
+
+pub(super) fn print_checklist(opened: &OpenedChecklist, only_needed: bool, json: bool) -> Result<(), AppError>
+{
+    let checklist = &opened.checklist;
+    let report = checklist.report(&ManualMarks::default());
+    let categories = printed_categories(&checklist.progress.categories, &report, only_needed);
+    let game_needs = checklist.progress.needed_in_all(&report);
+    if !json
+    {
+        print_for_people(opened, &report, &categories, game_needs.as_ref());
+        return Ok(());
+    }
+    let is_printed = |id: &str| return categories.iter().any(|category| return category.report.id == id);
+    let cannot_mark = unmarkable_items(&checklist.progress, &checklist.annotated)
+        .into_iter()
+        .filter(|((category, _), _)| return is_printed(category))
+        .map(|((category, item), reason)| return FixedItem { category, item, reason })
+        .collect();
+    return print_json_report(&PrintedChecklist {
+        package: report.package.as_ref(),
+        game_percent: report.game_percent.as_ref(),
+        true_percent_by_item: report.true_percent_by_item,
+        true_percent_by_category: report.true_percent_by_category,
+        game_needs,
+        categories,
+        cannot_mark,
+    });
+}
+
+/// Every category, or with `only_needed` those the game's own 100% needs, with
+/// the items that are extra left out of them.
+fn printed_categories(
+    definitions: &[ProgressCategory],
+    report: &ProgressReport,
+    only_needed: bool,
+) -> Vec<PrintedCategory>
+{
+    return definitions
+        .iter()
+        .zip(&report.categories)
+        .map(|(definition, report)| {
+            let game_needs = definition.needed_part(report);
+            let report = if only_needed { definition.needed_report(report) } else { report.clone() };
+            return PrintedCategory { report, game_needs };
+        })
+        .filter(|category| return !only_needed || category.game_needs.is_some())
+        .collect();
+}
+
+fn print_for_people(
+    opened: &OpenedChecklist,
+    report: &ProgressReport,
+    categories: &[PrintedCategory],
+    game_needs: Option<&NeededPart>,
+)
+{
+    println!("save: {}", opened.path.display());
+    if let Some(package) = &report.package
+    {
+        println!("package: {} {} {}", package.id, package.version, package.content_identity);
+    }
+    if let Some(game_percent) = report.game_percent_text()
+    {
+        println!("game percent: {game_percent}");
+    }
+    if let Some(needs) = game_needs
+    {
+        println!("what the game counts: {} of {} ({:.2}%)", needs.done, needs.total, needs.percent());
+    }
+    println!(
+        "true percent: {:.2}% by item, {:.2}% by category",
+        report.true_percent_by_item, report.true_percent_by_category
+    );
+    for PrintedCategory { report: category, game_needs } in categories
+    {
+        println!(
+            "{} ({}) {}/{} {:.2}% missing {} unknown {}{}",
+            category.name,
+            category.id,
+            category.done,
+            category.total,
+            category.percent,
+            category.missing,
+            category.unknown,
+            game_needs.as_ref().and_then(needs_in_words).unwrap_or_default(),
+        );
+        for item in &category.missing_items
+        {
+            println!("  missing {} ({})", item.id, item.name);
+        }
+        for item in &category.unknown_items
+        {
+            match &category.unknown_reason
+            {
+                Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
+                None => println!("  unknown {} ({})", item.id, item.name),
+            }
+        }
+        for item in &category.left_out_items
+        {
+            println!("  left out {} ({}) — this save has no record of it", item.id, item.name);
+        }
+    }
+}
+
+/// What to say of a category that has more items than the game needs.
+fn needs_in_words(part: &NeededPart) -> Option<String>
+{
+    let any_of = part.any_of?;
+    return Some(format!(", the game needs any {} of the {any_of}: {} done", part.total, part.done));
+}

@@ -2,7 +2,9 @@
 //! validation, with no game knowledge.
 
 use crate::prelude::*;
-use super::annotated::{Confidence, Endian, FieldType};
+use super::annotated::{AnnotatedField, Confidence, Endian, FieldType};
+use super::presets::PresetSchema;
+use super::transfer::TransferSchema;
 
 mod location;
 pub(super) use self::location::{AddTerm, CountSchema, LocationSchema};
@@ -124,6 +126,10 @@ pub(super) struct FormatSchema
     pub(super) array: Vec<ArraySchema>,
     #[serde(default)]
     pub(super) region: Vec<RegionSchema>,
+    #[serde(default)]
+    pub(super) preset: Vec<PresetSchema>,
+    #[serde(default)]
+    pub(super) transfer: Vec<TransferSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -233,6 +239,13 @@ impl WhenSchema
     pub(super) fn holds(&self, integers: &BTreeMap<String, i64>) -> bool
     {
         return integers.get(&self.field) == Some(&self.equals);
+    }
+
+    /// The same of a save that was read already.
+    pub(super) fn holds_in(&self, fields: &[AnnotatedField]) -> bool
+    {
+        let named = fields.iter().find(|field| return field.path == self.field);
+        return named.and_then(AnnotatedField::stored_integer) == Some(self.equals);
     }
 }
 

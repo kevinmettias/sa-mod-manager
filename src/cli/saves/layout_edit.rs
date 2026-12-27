@@ -7,7 +7,7 @@ use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
 use crate::workspace::SetSave;
 use crate::workspace::save_write::{OpenedSave, WrittenSave, damaged_save_error, edit_reason};
 use super::layout::{SaveRoute, display_field};
-use super::layout_value::encode_field_value;
+use crate::capabilities::save_layout::encode_field_value;
 
 /// One field changed by a layout-driven patch.
 #[derive(Clone, Debug, Serialize)]
@@ -166,10 +166,10 @@ fn renamed_destination(destination: &Path, renames: &[FieldRename]) -> Result<Pa
 
 fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
 {
-    if field.confidence == Confidence::Inferred
+    if matches!(field.confidence, Confidence::Inferred | Confidence::Unknown) && field.edit.is_some()
     {
         return Err(AppError::Usage(format!(
-            "refusing to edit inferred field `{}`",
+            "refusing to edit `{}`: what it means is not established",
             field.path
         )));
     }

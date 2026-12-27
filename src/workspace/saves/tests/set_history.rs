@@ -90,17 +90,68 @@ fn a_session_without_a_save_is_not_listed_again()
 }
 
 #[test]
-fn the_save_before_is_found_where_no_file_times_were_recorded()
+fn the_order_is_known_where_no_file_times_were_recorded()
 {
     let root = played_game("set-history-before");
     forget_times(&root);
     let history = history(&root);
+    let timeline = history.timeline(&root);
+    let dated: Vec<(&str, u64)> =
+        timeline.iter().map(|kept| return (kept.listed.save.file_name(), kept.listed.written_unix)).collect();
+    assert_eq!(dated, [(FIRST, 60), (SECOND, 120), (THIRD, 240)], "each by the first revision that has it");
     let shown = history.active().and_then(|revision| return revision.saves.first()).fixture("the save to play");
-    assert_eq!((shown.save.file_name(), shown.written_unix), (THIRD, 240), "dated by the first revision that has it");
-    let before = history.before(&shown.save).fixture("the save before");
-    assert_eq!((before.save.file_name(), before.written_unix), (SECOND, 120));
-    let first = history.before(&before.save).fixture("the save before that");
-    assert_eq!((first.save.file_name(), first.written_unix), (FIRST, 60));
-    assert!(history.before(&first.save).is_none(), "nothing comes before the first");
+    let first = &timeline.first().fixture("the first save").listed;
+    assert!(history.comes_after(&root, &shown.save, &first.save));
+    assert!(!history.comes_after(&root, &first.save, &shown.save));
+    assert!(!history.comes_after(&root, &shown.save, &shown.save));
+    fs::remove_dir_all(&root).fixture("remove the fixture");
+}
+
+/// The names in the set's timeline, and which of them an edit made.
+fn timeline(root: &Path) -> Vec<(String, bool)>
+{
+    let saves = history(root).timeline(root);
+    return saves.iter().map(|kept| return (kept.listed.save.file_name().to_string(), kept.is_edited)).collect();
+}
+
+#[test]
+fn the_timeline_has_every_save_once_and_marks_the_edited_one()
+{
+    let root = played_game("set-history-timeline");
+    forget_times(&root);
+    let played = [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false));
+    assert_eq!(timeline(&root), played, "the oldest first, though later revisions hold the earlier saves too");
+
+    let live = root.join("live");
+    fs::write(live.join(THIRD), b"edited in the manager").fixture("edit the save");
+    let roots = [SaveRootSource { label: "saves", path: &live }];
+    capture_save_set(CaptureRequest {
+        game_root: &root,
+        name: "main",
+        roots: &roots,
+        reason: "edited cash",
+        source: "edited",
+        make_active: true,
+        options: CaptureOptions::default(),
+    })
+    .fixture("capture the edit");
+    let mut expected = played.to_vec();
+    expected.push((THIRD.to_string(), true));
+    assert_eq!(timeline(&root), expected);
+    fs::remove_dir_all(&root).fixture("remove the fixture");
+}
+
+#[test]
+fn saves_with_one_time_come_in_the_games_own_order()
+{
+    let root = played_game("set-history-one-time");
+    forget_times(&root);
+    let mut index = read_save_set_index(&root, "main").fixture("index");
+    for revision in &mut index.revisions
+    {
+        revision.captured_unix = 60;
+    }
+    write_save_set_index(&root, &index).fixture("write the index");
+    assert_eq!(timeline(&root), [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false)));
     fs::remove_dir_all(&root).fixture("remove the fixture");
 }

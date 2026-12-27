@@ -2778,3 +2778,39 @@ category = "stats"
 description = "Best score of the mission Party's Over, 0 to 100; -1 before it is scored (ID 233). The Ballad of Gay Tony only."
 confidence = "verified"
 source = "american.gxt of the episode; SGTA402, SGTA403 and SGTA414 saves 2026-12-26"
+
+# Presets: edits offered by name in the save editor and by `saves patch --preset`.
+# A field that has as much already, or more, keeps it under "max" and `at_least`.
+
+[[format.preset]]
+id = "health-armour"
+name = "Full health and armour"
+description = "Health 200 and armour 100, the most the player has in this game. The highest values themselves stay as they are."
+set = [
+    { field = "player.health", at_least = 200 },
+    { field = "player.armor", at_least = 100 },
+]
+
+[[format.preset]]
+id = "cash"
+name = "A million in cash"
+description = "Raises the money, and the number shown for it, to $1,000,000. Who has more keeps it."
+set = [
+    { field = "player.money", at_least = 1000000 },
+    { field = "player.display_money", at_least = 1000000 },
+]
+
+[[format.preset]]
+id = "ammunition"
+name = "Full ammunition"
+description = "The most rounds the game lets the player carry, for each weapon in hand now. It gives no weapons, and leaves unlimited ammunition as it is."
+set = [{ field = "player.ammo.*", to = "max" }]
+
+[[format.preset]]
+id = "friends"
+name = "All friends at 100"
+description = "Every friend who can be called now likes and respects the player as much as possible. Whether that alone brings a friend's special ability was not tried."
+set = [
+    { field = "friends.*.respect", to = "max" },
+    { field = "friends.*.liking", to = "max" },
+]

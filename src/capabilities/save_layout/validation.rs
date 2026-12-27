@@ -7,6 +7,8 @@ mod add;
 mod overlap;
 use self::add::{AddScope, collect_field_types, validate_location_add, validate_when};
 use self::overlap::{ElementSpan, bit_mask, validate_element_overlaps};
+use super::presets::validate_presets;
+use super::transfer::validate_transfers;
 use super::schema::{
     ArraySchema, ChecksumAlgorithm, ChecksumSchema, CountSchema, EditSchema, ElementSchema,
     FieldSchema, FormatSchema, LayoutFile, LocationSchema, Number, RangeEnd, StoreType,
@@ -191,7 +193,16 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             ));
         }
     }
-    return Ok(());
+    for preset in &format.preset
+    {
+        let scope = AddScope {
+            field_types: &field_types,
+            current_field: None,
+        };
+        validate_when(format, preset.when.as_ref(), &scope, &format!("preset `{}`", preset.id))?;
+    }
+    validate_presets(format)?;
+    return validate_transfers(format);
 }
 
 fn validate_path(format: &FormatSchema, path: &str) -> Result<(), AppError>

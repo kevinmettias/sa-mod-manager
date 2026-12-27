@@ -2,14 +2,18 @@
 //! one annotated save into per-category counts and true completion figures.
 
 mod applies;
+mod changes;
 mod companions;
 mod element_state;
+mod export;
 mod item_counts;
 mod item_fields;
 mod items;
+mod known_places;
 mod mark_schema;
 mod marking;
 mod marks;
+mod needed;
 mod report;
 mod save_fields;
 mod save_states;
@@ -25,17 +29,19 @@ use crate::capabilities::package_store::{PackageOutcome, PackageRecord, platform
 use crate::capabilities::save_layout::{UsedPackage, unique_package_layout};
 use crate::prelude::{AppError, Path, fs};
 
+pub(crate) use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
 pub(crate) use self::companions::ReadBeside;
+pub(crate) use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
 pub(crate) use self::item_counts::count_changes;
 pub(crate) use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
+pub(crate) use self::known_places::{KnownPlace, PlacedItems};
 pub(crate) use self::marking::{CategoryMarks, FieldWrite, ItemMark, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items};
 pub(crate) use self::marks::ManualMarks;
-pub(crate) use self::report::{ProgressReport, evaluate_progress};
-#[cfg(test)]
-pub(crate) use self::report::CategoryProgress;
+pub(crate) use self::needed::NeededPart;
+pub(crate) use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(test)]
 pub(crate) use self::schema::parse_progress;
-pub(crate) use self::schema::{ProgressLayout, parse_progress_with_codecs};
+pub(crate) use self::schema::{ProgressCategory, ProgressLayout, parse_progress_with_codecs};
 
 /// One save to check, with the place its companion files are read from.
 pub(crate) struct SaveToCheck<'a>

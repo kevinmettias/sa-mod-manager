@@ -1039,6 +1039,131 @@ category = "section"
 description = "Save/load section 7: garage vehicles with their parts and colours."
 source = "docs/formats/saints-row-2-save.md, Garage"
 
+# Compare in the save editor: the game keeps these records in the order it made
+# them, and finds them by their name.
+
+[[format.transfer]]
+fields = ["weapons.carried[*].*"]
+same = ["weapons.carried[*].item_hash"]
+
+[[format.transfer]]
+fields = ["homies.records[*].*"]
+same = ["homies.records[*].name_hash"]
+
+# Presets: edits offered by name in the save editor and by `saves patch --preset`.
+# A field that has as much already, or more, keeps it under "max" and `at_least`.
+
+[[format.preset]]
+id = "cash"
+name = "Ten million in cash"
+description = "Raises the cash to $10,000,000. Cash that waits in the crib stays as it is."
+set = [{ field = "player.cash", at_least = 10000000 }]
+
+[[format.preset]]
+id = "respect"
+name = "Full respect"
+description = "Raises the respect to the most the game counts, from where missions cost nothing. It finishes no mission."
+set = [
+    { field = "player.respect_earned", to = "max" },
+    { field = "player.respect_available", to = "max" },
+]
+
+[[format.preset]]
+id = "style"
+name = "Highest style level"
+description = "Raises the style points to where the last level starts. The game works out the level from them when it loads. It adds no clothes."
+set = [{ field = "player.style_points", to = "max" }]
+
+[[format.preset]]
+id = "ammunition"
+name = "Full ammunition"
+description = "Fills the reserve of every weapon carried. The game cuts it to what each weapon can have when it loads."
+set = [{ field = "weapons.carried[*].reserve_ammo", to = "max" }]
+
+[[format.preset]]
+id = "unlimited-ammunition"
+name = "Unlimited ammunition"
+description = "The weapons carried now never run out, nor do pistols, submachine guns, shotguns and rifles taken in the crib. Weapons picked up later run out as always."
+set = [
+    { field = "weapons.carried[*].unlimited_ammo", to = "max" },
+    { field = "unlocks.rewards[*].unlimited_crib_ammo_*", to = true },
+]
+
+[[format.preset]]
+id = "crib-weapons"
+name = "All weapons in the crib"
+description = "Every weapon can be taken from the weapons in the crib. The player goes on with the ones carried now; take the others there."
+set = [{ field = "unlocks.crib_weapons[*].*", to = true }]
+
+[[format.preset]]
+id = "stores"
+name = "All stores owned"
+description = "The player owns every store of the city; the game counts them again when it loads. It takes no cash, and stores that a mod adds stay as they are."
+set = [{ field = "stores.owned[*].*", to = true }]
+
+[[format.preset]]
+id = "free-stores"
+name = "Free goods and repairs"
+description = "What any kind of store sells costs nothing, and neither do vehicle repairs. The game itself gives smaller discounts."
+set = [
+    { field = "stores.discounts[*].*", to = "max" },
+    { field = "player.repair_discount", to = "max" },
+]
+
+[[format.preset]]
+id = "abilities"
+name = "Best abilities the game gives"
+description = "The best of each reward: sprint without limit, less damage, health that returns sooner, harder blows, steadier guns, no fall damage, notoriety that falls faster. The activities that give them stay unfinished."
+set = [
+    { field = "player.damage_from_bullets", to = 0.85 },
+    { field = "player.damage_from_explosions", to = 0.85 },
+    { field = "player.damage_from_vehicles", to = 0.85 },
+    { field = "player.damage_from_fire", to = 0.85 },
+    { field = "player.damage_from_falls", to = 0 },
+    { field = "player.health_returns_sooner", to = "max" },
+    { field = "player.sprint_bonus", to = "max" },
+    { field = "player.unlimited_sprint", to = true },
+    { field = "player.melee_damage", to = "max" },
+    { field = "player.firearm_spread", to = 0.05 },
+    { field = "player.notoriety_falls.*", to = "max" },
+]
+
+[[format.preset]]
+id = "no-damage"
+name = "No damage"
+description = "No damage from bullets, explosions, vehicles, fire and falls; blows and drowning still hurt. The game itself never gives this much. The abilities preset goes back to what it gives."
+set = [
+    { field = "player.damage_from_bullets", to = 0 },
+    { field = "player.damage_from_explosions", to = 0 },
+    { field = "player.damage_from_vehicles", to = 0 },
+    { field = "player.damage_from_fire", to = 0 },
+    { field = "player.damage_from_falls", to = 0 },
+]
+
+[[format.preset]]
+id = "homies"
+name = "All homies"
+description = "Every homie in the phone can be called, three can follow, and the drive-up homie costs nothing. The missions that give them stay unfinished."
+set = [
+    { field = "homies.records[*].state", at_least = 1 },
+    { field = "unlocks.rewards[*].*_homie", to = true },
+]
+
+[[format.preset]]
+id = "gang"
+name = "Everything for the gang"
+description = "The gang can have all three sets of vehicles, dress as bodyguards and ninja, and use the taunts of the other gangs. It chooses none of them for the player."
+set = [
+    { field = "unlocks.rewards[*].gang_*", to = true },
+    { field = "unlocks.rewards[*].*_taunts", to = true },
+]
+
+[[format.preset]]
+id = "melee-styles"
+name = "All melee styles"
+description = "The styles of the Ronin, the Samedi and the Brotherhood are learned. The one in use stays."
+set = [{ field = "unlocks.melee_styles[*].*", to = true }]
+
 # The player profile beside the saves. It holds one set of statistics for every
 # playthrough together, so nothing here belongs to a single save.
 [[format]]

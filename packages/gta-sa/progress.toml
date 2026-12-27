@@ -3,6 +3,10 @@
 #
 # Every `script.global` index below comes from the game's own mission script;
 # docs/formats/gta-sa-progress.md records how each one was found and proven.
+#
+# `needed_for_game_percent` stands on the four collections: the game gives a point for
+# each complete set. The categories with `counts_toward_game_percent` are the points
+# themselves. Everything else is extra content.
 
 [game_percent]
 # Stat 0 "Progress made" counts points and stat 1 is their total (187), as
@@ -359,6 +363,7 @@ item = [
 [[category]]
 id = "tags"
 name = "Gang tags"
+needed_for_game_percent = true
 # The game counts a tag as sprayed when its paint is above 228 of 255.
 state = { array = "tags", at_least = 229 }
 mark = { done = 255, undone = 0 }
@@ -471,6 +476,7 @@ item = [
 [[category]]
 id = "snapshots"
 name = "Snapshots"
+needed_for_game_percent = true
 state = { handles = "script.global", first = 2932, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[111]" }
 mark = { done = 0, undone = 20, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [
@@ -529,6 +535,7 @@ item = [
 [[category]]
 id = "horseshoes"
 name = "Horseshoes"
+needed_for_game_percent = true
 state = { handles = "script.global", first = 2882, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[121]" }
 mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [
@@ -587,6 +594,7 @@ item = [
 [[category]]
 id = "oysters"
 name = "Oysters"
+needed_for_game_percent = true
 state = { handles = "script.global", first = 2982, into = "pickup", generation = "index", removed = { field = "type", equals = 0 }, verify_count = "stats.int[123]" }
 mark = { done = 0, undone = 3, with = [ { sibling = "flags", done = 9, undone = 0 } ] }
 item = [

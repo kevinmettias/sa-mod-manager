@@ -1,7 +1,7 @@
 //! How done, missing and unknown items look in the checklist and on the map,
 //! the marker shapes that tell the map's categories apart, and progress bars.
 
-use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use crate::capabilities::world_map::MarkerState;
 
 const DONE: Color32 = Color32::from_rgb(92, 184, 92);
@@ -40,6 +40,9 @@ pub(super) fn state_word(state: MarkerState) -> &'static str
 
 /// The part of a mark's radius that what is inside it takes.
 const CORE_SHARE: f32 = 0.42;
+
+/// The height of a symbol against the radius of its badge.
+const SYMBOL_SHARE: f32 = 1.35;
 
 /// The outlines that tell categories apart, in the order the map lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -163,6 +166,18 @@ impl CategoryMark
             }
         }
     }
+}
+
+/// A badge in the color of the state with a category's symbol in it.
+pub(super) fn paint_symbol(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32, symbol: &str)
+{
+    painter.circle(center, radius, color, Stroke::new(1.5_f32, OUTLINE));
+    let galley = painter.layout_no_wrap(symbol.to_string(), FontId::proportional(radius * SYMBOL_SHARE), OUTLINE);
+    // The mesh bounds are those of the drawn character, which a line of text
+    // does not center.
+    let drawn = galley.mesh_bounds.center();
+    let corner = Pos2::new(center.x - drawn.x, center.y - drawn.y);
+    painter.galley(corner, galley, OUTLINE);
 }
 
 /// One mark as wide as a letter, in a line of text.

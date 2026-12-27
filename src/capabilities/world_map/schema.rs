@@ -121,6 +121,8 @@ pub(crate) struct WorldMapLayout
     pub image: ImageSource,
     pub transform: TransformSpec,
     pub layers: Vec<LayerSpec>,
+    /// One character for each checklist category that stands for it on the map.
+    pub symbols: BTreeMap<String, String>,
     pub areas: Option<AreaSource>,
     pub players: Vec<PlayerSpec>,
     /// What this map lacks and why, in sentences for the user: the package's
@@ -138,6 +140,8 @@ struct WorldMapFile
     transform: TransformSchema,
     #[serde(default, rename = "layer")]
     layers: Vec<LayerSchema>,
+    #[serde(default)]
+    symbols: BTreeMap<String, String>,
     areas: Option<AreasSchema>,
     #[serde(default, rename = "player")]
     players: Vec<PlayerSchema>,
@@ -285,10 +289,24 @@ pub(crate) fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         image,
         transform,
         layers,
+        symbols: parse_symbols(parsed.symbols)?,
         areas: parsed.areas.map(parse_areas).transpose()?,
         players: parse_players(parsed.players)?,
         notes,
     });
+}
+
+/// A symbol is drawn inside a small badge, so it is one character.
+fn parse_symbols(symbols: BTreeMap<String, String>) -> Result<BTreeMap<String, String>, AppError>
+{
+    let wrong = symbols.iter().find(|(_, symbol)| return symbol.trim().chars().count() != 1);
+    if let Some((category, symbol)) = wrong
+    {
+        return Err(AppError::Usage(format!(
+            "world-map.toml symbol of `{category}` is `{symbol}`; it needs exactly one character"
+        )));
+    }
+    return Ok(symbols);
 }
 
 fn parse_areas(schema: AreasSchema) -> Result<AreaSource, AppError>

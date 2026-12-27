@@ -3,8 +3,11 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
+use super::keys::{KEYS_HINT, map_keys};
+use super::own_pins::{draw_pins, pin_at, pin_text, place_menu};
 use super::place::Place;
-use super::super::state_marks::{CategoryMark, state_color, state_word};
+use super::route_line::{draw_route, draw_stop_numbers};
+use super::super::state_marks::{CategoryMark, paint_symbol, state_color, state_word};
 use super::super::super::san_andreas_mod_ui::{MapPanelState, MapPicture, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::{MapMarker, MarkerState, PlayerPlace};
@@ -21,7 +24,9 @@ const WHEEL_ZOOM: f32 = 0.0025;
 const ZOOM_STEP: f32 = 1.6;
 
 const SMALLEST_MARKER: f32 = 5.0;
-const LARGEST_MARKER: f32 = 9.0;
+const LARGEST_MARKER: f32 = 12.0;
+/// From this size on, a marker is a badge with its category's symbol.
+const SYMBOL_MARKER: f32 = 7.5;
 
 /// From this zoom on, a place with several items shows how many are missing.
 const COUNT_ZOOM: f32 = 1.6;
@@ -51,21 +56,42 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let [width, height] = picture.size();
     // cast: allow a picture side is far below what an f32 holds exactly
     let picture_size = vec2(width as f32, height as f32);
+    let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);
+    panel.fit_if_wanted(map, canvas, picture_size);
     let placed = panel.camera.placed(canvas, picture_size);
     draw_tiles(ui.ctx(), &painter, panel, &picture, placed);
 
-    let radius = (SMALLEST_MARKER + panel.camera.zoom * 0.5).min(LARGEST_MARKER);
+    let radius = (SMALLEST_MARKER + panel.camera.zoom).min(LARGEST_MARKER);
     let on_screen = |marker: &MapMarker| -> Option<Pos2> {
         return map.place(marker).map(|point| return placed.lerp_inside(point.to_vec2()));
     };
+    if let Some(route) = &panel.route
+    {
+        draw_route(&painter, map, route, placed);
+    }
     draw_markers(&painter, panel, map, radius, &on_screen);
+    if let Some(route) = &panel.route
+    {
+        draw_stop_numbers(&painter, map, route, placed, radius);
+    }
+    draw_pins(&painter, map, &panel.pins, placed);
     let player = draw_players(&painter, map, placed, response.hover_pos());
     let hovered = response
         .hover_pos()
         .and_then(|pointer| return nearest_marker(panel, map, pointer, radius + MARKER_REACH, &on_screen));
+    let pin = response.hover_pos().and_then(|pointer| return pin_at(map, &panel.pins, placed, pointer));
+    let pin = pin.map(|pin| return (pin.id, pin_text(pin)));
 
-    let mut action = None;
+    if response.secondary_clicked()
+    {
+        let pointer = response.interact_pointer_pos();
+        panel.menu_place = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)));
+    }
+    if let Some(place) = panel.menu_place
+    {
+        response.context_menu(|ui| action = place_menu(ui, place).or(action.take()));
+    }
     if response.clicked()
         && let Some(pointer) = response.interact_pointer_pos()
     {
@@ -77,7 +103,12 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         }
         else
         {
-            Some(hovered.map_or(MapAction::Deselect, MapAction::Select))
+            Some(match (&pin, hovered)
+            {
+                (Some((id, _)), _) => MapAction::SelectPin(*id),
+                (None, Some(marker)) => MapAction::Select(marker),
+                (None, None) => MapAction::Deselect,
+            })
         };
     }
     let place_under_pointer = response.hover_pos().and_then(|pointer| {
@@ -97,11 +128,23 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         response.on_hover_cursor(egui::CursorIcon::Crosshair);
     }
+    else if let Some((_, text)) = pin
+    {
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text_at_pointer(text);
+    }
     else if let Some(marker) = hovered.and_then(|index| return map.model.markers.get(index))
     {
-        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| marker_hint(ui, map, marker));
+        response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_ui_at_pointer(|ui| {
+            marker_hint(ui, map, marker);
+            if let Some(text) = panel.pins.note(&marker.category, &marker.item_id)
+            {
+                ui.separator();
+                ui.label(text);
+            }
+        });
     }
     zoom_buttons(ui, panel, canvas, picture_size);
+    fold_button(ui, panel, canvas);
     return action;
 }
 
@@ -265,7 +308,11 @@ fn draw_markers(
             {
                 continue;
             };
-            mark_of(map, marker).paint(painter, point, radius, state_color(state));
+            paint_marker(painter, map, marker, point, radius);
+            if panel.pins.note(&marker.category, &marker.item_id).is_some()
+            {
+                painter.circle(pos2(point.x - radius * 0.8, point.y - radius * 0.8), 2.5, NOTE_COLOR, Stroke::new(1.0_f32, Color32::BLACK));
+            }
         }
     }
     if panel.camera.zoom >= COUNT_ZOOM
@@ -277,7 +324,7 @@ fn draw_markers(
     {
         painter.circle_stroke(point, radius + 7.0, Stroke::new(5.0_f32, Color32::from_black_alpha(150)));
         painter.circle_stroke(point, radius + 7.0, Stroke::new(2.5_f32, Color32::WHITE));
-        mark_of(map, marker).paint(painter, point, radius + 1.0, state_color(marker.state));
+        paint_marker(painter, map, marker, point, radius + 1.0);
     }
 }
 
@@ -314,6 +361,24 @@ fn draw_missing_counts(
         painter.rect_filled(plate, 4.0, Color32::from_black_alpha(200));
         painter.galley(corner, galley, NOTE_COLOR);
     }
+}
+
+/// From afar a marker is the sign of its category; closer it is a badge with
+/// the category's symbol, when the package gives one.
+fn paint_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
+{
+    let color = state_color(marker.state);
+    match symbol_of(map, &marker.category)
+    {
+        Some(symbol) if radius >= SYMBOL_MARKER => paint_symbol(painter, point, radius, color, symbol),
+        _ => mark_of(map, marker).paint(painter, point, radius.min(SYMBOL_MARKER + 1.5), color),
+    }
+}
+
+/// The character that stands for a category.
+pub(super) fn symbol_of<'m>(map: &'m ShownMap, category: &str) -> Option<&'m str>
+{
+    return map.model.layout.symbols.get(category).map(String::as_str);
 }
 
 pub(super) fn mark_of(map: &ShownMap, marker: &MapMarker) -> CategoryMark
@@ -371,7 +436,7 @@ fn picture_point(placed: Rect, screen: Pos2) -> Pos2
 /// step, or that a category has no positions.
 fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect)
 {
-    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN);
+    let corner = pos2(canvas.left() + OVERLAY_MARGIN * 2.0 + BUTTON_SIDE, canvas.top() + OVERLAY_MARGIN);
     if let Some(text) = &panel.notice
     {
         note(painter, corner, Align2::LEFT_TOP, text);
@@ -404,11 +469,24 @@ fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str)
     painter.galley(area.min, galley, NOTE_COLOR);
 }
 
+/// Folds the list away and brings it back.
+fn fold_button(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect)
+{
+    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN);
+    let (text, hint) = if panel.list_folded { ("⏵", "Show the list (L)") } else { ("⏴", "Give the map the whole width (L)") };
+    let area = Rect::from_min_size(corner, Vec2::splat(BUTTON_SIDE));
+    if ui.put(area, egui::Button::new(text)).on_hover_text(hint).clicked()
+    {
+        panel.list_folded = !panel.list_folded;
+    }
+}
+
 fn zoom_buttons(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect, picture: Vec2)
 {
     let inset = BUTTON_SIDE + OVERLAY_MARGIN;
     let mut corner = pos2(canvas.right() - inset, canvas.bottom() - inset);
-    let buttons = [("⛶", "Show the whole map", None), ("−", "Zoom out", Some(1.0 / ZOOM_STEP)), ("+", "Zoom in", Some(ZOOM_STEP))];
+    let whole = format!("Show the whole map\n{KEYS_HINT}");
+    let buttons = [("⛶", whole.as_str(), None), ("−", "Zoom out", Some(1.0 / ZOOM_STEP)), ("+", "Zoom in", Some(ZOOM_STEP))];
     for (text, hint, factor) in buttons
     {
         let area = Rect::from_min_size(corner, Vec2::splat(BUTTON_SIDE));

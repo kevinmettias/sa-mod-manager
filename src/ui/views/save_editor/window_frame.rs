@@ -4,8 +4,16 @@ use eframe::egui;
 use super::super::super::san_andreas_mod_ui::ROW_HEIGHT;
 use super::super::super::san_andreas_mod_ui::{SaveEditorState, SaveEditorTab};
 use super::super::state_marks::state_color;
-use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_staged, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH};
+use super::compare_tab::save_editor_compare_tab;
+use super::save_bar::{changes, save_editor_save_bar};
+use super::{SaveEditorAction, SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_rows, save_editor_raw_tab, SAVE_EDITOR_PATH_WIDTH};
 use crate::capabilities::world_map::MarkerState;
+
+/// Names the window, and with it the layer it is drawn in.
+pub(super) fn window_id() -> egui::Id
+{
+    return egui::Id::new("save_editor_window");
+}
 
 pub(in crate::ui::views) fn save_editor_draw_window(
     ctx: &egui::Context,
@@ -15,42 +23,43 @@ pub(in crate::ui::views) fn save_editor_draw_window(
 )
 {
     egui::Window::new("Save Editor")
-        .id(egui::Id::new("save_editor_window"))
+        .id(window_id())
         .open(open_window)
         .resizable(true)
         .default_size([SAVE_EDITOR_WIDTH, SAVE_EDITOR_HEIGHT])
         .show(ctx, |ui| {
             save_editor_top_bar(ui, editor, action);
-            if action.is_some()
-            {
-                return;
-            }
+            waiting_save(ui, editor, action);
+            save_editor_save_bar(ui, editor, action);
             save_editor_status(ui, editor);
             if editor.loaded.is_none()
             {
                 ui.label("Open a save file to inspect and edit its blocks and fields.");
                 return;
             }
+            ui.separator();
             ui.horizontal(|ui| {
-                if ui.selectable_label(editor.tab == SaveEditorTab::Fields, "Fields").clicked()
+                for (tab, name) in
+                    [(SaveEditorTab::Fields, "Fields"), (SaveEditorTab::Compare, "Compare"), (SaveEditorTab::Raw, "Raw")]
                 {
-                    editor.tab = SaveEditorTab::Fields;
-                }
-                if ui.selectable_label(editor.tab == SaveEditorTab::Raw, "Raw").clicked()
-                {
-                    editor.tab = SaveEditorTab::Raw;
+                    if ui.selectable_label(editor.tab == tab, name).clicked()
+                    {
+                        editor.tab = tab;
+                    }
                 }
             });
-            if editor.tab == SaveEditorTab::Raw
+            match editor.tab
             {
-                save_editor_raw_tab(ui, editor);
-                return;
+                SaveEditorTab::Raw => save_editor_raw_tab(ui, editor),
+                SaveEditorTab::Compare => save_editor_compare_tab(ui, editor, action),
+                SaveEditorTab::Fields =>
+                {
+                    save_editor_preset(ui, editor, action);
+                    save_editor_new_address(ui, editor, action);
+                    save_editor_controls(ui, editor);
+                    save_editor_rows(ui, editor);
+                }
             }
-            save_editor_controls(ui, editor, action);
-            save_editor_staged(ui, editor);
-            save_editor_new_address(ui, editor, action);
-            save_editor_preset(ui, editor, action);
-            save_editor_rows(ui, editor);
         });
 }
 
@@ -64,21 +73,30 @@ pub(in crate::ui::views) fn save_editor_top_bar(
         ui.label("Save file");
         ui.add_sized(
             [SAVE_EDITOR_PATH_WIDTH, ROW_HEIGHT],
-            egui::TextEdit::singleline(&mut editor.path_input).hint_text("save file path"),
+            egui::TextEdit::singleline(&mut editor.path_input).hint_text("path of a save file"),
         );
-        if ui.button("Open").clicked()
+        let typed = editor.path_input.trim();
+        if ui.add_enabled(!typed.is_empty(), egui::Button::new("Open")).clicked()
         {
-            *action = Some(SaveEditorAction::Open(editor.path_input.trim().to_string()));
+            *action = Some(SaveEditorAction::Open(typed.into()));
         }
         if ui.button("Choose...").clicked()
             && let Some(path) = rfd::FileDialog::new().set_title("Select a save file").pick_file()
         {
-            *action = Some(SaveEditorAction::Open(path.display().to_string()));
+            *action = Some(SaveEditorAction::Open(path));
         }
     });
     if let Some(loaded) = editor.loaded.as_ref()
     {
-        ui.add(egui::Label::new(&loaded.summary).wrap());
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Editing");
+            ui.strong(loaded.place.describe());
+        });
+        ui.add(egui::Label::new(egui::RichText::new(&loaded.summary).weak()).wrap());
+        if let Some(warning) = &loaded.warning
+        {
+            ui.add(egui::Label::new(egui::RichText::new(warning).color(ui.visuals().warn_fg_color)).wrap());
+        }
         if !loaded.regions.is_empty()
         {
             ui.collapsing(format!("Regions ({})", loaded.regions.len()), |ui| {
@@ -91,6 +109,36 @@ pub(in crate::ui::views) fn save_editor_top_bar(
                 note_list(ui, "save_editor_notes", &loaded.notes);
             });
         }
+    }
+}
+
+/// Edits that are not written are never dropped without asking.
+fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
+{
+    let Some(waiting) = &editor.waiting else
+    {
+        return;
+    };
+    // With all of them taken back it still asks: they can be done again.
+    let count = editor.edits.len();
+    let place = waiting.place.describe();
+    let (question, answer) = match count
+    {
+        0 => (format!("No edit is left to save. Open {place}?"), "Open"),
+        _ => (format!("{} not saved yet. Drop them and open {place}? It also opens once they are saved.", changes(count)), "Drop them and open"),
+    };
+    let mut keeps_editing = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.colored_label(ui.visuals().warn_fg_color, question);
+        if ui.button(answer).clicked()
+        {
+            *action = Some(SaveEditorAction::OpenWaiting);
+        }
+        keeps_editing = ui.button("Keep editing").clicked();
+    });
+    if keeps_editing
+    {
+        editor.waiting = None;
     }
 }
 

@@ -1,0 +1,220 @@
+//! How the user left the map and the checklist of each game: what is hidden, how
+//! the list is put together and where the map was looked at. A game opens the
+//! way it was left.
+
+use super::{ChecklistFilter, ChecklistGrouping, SanAndreasModUi};
+use eframe::egui::pos2;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+/// No map is closer than this, whatever the file says.
+const CLOSEST_KEPT: f32 = 64.0;
+
+/// One game's view, as the preferences file keeps it. A value this program does
+/// not know counts as the default one.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(in crate::ui) struct GameView
+{
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    hidden: BTreeSet<String>,
+    only_missing: bool,
+    nearest_first: bool,
+    /// The list beside the map is folded away.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    list_folded: bool,
+    /// The zoom and the middle of the map, unless all of it was shown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    looked_at: Option<(f32, [f32; 2])>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    listed: String,
+    /// Only what the game's own 100% needs is listed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    counted_only: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    grouped: String,
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    opened: BTreeSet<String>,
+}
+
+/// The views of all games, by their folder.
+#[derive(Clone, Debug, Default)]
+pub(in crate::ui) struct RememberedViews
+{
+    by_game: BTreeMap<String, GameView>,
+    /// The game whose view the panels show now.
+    open: Option<String>,
+}
+
+impl RememberedViews
+{
+    pub(super) fn new(by_game: BTreeMap<String, GameView>) -> Self
+    {
+        return Self { by_game, open: None };
+    }
+
+    /// Every view with that of the open game as it is now. A game that is shown
+    /// as at first needs no entry.
+    fn with(&self, now: GameView) -> BTreeMap<String, GameView>
+    {
+        let mut views = self.by_game.clone();
+        if let Some(open) = &self.open
+        {
+            views.insert(open.clone(), now);
+        }
+        views.retain(|_, view| return *view != GameView::default());
+        return views;
+    }
+
+    /// Keep the view of the game that was open and return that of `game`.
+    /// `None` leaves the panels as they are: this is the first game opened, and
+    /// nothing is known about it.
+    fn change_to(&mut self, game: String, now: GameView) -> Option<GameView>
+    {
+        self.by_game = self.with(now);
+        let is_first = self.open.is_none();
+        let view = self.by_game.get(&game).cloned();
+        self.open = Some(game);
+        return if is_first { view } else { Some(view.unwrap_or_default()) };
+    }
+}
+
+fn game_key(game_root: &Path) -> String
+{
+    return game_root.to_string_lossy().replace('\\', "/").trim_end_matches('/').to_lowercase();
+}
+
+fn filter_name(filter: ChecklistFilter) -> &'static str
+{
+    return match filter
+    {
+        ChecklistFilter::ToDo => "",
+        ChecklistFilter::All => "all",
+        ChecklistFilter::Done => "done",
+    };
+}
+
+fn filter_named(name: &str) -> ChecklistFilter
+{
+    return match name
+    {
+        "all" => ChecklistFilter::All,
+        "done" => ChecklistFilter::Done,
+        _ => ChecklistFilter::ToDo,
+    };
+}
+
+fn grouping_name(grouping: ChecklistGrouping) -> &'static str
+{
+    return match grouping
+    {
+        ChecklistGrouping::Category => "",
+        ChecklistGrouping::Area => "district",
+        ChecklistGrouping::Nearest => "nearest",
+    };
+}
+
+fn grouping_named(name: &str) -> ChecklistGrouping
+{
+    return match name
+    {
+        "district" => ChecklistGrouping::Area,
+        "nearest" => ChecklistGrouping::Nearest,
+        _ => ChecklistGrouping::Category,
+    };
+}
+
+impl SanAndreasModUi
+{
+    /// The view of every game, for the preferences file.
+    pub(super) fn views_to_keep(&self) -> BTreeMap<String, GameView>
+    {
+        return self.views.with(self.view_now());
+    }
+
+    /// Open the panels the way the game in `game_root` was left. The caller
+    /// passes the view from before the panels were emptied.
+    pub(super) fn show_view_of(&mut self, game_root: &Path, before: GameView)
+    {
+        if let Some(view) = self.views.change_to(game_key(game_root), before)
+        {
+            self.show_view(view);
+        }
+    }
+
+    pub(super) fn view_now(&self) -> GameView
+    {
+        let map = &self.map_panel;
+        let center = map.camera.center;
+        return GameView {
+            hidden: map.hidden_categories.clone(),
+            only_missing: map.only_missing,
+            nearest_first: map.nearest_first,
+            list_folded: map.list_folded,
+            looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
+            listed: filter_name(self.completion.filter).to_string(),
+            counted_only: self.completion.counted_only,
+            grouped: grouping_name(self.completion.grouping).to_string(),
+            opened: self.completion.expanded.clone(),
+        };
+    }
+
+    fn show_view(&mut self, view: GameView)
+    {
+        self.map_panel.hidden_categories = view.hidden;
+        self.map_panel.only_missing = view.only_missing;
+        self.map_panel.nearest_first = view.nearest_first;
+        self.map_panel.list_folded = view.list_folded;
+        self.map_panel.camera = Default::default();
+        if let Some((zoom, [x, y])) = view.looked_at
+        {
+            self.map_panel.camera.look_at(pos2(x, y), zoom.min(CLOSEST_KEPT));
+        }
+        self.completion.filter = filter_named(&view.listed);
+        self.completion.counted_only = view.counted_only;
+        self.completion.grouping = grouping_named(&view.grouped);
+        self.completion.expanded = view.opened;
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn hiding(category: &str) -> GameView
+    {
+        return GameView { hidden: BTreeSet::from([category.to_string()]), ..GameView::default() };
+    }
+
+    #[test]
+    fn each_game_opens_the_way_it_was_left()
+    {
+        let mut views = RememberedViews::new(BTreeMap::from([("second".to_string(), hiding("tags"))]));
+        // Nothing is known of the first game, so its panels stay as they are.
+        assert_eq!(views.change_to("first".to_string(), GameView::default()), None);
+        assert_eq!(views.change_to("second".to_string(), hiding("races")), Some(hiding("tags")));
+        assert_eq!(views.change_to("first".to_string(), hiding("tags")), Some(hiding("races")));
+        // A game never seen before does not take over what another one hides.
+        assert_eq!(views.change_to("third".to_string(), hiding("races")), Some(GameView::default()));
+        let kept: Vec<String> = views.with(GameView::default()).into_keys().collect();
+        assert_eq!(kept, ["first", "second"]);
+    }
+
+    #[test]
+    fn a_view_reads_back_and_forgives_what_it_does_not_know()
+    {
+        let view = GameView { looked_at: Some((3.0, [0.25, 0.75])), list_folded: true, listed: "all".to_string(), ..hiding("tags") };
+        let text = serde_json::to_string(&view).expect("a view is plain data");
+        assert_eq!(serde_json::from_str::<GameView>(&text).expect("it reads back"), view);
+        let later: GameView = serde_json::from_str(r#"{"grouped":"weather","colors":3}"#).expect("a later one reads");
+        assert_eq!(grouping_named(&later.grouped), ChecklistGrouping::Category);
+    }
+
+    #[test]
+    fn one_folder_has_one_view_however_it_is_written()
+    {
+        assert_eq!(game_key(Path::new("C:\\Games\\Demo\\")), game_key(Path::new("c:/games/demo")));
+    }
+}

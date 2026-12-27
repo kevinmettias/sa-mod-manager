@@ -14,8 +14,7 @@ mod resolution;
 mod field_listing;
 
 pub use self::resolution::resolve;
-pub use self::field_listing::FieldEntry;
-pub use self::field_listing::enumerate;
+pub use self::field_listing::{FieldEntry, enumerate, list_fields};
 
 /// The value representation of one addressable field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

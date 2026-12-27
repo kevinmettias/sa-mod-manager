@@ -39,11 +39,11 @@ pub const PRESETS: [PresetInfo; 10] = [
     },
     PresetInfo {
         name: "health-armor",
-        description: "set every player's health to 200 and armor to 100",
+        description: "bring every player's health up to 200 and armor up to 100",
     },
     PresetInfo {
         name: "weapons-loadout",
-        description: "give every player a weapon with ammunition in each of the slots 1 to 8",
+        description: "put a weapon in each empty slot from 1 to 8 of every player, and fill up the ammunition of the others",
     },
     PresetInfo {
         name: "stunt-jumps-complete",
@@ -89,6 +89,7 @@ const JUMPS_DONE: usize = 25;
 /// 4 sub-machine guns, 5 assault rifles, 6 rifles, 7 heavy weapons, 8 thrown
 /// ones. The slots after those (camera, gifts, parachute, detonator) keep what
 /// the save has.
+/// A weapon already in a slot stays, and so does more ammunition than this.
 const WEAPON_LOADOUT: [(usize, u32, u32); 8] = [
     (1, 5, 1),
     (2, 24, 500),
@@ -99,6 +100,9 @@ const WEAPON_LOADOUT: [(usize, u32, u32); 8] = [
     (7, 35, 500),
     (8, 16, 50),
 ];
+
+/// The weapon kind of an empty slot, which is also that of bare fists.
+const NO_WEAPON: &str = "0";
 
 /// List the presets with their descriptions.
 pub fn preset_list() -> &'static [PresetInfo]
@@ -113,27 +117,28 @@ pub fn preset_edits(save: &SaSaveFile, name: &str) -> Result<Vec<(String, String
     {
         "tags-complete" => tag_edits(save, "255")?,
         "tags-clear" => tag_edits(save, "0")?,
-        "money-rich" => vec![("player_info.money".to_string(), "999999999".to_string())],
+        "money-rich" => vec![at_least(save, "player_info.money".to_string(), 999_999_999)?],
         "wanted-clear" => player_edits(save, |which, edits| {
             edits.push((format!("player.{which}.wanted_level"), "0".to_string()));
             edits.push((format!("player.{which}.chaos"), "0".to_string()));
+            return Ok(());
         })?,
         "health-armor" => player_edits(save, |which, edits| {
-            edits.push((format!("player.{which}.health"), "200".to_string()));
-            edits.push((format!("player.{which}.armor"), "100".to_string()));
+            edits.push(at_least(save, format!("player.{which}.health"), 200)?);
+            edits.push(at_least(save, format!("player.{which}.armor"), 100)?);
+            return Ok(());
         })?,
         "weapons-loadout" => player_edits(save, |which, edits| {
             for (slot, weapon, ammo) in WEAPON_LOADOUT
             {
-                edits.push((
-                    format!("player.{which}.weapon.{slot}.type"),
-                    weapon.to_string(),
-                ));
-                edits.push((
-                    format!("player.{which}.weapon.{slot}.ammo"),
-                    ammo.to_string(),
-                ));
+                let kind = format!("player.{which}.weapon.{slot}.type");
+                let held = read_field(save, &kind)?;
+                let is_empty = held == NO_WEAPON;
+                edits.push((kind, if is_empty { weapon.to_string() } else { held }));
+                let rounds = format!("player.{which}.weapon.{slot}.ammo");
+                edits.push(if is_empty { (rounds, ammo.to_string()) } else { at_least(save, rounds, ammo)? });
             }
+            return Ok(());
         })?,
         "stunt-jumps-complete" => stunt_jump_edits(save)?,
         "snapshots-complete" => collection_edits(save, &SNAPSHOTS)?,
@@ -168,16 +173,24 @@ fn tag_edits(save: &SaSaveFile, value: &str) -> Result<Vec<(String, String)>, Ap
     return Ok(edits);
 }
 
+/// The write that brings a number up to `wanted`. A player who has more keeps it.
+fn at_least(save: &SaSaveFile, address: String, wanted: u32) -> Result<(String, String), AppError>
+{
+    let held = read_field(save, &address)?;
+    let has_more = held.parse::<f64>().is_ok_and(|held| return held > f64::from(wanted));
+    return Ok((address, if has_more { held } else { wanted.to_string() }));
+}
+
 fn player_edits(
     save: &SaSaveFile,
-    mut push: impl FnMut(usize, &mut Vec<(String, String)>),
+    mut push: impl FnMut(usize, &mut Vec<(String, String)>) -> Result<(), AppError>,
 ) -> Result<Vec<(String, String)>, AppError>
 {
     let players = read_u32(save.payload(2), 0).unwrap_or_default();
     let mut edits = Vec::new();
     for which in 0..players as usize
     {
-        push(which, &mut edits);
+        push(which, &mut edits)?;
     }
     return Ok(edits);
 }

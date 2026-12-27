@@ -3,10 +3,11 @@
 
 use super::super::super::san_andreas_mod_ui::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
 use super::super::state_marks::share_of;
+use crate::capabilities::progress::{CategoryProgress, ExportedGroup, ExportedItem, NeededPart};
 use crate::capabilities::world_map::MarkerState;
 
 /// How many items the list of the nearest ones shows.
-const NEAREST_LISTED: usize = 200;
+const NEAREST_DRAWN: usize = 200;
 
 /// The group of items whose place the game's files do not give.
 const NO_PLACE: &str = "Place not known";
@@ -17,9 +18,13 @@ const NO_AREA: &str = "Outside every district";
 pub(super) struct ListedItem
 {
     pub(super) category_id: String,
+    pub(super) category: String,
     pub(super) id: String,
     pub(super) name: String,
     pub(super) state: MarkerState,
+    pub(super) place: Option<KnownPlace>,
+    /// Whether the game's own 100% needs it; `None` when the package does not say.
+    pub(super) is_needed: Option<bool>,
     /// What stands behind the name: the district, or the category.
     pub(super) hint: String,
 }
@@ -38,6 +43,35 @@ pub(super) struct ItemGroup
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
     pub(super) items: Vec<ListedItem>,
+    /// How many of the items are drawn. A file gets all of them.
+    pub(super) drawn: usize,
+    /// What the list leaves out, in words.
+    pub(super) note: Option<String>,
+}
+
+impl ItemGroup
+{
+    /// The group as it is written to a file.
+    pub(super) fn exported(&self) -> ExportedGroup
+    {
+        let items = self.items.iter().map(|item| {
+            return ExportedItem {
+                category_id: item.category_id.clone(),
+                category: item.category.clone(),
+                id: item.id.clone(),
+                name: item.name.clone(),
+                is_done: match item.state
+                {
+                    MarkerState::Done => Some(true),
+                    MarkerState::Missing => Some(false),
+                    MarkerState::Unknown => None,
+                },
+                place: item.place.clone(),
+                is_needed: item.is_needed,
+            };
+        });
+        return ExportedGroup { name: self.name.clone(), done: self.done, total: self.total, items: items.collect() };
+    }
 }
 
 /// What the user wants to see.
@@ -45,6 +79,8 @@ pub(super) struct ListingRequest<'a>
 {
     pub(super) grouping: ChecklistGrouping,
     pub(super) filter: ChecklistFilter,
+    /// Leave out what the game's own 100% does not need.
+    pub(super) counted_only: bool,
     /// In lower case and without spaces around it.
     pub(super) search: &'a str,
 }
@@ -81,6 +117,7 @@ struct Seen<'a>
     name: &'a str,
     state: MarkerState,
     place: Option<&'a KnownPlace>,
+    is_needed: Option<bool>,
 }
 
 impl Seen<'_>
@@ -89,9 +126,12 @@ impl Seen<'_>
     {
         return ListedItem {
             category_id: self.category_id.to_string(),
+            category: self.category.to_string(),
             id: self.id.to_string(),
             name: self.name.to_string(),
             state: self.state,
+            place: self.place.cloned(),
+            is_needed: self.is_needed,
             hint,
         };
     }
@@ -113,7 +153,11 @@ pub(super) fn grouping_to_show(wanted: ChecklistGrouping, is_known: bool, is_pla
 
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>
 {
-    let seen = every_item(checklist);
+    let mut seen = every_item(checklist);
+    if request.counted_only
+    {
+        seen.retain(|item| return item.is_needed == Some(true));
+    }
     return match request.grouping
     {
         ChecklistGrouping::Category => by_category(checklist, request, &seen),
@@ -129,12 +173,19 @@ pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>)
 fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
 {
     let mut seen = Vec::new();
+    let tells_needed = checklist.data.progress.tells_needed();
     let categories = checklist.data.progress.categories.iter().zip(&checklist.report.categories);
     for (category_index, (category, report)) in categories.enumerate()
     {
-        for (index, item) in category.items.iter().enumerate()
+        let needed_items = category.needed_items(report);
+        for (index, (item, is_needed)) in category.items.iter().zip(needed_items).enumerate()
         {
+            if !category.is_listed(report, &item.id)
+            {
+                continue;
+            }
             seen.push(Seen {
+                is_needed: tells_needed.then_some(is_needed),
                 category_index,
                 category_id: &category.id,
                 category: &category.name,
@@ -155,13 +206,17 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
 
 fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
 {
+    let tells_needed = checklist.data.progress.tells_needed();
     let mut groups: Vec<ItemGroup> = checklist
-        .report
+        .data
+        .progress
         .categories
         .iter()
+        .zip(&checklist.report.categories)
         .enumerate()
-        .map(|(index, category)| {
-            return ItemGroup {
+        .filter_map(|(index, (definition, category))| {
+            let needed = definition.needed_part(category);
+            let mut group = ItemGroup {
                 key: category.id.clone(),
                 name: category.name.clone(),
                 done: category.done,
@@ -170,12 +225,27 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 left: left_over(category.missing, category.unknown, category.unknown_reason.as_deref()),
                 category: Some(index),
                 items: Vec::new(),
+                drawn: usize::MAX,
+                note: None,
             };
+            match needed
+            {
+                None if request.counted_only => return None,
+                None if tells_needed => group.left.push_str(EXTRA_CONTENT),
+                None => {}
+                Some(part) if request.counted_only =>
+                {
+                    (group.done, group.total, group.percent) = (part.done, part.total, part.percent());
+                    group.left = left_for_the_game(&part, &definition.needed_report(category));
+                }
+                Some(part) => group.left.push_str(&enough_in_words(&part)),
+            }
+            return Some(group);
         })
         .collect();
     for item in seen.iter().filter(|item| return request.lets_through(item.state) && request.finds(item))
     {
-        if let Some(group) = groups.get_mut(item.category_index)
+        if let Some(group) = groups.iter_mut().find(|group| return group.category == Some(item.category_index))
         {
             let area = item.place.and_then(|place| return place.area.clone()).unwrap_or_default();
             // A shop called after its district needs no second mention of it.
@@ -222,6 +292,8 @@ fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
                     .filter(|item| return request.lets_through(item.state) && request.finds(item))
                     .map(|item| return item.listed(item.category.to_string()))
                     .collect(),
+                drawn: usize::MAX,
+                note: None,
                 name,
             };
         })
@@ -230,17 +302,16 @@ fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
 
 fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<ItemGroup>
 {
-    let mut placed: Vec<(f64, &Seen<'_>)> = seen
-        .iter()
-        .filter(|item| return request.lets_through(item.state) && request.finds(item))
-        .filter_map(|item| return Some((item.place?.distance?, item)))
-        .collect();
+    let wanted: Vec<&Seen<'_>> =
+        seen.iter().filter(|item| return request.lets_through(item.state) && request.finds(item)).collect();
+    let mut placed: Vec<(f64, &Seen<'_>)> =
+        wanted.iter().filter_map(|item| return Some((item.place?.distance?, *item))).collect();
+    let placeless = wanted.len().saturating_sub(placed.len());
     placed.sort_by(|(left, _), (right, _)| return left.total_cmp(right));
     let total = placed.len();
     let done = placed.iter().filter(|(_, item)| return item.state == MarkerState::Done).count();
     let items: Vec<ListedItem> = placed
         .into_iter()
-        .take(NEAREST_LISTED)
         .map(|(distance, item)| {
             let area = item.place.and_then(|place| return place.area.as_deref());
             let hint = match area
@@ -257,9 +328,16 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         done,
         total,
         percent: f64::from(share_of(done, total)) * 100.0,
-        left: if total > items.len() { format!("the nearest {} of {total}", items.len()) } else { format!("{total} items") },
+        left: if total > NEAREST_DRAWN { format!("the nearest {NEAREST_DRAWN} of {total}") } else { format!("{total} items") },
         category: None,
         items,
+        drawn: NEAREST_DRAWN,
+        note: match placeless
+        {
+            0 => None,
+            1 => Some("1 item has no known place, so it is not in this list".to_string()),
+            count => Some(format!("{count} items have no known place, so they are not in this list")),
+        },
     }];
 }
 
@@ -279,6 +357,32 @@ fn left_over(missing: usize, unknown: usize, unknown_reason: Option<&str>) -> St
     };
 }
 
+/// Behind the figures of a category that the game's own 100% does not need.
+const EXTRA_CONTENT: &str = ", extra content";
+
+/// What the game still needs of a category, in words.
+fn left_for_the_game(part: &NeededPart, needed: &CategoryProgress) -> String
+{
+    let missing = part.total.saturating_sub(part.done);
+    return match part.any_of
+    {
+        _ if missing == 0 => "complete".to_string(),
+        Some(any_of) => format!("any {missing} more of {any_of}"),
+        None => left_over(needed.missing, needed.unknown, needed.unknown_reason.as_deref()),
+    };
+}
+
+/// What to add for a category of which some items are enough.
+fn enough_in_words(part: &NeededPart) -> String
+{
+    return match part.any_of
+    {
+        None => String::new(),
+        Some(_) if part.is_complete() => format!(", the {} the game asks for are done", part.total),
+        Some(_) => format!(", the game asks for {}", part.total),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -286,12 +390,48 @@ mod tests
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
     {
-        return Seen { category_index: 0, category_id: "cds", category: "CDs", id: name, name, state, place };
+        return Seen {
+            category_index: 0,
+            category_id: "cds",
+            category: "CDs",
+            id: name,
+            name,
+            state,
+            place,
+            is_needed: None,
+        };
     }
 
     fn request(grouping: ChecklistGrouping, search: &str) -> ListingRequest<'_>
     {
-        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, search };
+        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, search };
+    }
+
+    #[test]
+    fn a_category_says_how_many_are_enough_for_the_game()
+    {
+        let part = |done: usize, any_of: Option<usize>| return NeededPart { done, total: 25, any_of };
+        let report = CategoryProgress {
+            id: "jumps".to_string(),
+            name: "Jumps".to_string(),
+            done: 12,
+            missing: 11,
+            unknown: 2,
+            total: 25,
+            percent: 48.0,
+            count: None,
+            unknown_reason: None,
+            missing_items: Vec::new(),
+            unknown_items: Vec::new(),
+            left_out_items: Vec::new(),
+            item_states: Vec::new(),
+        };
+        assert_eq!(left_for_the_game(&part(12, Some(50)), &report), "any 13 more of 50");
+        assert_eq!(left_for_the_game(&part(25, Some(50)), &report), "complete");
+        assert_eq!(left_for_the_game(&part(12, None), &report), "11 missing, 2 not recorded in the save");
+        assert_eq!(enough_in_words(&part(12, None)), "");
+        assert_eq!(enough_in_words(&part(12, Some(50))), ", the game asks for 25");
+        assert_eq!(enough_in_words(&part(25, Some(50))), ", the 25 the game asks for are done");
     }
 
     fn known(area: Option<&str>, distance: f64) -> KnownPlace
@@ -353,5 +493,21 @@ mod tests
         };
         assert_eq!(names(""), ["CD 2", "CD 1"]);
         assert_eq!(names("airport"), ["CD 1"]);
+        let notes = |search: &str| {
+            let groups = nearest(&request(ChecklistGrouping::Nearest, search), &items, "Nearest");
+            return groups.into_iter().filter_map(|group| return group.note).collect::<Vec<String>>();
+        };
+        assert_eq!(notes(""), ["1 item has no known place, so it is not in this list"]);
+        assert!(notes("airport").is_empty());
+    }
+
+    #[test]
+    fn a_file_gets_every_item_and_the_window_the_nearest()
+    {
+        let place = known(None, 5.0);
+        let items: Vec<Seen<'_>> = (0..250).map(|_| return seen("CD", MarkerState::Missing, Some(&place))).collect();
+        let groups = nearest(&request(ChecklistGrouping::Nearest, ""), &items, "Nearest");
+        let group = groups.first().expect("the list");
+        assert_eq!((group.exported().items.len(), group.drawn, group.left.as_str()), (250, 200, "the nearest 200 of 250"));
     }
 }

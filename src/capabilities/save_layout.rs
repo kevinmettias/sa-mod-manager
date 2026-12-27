@@ -5,8 +5,13 @@ pub(crate) mod annotated;
 mod checksum;
 mod context;
 mod decode;
+mod encode;
+mod field_patterns;
 mod interpreter;
+mod presets;
 mod schema;
+mod shown;
+mod transfer;
 mod validation;
 #[cfg(test)]
 mod tests;
@@ -17,6 +22,9 @@ use crate::prelude::*;
 use self::schema::{FormatSchema, parse_and_validate};
 
 pub(crate) use self::annotated::{AnnotatedLayout, UsedPackage};
+pub(crate) use self::encode::encode_field_value;
+pub(crate) use self::presets::{FittedPreset, PresetChange, PresetText, UNPROVEN, WantedValue};
+pub(crate) use self::transfer::Transfer;
 
 /// Every save format one package's `save-layout.toml` declares.
 #[derive(Debug)]
@@ -152,6 +160,26 @@ impl SaveFormat
         return codecs.encrypt_save(codec, install_root, &bytes)?.ok_or_else(|| {
             return AppError::Usage(format!("format `{}` names unknown encode codec `{codec}`", self.schema.id));
         });
+    }
+
+    /// Every preset the format declares.
+    pub(crate) fn preset_texts(&self) -> Vec<PresetText>
+    {
+        return self.schema.preset.iter().map(|preset| return preset.text()).collect();
+    }
+
+    /// The presets that find something to set in one interpreted save.
+    pub(crate) fn presets_for(&self, save: &AnnotatedLayout) -> Result<Vec<FittedPreset>, AppError>
+    {
+        let fitted = self.schema.preset.iter().filter_map(|preset| return preset.fit(save).transpose());
+        return fitted.collect();
+    }
+
+    /// How each field of an interpreted save goes over to another save, in the
+    /// order of its fields.
+    pub(crate) fn transfers(&self, save: &AnnotatedLayout) -> Vec<Transfer>
+    {
+        return transfer::transfers(&self.schema, save);
     }
 
     /// Decode and interpret one save's bytes.

@@ -14,6 +14,7 @@ use crate::capabilities::save_layout::annotated::AnnotatedLayout;
 use crate::prelude::{AppError, Path};
 
 pub(crate) use self::diff::RawDiff;
+pub(crate) use self::html::escape_html;
 pub(crate) use self::search::{NumericInspector, RawSearchHit};
 pub(crate) use self::style::RawByteStyle;
 pub(crate) use self::tree::RawFieldNode;

@@ -83,6 +83,12 @@ impl WorldMapModel
         });
     }
 
+    /// The district that a place of the world is in.
+    pub(crate) fn district_at(&self, world: [f64; 2]) -> Option<&str>
+    {
+        return self.landmarks.districts.name_at(world);
+    }
+
     /// What the map lacks and why, in sentences for the user.
     pub(crate) fn notes(&self) -> &[String]
     {

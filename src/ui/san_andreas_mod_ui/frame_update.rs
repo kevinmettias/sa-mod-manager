@@ -2,6 +2,7 @@
 
 use eframe::egui;
 use super::{Duration, Instant};
+use crate::prelude::log_warn;
 use super::super::preferences::UiPreferences;
 use super::super::state::UiTab;
 use egui::Key;
@@ -51,9 +52,11 @@ impl SanAndreasModUi
         use egui::{Key, Modifiers};
         let editing = ctx.memory(|memory| memory.focused().is_some());
         // When nothing is focused and no modal is up, Escape clears the banner.
+        // Without one the key is left to the tab, where it closes a card.
         // While a field is focused, leave Escape to egui so it defocuses instead.
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !editing
+            && self.last_error.is_some()
             && self.pending_confirm.is_none()
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
         {
@@ -110,6 +113,7 @@ impl SanAndreasModUi
             dark_mode: self.dark_mode,
             width: self.window_size[0],
             height: self.window_size[1],
+            views: self.views_to_keep(),
         };
     }
 }
@@ -176,5 +180,45 @@ impl eframe::App for SanAndreasModUi
         {
             self.current_preferences().save();
         }
+        if let Err(reason) = self.map_panel.pins.flush()
+        {
+            log_warn!("{reason}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    /// Press Escape for one frame; whether the tab still finds it afterwards.
+    fn escape_reaches_the_tab(ui: &mut SanAndreasModUi) -> bool
+    {
+        let escape = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut is_left = false;
+        let input = egui::RawInput { events: vec![escape], ..Default::default() };
+        let _ = egui::Context::default().run(input, |context| {
+            ui.handle_shortcuts(context);
+            is_left = context.input(|input| return input.key_pressed(egui::Key::Escape));
+        });
+        return is_left;
+    }
+
+    #[test]
+    fn escape_clears_an_error_first_and_is_the_tabs_otherwise()
+    {
+        let root = crate::test_support::test_fixture_root("escape-key");
+        let mut ui = SanAndreasModUi::new(root, UiPreferences::default());
+        ui.last_error = Some("something failed".to_string());
+        assert!(!escape_reaches_the_tab(&mut ui));
+        assert_eq!(ui.last_error, None);
+        assert!(escape_reaches_the_tab(&mut ui));
     }
 }

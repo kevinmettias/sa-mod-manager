@@ -17,6 +17,7 @@ mark_note = "The game gives no cash, respect or unlocks for what is marked done 
 
 # The game computes this figure when it saves: missions 40, strongholds 15,
 # activity levels 35, CDs 5 and tags 5.
+# `needed_for_game_percent` stands on those five; the rest is extra content.
 [game_percent]
 field = "progress.percent_complete"
 
@@ -24,6 +25,7 @@ field = "progress.percent_complete"
 [[category]]
 id = "cds"
 name = "CDs"
+needed_for_game_percent = true
 state = { verify_count = "collectibles.cds_found" }
 mark = { list = { slots = "collectibles.cds", count = "collectibles.cds_found" } }
 item = [
@@ -259,6 +261,7 @@ item = [
 [[category]]
 id = "missions"
 name = "Missions"
+needed_for_game_percent = true
 mark = { never = "The game gives unlocks for finishing it, such as vehicles, outfits and homies, and a marked mission would not. Finish it in the game." }
 item = [
     { id = "tss01", name = "Jailbreak", state = { array = "missions.records", where = { field = "name_hash", equals = 0xADF7A9BD }, field = "completed", at_least = 1 }, mark = { never = "The game starts with it, so every save has it done." } },
@@ -303,14 +306,15 @@ item = [
     { id = "ep02", name = "Pyramid Scheme", state = { array = "missions.records", where = { field = "name_hash", equals = 0x4F980812 }, field = "completed", at_least = 1 } },
     { id = "ep03", name = "Salting the Earth...Again", state = { array = "missions.records", where = { field = "name_hash", equals = 0x389F3884 }, field = "completed", at_least = 1 }, mark = { done = 1, undone = 0 } },
     { id = "ep04", name = "... and a Better Life", state = { array = "missions.records", where = { field = "name_hash", equals = 0xA6FBAD27 }, field = "completed", at_least = 1 } },
-    { id = "dlc04", name = "Traffic Control", state = { array = "missions.records", where = { field = "name_hash", equals = 0xA9212E09 }, field = "completed", at_least = 1 }, optional = true },
-    { id = "dlc05", name = "Corporate Meltdown", state = { array = "missions.records", where = { field = "name_hash", equals = 0xDE261E9F }, field = "completed", at_least = 1 }, optional = true },
+    { id = "dlc04", name = "Traffic Control", needed_for_game_percent = false, state = { array = "missions.records", where = { field = "name_hash", equals = 0xA9212E09 }, field = "completed", at_least = 1 }, optional = true },
+    { id = "dlc05", name = "Corporate Meltdown", needed_for_game_percent = false, state = { array = "missions.records", where = { field = "name_hash", equals = 0xDE261E9F }, field = "completed", at_least = 1 }, optional = true },
 ]
 
 # The 14 strongholds, stored in the same records as the missions.
 [[category]]
 id = "strongholds"
 name = "Strongholds"
+needed_for_game_percent = true
 item = [
     { id = "sh_rn_rec_center", name = "New Hennequet Rec Center", state = { array = "missions.records", where = { field = "name_hash", equals = 0x64884B10 }, field = "completed", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ array = "territories.hoods", where = { field = "name_hash", equals = 0x1804D8EE }, field = "owner", done = 0, undone = 2 }] } },
     { id = "sh_tss_caverns", name = "Stilwater Caverns", state = { array = "missions.records", where = { field = "name_hash", equals = 0xFC271908 }, field = "completed", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ array = "territories.hoods", where = { field = "name_hash", equals = 0xB7B11EA5 }, field = "owner", done = 0, undone = 6 }] } },
@@ -333,6 +337,7 @@ item = [
 [[category]]
 id = "activities"
 name = "Activity levels"
+needed_for_game_percent = true
 item = [
     { id = "crowd_ht-1", name = "Crowd Control (Hotels and Marina), level 1", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBE2BBA59 }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
     { id = "crowd_ht-2", name = "Crowd Control (Hotels and Marina), level 2", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBE2BBA59 }, field = "levels_done", at_least = 2 }, mark = { done = 2, undone = 1, with = [{ sibling = "level_mask", done = 3, undone = 1 }] } },
@@ -478,6 +483,7 @@ item = [
 [[category]]
 id = "tags"
 name = "Tags"
+needed_for_game_percent = true
 item = [
     { id = "tagging_spots_spot00", name = "Tag 00", state = { array = "diversions.tags", where = { field = "name_hash", equals = 0x8E1F27CE }, field = "done" } },
     { id = "tagging_spots_spot01", name = "Tag 01", state = { array = "diversions.tags", where = { field = "name_hash", equals = 0xF9181758 }, field = "done" } },

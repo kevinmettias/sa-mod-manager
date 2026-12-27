@@ -647,6 +647,40 @@ fn a_package_never_names_another_games_package()
     }
 }
 
+/// The ids in `[[category]]` tables of a checklist, or in any list of tables.
+fn text_values<'t>(table: &'t toml::Value, list: &str, key: &str) -> Vec<&'t str>
+{
+    let rows = table.get(list).and_then(toml::Value::as_array).map(Vec::as_slice).unwrap_or_default();
+    return rows.iter().filter_map(|row| return row.get(key)?.as_str()).collect();
+}
+
+#[test]
+fn a_map_names_only_categories_of_its_own_checklist()
+{
+    let packages_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let mut checked = 0usize;
+    for entry in fs::read_dir(&packages_root).expect("packages directory exists").flatten()
+    {
+        let read = |name: &str| -> Option<toml::Value> {
+            let text = fs::read_to_string(entry.path().join(name)).ok()?;
+            return Some(text.parse().unwrap_or_else(|error| panic!("{}: {name}: {error}", entry.path().display())));
+        };
+        let (Some(map), Some(checklist)) = (read("world-map.toml"), read("progress.toml")) else
+        {
+            continue;
+        };
+        let known = text_values(&checklist, "category", "id");
+        let symbols = map.get("symbols").and_then(toml::Value::as_table);
+        let with_symbol = symbols.into_iter().flat_map(|table| return table.keys().map(String::as_str));
+        for named in text_values(&map, "layer", "category").into_iter().chain(with_symbol)
+        {
+            assert!(known.contains(&named), "{}: no category `{named}`", entry.path().display());
+        }
+        checked = checked.saturating_add(1);
+    }
+    assert!(checked > 0, "no package has a map");
+}
+
 #[test]
 fn no_source_path_is_named_by_its_position()
 {

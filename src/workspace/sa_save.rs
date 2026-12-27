@@ -8,7 +8,7 @@ use crate::capabilities::{
 };
 use crate::prelude::*;
 use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing};
-use std::cell::RefCell;
+use std::sync::OnceLock;
 
 #[cfg(test)]
 pub(crate) use sa_mod_manager_gta_sa_save::sample_save_for_editing;
@@ -41,6 +41,21 @@ pub(crate) enum FieldKind
 
 impl FieldKind
 {
+    fn named(name: &str) -> Option<Self>
+    {
+        return Some(match name
+        {
+            "U8" => Self::U8,
+            "U16" => Self::U16,
+            "U32" => Self::U32,
+            "I32" => Self::I32,
+            "F32" => Self::F32,
+            "Bool" => Self::Bool,
+            "Text" => Self::Text,
+            _ => return None,
+        });
+    }
+
     fn width(self, text_len: usize) -> usize
     {
         return match self
@@ -429,6 +444,8 @@ pub(crate) struct SaSaveFile
     pub(crate) notes: Vec<String>,
     checksum_ok: bool,
     stored_checksum: u32,
+    /// The fields the codec listed, so that showing one does not ask again.
+    fields: OnceLock<BTreeMap<String, ResolvedField>>,
 }
 
 impl SaSaveFile
@@ -468,6 +485,7 @@ impl SaSaveFile
             stored_checksum: answer_field(&response, "stored_checksum")?,
             codec,
             bytes,
+            fields: OnceLock::new(),
         });
     }
 
@@ -492,55 +510,49 @@ impl SaSaveFile
     }
 }
 
-thread_local! {
-    static FIELD_CACHE: RefCell<BTreeMap<(usize, usize), BTreeMap<String, ResolvedField>>> =
-        const { RefCell::new(BTreeMap::new()) };
-}
-
-fn cache_key(save: &SaSaveFile) -> (usize, usize)
-{
-    return (save.bytes.as_ptr() as usize, save.bytes.len());
-}
-
-/// One named field in the codec's listing of a save.
-#[derive(serde::Deserialize)]
-struct ListedField
-{
-    address: String,
-    value: String,
-    field: ResolvedField,
-}
-
 /// Every named field of the save with its current value.
 pub(crate) fn enumerate(save: &SaSaveFile) -> Result<Vec<FieldEntry>, AppError>
 {
     let response = save.codec.invoke(serde_json::json!({
-        "action": "enumerate_resolved",
+        "action": "list_fields",
         "bytes_hex": CodecSet::encode_plugin_hex(&save.bytes),
     }))?;
-    let listed: Vec<ListedField> = answer_field(&response, "entries")?;
+    let table: String = answer_field(&response, "fields")?;
     let mut entries = Vec::new();
     let mut fields = BTreeMap::new();
-    for ListedField { address, value, field } in listed
+    for line in table.lines()
     {
-        fields.insert(address.clone(), field);
-        entries.push(FieldEntry { address, value });
+        let field = listed_field(line)
+            .ok_or_else(|| return AppError::Tool(format!("the save plugin lists a field that cannot be read: `{line}`")))?;
+        if let Some(value) = field.read(&save.bytes)
+        {
+            entries.push(FieldEntry { address: field.address.clone(), value });
+            fields.insert(field.address.clone(), field);
+        }
     }
-    FIELD_CACHE.with(|cache| {
-        cache.borrow_mut().insert(cache_key(save), fields);
-    });
+    // A second listing of the same save finds the same fields.
+    let _ = save.fields.set(fields);
     return Ok(entries);
+}
+
+/// One line of the codec's listing: address, block, offset, kind and text
+/// length, with tabs between them.
+fn listed_field(line: &str) -> Option<ResolvedField>
+{
+    let mut parts = line.split('\t');
+    let field = ResolvedField {
+        address: parts.next()?.to_string(),
+        block: parts.next()?.parse().ok()?,
+        offset: parts.next()?.parse().ok()?,
+        kind: FieldKind::named(parts.next()?)?,
+        text_len: parts.next()?.parse().ok()?,
+    };
+    return parts.next().is_none().then_some(field);
 }
 
 pub(crate) fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppError>
 {
-    let cached = FIELD_CACHE.with(|cache| {
-        return cache
-            .borrow()
-            .get(&cache_key(save))
-            .and_then(|fields| fields.get(address).cloned());
-    });
-    if let Some(field) = cached
+    if let Some(field) = save.fields.get().and_then(|fields| return fields.get(address).cloned())
     {
         return Ok(field);
     }
@@ -729,7 +741,18 @@ mod tests
         let source = root.join("GTASAsf1.b");
         fs::write(&source, sample_save_for_editing()).expect("write source save");
         let save = read_save(&source, None).expect("parse save through plugin");
-        assert!(enumerate(&save).expect("list the fields").len() > 1000);
+        let whole = enumerate(&save).expect("list the fields");
+        assert!(whole.len() > 1000);
+        for entry in whole.iter().step_by(97)
+        {
+            let field = resolve(&save, &entry.address).expect("a listed field is found again");
+            assert_eq!(field.read(&save.bytes).as_ref(), Some(&entry.value), "{}", entry.address);
+        }
+        for line in ["", "tags.0\t20\t9\tU8", "tags.0\t20\t9\tU64\t0", "tags.0\t20\t9\tU8\t0\t1"]
+        {
+            assert!(listed_field(line).is_none(), "`{line}`");
+        }
+        assert!(listed_field("tags.0\t20\t9\tU8\t0").is_some());
         assert!(!save.codec.presets().expect("list the presets").is_empty());
         let presets = preset_edits(&save, "money-rich").expect("preset edits");
         let edited = root.join("edited.b");

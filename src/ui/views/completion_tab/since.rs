@@ -3,77 +3,79 @@
 use eframe::egui;
 use super::ChecklistAction;
 use super::super::human_datetime;
-use super::super::super::san_andreas_mod_ui::{ChangedItem, SincePanelState};
+use super::super::super::san_andreas_mod_ui::SincePanelState;
+use crate::capabilities::progress::ChangedItem;
 use crate::workspace::{SetHistory, SetSave};
 
-/// How tall the list gets before it scrolls.
-const LIST_HEIGHT: f32 = 220.0;
-
-/// How many earlier saves can be chosen here.
+/// How many saves can be chosen here.
 const LISTED_SAVES: usize = 40;
 
 const PICKER_WIDTH: f32 = 190.0;
 
-pub(super) fn since_before(
-    ui: &mut egui::Ui,
-    state: &mut SincePanelState,
-    history: Option<&SetHistory>,
-) -> Option<ChecklistAction>
+/// The line that says how much lies between the shown save and another one,
+/// with the choice of that other one.
+pub(super) fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SetHistory>)
 {
     if let Some(error) = &state.error
     {
         ui.weak(format!("The save before could not be compared: {error}"));
     }
-    let shown = state.shown.clone()?;
-    let (done, undone): (Vec<&ChangedItem>, Vec<&ChangedItem>) =
-        shown.items.iter().partition(|item| return item.is_done);
-    let mut action = None;
-    ui.horizontal(|ui| {
-        ui.label("Since the save of");
+    let Some(shown) = state.shown.clone() else
+    {
+        return;
+    };
+    let done = shown.items.iter().filter(|item| return item.is_done).count();
+    let undone = shown.items.len().saturating_sub(done);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(if shown.is_later { "Until the save of" } else { "Since the save of" });
         if let Some(history) = history
         {
-            earlier_saves(ui, state, history, shown.written_unix);
+            other_saves(ui, state, history, shown.written_unix);
         }
         else
         {
             ui.strong(human_datetime(shown.written_unix));
         }
-        ui.strong(change_in_words(done.len(), undone.len()));
+        ui.strong(change_in_words(done, undone));
         if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
         {
             ui.label(format!("and the game's percentage went from {then}% to {now}%"));
         }
     });
-    if shown.items.is_empty()
-    {
-        return None;
-    }
-    ui.collapsing("What changed", |ui| {
-        egui::ScrollArea::vertical().id_salt("since_before").max_height(LIST_HEIGHT).show(ui, |ui| {
-            for (title, items) in [("Done", done), ("No longer done", undone)]
+}
+
+/// The changes by name, folded in until somebody wants to see them.
+pub(super) fn what_changed(ui: &mut egui::Ui, state: &SincePanelState) -> Option<ChecklistAction>
+{
+    let shown = state.shown.as_ref().filter(|shown| return !shown.items.is_empty())?;
+    let (done, undone): (Vec<&ChangedItem>, Vec<&ChangedItem>) =
+        shown.items.iter().partition(|item| return item.is_done);
+    let mut action = None;
+    let title = if shown.is_later { "What changed until that save" } else { "What changed since that save" };
+    egui::CollapsingHeader::new(title).id_salt("since_changes").show(ui, |ui| {
+        for (title, items) in [("Done", done), ("No longer done", undone)]
+        {
+            if items.is_empty()
             {
-                if items.is_empty()
+                continue;
+            }
+            ui.weak(title);
+            for item in items
+            {
+                let text = format!("{}: {}", item.category, item.name);
+                let line = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
+                if line.on_hover_text("Show it on the map").clicked()
                 {
-                    continue;
-                }
-                ui.weak(title);
-                for item in items
-                {
-                    let text = format!("{}: {}", item.category, item.name);
-                    let line = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
-                    if line.on_hover_text("Show it on the map").clicked()
-                    {
-                        action = Some(ChecklistAction::ShowOnMap { category: item.category_id.clone(), item: item.id.clone() });
-                    }
+                    action = Some(ChecklistAction::ShowOnMap { category: item.category_id.clone(), item: item.id.clone() });
                 }
             }
-        });
+        }
     });
     return action;
 }
 
-/// The earlier save to compare with.
-fn earlier_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SetHistory, shown_unix: u64)
+/// The other save to compare with.
+fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SetHistory, shown_unix: u64)
 {
     let mut choice: Option<Option<SetSave>> = None;
     egui::ComboBox::from_id_salt("since_save")

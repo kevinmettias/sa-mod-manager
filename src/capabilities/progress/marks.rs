@@ -41,6 +41,11 @@ impl ManualMarks
         return write_bytes_atomic(&path, text.as_bytes());
     }
 
+    pub(crate) fn is_empty(&self) -> bool
+    {
+        return self.entries.is_empty();
+    }
+
     pub(crate) fn mark(&mut self, category: &str, item: &str, done: bool)
     {
         let key = mark_key(category, item);

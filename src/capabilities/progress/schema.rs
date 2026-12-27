@@ -5,6 +5,7 @@ use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use super::applies::AppliesWhen;
 use super::mark_schema::{MarkRule, MarkSchema};
+use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
 
@@ -52,6 +53,8 @@ pub(crate) struct ProgressCategory
     /// Each done item is one unit of the game's own progress field, so the
     /// done items of all such categories must add up to it.
     pub counts_toward_game_percent: bool,
+    /// What the game's own 100% needs of the items.
+    pub(super) needed: Needed,
     /// The file beside the save that holds the states, when it is not the save.
     pub companion: Option<String>,
     /// The items, by index, that a game may not have. They are left out of the
@@ -135,6 +138,7 @@ struct CategorySchema
     weight: Option<Weight>,
     #[serde(default)]
     counts_toward_game_percent: bool,
+    needed_for_game_percent: Option<NeededSchema>,
     companion: Option<String>,
     when: Option<AppliesWhen>,
     mark: Option<MarkSchema>,
@@ -151,6 +155,8 @@ struct ItemSchema
     state: Option<StateSchema>,
     #[serde(default)]
     optional: bool,
+    /// Whether the game's own 100% needs it, when that is not as the category says.
+    needed_for_game_percent: Option<bool>,
     mark: Option<MarkSchema>,
 }
 
@@ -201,6 +207,13 @@ pub(crate) fn parse_progress_with_codecs(
         {
             return Err(AppError::Usage(format!(
                 "progress.toml category `{}` counts toward a `game_percent` that is not declared",
+                category.id
+            )));
+        }
+        if category.needed.names_any() && game_percents.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` is needed for a `game_percent` that is not declared",
                 category.id
             )));
         }
@@ -339,6 +352,16 @@ fn validate_category(
             schema.id
         )));
     }
+    let own_needs: Vec<Option<bool>> = if schema.listed_items.is_empty()
+    {
+        vec![None; items.len()]
+    }
+    else
+    {
+        schema.listed_items.iter().map(|item| return item.needed_for_game_percent).collect()
+    };
+    let needed = Needed::resolve(schema.needed_for_game_percent, schema.counts_toward_game_percent, &own_needs)
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
     let weight = schema.weight.map_or(1.0, |weight| weight.0);
     if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
     {
@@ -354,6 +377,7 @@ fn validate_category(
         state,
         weight,
         counts_toward_game_percent: schema.counts_toward_game_percent,
+        needed,
         companion: schema.companion.clone(),
         when: schema.when.clone(),
         optional,

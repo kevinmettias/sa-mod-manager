@@ -86,6 +86,43 @@ fn the_weapons_loadout_uses_the_slot_of_each_weapon()
 }
 
 #[test]
+fn a_preset_never_takes_away_what_the_player_has()
+{
+    let mut save = SaSaveFile::parse(super::fixture::sample_save_for_editing()).fixture("parse");
+    let read = |save: &SaSaveFile, address: &str| return resolve(save, address).ok().and_then(|field| return field.read(&save.bytes));
+    let held = [
+        ("player.0.armor", "150"),
+        ("player.0.health", "40"),
+        ("player.0.weapon.2.type", "22"),
+        ("player.0.weapon.2.ammo", "9999"),
+        ("player.0.weapon.5.type", "30"),
+        ("player.0.weapon.5.ammo", "12"),
+        ("player.0.weapon.3.type", "0"),
+        ("player.0.weapon.3.ammo", "0"),
+    ]
+    .map(|(address, value)| return (address.to_string(), value.to_string()));
+    apply_edits(&mut save, &held).fixture("what the player has");
+    for name in ["health-armor", "weapons-loadout"]
+    {
+        let edits = preset_edits(&save, name).fixture("a preset");
+        apply_edits(&mut save, &edits).fixture("apply");
+    }
+    for (address, value) in [
+        ("player.0.armor", "150"),
+        ("player.0.health", "200"),
+        ("player.0.weapon.2.type", "22"),
+        ("player.0.weapon.2.ammo", "9999"),
+        ("player.0.weapon.5.type", "30"),
+        ("player.0.weapon.5.ammo", "500"),
+        ("player.0.weapon.3.type", "27"),
+        ("player.0.weapon.3.ammo", "500"),
+    ]
+    {
+        assert_eq!(read(&save, address).as_deref(), Some(value), "{address}");
+    }
+}
+
+#[test]
 fn presets_expand_to_explicit_writes_and_apply()
 {
     let fixture = super::fixture::sample_save_for_editing();

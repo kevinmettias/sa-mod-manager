@@ -2,6 +2,7 @@
 
 use sa_mod_manager_wasm_codec_guest::request::{decode_hex, encode_hex, text as request_text};
 use serde_json::{Value, json};
+use std::fmt::Write as _;
 
 fn request_bytes(request: &Value, key: &str) -> Result<Vec<u8>, Value>
 {
@@ -96,7 +97,7 @@ pub(crate) fn handle(request: &Value) -> Value
             serde_json::to_value(sa_mod_manager_gta_sa_save::SaSaveDump::read(&save))
                 .unwrap_or_else(error_json)
         }
-        "enumerate_resolved" =>
+        "list_fields" =>
         {
             let bytes = match request_bytes(request, "bytes_hex")
             {
@@ -108,20 +109,18 @@ pub(crate) fn handle(request: &Value) -> Value
                 Ok(save) => save,
                 Err(error) => return error,
             };
-            let mut entries = Vec::new();
-            for entry in sa_mod_manager_gta_sa_save::enumerate(&save)
+            // A save has some 45,000 fields. An object for each takes more
+            // memory than a module may use, and seconds to build.
+            let mut table = String::new();
+            for field in sa_mod_manager_gta_sa_save::list_fields(&save)
             {
-                let Ok(field) = sa_mod_manager_gta_sa_save::resolve(&save, &entry.address) else
-                {
-                    continue;
-                };
-                entries.push(json!({
-                    "address": entry.address,
-                    "value": entry.value,
-                    "field": field,
-                }));
+                let _ = writeln!(
+                    table,
+                    "{}\t{}\t{}\t{:?}\t{}",
+                    field.address, field.block, field.offset, field.kind, field.text_len
+                );
             }
-            json!({ "entries": entries })
+            json!({ "fields": table })
         }
         "resolve" =>
         {

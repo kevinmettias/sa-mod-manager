@@ -2,12 +2,15 @@
 //! session begins from, and what was kept before them.
 
 use crate::capabilities::SaveMatcher;
-use crate::prelude::{AppError, BTreeMap, Path};
+use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf};
 use crate::workspace::save_sets::{
     DatedSave, ListedSetSave, SaveRecency, SaveSetRevision, SetSave, profile_save_set, read_save_set_index,
     saves_of_revision,
 };
 use super::{SavePolicyOverrides, resolve_save_policy};
+
+/// What a revision says of its origin when an edit in the manager made it.
+const EDITED_REVISION: &str = "edited";
 
 /// One revision with saves in it.
 #[derive(Clone, Debug)]
@@ -29,6 +32,17 @@ pub(crate) struct SetHistory
 {
     pub(crate) set: String,
     pub(crate) revisions: Vec<SetRevisionSaves>,
+    /// The contents that an edit in the manager made, and no game wrote.
+    pub(super) edited: BTreeSet<PathBuf>,
+}
+
+/// One save of a set's history, wherever it was kept first.
+#[derive(Clone, Debug)]
+pub(crate) struct KeptSave
+{
+    pub(crate) listed: ListedSetSave,
+    /// An edit in the manager made it, and not the game.
+    pub(crate) is_edited: bool,
 }
 
 impl SetHistory
@@ -39,24 +53,44 @@ impl SetHistory
         return self.revisions.iter().find(|revision| return revision.is_active);
     }
 
-    /// The save the player had before `shown`, by its date and then by the
-    /// game's own order. A session in which nothing was saved leaves the same
-    /// one again, which is passed over.
-    pub(crate) fn before(&self, shown: &SetSave) -> Option<&ListedSetSave>
+    /// Whether the player had `save` after `other`.
+    pub(crate) fn comes_after(&self, game_root: &Path, save: &SetSave, other: &SetSave) -> bool
     {
-        let saves: Vec<&ListedSetSave> =
-            self.revisions.iter().flat_map(|revision| return revision.saves.iter()).collect();
-        let at = saves.iter().position(|save| return save.save == *shown)?;
-        let current = saves.get(at)?;
-        let earlier: Vec<&ListedSetSave> = saves
-            .iter()
-            .skip(at)
-            .filter(|save| return save.content != current.content && save.written_unix <= current.written_unix)
-            .copied()
+        let timeline = self.timeline(game_root);
+        let place = |save: &SetSave| {
+            let content = self.content_of(save)?;
+            return timeline.iter().position(|kept| return kept.listed.content == content);
+        };
+        return place(save).zip(place(other)).is_some_and(|(save, other)| return save > other);
+    }
+
+    /// The file with the content of one save of the set.
+    pub(crate) fn content_of(&self, save: &SetSave) -> Option<&Path>
+    {
+        let mut saves = self.revisions.iter().flat_map(|revision| return revision.saves.iter());
+        return saves.find(|listed| return listed.save == *save).map(|listed| return listed.content.as_path());
+    }
+
+    /// Every save of the set once, the oldest first. A save that several
+    /// revisions hold, or several files, is told by the oldest of them: what the
+    /// game keeps beside it is then as it was at the time.
+    pub(crate) fn timeline(&self, game_root: &Path) -> Vec<KeptSave>
+    {
+        let mut kept: Vec<&ListedSetSave> = Vec::new();
+        let mut seen = BTreeSet::new();
+        for save in self.revisions.iter().rev().flat_map(|revision| return revision.saves.iter())
+        {
+            if seen.insert(&save.content)
+            {
+                kept.push(save);
+            }
+        }
+        kept.sort_by_key(|save| return save.written_unix);
+        order_equal_times(&mut kept, &SaveRecency::for_game(game_root));
+        return kept
+            .into_iter()
+            .map(|save| return KeptSave { listed: save.clone(), is_edited: self.edited.contains(&save.content) })
             .collect();
-        let dated: Vec<DatedSave> = earlier.iter().map(|save| return dated(save)).collect();
-        let newest = SaveRecency::for_game(&shown.game_root).newest(&dated)?;
-        return earlier.into_iter().find(|save| return save.content == newest.content);
     }
 
     /// The other revisions, the newest first.
@@ -88,6 +122,7 @@ pub(crate) fn profile_set_history(game_root: &Path, profile: &str) -> Result<Opt
     let recency = SaveRecency::for_game(game_root);
     let index = read_save_set_index(game_root, &set)?;
     let first_captures = first_captures(&index.revisions);
+    let mut edited = BTreeSet::new();
     let mut revisions: Vec<SetRevisionSaves> = Vec::new();
     for revision in index.revisions.iter().rev()
     {
@@ -97,9 +132,17 @@ pub(crate) fn profile_set_history(game_root: &Path, profile: &str) -> Result<Opt
         {
             continue;
         }
-        for save in saves.iter_mut().filter(|save| return save.written_unix == 0)
+        for save in &mut saves
         {
-            save.written_unix = save.sha256_in(revision).and_then(|sha256| return first_captures.get(sha256)).copied().unwrap_or(0);
+            let first = save.sha256_in(revision).and_then(|sha256| return first_captures.get(sha256));
+            if save.written_unix == 0
+            {
+                save.written_unix = first.map_or(0, |first| return first.captured_unix);
+            }
+            if first.is_some_and(|first| return first.is_edited)
+            {
+                edited.insert(save.content.clone());
+            }
         }
         let is_active = index.active.as_deref() == Some(revision.id.as_str());
         if let Some(newer) = revisions.last_mut().filter(|newer| return has_same_saves(&newer.saves, &saves))
@@ -122,23 +165,55 @@ pub(crate) fn profile_set_history(game_root: &Path, profile: &str) -> Result<Opt
             saves,
         });
     }
-    return Ok(Some(SetHistory { set, revisions }));
+    return Ok(Some(SetHistory { set, revisions, edited }));
+}
+
+/// How one content came into the set.
+struct FirstCapture
+{
+    captured_unix: u64,
+    /// The revision was made by an edit in the manager.
+    is_edited: bool,
 }
 
 /// When each captured content was first stored. It dates the saves of revisions
 /// that recorded no file times.
-fn first_captures(revisions: &[SaveSetRevision]) -> BTreeMap<&str, u64>
+fn first_captures(revisions: &[SaveSetRevision]) -> BTreeMap<&str, FirstCapture>
 {
-    let mut first = BTreeMap::new();
+    let mut first: BTreeMap<&str, FirstCapture> = BTreeMap::new();
     for revision in revisions
     {
         for file in revision.roots.iter().flat_map(|root| return root.files.iter())
         {
-            let captured = first.entry(file.sha256.as_str()).or_insert(revision.captured_unix);
-            *captured = revision.captured_unix.min(*captured);
+            let captured = first.entry(file.sha256.as_str()).or_insert_with(|| {
+                return FirstCapture {
+                    captured_unix: revision.captured_unix,
+                    is_edited: revision.source == EDITED_REVISION,
+                };
+            });
+            captured.captured_unix = revision.captured_unix.min(captured.captured_unix);
         }
     }
     return first;
+}
+
+/// Put saves of the same second in the game's own order, the oldest first. The
+/// others stay in the order of their times.
+fn order_equal_times(saves: &mut [&ListedSetSave], recency: &SaveRecency)
+{
+    for tied in saves.chunk_by_mut(|left, right| return left.written_unix == right.written_unix)
+    {
+        let mut left = tied.len();
+        while left > 1
+        {
+            let open: Vec<DatedSave> = tied.iter().take(left).map(|save| return dated(save)).collect();
+            let newest = recency.newest(&open).and_then(|newest| {
+                return open.iter().position(|save| return save.content == newest.content);
+            });
+            left = left.saturating_sub(1);
+            tied.swap(newest.unwrap_or(left), left);
+        }
+    }
 }
 
 fn dated(save: &ListedSetSave) -> DatedSave

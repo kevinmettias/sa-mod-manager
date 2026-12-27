@@ -234,6 +234,7 @@ impl SanAndreasModUi
             capture: None,
             window_size: preferences.window_size(),
             prefs_signature: String::new(),
+            views: super::remembered_views::RememberedViews::new(preferences.views),
         };
         ui.refresh();
         // A changed game version re-evaluates every mod's compatibility now,

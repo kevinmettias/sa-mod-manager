@@ -10,7 +10,7 @@ mod prelude;
 pub use self::error::{SaveContext, SaveError};
 pub use self::editor::{
     CopyReport, EditChange, EditReport, FieldEntry, FieldKind, PresetInfo, ResolvedField,
-    SaSaveDump, SaSaveFile, SaveBlock, copy_state, dump_save, edit_save, enumerate, preset_edits,
+    SaSaveDump, SaSaveFile, SaveBlock, copy_state, dump_save, edit_save, enumerate, list_fields, preset_edits,
     preset_list, read_save, resolve, sample_save_for_editing,
 };
 pub use self::editor::copy::copy_state_bytes;

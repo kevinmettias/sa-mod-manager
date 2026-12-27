@@ -10,7 +10,8 @@ use crate::prelude::*;
 use crate::workspace::save_sets::{
     DatedSave, SaveRecency, SaveRootSource, SetSave, profile_save_set, read_save_set_index, saves_of_revision,
 };
-use crate::workspace::save_session::{active_session, has_outside_progress};
+use crate::workspace::integrity::is_inside_folder;
+use crate::workspace::save_session::{SaveSession, active_session, has_outside_progress};
 use super::{SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
 
 /// Where the default save was read from.
@@ -53,6 +54,36 @@ pub(crate) fn resolve_profile_default_save(
     return resolve_default_save_with_policy(game_root, profile_name, &policy);
 }
 
+/// The session that is being played, with its saves in the live folder.
+fn played_session(game_root: &Path) -> Option<SaveSession>
+{
+    return active_session(game_root).filter(|session| return session.state == "materialized");
+}
+
+/// Whether a file lies in the folder a running session plays in, by whichever
+/// name of the folder.
+pub(crate) fn is_in_running_session(game_root: &Path, save: &Path) -> Result<bool, AppError>
+{
+    let Some(session) = played_session(game_root) else
+    {
+        return Ok(false);
+    };
+    let mut folders: Vec<PathBuf> =
+        session.roots.iter().filter(|root| return !root.path.is_empty()).map(|root| return PathBuf::from(&root.path)).collect();
+    if folders.is_empty()
+    {
+        let policy = resolve_save_policy(game_root, &session.profile, &SavePolicyOverrides::default());
+        folders.extend(policy.save_root.folder()?.map(Path::to_path_buf));
+    }
+    let own_folder = save.parent().and_then(|folder| return folder.canonicalize().ok());
+    return Ok(folders.iter().any(|folder| {
+        let is_same_place = own_folder.as_ref().zip(folder.canonicalize().ok()).is_some_and(|(own, played)| {
+            return *own == played || is_inside_folder(own, &played);
+        });
+        return is_same_place || is_inside_folder(save, folder);
+    }));
+}
+
 pub(super) fn resolve_default_save_with_policy(
     game_root: &Path,
     profile_name: &str,
@@ -61,7 +92,7 @@ pub(super) fn resolve_default_save_with_policy(
 {
     let rules = policy.save_rules();
 
-    let session = active_session(game_root).filter(|session| return session.state == "materialized");
+    let session = played_session(game_root);
     if let Some(session) = session.as_ref().filter(|session| return session.profile == profile_name)
     {
         let root = session
@@ -462,6 +493,10 @@ mod tests
         assert_eq!(save.origin, DefaultSaveOrigin::LiveSession { profile: "p".to_string() });
         assert_eq!(save.path, save_path);
         assert_eq!(save.bytes, b"live session bytes");
+        assert!(is_in_running_session(&root, &save_path).fixture("ask about the played save"));
+        let differently = live.join("..").join(live.file_name().expect("the live folder has a name")).join("new.b");
+        assert!(is_in_running_session(&root, &differently).fixture("ask about a file that is not there yet"));
+        assert!(!is_in_running_session(&root, &root.join("copy.b")).fixture("ask about a copy elsewhere"));
 
         let shared = resolve_default_save_with_policy(&root, "q", &policy)
             .fixture("resolve another profile's default save")

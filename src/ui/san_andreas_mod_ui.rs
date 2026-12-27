@@ -12,6 +12,7 @@ mod managed_launch;
 mod save_panel;
 mod save_editor;
 mod save_marks;
+mod save_history;
 mod save_since;
 mod save_source;
 mod panel_load;
@@ -19,6 +20,9 @@ mod completion_panel;
 mod map_panel;
 mod map_camera;
 mod map_picture;
+mod map_pins;
+mod map_route;
+mod remembered_views;
 mod map_textures;
 mod window_capture;
 mod profile_panel;
@@ -42,14 +46,21 @@ pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
-pub(super) use self::save_editor::{RawTreeLine, SaveEditorState, SaveEditorLoaded, SaveEditorPackage, SaveEditorRow, SaveEditorTab};
+pub(super) use self::save_editor::{
+    ComparedSave, EditReview, FieldDifference, RawTreeLine, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorPackage,
+    SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
+};
 pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};
 pub(super) use self::save_marks::Wish;
-pub(super) use self::save_since::{ChangedItem, SincePanelState};
+pub(super) use self::save_history::HistoryPanelState;
+pub(super) use self::save_since::SincePanelState;
 pub(super) use self::map_panel::{MapPanelState, MapReading, ShownMap};
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
+pub(super) use self::map_pins::PinBoard;
+pub(super) use self::map_route::{MapRoute, RouteStop};
+pub(super) use self::remembered_views::GameView;
 pub(super) use self::save_source::{SaveLabel, SavePlace, SaveSource};
 pub(crate) use self::window_capture::{CaptureRequest, run_ui_capture};
 pub(super) use self::save_watch::SaveWatchState;
@@ -356,6 +367,8 @@ pub(super) struct SanAndreasModUi
     capture: Option<window_capture::WindowCapture>,
     window_size: [f32; WINDOW_DIMENSIONS],
     prefs_signature: String,
+    /// How the map and the checklist of each game were left.
+    views: remembered_views::RememberedViews,
 }
 
 

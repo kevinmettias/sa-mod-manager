@@ -59,7 +59,8 @@ impl Scratch
             .expect("run the built manager binary");
         if !output.status.success()
         {
-            return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+            // A program that was stopped says nothing; its exit code does.
+            return Err(format!("{}: {}", output.status, String::from_utf8_lossy(&output.stderr)));
         }
         return serde_json::from_slice(&output.stdout).map_err(|err| return format!("it did not print JSON: {err}"));
     }

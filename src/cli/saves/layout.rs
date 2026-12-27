@@ -3,12 +3,12 @@
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{ItemFields, ProgressLayout, items_label, load_progress_of};
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Endian};
-use crate::capabilities::save_layout::{SaveFormat, SaveLayout, parse_save_layout, unique_package_layout};
+use crate::capabilities::save_layout::{FittedPreset, SaveFormat, SaveLayout, Transfer, parse_save_layout, unique_package_layout};
 use crate::capabilities::package_store::PackageSet;
 use crate::capabilities::{
     AnnotatedLayout, PackageOutcome, PackageRoots, UsedPackage, load_packages, platform_package_roots,
 };
-use crate::prelude::{AppError, BTreeMap, Path, PathBuf, fs};
+use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 /// What a saves command (`inspect`, `get`, `patch`) does with a file.
@@ -62,6 +62,13 @@ impl SaveRoute
         return Ok(annotated);
     }
 
+    /// Every field with its value as it is shown, by its address.
+    pub(super) fn named_values(&self, bytes: &[u8]) -> Result<Vec<(String, String)>, AppError>
+    {
+        let annotated = self.interpret(bytes)?;
+        return Ok(annotated.fields.iter().map(|field| return (field.path.clone(), field.shown())).collect());
+    }
+
     /// Whether the package's codec reads the file, and checks it, first.
     pub(crate) fn is_decoded(&self) -> bool
     {
@@ -80,6 +87,18 @@ impl SaveRoute
     pub(crate) fn progress_of(&self, annotated: &AnnotatedLayout) -> Result<Option<ProgressLayout>, AppError>
     {
         return load_progress_of(annotated, &self.codec_root);
+    }
+
+    /// The package's presets that find something to set in an interpreted save.
+    pub(crate) fn presets_for(&self, annotated: &AnnotatedLayout) -> Result<Vec<FittedPreset>, AppError>
+    {
+        return self.save_format()?.presets_for(annotated);
+    }
+
+    /// How each field of an interpreted save goes over to another save.
+    pub(crate) fn transfers(&self, annotated: &AnnotatedLayout) -> Result<Vec<Transfer>, AppError>
+    {
+        return Ok(self.save_format()?.transfers(annotated));
     }
 
     /// Interpret bytes that [`Self::decode_bytes`] returned.
@@ -491,23 +510,7 @@ pub(super) fn display_value(value: &serde_json::Value) -> String
 /// places its scale declares (`scale = 0.01` prints `61791.00`).
 pub(crate) fn display_field(field: &AnnotatedField) -> String
 {
-    if let Some(scale) = field.scale
-        && scale.is_finite()
-        && scale > 0.0
-        && let serde_json::Value::Number(number) = &field.value
-        && let Some(value) = number.as_f64()
-    {
-        let decimals = scale_decimals(scale);
-        return format!("{:.*}", decimals, value);
-    }
-    return display_value(&field.value);
-}
-
-fn scale_decimals(scale: f64) -> usize
-{
-    let text = format!("{scale:.10}");
-    let trimmed = text.trim_end_matches('0').trim_end_matches('.');
-    return trimmed.split_once('.').map_or(0, |(_, fraction)| return fraction.len());
+    return field.shown();
 }
 
 fn endian_name(endian: Endian) -> &'static str

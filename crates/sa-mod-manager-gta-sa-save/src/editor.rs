@@ -21,7 +21,7 @@ pub mod world;
 use crate::prelude::*;
 use std::path::Path;
 
-pub use address::{FieldEntry, FieldKind, ResolvedField, enumerate, resolve};
+pub use address::{FieldEntry, FieldKind, ResolvedField, enumerate, list_fields, resolve};
 pub use copy::{CopyReport, copy_state};
 pub use edit::{EditChange, EditReport, edit_save};
 pub use fixture::sample_save_for_editing;

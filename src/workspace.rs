@@ -406,8 +406,9 @@ pub(crate) use save_sets::{
 pub(crate) use saves::DocumentsAt;
 pub(crate) use saves::{
     RunSnapshot, SaveFile, SavePolicyOverrides, discover_save_root_for_rules,
-    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, resolve_default_save, resolve_profile_default_save,
+    observe_saves_for_journal, prune_save_snapshots, resolve_save_policy, DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save, resolve_profile_default_save,
     scan_saves_for_rules, set_profile_save_policy, snapshot_saves, SetHistory, SetRevisionSaves, profile_set_history,
+    LeftOutSave, ProgressAtSave, SaveReading, SetProgress, ShownSave, save_before,
 };
 pub(crate) use saves_reconstruction::{
     SaveProfileRecord, SaveReconstruction, SaveSnapshotSummary, SnapshotOrigin, list_save_snapshots, profile_for_save, record_current_saves, save_history,
