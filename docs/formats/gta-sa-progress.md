@@ -293,6 +293,33 @@ gets the name of its city or county.
 - For the 100 tags, 150 pickups, 70 stunt jumps and 53 territories the names are those
   the checklist already had.
 
+## What opens when, and what ends
+
+[`story.toml`](../../packages/gta-sa/story.toml) says after what each item of the checklist opens and what
+ends it. It was read from `main.scm`, the engine (gta-reversed) and, as a second opinion, guides.
+
+| What | How the game decides it |
+|---|---|
+| Missions | each contact has a counter of finished missions, and its script tests the counters of the others before it offers the next one |
+| Catalina's robberies | the first is offered at one place, the other three at her hut, which waits for the scene with Cesar at the trailer park |
+| Breaking the Bank | asks for Millie's key card: she gives it at 35% of her own progress, and it can be taken from her place when she has left or is dead |
+| End of the Line | more than 34% of the 53 districts, which is 19 |
+| Schools | driving, boat and bike school with one call after Deconstruction; the pilot school with the airfield, after Verdant Meadows |
+| Closed parts of the map | four stars on foot or in a vehicle, not while swimming: San Fierro, Whetstone and western Flint County until The Green Sabre; Las Venturas, Bone County and Tierra Robada until Yay Ka-Boom-Boom. What lies or starts there opens with that mission here, each collectible by its own place |
+| Shooting range | shut from the second mission until Doberman; the third weapon asks for the first unlocked city, the fourth for the second |
+| Races of the tournaments | one call after the driving school and Verdant Meadows |
+
+Only two things can be lost for good: **Denise and Millie**. Their progress is `-100` when they have left and
+`-999` when they are dead, and they never come back. Nothing decides when that happens, so the checklist says
+"at any time" and does not put them before a mission. The other four return.
+
+Two things pause. The Green Sabre gives all 53 districts to the enemy and stops the gang wars; Home Coming
+starts them again. The robberies wait while the story is in the city.
+
+Not proven: guides disagree whether tags count before Tagging Up Turf (nothing in the script or the engine
+locks them, so they are open from the start), and some calls come an hour of game time after the mission
+that is named here.
+
 ## Where the player saved
 
 `player[0].x` and `player[0].y` (block 2). Outside, that is where CJ stands: the

@@ -3,7 +3,7 @@
 
 use crate::capabilities::progress::{
     ChangedItem, ChecklistKind, Evaluated, ManualMarks, NeededPart, ProgressLayout, ProgressReport, SaveChecklist,
-    SaveToCheck, can_lead_to, changed_items, done_on_the_way, load_checklist,
+    SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist,
 };
 use crate::prelude::{AppError, BTreeSet, Path, PathBuf};
 use crate::workspace::save_sets::{ListedSetSave, SetSave};
@@ -21,6 +21,12 @@ pub struct SaveReading
 
 impl SaveReading
 {
+    /// Where the save stands in the story, when its package says.
+    pub fn story(&self) -> Option<&StoryStanding>
+    {
+        return self.report.story.as_ref();
+    }
+
     /// Read a save of a save set with the file the game keeps beside it, as
     /// both were at the time.
     pub fn of(save: &SetSave, codec_root: &Path) -> Result<Self, AppError>

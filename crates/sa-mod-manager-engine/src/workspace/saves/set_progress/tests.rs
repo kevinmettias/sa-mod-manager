@@ -206,6 +206,7 @@ fn evaluated(checklist: &str, points: &Range<usize>, turf: usize) -> SaveReading
         true_percent_by_item: 0.0,
         true_percent_by_category: 0.0,
         categories: categories.collect(),
+        story: None,
     };
     return SaveReading { kind: ChecklistKind::new(None, &progress), progress, report };
 }

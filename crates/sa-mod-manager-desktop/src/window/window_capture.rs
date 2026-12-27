@@ -126,6 +126,7 @@ fn apply_view(
         }
         "zoom" => ui.map_panel.camera.zoom = view_number(key, value)?,
         "only-missing" => ui.map_panel.only_missing = value == "true",
+        "now" => ui.map_panel.only_now = value == "true",
         // Planned once the map is read, from where the player saved.
         "route" => ui.map_panel.route_wanted = value == "true",
         // Shown and not kept: a picture sets no pin.
@@ -154,6 +155,9 @@ fn apply_view(
         {
             ui.completion.filter = match value
             {
+                "now" => ChecklistFilter::Now,
+                "ending" => ChecklistFilter::Ending,
+                "missed" => ChecklistFilter::Missed,
                 "all" => ChecklistFilter::All,
                 "done" => ChecklistFilter::Done,
                 _ => ChecklistFilter::ToDo,
@@ -167,6 +171,7 @@ fn apply_view(
             {
                 "district" => (ChecklistGrouping::Area, false),
                 "nearest" => (ChecklistGrouping::Nearest, true),
+                "story" => (ChecklistGrouping::Story, false),
                 _ => (ChecklistGrouping::Category, false),
             };
         }

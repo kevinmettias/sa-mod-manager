@@ -13,19 +13,23 @@ pub(super) fn exported_list(
 ) -> ExportedChecklist
 {
     let mut exported = ExportedChecklist::headed(&checklist.data.progress, &checklist.report, &checklist.save.file_name());
-    exported.notes.push(what_is_listed(panel, grouping, checklist.data.progress.tells_needed()));
-    exported.notes.extend(groups.iter().filter_map(|group| return group.note.clone()));
-    exported.groups = groups.iter().filter(|group| return !group.items.is_empty()).map(ItemGroup::exported).collect();
+    exported.notes.push(what_is_listed(panel, grouping, checklist.data.progress.tells_needed(), checklist.report.story.is_some()));
+    let groups = groups.iter().filter(|group| return !group.items.is_empty());
+    exported.notes.extend(groups.clone().filter_map(|group| return Some(format!("{}: {}", group.name, group.note.as_ref()?))));
+    exported.groups = groups.map(ItemGroup::exported).collect();
     return exported;
 }
 
-fn what_is_listed(panel: &CompletionPanelState, grouping: ChecklistGrouping, tells_needed: bool) -> String
+fn what_is_listed(panel: &CompletionPanelState, grouping: ChecklistGrouping, tells_needed: bool, has_story: bool) -> String
 {
     let mut listed = format!(
         "Listed: {}, {}",
-        match panel.filter
+        match panel.filter.where_told(has_story)
         {
             ChecklistFilter::ToDo => "what is left to do",
+            ChecklistFilter::Now => "what can be done now",
+            ChecklistFilter::Ending => "what can be done now and ends later in the story",
+            ChecklistFilter::Missed => "what can no longer be done",
             ChecklistFilter::All => "everything",
             ChecklistFilter::Done => "what is done",
         },
@@ -34,6 +38,7 @@ fn what_is_listed(panel: &CompletionPanelState, grouping: ChecklistGrouping, tel
             ChecklistGrouping::Category => "by category",
             ChecklistGrouping::Area => "by district",
             ChecklistGrouping::Nearest => "the nearest first",
+            ChecklistGrouping::Story => "by the part of the story it opens in",
         }
     );
     if panel.counted_only && tells_needed
@@ -84,16 +89,22 @@ mod tests
     fn the_file_says_what_the_list_leaves_out()
     {
         let mut panel = CompletionPanelState::default();
-        let by_category = what_is_listed(&panel, ChecklistGrouping::Category, true);
+        let by_category = what_is_listed(&panel, ChecklistGrouping::Category, true, true);
         assert_eq!(by_category, "Listed: what is left to do, by category");
         panel.filter = ChecklistFilter::All;
         panel.counted_only = true;
         panel.search = " tag ".to_string();
         assert_eq!(
-            what_is_listed(&panel, ChecklistGrouping::Area, true),
+            what_is_listed(&panel, ChecklistGrouping::Area, true, true),
             "Listed: everything, by district, only what the game's own 100% needs, found with \"tag\""
         );
-        let untold = what_is_listed(&panel, ChecklistGrouping::Area, false);
+        let untold = what_is_listed(&panel, ChecklistGrouping::Area, false, true);
         assert_eq!(untold, "Listed: everything, by district, found with \"tag\"");
+        panel.search.clear();
+        panel.filter = ChecklistFilter::Ending;
+        let ending = what_is_listed(&panel, ChecklistGrouping::Story, false, true);
+        assert_eq!(ending, "Listed: what can be done now and ends later in the story, by the part of the story it opens in");
+        // A game that tells no story lists what is left instead.
+        assert_eq!(what_is_listed(&panel, ChecklistGrouping::Category, false, false), "Listed: what is left to do, by category");
     }
 }

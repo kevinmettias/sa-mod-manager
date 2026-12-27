@@ -1,0 +1,332 @@
+//! The `story.toml` file, strictly parsed. Every reference has to name an item
+//! of the checklist or an event of the same file.
+
+use crate::prelude::*;
+use super::{Need, Story, StoryEvent, StoryPart, Window, item_key};
+use super::super::schema::ProgressLayout;
+use super::super::state_schema::{StateSchema, resolve_event_state};
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoryFile
+{
+    #[serde(default, rename = "story_part")]
+    parts: Vec<PartSchema>,
+    #[serde(default, rename = "story_event")]
+    events: Vec<EventSchema>,
+    #[serde(default, rename = "available")]
+    windows: Vec<WindowSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartSchema
+{
+    id: String,
+    name: String,
+    items: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EventSchema
+{
+    id: String,
+    name: String,
+    #[serde(default)]
+    decided_in: Vec<String>,
+    state: StateSchema,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WindowSchema
+{
+    items: Vec<String>,
+    #[serde(default)]
+    after: Vec<NeedSchema>,
+    #[serde(default)]
+    after_any: Vec<NeedSchema>,
+    #[serde(default)]
+    until: Vec<String>,
+    /// Each of the items opens after the one before it.
+    #[serde(default)]
+    in_order: bool,
+    note: Option<String>,
+}
+
+/// A reference, all of which has to be done, or a number of several.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum NeedSchema
+{
+    All(String),
+    Some(SomeSchema),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SomeSchema
+{
+    of: Vec<String>,
+    done: usize,
+}
+
+/// Read a package's `story.toml` for its checklist.
+pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppError>
+{
+    let file: StoryFile = toml::from_str(text).map_err(|err| return invalid(&err.to_string()))?;
+    if file.windows.is_empty()
+    {
+        return Err(invalid("it declares no [[available]] table"));
+    }
+    let references = References::new(progress, &file.events)?;
+    let mut story = Story::default();
+    let mut seen = BTreeSet::new();
+    for part in &file.parts
+    {
+        if part.id.is_empty() || part.name.is_empty() || !seen.insert(part.id.as_str())
+        {
+            return Err(invalid(&format!("story part `{}` needs an id of its own and a name", part.id)));
+        }
+        story.parts.push(StoryPart {
+            id: part.id.clone(),
+            name: part.name.clone(),
+            items: references.items(&part.items)?,
+        });
+    }
+    for event in &file.events
+    {
+        story.events.push(StoryEvent {
+            key: event_key(&event.id),
+            name: event.name.clone(),
+            decided_in: references.items(&event.decided_in)?,
+            state: resolve_event_state(&event.id, &event.state)?,
+        });
+    }
+    for window in &file.windows
+    {
+        let items = references.items(&window.items)?;
+        let shared = Window {
+            after: references.needs(&window.after)?,
+            after_any: references.needs(&window.after_any)?,
+            until: references.all(&window.until)?,
+            note: window.note.clone(),
+        };
+        if window.in_order
+        {
+            let mut before = None;
+            for key in items
+            {
+                let mut step = shared.clone();
+                step.after.extend(before.map(|before| return Need { of: vec![before], done: 1 }));
+                before = Some(key.clone());
+                story.add_window(step, vec![key]);
+            }
+        }
+        else
+        {
+            story.add_window(shared, items);
+        }
+    }
+    story.opens_in = opening_parts(&story);
+    return Ok(story);
+}
+
+fn event_key(id: &str) -> String
+{
+    return item_key("event", id);
+}
+
+fn invalid(reason: &str) -> AppError
+{
+    return AppError::Usage(format!("invalid story.toml: {reason}"));
+}
+
+/// Every key a reference can mean, items in the order of the checklist.
+struct References
+{
+    items: Vec<String>,
+    events: Vec<String>,
+}
+
+impl References
+{
+    fn new(progress: &ProgressLayout, events: &[EventSchema]) -> Result<Self, AppError>
+    {
+        let items = progress
+            .categories
+            .iter()
+            .flat_map(|category| return category.items.iter().map(|item| return item_key(&category.id, &item.id)))
+            .collect();
+        let mut keys = Vec::new();
+        for event in events
+        {
+            let key = event_key(&event.id);
+            if event.id.is_empty() || event.name.is_empty() || keys.contains(&key)
+            {
+                return Err(invalid(&format!("story event `{}` needs an id of its own and a name", event.id)));
+            }
+            keys.push(key);
+        }
+        return Ok(Self { items, events: keys });
+    }
+
+    /// The keys that the patterns name, each once.
+    fn all(&self, patterns: &[String]) -> Result<Vec<String>, AppError>
+    {
+        return named_by(patterns, self.items.iter().chain(&self.events));
+    }
+
+    fn items(&self, patterns: &[String]) -> Result<Vec<String>, AppError>
+    {
+        return named_by(patterns, self.items.iter());
+    }
+
+    fn needs(&self, needs: &[NeedSchema]) -> Result<Vec<Need>, AppError>
+    {
+        return needs
+            .iter()
+            .map(|need| {
+                let (patterns, done) = match need
+                {
+                    NeedSchema::All(pattern) => (std::slice::from_ref(pattern), None),
+                    NeedSchema::Some(some) => (some.of.as_slice(), Some(some.done)),
+                };
+                let of = self.all(patterns)?;
+                let done = done.unwrap_or(of.len());
+                if done == 0 || done > of.len()
+                {
+                    return Err(invalid(&format!("`{}`: {done} of {} items cannot be asked for", patterns.join("`, `"), of.len())));
+                }
+                return Ok(Need { of, done });
+            })
+            .collect();
+    }
+}
+
+fn named_by<'k>(patterns: &[String], keys: impl Iterator<Item = &'k String> + Clone) -> Result<Vec<String>, AppError>
+{
+    let mut named: Vec<String> = Vec::new();
+    for pattern in patterns
+    {
+        let before = named.len();
+        let mut names_any = false;
+        for key in keys.clone().filter(|key| return matches_pattern(pattern, key))
+        {
+            names_any = true;
+            if !named.get(..before).is_some_and(|named| return named.contains(key))
+            {
+                named.push(key.clone());
+            }
+        }
+        if !names_any
+        {
+            return Err(invalid(&format!("`{pattern}` names no item of the checklist and no event")));
+        }
+    }
+    return Ok(named);
+}
+
+/// Whether `text` is what `pattern` says, where `*` stands for any characters.
+fn matches_pattern(pattern: &str, text: &str) -> bool
+{
+    let Some((start, rest)) = pattern.split_once('*') else
+    {
+        return pattern == text;
+    };
+    let Some(text) = text.strip_prefix(start) else
+    {
+        return false;
+    };
+    let tails = text.char_indices().map(|(at, _)| return at).chain(std::iter::once(text.len()));
+    return tails.into_iter().any(|at| return text.get(at..).is_some_and(|tail| return matches_pattern(rest, tail)));
+}
+
+/// In which part each item opens: the last part that what it needs lies in.
+/// Something that needs nothing is there from the first part on.
+fn opening_parts(story: &Story) -> BTreeMap<String, usize>
+{
+    let mut parts: BTreeMap<String, usize> = BTreeMap::new();
+    for (index, part) in story.parts.iter().enumerate()
+    {
+        for key in &part.items
+        {
+            parts.entry(key.clone()).or_insert(index);
+        }
+    }
+    let mut open: BTreeSet<&str> = BTreeSet::new();
+    for key in story.windows_of.keys()
+    {
+        opening_part(story, key, &mut parts, &mut open);
+    }
+    return parts;
+}
+
+fn opening_part<'s>(story: &'s Story, key: &'s str, parts: &mut BTreeMap<String, usize>, asked: &mut BTreeSet<&'s str>) -> usize
+{
+    if let Some(part) = parts.get(key)
+    {
+        return *part;
+    }
+    // Items that wait for each other never open; they stand in the first part.
+    if !asked.insert(key)
+    {
+        return 0;
+    }
+    let mut first = None;
+    let windows: Vec<&'s Window> = story.windows_of(key).collect();
+    for window in windows
+    {
+        let mut part = 0;
+        for need in &window.after
+        {
+            part = part.max(part_of_need(story, need, parts, asked));
+        }
+        let any = window.after_any.iter().map(|need| return part_of_need(story, need, parts, asked)).min();
+        part = part.max(any.unwrap_or(0));
+        first = Some(first.map_or(part, |first: usize| return first.min(part)));
+    }
+    let part = first.unwrap_or(0);
+    parts.insert(key.to_string(), part);
+    return part;
+}
+
+/// The part in which a need can be met: that of its last item in story order,
+/// or, where some are enough, of the one that makes them enough.
+fn part_of_need<'s>(story: &'s Story, need: &'s Need, parts: &mut BTreeMap<String, usize>, asked: &mut BTreeSet<&'s str>) -> usize
+{
+    let mut of: Vec<usize> = need
+        .of
+        .iter()
+        .map(|key| {
+            return match story.event(key)
+            {
+                // An event is decided in the story, too.
+                Some(event) => event.decided_in.iter().map(|key| return opening_part(story, key, parts, asked)).min().unwrap_or(0),
+                None => opening_part(story, key, parts, asked),
+            };
+        })
+        .collect();
+    of.sort_unstable();
+    return need.done.checked_sub(1).and_then(|last| return of.get(last).copied()).unwrap_or(0);
+}
+
+#[cfg(test)]
+mod pattern_tests
+{
+    use super::matches_pattern;
+
+    #[test]
+    fn a_star_stands_for_any_characters()
+    {
+        for (pattern, text) in [("a/b", "a/b"), ("a/*", "a/b"), ("*/b", "a/b"), ("a/x*z", "a/xyz"), ("a/x*", "a/x"), ("*", "")]
+        {
+            assert!(matches_pattern(pattern, text), "`{pattern}` `{text}`");
+        }
+        for (pattern, text) in [("a/b", "a/bc"), ("a/*", "ab/c"), ("a/x*z", "a/xy"), ("*b", "a/c")]
+        {
+            assert!(!matches_pattern(pattern, text), "`{pattern}` `{text}`");
+        }
+    }
+}

@@ -159,8 +159,33 @@ pub(crate) enum ChecklistFilter
     /// Everything that is not done yet, unknown items included.
     #[default]
     ToDo,
+    /// What is left and can be done at this point of the story.
+    Now,
+    /// What can be done now and no longer later in the story.
+    Ending,
+    /// What can no longer be done.
+    Missed,
     All,
     Done,
+}
+
+impl ChecklistFilter
+{
+    /// The filter for a checklist that may say nothing about the story.
+    pub(crate) fn where_told(self, has_story: bool) -> Self
+    {
+        return match self
+        {
+            _ if self.is_told_by_the_story() && !has_story => Self::ToDo,
+            _ => self,
+        };
+    }
+
+    /// Whether only a checklist with a story can be filtered this way.
+    pub(crate) fn is_told_by_the_story(self) -> bool
+    {
+        return matches!(self, Self::Now | Self::Ending | Self::Missed);
+    }
 }
 
 /// How the checklist's items are put together.
@@ -173,6 +198,8 @@ pub(crate) enum ChecklistGrouping
     Area,
     /// One list, starting from where the player saved.
     Nearest,
+    /// By the part of the story in which they can first be done.
+    Story,
 }
 
 #[derive(Default)]

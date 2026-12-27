@@ -2,11 +2,16 @@
 //! the marker shapes that tell the map's categories apart, and progress bars.
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
-use crate::capabilities::world_map::MarkerState;
+use crate::capabilities::progress::{Availability, Urgency};
+use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 const DONE: Color32 = Color32::from_rgb(92, 184, 92);
 const MISSING: Color32 = Color32::from_rgb(240, 110, 60);
 const UNKNOWN: Color32 = Color32::from_rgb(150, 156, 168);
+const ENDS_NEXT: Color32 = Color32::from_rgb(255, 204, 64);
+const ENDS_SOON: Color32 = Color32::from_rgb(232, 184, 74);
+const ENDS_LATER: Color32 = Color32::from_rgb(196, 168, 108);
+const MISSED: Color32 = Color32::from_rgb(214, 104, 112);
 
 /// The room one mark takes in a line of text.
 const MARK_CELL: f32 = 16.0;
@@ -25,6 +30,56 @@ pub(super) fn state_color(state: MarkerState) -> Color32
         MarkerState::Done => DONE,
         MarkerState::Missing => MISSING,
         MarkerState::Unknown => UNKNOWN,
+    };
+}
+
+/// The colour of something that ends, by how soon.
+pub(super) fn urgency_color(urgency: Urgency) -> Color32
+{
+    return match urgency
+    {
+        Urgency::Next => ENDS_NEXT,
+        Urgency::Near => ENDS_SOON,
+        Urgency::Far => ENDS_LATER,
+    };
+}
+
+/// The colour of a marker: its state, and paler when the story does not let it
+/// be done now.
+pub(super) fn marker_color(marker: &MapMarker) -> Color32
+{
+    return match marker.standing.as_ref().map(|standing| return &standing.availability)
+    {
+        Some(Availability::Later(_)) if marker.state != MarkerState::Done => COMES_LATER,
+        Some(Availability::Missed { .. }) if marker.state != MarkerState::Done => MISSED,
+        _ => state_color(marker.state),
+    };
+}
+
+/// What comes later in the story, on the map.
+pub(super) const COMES_LATER: Color32 = Color32::from_rgb(150, 116, 104);
+
+/// The ring around a marker whose time ends; none around the others.
+pub(super) fn ending_ring(marker: &MapMarker) -> Option<Stroke>
+{
+    let ending = marker.standing.as_ref()?.availability.ending()?;
+    return Some(Stroke::new(2.0_f32, urgency_color(ending.urgency())));
+}
+
+pub(super) fn missed_color() -> Color32
+{
+    return MISSED;
+}
+
+/// The colour that tells an item apart by when it can be done; none for one
+/// that can be done now and stays.
+pub(super) fn availability_color(availability: &Availability) -> Option<Color32>
+{
+    return match availability
+    {
+        Availability::Now { .. } => availability.ending().map(|ending| return urgency_color(ending.urgency())),
+        Availability::Missed { .. } => Some(MISSED),
+        Availability::Later(_) | Availability::Unsaid => None,
     };
 }
 
@@ -186,6 +241,20 @@ pub(super) fn mark_icon(ui: &mut egui::Ui, mark: CategoryMark, color: Color32) -
     let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), egui::Sense::hover());
     mark.paint(ui.painter(), cell.center(), LIST_MARK, color);
     return response;
+}
+
+/// A mark with the word that explains it, which stay on one line.
+pub(super) fn legend_entry(ui: &mut egui::Ui, color: Color32, word: &str)
+{
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let text = ui.painter().layout_no_wrap(word.to_string(), font, color).size().x;
+    let gap = ui.spacing().item_spacing.x;
+    if ui.available_size_before_wrap().x < MARK_CELL + gap + text
+    {
+        ui.end_row();
+    }
+    mark_icon(ui, CategoryMark::PLAIN, color);
+    ui.weak(word);
 }
 
 /// The checklist's own icon, framed when the user asked for another state: a filled dot with a tick when done, an empty ring

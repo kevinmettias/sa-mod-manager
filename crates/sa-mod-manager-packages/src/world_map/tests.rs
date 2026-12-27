@@ -775,6 +775,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             state: MarkerState::Done,
             world: Some(world),
             area: None,
+            standing: None,
         };
     };
     let markers = [marker("home-1", [1.0, 1.0]), marker("home-2", [3.0, 4.0])];
@@ -809,6 +810,7 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             state: MarkerState::Missing,
             world,
             area: None,
+            standing: None,
         };
     };
     let mut markers = vec![

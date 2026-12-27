@@ -553,6 +553,27 @@ safes, demolition derby options and seen FUZZ crimes, but no level of these.
 The totals are the `Level` entries of the diversion's own table (`ambulance.xtbl`
 and so on). The owner's profile holds 10 for ambulance and 5 for taxi.
 
+## What opens when
+
+[`story.toml`](../../packages/saints-row-2/story.toml) says after what each item of the checklist opens.
+Nothing in this game can be missed, so no item there ends.
+
+| What | Where it is written |
+|---|---|
+| Missions and strongholds | `Prerequisites` in `sr2_city_missions.xtbl`, the same in the stock game and with Gentlemen of the Row. The "unlocked" bits of 24 saves agree in all but one mission, Revelation, which code opens instead of the table: the three tapes, then the Julius file, then the call |
+| Activities, first level | the success scripts of the third and fifth mission, `tss02.lua` and `tss04.lua`; each further level opens with the one before it |
+| Races, chop shops, hitman lists, tags, stunt jumps, secret areas, diversions | one switch in the program, turned on with `tss02` |
+| Demolition derby, the special one | the program opens it with level 6 of the derby |
+| Cribs | `cribs.xtbl`; buying opens with `tss02` |
+| Territories | `Hood` under the rewards in the mission table: each comes with the mission that hands it over |
+
+Why nothing ends: no script and no code locks a mission, a stronghold or an activity again; a hood is not
+lost when a pushback is; and the city goes on after the last mission. Two places change for good, the
+laboratory of "Burning Down the House" and the top of the Ultor tower, and no collectible is inside either.
+
+Not proven: that CDs and barnstorming are open after the first mission (no switch was found, so they may
+open one mission later), and that CD 41, outside the burned laboratory, can still be taken afterwards.
+
 ## Collectible positions
 
 CD positions are `$Navpoint` entries `cds_sr2_city_01` … `_50` in

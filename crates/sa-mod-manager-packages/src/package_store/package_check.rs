@@ -274,7 +274,7 @@ fn manifest_problems(table: &toml::Table) -> Vec<String>
 }
 
 /// Read one capability file the way the host does, for its error alone. The
-/// loader leaves `save-layout`, `progress` and `world-map` until a save or a map
+/// loader leaves `save-layout`, `progress`, `story` and `world-map` until a save or a map
 /// is opened, where a mistake in them shows only then.
 fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<(), String>
 {
@@ -315,8 +315,22 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
             .map_err(|err| return err.to_string()),
         // Its item lists can come from a codec that needs the game folder.
         "progress" => super::parse_toml_table(path).map(drop),
+        "story" => read_story(directory, path),
         _ => Ok(()),
     };
+}
+
+/// A story names the items of the package's checklist. Where those come from
+/// the game's own files, which are not at hand here, only the form is checked.
+fn read_story(directory: &Path, path: &Path) -> Result<(), String>
+{
+    super::parse_toml_table(path)?;
+    let checklist = directory.join("progress.toml");
+    if !checklist.is_file()
+    {
+        return Err("story.toml: it needs a `progress.toml`, whose items it names".to_string());
+    }
+    return crate::progress::check_story(&read_text(path)?, &read_text(&checklist)?).map_err(|err| return err.to_string());
 }
 
 fn read_text(path: &Path) -> Result<String, String>

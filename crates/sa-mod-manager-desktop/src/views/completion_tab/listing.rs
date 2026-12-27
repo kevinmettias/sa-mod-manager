@@ -3,7 +3,8 @@
 
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
 use super::super::state_marks::share_of;
-use crate::capabilities::progress::{CategoryProgress, ExportedGroup, ExportedItem, NeededPart};
+use super::story_card;
+use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
 
 /// How many items the list of the nearest ones shows.
@@ -13,6 +14,8 @@ const NEAREST_DRAWN: usize = 200;
 const NO_PLACE: &str = "Place not known";
 /// The group of items that lie in no district.
 const NO_AREA: &str = "Outside every district";
+/// The group of items that the package ties to no part of the story.
+const NO_PART: &str = "In no part of the story";
 
 /// One item as the checklist lists it.
 pub(super) struct ListedItem
@@ -27,6 +30,8 @@ pub(super) struct ListedItem
     pub(super) is_needed: Option<bool>,
     /// What stands behind the name: the district, or the category.
     pub(super) hint: String,
+    /// When it can be done; `None` when it is done or the package does not say.
+    pub(super) standing: Option<ItemStanding>,
 }
 
 /// Items under one heading.
@@ -68,6 +73,7 @@ impl ItemGroup
                 },
                 place: item.place.clone(),
                 is_needed: item.is_needed,
+                standing: item.standing.clone(),
             };
         });
         return ExportedGroup { name: self.name.clone(), done: self.done, total: self.total, items: items.collect() };
@@ -87,13 +93,22 @@ pub(super) struct ListingRequest<'a>
 
 impl ListingRequest<'_>
 {
-    fn lets_through(&self, state: MarkerState) -> bool
+    fn lets_through(&self, item: &Seen<'_>) -> bool
     {
+        let is_done = item.state == MarkerState::Done;
+        let availability = item.standing.map(|standing| return &standing.availability);
         return match self.filter
         {
-            ChecklistFilter::ToDo => state != MarkerState::Done,
+            ChecklistFilter::ToDo => !is_done,
+            // What the package or the save says nothing about may well be open.
+            ChecklistFilter::Now =>
+            {
+                !is_done && !matches!(availability, Some(Availability::Later(_) | Availability::Missed { .. }))
+            }
+            ChecklistFilter::Ending => availability.and_then(Availability::ending).is_some(),
+            ChecklistFilter::Missed => matches!(availability, Some(Availability::Missed { .. })),
             ChecklistFilter::All => true,
-            ChecklistFilter::Done => state == MarkerState::Done,
+            ChecklistFilter::Done => is_done,
         };
     }
 
@@ -118,6 +133,9 @@ struct Seen<'a>
     state: MarkerState,
     place: Option<&'a KnownPlace>,
     is_needed: Option<bool>,
+    standing: Option<&'a ItemStanding>,
+    /// The place of the part of the story in which it opens, among all parts.
+    part: Option<usize>,
 }
 
 impl Seen<'_>
@@ -133,6 +151,7 @@ impl Seen<'_>
             place: self.place.cloned(),
             is_needed: self.is_needed,
             hint,
+            standing: self.standing.cloned(),
         };
     }
 }
@@ -147,7 +166,8 @@ pub(super) fn grouping_to_show(wanted: ChecklistGrouping, is_known: bool, is_pla
         {
             (!is_placing).then_some(ChecklistGrouping::Category)
         }
-        ChecklistGrouping::Category | ChecklistGrouping::Area | ChecklistGrouping::Nearest => Some(wanted),
+        ChecklistGrouping::Story if !is_known => Some(ChecklistGrouping::Category),
+        ChecklistGrouping::Category | ChecklistGrouping::Area | ChecklistGrouping::Nearest | ChecklistGrouping::Story => Some(wanted),
     };
 }
 
@@ -162,6 +182,11 @@ pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>)
     {
         ChecklistGrouping::Category => by_category(checklist, request, &seen),
         ChecklistGrouping::Area => by_area(request, &seen),
+        ChecklistGrouping::Story => match &checklist.report.story
+        {
+            Some(story) => by_story(&story.parts, request, &seen),
+            None => by_category(checklist, request, &seen),
+        },
         ChecklistGrouping::Nearest =>
         {
             let is_start = checklist.players.iter().all(|player| return player.is_start);
@@ -174,6 +199,7 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
 {
     let mut seen = Vec::new();
     let tells_needed = checklist.data.progress.tells_needed();
+    let story = checklist.report.story.as_ref();
     let categories = checklist.data.progress.categories.iter().zip(&checklist.report.categories);
     for (category_index, (category, report)) in categories.enumerate()
     {
@@ -198,6 +224,8 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
                     None => MarkerState::Unknown,
                 },
                 place: checklist.place(category_index, index),
+                standing: story.and_then(|story| return story.of(&category.id, &item.id)),
+                part: story.and_then(|story| return story.opens_in(&category.id, &item.id)),
             });
         }
     }
@@ -240,10 +268,11 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 }
                 Some(part) => group.left.push_str(&enough_in_words(&part)),
             }
+            group.left.push_str(&open_in_words(seen.iter().filter(|item| return item.category_index == index)));
             return Some(group);
         })
         .collect();
-    for item in seen.iter().filter(|item| return request.lets_through(item.state) && request.finds(item))
+    for item in seen.iter().filter(|item| return request.lets_through(item) && request.finds(item))
     {
         if let Some(group) = groups.iter_mut().find(|group| return group.category == Some(item.category_index))
         {
@@ -276,34 +305,91 @@ fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
     groups.sort_by(|(left, _), (right, _)| return rank(left).cmp(&rank(right)).then_with(|| return left.cmp(right)));
     return groups
         .into_iter()
-        .map(|(name, items)| {
-            let count = |state: MarkerState| return items.iter().filter(|item| return item.state == state).count();
-            let (done, missing, unknown) =
-                (count(MarkerState::Done), count(MarkerState::Missing), count(MarkerState::Unknown));
-            return ItemGroup {
-                key: format!("area:{name}"),
-                done,
-                total: items.len(),
-                percent: f64::from(share_of(done, items.len())) * 100.0,
-                left: left_over(missing, unknown, None),
-                category: None,
-                items: items
-                    .iter()
-                    .filter(|item| return request.lets_through(item.state) && request.finds(item))
-                    .map(|item| return item.listed(item.category.to_string()))
-                    .collect(),
-                drawn: usize::MAX,
-                note: None,
-                name,
-            };
-        })
+        .map(|(name, items)| return mixed_group(format!("area:{name}"), name, request, &items))
         .collect();
+}
+
+/// The items by the part of the story in which each can first be done.
+fn by_story(parts: &[PartStanding], request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
+{
+    let mut groups: Vec<ItemGroup> = Vec::new();
+    for (index, part) in parts.iter().enumerate()
+    {
+        let items: Vec<&Seen<'_>> = seen.iter().filter(|item| return item.part == Some(index)).collect();
+        let mut group = mixed_group(format!("story:{}", part.id), part.name.clone(), request, &items);
+        // A search hides the parts it finds nothing in, and what they say.
+        group.note = (request.search.is_empty() || !group.items.is_empty()).then(|| return story_card::part_in_words(part));
+        groups.push(group);
+    }
+    let elsewhere: Vec<&Seen<'_>> = seen.iter().filter(|item| return item.part.is_none()).collect();
+    if !elsewhere.is_empty()
+    {
+        groups.push(mixed_group("story:".to_string(), NO_PART.to_string(), request, &elsewhere));
+    }
+    return groups;
+}
+
+/// A group whose items are of several categories.
+fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &[&Seen<'_>]) -> ItemGroup
+{
+    let count = |state: MarkerState| return items.iter().filter(|item| return item.state == state).count();
+    let (done, missing, unknown) = (count(MarkerState::Done), count(MarkerState::Missing), count(MarkerState::Unknown));
+    let mut left = left_over(missing, unknown, None);
+    left.push_str(&open_in_words(items.iter().copied()));
+    return ItemGroup {
+        key,
+        done,
+        total: items.len(),
+        percent: f64::from(share_of(done, items.len())) * 100.0,
+        left,
+        category: None,
+        items: items
+            .iter()
+            .filter(|item| return request.lets_through(item) && request.finds(item))
+            .map(|item| return item.listed(item.category.to_string()))
+            .collect(),
+        drawn: usize::MAX,
+        note: None,
+        name,
+    };
+}
+
+/// How many of the items that are left can be done now, and how many of those
+/// end: `, 12 now, 3 end`. No figure where all of them can.
+fn open_in_words<'s>(items: impl Iterator<Item = &'s Seen<'s>>) -> String
+{
+    let (mut now, mut ending, mut shut) = (0usize, 0usize, 0usize);
+    for standing in items.filter_map(|item| return item.standing)
+    {
+        match &standing.availability
+        {
+            Availability::Now { .. } =>
+            {
+                now = now.saturating_add(1);
+                ending = ending.saturating_add(usize::from(standing.availability.ending().is_some()));
+            }
+            Availability::Later(_) | Availability::Missed { .. } => shut = shut.saturating_add(1),
+            Availability::Unsaid =>
+            {}
+        }
+    }
+    let mut words = match (now, shut)
+    {
+        (_, 0) => String::new(),
+        (0, _) => ", none now".to_string(),
+        _ => format!(", {now} now"),
+    };
+    if ending > 0
+    {
+        words.push_str(&format!(", {ending} {}", if ending == 1 { "ends" } else { "end" }));
+    }
+    return words;
 }
 
 fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<ItemGroup>
 {
     let wanted: Vec<&Seen<'_>> =
-        seen.iter().filter(|item| return request.lets_through(item.state) && request.finds(item)).collect();
+        seen.iter().filter(|item| return request.lets_through(item) && request.finds(item)).collect();
     let mut placed: Vec<(f64, &Seen<'_>)> =
         wanted.iter().filter_map(|item| return Some((item.place?.distance?, *item))).collect();
     let placeless = wanted.len().saturating_sub(placed.len());
@@ -328,7 +414,12 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         done,
         total,
         percent: f64::from(share_of(done, total)) * 100.0,
-        left: if total > NEAREST_DRAWN { format!("the nearest {NEAREST_DRAWN} of {total}") } else { format!("{total} items") },
+        left: match total
+        {
+            1 => "1 item".to_string(),
+            total if total > NEAREST_DRAWN => format!("the nearest {NEAREST_DRAWN} of {total}"),
+            total => format!("{total} items"),
+        },
         category: None,
         items,
         drawn: NEAREST_DRAWN,
@@ -387,6 +478,7 @@ fn enough_in_words(part: &NeededPart) -> String
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::{Ending, MissedBy, PartState};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
     {
@@ -399,6 +491,8 @@ mod tests
             state,
             place,
             is_needed: None,
+            standing: None,
+            part: None,
         };
     }
 
@@ -499,6 +593,62 @@ mod tests
         };
         assert_eq!(notes(""), ["1 item has no known place, so it is not in this list"]);
         assert!(notes("airport").is_empty());
+    }
+
+    fn standing(availability: Availability) -> ItemStanding
+    {
+        return ItemStanding { availability, note: None, name: String::new(), category: String::new() };
+    }
+
+    fn ending() -> Ending
+    {
+        return Ending {
+            key: "missions/bridge".to_string(),
+            name: "The Bridge".to_string(),
+            decided_in: None,
+            away: 1,
+            missions: 1,
+            at_any_time: false,
+            again_after: Vec::new(),
+            then: None,
+        };
+    }
+
+    #[test]
+    fn what_the_story_allows_can_be_listed_by_itself_and_by_part()
+    {
+        let open = standing(Availability::Now { ends: None });
+        let ends = standing(Availability::Now { ends: Some(ending()) });
+        let missed = standing(Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) });
+        let mut items = [
+            seen("Done", MarkerState::Done, None),
+            seen("Open", MarkerState::Missing, None),
+            seen("Ends", MarkerState::Missing, None),
+            seen("Missed", MarkerState::Missing, None),
+            seen("Untold", MarkerState::Missing, None),
+        ];
+        for (item, (standing, part)) in items.iter_mut().zip([(None, 0), (Some(&open), 0), (Some(&ends), 1), (Some(&missed), 1)])
+        {
+            (item.standing, item.part) = (standing, Some(part));
+        }
+        let parts = ["The island", "The mainland"].map(|name| {
+            return PartStanding { id: name.to_string(), name: name.to_string(), state: PartState::Current, done: 1, total: 2, next: Vec::new() };
+        });
+        let listed = |filter: ChecklistFilter, search: &str| {
+            let request = ListingRequest { filter, ..request(ChecklistGrouping::Story, search) };
+            let groups = by_story(&parts, &request, &items);
+            assert_eq!(groups.iter().map(|group| return group.total).sum::<usize>(), items.len(), "every item is in one group");
+            let names = |group: &ItemGroup| return group.items.iter().map(|item| return item.name.clone()).collect::<Vec<_>>().join(" ");
+            return groups.iter().map(names).collect::<Vec<String>>();
+        };
+        assert_eq!(listed(ChecklistFilter::Now, ""), ["Open", "Ends", "Untold"]);
+        assert_eq!(listed(ChecklistFilter::Ending, ""), ["", "Ends", ""]);
+        assert_eq!(listed(ChecklistFilter::Missed, ""), ["", "Missed", ""]);
+        let groups = by_story(&parts, &request(ChecklistGrouping::Story, "missed"), &items);
+        let told: Vec<bool> = groups.iter().map(|group| return group.note.is_some()).collect();
+        assert_eq!(told, [false, true, false], "a part without a hit is not in the way");
+        let left: Vec<&str> = groups.iter().map(|group| return group.left.as_str()).collect();
+        assert_eq!(left, ["1 missing", "2 missing, 1 now, 1 ends", "1 missing"]);
     }
 
     #[test]

@@ -33,6 +33,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         state,
         world,
         area: None,
+        standing: None,
     };
 }
 
@@ -56,6 +57,7 @@ pub(crate) fn sample_map() -> ShownMap
             true_percent_by_item: 0.0,
             true_percent_by_category: 0.0,
             categories: Vec::new(),
+            story: None,
         },
         markers: vec![
             marker("tags", "tag-1", "Harbour wall", MarkerState::Done, Some([0.0, 0.0])),
@@ -190,6 +192,7 @@ state = { count_field = "tags" }
             game_percent: None,
             true_percent_by_item: 0.0,
             true_percent_by_category: 0.0,
+            story: None,
             categories: vec![crate::capabilities::progress::CategoryProgress {
                 id: "tags".to_string(),
                 name: "Tags".to_string(),

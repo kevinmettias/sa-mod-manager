@@ -3,12 +3,13 @@
 use crate::capabilities::progress::{ExportFormat, ExportedChecklist, ManualMarks, PlacedItems, ProgressReport};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest};
 use crate::prelude::{AppError, Path};
-use super::OpenedChecklist;
+use super::{OpenedChecklist, Only};
+use super::story::story_of;
 
 pub(super) fn export_checklist(
     opened: &OpenedChecklist,
     output: &Path,
-    only_needed: bool,
+    only: Only,
     install_root: &Path,
     codec_root: &Path,
 ) -> Result<(), AppError>
@@ -20,11 +21,20 @@ pub(super) fn export_checklist(
     let placed = placed_items(opened, &report, install_root, codec_root);
     let save_name = opened.path.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
     let mut exported = ExportedChecklist::headed(&checklist.progress, &report, &save_name);
-    if only_needed
+    if only.now
+    {
+        story_of(&report)?;
+        exported.notes.push("Listed: only what can be done at this point of the story".to_string());
+    }
+    if only.needed
     {
         exported.notes.push("Listed: only what the game's own 100% needs".to_string());
     }
-    exported.list_categories(&checklist.progress, &report, &placed.places, only_needed);
+    exported.list_categories(&checklist.progress, &report, &placed.places, only.needed);
+    if only.now
+    {
+        exported.keep_what_can_be_done();
+    }
     let count = exported.write(output)?;
     println!("wrote {count} items to {}", output.display());
     return Ok(());

@@ -1,0 +1,129 @@
+//! `progress --story` and `--now`: what the save can do at this point of the
+//! story, what ends soon, and what comes later.
+
+use crate::capabilities::progress::{
+    Availability, ItemStanding, ManualMarks, PartState, ProgressReport, StoryItem, StoryStanding,
+};
+use crate::cli::print_json_report;
+use crate::prelude::AppError;
+use super::OpenedChecklist;
+
+/// The story of the report, or why there is none to print.
+pub(crate) fn story_of(report: &ProgressReport) -> Result<&StoryStanding, AppError>
+{
+    return report.story.as_ref().ok_or_else(|| {
+        return AppError::Usage("the game's package does not say when the items can be done".to_string());
+    });
+}
+
+pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), AppError>
+{
+    let report = opened.checklist.report(&ManualMarks::default());
+    let story = story_of(&report)?;
+    if json
+    {
+        return print_json_report(&serde_json::json!({ "package": report.package, "story": story }));
+    }
+    println!("save: {}", opened.path.display());
+    for part in &story.parts
+    {
+        let state = match part.state
+        {
+            PartState::Done => "done",
+            PartState::Current => "now",
+            PartState::Later => "later",
+        };
+        println!("{} ({state}): {} of {} missions", part.name, part.done, part.total);
+        for mission in &part.next
+        {
+            println!("  next {}", in_line(mission));
+        }
+    }
+    if let Some(mission) = &story.next_mission
+    {
+        let when = story.of(&mission.category_id, &mission.id).map(ItemStanding::in_words).unwrap_or_default();
+        println!("no mission can be played yet; the next: {} — {when}", in_line(mission));
+    }
+    let deadlines = story.deadlines();
+    if deadlines.is_empty()
+    {
+        println!("nothing in this game is lost when the story moves on from here");
+    }
+    for deadline in &deadlines
+    {
+        println!("ends with {}:", deadline.ending.in_words());
+        for item in &deadline.items
+        {
+            println!("  {}", in_line(item));
+        }
+        for item in &deadline.opening
+        {
+            println!("  opens later: {}", in_line(item));
+        }
+        for item in &deadline.never
+        {
+            println!("  never opens then: {}", in_line(item));
+        }
+    }
+    for pause in &story.pauses()
+    {
+        println!("pauses with {}:", pause.ending.pause_in_words());
+        for item in &pause.items
+        {
+            println!("  {}", in_line(item));
+        }
+    }
+    let missed = story.missed();
+    if !missed.is_empty()
+    {
+        println!("can no longer be done:");
+    }
+    for item in &missed
+    {
+        let why = story.of(&item.category_id, &item.id).map(ItemStanding::in_words).unwrap_or_default();
+        println!("  {} — {why}", in_line(item));
+    }
+    print_later(story);
+    if !story.done_too_early.is_empty()
+    {
+        println!("done before the story opens them, as this package tells it:");
+    }
+    for item in &story.done_too_early
+    {
+        println!("  {}", in_line(item));
+    }
+    return Ok(());
+}
+
+/// What comes later, by what it waits for, the nearest first.
+fn print_later(story: &StoryStanding)
+{
+    let mut waits: Vec<(usize, String, usize)> = Vec::new();
+    for (_, item) in story.items()
+    {
+        let Availability::Later(waiting) = &item.availability else
+        {
+            continue;
+        };
+        let words = waiting.in_words();
+        match waits.iter_mut().find(|(_, known, _)| return *known == words)
+        {
+            Some((.., count)) => *count = count.saturating_add(1),
+            None => waits.push((waiting.away, words, 1)),
+        }
+    }
+    waits.sort();
+    if !waits.is_empty()
+    {
+        println!("comes later:");
+    }
+    for (_, words, count) in waits
+    {
+        println!("  {count} after {words}");
+    }
+}
+
+fn in_line(item: &StoryItem) -> String
+{
+    return format!("{}: {} ({}:{})", item.category, item.name, item.category_id, item.id);
+}

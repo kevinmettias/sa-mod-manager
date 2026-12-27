@@ -363,6 +363,28 @@ in SGTA400, 404, 412, 401, 403 and 414. In SGTA402 the statistics say 100 and th
 to 68. *Source: `main.sco`.* Whether a changed
 number also brings the friend's special ability or a new activity was not tried.
 
+### What opens when, and what ends
+
+[`story.toml`](../../packages/gta-iv/story.toml) holds what each item of the three checklists waits for. It
+was read from `main.sco` of the game and of both episodes, which keeps one list for each contact: missions,
+waits for other contacts, calls, friends and islands.
+
+| What | How the game decides it |
+|---|---|
+| Out of the Closet | has two halves; most of the later story waits for the first alone. The checklist has the mission only once, so the story reads the first half from the mission table |
+| Islands | Algonquin with mission 33, Alderney with 60, six stars before that. Pigeons, jumps and wanted people count to the island they are on |
+| Police computer | after mission 22; its script lists the wanted people of the open islands |
+| Friends' activities and special help | with the friend. They pause while the story sends the friend away: Little Jacob twice, Packie once, all of them before the last missions |
+| Car thefts | after No. 1, Smackdown and the Alderney safehouse |
+| Assassinations | after mission 82 |
+| Clubs in The Ballad of Gay Tony | closed between missions 131 and 132 |
+
+**Ivan, Cherise and Clarence** can be lost: each is met again only when the player let them live in the
+mission in which they first appear. None of the three counts toward 100%.
+
+The friends' last pause begins when two missions are both done. A window closes with the first of the things
+that end it, so the pause is told one mission late.
+
 ## Values that can be edited
 
 An edit is offered only where the save holds the value once, or where every other place

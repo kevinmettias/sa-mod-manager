@@ -1,0 +1,454 @@
+//! Where one save stands in the story: what can be done now and until when, what
+//! comes later, and what is missed.
+
+use crate::prelude::*;
+use super::{EventStates, Story, StoryPart, item_key};
+use super::reading::{CountedCategory, KnownItem, StoryReading};
+use super::super::report::CategoryProgress;
+use super::super::schema::ProgressLayout;
+
+/// When an item that is not done can be done.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Availability
+{
+    Now
+    {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ends: Option<Ending>,
+    },
+    Later(Waiting),
+    Missed
+    {
+        by: MissedBy,
+    },
+    /// The save does not say.
+    Unsaid,
+}
+
+impl Availability
+{
+    /// Whether the save says that it cannot be done now.
+    pub fn is_shut(&self) -> bool
+    {
+        return matches!(self, Self::Later(_) | Self::Missed { .. });
+    }
+
+    /// What will end the time in which it can be done now, for good.
+    pub fn ending(&self) -> Option<&Ending>
+    {
+        return match self
+        {
+            Self::Now { ends } => ends.as_ref().filter(|ending| return !ending.is_pause()),
+            Self::Later(_) | Self::Missed { .. } | Self::Unsaid => None,
+        };
+    }
+}
+
+/// What ends the time in which something can be done.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Ending
+{
+    pub key: String,
+    pub name: String,
+    /// The mission that decides whether it happens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decided_in: Option<String>,
+    /// How much is to be done before it can happen; nothing when it can now.
+    pub away: usize,
+    /// How many of those are missions.
+    pub missions: usize,
+    /// It is no step of the story: it can happen at any time, or never.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub at_any_time: bool,
+    /// What has to be done until the item can be done again. An ending that has
+    /// this is a pause, and nothing is lost by it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub again_after: Vec<String>,
+    /// What ends it once it can be done again.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub then: Option<Box<Ending>>,
+}
+
+/// What something waits for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Waiting
+{
+    pub after: Vec<String>,
+    pub away: usize,
+    pub missions: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ends: Option<Box<Ending>>,
+    /// It opens only after the mission that decides whether it ends, so if that
+    /// happens it never opens.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub only_without: bool,
+}
+
+/// Why something can no longer be done.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "why", content = "name", rename_all = "kebab-case")]
+pub enum MissedBy
+{
+    /// It ended with this.
+    Ended(String),
+    /// It needs this, which can no longer be done.
+    Lost(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ItemStanding
+{
+    #[serde(flatten)]
+    pub availability: Availability,
+    /// What the package says about it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    pub name: String,
+    /// The name of its category.
+    pub category: String,
+}
+
+/// One item that the story names, with what the map and the checklist find it by.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct StoryItem
+{
+    pub category_id: String,
+    pub id: String,
+    pub category: String,
+    pub name: String,
+}
+
+impl StoryItem
+{
+    fn new(key: &str, name: &str, category: &str) -> Self
+    {
+        let (category_id, id) = key.split_once('/').unwrap_or(("", key));
+        return Self {
+            category_id: category_id.to_string(),
+            id: id.to_string(),
+            category: category.to_string(),
+            name: name.to_string(),
+        };
+    }
+
+    fn of(key: &str, standing: &ItemStanding) -> Self
+    {
+        return Self::new(key, &standing.name, &standing.category);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PartState
+{
+    Done,
+    /// One of its missions can be played.
+    Current,
+    Later,
+}
+
+/// One part of the story in this save.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct PartStanding
+{
+    pub id: String,
+    pub name: String,
+    pub state: PartState,
+    /// Its missions that are done, and all of them.
+    pub done: usize,
+    pub total: usize,
+    /// The missions that can be played now.
+    pub next: Vec<StoryItem>,
+}
+
+/// Things that end with the same mission or choice.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Deadline
+{
+    #[serde(flatten)]
+    pub ending: Ending,
+    /// What can be done now and no longer then.
+    pub items: Vec<StoryItem>,
+    /// What opens, or opens again, before that and ends with it as well.
+    pub opening: Vec<StoryItem>,
+    /// What never opens when it happens.
+    pub never: Vec<StoryItem>,
+}
+
+impl Deadline
+{
+    fn of(ending: &Ending) -> Self
+    {
+        return Self { ending: ending.clone(), items: Vec::new(), opening: Vec::new(), never: Vec::new() };
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct StoryStanding
+{
+    pub parts: Vec<PartStanding>,
+    /// What is done although the package says that it could not be yet: a
+    /// mistake in the package.
+    pub done_too_early: Vec<StoryItem>,
+    /// The mission that opens next, when none can be played.
+    pub next_mission: Option<StoryItem>,
+    /// The items that are not done, by their key.
+    items: BTreeMap<String, ItemStanding>,
+    opens_in: BTreeMap<String, usize>,
+}
+
+/// As the commands print it: the parts, what ends next, and every open item.
+impl Serialize for StoryStanding
+{
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        #[derive(Serialize)]
+        struct Printed<'a>
+        {
+            parts: &'a [PartStanding],
+            #[serde(skip_serializing_if = "Option::is_none")]
+            next_mission: Option<&'a StoryItem>,
+            endings: Vec<Deadline>,
+            #[serde(skip_serializing_if = "Vec::is_empty")]
+            pauses: Vec<Deadline>,
+            #[serde(skip_serializing_if = "<[StoryItem]>::is_empty")]
+            done_too_early: &'a [StoryItem],
+            items: &'a BTreeMap<String, ItemStanding>,
+        }
+        return Printed {
+            parts: &self.parts,
+            next_mission: self.next_mission.as_ref(),
+            endings: self.deadlines(),
+            pauses: self.pauses(),
+            done_too_early: &self.done_too_early,
+            items: &self.items,
+        }
+        .serialize(serializer);
+    }
+}
+
+impl StoryStanding
+{
+    /// Where a save stands whose checklist is `categories`.
+    pub fn new(story: &Story, progress: &ProgressLayout, categories: &[CategoryProgress], events: &EventStates) -> Self
+    {
+        let mut items = BTreeMap::new();
+        let mut counted = BTreeMap::new();
+        for (definition, category) in progress.categories.iter().zip(categories)
+        {
+            if category.missing > category.missing_items.len()
+            {
+                counted.insert(definition.id.as_str(), CountedCategory { done: category.done, total: category.total });
+            }
+            for (item, state) in definition.items.iter().zip(&category.item_states)
+            {
+                if category.left_out_items.iter().any(|left_out| return left_out.id == item.id)
+                {
+                    continue;
+                }
+                let known = KnownItem { name: &item.name, category: &definition.name, done: *state };
+                items.insert(item_key(&definition.id, &item.id), known);
+            }
+        }
+        let reading = StoryReading::new(story, events, items, counted);
+        let standings: BTreeMap<String, ItemStanding> = reading
+            .items
+            .iter()
+            .filter(|(_, item)| return item.done != Some(true))
+            .map(|(key, item)| {
+                let (availability, note) = reading.availability(key);
+                let standing = ItemStanding {
+                    availability,
+                    note: note.map(str::to_string),
+                    name: item.name.to_string(),
+                    category: item.category.to_string(),
+                };
+                return (key.clone(), standing);
+            })
+            .collect();
+        let mut parts = Vec::new();
+        // The place each part of the story has among those this save has.
+        let mut places = BTreeMap::new();
+        for (index, part) in story.parts.iter().enumerate()
+        {
+            if let Some(standing) = part_standing(part, &reading, &standings)
+            {
+                places.insert(index, parts.len());
+                parts.push(standing);
+            }
+        }
+        let opens_in = story
+            .opens_in
+            .iter()
+            .filter_map(|(key, part)| return places.get(part).map(|place| return (key.clone(), *place)))
+            .collect();
+        let done_too_early = reading
+            .items
+            .iter()
+            .filter(|(key, item)| return item.done == Some(true) && reading.could_not_open(key))
+            .map(|(key, item)| return StoryItem::new(key, item.name, item.category))
+            .collect();
+        let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
+        return Self { parts, done_too_early, next_mission, items: standings, opens_in };
+    }
+
+    /// When an item can be done; nothing when it is done already.
+    pub fn of(&self, category: &str, item: &str) -> Option<&ItemStanding>
+    {
+        return self.items.get(&item_key(category, item));
+    }
+
+    pub fn items(&self) -> impl Iterator<Item = (&str, &ItemStanding)>
+    {
+        return self.items.iter().map(|(key, item)| return (key.as_str(), item));
+    }
+
+    /// The place, among the parts of the story, of the one in which an item opens.
+    pub fn opens_in(&self, category: &str, item: &str) -> Option<usize>
+    {
+        return self.opens_in.get(&item_key(category, item)).copied();
+    }
+
+    /// The items that opened between an earlier save and this one.
+    pub fn opened_since(&self, earlier: &StoryStanding) -> Vec<StoryItem>
+    {
+        let was_later = |key: &str| {
+            return earlier.items.get(key).is_some_and(|item| return matches!(item.availability, Availability::Later(_)));
+        };
+        return self
+            .items
+            .iter()
+            .filter(|(key, item)| return matches!(item.availability, Availability::Now { .. }) && was_later(key))
+            .map(|(key, item)| return StoryItem::of(key, item))
+            .collect();
+    }
+
+    /// What can no longer be done.
+    pub fn missed(&self) -> Vec<StoryItem>
+    {
+        return self
+            .items
+            .iter()
+            .filter(|(_, item)| return matches!(item.availability, Availability::Missed { .. }))
+            .map(|(key, item)| return StoryItem::of(key, item))
+            .collect();
+    }
+
+    /// What ends for good, the nearest first. What nothing that is open now ends
+    /// with comes last.
+    pub fn deadlines(&self) -> Vec<Deadline>
+    {
+        let mut deadlines: Vec<Deadline> = Vec::new();
+        for (key, item) in &self.items
+        {
+            let ending = match &item.availability
+            {
+                Availability::Now { ends } => ends.as_ref(),
+                Availability::Later(waiting) => waiting.ends.as_deref(),
+                Availability::Missed { .. } | Availability::Unsaid => None,
+            };
+            let Some(ending) = ending.and_then(Ending::for_good) else
+            {
+                continue;
+            };
+            let index = deadlines.iter().position(|deadline| return deadline.ending.key == ending.key).unwrap_or_else(|| {
+                deadlines.push(Deadline::of(ending));
+                return deadlines.len().saturating_sub(1);
+            });
+            if let Some(deadline) = deadlines.get_mut(index)
+            {
+                let items = match &item.availability
+                {
+                    Availability::Later(waiting) if waiting.only_without => &mut deadline.never,
+                    availability if availability.ending().is_none() => &mut deadline.opening,
+                    _ => &mut deadline.items,
+                };
+                items.push(StoryItem::of(key, item));
+            }
+        }
+        deadlines.sort_by(|one, other| {
+            let rank = |deadline: &Deadline| {
+                return (deadline.items.is_empty(), deadline.ending.urgency(), deadline.ending.at_any_time, deadline.ending.away);
+            };
+            return rank(one).cmp(&rank(other)).then_with(|| return one.ending.name.cmp(&other.ending.name));
+        });
+        return deadlines;
+    }
+
+    /// What can be done now, not for a while then, and again later, the nearest
+    /// first.
+    pub fn pauses(&self) -> Vec<Deadline>
+    {
+        let mut pauses: Vec<Deadline> = Vec::new();
+        for (key, item) in &self.items
+        {
+            let Availability::Now { ends: Some(ending) } = &item.availability else
+            {
+                continue;
+            };
+            if !ending.is_pause()
+            {
+                continue;
+            }
+            // One mission can shut things that open again at different times.
+            let is_same = |pause: &Deadline| return pause.ending.key == ending.key && pause.ending.again_after == ending.again_after;
+            match pauses.iter_mut().find(|pause| return is_same(pause))
+            {
+                Some(pause) => pause.items.push(StoryItem::of(key, item)),
+                None => pauses.push(Deadline { items: vec![StoryItem::of(key, item)], ..Deadline::of(ending) }),
+            }
+        }
+        pauses.sort_by(|one, other| {
+            return (one.ending.away, &one.ending.name).cmp(&(other.ending.away, &other.ending.name));
+        });
+        return pauses;
+    }
+}
+
+/// The mission that is the least away of those that cannot be played yet.
+fn next_mission(story: &Story, standings: &BTreeMap<String, ItemStanding>) -> Option<StoryItem>
+{
+    return story
+        .parts
+        .iter()
+        .flat_map(|part| return &part.items)
+        .filter_map(|key| return standings.get_key_value(key))
+        .filter_map(|(key, standing)| match &standing.availability
+        {
+            Availability::Later(waiting) => return Some((waiting.away, StoryItem::of(key, standing))),
+            _ => return None,
+        })
+        .min_by_key(|(away, _)| return *away)
+        .map(|(_, item)| return item);
+}
+
+/// One part of the story, unless this save has none of its missions.
+fn part_standing(part: &StoryPart, reading: &StoryReading<'_>, standings: &BTreeMap<String, ItemStanding>) -> Option<PartStanding>
+{
+    let missions: Vec<(&String, &KnownItem<'_>)> =
+        part.items.iter().filter_map(|key| return reading.items.get_key_value(key)).collect();
+    if missions.is_empty()
+    {
+        return None;
+    }
+    let left: Vec<(&String, &ItemStanding)> =
+        missions.iter().filter_map(|(key, _)| return standings.get_key_value(*key)).collect();
+    let next: Vec<StoryItem> = left
+        .iter()
+        .filter(|(_, standing)| return matches!(standing.availability, Availability::Now { .. }))
+        .map(|(key, standing)| return StoryItem::of(key, standing))
+        .collect();
+    // A mission that a choice took away keeps no part open.
+    let can_go_on = left.iter().any(|(_, standing)| return !matches!(standing.availability, Availability::Missed { .. }));
+    return Some(PartStanding {
+        id: part.id.clone(),
+        name: part.name.clone(),
+        state: if !can_go_on { PartState::Done } else if next.is_empty() { PartState::Later } else { PartState::Current },
+        done: missions.iter().filter(|(_, item)| return item.done == Some(true)).count(),
+        total: missions.len(),
+        next,
+    });
+}

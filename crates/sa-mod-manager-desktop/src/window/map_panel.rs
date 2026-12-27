@@ -269,6 +269,7 @@ fn restate(markers: &mut [MapMarker], progress: &ProgressLayout, report: &Progre
             Some(false) => MarkerState::Missing,
             None => MarkerState::Unknown,
         };
+        marker.standing = report.story.as_ref().and_then(|story| return story.of(&marker.category, &marker.item_id)).cloned();
     }
 }
 
@@ -312,6 +313,8 @@ pub(crate) struct MapPanelState
     pub(crate) notice: Option<String>,
     pub(crate) search: String,
     pub(crate) only_missing: bool,
+    /// Only what is left and can be done at this point of the story.
+    pub(crate) only_now: bool,
     /// List the markers from where the player saved outwards.
     pub(crate) nearest_first: bool,
     pub(crate) hidden_categories: BTreeSet<String>,
@@ -434,7 +437,7 @@ impl MapPanelState
     {
         let shown = map.model.markers.iter().filter(|marker| return self.shows(marker));
         self.route = MapRoute::plan(start, shown);
-        self.notice = self.route.is_none().then(|| return "None of the shown markers is missing.".to_string());
+        self.notice = self.route.is_none().then(|| return "None of the shown markers is missing and can be done now.".to_string());
         self.look_at_stop(map);
     }
 
@@ -493,6 +496,7 @@ impl MapPanelState
     {
         if self.hidden_categories.contains(&marker.category)
             || (self.only_missing && marker.state != MarkerState::Missing)
+            || (self.only_now && !marker.can_be_done_now())
         {
             return false;
         }
@@ -608,7 +612,7 @@ impl MapPanelState
             return;
         };
         self.search.clear();
-        self.only_missing = false;
+        (self.only_missing, self.only_now) = (false, false);
         self.hidden_categories.remove(&marker.category);
         self.look_at(&map, marker);
         self.notice = marker.world.is_none().then(|| {

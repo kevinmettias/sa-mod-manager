@@ -31,6 +31,8 @@ pub(super) struct Offered
     pub(super) is_placing: bool,
     /// The package says what the game's own 100% needs.
     pub(super) tells_needed: bool,
+    /// The package says when the items can be done.
+    pub(super) has_story: bool,
 }
 
 impl Offered
@@ -42,6 +44,7 @@ impl Offered
             has_player: !checklist.players.is_empty(),
             is_placing,
             tells_needed: checklist.data.progress.tells_needed(),
+            has_story: checklist.report.story.is_some(),
         };
     }
 }
@@ -54,6 +57,15 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         search_field(ui, view.search);
         ui.selectable_value(view.filter, ChecklistFilter::ToDo, "To do");
+        if offered.has_story
+        {
+            ui.selectable_value(view.filter, ChecklistFilter::Now, "Can do now")
+                .on_hover_text("What is left and can be done at this point of the story");
+            ui.selectable_value(view.filter, ChecklistFilter::Ending, "Ending")
+                .on_hover_text("What can be done now and no longer later in the story");
+            ui.selectable_value(view.filter, ChecklistFilter::Missed, "Missed")
+                .on_hover_text("What can no longer be done in this save");
+        }
         ui.selectable_value(view.filter, ChecklistFilter::All, "Everything");
         ui.selectable_value(view.filter, ChecklistFilter::Done, "Done");
         if offered.tells_needed
@@ -121,6 +133,11 @@ fn grouping_choice(ui: &mut egui::Ui, choice: &mut ChecklistGrouping, offered: &
         return label;
     };
     offer(ui, true, ChecklistGrouping::Category, "By category");
+    if offered.has_story
+    {
+        offer(ui, true, ChecklistGrouping::Story, "By story part")
+            .on_hover_text("Each item under the part of the story in which it can first be done");
+    }
     offer(ui, offered.has_places, ChecklistGrouping::Area, "By district")
         .on_disabled_hover_text("The game's files give no places for this checklist");
     offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Nearest first")

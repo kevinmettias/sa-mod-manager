@@ -1,9 +1,13 @@
 //! `progress`: evaluate a package's checklist data against a save file, show how
-//! it grew over the saves of a save set, or write it to a file.
+//! it grew over the saves of a save set and what the story allows now, or write it
+//! to a file.
 
 mod export;
 mod history;
 mod report;
+mod story;
+
+pub(super) use self::story::story_of;
 
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
@@ -22,7 +26,21 @@ struct ProgressArguments
     /// Only what the game's own 100% needs.
     counted: bool,
     history: bool,
+    /// Where the save stands in the story.
+    story: bool,
+    /// Only what can be done at this point of the story.
+    now: bool,
     export: Option<PathBuf>,
+}
+
+/// Which items are listed.
+#[derive(Clone, Copy, Debug, Default)]
+struct Only
+{
+    /// Those the game's own 100% needs.
+    needed: bool,
+    /// Those that are left and can be done at this point of the story.
+    now: bool,
 }
 
 /// The save the command works on, with its checklist.
@@ -56,11 +74,16 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
                 .to_string(),
         ));
     }
+    if arguments.story
+    {
+        return self::story::print_story(&opened, arguments.json);
+    }
+    let only = Only { needed: arguments.counted, now: arguments.now };
     if let Some(output) = &arguments.export
     {
-        return self::export::export_checklist(&opened, output, arguments.counted, &install_root, &codec_root);
+        return self::export::export_checklist(&opened, output, only, &install_root, &codec_root);
     }
-    return self::report::print_checklist(&opened, arguments.counted, arguments.json);
+    return self::report::print_checklist(&opened, only, arguments.json);
 }
 
 fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments, AppError>
@@ -74,6 +97,8 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             "--json" => parsed.json = true,
             "--counted" => parsed.counted = true,
             "--history" => parsed.history = true,
+            "--story" => parsed.story = true,
+            "--now" => parsed.now = true,
             "--export" =>
             {
                 let output = arguments.next().ok_or_else(|| return usage_error("--export needs a file"))?;
@@ -93,9 +118,13 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             }
         }
     }
-    if parsed.history && (parsed.counted || parsed.export.is_some())
+    if parsed.history && (parsed.counted || parsed.export.is_some() || parsed.story || parsed.now)
     {
         return Err(usage_error("--history goes with --json alone"));
+    }
+    if parsed.story && (parsed.counted || parsed.export.is_some() || parsed.now)
+    {
+        return Err(usage_error("--story goes with --json alone"));
     }
     if parsed.export.is_some() && parsed.json
     {
@@ -191,6 +220,9 @@ mod tests
     {
         for refused in [
             ["--history", "--counted"].as_slice(),
+            ["--history", "--story"].as_slice(),
+            ["--story", "--now"].as_slice(),
+            ["--story", "--export", "list.md"].as_slice(),
             &["--history", "--export", "list.md"],
             &["--export", "list.md", "--json"],
             &["--export"],

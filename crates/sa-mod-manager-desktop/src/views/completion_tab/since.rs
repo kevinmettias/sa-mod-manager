@@ -2,8 +2,9 @@
 
 use eframe::egui;
 use super::ChecklistAction;
+use super::story_card::item_link;
 use super::super::human_datetime;
-use super::super::super::window::SincePanelState;
+use super::super::super::window::{Checklist, SincePanelState};
 use crate::capabilities::progress::ChangedItem;
 use crate::workspace::{SetHistory, SetSave};
 
@@ -45,9 +46,9 @@ pub(super) fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history
 }
 
 /// The changes by name, folded in until somebody wants to see them.
-pub(super) fn what_changed(ui: &mut egui::Ui, state: &SincePanelState) -> Option<ChecklistAction>
+pub(super) fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelState) -> Option<ChecklistAction>
 {
-    let shown = state.shown.as_ref().filter(|shown| return !shown.items.is_empty())?;
+    let shown = state.shown.as_ref().filter(|shown| return !shown.items.is_empty() || !shown.opened.is_empty())?;
     let (done, undone): (Vec<&ChangedItem>, Vec<&ChangedItem>) =
         shown.items.iter().partition(|item| return item.is_done);
     let mut action = None;
@@ -69,6 +70,14 @@ pub(super) fn what_changed(ui: &mut egui::Ui, state: &SincePanelState) -> Option
                     action = Some(ChecklistAction::ShowOnMap { category: item.category_id.clone(), item: item.id.clone() });
                 }
             }
+        }
+        if !shown.opened.is_empty()
+        {
+            ui.weak("Can be done now and could not before");
+        }
+        for item in &shown.opened
+        {
+            action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
         }
     });
     return action;

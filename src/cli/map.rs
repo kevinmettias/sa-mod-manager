@@ -1,12 +1,12 @@
 //! `map`: the world map model, category counts and the `--marker` deep link.
 
-use crate::capabilities::progress::ManualMarks;
+use crate::capabilities::progress::{ItemStanding, ManualMarks};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
 use crate::capabilities::world_map::route::{distance, stops_through, way_length};
 use crate::prelude::{AppError, Path, PathBuf, fs};
-use super::progress::default_save_bytes;
+use super::progress::{default_save_bytes, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
 
 #[derive(Debug)]
@@ -16,6 +16,8 @@ struct MapArguments
     marker: Option<String>,
     search: Option<String>,
     only_missing: bool,
+    /// Only what can be done at this point of the story.
+    now: bool,
     json: bool,
     open: bool,
     /// Only the markers of these categories; empty for all of them.
@@ -96,6 +98,11 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         filtered.retain(|marker| return arguments.categories.contains(&marker.category));
     }
+    if arguments.now
+    {
+        story_of(&model.progress)?;
+        filtered.retain(|marker| return marker.can_be_done_now());
+    }
     if arguments.route
     {
         return print_route(&model, &filtered, arguments.from, arguments.json);
@@ -175,16 +182,24 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             None => String::new(),
         };
         println!(
-            "  {}:{}:{} {} ({}){}",
+            "  {}:{}:{} {} ({}){}{}",
             marker.package,
             marker.category,
             marker.item_id,
             marker.item_name,
             marker_state_name(marker.state),
-            position
+            position,
+            when_in_words(marker)
         );
     }
     return Ok(());
+}
+
+/// When a marker's item can be done, to stand behind it.
+fn when_in_words(marker: &MapMarker) -> String
+{
+    let hint = marker.standing.as_ref().and_then(ItemStanding::hint);
+    return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
 }
 
 /// The way through the missing markers among `shown`, stop by stop.
@@ -221,7 +236,7 @@ fn print_route(
     }
     if stops.is_empty()
     {
-        println!("nothing with a position is missing");
+        println!("nothing with a position is missing and can be done now");
         return Ok(());
     }
     println!("{} stop(s), {length:.0} from one to the next in straight lines", stops.len());
@@ -273,6 +288,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut marker: Option<String> = None;
     let mut search: Option<String> = None;
     let mut only_missing = false;
+    let mut now = false;
     let mut json = false;
     let mut open = false;
     let mut categories: Vec<String> = Vec::new();
@@ -285,6 +301,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         {
             "--json" => json = true,
             "--only-missing" => only_missing = true,
+            "--now" => now = true,
             "--open" => open = true,
             "--marker" =>
             {
@@ -352,9 +369,9 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     {
         return Err(usage_error("--from belongs to --route"));
     }
-    if open && (only_missing || search.is_some() || !categories.is_empty())
+    if open && (only_missing || now || search.is_some() || !categories.is_empty())
     {
-        return Err(usage_error("--open shows the map in the window; --search, --category and --only-missing filter the list here"));
+        return Err(usage_error("--open shows the map in the window; --search, --category, --only-missing and --now filter the list here"));
     }
     if route && (open || marker.is_some())
     {
@@ -365,6 +382,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         marker,
         search,
         only_missing,
+        now,
         json,
         open,
         categories,
@@ -571,6 +589,7 @@ position = { codec = "demo.positions" }
                 true_percent_by_item: 0.0,
                 true_percent_by_category: 0.0,
                 categories: Vec::new(),
+                story: None,
             },
             markers: vec![MapMarker {
                 package: "gta-sa".to_string(),
@@ -580,6 +599,7 @@ position = { codec = "demo.positions" }
                 state: MarkerState::Missing,
                 world: Some([10.0, 20.0]),
                 area: Some("Harbour".to_string()),
+                standing: None,
             }],
             players: Vec::new(),
             unmarkable: Default::default(),

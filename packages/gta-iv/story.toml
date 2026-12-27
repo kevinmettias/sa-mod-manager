@@ -1,0 +1,1295 @@
+# Grand Theft Auto IV with The Lost and Damned and The Ballad of Gay Tony (PC): when each checklist item
+# opens, and when it is too late. Read from the mission scripts of the three games; the evidence stands in
+# gta-iv.md.
+#
+# The package holds three checklists and a save belongs to one of them: the categories that start with tlad_
+# and tbogt_ belong to the episodes, all others to GTA IV. A rule only names items of its own game.
+#
+# Nothing that counts for 100% can be lost in any of the three games. In GTA IV three characters outside the
+# 100% are gone for good when Niko kills them in a mission. Everything else that closes opens again later.
+
+# ----------------------
+# The parts of the story
+# ----------------------
+
+# GTA IV. The parts are named for the island where most of the work is. They overlap: from Bohan on several
+# people offer missions side by side, and the order inside a part is one good order of many.
+
+# Roman, Vlad, Little Jacob and Faustin. Search and Delete is open from here on too.
+[[story_part]]
+id = "gta4-broker"
+name = "Broker and Dukes"
+items = [
+    "story_missions/mission-1", "story_missions/mission-2", "story_missions/mission-3",
+    "story_missions/mission-4", "story_missions/mission-96", "story_missions/mission-5",
+    "story_missions/mission-6", "story_missions/mission-15", "story_missions/mission-16",
+    "story_missions/mission-17", "story_missions/mission-18", "story_missions/mission-7",
+    "story_missions/mission-19", "story_missions/mission-22", "story_missions/mission-23",
+    "story_missions/mission-20", "story_missions/mission-24", "story_missions/mission-9",
+    "story_missions/mission-25", "story_missions/mission-26", "story_missions/mission-27",
+    "story_missions/mission-28",
+]
+
+# Manny, Elizabeta and Brucie. Blow Your Cover opens Algonquin. No. 1 is optional for the story.
+[[story_part]]
+id = "gta4-bohan"
+name = "Bohan"
+items = [
+    "story_missions/mission-11", "story_missions/mission-38", "story_missions/mission-39",
+    "story_missions/mission-29", "story_missions/mission-30", "story_missions/mission-32",
+    "story_missions/mission-33", "story_missions/mission-41", "story_missions/mission-42",
+]
+
+# Playboy X, Dwayne, Francis, the United Liberty Paper and Packie side by side. The Holland Play is optional.
+# Three Leaf Clover opens Alderney.
+[[story_part]]
+id = "gta4-algonquin"
+name = "Algonquin"
+items = [
+    "story_missions/mission-45", "story_missions/mission-36", "story_missions/mission-37",
+    "story_missions/mission-44", "story_missions/mission-46", "story_missions/mission-31",
+    "story_missions/mission-34", "story_missions/mission-35", "story_missions/mission-12",
+    "story_missions/mission-47", "story_missions/mission-49", "story_missions/mission-50",
+    "story_missions/mission-51", "story_missions/mission-54", "story_missions/mission-55",
+    "story_missions/mission-56", "story_missions/mission-57", "story_missions/mission-58",
+    "story_missions/mission-59", "story_missions/mission-60",
+]
+
+# Ray, Gerald, Derrick, Bernie, Phil Bell, Pegorino and Gravelli side by side, with the end of the work for
+# Francis.
+[[story_part]]
+id = "gta4-alderney"
+name = "Alderney and the families"
+items = [
+    "story_missions/mission-61", "story_missions/mission-62", "story_missions/mission-63",
+    "story_missions/mission-64", "story_missions/mission-65", "story_missions/mission-66",
+    "story_missions/mission-67", "story_missions/mission-68", "story_missions/mission-73",
+    "story_missions/mission-74", "story_missions/mission-75", "story_missions/mission-52",
+    "story_missions/mission-53", "story_missions/mission-70", "story_missions/mission-71",
+    "story_missions/mission-72", "story_missions/mission-13", "story_missions/mission-76",
+    "story_missions/mission-77", "story_missions/mission-78", "story_missions/mission-82",
+    "story_missions/mission-84", "story_missions/mission-85", "story_missions/mission-79",
+    "story_missions/mission-81", "story_missions/mission-86", "story_missions/mission-83",
+    "story_missions/mission-88", "story_missions/mission-89", "story_missions/mission-90",
+    "story_missions/mission-87",
+]
+
+[[story_part]]
+id = "gta4-finale"
+name = "The end of the story"
+items = [
+    "story_missions/mission-14", "story_missions/mission-91", "story_missions/mission-93",
+    "story_missions/mission-50094",
+]
+
+# The Lost and Damned. Billy, Jim, Stubbs, Ashley, Elizabeta and Ray offer missions side by side.
+[[story_part]]
+id = "tlad-story"
+name = "The Lost and Damned"
+items = [
+    "tlad_story_missions/tlad-mission-97", "tlad_story_missions/tlad-mission-98",
+    "tlad_story_missions/tlad-mission-99", "tlad_story_missions/tlad-mission-100",
+    "tlad_story_missions/tlad-mission-103", "tlad_story_missions/tlad-mission-101",
+    "tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109",
+    "tlad_story_missions/tlad-mission-110", "tlad_story_missions/tlad-mission-102",
+    "tlad_story_missions/tlad-mission-113", "tlad_story_missions/tlad-mission-106",
+    "tlad_story_missions/tlad-mission-107", "tlad_story_missions/tlad-mission-108",
+    "tlad_story_missions/tlad-mission-115", "tlad_story_missions/tlad-mission-116",
+    "tlad_story_missions/tlad-mission-117", "tlad_story_missions/tlad-mission-118",
+    "tlad_story_missions/tlad-mission-114", "tlad_story_missions/tlad-mission-119",
+    "tlad_story_missions/tlad-mission-120", "tlad_story_missions/tlad-mission-112",
+]
+
+# The Ballad of Gay Tony. Tony, Mori, Yusuf, Armando and Henrique, Bulgarin and Rocco side by side.
+[[story_part]]
+id = "tbogt-story"
+name = "The Ballad of Gay Tony"
+items = [
+    "tbogt_story_missions/tbogt-mission-121", "tbogt_story_missions/tbogt-mission-122",
+    "tbogt_story_missions/tbogt-mission-123", "tbogt_story_missions/tbogt-mission-143",
+    "tbogt_story_missions/tbogt-mission-127", "tbogt_story_missions/tbogt-mission-126",
+    "tbogt_story_missions/tbogt-mission-125", "tbogt_story_missions/tbogt-mission-128",
+    "tbogt_story_missions/tbogt-mission-133", "tbogt_story_missions/tbogt-mission-137",
+    "tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-142",
+    "tbogt_story_missions/tbogt-mission-138", "tbogt_story_missions/tbogt-mission-134",
+    "tbogt_story_missions/tbogt-mission-139", "tbogt_story_missions/tbogt-mission-144",
+    "tbogt_story_missions/tbogt-mission-145", "tbogt_story_missions/tbogt-mission-135",
+    "tbogt_story_missions/tbogt-mission-129", "tbogt_story_missions/tbogt-mission-130",
+    "tbogt_story_missions/tbogt-mission-140", "tbogt_story_missions/tbogt-mission-146",
+    "tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-147",
+    "tbogt_story_missions/tbogt-mission-132",
+]
+
+# ---------------------------------
+# What a save tells about the story
+# ---------------------------------
+
+# The character list of the save: 0 when the character can never turn up. Decided by a choice in a mission.
+[[story_event]]
+id = "ivan-gone"
+name = "Ivan is dead"
+decided_in = ["story_missions/mission-18"]
+state = { field = "completion.random_characters_met[7].available", equals = 0 }
+
+[[story_event]]
+id = "cherise-gone"
+name = "Cherise is dead"
+decided_in = ["story_missions/mission-36"]
+state = { field = "completion.random_characters_met[2].available", equals = 0 }
+
+[[story_event]]
+id = "clarence-gone"
+name = "Clarence is dead"
+decided_in = ["story_missions/mission-50"]
+state = { field = "completion.random_characters_met[10].available", equals = 0 }
+
+# Two missions come in two halves, and the story goes on after the first half. The checklist only has the
+# second.
+[[story_event]]
+id = "closet-begun"
+name = "Out of the Closet, first half"
+decided_in = ["story_missions/mission-41"]
+state = { field = "completion.missions[95].flags", bit = 3 }
+
+[[story_event]]
+id = "blog-this-begun"
+name = "Blog This!, first part"
+decided_in = ["tbogt_story_missions/tbogt-mission-126"]
+state = { field = "completion.tbogt.missions[4].flags", bit = 3 }
+
+# --------------------------
+# GTA IV: the story missions
+# --------------------------
+
+# Each table names the missions that must be done first; the ones before those are not repeated.
+
+[[available]]
+items = [
+    "story_missions/mission-1",
+    "story_missions/mission-2",
+    "story_missions/mission-3",
+]
+in_order = true
+
+[[available]]
+items = ["story_missions/mission-4", "story_missions/mission-96"]
+after = ["story_missions/mission-3"]
+
+[[available]]
+items = ["story_missions/mission-5"]
+after = ["story_missions/mission-4", "story_missions/mission-96"]
+
+[[available]]
+items = ["story_missions/mission-6", "story_missions/mission-15"]
+after = ["story_missions/mission-5"]
+
+[[available]]
+items = ["story_missions/mission-16"]
+after = ["story_missions/mission-15"]
+
+[[available]]
+items = ["story_missions/mission-17"]
+after = ["story_missions/mission-16"]
+
+[[available]]
+items = ["story_missions/mission-18"]
+after = ["story_missions/mission-17"]
+note = "Help Ivan up at the end instead of letting him fall, or he can never be met again. He does not count for 100%."
+
+[[available]]
+items = ["story_missions/mission-7"]
+after = ["story_missions/mission-6", "story_missions/mission-18"]
+
+[[available]]
+items = ["story_missions/mission-19"]
+after = ["story_missions/mission-6"]
+
+[[available]]
+items = ["story_missions/mission-22"]
+after = ["story_missions/mission-7"]
+
+[[available]]
+items = ["story_missions/mission-23"]
+after = ["story_missions/mission-22"]
+
+[[available]]
+items = ["story_missions/mission-20"]
+after = ["story_missions/mission-19", "story_missions/mission-23"]
+note = "Gives Little Jacob as a friend and his drug deliveries."
+
+[[available]]
+items = ["story_missions/mission-24"]
+after = ["story_missions/mission-23"]
+
+[[available]]
+items = ["story_missions/mission-9", "story_missions/mission-25"]
+after = ["story_missions/mission-24"]
+
+[[available]]
+items = ["story_missions/mission-26"]
+after = ["story_missions/mission-25", "story_missions/mission-9"]
+
+[[available]]
+items = ["story_missions/mission-27"]
+after = ["story_missions/mission-26"]
+
+[[available]]
+items = ["story_missions/mission-28"]
+after = ["story_missions/mission-27", "story_missions/mission-20"]
+
+[[available]]
+items = ["story_missions/mission-11"]
+after = ["story_missions/mission-28"]
+note = "Roman's taxi jobs and the first safehouse are gone after this mission. Neither counts for 100%."
+
+[[available]]
+items = ["story_missions/mission-38"]
+after = ["story_missions/mission-26"]
+
+[[available]]
+items = ["story_missions/mission-39"]
+after = ["story_missions/mission-38"]
+
+[[available]]
+items = [
+    "story_missions/mission-29",
+    "story_missions/mission-30",
+    "story_missions/mission-32",
+]
+after = ["story_missions/mission-11"]
+in_order = true
+
+[[available]]
+items = ["story_missions/mission-33"]
+after = ["story_missions/mission-32"]
+note = "Opens the bridges to Algonquin."
+
+[[available]]
+items = ["story_missions/mission-41"]
+after = ["story_missions/mission-39", "story_missions/mission-11"]
+note = "Brucie sends you to an internet cafe to arrange a date; the mission goes on when the evening has come."
+
+[[available]]
+items = ["story_missions/mission-42"]
+after = ["story_missions/mission-41"]
+note = "Optional for the story, but Brucie's activities, the races and the car thefts need it."
+
+[[available]]
+items = ["story_missions/mission-45"]
+after = ["story_missions/mission-33"]
+
+[[available]]
+items = ["story_missions/mission-36"]
+after = ["story_missions/mission-45"]
+note = "Let Cherise go at the end, or she can never be met again. She does not count for 100%."
+
+[[available]]
+items = ["story_missions/mission-37"]
+after = ["story_missions/mission-36"]
+
+[[available]]
+items = ["story_missions/mission-44"]
+after = ["story_missions/mission-45"]
+
+[[available]]
+items = ["story_missions/mission-46"]
+after = ["story_missions/mission-44", "story_missions/mission-37"]
+note = "Optional for the story. Go for Playboy X: Dwayne stays a friend and you get the loft. The other way brings only money."
+
+# The Puerto Rican Connection waits for the first half of Out of the Closet, not for the date itself.
+[[available]]
+items = ["story_missions/mission-31"]
+after = ["story_missions/mission-30", "story_missions/mission-33"]
+after_any = ["event/closet-begun", "story_missions/mission-41"]
+
+[[available]]
+items = ["story_missions/mission-34"]
+after = ["story_missions/mission-31"]
+note = "Michelle can no longer be dated after this mission."
+
+[[available]]
+items = ["story_missions/mission-35"]
+after = ["story_missions/mission-34"]
+
+[[available]]
+items = ["story_missions/mission-12"]
+after = ["story_missions/mission-35", "story_missions/mission-44"]
+note = "Gives the safehouse in Algonquin."
+
+[[available]]
+items = ["story_missions/mission-47"]
+after = ["story_missions/mission-31"]
+
+[[available]]
+items = ["story_missions/mission-49"]
+after = ["story_missions/mission-47"]
+note = "First apply for the job on the website of the law firm, then wait for the answer by email."
+
+[[available]]
+items = ["story_missions/mission-50"]
+after = ["story_missions/mission-49"]
+note = "Let Clarence go at the end, or he can never be met again. He does not count for 100%."
+
+[[available]]
+items = ["story_missions/mission-51"]
+after = ["story_missions/mission-50"]
+
+[[available]]
+items = ["story_missions/mission-54"]
+after = ["story_missions/mission-34", "story_missions/mission-44"]
+
+[[available]]
+items = ["story_missions/mission-55"]
+after = ["story_missions/mission-54"]
+
+[[available]]
+items = ["story_missions/mission-56"]
+after = ["story_missions/mission-55", "story_missions/mission-35"]
+
+[[available]]
+items = ["story_missions/mission-57"]
+after = ["story_missions/mission-56"]
+
+[[available]]
+items = ["story_missions/mission-58"]
+after = ["story_missions/mission-35", "story_missions/mission-47"]
+
+[[available]]
+items = ["story_missions/mission-59"]
+after = ["story_missions/mission-58"]
+
+[[available]]
+items = ["story_missions/mission-60"]
+after = ["story_missions/mission-59"]
+note = "Wear a suit and smart shoes from Perseus. Opens the bridges to Alderney."
+
+[[available]]
+items = ["story_missions/mission-61"]
+after = ["story_missions/mission-59"]
+
+[[available]]
+items = [
+    "story_missions/mission-62",
+    "story_missions/mission-63",
+    "story_missions/mission-64",
+    "story_missions/mission-65",
+    "story_missions/mission-66",
+]
+after = ["story_missions/mission-61", "story_missions/mission-60"]
+in_order = true
+
+[[available]]
+items = ["story_missions/mission-67", "story_missions/mission-73"]
+after = ["story_missions/mission-60"]
+
+[[available]]
+items = ["story_missions/mission-68"]
+after = ["story_missions/mission-67"]
+
+[[available]]
+items = ["story_missions/mission-74"]
+after = ["story_missions/mission-73", "story_missions/mission-61"]
+
+[[available]]
+items = ["story_missions/mission-75"]
+after = ["story_missions/mission-74"]
+
+[[available]]
+items = ["story_missions/mission-52"]
+after = ["story_missions/mission-51", "story_missions/mission-68", "story_missions/mission-75"]
+note = "Shoot Derrick, and Francis can be called later to get rid of a wanted level. Nothing in the checklist depends on it."
+
+[[available]]
+items = ["story_missions/mission-53"]
+after = ["story_missions/mission-52"]
+
+[[available]]
+items = ["story_missions/mission-70"]
+after = ["story_missions/mission-68", "story_missions/mission-53"]
+
+[[available]]
+items = ["story_missions/mission-71"]
+after = ["story_missions/mission-70", "story_missions/mission-66", "story_missions/mission-44"]
+
+[[available]]
+items = ["story_missions/mission-72"]
+after = ["story_missions/mission-71"]
+
+[[available]]
+items = ["story_missions/mission-13"]
+after = ["story_missions/mission-12", "story_missions/mission-65"]
+
+[[available]]
+items = ["story_missions/mission-76"]
+after = ["story_missions/mission-13"]
+note = "Bernie does not wait between 22:00 and 4:00."
+
+[[available]]
+items = ["story_missions/mission-77"]
+after = ["story_missions/mission-76"]
+
+[[available]]
+items = ["story_missions/mission-78"]
+after = ["story_missions/mission-77"]
+note = "Can only be started between 5:45 and 18:45."
+
+[[available]]
+items = ["story_missions/mission-82"]
+after = ["story_missions/mission-66"]
+
+[[available]]
+items = ["story_missions/mission-84"]
+after = ["story_missions/mission-82"]
+note = "Wear smart clothes and smart shoes."
+
+[[available]]
+items = ["story_missions/mission-85"]
+after = ["story_missions/mission-84"]
+
+[[available]]
+items = ["story_missions/mission-79"]
+after = ["story_missions/mission-82", "story_missions/mission-85"]
+
+[[available]]
+items = ["story_missions/mission-81"]
+after = ["story_missions/mission-79"]
+
+[[available]]
+items = ["story_missions/mission-86"]
+after = ["story_missions/mission-85", "story_missions/mission-79"]
+
+[[available]]
+items = ["story_missions/mission-83"]
+after = ["story_missions/mission-81"]
+
+[[available]]
+items = ["story_missions/mission-88"]
+after = ["story_missions/mission-85", "story_missions/mission-13", "story_missions/mission-55"]
+
+[[available]]
+items = ["story_missions/mission-89"]
+after = ["story_missions/mission-88", "story_missions/mission-74"]
+
+[[available]]
+items = ["story_missions/mission-90"]
+after = ["story_missions/mission-89"]
+
+[[available]]
+items = ["story_missions/mission-87"]
+after = ["story_missions/mission-86", "story_missions/mission-83", "story_missions/mission-13"]
+
+[[available]]
+items = ["story_missions/mission-14"]
+after = [
+    "story_missions/mission-13", "story_missions/mission-57", "story_missions/mission-53",
+    "story_missions/mission-78", "story_missions/mission-87", "story_missions/mission-90",
+]
+note = "After this and Diamonds are a Girl's Best Friend, all friends are away until the story has ended."
+
+[[available]]
+items = ["story_missions/mission-91"]
+after = ["story_missions/mission-14", "story_missions/mission-72"]
+note = "Choose freely: both ways keep everything for 100%. Each costs Niko somebody close to him."
+
+[[available]]
+items = ["story_missions/mission-93"]
+after = ["story_missions/mission-91"]
+
+[[available]]
+items = ["story_missions/mission-50094"]
+after = ["story_missions/mission-93"]
+
+# -----------------------------------
+# GTA IV: friends, and what they give
+# -----------------------------------
+
+# A friend whose strand rests cannot be called: no activities, no jobs, no special help. Little Jacob rests twice
+# in the middle of the story, Packie once, and all of them from the last missions until the story has ended.
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+after = ["story_missions/mission-20"]
+until = ["story_missions/mission-27"]
+note = "Choose Activity or Job when you call him. His gun van needs his friendship at 75%."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+after = ["story_missions/mission-11"]
+until = ["story_missions/mission-31"]
+note = "Little Jacob is away after The Puerto Rican Connection until The Snow Storm is done."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-91"]
+note = "Little Jacob is away in the last missions and comes back when the story has ended."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+after = ["story_missions/mission-50094"]
+note = "Choose Activity or Job when you call him. His gun van needs his friendship at 75%."
+
+# No. 1 is optional, so it stands again in the rules for the time after the story.
+
+[[available]]
+items = [
+    "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
+    "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
+    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-91"]
+note = "His helicopter taxi needs his friendship at 75%."
+
+[[available]]
+items = [
+    "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
+    "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
+    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+]
+after = ["story_missions/mission-42", "story_missions/mission-50094"]
+note = "His helicopter taxi needs his friendship at 75%."
+
+[[available]]
+items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
+after = ["story_missions/mission-42", "story_missions/mission-33"]
+until = ["story_missions/mission-91"]
+
+[[available]]
+items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
+after = ["story_missions/mission-42", "story_missions/mission-50094"]
+
+[[available]]
+items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+after = ["story_missions/mission-60"]
+until = ["story_missions/mission-71"]
+note = "His car bombs need his friendship at 75%."
+
+[[available]]
+items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+after = ["story_missions/mission-72"]
+until = ["story_missions/mission-91"]
+note = "His car bombs need his friendship at 75%."
+
+[[available]]
+items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+after = ["story_missions/mission-50094"]
+note = "His car bombs need his friendship at 75%."
+
+# Brucie's races, by the island they start on. They rest with him in the last missions.
+
+[[available]]
+items = ["races/race-south_broker", "races/race-airport_run", "races/race-dukes_boulevard"]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-91"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/race-south_algonquin", "races/race-star_junction", "races/race-road_to_bohan"]
+after = ["story_missions/mission-42", "story_missions/mission-33"]
+until = ["story_missions/mission-91"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/race-north_alderney", "races/race-elevated", "races/race-south_alderney"]
+after = ["story_missions/mission-42", "story_missions/mission-60"]
+until = ["story_missions/mission-91"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/*"]
+after = ["story_missions/mission-42", "story_missions/mission-50094"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+# ------------------------
+# GTA IV: work on the side
+# ------------------------
+
+[[available]]
+items = ["exotic_exports/*"]
+after = ["story_missions/mission-9"]
+note = "Brucie sends a list of cars by email: read it at an internet cafe."
+
+[[available]]
+items = ["car_thefts/*"]
+after = ["story_missions/mission-42", "story_missions/mission-73", "story_missions/mission-61"]
+note = "Stevie asks for the cars in text messages, one at a time. Do not leave the phone in sleep mode."
+
+[[available]]
+items = ["assassinations/*"]
+after = ["story_missions/mission-82"]
+note = "Use the payphone in Alderney that is marked on the map."
+
+[[available]]
+items = ["vigilante/*"]
+after = ["story_missions/mission-22"]
+note = "Stop in a police car, open the computer and choose the current crimes."
+
+# The first ten are in Broker, Dukes and Bohan, the next ten in Algonquin, the last ten in Alderney.
+[[available]]
+items = ["most_wanted/most_wanted-0*"]
+after = ["story_missions/mission-22"]
+note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+
+[[available]]
+items = ["most_wanted/most_wanted-1*"]
+after = ["story_missions/mission-33"]
+note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+
+[[available]]
+items = ["most_wanted/most_wanted-2*"]
+after = ["story_missions/mission-60"]
+note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+
+# Pool, bowling, darts and QUB3D need nothing from the story.
+[[available]]
+items = ["minigames/*"]
+
+# -------------------------
+# GTA IV: random characters
+# -------------------------
+
+# Each stands in two lists: the ones whose story is finished, and the ones Niko has met. Attacking somebody
+# before or during a meeting only ends the attempt; the character comes back later.
+
+[[available]]
+items = ["random_characters/character-brian", "random_characters_met/character_met-brian"]
+after = ["story_missions/mission-2"]
+note = "Three meetings, some time apart."
+
+[[available]]
+items = ["random_characters/character-badman", "random_characters_met/character_met-badman"]
+after = ["story_missions/mission-20"]
+
+[[available]]
+items = ["random_characters/character-mel", "random_characters_met/character_met-mel"]
+after = ["story_missions/mission-29"]
+
+[[available]]
+items = [
+    "random_characters/character-hossan", "random_characters_met/character_met-hossan",
+    "random_characters/character-ilyena", "random_characters_met/character_met-ilyena",
+]
+after = ["story_missions/mission-31"]
+
+[[available]]
+items = [
+    "random_characters/character-pathos", "random_characters_met/character_met-pathos",
+    "random_characters/character-sara", "random_characters_met/character_met-sara",
+]
+after = ["story_missions/mission-31"]
+note = "Two meetings, some time apart."
+
+[[available]]
+items = ["random_characters_met/character_met-jeff"]
+after = ["story_missions/mission-31", "story_missions/mission-44"]
+note = "Do not hurt the woman in the first meeting if you want to see how it goes on. He does not count for 100%."
+
+[[available]]
+items = ["random_characters/character-marnie", "random_characters_met/character_met-marnie"]
+after = ["story_missions/mission-60"]
+note = "Two meetings, some time apart. Carry some cash."
+
+[[available]]
+items = ["random_characters/character-eddie", "random_characters_met/character_met-eddie"]
+after = ["story_missions/mission-60"]
+note = "Two meetings, only between 20:00 and 4:00."
+
+[[available]]
+items = ["random_characters/character-gracie", "random_characters_met/character_met-gracie"]
+after = ["story_missions/mission-72"]
+note = "She turns up some time after the mission."
+
+# These three only turn up when Niko let them live. They do not count for 100%.
+[[available]]
+items = ["random_characters_met/character_met-ivan"]
+after = ["story_missions/mission-60"]
+until = ["event/ivan-gone"]
+note = "Only if you helped him up in Ivan the Not So Terrible."
+
+[[available]]
+items = ["random_characters_met/character_met-cherise"]
+after = ["story_missions/mission-46"]
+until = ["event/cherise-gone"]
+note = "Only if you let her go in Ruff Rider."
+
+[[available]]
+items = ["random_characters_met/character_met-clarence"]
+after = ["story_missions/mission-52"]
+until = ["event/clarence-gone"]
+note = "Only if you let him go in Holland Nights."
+
+# -------------------------------
+# GTA IV: pigeons and stunt jumps
+# -------------------------------
+
+# By island: going to one before its bridges open brings six wanted stars.
+
+[[available]]
+items = [
+    "pigeons/pigeon-00*", "pigeons/pigeon-01*", "pigeons/pigeon-02*", "pigeons/pigeon-030",
+    "pigeons/pigeon-031", "pigeons/pigeon-032", "pigeons/pigeon-033", "pigeons/pigeon-034",
+    "pigeons/pigeon-048", "pigeons/pigeon-094", "pigeons/pigeon-095", "pigeons/pigeon-098",
+    "pigeons/pigeon-10*", "pigeons/pigeon-11*", "pigeons/pigeon-12*", "pigeons/pigeon-130",
+    "pigeons/pigeon-131", "pigeons/pigeon-142", "pigeons/pigeon-196", "pigeons/pigeon-197",
+    "pigeons/pigeon-198", "pigeons/pigeon-199",
+]
+
+[[available]]
+items = [
+    "pigeons/pigeon-035", "pigeons/pigeon-036", "pigeons/pigeon-037", "pigeons/pigeon-038",
+    "pigeons/pigeon-039", "pigeons/pigeon-040", "pigeons/pigeon-041", "pigeons/pigeon-042",
+    "pigeons/pigeon-043", "pigeons/pigeon-044", "pigeons/pigeon-045", "pigeons/pigeon-046",
+    "pigeons/pigeon-047", "pigeons/pigeon-049", "pigeons/pigeon-05*", "pigeons/pigeon-060",
+    "pigeons/pigeon-061", "pigeons/pigeon-062", "pigeons/pigeon-063", "pigeons/pigeon-069",
+    "pigeons/pigeon-093", "pigeons/pigeon-096", "pigeons/pigeon-097", "pigeons/pigeon-099",
+    "pigeons/pigeon-132", "pigeons/pigeon-133", "pigeons/pigeon-134", "pigeons/pigeon-135",
+    "pigeons/pigeon-136", "pigeons/pigeon-137", "pigeons/pigeon-138", "pigeons/pigeon-139",
+    "pigeons/pigeon-140", "pigeons/pigeon-141", "pigeons/pigeon-143", "pigeons/pigeon-144",
+    "pigeons/pigeon-145", "pigeons/pigeon-146", "pigeons/pigeon-147", "pigeons/pigeon-148",
+    "pigeons/pigeon-149", "pigeons/pigeon-15*", "pigeons/pigeon-160", "pigeons/pigeon-161",
+    "pigeons/pigeon-162", "pigeons/pigeon-163", "pigeons/pigeon-164", "pigeons/pigeon-165",
+    "pigeons/pigeon-166", "pigeons/pigeon-167", "pigeons/pigeon-194",
+]
+after = ["story_missions/mission-33"]
+
+[[available]]
+items = [
+    "pigeons/pigeon-064", "pigeons/pigeon-065", "pigeons/pigeon-066", "pigeons/pigeon-067",
+    "pigeons/pigeon-068", "pigeons/pigeon-07*", "pigeons/pigeon-08*", "pigeons/pigeon-090",
+    "pigeons/pigeon-091", "pigeons/pigeon-092", "pigeons/pigeon-168", "pigeons/pigeon-169",
+    "pigeons/pigeon-17*", "pigeons/pigeon-18*", "pigeons/pigeon-190", "pigeons/pigeon-191",
+    "pigeons/pigeon-192", "pigeons/pigeon-193", "pigeons/pigeon-195",
+]
+after = ["story_missions/mission-60"]
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-00", "unique_stunt_jumps/stunt_jump-02", "unique_stunt_jumps/stunt_jump-03",
+    "unique_stunt_jumps/stunt_jump-05", "unique_stunt_jumps/stunt_jump-11", "unique_stunt_jumps/stunt_jump-12",
+    "unique_stunt_jumps/stunt_jump-13", "unique_stunt_jumps/stunt_jump-14", "unique_stunt_jumps/stunt_jump-17",
+    "unique_stunt_jumps/stunt_jump-20", "unique_stunt_jumps/stunt_jump-28", "unique_stunt_jumps/stunt_jump-29",
+    "unique_stunt_jumps/stunt_jump-34", "unique_stunt_jumps/stunt_jump-42", "unique_stunt_jumps/stunt_jump-45",
+    "unique_stunt_jumps/stunt_jump-48", "unique_stunt_jumps/stunt_jump-49",
+]
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-01", "unique_stunt_jumps/stunt_jump-04", "unique_stunt_jumps/stunt_jump-15",
+    "unique_stunt_jumps/stunt_jump-18", "unique_stunt_jumps/stunt_jump-21", "unique_stunt_jumps/stunt_jump-25",
+    "unique_stunt_jumps/stunt_jump-30", "unique_stunt_jumps/stunt_jump-32", "unique_stunt_jumps/stunt_jump-33",
+    "unique_stunt_jumps/stunt_jump-35", "unique_stunt_jumps/stunt_jump-37", "unique_stunt_jumps/stunt_jump-38",
+    "unique_stunt_jumps/stunt_jump-40", "unique_stunt_jumps/stunt_jump-43", "unique_stunt_jumps/stunt_jump-47",
+]
+after = ["story_missions/mission-33"]
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-06", "unique_stunt_jumps/stunt_jump-07", "unique_stunt_jumps/stunt_jump-08",
+    "unique_stunt_jumps/stunt_jump-09", "unique_stunt_jumps/stunt_jump-10", "unique_stunt_jumps/stunt_jump-16",
+    "unique_stunt_jumps/stunt_jump-19", "unique_stunt_jumps/stunt_jump-22", "unique_stunt_jumps/stunt_jump-23",
+    "unique_stunt_jumps/stunt_jump-24", "unique_stunt_jumps/stunt_jump-26", "unique_stunt_jumps/stunt_jump-27",
+    "unique_stunt_jumps/stunt_jump-31", "unique_stunt_jumps/stunt_jump-36", "unique_stunt_jumps/stunt_jump-39",
+    "unique_stunt_jumps/stunt_jump-41", "unique_stunt_jumps/stunt_jump-44", "unique_stunt_jumps/stunt_jump-46",
+]
+after = ["story_missions/mission-60"]
+
+# -------------------
+# The Lost and Damned
+# -------------------
+
+# The story missions. All islands are open from the start, and nothing in this checklist can be missed.
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-97"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-98", "tlad_story_missions/tlad-mission-103"]
+after = ["tlad_story_missions/tlad-mission-97"]
+
+[[available]]
+items = [
+    "tlad_story_missions/tlad-mission-99",
+    "tlad_story_missions/tlad-mission-100",
+    "tlad_story_missions/tlad-mission-101",
+]
+after = ["tlad_story_missions/tlad-mission-98"]
+in_order = true
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-104"]
+after = ["tlad_story_missions/tlad-mission-103"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-109"]
+after = ["tlad_story_missions/tlad-mission-101"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-110", "tlad_story_missions/tlad-mission-113"]
+after = ["tlad_story_missions/tlad-mission-109"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-102"]
+after = [
+    "tlad_story_missions/tlad-mission-101", "tlad_story_missions/tlad-mission-104",
+    "tlad_story_missions/tlad-mission-110",
+]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-106"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-102"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-107"]
+after = ["tlad_story_missions/tlad-mission-106"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-108"]
+after = ["tlad_story_missions/tlad-mission-107"]
+note = "Let Brian go at the end if you want to meet him again. He is not part of the checklist."
+
+[[available]]
+items = [
+    "tlad_story_missions/tlad-mission-115",
+    "tlad_story_missions/tlad-mission-116",
+    "tlad_story_missions/tlad-mission-117",
+]
+after = ["tlad_story_missions/tlad-mission-101", "tlad_story_missions/tlad-mission-106"]
+in_order = true
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-118"]
+after = ["tlad_story_missions/tlad-mission-117", "tlad_story_missions/tlad-mission-108"]
+
+[[available]]
+items = ["tlad_story_missions/tlad-mission-114"]
+after = [
+    "tlad_story_missions/tlad-mission-113", "tlad_story_missions/tlad-mission-102",
+    "tlad_story_missions/tlad-mission-116", "tlad_story_missions/tlad-mission-108",
+    "tlad_story_missions/tlad-mission-117",
+]
+
+[[available]]
+items = [
+    "tlad_story_missions/tlad-mission-119",
+    "tlad_story_missions/tlad-mission-120",
+    "tlad_story_missions/tlad-mission-112",
+]
+after = ["tlad_story_missions/tlad-mission-118", "tlad_story_missions/tlad-mission-114"]
+in_order = true
+
+[[available]]
+items = ["tlad_friend_activities/*"]
+after = ["tlad_story_missions/tlad-mission-97"]
+note = "Call Terry or Clay and choose Activity."
+
+[[available]]
+items = ["tlad_friend_abilities/*"]
+after = ["tlad_story_missions/tlad-mission-106"]
+
+[[available]]
+items = ["tlad_bike_races/*"]
+after = ["tlad_story_missions/tlad-mission-103"]
+
+[[available]]
+items = ["tlad_gang_wars/*"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
+note = "Start one at a gang war mark on the map."
+
+[[available]]
+items = ["tlad_bike_thefts/*"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
+note = "Call Angus for the next bike."
+
+[[available]]
+items = ["tlad_dirty_laundry/*"]
+after = ["tlad_story_missions/tlad-mission-110"]
+note = "Call Stubbs and choose Job."
+
+[[available]]
+items = ["tlad_random_characters/tlad-character-dave"]
+after = ["tlad_story_missions/tlad-mission-102"]
+
+[[available]]
+items = ["tlad_random_characters/tlad-character-malc"]
+after = ["tlad_story_missions/tlad-mission-117"]
+note = "Carry some cash. He comes back a second time with a race."
+
+[[available]]
+items = ["tlad_minigames/*", "tlad_seagulls/*", "tlad_unique_stunt_jumps/*"]
+
+# ----------------------
+# The Ballad of Gay Tony
+# ----------------------
+
+# The story missions. All islands are open from the start.
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-121"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-122"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-123"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-143"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-133"]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-137"]
+after = ["tbogt_story_missions/tbogt-mission-122"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-127"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-126"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+note = "Two parts, with some time between them."
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-128"]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-125"]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-141"]
+after = ["tbogt_story_missions/tbogt-mission-143"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-142"]
+after = ["tbogt_story_missions/tbogt-mission-141"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-138"]
+after = ["tbogt_story_missions/tbogt-mission-137", "tbogt_story_missions/tbogt-mission-141"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-139"]
+after = ["tbogt_story_missions/tbogt-mission-138"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-134"]
+after = ["tbogt_story_missions/tbogt-mission-133", "tbogt_story_missions/tbogt-mission-138"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-135"]
+after = ["tbogt_story_missions/tbogt-mission-134"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-144"]
+after = [
+    "tbogt_story_missions/tbogt-mission-142", "tbogt_story_missions/tbogt-mission-125",
+    "tbogt_story_missions/tbogt-mission-126",
+]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-145"]
+after = ["tbogt_story_missions/tbogt-mission-144"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-146"]
+after = ["tbogt_story_missions/tbogt-mission-145"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-140"]
+after = ["tbogt_story_missions/tbogt-mission-139", "tbogt_story_missions/tbogt-mission-145"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-129"]
+after = [
+    "tbogt_story_missions/tbogt-mission-125", "tbogt_story_missions/tbogt-mission-126",
+    "tbogt_story_missions/tbogt-mission-137",
+]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-130"]
+after = ["tbogt_story_missions/tbogt-mission-129"]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-131"]
+after = [
+    "tbogt_story_missions/tbogt-mission-130", "tbogt_story_missions/tbogt-mission-135",
+    "tbogt_story_missions/tbogt-mission-146",
+]
+note = "Both clubs close after this mission until the story has ended: dance, drink and manage before it or after the end."
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-147"]
+after = [
+    "tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-140",
+    "tbogt_story_missions/tbogt-mission-142",
+]
+
+[[available]]
+items = ["tbogt_story_missions/tbogt-mission-132"]
+after = ["tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-147"]
+
+# The two clubs are closed from Ladies Half Price until the story has ended.
+
+[[available]]
+items = ["tbogt_club_management/*"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+until = ["tbogt_story_missions/tbogt-mission-131"]
+note = "Go to Maisonette 9 between 21:00 and 5:00, watch the guests and do the errand that follows."
+
+[[available]]
+items = ["tbogt_club_management/*"]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+note = "Go to Maisonette 9 between 21:00 and 5:00, watch the guests and do the errand that follows."
+
+[[available]]
+items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
+until = ["tbogt_story_missions/tbogt-mission-131"]
+note = "In the two clubs, at night."
+
+[[available]]
+items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+note = "In the two clubs, at night."
+
+[[available]]
+items = ["tbogt_minigames/tbogt-pool", "tbogt_minigames/tbogt-darts", "tbogt_minigames/tbogt-air_hockey"]
+
+[[available]]
+items = ["tbogt_minigames/tbogt-golf"]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+
+[[available]]
+items = ["tbogt_minigames/tbogt-cage_fighting"]
+after = ["tbogt_story_missions/tbogt-mission-143"]
+
+[[available]]
+items = [
+    "tbogt_friend_activities/tbogt-armando_and_henrique-airhockey",
+    "tbogt_friend_activities/tbogt-armando_and_henrique-darts",
+    "tbogt_friend_activities/tbogt-armando_and_henrique-drinking",
+    "tbogt_friend_activities/tbogt-armando_and_henrique-eating",
+    "tbogt_friend_activities/tbogt-armando_and_henrique-pool",
+    "tbogt_friend_activities/tbogt-armando_and_henrique-strip_club",
+]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+note = "Call Armando or Henrique and choose Activity."
+
+[[available]]
+items = ["tbogt_friend_activities/tbogt-armando_and_henrique-golf"]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+note = "Call Armando or Henrique and choose Activity."
+
+[[available]]
+items = ["tbogt_random_characters/tbogt-character-arnaud"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+
+[[available]]
+items = ["tbogt_random_characters/tbogt-character-margot"]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+
+[[available]]
+items = ["tbogt_random_characters/tbogt-character-daisie"]
+after = ["tbogt_story_missions/tbogt-mission-142"]
+
+[[available]]
+items = ["tbogt_drug_wars/*"]
+after = ["tbogt_story_missions/tbogt-mission-141"]
+
+[[available]]
+items = ["tbogt_base_jumps/*"]
+after = ["tbogt_story_missions/tbogt-mission-138"]
+
+[[available]]
+items = ["tbogt_triathlons/*"]
+after = ["tbogt_story_missions/tbogt-mission-134"]
+
+[[available]]
+items = ["tbogt_seagulls/*", "tbogt_unique_stunt_jumps/*"]
+
+# A mission can be finished with the full score when it is played, and again from the phone when the story has
+# ended. In between it cannot be repeated.
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-121"]
+until = ["tbogt_story_missions/tbogt-mission-121"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-122"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+until = ["tbogt_story_missions/tbogt-mission-122"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-123"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+until = ["tbogt_story_missions/tbogt-mission-123"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-143"]
+after = ["tbogt_story_missions/tbogt-mission-121"]
+until = ["tbogt_story_missions/tbogt-mission-143"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-133"]
+after = ["tbogt_story_missions/tbogt-mission-123"]
+until = ["tbogt_story_missions/tbogt-mission-133"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-137"]
+after = ["tbogt_story_missions/tbogt-mission-122"]
+until = ["tbogt_story_missions/tbogt-mission-137"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-127"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+until = ["tbogt_story_missions/tbogt-mission-127"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-124"]
+after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+until = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-126"]
+after = ["event/blog-this-begun"]
+until = ["tbogt_story_missions/tbogt-mission-126"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-128"]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+until = ["tbogt_story_missions/tbogt-mission-128"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-125"]
+after = ["tbogt_story_missions/tbogt-mission-127"]
+after_any = ["event/blog-this-begun", "tbogt_story_missions/tbogt-mission-126"]
+until = ["tbogt_story_missions/tbogt-mission-125"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-141"]
+after = ["tbogt_story_missions/tbogt-mission-143"]
+until = ["tbogt_story_missions/tbogt-mission-141"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-142"]
+after = ["tbogt_story_missions/tbogt-mission-141"]
+until = ["tbogt_story_missions/tbogt-mission-142"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-138"]
+after = ["tbogt_story_missions/tbogt-mission-137", "tbogt_story_missions/tbogt-mission-141"]
+until = ["tbogt_story_missions/tbogt-mission-138"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-139"]
+after = ["tbogt_story_missions/tbogt-mission-138"]
+until = ["tbogt_story_missions/tbogt-mission-139"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-134"]
+after = ["tbogt_story_missions/tbogt-mission-133", "tbogt_story_missions/tbogt-mission-138"]
+until = ["tbogt_story_missions/tbogt-mission-134"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-135"]
+after = ["tbogt_story_missions/tbogt-mission-134"]
+until = ["tbogt_story_missions/tbogt-mission-135"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-144"]
+after = [
+    "tbogt_story_missions/tbogt-mission-142", "tbogt_story_missions/tbogt-mission-125",
+    "tbogt_story_missions/tbogt-mission-126",
+]
+until = ["tbogt_story_missions/tbogt-mission-144"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-145"]
+after = ["tbogt_story_missions/tbogt-mission-144"]
+until = ["tbogt_story_missions/tbogt-mission-145"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-146"]
+after = ["tbogt_story_missions/tbogt-mission-145"]
+until = ["tbogt_story_missions/tbogt-mission-146"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-140"]
+after = ["tbogt_story_missions/tbogt-mission-139", "tbogt_story_missions/tbogt-mission-145"]
+until = ["tbogt_story_missions/tbogt-mission-140"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-129"]
+after = [
+    "tbogt_story_missions/tbogt-mission-125", "tbogt_story_missions/tbogt-mission-126",
+    "tbogt_story_missions/tbogt-mission-137",
+]
+until = ["tbogt_story_missions/tbogt-mission-129"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-130"]
+after = ["tbogt_story_missions/tbogt-mission-129"]
+until = ["tbogt_story_missions/tbogt-mission-130"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-131"]
+after = [
+    "tbogt_story_missions/tbogt-mission-130", "tbogt_story_missions/tbogt-mission-135",
+    "tbogt_story_missions/tbogt-mission-146",
+]
+until = ["tbogt_story_missions/tbogt-mission-131"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-147"]
+after = [
+    "tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-140",
+    "tbogt_story_missions/tbogt-mission-142",
+]
+until = ["tbogt_story_missions/tbogt-mission-147"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-132"]
+after = ["tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-147"]
+until = ["tbogt_story_missions/tbogt-mission-132"]
+note = "If it does not work out, play the mission again from the phone after the story."
+
+[[available]]
+items = ["tbogt_full_scores/tbogt-score-*"]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+note = "The missions can be played again from Luis' phone."

@@ -3,7 +3,7 @@
 use crate::adapter_codecs::CodecSet;
 use crate::package_store::platform_packages;
 use crate::progress::{
-    ItemFields, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
+    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
@@ -40,6 +40,24 @@ pub struct MapMarker
     /// The district it is in, by the name the game shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
+    /// When it can be done, unless it is done or the package does not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing: Option<ItemStanding>,
+}
+
+impl MapMarker
+{
+    /// Whether its time in the story has not come or is over.
+    pub fn is_shut(&self) -> bool
+    {
+        return self.standing.as_ref().is_some_and(|standing| return standing.availability.is_shut());
+    }
+
+    /// Whether it is left to do and can be done at this point of the story.
+    pub fn can_be_done_now(&self) -> bool
+    {
+        return self.state != MarkerState::Done && !self.is_shut();
+    }
 }
 
 /// Where a character of the player was when the game was saved.
@@ -344,6 +362,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 state,
                 world: places.worlds.get(index).copied().flatten(),
                 area: None,
+                standing: context.report.story.as_ref().and_then(|story| return story.of(&layer.category, &item.id)).cloned(),
             });
         }
     }

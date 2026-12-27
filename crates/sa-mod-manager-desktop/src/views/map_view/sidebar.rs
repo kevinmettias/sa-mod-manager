@@ -7,7 +7,7 @@ use super::MapAction;
 use super::canvas::{player_text, symbol_of};
 use super::keys::search_id;
 use super::own_pins::pin_list;
-use super::super::state_marks::{CategoryMark, mark_icon, state_color, state_word};
+use super::super::state_marks::{CategoryMark, COMES_LATER, legend_entry, mark_icon, marker_color, state_color, state_word};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::own_files::own_map_path;
@@ -147,7 +147,7 @@ fn route_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Optio
         return None;
     }
     let mut action = None;
-    let hint = "The shortest way found through every marker that is shown and missing. \
+    let hint = "The shortest way found through every marker that is shown, missing and can be done now. \
                 Hide categories or search first to leave the others out. \
                 Right-click the map to start from another place.";
     match map.model.players.as_slice()
@@ -183,12 +183,29 @@ fn route_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Optio
 /// Which markers are shown: only the missing ones, and which categories.
 fn marker_filters(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
-    ui.checkbox(&mut panel.only_missing, "Only missing");
-    ui.horizontal(|ui| {
+    let has_story = map.model.progress.story.is_some();
+    ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut panel.only_missing, "Only missing");
+        if has_story
+        {
+            ui.checkbox(&mut panel.only_now, "Can do now").on_hover_text(
+                "Only what is left and can be done at this point of the story. A marker with a ring is one whose time ends.",
+            );
+        }
+        else
+        {
+            // Remembered from a package that told a story; nothing here could take it back.
+            panel.only_now = false;
+        }
+    });
+    ui.horizontal_wrapped(|ui| {
         for state in [MarkerState::Missing, MarkerState::Done, MarkerState::Unknown]
         {
-            mark_icon(ui, CategoryMark::PLAIN, state_color(state));
-            ui.weak(state_word(state));
+            legend_entry(ui, state_color(state), state_word(state));
+        }
+        if has_story
+        {
+            legend_entry(ui, COMES_LATER, "later");
         }
     });
     ui.separator();
@@ -356,7 +373,7 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
                         &marker.item_name,
                     );
                 });
-                mark_icon(&mut line, CategoryMark::of_category(layer), state_color(marker.state));
+                mark_icon(&mut line, CategoryMark::of_category(layer), marker_color(marker));
                 let name = match &marker.area
                 {
                     Some(area) => format!("{} \u{b7} {area}", marker.item_name),
@@ -374,6 +391,10 @@ fn marker_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
                 if let Some(distance) = distance(index)
                 {
                     hint.push_str(&format!("\n{distance:.0} away from where you saved"));
+                }
+                if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.hint().is_some())
+                {
+                    hint.push_str(&format!("\n{}", standing.in_words()));
                 }
                 if response.on_hover_text(hint).clicked()
                 {

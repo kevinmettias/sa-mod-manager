@@ -8,6 +8,7 @@ use super::mark_schema::{MarkRule, MarkSchema};
 use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
+use super::story::Story;
 
 /// Optional numeric category weight.
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +95,8 @@ pub struct ProgressLayout
     /// Every declared completion figure. The three fields above hold the first
     /// one until [`ProgressLayout::for_save`] picks the save's own.
     pub(super) game_percents: Vec<GamePercent>,
+    /// When the items can be done, in a package that has a `story.toml`.
+    pub(super) story: Option<Story>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -227,6 +230,7 @@ pub fn parse_progress_with_codecs(
         categories,
         mark_note: parsed.mark_note,
         game_percents,
+        story: None,
     };
     layout.use_game_percent(first);
     return Ok(layout);

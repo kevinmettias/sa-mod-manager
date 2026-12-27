@@ -1,0 +1,959 @@
+# Grand Theft Auto: San Andreas (PC): when each checklist item opens, and when it is too late.
+# Read from the mission script of the game (main.scm). The evidence stands in gta-sa.md.
+#
+# Hardly anything in this game can be missed for good: two girlfriends, and nothing else in the checklist.
+# The districts taken in Los Santos close with The Green Sabre and open again after Home Coming.
+
+# ----------------------
+# The parts of the story
+# ----------------------
+
+# The parts follow each other. Inside a part several people offer missions side by side.
+# Zero's missions, the car thefts for Wang Cars and the import board are optional and stand in no part.
+
+# The strands of Sweet, Smoke, Ryder, OG Loc, Tenpenny and Cesar run side by side; all of them must end before
+# Reuniting the Families.
+[[story_part]]
+id = "los-santos"
+name = "Los Santos"
+items = [
+    "missions_los_santos/big-smoke", "missions_los_santos/ryder", "missions_los_santos/tagging-up-turf",
+    "missions_los_santos/cleaning-the-hood", "missions_los_santos/drive-thru",
+    "missions_los_santos/nines-and-aks", "missions_los_santos/drive-by", "missions_los_santos/sweets-girl",
+    "missions_los_santos/cesar-vialpando", "races/high-stakes-low-rider", "missions_los_santos/og-loc",
+    "missions_los_santos/running-dog", "missions_los_santos/wrong-side-of-the-tracks",
+    "missions_los_santos/just-business", "missions_los_santos/home-invasion", "missions_los_santos/catalyst",
+    "missions_los_santos/robbing-uncle-sam", "missions_los_santos/lifes-a-beach",
+    "missions_los_santos/madd-doggs-rhymes", "missions_los_santos/burning-desire",
+    "missions_los_santos/doberman", "missions_los_santos/los-sepulcros",
+    "missions_los_santos/management-issues", "missions_los_santos/house-party",
+    "missions_los_santos/gray-imports", "missions_los_santos/reuniting-the-families",
+    "missions_los_santos/the-green-sabre",
+]
+
+# Catalina's four robberies can be done in any order. The two races belong to the story.
+[[story_part]]
+id = "badlands"
+name = "The Badlands"
+items = [
+    "missions_badlands/badlands", "missions_badlands/tanker-commander", "missions_badlands/body-harvest",
+    "missions_badlands/against-all-odds", "missions_badlands/local-liquor-store",
+    "missions_badlands/small-town-bank", "races/wu-zi-mu", "races/farewell-my-love",
+    "missions_badlands/are-you-going-to-san-fierro",
+]
+
+# Woozie and the Syndicate run side by side.
+[[story_part]]
+id = "san-fierro"
+name = "San Fierro"
+items = [
+    "missions_san_fierro/wear-flowers-in-your-hair", "missions_san_fierro/555-we-tip",
+    "missions_san_fierro/deconstruction", "missions_san_fierro/photo-opportunity",
+    "missions_san_fierro/jizzy", "missions_san_fierro/t-bone-mendez", "missions_san_fierro/mike-toreno",
+    "missions_san_fierro/outrider", "missions_san_fierro/snail-trail", "missions_san_fierro/ice-cold-killa",
+    "missions_san_fierro/mountain-cloud-boys", "missions_san_fierro/ran-fa-li", "missions_san_fierro/lure",
+    "missions_san_fierro/amphibious-assault", "missions_san_fierro/the-da-nang-thang",
+    "missions_san_fierro/pier-69", "missions_san_fierro/torenos-last-flight",
+    "missions_san_fierro/yay-ka-boom-boom",
+]
+
+# The airfield must be bought to go on. From Learning to Fly on, Las Venturas runs side by side with the desert.
+[[story_part]]
+id = "desert"
+name = "The Desert"
+items = [
+    "missions_desert/monster", "missions_desert/highjack", "missions_desert/interdiction",
+    "missions_desert/verdant-meadows", "properties/verdant-meadows-airfield",
+    "missions_desert/learning-to-fly", "missions_desert/n-o-e", "missions_desert/stowaway",
+    "missions_desert/black-project", "missions_desert/green-goo",
+]
+
+# The casino, Tenpenny, Madd Dogg and the heist run side by side. The return to Los Santos needs Saint Mark's
+# Bistro, and not the heist.
+[[story_part]]
+id = "las-venturas"
+name = "Las Venturas"
+items = [
+    "missions_las_venturas/fender-ketchup", "missions_las_venturas/explosive-situation",
+    "missions_las_venturas/youve-had-your-chips", "missions_las_venturas/don-peyote",
+    "missions_las_venturas/architectural-espionage", "missions_las_venturas/key-to-her-heart",
+    "missions_las_venturas/dam-and-blast", "missions_las_venturas/cop-wheels",
+    "missions_las_venturas/up-up-and-away", "missions_las_venturas/intensive-care",
+    "missions_las_venturas/the-meat-business", "missions_las_venturas/misappropriation",
+    "missions_las_venturas/madd-dogg", "missions_las_venturas/fish-in-a-barrel",
+    "missions_las_venturas/freefall", "missions_las_venturas/high-noon",
+    "missions_las_venturas/saint-marks-bistro", "missions_las_venturas/breaking-the-bank-at-caligulas",
+]
+
+# The mansion and Grove Street run side by side until Riot. The riots last from Riot to End of the Line and close nothing
+# of the checklist.
+[[story_part]]
+id = "return-to-los-santos"
+name = "Return to Los Santos"
+items = [
+    "missions_return/a-home-in-the-hills", "missions_return/vertical-bird", "missions_return/home-coming",
+    "missions_return/cut-throat-business", "missions_return/beat-down-on-b-dup",
+    "missions_return/grove-4-life", "missions_return/riot", "missions_return/los-desperados",
+    "missions_return/end-of-the-line",
+]
+
+# ---------------------------
+# What the save tells besides
+# ---------------------------
+
+# script.global[359] is Denise and [364] is Millie: their progress, or -100 when she has left CJ and -999 when she is
+# dead. The layout reads the globals without a sign, so -100 is 4294967196 and -999 is 4294966297.
+# The other four girlfriends need no event: all 50 oysters bring them back, even after their death.
+
+[[story_event]]
+id = "denise-left"
+name = "Denise has left you"
+state = { field = "script.global[359]", equals = 4294967196 }
+
+[[story_event]]
+id = "denise-dead"
+name = "Denise is dead"
+state = { field = "script.global[359]", equals = 4294966297 }
+
+[[story_event]]
+id = "millie-left"
+name = "Millie has left you"
+state = { field = "script.global[364]", equals = 4294967196 }
+
+[[story_event]]
+id = "millie-dead"
+name = "Millie is dead"
+state = { field = "script.global[364]", equals = 4294966297 }
+
+# --------------------
+# Missions: Los Santos
+# --------------------
+
+[[available]]
+items = [
+    "missions_los_santos/big-smoke",
+    "missions_los_santos/ryder",
+    "missions_los_santos/tagging-up-turf",
+    "missions_los_santos/cleaning-the-hood",
+    "missions_los_santos/drive-thru",
+    "missions_los_santos/nines-and-aks",
+    "missions_los_santos/drive-by",
+    "missions_los_santos/sweets-girl",
+    "missions_los_santos/cesar-vialpando",
+]
+in_order = true
+
+[[available]]
+items = ["missions_los_santos/doberman"]
+after = ["missions_los_santos/cesar-vialpando", "missions_los_santos/burning-desire"]
+note = "A phone call from Officer Hernandez opens it; the marker is in front of the Ammu-Nation in Market, not at a house."
+
+[[available]]
+items = ["missions_los_santos/los-sepulcros"]
+after = ["missions_los_santos/doberman"]
+note = "Come between 9:00 and 17:00, with enough respect to lead at least two gang members."
+
+[[available]]
+items = [
+    "missions_los_santos/og-loc",
+    "missions_los_santos/running-dog",
+    "missions_los_santos/wrong-side-of-the-tracks",
+    "missions_los_santos/just-business",
+]
+after = ["missions_los_santos/nines-and-aks"]
+in_order = true
+
+[[available]]
+items = ["missions_los_santos/home-invasion"]
+after = ["missions_los_santos/drive-by"]
+note = "Come between 12:00 and 20:00."
+
+[[available]]
+items = ["missions_los_santos/catalyst"]
+after = ["missions_los_santos/home-invasion"]
+
+[[available]]
+items = ["missions_los_santos/robbing-uncle-sam"]
+after = ["missions_los_santos/catalyst"]
+
+[[available]]
+items = ["missions_los_santos/lifes-a-beach"]
+after = ["missions_los_santos/og-loc"]
+note = "Come between 22:00 and 6:00."
+
+[[available]]
+items = ["missions_los_santos/madd-doggs-rhymes"]
+after = ["missions_los_santos/lifes-a-beach"]
+
+[[available]]
+items = ["missions_los_santos/management-issues"]
+after = ["missions_los_santos/madd-doggs-rhymes"]
+note = "Come between 12:00 and 5:00."
+
+[[available]]
+items = ["missions_los_santos/house-party"]
+after = ["missions_los_santos/management-issues"]
+note = "It has two parts; the second one starts between 20:00 and 6:00."
+
+[[available]]
+items = ["missions_los_santos/burning-desire"]
+after = ["missions_los_santos/madd-doggs-rhymes"]
+note = "A phone call opens it. It is also the only way to meet Denise."
+
+[[available]]
+items = ["missions_los_santos/gray-imports"]
+after = ["missions_los_santos/burning-desire"]
+
+[[available]]
+items = ["missions_los_santos/reuniting-the-families"]
+after = [
+    "missions_los_santos/los-sepulcros", "missions_los_santos/just-business",
+    "missions_los_santos/robbing-uncle-sam", "missions_los_santos/house-party",
+    "missions_los_santos/gray-imports", "races/high-stakes-low-rider",
+]
+
+[[available]]
+items = ["missions_los_santos/the-green-sabre"]
+after = ["missions_los_santos/reuniting-the-families"]
+note = "You leave Los Santos and lose every gang district; you win them back after Home Coming."
+
+# ----------------------
+# Missions: The Badlands
+# ----------------------
+
+[[available]]
+items = ["missions_badlands/badlands"]
+after = ["missions_los_santos/the-green-sabre"]
+
+# After the first robbery Catalina waits until Cesar was met at the trailer park, which needs Body Harvest.
+[[available]]
+items = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+after = ["missions_badlands/badlands"]
+until = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+note = "Choose any one of the four; the other three wait until Body Harvest is done and you have met Cesar in Angel Pine."
+
+[[available]]
+items = [
+    "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+after = ["missions_badlands/body-harvest"]
+note = "First go to the trailer park in Angel Pine, then to Catalina's hut."
+
+[[available]]
+items = ["missions_badlands/body-harvest"]
+after = [
+   
+    { of = ["missions_badlands/tanker-commander", "missions_badlands/against-all-odds", "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank"], done = 1 },
+]
+note = "The Truth calls after your first robbery with Catalina."
+
+[[available]]
+items = ["races/wu-zi-mu"]
+after = [
+   
+    { of = ["missions_badlands/tanker-commander", "missions_badlands/against-all-odds", "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank"], done = 2 },
+]
+note = "Cesar calls after the second robbery; come in a car, not on a bike."
+
+[[available]]
+items = ["races/farewell-my-love"]
+after = [
+    "races/wu-zi-mu", "missions_badlands/tanker-commander", "missions_badlands/against-all-odds",
+    "missions_badlands/local-liquor-store", "missions_badlands/small-town-bank",
+]
+
+[[available]]
+items = ["missions_badlands/are-you-going-to-san-fierro"]
+after = ["missions_badlands/body-harvest", "races/farewell-my-love"]
+
+# --------------------
+# Missions: San Fierro
+# --------------------
+
+[[available]]
+items = [
+    "missions_san_fierro/wear-flowers-in-your-hair",
+    "missions_san_fierro/555-we-tip",
+    "missions_san_fierro/deconstruction",
+    "missions_san_fierro/photo-opportunity",
+    "missions_san_fierro/jizzy",
+    "missions_san_fierro/t-bone-mendez",
+    "missions_san_fierro/mike-toreno",
+    "missions_san_fierro/outrider",
+    "missions_san_fierro/snail-trail",
+]
+after = ["missions_badlands/are-you-going-to-san-fierro"]
+in_order = true
+
+[[available]]
+items = ["missions_san_fierro/ice-cold-killa"]
+after = ["missions_san_fierro/snail-trail"]
+note = "Come between 20:00 and 6:00."
+
+[[available]]
+items = ["missions_san_fierro/pier-69"]
+after = ["missions_san_fierro/ice-cold-killa"]
+
+[[available]]
+items = ["missions_san_fierro/torenos-last-flight"]
+after = ["missions_san_fierro/pier-69"]
+
+[[available]]
+items = ["missions_san_fierro/mountain-cloud-boys"]
+after = ["missions_san_fierro/jizzy"]
+note = "Woozie calls some time after Jizzy."
+
+[[available]]
+items = ["missions_san_fierro/ran-fa-li"]
+after = ["missions_san_fierro/mountain-cloud-boys"]
+
+[[available]]
+items = ["missions_san_fierro/lure"]
+after = ["missions_san_fierro/ran-fa-li"]
+
+[[available]]
+items = ["missions_san_fierro/amphibious-assault"]
+after = ["missions_san_fierro/lure"]
+note = "Come between 20:00 and 6:00, and practise diving first: it needs some lung capacity."
+
+[[available]]
+items = ["missions_san_fierro/the-da-nang-thang"]
+after = ["missions_san_fierro/amphibious-assault"]
+
+[[available]]
+items = ["missions_san_fierro/yay-ka-boom-boom"]
+after = ["missions_san_fierro/torenos-last-flight", "missions_san_fierro/the-da-nang-thang"]
+
+# Optional: car thefts for Wang Cars, and Zero.
+[[available]]
+items = ["missions_san_fierro/zeroing-in"]
+after = ["properties/wang-cars-showroom"]
+
+[[available]]
+items = ["missions_san_fierro/test-drive"]
+after = ["missions_san_fierro/zeroing-in"]
+
+[[available]]
+items = ["missions_san_fierro/customs-fast-track"]
+after = ["missions_san_fierro/test-drive"]
+note = "It opens the import and export board at the docks."
+
+[[available]]
+items = ["missions_san_fierro/puncture-wounds"]
+after = ["missions_san_fierro/customs-fast-track"]
+
+[[available]]
+items = ["missions_san_fierro/air-raid"]
+after = ["properties/zeros-rc-shop"]
+note = "Zero calls after you have bought his shop."
+
+[[available]]
+items = ["missions_san_fierro/supply-lines"]
+after = ["missions_san_fierro/air-raid"]
+
+[[available]]
+items = ["missions_san_fierro/new-model-army"]
+after = ["missions_san_fierro/supply-lines"]
+
+# --------------------
+# Missions: The Desert
+# --------------------
+
+[[available]]
+items = ["missions_desert/monster"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "A phone call sends you to the house in Tierra Robada."
+
+[[available]]
+items = [
+    "missions_desert/highjack",
+    "missions_desert/interdiction",
+    "missions_desert/verdant-meadows",
+]
+after = ["missions_desert/monster"]
+in_order = true
+
+[[available]]
+items = ["missions_desert/learning-to-fly"]
+after = ["properties/verdant-meadows-airfield"]
+note = "Pass all ten tests of the pilot school, bronze is enough."
+
+[[available]]
+items = ["missions_desert/n-o-e"]
+after = ["missions_desert/learning-to-fly"]
+
+[[available]]
+items = ["missions_desert/stowaway"]
+after = ["missions_desert/n-o-e"]
+
+[[available]]
+items = ["missions_desert/black-project"]
+after = ["missions_desert/stowaway"]
+note = "Come between 20:00 and 6:00."
+
+[[available]]
+items = ["missions_desert/green-goo"]
+after = ["missions_desert/black-project"]
+note = "The Truth calls first."
+
+# ----------------------
+# Missions: Las Venturas
+# ----------------------
+
+[[available]]
+items = [
+    "missions_las_venturas/fender-ketchup",
+    "missions_las_venturas/explosive-situation",
+    "missions_las_venturas/youve-had-your-chips",
+    "missions_las_venturas/don-peyote",
+    "missions_las_venturas/intensive-care",
+    "missions_las_venturas/the-meat-business",
+    "missions_las_venturas/fish-in-a-barrel",
+    "missions_las_venturas/freefall",
+]
+after = ["missions_desert/learning-to-fly"]
+in_order = true
+
+[[available]]
+items = ["missions_las_venturas/misappropriation"]
+after = ["missions_las_venturas/intensive-care"]
+
+[[available]]
+items = ["missions_las_venturas/high-noon"]
+after = ["missions_las_venturas/misappropriation", "missions_las_venturas/freefall"]
+
+[[available]]
+items = ["missions_las_venturas/madd-dogg"]
+after = ["missions_las_venturas/the-meat-business"]
+
+[[available]]
+items = ["missions_las_venturas/saint-marks-bistro"]
+after = [
+    "missions_las_venturas/freefall", "missions_las_venturas/high-noon", "missions_las_venturas/madd-dogg",
+    "missions_desert/green-goo",
+]
+
+[[available]]
+items = [
+    "missions_las_venturas/architectural-espionage",
+    "missions_las_venturas/key-to-her-heart",
+    "missions_las_venturas/dam-and-blast",
+    "missions_las_venturas/cop-wheels",
+]
+after = ["missions_las_venturas/explosive-situation"]
+in_order = true
+
+[[available]]
+items = ["missions_las_venturas/up-up-and-away"]
+after = ["missions_las_venturas/cop-wheels"]
+note = "Come between 20:00 and 6:00."
+
+[[available]]
+items = ["missions_las_venturas/breaking-the-bank-at-caligulas"]
+after = ["missions_las_venturas/up-up-and-away", "missions_las_venturas/saint-marks-bistro"]
+note = "You need Millie's key card: she gives it at 35% progress, and if she is gone you can take it from her house."
+
+# ------------------------------
+# Missions: Return to Los Santos
+# ------------------------------
+
+[[available]]
+items = [
+    "missions_return/a-home-in-the-hills",
+    "missions_return/vertical-bird",
+    "missions_return/home-coming",
+    "missions_return/cut-throat-business",
+]
+after = ["missions_las_venturas/saint-marks-bistro"]
+in_order = true
+
+[[available]]
+items = ["missions_return/beat-down-on-b-dup"]
+after = ["missions_return/home-coming"]
+
+[[available]]
+items = ["missions_return/grove-4-life"]
+after = ["missions_return/beat-down-on-b-dup"]
+
+[[available]]
+items = ["missions_return/riot"]
+after = ["missions_return/cut-throat-business", "missions_return/grove-4-life"]
+
+[[available]]
+items = ["missions_return/los-desperados"]
+after = ["missions_return/riot"]
+note = "You need enough respect to lead at least two gang members."
+
+[[available]]
+items = ["missions_return/end-of-the-line"]
+after = ["missions_return/los-desperados", { of = ["territories/*"], done = 19 }]
+note = "The game asks for more than a third of the gang districts, which is 19 of the 53."
+
+# -----
+# Races
+# -----
+
+[[available]]
+items = ["races/high-stakes-low-rider"]
+after = ["missions_los_santos/cesar-vialpando"]
+note = "Come in a lowrider."
+
+# One phone call opens all tournaments; within a tournament every race can be chosen at once.
+[[available]]
+items = [
+    "races/little-loop", "races/backroad-wanderer", "races/city-circuit", "races/vinewood", "races/freeway",
+    "races/into-the-country",
+]
+after = ["schools/driving-school", "missions_desert/verdant-meadows"]
+note = "The tournament marker is in Little Mexico, Los Santos."
+
+[[available]]
+items = [
+    "races/dirtbike-danger", "races/bandito-county", "races/go-go-karting", "races/san-fierro-fastlane",
+    "races/san-fierro-hills", "races/country-endurance",
+]
+after = ["schools/driving-school", "missions_desert/verdant-meadows"]
+note = "The tournament marker is Downtown in San Fierro, near Wang Cars."
+
+[[available]]
+items = ["races/sf-to-lv", "races/dam-rider", "races/desert-tricks", "races/lv-ringroad"]
+after = ["schools/driving-school", "missions_desert/verdant-meadows"]
+note = "The tournament marker is by the freight depot in Las Venturas."
+
+[[available]]
+items = [
+    "races/world-war-ace", "races/barnstorming", "races/military-service", "races/chopper-checkpoint",
+    "races/whirly-bird-waypoint", "races/heli-hell",
+]
+after = ["schools/driving-school", "missions_desert/verdant-meadows"]
+note = "These are flown; the marker is at the airport of Las Venturas."
+
+[[available]]
+items = ["races/8-track"]
+note = "At the stadium in East Beach; you need 20% driving skill."
+
+[[available]]
+items = ["races/dirt-track"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "At the stadium in Las Venturas on Mondays and Wednesdays, with 20% bike skill; police hunt you there until Yay Ka-Boom-Boom."
+
+# -----------------------------
+# Schools and their gold medals
+# -----------------------------
+
+[[available]]
+items = ["schools/driving-school", "school_gold_medals/driving-school-*"]
+after = ["missions_san_fierro/deconstruction"]
+note = "In Doherty, San Fierro; every test can be repeated at any time."
+
+[[available]]
+items = ["schools/boat-school", "school_gold_medals/boat-school-*"]
+after = ["missions_san_fierro/deconstruction"]
+note = "In Bayside Marina; every test can be repeated at any time."
+
+[[available]]
+items = ["schools/bike-school", "school_gold_medals/bike-school-*"]
+after = ["missions_san_fierro/deconstruction", "missions_san_fierro/yay-ka-boom-boom"]
+note = "In Blackfield, Las Venturas, where the police hunts you until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["school_gold_medals/pilot-school-*"]
+after = ["properties/verdant-meadows-airfield"]
+note = "At the airfield of Verdant Meadows; every test can be repeated at any time."
+
+# -----------------------------------------
+# Vehicle jobs, assets and the import board
+# -----------------------------------------
+
+[[available]]
+items = ["vehicle_jobs/taxi-driver"]
+note = "Any taxi will do; the 50 fares need not come in one go, and the reward is nitro in every taxi."
+
+[[available]]
+items = ["vehicle_jobs/paramedic"]
+note = "Do it early: the reward is more health for the rest of the game."
+
+[[available]]
+items = ["vehicle_jobs/firefighter"]
+note = "Do it early: fire can no longer hurt you afterwards."
+
+[[available]]
+items = ["vehicle_jobs/vigilante"]
+note = "Do it early in any police car: the reward is more armor."
+
+[[available]]
+items = ["vehicle_jobs/pimping"]
+note = "Start it in a Broadway."
+
+[[available]]
+items = ["vehicle_jobs/freight-train"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "Start it in the engine of any long-distance train, freight or passenger."
+
+# Six of the eight deliveries are open after Tanker Commander; the last two wait until Las Venturas is open.
+[[available]]
+items = ["assets/trucking"]
+after = ["missions_badlands/tanker-commander", "missions_san_fierro/yay-ka-boom-boom"]
+note = "The first six deliveries can be driven right after Tanker Commander, at the depot in Flint County."
+
+[[available]]
+items = ["assets/quarry"]
+after = ["missions_las_venturas/explosive-situation"]
+
+[[available]]
+items = ["assets/valet-parking"]
+after = ["missions_san_fierro/555-we-tip"]
+note = "Wear the valet uniform from your wardrobe and go to the hotel in downtown San Fierro."
+
+[[available]]
+items = ["assets/courier-los-santos"]
+note = "Take the bicycle outside Roboi's Food Mart in Commerce."
+
+[[available]]
+items = ["assets/courier-san-fierro"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Take the bike in Queens; the police hunts you in San Fierro until The Green Sabre."
+
+[[available]]
+items = ["assets/courier-las-venturas"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "Take the scooter in Redsands East; the police hunts you in Las Venturas until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["export_lists/list-1"]
+after = ["missions_san_fierro/customs-fast-track"]
+note = "Bring the cars on the board to the ship in Easter Basin."
+
+[[available]]
+items = ["export_lists/list-2"]
+after = ["export_lists/list-1"]
+
+[[available]]
+items = ["export_lists/list-3"]
+after = ["export_lists/list-2"]
+
+# --------------------------------------------
+# Stadium events, challenges and the triathlon
+# --------------------------------------------
+
+[[available]]
+items = ["challenges/bloodring"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "At the stadium in Foster Valley, San Fierro; the police hunts you there until The Green Sabre."
+
+[[available]]
+items = ["challenges/kickstart"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "At the stadium in Las Venturas, not on Mondays or Wednesdays; the police hunts you there until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["challenges/chiliad-challenge"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Take the mountain bike on Mount Chiliad between 7:00 and 18:00, with 40% cycling skill; police until The Green Sabre."
+
+[[available]]
+items = ["challenges/bmx-challenge"]
+note = "Take the BMX in the skate park of Glen Park; you need 20% cycling skill."
+
+[[available]]
+items = ["challenges/nrg-500-challenge"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Take the NRG-500 at the docks of San Fierro; the police hunts you there until The Green Sabre."
+
+[[available]]
+items = ["triathlon/beat-the-cock"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "Saturdays and Sundays, on the beach of Santa Maria or in Red County, with 50% cycling skill and 50% stamina."
+
+# -----------------------
+# Gyms and shooting range
+# -----------------------
+
+[[available]]
+items = ["gyms/gym-los-santos"]
+after = ["missions_los_santos/drive-thru"]
+note = "A phone call opens the gyms; the trainer wants 35% muscle."
+
+[[available]]
+items = ["gyms/gym-san-fierro"]
+after = ["missions_los_santos/drive-thru", "missions_los_santos/the-green-sabre"]
+note = "The trainer wants 35% muscle; the police hunts you in San Fierro until The Green Sabre."
+
+[[available]]
+items = ["gyms/gym-las-venturas"]
+after = ["missions_los_santos/drive-thru", "missions_san_fierro/yay-ka-boom-boom"]
+note = "The trainer wants 35% muscle; the police hunts you in Las Venturas until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["shooting_range/pistol"]
+after = ["missions_los_santos/doberman"]
+note = "In the larger Ammu-Nation shops, such as the one in Market."
+
+[[available]]
+items = ["shooting_range/micro-smg"]
+after = ["shooting_range/pistol"]
+
+[[available]]
+items = ["shooting_range/shotgun"]
+after = ["shooting_range/micro-smg", "missions_los_santos/the-green-sabre"]
+
+[[available]]
+items = ["shooting_range/ak-47"]
+after = ["shooting_range/shotgun", "missions_san_fierro/yay-ka-boom-boom"]
+
+# ----------
+# Properties
+# ----------
+
+[[available]]
+items = [
+    "properties/santa-maria-beach", "properties/verdant-bluffs", "properties/mulholland",
+    "properties/verona-beach", "properties/jefferson", "properties/willowfield",
+]
+
+[[available]]
+items = [
+    "properties/palomino-creek", "properties/whetstone", "properties/angel-pine", "properties/dillimore",
+    "properties/blueberry",
+]
+after = ["missions_los_santos/the-green-sabre"]
+
+[[available]]
+items = [
+    "properties/calton-heights", "properties/paradiso", "properties/hashbury", "properties/chinatown",
+    "properties/doherty", "properties/queens",
+]
+after = ["missions_badlands/are-you-going-to-san-fierro"]
+
+[[available]]
+items = ["properties/fort-carson", "properties/el-quebrados", "properties/tierra-robada"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+
+[[available]]
+items = [
+    "properties/rockshore-west", "properties/prickle-pine", "properties/whitewood-estates",
+    "properties/redsands-west", "properties/pirates-in-mens-pants", "properties/the-camels-toe",
+    "properties/old-venturas-strip", "properties/the-clowns-pocket", "properties/creek",
+]
+after = ["missions_desert/learning-to-fly"]
+note = "For sale after the phone call that opens the missions in Las Venturas."
+
+[[available]]
+items = ["properties/zeros-rc-shop"]
+after = ["missions_san_fierro/wear-flowers-in-your-hair"]
+note = "For sale after the phone call; it opens the missions of Zero."
+
+[[available]]
+items = ["properties/wang-cars-showroom"]
+after = ["missions_san_fierro/yay-ka-boom-boom", "schools/driving-school"]
+note = "For sale after the phone call; it opens the car thefts and later the export board."
+
+[[available]]
+items = ["properties/verdant-meadows-airfield"]
+after = ["missions_desert/verdant-meadows"]
+note = "The story goes on only when you have bought it, so keep $80,000."
+
+# ------------
+# Collectibles
+# ------------
+
+# All of them are there from the start, but the game puts four stars on CJ on land in the closed parts of the map: San
+# Fierro, Flint County and Whetstone until The Green Sabre; Las Venturas and the desert until Yay Ka-Boom-Boom. What lies
+# there counts as open from then on. Whoever fetches something earlier has it ticked off like everything else.
+
+[[available]]
+items = ["tags/*", "collection_awards/all-tags"]
+note = "Tagging Up Turf gives you a spray can and wipes the few tags it uses; all 100 bring weapons to the Johnson House."
+
+[[available]]
+items = ["snapshots/*", "collection_awards/all-snapshots"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Take the camera from the Johnson House; the police hunts you in San Fierro with four stars until The Green Sabre."
+
+[[available]]
+items = ["horseshoes/*", "collection_awards/all-horseshoes"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "All are in Las Venturas, where the police hunts you with four stars until Yay Ka-Boom-Boom."
+
+[[available]]
+items = [
+    "oysters/oyster-00", "oysters/oyster-01", "oysters/oyster-02", "oysters/oyster-03", "oysters/oyster-04",
+    "oysters/oyster-05", "oysters/oyster-06", "oysters/oyster-07", "oysters/oyster-08", "oysters/oyster-09",
+    "oysters/oyster-10", "oysters/oyster-11", "oysters/oyster-18", "oysters/oyster-19", "oysters/oyster-28",
+    "oysters/oyster-29", "oysters/oyster-30", "oysters/oyster-39", "oysters/oyster-40", "oysters/oyster-41",
+    "oysters/oyster-42", "oysters/oyster-45", "oysters/oyster-46", "oysters/oyster-47", "oysters/oyster-49",
+]
+
+[[available]]
+items = [
+    "oysters/oyster-12", "oysters/oyster-13", "oysters/oyster-14", "oysters/oyster-15", "oysters/oyster-16",
+    "oysters/oyster-17", "oysters/oyster-20", "oysters/oyster-31", "oysters/oyster-32", "oysters/oyster-33",
+    "oysters/oyster-34", "oysters/oyster-35",
+]
+after = ["missions_los_santos/the-green-sabre"]
+note = "The police hunts you here with four stars until The Green Sabre."
+
+[[available]]
+items = [
+    "oysters/oyster-21", "oysters/oyster-22", "oysters/oyster-23", "oysters/oyster-24", "oysters/oyster-25",
+    "oysters/oyster-26", "oysters/oyster-27", "oysters/oyster-36", "oysters/oyster-37", "oysters/oyster-38",
+    "oysters/oyster-43", "oysters/oyster-44", "oysters/oyster-48",
+]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "The police hunts you here with four stars until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["collection_awards/all-oysters"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "All 50 bring back every girlfriend you lost, except Denise and Millie, and fill your lung capacity."
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-00", "unique_stunt_jumps/stunt_jump-01",
+    "unique_stunt_jumps/stunt_jump-02", "unique_stunt_jumps/stunt_jump-03",
+    "unique_stunt_jumps/stunt_jump-04", "unique_stunt_jumps/stunt_jump-05",
+    "unique_stunt_jumps/stunt_jump-06", "unique_stunt_jumps/stunt_jump-07",
+    "unique_stunt_jumps/stunt_jump-08", "unique_stunt_jumps/stunt_jump-09",
+    "unique_stunt_jumps/stunt_jump-10", "unique_stunt_jumps/stunt_jump-11",
+    "unique_stunt_jumps/stunt_jump-12", "unique_stunt_jumps/stunt_jump-32",
+    "unique_stunt_jumps/stunt_jump-37", "unique_stunt_jumps/stunt_jump-38",
+    "unique_stunt_jumps/stunt_jump-39", "unique_stunt_jumps/stunt_jump-40",
+    "unique_stunt_jumps/stunt_jump-41", "unique_stunt_jumps/stunt_jump-43",
+    "unique_stunt_jumps/stunt_jump-44", "unique_stunt_jumps/stunt_jump-45",
+    "unique_stunt_jumps/stunt_jump-54", "unique_stunt_jumps/stunt_jump-55",
+    "unique_stunt_jumps/stunt_jump-56", "unique_stunt_jumps/stunt_jump-57",
+    "unique_stunt_jumps/stunt_jump-58", "unique_stunt_jumps/stunt_jump-59",
+    "unique_stunt_jumps/stunt_jump-60", "unique_stunt_jumps/stunt_jump-61",
+    "unique_stunt_jumps/stunt_jump-62", "unique_stunt_jumps/stunt_jump-63",
+    "unique_stunt_jumps/stunt_jump-64", "unique_stunt_jumps/stunt_jump-65",
+    "unique_stunt_jumps/stunt_jump-66",
+]
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-13", "unique_stunt_jumps/stunt_jump-14",
+    "unique_stunt_jumps/stunt_jump-15", "unique_stunt_jumps/stunt_jump-16",
+    "unique_stunt_jumps/stunt_jump-17", "unique_stunt_jumps/stunt_jump-18",
+    "unique_stunt_jumps/stunt_jump-31", "unique_stunt_jumps/stunt_jump-33",
+    "unique_stunt_jumps/stunt_jump-34", "unique_stunt_jumps/stunt_jump-46",
+    "unique_stunt_jumps/stunt_jump-47", "unique_stunt_jumps/stunt_jump-48",
+    "unique_stunt_jumps/stunt_jump-49", "unique_stunt_jumps/stunt_jump-50",
+    "unique_stunt_jumps/stunt_jump-51", "unique_stunt_jumps/stunt_jump-52",
+    "unique_stunt_jumps/stunt_jump-53", "unique_stunt_jumps/stunt_jump-69",
+]
+after = ["missions_los_santos/the-green-sabre"]
+note = "The police hunts you here with four stars until The Green Sabre."
+
+[[available]]
+items = [
+    "unique_stunt_jumps/stunt_jump-19", "unique_stunt_jumps/stunt_jump-20",
+    "unique_stunt_jumps/stunt_jump-21", "unique_stunt_jumps/stunt_jump-22",
+    "unique_stunt_jumps/stunt_jump-23", "unique_stunt_jumps/stunt_jump-24",
+    "unique_stunt_jumps/stunt_jump-25", "unique_stunt_jumps/stunt_jump-26",
+    "unique_stunt_jumps/stunt_jump-27", "unique_stunt_jumps/stunt_jump-28",
+    "unique_stunt_jumps/stunt_jump-29", "unique_stunt_jumps/stunt_jump-30",
+    "unique_stunt_jumps/stunt_jump-35", "unique_stunt_jumps/stunt_jump-36",
+    "unique_stunt_jumps/stunt_jump-42", "unique_stunt_jumps/stunt_jump-67",
+    "unique_stunt_jumps/stunt_jump-68",
+]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "The police hunts you here with four stars until Yay Ka-Boom-Boom."
+
+# --------------
+# Gang districts
+# --------------
+
+# Grove Street holds eleven districts in a new game. The Green Sabre gives all 53 to the Ballas and the Vagos.
+[[available]]
+items = [
+    "territories/gan1", "territories/gan2", "territories/pls", "territories/smb1", "territories/smb2",
+    "territories/sun1", "territories/sun3a", "territories/sun3b", "territories/sun3c", "territories/sun4",
+    "territories/vin2",
+]
+until = ["missions_los_santos/the-green-sabre"]
+note = "Yours from the start; The Green Sabre takes it away, and you win it back after Home Coming."
+
+[[available]]
+items = [
+    "territories/ebe1", "territories/ebe2a", "territories/ebe2b", "territories/ebe3c", "territories/els1a",
+    "territories/els1b", "territories/els2", "territories/els3a", "territories/els3b", "territories/els4",
+    "territories/gln1", "territories/gln2a", "territories/iwd1", "territories/iwd2", "territories/iwd3a",
+    "territories/iwd3b", "territories/iwd4", "territories/iwd5", "territories/jef1a", "territories/jef1b",
+    "territories/jef2", "territories/jef3b", "territories/jef3c", "territories/chc1a", "territories/chc1b",
+    "territories/chc2a", "territories/chc2b", "territories/chc3", "territories/chc4a", "territories/chc4b",
+    "territories/lfl1a", "territories/lfl1b", "territories/vero1", "territories/vero2", "territories/vero3",
+    "territories/vero4a", "territories/vero4b", "territories/lind1a", "territories/lind1b",
+    "territories/lind2a", "territories/lind2b", "territories/lind3",
+]
+after = ["missions_los_santos/doberman"]
+until = ["missions_los_santos/the-green-sabre"]
+note = "Not worth it for the checklist yet: The Green Sabre takes every district away again."
+
+[[available]]
+items = [
+    "territories/ebe1", "territories/ebe2a", "territories/ebe2b", "territories/ebe3c", "territories/els1a",
+    "territories/els1b", "territories/els2", "territories/els3a", "territories/els3b", "territories/els4",
+    "territories/gan1", "territories/gan2", "territories/gln2a", "territories/iwd2", "territories/iwd5",
+    "territories/jef1a", "territories/jef1b", "territories/jef2", "territories/jef3b", "territories/jef3c",
+    "territories/chc1a", "territories/chc1b", "territories/chc2a", "territories/chc2b", "territories/chc3",
+    "territories/chc4a", "territories/chc4b", "territories/lfl1a", "territories/lfl1b", "territories/pls",
+    "territories/smb1", "territories/smb2", "territories/sun1", "territories/sun3a", "territories/sun3b",
+    "territories/sun3c", "territories/sun4", "territories/vero1", "territories/vero2", "territories/vero3",
+    "territories/vero4a", "territories/vero4b", "territories/vin2", "territories/lind1a",
+    "territories/lind1b", "territories/lind2a", "territories/lind2b", "territories/lind3",
+]
+after = ["missions_return/home-coming"]
+note = "Enemy gangs can attack it later; go there and defend it, or take it again."
+
+[[available]]
+items = ["territories/gln1"]
+after = ["missions_return/home-coming"]
+note = "Leave it alone until Beat Down on B Dup, which gives it to the Ballas once more. Later, defend it or take it again."
+
+[[available]]
+items = ["territories/iwd1", "territories/iwd3a", "territories/iwd3b", "territories/iwd4"]
+after = ["missions_return/home-coming"]
+note = "Leave it alone until Grove 4 Life, which gives it to the Ballas once more. Later, defend it or take it again."
+
+# -----------
+# Girlfriends
+# -----------
+
+[[available]]
+items = ["girlfriends/girlfriend-denise"]
+after = ["missions_los_santos/burning-desire"]
+until = ["event/denise-left", "event/denise-dead"]
+note = "If she leaves you or dies, she never comes back: do not neglect or hurt her, and drive safely on dates."
+
+[[available]]
+items = ["girlfriends/girlfriend-millie"]
+after = ["missions_las_venturas/key-to-her-heart"]
+until = ["event/millie-left", "event/millie-dead"]
+note = "If she leaves you or dies, she never comes back; the key card for the heist can still be had."
+
+[[available]]
+items = ["girlfriends/girlfriend-michelle"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Meet her in the driving school in Doherty; she likes a heavy build. If you lose her, all 50 oysters bring her back. Police there until The Green Sabre."
+
+[[available]]
+items = ["girlfriends/girlfriend-katie"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Meet her at the country club in San Fierro; she likes muscles. If you lose her, all 50 oysters bring her back. Police there until The Green Sabre."
+
+[[available]]
+items = ["girlfriends/girlfriend-barbara"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+note = "Meet her at the police station of El Quebrados; she likes a heavy build. If you lose her, all 50 oysters bring her back. Police there until Yay Ka-Boom-Boom."
+
+[[available]]
+items = ["girlfriends/girlfriend-helena"]
+after = ["missions_los_santos/the-green-sabre"]
+note = "Meet her by the Ammu-Nation in Blueberry; she likes a slim build. If you lose her, all 50 oysters bring her back."

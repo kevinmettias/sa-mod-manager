@@ -1,12 +1,14 @@
 //! Printing the checklist of one save, for people and as JSON.
 
 use crate::capabilities::progress::{
-    CategoryProgress, ManualMarks, NeededPart, ProgressCategory, ProgressReport, unmarkable_items,
+    CategoryProgress, ItemStanding, ManualMarks, NeededPart, ProgressCategory, ProgressItem, ProgressReport, StoryStanding,
+    unmarkable_items,
 };
 use crate::capabilities::UsedPackage;
 use crate::cli::print_json_report;
 use crate::prelude::AppError;
-use super::OpenedChecklist;
+use super::{OpenedChecklist, Only};
+use super::story::story_of;
 
 /// What `progress --json` prints.
 #[derive(serde::Serialize)]
@@ -23,6 +25,9 @@ struct PrintedChecklist<'r>
     categories: Vec<PrintedCategory>,
     /// The items `saves mark` cannot change in this save.
     cannot_mark: Vec<FixedItem>,
+    /// What can be done at this point of the story, when the package says it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    story: Option<&'r StoryStanding>,
 }
 
 #[derive(serde::Serialize)]
@@ -43,11 +48,15 @@ struct FixedItem
     reason: String,
 }
 
-pub(super) fn print_checklist(opened: &OpenedChecklist, only_needed: bool, json: bool) -> Result<(), AppError>
+pub(super) fn print_checklist(opened: &OpenedChecklist, only: Only, json: bool) -> Result<(), AppError>
 {
     let checklist = &opened.checklist;
     let report = checklist.report(&ManualMarks::default());
-    let categories = printed_categories(&checklist.progress.categories, &report, only_needed);
+    let mut categories = printed_categories(&checklist.progress.categories, &report, only.needed);
+    if only.now
+    {
+        keep_what_can_be_done(&mut categories, story_of(&report)?);
+    }
     let game_needs = checklist.progress.needed_in_all(&report);
     if !json
     {
@@ -68,7 +77,31 @@ pub(super) fn print_checklist(opened: &OpenedChecklist, only_needed: bool, json:
         game_needs,
         categories,
         cannot_mark,
+        story: report.story.as_ref(),
     });
+}
+
+/// Leave out the items whose time has not come or is over. The figures stay
+/// those of the whole category.
+fn keep_what_can_be_done(categories: &mut Vec<PrintedCategory>, story: &StoryStanding)
+{
+    for PrintedCategory { report, .. } in categories.iter_mut()
+    {
+        let can_be_done = |item: &ProgressItem| {
+            return story.of(&report.id, &item.id).is_none_or(|standing| return !standing.availability.is_shut());
+        };
+        report.missing_items.retain(can_be_done);
+        report.unknown_items.retain(can_be_done);
+        report.left_out_items.clear();
+    }
+    categories.retain(|category| return !category.report.missing_items.is_empty() || !category.report.unknown_items.is_empty());
+}
+
+/// When an item can be done, to stand behind its name.
+fn when(story: Option<&StoryStanding>, category: &str, item: &str) -> String
+{
+    let hint = story.and_then(|story| return story.of(category, item)).and_then(ItemStanding::hint);
+    return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
 }
 
 /// Every category, or with `only_needed` those the game's own 100% needs, with
@@ -130,14 +163,14 @@ fn print_for_people(
         );
         for item in &category.missing_items
         {
-            println!("  missing {} ({})", item.id, item.name);
+            println!("  missing {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id));
         }
         for item in &category.unknown_items
         {
             match &category.unknown_reason
             {
                 Some(reason) => println!("  unknown {} ({}) — {reason}", item.id, item.name),
-                None => println!("  unknown {} ({})", item.id, item.name),
+                None => println!("  unknown {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id)),
             }
         }
         for item in &category.left_out_items

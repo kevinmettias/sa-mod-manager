@@ -20,6 +20,7 @@ mod save_states;
 mod schema;
 mod state;
 mod state_schema;
+mod story;
 #[cfg(test)]
 mod tests;
 
@@ -41,7 +42,8 @@ pub use self::needed::NeededPart;
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;
-pub use self::schema::{ProgressCategory, ProgressLayout, parse_progress_with_codecs};
+pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
+pub use self::story::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency};
 
 /// One save to check, with the place its companion files are read from.
 pub struct SaveToCheck<'a>
@@ -176,11 +178,30 @@ fn read_progress(
     {
         return Ok(None);
     }
-    let text = fs::read_to_string(&path)
-        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
-    return parse_progress_with_codecs(&text, Some(codecs), Some(install_root))
-        .map(Some)
-        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)));
+    let read = |path: &Path| {
+        return fs::read_to_string(path)
+            .map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())));
+    };
+    let in_package = |err: AppError| return AppError::Usage(format!("package `{}`: {err}", record.id));
+    let mut progress =
+        parse_progress_with_codecs(&read(&path)?, Some(codecs), Some(install_root)).map_err(in_package)?;
+    let story = record.directory.join("story.toml");
+    if story.is_file()
+    {
+        progress.story = Some(self::story::parse_story(&read(&story)?, &progress).map_err(in_package)?);
+    }
+    return Ok(Some(progress));
+}
+
+/// Whether a `story.toml` fits its `progress.toml`, for its error alone. A
+/// checklist that cannot be read without the game's files settles nothing.
+pub(crate) fn check_story(story: &str, checklist: &str) -> Result<(), AppError>
+{
+    return match parse_progress_with_codecs(checklist, None, None)
+    {
+        Ok(progress) => self::story::parse_story(story, &progress).map(drop),
+        Err(_) => Ok(()),
+    };
 }
 
 /// The checklist of the package that an interpreted save was read with, as it

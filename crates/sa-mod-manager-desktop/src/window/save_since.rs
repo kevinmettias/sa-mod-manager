@@ -5,7 +5,7 @@ use eframe::egui;
 use super::completion_panel::Checklist;
 use super::panel_load::PanelLoad;
 use super::save_source::{SavePlace, SaveRequest};
-use crate::capabilities::progress::{ChangedItem, changed_items};
+use crate::capabilities::progress::{ChangedItem, StoryItem, changed_items};
 use crate::workspace::{
     ListedSetSave, SaveReading, SetHistory, SetSave, ShownSave, active_environment_root, profile_set_history, save_before,
 };
@@ -22,6 +22,8 @@ pub(crate) struct SinceBefore
     /// save to it.
     pub(crate) is_later: bool,
     pub(crate) items: Vec<ChangedItem>,
+    /// What can be done in the later of the two and could not in the earlier.
+    pub(crate) opened: Vec<StoryItem>,
     /// The game's own percentage in the earlier of the two and in the later.
     pub(crate) game_percent: Option<(String, String)>,
 }
@@ -176,6 +178,11 @@ fn against(shown: &SaveReading, other: &SaveReading, listed: ListedSetSave, is_l
         written_unix: listed.written_unix,
         is_later,
         items: changed_items(then.evaluated(), now.evaluated()),
+        opened: match (then.story(), now.story())
+        {
+            (Some(then), Some(now)) => now.opened_since(then),
+            _ => Vec::new(),
+        },
         game_percent: then.game_percent_text().zip(now.game_percent_text()),
     };
 }

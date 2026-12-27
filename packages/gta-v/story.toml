@@ -1,0 +1,1540 @@
+# Grand Theft Auto V, story mode (PC, Legacy and Enhanced): when each checklist item opens, and when it is too late.
+# Read from the scripts of the game and compared with guides. The evidence stands in gta-v.md.
+#
+# Little can be lost for good. Two of the three endings take Michael or Trevor away with everything only he can do,
+# and one random event closes early. Nothing that the 100 % needs is ever lost: whoever is left can do all of it.
+#
+# Two stretches of the story close things for a while, and they open again:
+#   Mr. Philips to Friends Reunited: only Trevor can be played.
+#   Caida Libre to Monkey Business: Michael and Trevor may not enter the city.
+
+# ----------------------
+# The parts of the story
+# ----------------------
+
+# The parts follow each other. Inside a part several people offer missions side by side.
+
+# Tonya's first favour is a Strangers and Freaks mission, but the story does not go on without it.
+
+[[story_part]]
+id = "two-robbers"
+name = "Franklin and Michael"
+items = [
+    "missions/m_pro1", "missions/m_arm1", "missions/m_arm2", "strangers/sc_rc_ton1", "missions/m_arm3",
+    "missions/m_fam1", "missions/m_fra0", "missions/m_fam3", "missions/m_ls1", "missions/m_lm1", "missions/m_fam2",
+    "missions/m_jh1", "missions/sc_jwl_p_choice", "missions/m_jh2a",
+]
+
+[[story_part]]
+id = "trevor"
+name = "Trevor in Blaine County"
+items = ["missions/m_trv1", "missions/m_chn1", "missions/m_trv2", "missions/m_chn2", "missions/m_trv3"]
+
+[[story_part]]
+id = "fib"
+name = "Work for the FIB"
+items = [
+    "missions/m_fam4", "missions/m_fib1", "missions/m_dh1", "missions/ass1", "missions/m_fam5", "missions/m_fib2",
+    "missions/m_fra1", "missions/dhp1", "missions/m_fib3", "missions/m_dh2a", "missions/m_fb4p1", "missions/m_fb4p2",
+    "missions/m_fb4p3", "missions/m_fb4p4", "missions/m_fb4p5", "missions/m_fib4",
+]
+
+[[story_part]]
+id = "films-and-cars"
+name = "Films and fast cars"
+items = ["missions/m_car1", "missions/m_sol1", "missions/m_car2", "missions/m_mar1"]
+
+[[story_part]]
+id = "exile"
+name = "Out of the city"
+items = [
+    "missions/m_exl1", "missions/m_rh1", "missions/m_exl2", "missions/m_rhp1", "missions/m_rh2", "missions/m_exl3",
+    "missions/m_fib5",
+]
+
+[[story_part]]
+id = "back-in-the-city"
+name = "Back in the city"
+items = [
+    "missions/m_trv4", "missions/m_fh1", "missions/m_car3", "missions/m_mic1", "missions/m_car4", "missions/m_mic2",
+    "missions/m_sol2", "missions/m_ah1", "missions/m_fam6", "missions/m_ah2", "missions/m_ah3a", "missions/m_sol3",
+    "missions/m_mic3", "missions/m_fra2", "missions/m_mic4",
+]
+
+[[story_part]]
+id = "last-heist"
+name = "The last heist"
+items = [
+    "missions/fhpb", "missions/sc_finp1_choice", "missions/sc_finp2_choice", "missions/m_fh2a",
+    "missions/sc_fin_k_choice",
+]
+
+# Lester's other four targets run beside the story from Eye in the Sky on. The story never waits for them.
+
+[[story_part]]
+id = "assassinations"
+name = "Lester's targets"
+items = ["missions/ass2", "missions/ass3", "missions/ass4", "missions/ass5"]
+
+# -----------------------
+# What the ending decides
+# -----------------------
+
+# Franklin chooses one of three endings. The third one takes nobody away. The pause menu replays the other two
+# and marks them done as well, so a character counts as gone only when that ending alone is done.
+
+[[story_event]]
+id = "trevor-gone"
+name = "Trevor is gone"
+decided_in = ["missions/sc_fin_k_choice"]
+state = { field = "results.missions[23].done", exceeds = ["results.missions[24].done", "results.missions[25].done"] }
+
+[[story_event]]
+id = "michael-gone"
+name = "Michael is gone"
+decided_in = ["missions/sc_fin_k_choice"]
+state = { field = "results.missions[24].done", exceeds = ["results.missions[23].done", "results.missions[25].done"] }
+
+# --------------
+# Story missions
+# --------------
+
+# A gold medal opens with its mission and never closes: the pause menu replays every mission that is done.
+
+[[available]]
+items = ["missions/m_pro1", "gold-missions/gold-pro1"]
+
+[[available]]
+items = ["missions/m_arm1", "gold-missions/gold-arm1"]
+after = ["missions/m_pro1"]
+
+[[available]]
+items = ["missions/m_arm2", "gold-missions/gold-arm2"]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["strangers/sc_rc_ton1", "gold-strangers/gold-rc_tonya_1"]
+after = ["missions/m_arm2"]
+note = "The story waits for this favour: Chop and Marriage Counseling need it."
+
+[[available]]
+items = ["missions/m_arm3", "gold-missions/gold-arm3"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["missions/m_fam1", "gold-missions/gold-fam1"]
+after = ["missions/m_arm3"]
+
+[[available]]
+items = ["missions/m_fra0", "gold-missions/gold-fra0"]
+after = ["strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["missions/m_fam3", "gold-missions/gold-fam3"]
+after = ["missions/m_fam1", "strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["missions/m_ls1", "gold-missions/gold-ls1"]
+after = ["missions/m_fam3"]
+
+[[available]]
+items = ["missions/m_fam2", "gold-missions/gold-fam2"]
+after = ["missions/m_fam3", "missions/m_fra0"]
+
+# The Long Stretch is a mission of Franklin, and the story needs it only after Trevor has arrived.
+
+[[available]]
+items = ["missions/m_lm1"]
+after = ["missions/m_fam1", "missions/m_fra0"]
+until = ["missions/m_trv1"]
+note = "If its marker is missing, play Friend Request first."
+
+[[available]]
+items = ["missions/m_lm1"]
+after = ["missions/m_fam1", "missions/m_fra0", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-missions/gold-lm1"]
+after = ["missions/m_fam1", "missions/m_fra0"]
+
+[[available]]
+items = ["missions/m_jh1", "gold-missions/gold-jh1"]
+after = ["missions/m_ls1"]
+
+[[available]]
+items = ["missions/sc_jwl_p_choice", "gold-missions/gold-jhp1a", "gold-missions/gold-jhp2a"]
+after = ["missions/m_jh1", "missions/m_fam2"]
+note = "Only the approach you choose counts here; the other one can be played in a replay of the heist."
+
+[[available]]
+items = ["missions/m_jh2a", "gold-missions/gold-jh2"]
+after = ["missions/sc_jwl_p_choice"]
+
+[[available]]
+items = ["missions/m_trv1", "gold-missions/gold-trv1"]
+after = ["missions/m_jh2a"]
+note = "From here to Friends Reunited you play only Trevor, and he stays outside the city."
+
+[[available]]
+items = ["missions/m_chn1", "gold-missions/gold-chn1"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["missions/m_trv2", "gold-missions/gold-trv2"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["missions/m_chn2", "gold-missions/gold-chn2"]
+after = ["missions/m_chn1", "missions/m_trv2"]
+
+[[available]]
+items = ["missions/m_trv3", "gold-missions/gold-trv3"]
+after = ["missions/m_chn2"]
+
+[[available]]
+items = ["missions/m_fam4", "gold-missions/gold-fam4"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["missions/m_fib1", "gold-missions/gold-fib1"]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = ["missions/m_dh1", "gold-missions/gold-dh1"]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = ["missions/ass1", "gold-missions/gold-ass1"]
+after = ["missions/m_fam4"]
+note = "The story needs this target: everybody buys Betta Pharmaceuticals before it, and Bilkinton when Bilkinton has fallen."
+
+[[available]]
+items = ["missions/m_fam5", "gold-missions/gold-fam5"]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["missions/m_fib2", "gold-missions/gold-fib2"]
+after = ["missions/m_fib1"]
+
+[[available]]
+items = ["missions/m_fib3", "gold-missions/gold-fib3"]
+after = ["missions/m_fib2"]
+
+[[available]]
+items = ["missions/m_fra1", "gold-missions/gold-fra1"]
+after = ["missions/m_lm1", "missions/m_fib2"]
+
+[[available]]
+items = ["missions/dhp1", "gold-missions/gold-dhp1"]
+after = ["missions/m_dh1"]
+
+[[available]]
+items = ["gold-missions/gold-dhp2b"]
+after = ["missions/dhp1"]
+note = "The helicopter is needed only for the offshore plan."
+
+[[available]]
+items = ["missions/m_dh2a", "gold-missions/gold-dh2"]
+after = ["missions/dhp1", "missions/m_fib3"]
+
+[[available]]
+items = [
+    "missions/m_fb4p1", "missions/m_fb4p2", "missions/m_fb4p3", "missions/m_fb4p4", "missions/m_fb4p5",
+    "gold-missions/gold-fb4p1", "gold-missions/gold-fb4p2", "gold-missions/gold-fb4p4", "gold-missions/gold-fb4p5",
+]
+after = ["missions/m_fib3", "missions/dhp1"]
+
+[[available]]
+items = ["missions/m_fib4", "gold-missions/gold-fib4"]
+after = [
+    "missions/m_fb4p1", "missions/m_fb4p2", "missions/m_fb4p3", "missions/m_fb4p4", "missions/m_fb4p5",
+    "missions/m_fam5", "missions/ass1", "missions/m_dh2a", "missions/m_fra1",
+]
+
+[[available]]
+items = ["missions/m_car1", "gold-missions/gold-car1"]
+after = ["missions/m_fib4"]
+
+[[available]]
+items = ["missions/m_sol1", "gold-missions/gold-sol1"]
+after = ["missions/m_fib4"]
+
+[[available]]
+items = ["missions/m_car2", "gold-missions/gold-car2"]
+after = ["missions/m_car1"]
+
+[[available]]
+items = ["missions/m_mar1", "gold-missions/gold-mar1"]
+after = ["missions/m_car2", "missions/m_sol1"]
+note = "Afterwards Michael and Trevor may not enter the city until Monkey Business is done."
+
+[[available]]
+items = ["missions/m_exl1", "gold-missions/gold-exl1"]
+after = ["missions/m_mar1"]
+
+[[available]]
+items = ["missions/m_rh1", "gold-missions/gold-rh1"]
+after = ["missions/m_exl1"]
+
+[[available]]
+items = ["missions/m_exl2", "gold-missions/gold-exl2"]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = ["missions/m_rhp1", "gold-missions/gold-rhp1"]
+after = ["missions/m_rh1"]
+
+[[available]]
+items = ["missions/m_rh2", "gold-missions/gold-rh2"]
+after = ["missions/m_rhp1", "missions/m_exl2"]
+
+[[available]]
+items = ["missions/m_exl3", "gold-missions/gold-exl3"]
+after = ["missions/m_rh2"]
+
+[[available]]
+items = ["missions/m_fib5", "gold-missions/gold-fib5"]
+after = ["missions/m_exl3"]
+
+[[available]]
+items = ["missions/m_trv4", "gold-missions/gold-trv4"]
+after = ["missions/m_fib5"]
+
+[[available]]
+items = ["missions/m_fh1", "gold-missions/gold-fh1"]
+after = ["missions/m_trv4"]
+
+[[available]]
+items = ["missions/m_car3", "gold-missions/gold-car3"]
+after = ["missions/m_fib5"]
+
+[[available]]
+items = ["missions/m_mic1", "gold-missions/gold-mic1"]
+after = ["missions/m_fh1", "missions/m_car3"]
+note = "Afterwards Michael is out of reach until Fresh Meat is done."
+
+[[available]]
+items = ["missions/m_car4", "gold-missions/gold-car4"]
+after = ["missions/m_mic1"]
+
+[[available]]
+items = ["missions/m_mic2", "gold-missions/gold-mic2"]
+after = ["missions/m_car4"]
+
+[[available]]
+items = ["missions/m_sol2", "gold-missions/gold-sol2"]
+after = ["missions/m_mic2"]
+
+[[available]]
+items = ["missions/m_ah1", "gold-missions/gold-ah1"]
+after = ["missions/m_mic2"]
+
+[[available]]
+items = ["missions/m_fam6", "gold-missions/gold-fam6"]
+after = ["missions/m_ah1"]
+
+[[available]]
+items = ["missions/m_ah2", "gold-missions/gold-ah2"]
+after = ["missions/m_ah1"]
+
+[[available]]
+items = ["missions/m_ah3a", "gold-missions/gold-ah3"]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = ["missions/m_sol3", "gold-missions/gold-sol3"]
+after = ["missions/m_sol2", "missions/m_ah2", "missions/m_fam6"]
+
+[[available]]
+items = ["missions/m_mic3", "gold-missions/gold-mic3"]
+after = ["missions/m_ah3a"]
+
+[[available]]
+items = ["missions/m_fra2", "gold-missions/gold-fra2"]
+after = ["missions/m_fam6", "missions/m_mic3"]
+
+[[available]]
+items = ["missions/m_mic4", "gold-missions/gold-mic4"]
+after = ["missions/m_fra2", "missions/m_sol3"]
+
+[[available]]
+items = ["missions/fhpb"]
+after = ["missions/m_mic4"]
+
+[[available]]
+items = ["missions/sc_finp1_choice"]
+after = ["missions/fhpb"]
+note = "Only the preparations of the plan you choose count here."
+
+[[available]]
+items = ["missions/sc_finp2_choice"]
+after = ["missions/fhpb"]
+
+[[available]]
+items = ["missions/m_fh2a", "gold-missions/gold-fh2"]
+after = ["missions/sc_finp1_choice", "missions/sc_finp2_choice"]
+note = "Do what you still want to do as Michael and as Trevor before the choice that follows."
+
+[[available]]
+items = ["missions/sc_fin_k_choice", "gold-missions/gold-ending"]
+after = ["missions/m_fh2a"]
+note = "Two of the three answers take Michael or Trevor away for good; the third way keeps everybody."
+
+# Lester's targets have no deadline. The heist money comes only with the ending, and more money makes more profit.
+
+[[available]]
+items = ["missions/ass2", "gold-missions/gold-ass2"]
+after = ["missions/ass1"]
+note = "Best after the ending, with the heist money: Debonaire before it, Redwood when Redwood has fallen."
+
+[[available]]
+items = ["missions/ass3", "gold-missions/gold-ass3"]
+after = ["missions/ass2", "missions/m_car1"]
+note = "Best after the ending, with the heist money: Fruit before it, Facade when Facade has fallen."
+
+[[available]]
+items = ["missions/ass4", "gold-missions/gold-ass4"]
+after = ["missions/ass3"]
+note = "Best after the ending, with the heist money: buy nothing before it, and Vapid right after it."
+
+[[available]]
+items = ["missions/ass5", "gold-missions/gold-ass5"]
+after = ["missions/ass4", "missions/m_exl1"]
+note = "Best after the ending, with the heist money: GoldCoast before it, and nothing after it."
+
+# ------------------------------
+# Strangers and Freaks: Franklin
+# ------------------------------
+
+# All that the 100 % needs are his. None of them can be lost, but he is away while only Trevor can be played.
+# The gold medal of a mission that is done stays open, because the pause menu replays it.
+
+[[available]]
+items = ["strangers/sc_rc_ton2", "gold-strangers/gold-rc_tonya_2"]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_ton2", "gold-strangers/gold-rc_tonya_2"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_tonya_2"]
+after = ["strangers/sc_rc_ton2"]
+
+[[available]]
+items = ["strangers/sc_rc_ton3", "gold-strangers/gold-rc_tonya_3"]
+after = ["strangers/sc_rc_ton2"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_ton3", "gold-strangers/gold-rc_tonya_3"]
+after = ["strangers/sc_rc_ton2", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_tonya_3"]
+after = ["strangers/sc_rc_ton3"]
+
+[[available]]
+items = ["strangers/sc_rc_ton4", "gold-strangers/gold-rc_tonya_4"]
+after = ["strangers/sc_rc_ton3"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_ton4", "gold-strangers/gold-rc_tonya_4"]
+after = ["strangers/sc_rc_ton3", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_tonya_4"]
+after = ["strangers/sc_rc_ton4"]
+
+[[available]]
+items = ["strangers/sc_rc_ton5", "gold-strangers/gold-rc_tonya_5"]
+after = ["strangers/sc_rc_ton4"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_ton5", "gold-strangers/gold-rc_tonya_5"]
+after = ["strangers/sc_rc_ton4", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_tonya_5"]
+after = ["strangers/sc_rc_ton5"]
+
+[[available]]
+items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+note = "Hao waits only between 20:00 and 5:00."
+
+[[available]]
+items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
+after = ["missions/m_trv3"]
+note = "Hao waits only between 20:00 and 5:00."
+
+[[available]]
+items = ["gold-strangers/gold-rc_hao_1"]
+after = ["strangers/sc_rc_hao1"]
+
+[[available]]
+items = ["strangers/sc_rc_pa1", "gold-strangers/gold-rc_paparazzo_1"]
+after = ["strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_pa1", "gold-strangers/gold-rc_paparazzo_1"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_paparazzo_1"]
+after = ["strangers/sc_rc_pa1"]
+
+[[available]]
+items = ["strangers/sc_rc_pa2", "gold-strangers/gold-rc_paparazzo_2"]
+after = ["strangers/sc_rc_pa1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_pa2", "gold-strangers/gold-rc_paparazzo_2"]
+after = ["strangers/sc_rc_pa1", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_paparazzo_2"]
+after = ["strangers/sc_rc_pa2"]
+
+[[available]]
+items = ["strangers/sc_rc_pa3"]
+after = ["strangers/sc_rc_pa2", "missions/m_fib2"]
+
+[[available]]
+items = [
+    "optional-strangers/rc_paparazzo_3a", "gold-strangers/gold-rc_paparazzo_3a", "optional-strangers/rc_paparazzo_3b",
+    "gold-strangers/gold-rc_paparazzo_3b",
+]
+after = ["strangers/sc_rc_pa3"]
+
+[[available]]
+items = ["strangers/sc_rc_pa4", "gold-strangers/gold-rc_paparazzo_4"]
+after = ["optional-strangers/rc_paparazzo_3a", "optional-strangers/rc_paparazzo_3b"]
+
+[[available]]
+items = ["strangers/sc_rc_ba3"]
+after = ["missions/m_fib2"]
+
+[[available]]
+items = [
+    "optional-strangers/rc_barry_3a", "gold-strangers/gold-rc_barry_3a", "optional-strangers/rc_barry_3c",
+    "gold-strangers/gold-rc_barry_3c",
+]
+after = ["strangers/sc_rc_ba3"]
+
+[[available]]
+items = ["strangers/sc_rc_ba4"]
+after = ["optional-strangers/rc_barry_3a", "optional-strangers/rc_barry_3c"]
+note = "The call comes about half an hour of playing later; be there between 8:00 and 20:00."
+
+[[available]]
+items = ["strangers/sc_rc_ome1"]
+after = ["missions/m_fam4"]
+
+[[available]]
+items = ["strangers/sc_rc_ome2"]
+after = ["strangers/sc_rc_ome1", "spaceship-parts/*"]
+
+[[available]]
+items = ["strangers/sc_rc_dre1", "gold-strangers/gold-rc_dreyfuss_1"]
+after = ["letter-scraps/*"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["strangers/sc_rc_dre1", "gold-strangers/gold-rc_dreyfuss_1"]
+after = ["letter-scraps/*", "missions/m_trv3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_dreyfuss_1"]
+after = ["strangers/sc_rc_dre1"]
+
+[[available]]
+items = ["strangers/sc_rc_ext1", "gold-strangers/gold-rc_extreme_1"]
+after = ["missions/m_exl1"]
+
+[[available]]
+items = ["strangers/sc_rc_ext2", "gold-strangers/gold-rc_extreme_2"]
+after = ["strangers/sc_rc_ext1"]
+
+[[available]]
+items = ["strangers/sc_rc_ext3", "gold-strangers/gold-rc_extreme_3"]
+after = ["strangers/sc_rc_ext2"]
+
+[[available]]
+items = ["strangers/sc_rc_ext4", "gold-strangers/gold-rc_extreme_4"]
+after = ["strangers/sc_rc_ext3", "hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
+
+[[available]]
+items = ["strangers/sc_rc_fan3", "gold-strangers/gold-rc_fanatic_3"]
+after = ["missions/m_exl2"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["optional-strangers/sc_rc_sas1", "gold-strangers/gold-rc_thelastone"]
+after = [
+    "missions/*", "hobbies/*", "strangers/*", "miscellaneous/*", "friends/*", { of = ["random-events/*"], done = 14 },
+]
+note = "The reward for 100 %."
+
+# -----------------------------
+# Strangers and Freaks: Michael
+# -----------------------------
+
+# Lost with Michael. The gold medal of a mission that is done stays open, because the pause menu replays it.
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
+after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
+after = ["missions/m_fib5"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_barry_1"]
+after = ["optional-strangers/sc_rc_ba1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
+after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
+until = ["missions/m_trv1"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
+after = ["missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["gold-strangers/gold-rc_fanatic_1"]
+after = ["optional-strangers/sc_rc_fan1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps1"]
+after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+note = "Take the test on the Epsilon website as Michael; the marker comes afterwards."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps1"]
+after = ["missions/m_trv3"]
+until = ["event/michael-gone"]
+note = "Take the test on the Epsilon website as Michael; the marker comes afterwards."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps2"]
+after = ["optional-strangers/sc_rc_eps1"]
+until = ["missions/m_trv1"]
+note = "It takes a donation of 500 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps2"]
+after = ["optional-strangers/sc_rc_eps1", "missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "It takes a donation of 500 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps2"]
+after = ["optional-strangers/sc_rc_eps1", "missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "It takes a donation of 500 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps3"]
+after = ["optional-strangers/sc_rc_eps2"]
+until = ["missions/m_trv1"]
+note = "It takes a donation of 5,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps3"]
+after = ["optional-strangers/sc_rc_eps2", "missions/m_trv3"]
+until = ["event/michael-gone"]
+note = "It takes a donation of 5,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
+after = ["optional-strangers/sc_rc_eps3"]
+until = ["missions/m_trv1"]
+note = "Bring the cars that the mission before asks for."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
+after = ["optional-strangers/sc_rc_eps3", "missions/m_trv3"]
+until = ["event/michael-gone"]
+note = "Bring the cars that the mission before asks for."
+
+[[available]]
+items = ["gold-strangers/gold-rc_epsilon_4"]
+after = ["optional-strangers/sc_rc_eps4"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps5"]
+after = ["optional-strangers/sc_rc_eps4"]
+until = ["missions/m_trv1"]
+note = "It takes a donation of 10,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps5"]
+after = ["optional-strangers/sc_rc_eps4", "missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "It takes a donation of 10,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps5"]
+after = ["optional-strangers/sc_rc_eps4", "missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "It takes a donation of 10,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
+after = ["optional-strangers/sc_rc_eps5"]
+until = ["missions/m_trv1"]
+note = "Buy the robes and wear them for ten days of the game first."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
+after = ["optional-strangers/sc_rc_eps5", "missions/m_trv3"]
+until = ["event/michael-gone"]
+note = "Buy the robes and wear them for ten days of the game first."
+
+[[available]]
+items = ["gold-strangers/gold-rc_epsilon_6"]
+after = ["optional-strangers/sc_rc_eps6"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps7"]
+after = ["optional-strangers/sc_rc_eps6"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps7"]
+after = ["optional-strangers/sc_rc_eps6", "missions/m_trv3"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
+after = ["optional-strangers/sc_rc_eps7"]
+until = ["missions/m_trv1"]
+note = "Walk five miles in the desert first, then come in the robes with 50,000 dollars."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "Walk five miles in the desert first, then come in the robes with 50,000 dollars."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "Walk five miles in the desert first, then come in the robes with 50,000 dollars."
+
+[[available]]
+items = ["gold-strangers/gold-rc_epsilon_8"]
+after = ["optional-strangers/sc_rc_eps8"]
+
+# Three more missions are far enough into the story that the exile is their only gap.
+
+[[available]]
+items = ["optional-strangers/sc_rc_abi1"]
+after = ["missions/m_fib4", "properties/property-sonar-collections"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_abi1"]
+after = ["properties/property-sonar-collections", "missions/m_fib5"]
+until = ["event/michael-gone"]
+
+[[available]]
+items = ["optional-strangers/rc_abigail_2"]
+after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/rc_abigail_2"]
+after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*", "missions/m_fib5"]
+until = ["event/michael-gone"]
+
+# ----------------------------
+# Strangers and Freaks: Trevor
+# ----------------------------
+
+# Lost with Trevor. The gold medal of a mission that is done stays open, because the pause menu replays it.
+
+[[available]]
+items = ["optional-strangers/sc_rc_mau1"]
+after = ["missions/m_trv1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_ojbb3"]
+after = ["optional-strangers/sc_rc_mau1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_ojbb5"]
+after = ["optional-jobs/sc_ojbb3"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_ojbb6"]
+after = ["optional-jobs/sc_ojbb5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_ojbb7"]
+after = ["optional-jobs/sc_ojbb6"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_hun1", "gold-strangers/gold-rc_hunting_1"]
+after = ["missions/m_trv2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_hunting_1"]
+after = ["optional-strangers/sc_rc_hun1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_hun2", "gold-strangers/gold-rc_hunting_2"]
+after = ["optional-strangers/sc_rc_hun1"]
+until = ["event/trevor-gone"]
+note = "The message comes about half an hour of playing after Target Practice."
+
+[[available]]
+items = ["gold-strangers/gold-rc_hunting_2"]
+after = ["optional-strangers/sc_rc_hun2"]
+
+[[available]]
+items = ["optional-jobs/ojhu"]
+after = ["optional-strangers/sc_rc_hun2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni1"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni1"]
+after = ["missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = [
+    "optional-strangers/sc_rc_ni1a", "gold-strangers/gold-rc_nigel_1a", "optional-strangers/sc_rc_ni1b",
+    "gold-strangers/gold-rc_nigel_1b", "optional-strangers/sc_rc_ni1c", "gold-strangers/gold-rc_nigel_1c",
+    "optional-strangers/sc_rc_ni1d", "gold-strangers/gold-rc_nigel_1d",
+]
+after = ["optional-strangers/sc_rc_ni1"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = [
+    "optional-strangers/sc_rc_ni1a", "gold-strangers/gold-rc_nigel_1a", "optional-strangers/sc_rc_ni1b",
+    "gold-strangers/gold-rc_nigel_1b", "optional-strangers/sc_rc_ni1c", "gold-strangers/gold-rc_nigel_1c",
+    "optional-strangers/sc_rc_ni1d", "gold-strangers/gold-rc_nigel_1d",
+]
+after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_1a"]
+after = ["optional-strangers/sc_rc_ni1a"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_1b"]
+after = ["optional-strangers/sc_rc_ni1b"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_1c"]
+after = ["optional-strangers/sc_rc_ni1c"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_1d"]
+after = ["optional-strangers/sc_rc_ni1d"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni2", "gold-strangers/gold-rc_nigel_2"]
+after = [
+    "optional-strangers/sc_rc_ni1a", "optional-strangers/sc_rc_ni1b", "optional-strangers/sc_rc_ni1c",
+    "optional-strangers/sc_rc_ni1d",
+]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni2", "gold-strangers/gold-rc_nigel_2"]
+after = [
+    "optional-strangers/sc_rc_ni1a", "optional-strangers/sc_rc_ni1b", "optional-strangers/sc_rc_ni1c",
+    "optional-strangers/sc_rc_ni1d", "missions/m_fib5",
+]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_2"]
+after = ["optional-strangers/sc_rc_ni2"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni3", "gold-strangers/gold-rc_nigel_3"]
+after = ["optional-strangers/sc_rc_ni2"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ni3", "gold-strangers/gold-rc_nigel_3"]
+after = ["optional-strangers/sc_rc_ni2", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_nigel_3"]
+after = ["optional-strangers/sc_rc_ni3"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba2", "gold-strangers/gold-rc_barry_2"]
+after = ["missions/m_fib2"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba2", "gold-strangers/gold-rc_barry_2"]
+after = ["missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_barry_2"]
+after = ["optional-strangers/sc_rc_ba2"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_min1", "gold-strangers/gold-rc_minute_1"]
+after = ["missions/m_mar1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_minute_1"]
+after = ["optional-strangers/sc_rc_min1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_min2", "gold-strangers/gold-rc_minute_2"]
+after = ["optional-strangers/sc_rc_min1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_minute_2"]
+after = ["optional-strangers/sc_rc_min2"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_min3", "gold-strangers/gold-rc_minute_3"]
+after = ["optional-strangers/sc_rc_min2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_minute_3"]
+after = ["optional-strangers/sc_rc_min3"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_jos1"]
+after = ["missions/m_trv4"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_jos2", "gold-strangers/gold-rc_josh_2"]
+after = ["optional-strangers/sc_rc_jos1", "sale-signs/*"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_josh_2"]
+after = ["optional-strangers/sc_rc_jos2"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_jos3", "gold-strangers/gold-rc_josh_3"]
+after = ["optional-strangers/sc_rc_jos2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_josh_3"]
+after = ["optional-strangers/sc_rc_jos3"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_jos4", "gold-strangers/gold-rc_josh_4"]
+after = ["optional-strangers/sc_rc_jos3"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_josh_4"]
+after = ["optional-strangers/sc_rc_jos4"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_fan2", "gold-strangers/gold-rc_fanatic_2"]
+after = ["missions/m_fam6"]
+until = ["event/trevor-gone"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["gold-strangers/gold-rc_fanatic_2"]
+after = ["optional-strangers/sc_rc_fan2"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_mrs1"]
+after = ["missions/sc_fin_k_choice"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_mrs2"]
+after = ["optional-strangers/sc_rc_mrs1"]
+until = ["event/trevor-gone"]
+
+# The rampages come in the order 1, 3, 4, 5, 2. A gold medal can be tried again when all five are done.
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram1", "gold-rampages/gold-rampage-1"]
+after = ["missions/m_chn1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-3"]
+after = ["optional-jobs/sc_rc_ram1", "missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-3"]
+after = ["optional-jobs/sc_rc_ram1", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-4"]
+after = ["optional-jobs/sc_rc_ram3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-4"]
+after = ["optional-jobs/sc_rc_ram3", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-5"]
+after = ["optional-jobs/sc_rc_ram4"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-2"]
+after = ["optional-jobs/sc_rc_ram5"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-2"]
+after = ["optional-jobs/sc_rc_ram5", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+# --------------------
+# Hobbies and pastimes
+# --------------------
+
+# Open as soon as Franklin can walk about freely.
+
+[[available]]
+items = [
+    "hobbies/sc_mg_strp", "hobbies/sc_mg_shhan", "hobbies/sc_mg_shsub", "hobbies/sc_mg_shrif", "hobbies/sc_mg_shlmg",
+    "hobbies/sc_mg_shhvy", "hobbies/sc_mg_shsho", "gold-shooting-range/*",
+]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["hobbies/sc_mg_golf"]
+after = ["missions/m_arm3"]
+
+# The courts are in the city, so both of them have gaps.
+
+[[available]]
+items = ["hobbies/sc_mg_tenn"]
+after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+note = "Only Michael and Trevor play tennis."
+
+[[available]]
+items = ["hobbies/sc_mg_tenn"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "Only Michael and Trevor play tennis."
+
+[[available]]
+items = ["hobbies/sc_mg_tenn"]
+after = ["missions/m_fib5"]
+note = "Only Michael and Trevor play tennis."
+
+[[available]]
+items = ["hobbies/sc_mg_dart"]
+after = ["missions/m_chn2"]
+
+[[available]]
+items = ["hobbies/sc_mg_tri1", "first-places/first-tri1"]
+after = ["missions/m_fam2"]
+
+[[available]]
+items = ["hobbies/sc_mg_tri2", "first-places/first-tri2"]
+after = ["hobbies/sc_mg_tri1"]
+
+[[available]]
+items = ["hobbies/sc_mg_tri3", "first-places/first-tri3"]
+after = ["hobbies/sc_mg_tri2"]
+note = "It takes about half an hour without a break."
+
+[[available]]
+items = ["hobbies/sc_mg_off1", "first-places/first-off1"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["hobbies/sc_mg_off2", "first-places/first-off2"]
+after = ["hobbies/sc_mg_off1"]
+
+[[available]]
+items = ["hobbies/sc_mg_off3", "first-places/first-off3"]
+after = ["hobbies/sc_mg_off2"]
+
+[[available]]
+items = ["hobbies/sc_mg_off4", "first-places/first-off4"]
+after = ["hobbies/sc_mg_off3"]
+
+[[available]]
+items = ["hobbies/sc_mg_off5", "first-places/first-off5"]
+after = ["hobbies/sc_mg_off4"]
+
+[[available]]
+items = ["hobbies/sc_mg_off6", "first-places/first-off6"]
+after = ["hobbies/sc_mg_off5"]
+
+[[available]]
+items = ["hobbies/sc_mgps*", "gold-flight-school/*"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["hobbies/sc_mg_snca", "hobbies/sc_mg_ssc", "hobbies/sc_mg_scaa", "hobbies/sc_mg_scab"]
+after = ["missions/m_fra1"]
+
+# Street races are only for Franklin.
+
+[[available]]
+items = ["hobbies/sc_mg_srcc", "hobbies/sc_mg_srls"]
+after = ["strangers/sc_rc_hao1"]
+until = ["missions/m_trv1"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srcc", "hobbies/sc_mg_srls"]
+after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srap"]
+after = ["hobbies/sc_mg_srcc"]
+until = ["missions/m_trv1"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srap"]
+after = ["hobbies/sc_mg_srcc", "missions/m_trv3"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srfw"]
+after = ["hobbies/sc_mg_srap"]
+until = ["missions/m_trv1"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srfw"]
+after = ["hobbies/sc_mg_srap", "missions/m_trv3"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srvc"]
+after = ["hobbies/sc_mg_srfw"]
+until = ["missions/m_trv1"]
+note = "Only at night, between 20:00 and 5:00."
+
+[[available]]
+items = ["hobbies/sc_mg_srvc"]
+after = ["hobbies/sc_mg_srfw", "missions/m_trv3"]
+note = "Only at night, between 20:00 and 5:00."
+
+# Some of the thirteen jumps open only with the next missions of Dom.
+
+[[available]]
+items = ["hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
+after = ["strangers/sc_rc_ext1"]
+
+# -------------------------------------
+# Friends, shops and other things to do
+# -------------------------------------
+
+[[available]]
+items = ["friends/sc_fr_bar", "friends/sc_fr_cin", "friends/sc_fr_str"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["friends/sc_fr_dar"]
+after = ["missions/m_chn2"]
+
+[[available]]
+items = ["optional-friends/sc_fr_gol", "optional-friends/sc_fr_ten"]
+after = ["missions/m_arm3"]
+
+[[available]]
+items = [
+    "miscellaneous/sc_msc_cin", "miscellaneous/sc_msc_veh", "miscellaneous/sc_msc_boo", "miscellaneous/sc_msc_hkr",
+    "miscellaneous/sc_msc_hld", "optional-activities/sc_msc_cab", "optional-activities/sc_msc_wsh",
+    "optional-activities/sc_msc_frg", "optional-activities/sc_msc_mod", "optional-activities/sc_msc_brb",
+    "optional-activities/sc_msc_gun", "optional-activities/sc_msc_wtv", "optional-activities/sc_msc_stk",
+]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["miscellaneous/sc_msc_chp"]
+after = ["missions/m_fra0"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["miscellaneous/sc_msc_chp"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["miscellaneous/sc_msc_ppy"]
+after = ["missions/m_trv2"]
+note = "It takes five businesses; garages and the strip club do not count."
+
+[[available]]
+items = ["optional-activities/sc_msc_clt"]
+after = ["missions/m_ls1"]
+
+[[available]]
+items = ["optional-activities/sc_msc_tat"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["optional-activities/sc_msc_yog"]
+after = ["missions/m_fam5"]
+until = ["event/michael-gone"]
+note = "Only Michael does yoga."
+
+# ------------------------------
+# Properties and what they bring
+# ------------------------------
+
+[[available]]
+items = ["properties/property-bar-hen-house"]
+after = ["missions/m_trv2"]
+
+[[available]]
+items = ["properties/property-bar-hookies"]
+after = ["missions/m_trv3"]
+note = "Only Michael and Franklin can buy it."
+
+[[available]]
+items = ["properties/property-bar-pitchers", "properties/property-golf-club", "properties/property-car-scrap-yard"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["properties/property-taxi-lot", "properties/property-weed-shop", "properties/property-car-mod-shop"]
+after = ["missions/m_trv3"]
+note = "Only Franklin can buy it."
+
+[[available]]
+items = ["properties/property-towing-impound"]
+after = ["missions/m_trv3", "strangers/sc_rc_ton5"]
+note = "Only Franklin can buy it."
+
+[[available]]
+items = ["properties/property-bar-tequilala"]
+after = ["missions/m_trv3", "optional-strangers/sc_rc_ni1a"]
+note = "It is for sale only after Trevor has met the singer Willie."
+
+[[available]]
+items = [
+    "properties/property-cinema-vinewood", "properties/property-cinema-downtown",
+    "properties/property-cinema-morningwood",
+]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "Only Michael can buy it."
+
+[[available]]
+items = [
+    "properties/property-cinema-vinewood", "properties/property-cinema-downtown",
+    "properties/property-cinema-morningwood",
+]
+after = ["missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "Only Michael can buy it."
+
+[[available]]
+items = ["properties/property-bar-strip-club"]
+after = ["missions/m_fib5"]
+note = "Trevor gets it with Hang Ten; it is not for sale."
+
+[[available]]
+items = ["properties/property-sonar-collections"]
+after = ["missions/m_dh2a"]
+
+[[available]]
+items = ["properties/property-arms-trafficking"]
+after = ["missions/m_trv2"]
+until = ["event/trevor-gone"]
+note = "Only Trevor can buy it."
+
+[[available]]
+items = ["optional-jobs/ojda1"]
+after = ["properties/property-arms-trafficking"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojda2"]
+after = ["optional-jobs/ojda1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojda3"]
+after = ["optional-jobs/ojda2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojda4"]
+after = ["optional-jobs/ojda3"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojda5"]
+after = ["optional-jobs/ojda4"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojdg1"]
+after = ["properties/property-arms-trafficking"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojdg2"]
+after = ["optional-jobs/ojdg1"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojdg3"]
+after = ["optional-jobs/ojdg2"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojdg4"]
+after = ["optional-jobs/ojdg3"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/ojdg5"]
+after = ["optional-jobs/ojdg4"]
+until = ["event/trevor-gone"]
+
+# --------------
+# Things to find
+# --------------
+
+[[available]]
+items = [
+    "stunt-jumps/*", "miscellaneous/sc_msc_stj", "under-the-bridge/*", "miscellaneous/sc_msc_brg", "knife-flights/*",
+    "miscellaneous/sc_msc_kft", "peyote-plants/*", "monkey-mosaics/*",
+]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["letter-scraps/*", "miscellaneous/sc_co_dls1"]
+after = ["missions/m_arm2"]
+
+[[available]]
+items = ["spaceship-parts/*", "miscellaneous/sc_co_ufop1"]
+after = ["strangers/sc_rc_ome1"]
+
+[[available]]
+items = ["nuclear-waste/*", "optional-activities/sc_msc_son"]
+after = ["properties/property-sonar-collections"]
+note = "The submarine at the dock finds them."
+
+[[available]]
+items = ["submarine-pieces/*", "optional-activities/sc_msc_div"]
+after = ["optional-strangers/sc_rc_abi1"]
+note = "It takes Michael's mission Death At Sea; anybody can dive afterwards."
+
+[[available]]
+items = ["epsilon-tracts/*"]
+after = ["optional-strangers/sc_rc_eps8"]
+note = "They appear one after the other, and only after the last Epsilon mission of Michael."
+
+[[available]]
+items = ["sale-signs/*"]
+after = ["optional-strangers/sc_rc_jos1"]
+note = "It takes Trevor's mission Extra Commission."
+
+[[available]]
+items = ["wildlife-photos/*"]
+after = ["strangers/sc_rc_pa1"]
+until = ["missions/m_trv1"]
+note = "Only Franklin gets the task; it began as an extra for players of the older consoles."
+
+[[available]]
+items = ["wildlife-photos/*"]
+after = ["strangers/sc_rc_pa1", "missions/m_trv3"]
+note = "Only Franklin gets the task; it began as an extra for players of the older consoles."
+
+# The murder mystery is only for Michael.
+
+[[available]]
+items = [
+    "murder-mystery/murder-mystery-clue-1", "murder-mystery/murder-mystery-clue-2",
+    "murder-mystery/murder-mystery-clue-3", "murder-mystery/murder-mystery-clue-4",
+    "murder-mystery/murder-mystery-drowned",
+]
+after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+note = "Only Michael finds it; it began as an extra for players of the older consoles."
+
+[[available]]
+items = [
+    "murder-mystery/murder-mystery-clue-1", "murder-mystery/murder-mystery-clue-2",
+    "murder-mystery/murder-mystery-clue-3", "murder-mystery/murder-mystery-clue-4",
+    "murder-mystery/murder-mystery-drowned",
+]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+note = "Only Michael finds it; it began as an extra for players of the older consoles."
+
+[[available]]
+items = [
+    "murder-mystery/murder-mystery-clue-1", "murder-mystery/murder-mystery-clue-2",
+    "murder-mystery/murder-mystery-clue-3", "murder-mystery/murder-mystery-clue-4",
+    "murder-mystery/murder-mystery-drowned",
+]
+after = ["missions/m_fib5"]
+until = ["event/michael-gone"]
+note = "Only Michael finds it; it began as an extra for players of the older consoles."
+
+[[available]]
+items = ["murder-mystery/murder-mystery-letter"]
+after = [
+    "murder-mystery/murder-mystery-clue-1", "murder-mystery/murder-mystery-clue-2",
+    "murder-mystery/murder-mystery-clue-3", "murder-mystery/murder-mystery-clue-4",
+    "murder-mystery/murder-mystery-drowned", "missions/m_sol3",
+]
+until = ["event/michael-gone"]
+note = "The office is open between 21:00 and 6:00."
+
+[[available]]
+items = ["murder-mystery/murder-mystery-mine"]
+after = ["murder-mystery/murder-mystery-letter"]
+until = ["event/michael-gone"]
+
+# -------------
+# Random events
+# -------------
+
+# They come by chance near their places, and most of them come back. Any 14 are enough for the 100 %.
+
+[[available]]
+items = [
+    "random-events/re14a", "random-events/re2a", "random-events/re3a", "random-events/re3b", "random-events/re4a",
+    "random-events/re7", "random-events/re49a", "random-events/re49b", "random-events/re49d", "random-events/re49e",
+    "random-events/re49f", "random-events/re49g", "random-events/re49h", "random-events/re49i", "random-events/re49j",
+    "random-events/re49k", "random-events/re51a", "random-events/re51b", "random-events/re62", "random-events/re25",
+    "random-events/re37a", "random-events/re37b", "random-events/re37c",
+]
+after = ["strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["random-events/re28"]
+after = ["strangers/sc_rc_ton1"]
+note = "Only Michael and Trevor meet it."
+
+[[available]]
+items = ["random-events/re29"]
+after = ["strangers/sc_rc_ton1"]
+note = "Drive the robbers away and Packie joins the heist crews; do it before a crew is chosen."
+
+[[available]]
+items = ["random-events/re67"]
+after = ["strangers/sc_rc_ton1"]
+note = "It began as an extra for players of the older consoles."
+
+[[available]]
+items = [
+    "random-events/re8a", "random-events/re8b", "random-events/re1a", "random-events/re1b", "random-events/re15a",
+    "random-events/re15b", "random-events/re15c", "random-events/re6", "random-events/re11a", "random-events/re11b",
+    "random-events/re12a", "random-events/re12b", "random-events/re13a", "random-events/re13b", "random-events/re21",
+    "random-events/re24a", "random-events/re24b", "random-events/re44a", "random-events/re44b", "random-events/re52",
+    "random-events/re35", "random-events/re22", "random-events/re16", "random-events/re20",
+]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["random-events/re18"]
+after = ["missions/m_trv1"]
+note = "Save Taliana and she drives for the heist crews; do it before a crew is chosen."
+
+[[available]]
+items = ["random-events/re66", "random-events/re32a"]
+after = ["missions/m_trv1"]
+note = "Only Michael and Franklin meet it."
+
+[[available]]
+items = ["random-events/re31a", "random-events/re31b", "random-events/re31c", "random-events/re31e"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["random-events/re68"]
+after = ["missions/m_trv2"]
+note = "It began as an extra for players of the older consoles."
+
+[[available]]
+items = ["random-events/re69"]
+after = ["monkey-mosaics/*"]
+note = "It began as an extra for players of the older consoles."
+
+# The one event that closes.
+
+[[available]]
+items = ["random-events/re9"]
+after = ["missions/m_ls1"]
+until = ["missions/m_trv1"]
+note = "Walk into Simeon's showroom as Michael or Franklin, best before the jewel robbery."
+
+# -----------------------------------------------------------
+# Gold medals of the approach that a save may not have chosen
+# -----------------------------------------------------------
+
+# The checklist shows them only when their approach is chosen, so a save with the other one does not have them.
+
+[[available]]
+items = ["gold-missions/gold-jhp1b"]
+after = ["missions/m_jh1", "missions/m_fam2"]
+
+[[available]]
+items = ["gold-missions/gold-ahp1"]
+after = ["missions/m_ah2"]
+
+[[available]]
+items = [
+    "gold-missions/gold-fhpra", "gold-missions/gold-fhprb", "gold-missions/gold-fhpc1", "gold-missions/gold-fhpc2",
+    "gold-missions/gold-fhpc3", "gold-missions/gold-fhpd",
+]
+after = ["missions/fhpb"]

@@ -3,7 +3,7 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
-use super::super::state_marks::checklist_box;
+use super::super::state_marks::{availability_color, checklist_box};
 use crate::capabilities::world_map::MarkerState;
 
 const ITEM_ROW_HEIGHT: f32 = 20.0;
@@ -70,6 +70,11 @@ impl ItemCell<'_>
             let name = ui
                 .allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui)))
                 .inner;
+            let name = match &self.item.standing
+            {
+                Some(standing) if standing.hint().is_some() => name.on_hover_text(standing.in_words()),
+                _ => name,
+            };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
             if self.is_mapped && name.clicked()
             {
@@ -143,6 +148,13 @@ impl ItemCell<'_>
         let font = egui::TextStyle::Body.resolve(style);
         let format = |color: egui::Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
         text.append(&self.item.name, 0.0, format(style.visuals.text_color()));
+        // Until when it can be done comes first: the end of a long line is cut off.
+        if let Some(standing) = &self.item.standing
+            && let Some(when) = standing.hint()
+        {
+            let color = availability_color(&standing.availability).unwrap_or(style.visuals.weak_text_color());
+            text.append(&when, 8.0, format(color));
+        }
         if !self.item.hint.is_empty()
         {
             text.append(&self.item.hint, 8.0, format(style.visuals.weak_text_color()));
@@ -219,6 +231,7 @@ mod tests
             place: None,
             is_needed: None,
             hint: String::new(),
+            standing: None,
         };
     }
 

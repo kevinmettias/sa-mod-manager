@@ -1,9 +1,10 @@
 //! The checklist as a table: one line for each item, for a spreadsheet.
 
 use super::ExportedChecklist;
+use super::super::story::ItemStanding;
 
-const HEADINGS: [&str; 8] =
-    ["category", "item", "state", "district", "distance", "needed for the game's 100%", "category id", "item id"];
+const HEADINGS: [&str; 9] =
+    ["category", "item", "state", "district", "distance", "needed for the game's 100%", "in the story", "category id", "item id"];
 
 /// What tells a spreadsheet that the text is UTF-8.
 const UTF8_MARK: char = '\u{feff}';
@@ -20,6 +21,7 @@ pub(super) fn render(checklist: &ExportedChecklist) -> String
             cell(item.district().unwrap_or_default()),
             item.distance().map(|distance| return format!("{distance:.0}")).unwrap_or_default(),
             item.is_needed.map(|needed| return if needed { "yes" } else { "no" }.to_string()).unwrap_or_default(),
+            cell(&item.standing.as_ref().map(ItemStanding::in_words).unwrap_or_default()),
             cell(&item.category_id),
             cell(&item.id),
         ]

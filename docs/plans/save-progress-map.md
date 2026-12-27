@@ -42,8 +42,10 @@ through what is missing and keeps the user's own pins and notes; see
 [Maps](#maps-world-maptoml).
 
 In the app these are the Saves, Completion and Map tabs. The checklist can be listed by
-category, by district, or from where the player saved outwards, and shows what changed
-since the save before. "Only what the game counts" leaves out the extra content.
+category, by part of the story, by district, or from where the player saved outwards, and
+shows what changed since the save before, and what has opened since. A card at the top says
+where the save stands in the story, which missions come next and what should be done before
+the story moves on ([the story](#the-story-storytoml)). "Only what the game counts" leaves out the extra content.
 "Progress over the saves" draws the game's percentage and the checklist over the saves of
 the save set; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my
@@ -77,9 +79,11 @@ On the command line:
 | `saves inspect`, `saves get`, `saves patch` | summary, one field, edit with a verified backup; see `route` below for the games they serve |
 | `progress [<save>]` | the checklist; `--json` also names the items that cannot be marked, and why |
 | `progress [<save>] --counted` | only what the game's own 100% needs, with the figures of that part |
+| `progress [<save>] --now` | only what is left and can be done at this point of the story |
+| `progress [<save>] --story [--json]` | the part of the story the save is in, the missions that come next, what ends with which mission or choice and how far off that is, what is missed, and what comes later |
 | `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
-| `progress [<save>] --export <file.md, .csv or .html> [--counted]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
-| `map [<save>] [--category <id>]… [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
+| `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
+| `map [<save>] [--category <id>]… [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
 | `map [<save>] --route [--from X,Y] [--category <id>]… [--json]` | a short way through the missing markers, stop by stop |
 | `ui [game-root] --screenshot <file.png> --tab <name> [--view <key>=<value>]…` | draws a tab off the screen, to check the interface; `--view route=true` plans a route on the map first |
 
@@ -403,6 +407,46 @@ named, with the reason. A top-level `mark_note = "…"` tells the user what mark
 as the reward the game gives. After the write the save is read again, and nothing is stored unless every
 marked item reads as asked and nothing known became unknown.
 
+### The story (`story.toml`)
+
+A checklist says what is left; `story.toml` says when it can be done. It names the parts of the
+story, the choices a save can tell, and for every item what opens it (`after`, `after_any`,
+`in_order`) and what closes it (`until`). [Writing a package](../package-authors.md#storytoml) has
+every field. From it and the save the engine works out for each item that is left:
+
+| State | Means | Shown |
+|---|---|---|
+| now | it can be done | as before; with an ending in yellow, orange when it is near and red when the next mission ends it, and with a ring on the map |
+| later | what it waits for, and how many missions that is away | faded; brown on the map |
+| missed | what ended it | red, in a list of its own |
+
+- **How far away** something is counts the shortest way there: what must be done and is not yet.
+- **An ending** is for good. When a later mission opens the item again, it is a pause: it is told apart,
+  with both missions, once it is at most three missions away.
+- **A choice** ends something only when it falls that way, so its items are listed under it, with the
+  mission in which it is decided. What nothing decides, such as a girlfriend who leaves, can happen "at
+  any time".
+- **Closed areas** open with the mission after which the game lets the player be there.
+
+The checklist shows it as the card "Where you are in the story", the filters "Can do now", "Ending" and
+"Missed" and the order "By story part"; the map with "Can do now", and its routes leave out what cannot be
+done yet. None of the four games takes away anything that its own 100% needs.
+
+Evidence for the rules is on the format pages:
+[San Andreas](../formats/gta-sa-progress.md#what-opens-when-and-what-ends),
+[GTA IV](../formats/gta-iv-save.md#what-opens-when-and-what-ends),
+[GTA V](../formats/gta-v-save.md#what-opens-when-and-what-ends) and
+[Saints Row 2](../formats/saints-row-2-save.md#what-opens-when). A test plays every shipped story from an
+empty checklist to a full one, so no item can be left without a rule or be locked for ever, and
+`tests/real_data.rs` checks that whatever a real save has done could be done by then.
+
+| Game | Parts | What can be lost for good |
+|---|---|---|
+| GTA San Andreas | 6 | the two girlfriends Denise and Millie |
+| GTA IV | 5, and one for each episode | the random characters Ivan, Cherise and Clarence |
+| GTA V | 8 | Simeon's random event; with two of the three endings, everything only Trevor or only Michael can do |
+| Saints Row 2 | 6 | nothing |
+
 ### Maps (`world-map.toml`)
 
 ```toml
@@ -615,6 +659,13 @@ the game, save, compare.
 - **Marking what a story leads to:** missions of the four games, properties, assets and
   export lists cannot be marked where the game's own scripts keep the rest of it in places
   the editor does not know. The reason is shown on each item.
+- **When things open, GTA IV:** a friend's last pause is told one mission late, because it begins with
+  two missions together and `until` closes with the first.
+- **When things open, GTA V:** the game keeps the fate of Trevor and Michael in two story flags of its own,
+  which the layout does not read. An ending is told from how often each was played instead, which a
+  player who replays them can upset.
+- **When things open, San Andreas and Saints Row 2:** the rules for parts of the story that none of the
+  checked saves is in rest on the games' scripts alone.
 - **Saints Row 2:** the 76 diversion levels are kept in `profile.dat`, which all saves
   share and the game writes again at every save. They are read and not marked.
 - **Saints Row 2, in the game:** crack one safe between two saves, and save after

@@ -18,6 +18,7 @@ mod history_chart;
 mod item_cell;
 mod listing;
 mod since;
+mod story_card;
 mod summary;
 
 const CATEGORY_ROW_HEIGHT: f32 = 26.0;
@@ -73,6 +74,8 @@ enum ChecklistAction
     Want { category: String, item: String, done: bool, is_done: bool },
     /// The same for several items at once.
     WantAll { items: Vec<ItemToMark>, done: bool },
+    /// List only these items, with every group open.
+    List(ChecklistFilter),
 }
 
 /// An item that is to be marked, and how the save has it.
@@ -124,12 +127,14 @@ impl ManagerWindow
         {
             ChecklistGrouping::Nearest => offered.has_player,
             ChecklistGrouping::Category | ChecklistGrouping::Area => offered.has_places,
+            ChecklistGrouping::Story => offered.has_story,
         };
         let grouping = grouping_to_show(self.completion.grouping, is_known, offered.is_placing);
         let search = self.completion.search.trim().to_lowercase();
         let counted_only = self.completion.counted_only && offered.tells_needed;
+        let filter = self.completion.filter.where_told(offered.has_story);
         let listed = grouping.map(|grouping| {
-            let request = ListingRequest { grouping, filter: self.completion.filter, counted_only, search: &search };
+            let request = ListingRequest { grouping, filter, counted_only, search: &search };
             return (grouping, listed_groups(checklist, &request));
         });
         let settings = ViewSettings {
@@ -151,7 +156,8 @@ impl ManagerWindow
                 // What is searched for comes first.
                 if search.is_empty()
                 {
-                    action = self::since::what_changed(ui, &since);
+                    action = self::story_card::story_card(ui, checklist);
+                    action = self::since::what_changed(ui, checklist, &since).or(action.take());
                     self::history_chart::progress_over_saves(ui, &mut chart, &mut since, checklist, history);
                     ui.add_space(CARD_VERTICAL_GAP);
                 }
@@ -190,6 +196,15 @@ impl ManagerWindow
                     self.completion.expanded.insert(category);
                 }
             }
+            Some(ChecklistAction::List(filter)) =>
+            {
+                let groups = checklist.report.categories.iter().map(|category| return category.id.clone());
+                self.completion.expanded.extend(groups);
+                (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
+                // The card counts everything, so nothing else may hide a part of it.
+                self.completion.counted_only = false;
+                self.completion.search.clear();
+            }
             Some(ChecklistAction::ShowOnMap { category, item }) =>
             {
                 let package = checklist.report.package.as_ref().map(|package| return package.id.clone());
@@ -227,14 +242,19 @@ impl ManagerWindow
     {
         let mut action = None;
         let is_searching = !self.completion.search.trim().is_empty();
-        for group in groups
+        let filter = self.completion.filter.where_told(checklist.report.story.is_some());
+        // What a search or the story picks is little: the groups without any of
+        // it are hidden, and the others open where it is a handful.
+        let is_picked = is_searching || filter.is_told_by_the_story();
+        let opens_all = is_searching || matches!(filter, ChecklistFilter::Ending | ChecklistFilter::Missed);
+        let is_shown = |group: &&ItemGroup| return !is_picked || !group.items.is_empty() || (is_searching && group.note.is_some());
+        if is_picked && !groups.iter().any(|group| return is_shown(&group))
         {
-            // A search opens what it found and hides the rest.
-            if is_searching && group.items.is_empty() && group.note.is_none()
-            {
-                continue;
-            }
-            let is_open = is_searching || groups.len() == 1 || self.completion.expanded.contains(&group.key);
+            ui.weak(if is_searching { "Nothing is found." } else { nothing_listed(filter) });
+        }
+        for group in groups.iter().filter(is_shown)
+        {
+            let is_open = opens_all || groups.len() == 1 || self.completion.expanded.contains(&group.key);
             if group_row(ui, group, is_open)
             {
                 action = Some(ChecklistAction::Toggle(group.key.clone()));
@@ -278,12 +298,7 @@ impl ManagerWindow
                     {
                         return;
                     }
-                    ui.weak(match self.completion.filter
-                    {
-                        ChecklistFilter::ToDo => "Nothing left to do here.",
-                        ChecklistFilter::All => "There are no items here.",
-                        ChecklistFilter::Done => "Nothing done here yet.",
-                    });
+                    ui.weak(nothing_listed(self.completion.filter.where_told(checklist.report.story.is_some())));
                     return;
                 }
                 let columns = column_count(ui.available_width());
@@ -430,6 +445,20 @@ fn group_row(ui: &mut egui::Ui, category: &ItemGroup, is_open: bool) -> bool
     }
     line.add(egui::Label::new(&category.left).truncate());
     return response.clicked();
+}
+
+/// What stands where the list has nothing to show.
+fn nothing_listed(filter: ChecklistFilter) -> &'static str
+{
+    return match filter
+    {
+        ChecklistFilter::ToDo => "Nothing left to do here.",
+        ChecklistFilter::Now => "Nothing here can be done now.",
+        ChecklistFilter::Ending => "Nothing that can be done now ends later in the story.",
+        ChecklistFilter::Missed => "Nothing here is missed.",
+        ChecklistFilter::All => "There are no items here.",
+        ChecklistFilter::Done => "Nothing done here yet.",
+    };
 }
 
 #[cfg(test)]

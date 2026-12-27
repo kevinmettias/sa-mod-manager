@@ -8,8 +8,8 @@ resolved as: `--install` → config/env `game_root` → last registered instance
 folder detected above the executable/working directory → working directory. Use
 `config show` to see the effective root and its source.
 
-Adapter packages (`package.toml` plus `save-layout.toml`, `progress.toml` and
-`world-map.toml` capability files) are loaded from the folders listed in
+Adapter packages (`package.toml` plus capability files such as `save-layout.toml`,
+`progress.toml`, `story.toml` and `world-map.toml`) are loaded from the folders listed in
 `package_roots` in `config.json` (or `SA_MOD_MANAGER_PACKAGE_ROOTS`, separated
 by the platform path separator), then `%APPDATA%\sa-mod-manager\packages\`,
 then `packages\` beside the executable. A build in the repository's `target\`
@@ -81,18 +81,24 @@ Third has a small checklist and a picture of its map.
   to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save of the save set, and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
+  It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
+  mission or a choice will take away and how many missions are left until then, and "By story part"
+  shows what each part of the story adds.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
   has it done. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The arrow in the corner of the map folds the list away.
+  What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest.
 
 The checklist and the map of each game open the way you left them.
 
 ```powershell
 cargo run -- progress --install <game>                    # the checklist of the newest save
 cargo run -- progress --install <game> --counted          # only what the game's own 100% needs
+cargo run -- progress --install <game> --story            # what comes next, what ends soon and what is missed
+cargo run -- progress --install <game> --now              # only what can be done at this point of the story
 cargo run -- progress --install <game> --history          # how it grew over the saves of the save set
 cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app

@@ -37,7 +37,7 @@ full path of the program if it is not on your `PATH`.
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
-   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`progress.toml`](#progresstoml), [`world-map.toml`](#world-maptoml)
+   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`world-map.toml`](#world-maptoml)
    - Modules: [`codecs.toml`](#codecstoml), [`plugins.toml`](#pluginstoml)
 5. [Modules](#5-modules)
    - [What a module exports](#what-a-module-exports)
@@ -172,7 +172,7 @@ The names are these. Two of them do not follow from the file name.
 | `package-shapes` | `shapes.toml` |
 | `content-categories` | `categories.toml` |
 | `compatibility-rules` | `compatibility-rules.json` |
-| `game`, `discovery`, `variants`, `launch`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
+| `game`, `discovery`, `variants`, `launch`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
 
 A capability with any other id is an **extension**. It needs a file `<id>.toml` or `<id>.json`, not both,
 which has to be valid TOML or JSON. The host does nothing else with it. So a misspelt capability name,
@@ -558,7 +558,7 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-- `save-layout.toml`, `progress.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `progress.toml`, `story.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -1670,6 +1670,79 @@ state = { array = "missions", where = { field = "id", equals = 502 }, field = "d
 
 Refused: a file with neither a category nor a `[game_percent]`, a category without items, an id used twice,
 a negative weight, more than one condition in a state. A search value cannot have a fraction.
+
+### `story.toml`
+
+Capability `story`. When the items of the checklist can be done: after which mission each one opens, and what
+closes it. It needs a `progress.toml`, whose items it names. With it the checklist, the map and
+`progress --story` show what a save can do now, what ends soon, what comes later and what is missed.
+
+An unknown field is an error in this file. So is a reference that names no item and no event.
+
+An item is written `category/item`, by the ids of `progress.toml`, and an event `event/id`. `*` stands for
+any characters: `missions/*` is the whole category.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `[[story_part]] id`, `name` | string | **required** | A part of the story, in playing order. The id is used once. |
+| `[[story_part]] items` | list of items | **required** | Its missions. The part is over when none of them can be played any more. |
+| `[[story_event]] id`, `name` | string | **required** | Something the save tells that is no item, such as a choice or a character who is gone. The name is what the user reads: "Bea has left". |
+| `[[story_event]] state` | table | **required** | How to see that it has happened, written as a [state](#progresstoml) of `progress.toml`. |
+| `[[story_event]] decided_in` | list of items | – | The missions in which it is decided. After them it can no longer happen. Without it, it can happen at any time. |
+| `[[available]] items` | list of items | **required** | The items this table is about. An item can be in several tables: it can be done whenever one of them is open. |
+| `[[available]] after` | list | – | All of these have to be done first. |
+| `[[available]] after_any` | list | – | One of these is enough. |
+| `[[available]] until` | list of items and events | – | The first of these that is done closes it. |
+| `[[available]] in_order` | true/false | false | Each item of the list opens after the one before it. |
+| `[[available]] note` | string | – | A sentence for the user on what the file cannot say: an hour of the day, a skill. |
+
+An entry of `after` and `after_any` is an item, an event, or a number of several:
+`{ of = ["relics/*"], done = 10 }`.
+
+An item that is in no table counts as one the save says nothing about. An item that this save's checklist
+does not list, such as one of another episode, stands in nobody's way and closes nothing; a number of
+several asks for at most as many as are listed.
+
+What closes an item for good is shown to the user as a deadline, with the number of missions before it. If
+a later table can still open the item after that, it is a pause and no deadline until the last of its times
+ends. An item that its own closer needs has none either.
+
+```toml
+# story.toml
+[[story_part]]
+id = "coast"
+name = "The coast"
+items = ["missions/first-flight", "missions/storm"]
+
+[[story_event]]
+id = "pilot-gone"
+name = "The pilot has left"
+decided_in = ["missions/storm"]
+state = { field = "player.pilot", equals = 2 }
+
+[[available]]
+items = ["missions/first-flight"]
+
+[[available]]
+items = ["missions/storm"]
+after = ["missions/first-flight"]
+
+[[available]]
+items = ["relics/*"]
+after = ["missions/first-flight"]
+until = ["event/pilot-gone"]
+note = "Only the pilot flies to the islands."
+```
+
+`after` is when a player can sensibly do something. An area the game guards until a mission is over opens
+with that mission, even if somebody could get in earlier; the note can say so.
+
+`packages validate` finds a name that is no item, unless the items come from the game's own files. To check
+the rules themselves, run `progress <save> --story` on saves from different parts of the game. What is done in
+the save before the file opens it is listed at the end: a rule that is wrong, or a player who went early.
+
+Refused: a file without an `[[available]]` table, a part or an event whose id is used twice, a number of
+items above those named.
 
 ### `world-map.toml`
 

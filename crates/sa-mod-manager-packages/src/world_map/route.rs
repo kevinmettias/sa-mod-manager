@@ -33,11 +33,12 @@ pub struct Stop<'m>
 }
 
 /// The way from `start` through the places of `markers` where something is
-/// missing. Markers at one place are one stop.
+/// missing that can be done at this point of the story. Markers at one place are
+/// one stop.
 pub fn stops_through<'m>(start: [f64; 2], markers: impl Iterator<Item = &'m MapMarker>) -> Vec<Stop<'m>>
 {
     let mut places: Vec<Stop<'m>> = Vec::new();
-    for marker in markers.filter(|marker| return marker.state == MarkerState::Missing)
+    for marker in markers.filter(|marker| return marker.state == MarkerState::Missing && !marker.is_shut())
     {
         let Some(world) = marker.world else
         {

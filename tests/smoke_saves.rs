@@ -425,6 +425,38 @@ fn the_checklist_is_followed_over_the_saves_of_a_set_and_written_to_files()
     fs::remove_dir_all(&set.root).expect("remove the fixture");
 }
 
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn what_the_story_offers_now_is_told_apart_from_what_comes_later()
+{
+    let set = PlayedSet::new("story-of-a-save");
+    let story = set.json(&["progress", "--story", "--json"])["story"].take();
+    let parts = story["parts"].as_array().expect("the parts of the story");
+    assert!(parts.iter().any(|part| return part["state"] == "current"), "{parts:?}");
+    // The sample save is made up: in it a stronghold was won before its mission.
+    let early = story["done_too_early"][0]["name"].as_str().expect("what was done early").to_string();
+    let items = story["items"].as_object().expect("what is not done yet");
+    let first = |state: &str| {
+        let found = items.values().find(|item| return item["state"] == state);
+        return found.unwrap_or_else(|| panic!("no item is `{state}`"))["name"].as_str().expect("a name").to_string();
+    };
+    let (open, later) = (first("now"), first("later"));
+
+    let told = set.run(&["progress", "--story"]);
+    let part = parts[0]["name"].as_str().expect("a name");
+    assert!(told.contains(part) && told.contains("comes later:"), "{told}");
+    let (_, named) = told.split_once("done before the story opens them").expect("what was done early is told");
+    assert!(named.contains(&early), "{early}: {named}");
+    let now = set.run(&["progress", "--now"]);
+    let lists = |name: &str| return now.lines().any(|line| return line.contains(name));
+    assert!(lists(&open), "{open}: {now}");
+    assert!(!lists(&later), "{later}: {now}");
+
+    let checklist = set.json(&["progress", "--json"]);
+    assert_eq!(checklist["story"]["parts"], story["parts"], "the checklist carries the same story");
+    fs::remove_dir_all(&set.root).expect("remove the fixture");
+}
+
 /// A copy of the packages in which the one of Saints Row 2 has a preset more.
 fn package_with_a_preset(root: &std::path::Path) -> PathBuf
 {

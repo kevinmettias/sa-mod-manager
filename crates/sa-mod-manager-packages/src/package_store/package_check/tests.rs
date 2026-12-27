@@ -96,6 +96,26 @@ fn all_that_is_wrong_with_a_package_is_reported_at_once()
 }
 
 #[test]
+fn a_story_is_checked_against_the_items_of_the_checklist()
+{
+    let root = test_fixture_root("package-check-story");
+    let progress = "[[category]]\nid = \"missions\"\nname = \"Missions\"\nstate = { array = \"missions\" }\nitem = [{ id = \"first\", name = \"First\" }]\n";
+    let problem = |id: &str, capabilities: &str, files: &[(&str, &str)]| {
+        let directory = write_package(&root, id, &format!("capabilities = [{capabilities}]"), files);
+        return check_package(&directory, &roots_under(&root)).expect("check the package").reasons.join("\n");
+    };
+    let with_story = |id: &str, item: &str| {
+        let story = format!("[[available]]\nitems = [\"{item}\"]\n");
+        return problem(id, "\"progress\", \"story\"", &[("progress.toml", progress), ("story.toml", &story)]);
+    };
+    assert_eq!(with_story("sound", "missions/first"), "");
+    let mistyped = with_story("mistyped", "missions/frist");
+    assert!(mistyped.contains("story.toml") && mistyped.contains("missions/frist"), "{mistyped}");
+    let alone = problem("alone", "\"story\"", &[("story.toml", "[[available]]\nitems = [\"missions/first\"]\n")]);
+    assert!(alone.contains("needs a `progress.toml`"), "{alone}");
+}
+
+#[test]
 fn a_package_is_judged_with_the_packages_it_would_join()
 {
     let root = test_fixture_root("package-check-together");

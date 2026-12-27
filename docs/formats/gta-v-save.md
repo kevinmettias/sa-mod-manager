@@ -590,6 +590,34 @@ RE9 Simeon Yetarian; RE67 Duel; RE68 Sea plane; RE69 Monkey mosaic artist.
 
 The Altruist camp shootout is not one of the 60.
 
+## What opens when, and what ends
+
+[`story.toml`](../../packages/gta-v/story.toml) says after what each item of the checklist opens and what
+ends it. It was read from the decompiled scripts named at the top of this page: `initial.c` (the strands of
+the story), `flow_controller.c`, `code_controller.c`, `randomchar_controller.c` (the strangers) and the
+script of each activity.
+
+| What | How the game decides it |
+|---|---|
+| Missions | strands that wait for each other. Of Lester's targets the story needs only the first |
+| Only Trevor | from Mr. Philips to Friends Reunited the others cannot be played, so what belongs to them pauses |
+| Out of the city | from Caida Libre to Monkey Business Michael and Trevor are kept out of Los Santos, and with them their strangers there |
+| Friends | from Repossession on |
+| Properties | each has a buyer and a mission that puts it on sale |
+| Collections | each script is started by one mission: spaceship parts, letter scraps, submarine pieces, waste, signs, tracts |
+| Gold medals | the replay menu offers every finished mission, so they never end |
+
+**One event ends early:** Simeon's, which is switched on after Friend Request and off with Mr. Philips. It is
+one of 57 random events, of which the game asks for 14.
+
+**The Big Decision** takes a character away in two of its three endings, with everything only they can do.
+None of it is needed for the game's own 100% if that is reached with the third. `results.missions[23]` is the
+ending without Trevor, `[24]` the one without Michael, `[25]` the third. The replay menu offers all three
+afterwards, so an ending counts as taken only when it was played more often than the others.
+
+Not proven: which script belongs to two of the random events (`re16`, `re20`), and when the peyote plants
+first appear. No save with an ending was at hand.
+
 ## The map
 
 ### Reading the tiles needs no key

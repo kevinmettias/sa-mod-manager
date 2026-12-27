@@ -20,6 +20,9 @@ pub(crate) struct GameView
     #[serde(skip_serializing_if = "BTreeSet::is_empty")]
     hidden: BTreeSet<String>,
     only_missing: bool,
+    /// Only what can be done at this point of the story is on the map.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    only_now: bool,
     nearest_first: bool,
     /// The list beside the map is folded away.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -90,6 +93,9 @@ fn filter_name(filter: ChecklistFilter) -> &'static str
     return match filter
     {
         ChecklistFilter::ToDo => "",
+        ChecklistFilter::Now => "now",
+        ChecklistFilter::Ending => "ending",
+        ChecklistFilter::Missed => "missed",
         ChecklistFilter::All => "all",
         ChecklistFilter::Done => "done",
     };
@@ -99,6 +105,9 @@ fn filter_named(name: &str) -> ChecklistFilter
 {
     return match name
     {
+        "now" => ChecklistFilter::Now,
+        "ending" => ChecklistFilter::Ending,
+        "missed" => ChecklistFilter::Missed,
         "all" => ChecklistFilter::All,
         "done" => ChecklistFilter::Done,
         _ => ChecklistFilter::ToDo,
@@ -112,6 +121,7 @@ fn grouping_name(grouping: ChecklistGrouping) -> &'static str
         ChecklistGrouping::Category => "",
         ChecklistGrouping::Area => "district",
         ChecklistGrouping::Nearest => "nearest",
+        ChecklistGrouping::Story => "story",
     };
 }
 
@@ -121,6 +131,7 @@ fn grouping_named(name: &str) -> ChecklistGrouping
     {
         "district" => ChecklistGrouping::Area,
         "nearest" => ChecklistGrouping::Nearest,
+        "story" => ChecklistGrouping::Story,
         _ => ChecklistGrouping::Category,
     };
 }
@@ -150,6 +161,7 @@ impl ManagerWindow
         return GameView {
             hidden: map.hidden_categories.clone(),
             only_missing: map.only_missing,
+            only_now: map.only_now,
             nearest_first: map.nearest_first,
             list_folded: map.list_folded,
             looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
@@ -164,6 +176,7 @@ impl ManagerWindow
     {
         self.map_panel.hidden_categories = view.hidden;
         self.map_panel.only_missing = view.only_missing;
+        self.map_panel.only_now = view.only_now;
         self.map_panel.nearest_first = view.nearest_first;
         self.map_panel.list_folded = view.list_folded;
         self.map_panel.camera = Default::default();

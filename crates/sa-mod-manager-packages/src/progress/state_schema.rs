@@ -148,6 +148,15 @@ pub(super) fn resolve_states(
     });
 }
 
+/// What the owner of a state is called by when it is an event of the story.
+const EVENT_PREFIX: &str = "event/";
+
+/// The state of one event of the story, which is no item of a category.
+pub(super) fn resolve_event_state(event: &str, state: &StateSchema) -> Result<ItemState, AppError>
+{
+    return resolve_item_state(&format!("{EVENT_PREFIX}{event}"), state, 0);
+}
+
 fn resolve_item_state(
     category_id: &str,
     state: &StateSchema,
@@ -409,5 +418,10 @@ fn non_empty(category_id: &str, key: &str, text: &str) -> Result<String, AppErro
 
 fn invalid(category_id: &str, reason: &str) -> AppError
 {
-    return AppError::Usage(format!("progress.toml category `{category_id}` {reason}"));
+    let owner = match category_id.strip_prefix(EVENT_PREFIX)
+    {
+        Some(event) => format!("story.toml event `{event}`"),
+        None => format!("progress.toml category `{category_id}`"),
+    };
+    return AppError::Usage(format!("{owner} {reason}"));
 }

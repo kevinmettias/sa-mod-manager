@@ -7,7 +7,7 @@ use super::keys::{KEYS_HINT, map_keys};
 use super::own_pins::{draw_pins, pin_at, pin_text, place_menu};
 use super::place::Place;
 use super::route_line::{draw_route, draw_stop_numbers};
-use super::super::state_marks::{CategoryMark, paint_symbol, state_color, state_word};
+use super::super::state_marks::{CategoryMark, ending_ring, marker_color, paint_symbol, state_word};
 use super::super::super::window::{MapPanelState, MapPicture, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::{MapMarker, MarkerState, PlayerPlace};
@@ -161,6 +161,10 @@ fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
         {
             ui.weak(area);
         }
+        if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.hint().is_some())
+        {
+            ui.label(standing.in_words());
+        }
         return;
     }
     let name = place.name(marker);
@@ -300,9 +304,13 @@ fn draw_markers(
 )
 {
     let area = painter.clip_rect().expand(LARGEST_MARKER);
-    for state in [MarkerState::Done, MarkerState::Unknown, MarkerState::Missing]
+    // What the story does not let be done now lies below what can be.
+    let layers = [(MarkerState::Done, false), (MarkerState::Unknown, true), (MarkerState::Missing, true),
+        (MarkerState::Unknown, false), (MarkerState::Missing, false)];
+    for (state, is_shut) in layers
     {
-        for marker in map.model.markers.iter().filter(|marker| return marker.state == state && panel.shows(marker))
+        let of_layer = |marker: &&MapMarker| return marker.state == state && marker.is_shut() == is_shut && panel.shows(marker);
+        for marker in map.model.markers.iter().filter(of_layer)
         {
             let Some(point) = on_screen(marker).filter(|point| return area.contains(*point)) else
             {
@@ -367,7 +375,11 @@ fn draw_missing_counts(
 /// the category's symbol, when the package gives one.
 fn paint_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
 {
-    let color = state_color(marker.state);
+    let color = marker_color(marker);
+    if let Some(ring) = ending_ring(marker)
+    {
+        painter.circle_stroke(point, radius + 2.5, ring);
+    }
     match symbol_of(map, &marker.category)
     {
         Some(symbol) if radius >= SYMBOL_MARKER => paint_symbol(painter, point, radius, color, symbol),

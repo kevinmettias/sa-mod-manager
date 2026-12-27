@@ -9,6 +9,7 @@ use super::save_fields::{ElementIndexKey, SaveFields};
 use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
 use super::schema::{GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout};
 use super::state::{ItemState, StateSpec};
+use super::story::{Story, StoryStanding};
 
 /// One category's checklist result.
 #[derive(Clone, Debug, Serialize)]
@@ -45,6 +46,9 @@ pub struct ProgressReport
     pub true_percent_by_item: f64,
     pub true_percent_by_category: f64,
     pub categories: Vec<CategoryProgress>,
+    /// What can be done at this point of the story, when the package says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub story: Option<StoryStanding>,
 }
 
 /// Evaluate every category of `progress` against one annotated save alone. A
@@ -137,12 +141,17 @@ pub(super) fn evaluate_with_companions(
         (category_fraction_sum / category_weight_sum) * 100.0
     };
     let game_percent = game_percent(progress, &fields);
+    let story = progress
+        .story
+        .as_ref()
+        .map(|story| return StoryStanding::new(story, progress, &categories, &story.event_states(&fields)));
     return ProgressReport {
         package: annotated.package.clone(),
         game_percent,
         true_percent_by_item,
         true_percent_by_category,
         categories,
+        story,
     };
 }
 
@@ -152,6 +161,8 @@ fn searched_arrays<'a>(
     companion: Option<&str>,
 ) -> BTreeSet<ElementIndexKey<'a>>
 {
+    // The events of the story are read from the save itself.
+    let events = progress.story.iter().filter(|_| return companion.is_none()).flat_map(Story::states);
     return progress
         .categories
         .iter()
@@ -162,6 +173,7 @@ fn searched_arrays<'a>(
             StateSpec::Count { .. } => None,
         })
         .flatten()
+        .chain(events)
         .filter_map(ItemState::searched_array)
         .collect();
 }

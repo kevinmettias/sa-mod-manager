@@ -16,6 +16,7 @@ fn item(id: &str, name: &str, is_done: Option<bool>) -> ExportedItem
         is_done,
         place: Some(KnownPlace { area: Some("Harbour".to_string()), distance: Some(12.6) }),
         is_needed: Some(true),
+        standing: None,
     };
 }
 
@@ -69,11 +70,11 @@ fn a_table_quotes_its_cells_and_makes_no_formula_of_a_name()
     let items = vec![item("a", NASTY, Some(true)), item("b", "=HYPERLINK(1)", None), item("c", "Zoë", Some(false))];
     let table = checklist(items).render(ExportFormat::Csv);
     let lines: Vec<&str> = table.split_terminator("\r\n").collect();
-    assert_eq!(lines.first(), Some(&"\u{feff}category,item,state,district,distance,needed for the game's 100%,category id,item id"));
-    let quoted = "Tags,\"<script>alert(1)</script> \"\"Big\"\" *Smoke's* [x](y), & co\",done,Harbour,13,yes,tags,a";
+    assert_eq!(lines.first(), Some(&"\u{feff}category,item,state,district,distance,needed for the game's 100%,in the story,category id,item id"));
+    let quoted = "Tags,\"<script>alert(1)</script> \"\"Big\"\" *Smoke's* [x](y), & co\",done,Harbour,13,yes,,tags,a";
     assert_eq!(lines.get(1), Some(&quoted));
-    assert_eq!(lines.get(2), Some(&"Tags,'=HYPERLINK(1),not recorded,Harbour,13,yes,tags,b"));
-    assert_eq!(lines.get(3), Some(&"Tags,Zoë,missing,Harbour,13,yes,tags,c"));
+    assert_eq!(lines.get(2), Some(&"Tags,'=HYPERLINK(1),not recorded,Harbour,13,yes,,tags,b"));
+    assert_eq!(lines.get(3), Some(&"Tags,Zoë,missing,Harbour,13,yes,,tags,c"));
     assert_eq!(lines.len(), 4);
 }
 

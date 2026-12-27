@@ -11,6 +11,7 @@ use sa_mod_manager_foundation::atomic::write_text_atomic;
 use super::known_places::KnownPlace;
 use super::report::ProgressReport;
 use super::schema::ProgressLayout;
+use super::story::ItemStanding;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportFormat
@@ -49,6 +50,8 @@ pub struct ExportedItem
     pub place: Option<KnownPlace>,
     /// Whether the game's own 100% needs it; `None` when the package does not say.
     pub is_needed: Option<bool>,
+    /// When it can be done; `None` when it is done or the package does not say.
+    pub standing: Option<ItemStanding>,
 }
 
 impl ExportedItem
@@ -88,6 +91,10 @@ impl ExportedItem
         if let Some(distance) = self.distance()
         {
             remarks.push(format!("{distance:.0} away"));
+        }
+        if let Some(when) = self.standing.as_ref().and_then(ItemStanding::hint)
+        {
+            remarks.push(when);
         }
         if self.is_done.is_none()
         {
@@ -152,6 +159,7 @@ impl ExportedChecklist
     )
     {
         let tells_needed = progress.tells_needed();
+        let story = report.story.as_ref();
         for (at, (category, report)) in progress.categories.iter().zip(&report.categories).enumerate()
         {
             let needed = category.needed_part(report);
@@ -171,6 +179,7 @@ impl ExportedChecklist
                         is_done: report.item_states.get(index).copied().flatten(),
                         place: places.get(at).and_then(|places| return places.get(index).cloned()).flatten(),
                         is_needed: tells_needed.then_some(is_needed),
+                        standing: story.and_then(|story| return story.of(&category.id, &item.id)).cloned(),
                     };
                 });
             });
@@ -181,6 +190,19 @@ impl ExportedChecklist
             };
             self.groups.push(ExportedGroup { name: category.name.clone(), done, total, items: items.collect() });
         }
+    }
+
+    /// Leave out what is done and what cannot be done at this point of the story.
+    pub fn keep_what_can_be_done(&mut self)
+    {
+        for group in &mut self.groups
+        {
+            group.items.retain(|item| {
+                let is_shut = item.standing.as_ref().is_some_and(|standing| return standing.availability.is_shut());
+                return item.is_done != Some(true) && !is_shut;
+            });
+        }
+        self.groups.retain(|group| return !group.items.is_empty());
     }
 
     /// The notes a reader sees, with one on the distances when there are any.

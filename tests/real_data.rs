@@ -166,6 +166,22 @@ impl Checked<'_>
         }
     }
 
+    /// Whatever is done in a real save could be done by then, as the package
+    /// tells the story; else a rule of the package is wrong.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_story_holds(&self)
+    {
+        let story = &self.progress["story"];
+        if story.is_null()
+        {
+            return;
+        }
+        assert!(story["done_too_early"].is_null(), "{}: {}", self.save.display(), story["done_too_early"]);
+        let items = story["items"].as_object().expect("the items of the story");
+        let unsaid: Vec<&String> = items.iter().filter(|(_, item)| return item["state"] == "unsaid").map(|(key, _)| return key).collect();
+        assert!(unsaid.is_empty(), "{}: {unsaid:?}", self.save.display());
+    }
+
     /// The done items of a category are as many as the game itself counted.
     fn assert_done_equals(&self, category: &str, counter: &str)
     {
@@ -370,6 +386,7 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
                 progress: scratch.command(&game_root, &["progress", &argument]),
             };
             read.assert_figures_add_up();
+            read.assert_story_holds();
             check(&read);
             // Up to a hundred runs of the program, so one save stands for all with its checklist.
             if marked.insert(read.category_ids())

@@ -5,7 +5,7 @@ use eframe::egui::{self, pos2};
 use super::MapAction;
 use super::canvas::{own_part, mark_of};
 use super::place::Place;
-use super::super::state_marks::{mark_icon, state_color, state_word};
+use super::super::state_marks::{availability_color, mark_icon, marker_color, state_color, state_word};
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
@@ -79,6 +79,11 @@ fn card_rows(
         ui.label(map.category_name(&marker.category));
         ui.colored_label(state_color(marker.state), state_word(marker.state));
     });
+    if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.hint().is_some())
+    {
+        let color = availability_color(&standing.availability).unwrap_or(ui.visuals().text_color());
+        ui.add(egui::Label::new(egui::RichText::new(standing.in_words()).color(color)).wrap());
+    }
     match marker.world
     {
         Some([x, y]) => ui.monospace(format!("{x:.1}, {y:.1}")).on_hover_text("Position in the game world"),
@@ -198,7 +203,7 @@ fn place_items(
         for (index, item) in &place.items
         {
             ui.horizontal(|ui| {
-                mark_icon(ui, mark_of(map, item), state_color(item.state));
+                mark_icon(ui, mark_of(map, item), marker_color(item));
                 let text = own_part(&item.item_name, name);
                 let text = if is_of_one_category
                 {
