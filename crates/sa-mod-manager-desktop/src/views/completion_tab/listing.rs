@@ -43,6 +43,31 @@ pub(super) struct ListedItem
     pub(super) person: Option<String>,
 }
 
+/// One category in a group of several, and how many of its items are left there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Kind
+{
+    pub(super) category: usize,
+    pub(super) left: usize,
+}
+
+/// The kinds of what is not done, the most first and then as the checklist has
+/// them.
+fn kinds_left(items: &[&Seen<'_>]) -> Vec<Kind>
+{
+    let mut kinds: Vec<Kind> = Vec::new();
+    for item in items.iter().filter(|item| return item.state != MarkerState::Done)
+    {
+        match kinds.iter_mut().find(|kind| return kind.category == item.category_index)
+        {
+            Some(kind) => kind.left = kind.left.saturating_add(1),
+            None => kinds.push(Kind { category: item.category_index, left: 1 }),
+        }
+    }
+    kinds.sort_by_key(|kind| return (std::cmp::Reverse(kind.left), kind.category));
+    return kinds;
+}
+
 /// Items under one heading.
 pub(super) struct ItemGroup
 {
@@ -60,6 +85,8 @@ pub(super) struct ItemGroup
     pub(super) is_extra: bool,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
+    /// The categories of what is left in a group of several, the most first.
+    pub(super) kinds: Vec<Kind>,
     pub(super) items: Vec<ListedItem>,
     /// How many of the items are drawn. A file gets all of them.
     pub(super) drawn: usize,
@@ -381,6 +408,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 open: OpenNow::of(seen.iter().filter(|item| return item.category_index == index)),
                 is_extra: false,
                 category: Some(index),
+                kinds: Vec::new(),
                 items: Vec::new(),
                 drawn: usize::MAX,
                 note: None,
@@ -497,6 +525,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         open: OpenNow::of(items.iter().copied()),
         is_extra: false,
         category: None,
+        kinds: kinds_left(items),
         items: items
             .iter()
             .filter(|item| return request.lets_through(item) && request.finds(item))
@@ -517,6 +546,8 @@ pub(super) struct OpenNow
     ending: usize,
     /// How many have to wait or were missed.
     shut: usize,
+    /// How many the package says nothing about.
+    unsaid: usize,
 }
 
 impl OpenNow
@@ -534,20 +565,20 @@ impl OpenNow
                     open.ending = open.ending.saturating_add(usize::from(standing.availability.ending().is_some()));
                 }
                 Availability::Later(_) | Availability::Missed { .. } => open.shut = open.shut.saturating_add(1),
-                Availability::Unsaid =>
-                {}
+                Availability::Unsaid => open.unsaid = open.unsaid.saturating_add(1),
             }
         }
         return open;
     }
 
-    /// `12 now` or `none now`; nothing where all of them can.
+    /// `12 now`, `all now` or `none now`; nothing where the package says nothing.
     pub(super) fn now_in_words(&self) -> Option<String>
     {
         return match (self.now, self.shut)
         {
-            (_, 0) => None,
+            (0, 0) => None,
             (0, _) => Some("none now".to_string()),
+            (now, 0) if now > 1 && self.unsaid == 0 => Some("all now".to_string()),
             (now, _) => Some(format!("{now} now")),
         };
     }
@@ -605,6 +636,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         open: OpenNow::default(),
         is_extra: false,
         category: None,
+        kinds: Vec::new(),
         items,
         drawn: NEAREST_DRAWN,
         note: match placeless
@@ -895,7 +927,7 @@ mod tests
         let told: Vec<bool> = groups.iter().map(|group| return group.note.is_some()).collect();
         assert_eq!(told, [false, true, false], "a part without a hit is not in the way");
         let left: Vec<String> = groups.iter().map(ItemGroup::left_in_words).collect();
-        assert_eq!(left, ["1 missing", "2 missing, 1 now, 1 ends", "1 missing"]);
+        assert_eq!(left, ["1 missing, 1 now", "2 missing, 1 now, 1 ends", "1 missing"]);
     }
 
     #[test]

@@ -4,7 +4,7 @@
 
 use eframe::egui::{self, Margin, UiBuilder, vec2};
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
-use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
+use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
 use self::next_card::{Narrowed, next_card};
@@ -417,7 +417,7 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 for group in row
                 {
-                    if group_card(ui, width, group, sign_of(checklist, group), is_open(group))
+                    if group_card(ui, width, group, &sign_of(checklist, group), is_open(group))
                     {
                         action = Some(ChecklistAction::Toggle(group.key.clone()));
                     }
@@ -615,16 +615,22 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
 {
     if let Some(category) = group.category
     {
-        return GroupSign::Category(CategoryLook::new(category, checklist.symbols.get(&group.key).map(String::as_str)));
+        return GroupSign::Category(look_of(checklist, category, &group.key));
     }
-    let kind = group.key.split_once(':').map_or(group.key.as_str(), |(kind, _)| return kind);
-    return GroupSign::Kind(match kind
+    if group.is_by_distance()
     {
-        "area" | "region" => Icon::Pin,
-        "story" => Icon::Flag,
-        "person" => Icon::Person,
-        _ => Icon::Locate,
+        return GroupSign::Icon(Icon::Locate);
+    }
+    let kinds = group.kinds.iter().filter_map(|kind| {
+        let category = checklist.report.categories.get(kind.category)?;
+        return Some(KindLeft { look: look_of(checklist, kind.category, &category.id), name: &category.name, left: kind.left });
     });
+    return GroupSign::Kinds(kinds.collect());
+}
+
+fn look_of<'c>(checklist: &'c Checklist, category: usize, id: &str) -> CategoryLook<'c>
+{
+    return CategoryLook::new(category, checklist.symbols.get(id).map(String::as_str));
 }
 
 /// Draw the lines this tab shares with others. One that is wider than the

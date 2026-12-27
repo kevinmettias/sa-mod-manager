@@ -13,6 +13,14 @@ const CARD_HEIGHT: f32 = 78.0;
 const PADDING: f32 = 13.0;
 const TILE_SIDE: f32 = 36.0;
 const CARD_BAR: f32 = 5.0;
+
+/// The small tiles of the kinds in a group of several: how wide one is, and the
+/// room between two of them.
+const KIND_SIDE: f32 = 14.5;
+const KIND_GAP: f32 = 2.5;
+/// More of them do not fit on the tile. The words that come up name them all.
+const MOST_KINDS: usize = 4;
+const KIND_LINE: f32 = 18.0;
 /// Between what is left, what can be done now and what ends.
 const WORDS_GAP: f32 = 9.0;
 
@@ -23,12 +31,83 @@ const LEAST_CARD: f32 = 300.0;
 const MOST_CARD: f32 = 420.0;
 
 /// The sign on the tile of a group.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) enum GroupSign<'a>
 {
     Category(CategoryLook<'a>),
-    /// A district, a part of the story, or the list of the nearest items.
-    Kind(Icon),
+    /// The list of the nearest items.
+    Icon(Icon),
+    /// What is left in a district, a part of the story or for a person: each
+    /// kind with its name and how many there are, the most first.
+    Kinds(Vec<KindLeft<'a>>),
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct KindLeft<'a>
+{
+    pub(super) look: CategoryLook<'a>,
+    pub(super) name: &'a str,
+    pub(super) left: usize,
+}
+
+/// Where the small tiles of so many kinds stand on the tile: beside each other,
+/// and from three on in two rows.
+fn places_of_kinds(tile: Rect, count: usize) -> Vec<Rect>
+{
+    let step = KIND_SIDE + KIND_GAP;
+    let rows = if count > 2 { 2.0 } else { 1.0 };
+    let half = vec2(step + KIND_SIDE, step * (rows - 1.0) + KIND_SIDE) * 0.5;
+    let first = pos2(tile.center().x - half.x, tile.center().y - half.y);
+    let cells = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0_f32]];
+    let place = |[column, row]: [f32; 2]| {
+        return Rect::from_min_size(pos2(first.x + step * column, first.y + step * row), Vec2::splat(KIND_SIDE));
+    };
+    return cells.into_iter().take(count.min(MOST_KINDS)).map(place).collect();
+}
+
+fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
+{
+    let (painter, colors) = (ui.painter(), colors(ui));
+    match sign
+    {
+        GroupSign::Category(look) => look.paint_tile(painter, tile),
+        GroupSign::Icon(icon) =>
+        {
+            paint_tile(painter, tile, colors.chosen);
+            icon.paint(painter, tile.center(), TILE_SIDE * 0.55, colors.accent);
+        }
+        GroupSign::Kinds(kinds) => match kinds.as_slice()
+        {
+            [] =>
+            {
+                paint_tile(painter, tile, theme::mixed(colors.surface, colors.done, 0.22));
+                Icon::Check.paint(painter, tile.center(), TILE_SIDE * 0.55, colors.done);
+            }
+            [only] => only.look.paint_tile(painter, tile),
+            several =>
+            {
+                paint_tile(painter, tile, theme::mixed(colors.surface, colors.text, 0.09));
+                for (kind, place) in several.iter().zip(places_of_kinds(tile, several.len()))
+                {
+                    kind.look.paint_tile(painter, place);
+                }
+            }
+        },
+    }
+}
+
+/// The kinds of a group by their names, for the words that come up over it.
+fn kinds_in_words(ui: &mut egui::Ui, kinds: &[KindLeft<'_>])
+{
+    ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
+    for kind in kinds
+    {
+        ui.horizontal(|ui| {
+            kind.look.tile(ui, KIND_LINE);
+            ui.label(theme::strong(ui, kind.left.to_string(), theme::BODY_SIZE));
+            ui.label(kind.name);
+        });
+    }
 }
 
 /// How many columns of at least `least` fit `width`, with a gap between them,
@@ -61,7 +140,7 @@ pub(super) fn card_columns(room: Vec2, cards: usize) -> (usize, f32)
 }
 
 /// One group. Returns whether it was clicked.
-pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: GroupSign<'_>, is_open: bool) -> bool
+pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign: &GroupSign<'_>, is_open: bool) -> bool
 {
     let (card, response) = ui.allocate_exact_size(vec2(width, CARD_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
@@ -85,15 +164,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     painter.rect(card, CornerRadius::same(theme::CARD_CORNER), fill, edge, egui::StrokeKind::Inside);
 
     let tile = Rect::from_min_size(pos2(card.left() + PADDING, card.top() + PADDING), Vec2::splat(TILE_SIDE));
-    match sign
-    {
-        GroupSign::Category(look) => look.paint_tile(&painter, tile),
-        GroupSign::Kind(icon) =>
-        {
-            paint_tile(&painter, tile, colors.chosen);
-            icon.paint(&painter, tile.center(), TILE_SIDE * 0.55, colors.accent);
-        }
-    }
+    paint_sign(ui, tile, sign);
 
     let first_line = card.top() + PADDING + 9.0;
     let second_line = first_line + 20.0;
@@ -152,6 +223,11 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         ui.strong(&group.name);
         ui.label(group.left_in_words());
         ui.weak(format!("{:.2}%", group.percent));
+        if let GroupSign::Kinds(kinds) = sign && !kinds.is_empty()
+        {
+            ui.add_space(4.0);
+            kinds_in_words(ui, kinds);
+        }
     });
     return response.clicked();
 }
@@ -172,6 +248,22 @@ mod tests
         let (count, width) = columns_in(1000.0, 300.0, 10.0);
         assert_eq!(count, 3);
         assert!((width * 3.0 + 20.0 - 1000.0).abs() < 0.01, "the cards fill the row");
+    }
+
+    #[test]
+    fn the_kinds_of_a_group_stay_on_its_tile_and_apart()
+    {
+        let tile = Rect::from_min_size(pos2(20.0, 30.0), Vec2::splat(TILE_SIDE));
+        for count in 2..=7
+        {
+            let places = places_of_kinds(tile, count);
+            assert_eq!(places.len(), count.min(MOST_KINDS));
+            assert!(places.iter().all(|place| return tile.contains_rect(*place)), "{count} kinds");
+            for (index, place) in places.iter().enumerate()
+            {
+                assert!(places.iter().skip(index + 1).all(|other| return !place.intersects(*other)), "{count} kinds");
+            }
+        }
     }
 
     #[test]

@@ -5,16 +5,39 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2
 use super::super::super::theme;
 use super::super::super::window::{DistrictLabel, MapLook};
 
-/// The colour of the names on each look of the map, and what lies around the
+/// The colour of the names on each look of the map, and of what lies around the
 /// letters so that they can be read on any ground.
 fn name_inks(look: MapLook) -> [Color32; 2]
 {
     return match look
     {
-        MapLook::Original => [Color32::from_rgb(250, 251, 253), Color32::from_rgba_premultiplied(8, 11, 16, 165)],
-        MapLook::CalmDark => [Color32::from_rgb(208, 217, 230), Color32::from_rgba_premultiplied(11, 14, 20, 150)],
-        MapLook::CalmLight => [Color32::from_rgb(52, 61, 77), Color32::from_rgba_premultiplied(176, 179, 184, 184)],
+        MapLook::Original => [Color32::from_rgb(252, 253, 255), Color32::from_rgb(9, 12, 18)],
+        MapLook::CalmDark => [Color32::from_rgb(208, 217, 230), Color32::from_rgb(14, 18, 26)],
+        MapLook::CalmLight => [Color32::from_rgb(52, 61, 77), Color32::from_rgb(240, 243, 248)],
     };
+}
+
+/// What lies around the letters, from the outside in: how far out, and how
+/// dense. The outer rings fade into the map; the inner one is an edge that a
+/// white roof does not shine through.
+const HALO_RINGS: [(f32, f32); 3] = [(3.4, 0.10), (2.3, 0.28), (1.3, 0.85)];
+
+/// The directions of a ring, near enough to each other to leave no gap.
+const HALO_DIRECTIONS: [(f32, f32); 8] =
+    [(1.0, 0.0), (0.7, 0.7), (0.0, 1.0), (-0.7, 0.7), (-1.0, 0.0), (-0.7, -0.7), (0.0, -1.0), (0.7, -0.7)];
+
+/// Write a name with its halo, at the left upper corner `at`.
+fn write_name(painter: &egui::Painter, at: Pos2, galley: &std::sync::Arc<egui::Galley>, [ink, halo]: [Color32; 2])
+{
+    for (reach, density) in HALO_RINGS
+    {
+        for (right, down) in HALO_DIRECTIONS
+        {
+            let place = pos2(at.x + right * reach, at.y + down * reach);
+            painter.galley(place, galley.clone(), halo.gamma_multiply(density));
+        }
+    }
+    painter.galley(at, galley.clone(), ink);
 }
 
 /// The size of a district's name, by how large the district is on the screen.
@@ -134,7 +157,7 @@ pub(super) fn draw_district_names(
     look: MapLook,
 )
 {
-    let [ink, halo] = name_inks(look);
+    let inks = name_inks(look);
     let canvas = painter.clip_rect();
     let style = painter.ctx().style();
     let mut taken: Vec<Rect> = Vec::new();
@@ -167,11 +190,7 @@ pub(super) fn draw_district_names(
             continue;
         };
         taken.push(area);
-        for (right, down) in [(-1.3, 0.0), (1.3, 0.0), (0.0, -1.3), (0.0, 1.3), (1.0, 1.0), (-1.0, 1.0)]
-        {
-            painter.galley(pos2(area.left() + right, area.top() + down), galley.clone(), halo);
-        }
-        painter.galley(area.min, galley, ink);
+        write_name(painter, area.min, &galley, inks);
     }
 }
 
