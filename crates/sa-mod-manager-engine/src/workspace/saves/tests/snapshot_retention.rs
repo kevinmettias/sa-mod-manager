@@ -147,6 +147,60 @@ fn restoring_the_oldest_snapshot_at_full_retention_restores_it()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+/// A snapshot of profile `p` without files; its id ends in `sequence`.
+fn write_empty_snapshot(backups: &Path, created_unix: u64, sequence: &str)
+{
+    let id = format!("save-p-{created_unix}-42-{sequence}");
+    let directory = backups.join(&id);
+    fs::create_dir_all(&directory).fixture("create fixture");
+    write_snapshot_manifest(&SaveSnapshot {
+        saves_of: None,
+        version: 1,
+        id,
+        created_unix,
+        profile: "p".to_string(),
+        reason: "launch".to_string(),
+        directory: directory.display().to_string(),
+        files: Vec::new(),
+        total_bytes: 0,
+        save_root: None,
+    })
+    .fixture("write manifest");
+}
+
+#[test]
+fn of_the_days_before_the_retention_the_last_snapshot_stays()
+{
+    const DAY: u64 = 86_400;
+    const FIRST_DAY: u64 = 20_000;
+    let root = crate::test_support::test_fixture_root("save-prune-days");
+    let backups = root.join("backups");
+    // Three on each of forty days.
+    let taken: Vec<(u64, u64)> = (0..40u64).flat_map(|day| return [1u64, 2, 3].map(|hour| return (day, hour))).collect();
+    let at = |(day, hour): (u64, u64)| {
+        return FIRST_DAY.saturating_add(day).saturating_mul(DAY).saturating_add(hour.saturating_mul(3_600));
+    };
+    for snapshot in &taken
+    {
+        write_empty_snapshot(&backups, at(*snapshot), "0");
+    }
+    let scope = SnapshotScope { backup_dir: &backups, profile: "p", save_root: None };
+    prune_snapshots(&scope, 4, None).fixture("prune");
+
+    let kept: Vec<(u64, u64)> = taken
+        .into_iter()
+        .filter(|snapshot| return backups.join(format!("save-p-{}-42-0", at(*snapshot))).is_dir())
+        .collect();
+    // The newest four are all of the last day and the last of the day before;
+    // thirty days before that have their last one.
+    let mut expected: Vec<(u64, u64)> = (8..38u64).map(|day| return (day, 3)).collect();
+    expected.extend([(38, 3), (39, 1), (39, 2), (39, 3)]);
+    assert_eq!(kept, expected);
+    prune_snapshots(&scope, 4, None).fixture("prune again");
+    assert_eq!(fs::read_dir(&backups).fixture("list").count(), expected.len(), "nothing more goes");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}
+
 #[test]
 fn retention_keeps_the_later_of_two_snapshots_from_one_second()
 {
@@ -161,23 +215,8 @@ fn retention_keeps_the_later_of_two_snapshots_from_one_second()
     let backups = root.join("backups");
     for sequence in retention_keeps_the_later_of_two_snapshots_from_one_second_cases()
     {
-        let id = format!("save-p-1700000000-42-{sequence}");
-        let directory = backups.join(&id);
-        fs::create_dir_all(&directory).fixture("create fixture");
-        write_snapshot_manifest(&SaveSnapshot {
-            saves_of: None,
-            version: 1,
-            id,
-            // literal: allow: the fixture value is the specimen under judgment
-            created_unix: 1_700_000_000,
-            profile: "p".to_string(),
-            reason: "launch".to_string(),
-            directory: directory.display().to_string(),
-            files: Vec::new(),
-            total_bytes: 0,
-            save_root: None,
-        })
-        .fixture("write manifest");
+        // literal: allow: the fixture value is the specimen under judgment
+        write_empty_snapshot(&backups, 1_700_000_000, sequence);
     }
 
     let scope = SnapshotScope { backup_dir: &backups, profile: "p", save_root: None };

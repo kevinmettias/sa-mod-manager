@@ -1,6 +1,13 @@
 //! Pruning a profile's snapshots to its retention, oldest first, in the order snapshot recency defines.
+//! Of the days before that the last snapshot of each stays for a while: it is what
+//! the history of a profile without a save set is told from.
 
+use crate::prelude::BTreeSet;
 use super::{log_warn, ResolvedSavePolicy, AppError, SnapshotScope, Path, fs, PathBuf, SaveSnapshot};
+
+/// Of how many days before the retention the last snapshot stays.
+const DAYS_KEPT: usize = 30;
+const SECONDS_PER_DAY: u64 = 86_400;
 
 /// Prune `profile`'s snapshots to the policy's retention.
 pub fn prune_save_snapshots(
@@ -42,7 +49,8 @@ pub(super) fn snapshot_recency(created_unix: u64, id: &str) -> SnapshotRecency
     };
 }
 
-/// Remove `profile`'s oldest snapshots beyond `retention`.
+/// Remove `profile`'s oldest snapshots beyond `retention`, except the last one of
+/// each of the [`DAYS_KEPT`] days before.
 ///
 /// Retention is a profile's policy, so it counts and removes only that
 /// profile's snapshots of its save folder: a backup folder set in the
@@ -86,9 +94,20 @@ pub(super) fn prune_snapshots(
     // Oldest first; the id breaks a same-second tie so the choice does not
     // depend on directory enumeration order.
     snapshots.sort_by_cached_key(|(created_unix, id, _)| snapshot_recency(*created_unix, id));
-    let remove_count = snapshots.len().saturating_sub(retention);
-    for (_, _, path) in snapshots.into_iter().take(remove_count)
+    let mut days = BTreeSet::new();
+    let mut days_before = 0usize;
+    for (age, (created_unix, _, path)) in snapshots.into_iter().rev().enumerate()
     {
+        let is_last_of_its_day = days.insert(created_unix / SECONDS_PER_DAY);
+        if age < retention
+        {
+            continue;
+        }
+        if is_last_of_its_day && days_before < DAYS_KEPT
+        {
+            days_before = days_before.saturating_add(1);
+            continue;
+        }
         if let Err(err) = fs::remove_dir_all(&path)
         {
             log_warn!("could not prune save snapshot {}: {err}", path.display());

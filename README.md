@@ -218,7 +218,7 @@ cargo run -- profile-ignore <profile> weapon.dat
 cargo run -- profile-priority <profile> "Proper Fixes" 80
 cargo run -- profile-skip <profile> "*.cs"      # do not materialize these files
 cargo run -- profile-winner <profile> "CLEO/shared.cs" <mod-id>  # force a file winner
-cargo run -- profile-save-policy <profile> --mode snapshot --retention 10
+cargo run -- profile-save-policy <profile> --mode snapshot --retention 10   # and the last one of each of 30 days before
 cargo run -- profile-variant <profile> eflc          # bind a profile to a launch variant
 cargo run -- profile-launcher <profile> PlayGTAIV.exe
 cargo run -- profile-variant <profile> none          # clear back to the install default

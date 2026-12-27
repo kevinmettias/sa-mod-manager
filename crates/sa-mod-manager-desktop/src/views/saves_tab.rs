@@ -328,7 +328,8 @@ impl ManagerWindow
             ui.add_sized(
                 [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
                 text_field(&mut self.inputs.save.retention_input),
-            );
+            )
+            .on_hover_text("The newest ones. The last one of each of the 30 days before stays too, for \"Progress over the saves\"");
             ui.end_row();
             ui.label("Save folder");
             ui.add_sized(
