@@ -3,7 +3,7 @@
 //! where they are few. A click on one opens the map there.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
-use super::canvas::{draw_players, draw_tiles};
+use super::canvas::{PlayerMarks, draw_tiles};
 use super::hover_card::marker_hint;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_size};
 use super::markers::{HOVER_GROWTH, draw_marker};
@@ -182,6 +182,8 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
             names.push((&marker.item_name, corner, anchor));
         }
     }
+    let players = PlayerMarks::lay_out(&painter, map, placed, &taken);
+    taken.extend(players.covered());
     draw_district_names(&painter, &map.districts, placed, &Obstacles { marks: Vec::new(), plates: taken }, look, NameChoice::default());
 
     let pointer = response.hover_pos();
@@ -189,7 +191,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
         let near = spots.iter().map(|(marker, at)| return (at.distance(pointer), *marker)).filter(|(distance, _)| return *distance <= MARK_RADIUS + 4.0);
         return near.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, marker)| return marker);
     });
-    let told = draw_players(&painter, map, placed, pointer);
+    let told = players.draw(&painter, pointer);
     // The nearest one is drawn last, over the others.
     for (marker, at) in spots.iter().rev()
     {
@@ -204,6 +206,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
             painter.circle_stroke(*at, radius + 4.0, Stroke::new(2.5_f32, Color32::WHITE.gamma_multiply(near)));
         }
     }
+    players.draw_names(&painter);
     for (name, corner, anchor) in names
     {
         note(&painter, corner, anchor, name);

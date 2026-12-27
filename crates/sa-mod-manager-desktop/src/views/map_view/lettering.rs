@@ -84,7 +84,7 @@ const NAME_REACH: f32 = 0.4;
 /// The part of a name that marks may cover at the most: a region keeps its name
 /// even in a crowd. Of a part of one, a name with a letter hidden is worse than none.
 const MOST_COVERED: f32 = 0.004;
-const MOST_COVERED_REGION: f32 = 0.35;
+const MOST_COVERED_REGION: f32 = 0.15;
 
 pub(super) const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
 pub(super) const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);

@@ -1,7 +1,7 @@
 //! The map itself: drag to move, wheel to zoom about the pointer, and markers
 //! that show their name under the pointer and are selected with a click.
 
-use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::MapAction;
 use super::area_boundary::{boundary_note, draw_boundary};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
@@ -10,7 +10,6 @@ use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_i
 use super::hover_card::{bubble_hint, hint_at_mark, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
-use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
@@ -20,21 +19,17 @@ use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP,
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
-use crate::capabilities::world_map::PlayerPlace;
 
 mod place_note;
+mod players;
 use self::place_note::place_note;
+pub(super) use self::players::{PLAYER_MARK, PlayerMarks, player_text};
 
 /// Zoom per point the wheel scrolls.
 const WHEEL_ZOOM: f32 = 0.0025;
 
 /// A frame that took longer moves the map no farther than this one.
 const LONGEST_STEP: f32 = 0.05;
-
-/// Half the size of the mark where the player saved.
-pub(super) const PLAYER_MARK: f32 = 9.0;
-const PLAYER_REACH: f32 = 4.0;
-const PLAYER_COLOR: Color32 = Color32::from_rgb(40, 120, 235);
 
 /// What is under the pointer.
 enum Under
@@ -88,6 +83,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, canvas, floor));
     let top_note = TopNote::of(panel, map, canvas, &windows);
     let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
+    let players = PlayerMarks::lay_out(&painter, map, placed, &obstacles.marks);
+    obstacles.plates.extend(players.covered());
     obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all());
     obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
@@ -114,6 +111,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         pointer: pointer.filter(|_| return under.is_none() && !panel.calibrating),
         only_outlined: panel.names_hidden,
     };
+    let hovered = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
+    marks.draw_done(&painter, panel, map, hovered);
     let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, choice);
     let under = under.or_else(|| return name.map(|name| return Under::Name(name.to_string())));
     if !panel.closed_hidden
@@ -125,15 +124,15 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         draw_route(&painter, map, route, placed);
     }
-    let hovered = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
+    let player = players.draw(&painter, pointer);
     marks.draw(&painter, panel, map, hovered);
+    players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route
     {
         draw_stop_numbers(&painter, map, route, placed, marks.radius());
     }
     draw_pins(&painter, map, &panel.pins, placed);
-    let player = draw_players(&painter, map, placed, pointer);
 
     if response.secondary_clicked()
     {
@@ -346,51 +345,6 @@ pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, pic
     {
         context.request_repaint();
     }
-}
-
-/// Mark where the player was when the game was saved. Returns what to say about
-/// the one under the pointer, and where.
-pub(super) fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: Option<Pos2>) -> Option<(Pos2, String)>
-{
-    let mut hinted = None;
-    // The one who is played comes first in the list, and is drawn over the others.
-    for player in map.model.players.iter().rev()
-    {
-        let Some(point) = map.place_of(player.world).map(|point| return placed.lerp_inside(point.to_vec2())) else
-        {
-            continue;
-        };
-        painter.circle_filled(point, PLAYER_MARK * 2.2, PLAYER_COLOR.gamma_multiply(0.28));
-        let place = (player.name.as_deref(), player.world.map(f64::to_bits));
-        if let Some(part) = beat(painter.ctx(), egui::Id::new("map_player_beat"), place)
-        {
-            painter.circle_filled(point, PLAYER_MARK * (1.0 + part * 3.2), PLAYER_COLOR.gamma_multiply(0.45 * (1.0 - part)));
-        }
-        painter.circle_filled(pos2(point.x, point.y + 1.0), PLAYER_MARK + 2.0, Color32::from_black_alpha(110));
-        let (fill, ring) = if player.is_played { (PLAYER_COLOR, Color32::WHITE) } else { (Color32::WHITE, PLAYER_COLOR) };
-        painter.circle(point, PLAYER_MARK, fill, Stroke::new(3.0_f32, ring));
-        if pointer.is_some_and(|pointer| return pointer.distance(point) <= PLAYER_MARK + PLAYER_REACH)
-        {
-            hinted = Some((point, player_text(player)));
-        }
-    }
-    return hinted;
-}
-
-/// Where the player is, in words: `Niko saved here, in Hove Beach`.
-pub(super) fn player_text(player: &PlayerPlace) -> String
-{
-    let area = player.area.as_ref().map(|area| return format!(", in {area}")).unwrap_or_default();
-    if player.is_start
-    {
-        return format!("The game goes on from here{area}");
-    }
-    let who = player.name.as_deref().unwrap_or("You");
-    if !player.is_played
-    {
-        return format!("{who} was last here{area}");
-    }
-    return format!("{who} saved here{area}");
 }
 
 /// Where a place on the screen lies in the picture: (0, 0) is its top left

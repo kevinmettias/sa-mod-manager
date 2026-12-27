@@ -112,6 +112,12 @@ struct DrawnSpot<'m>
 
 impl DrawnSpot<'_>
 {
+    /// Whether nothing is left here and nobody looks at it.
+    fn lies_below_names(&self, hovered: Option<Hit>) -> bool
+    {
+        return self.spot.is_done && !self.spot.is_faded && self.out <= 0.0 && hovered != Some(Hit::Marker(self.spot.front));
+    }
+
     /// What is drawn later lies above.
     fn layer(&self) -> u8
     {
@@ -175,6 +181,8 @@ pub(super) struct CategoryShare
     pub(super) index: usize,
     pub(super) id: String,
     pub(super) tally: Tally,
+    /// How many of those left can be done now.
+    pub(super) now: usize,
 }
 
 /// What a bubble holds, the category with the most left to do first.
@@ -182,7 +190,9 @@ pub(super) fn shares_of(map: &ShownMap, bubble: &Bubble) -> Vec<CategoryShare>
 {
     let tallies = map.model.tallies(bubble.items().filter_map(|index| return map.model.markers.get(index)));
     let share = |(id, tally): (&str, Tally)| {
-        return CategoryShare { index: map.category_index(id), id: id.to_string(), tally };
+        let markers = bubble.items().filter_map(|index| return map.model.markers.get(index)).filter(|marker| return marker.category == id);
+        let now = markers.filter(|marker| return marker.is_open() && marker.can_be_done_now()).count();
+        return CategoryShare { index: map.category_index(id), id: id.to_string(), tally, now };
     };
     let mut shares: Vec<CategoryShare> = tallies.into_iter().map(share).collect();
     shares.sort_by_key(|share| return (std::cmp::Reverse(share.tally.left()), share.index));
@@ -237,10 +247,11 @@ impl Marks
         return self;
     }
 
-    /// The parts of the screen that the marks take, for names to stay clear of.
+    /// The parts of the screen that the marks take, for names to stay clear of. What
+    /// is done lies below the names, see [`Self::draw_done`].
     pub(super) fn covered(&self, canvas: Rect) -> Vec<Rect>
     {
-        let singles = self.spots.iter().filter(|spot| return !spot.is_faded).map(|spot| {
+        let singles = self.spots.iter().filter(|spot| return !spot.is_faded && !spot.is_done).map(|spot| {
             let point = self.on_screen(spot.at);
             let mark = Rect::from_center_size(point, Vec2::splat(self.radius * 2.0));
             // The name of who gives a mission stands under its marker.
@@ -299,6 +310,14 @@ impl Marks
         return nearest.map(|(_, index)| return Hit::Bubble(index));
     }
 
+    /// The places with nothing left, which the names on the map may cover. One that
+    /// the pointer is on, or whose category is brought out, waits for [`Self::draw`].
+    pub(super) fn draw_done(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>)
+    {
+        let spotlight = self.spotlight(painter.ctx(), panel, map);
+        self.draw_places(painter, panel, map, (&spotlight, hovered), true);
+    }
+
     /// Bubbles lie below single places, done places below those with something
     /// left, and the selected marker on top of all.
     pub(super) fn draw(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>)
@@ -317,9 +336,31 @@ impl Marks
                 draw_bubble(&at_opacity(painter, grown * spotlight.opacity(0.0)), map, bubble, point, [near, grown]);
             }
         }
-        let single = self.spots.iter().filter_map(|spot| return self.drawn_alone(spot, map, &spotlight));
-        let mut drawn: Vec<DrawnSpot<'_>> = single.chain(self.out_of_bubbles(map, &spotlight)).collect();
-        drawn.retain(|drawn| return area.contains(drawn.point));
+        self.draw_places(painter, panel, map, (&spotlight, hovered), false);
+        self.draw_people(painter, map, &spotlight);
+        if let Some(marker) = panel.selected_marker(map)
+            && let Some(at) = map.place(marker)
+        {
+            let (point, radius) = (self.on_screen(at), self.radius.max(SMALLEST_MARKER) + 2.0);
+            if let Some(part) = beat(painter.ctx(), egui::Id::new("map_selected_beat"), (&marker.category, &marker.item_id))
+            {
+                let ring = Stroke::new(3.0 * (1.0 - part), Color32::WHITE.gamma_multiply(0.8 * (1.0 - part)));
+                painter.circle_stroke(point, radius + 6.0 + part * 26.0, ring);
+            }
+            painter.circle_filled(point, radius + 7.0, Color32::from_black_alpha(90));
+            painter.circle_stroke(point, radius + 6.0, Stroke::new(3.0_f32, Color32::WHITE));
+            draw_marker(painter, map, marker, point, radius);
+        }
+    }
+
+    /// The single places, either those that lie below the names or all others.
+    fn draw_places(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, (spotlight, hovered): (&Spotlight, Option<Hit>), is_below: bool)
+    {
+        let area = painter.clip_rect().expand(LARGEST_BUBBLE);
+        let near = |mark: (&str, usize), is_hovered: bool| return painter.ctx().animate_bool(egui::Id::new(("map_mark", mark)), is_hovered);
+        let single = self.spots.iter().filter_map(|spot| return self.drawn_alone(spot, map, spotlight));
+        let mut drawn: Vec<DrawnSpot<'_>> = single.chain(self.out_of_bubbles(map, spotlight)).collect();
+        drawn.retain(|drawn| return area.contains(drawn.point) && drawn.lies_below_names(hovered) == is_below);
         drawn.sort_by_key(DrawnSpot::layer);
         for DrawnSpot { spot, marker, point, grown, opacity, out } in drawn
         {
@@ -347,20 +388,6 @@ impl Marks
             {
                 draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), missing);
             }
-        }
-        self.draw_people(painter, map, &spotlight);
-        if let Some(marker) = panel.selected_marker(map)
-            && let Some(at) = map.place(marker)
-        {
-            let (point, radius) = (self.on_screen(at), self.radius.max(SMALLEST_MARKER) + 2.0);
-            if let Some(part) = beat(painter.ctx(), egui::Id::new("map_selected_beat"), (&marker.category, &marker.item_id))
-            {
-                let ring = Stroke::new(3.0 * (1.0 - part), Color32::WHITE.gamma_multiply(0.8 * (1.0 - part)));
-                painter.circle_stroke(point, radius + 6.0 + part * 26.0, ring);
-            }
-            painter.circle_filled(point, radius + 7.0, Color32::from_black_alpha(90));
-            painter.circle_stroke(point, radius + 6.0, Stroke::new(3.0_f32, Color32::WHITE));
-            draw_marker(painter, map, marker, point, radius);
         }
     }
 }
@@ -501,7 +528,7 @@ const MOST_UNDER_MARKS: f32 = 0.12;
 
 /// Where the name of a person can stand at a marker, the best place first:
 /// below it, above, to the right and to the left.
-fn name_places(point: Pos2, radius: f32, size: Vec2) -> [Rect; 4]
+pub(super) fn name_places(point: Pos2, radius: f32, size: Vec2) -> [Rect; 4]
 {
     let below = radius + 4.0 + size.y / 2.0;
     // The count at the upper right of the marker stays free.
@@ -666,28 +693,36 @@ fn bubble_radius(bubble: &Bubble) -> f32
 }
 
 /// The number of items that are left, in a ring of the colours of their
-/// categories. The green part of the ring is what is done. `near` says how far
-/// the pointer has woken it, `grown` how far it has grown in.
+/// categories. Of each colour the part that can be done now is full and the rest
+/// dull, as on the single marks. The green part of the ring is what is done.
+/// `near` says how far the pointer has woken it, `grown` how far it has grown in.
 fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: Pos2, [near, grown]: [f32; 2])
 {
     let radius = bubble_radius(bubble) * grown + HOVER_GROWTH * near;
     let shares = shares_of(map, bubble);
     let all: usize = shares.iter().map(|share| return share.tally.total).sum();
     let open: usize = shares.iter().map(|share| return share.tally.left()).sum();
-    // Full colours are for what can be done now, here as on the single marks.
-    let has_now = bubble.items().filter_map(|index| return map.model.markers.get(index)).any(MapMarker::can_be_done_now);
+    let has_now = shares.iter().any(|share| return share.now > 0) || open == 0;
     let dull = if has_now { 0.0 } else { WAITING };
     painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
     painter.circle_filled(point, radius, PLATE);
-    let parts = shares.iter().map(|share| return (share.tally.left(), category_color(share.index)));
-    let parts = parts.chain([(all.saturating_sub(open), state_color(MarkerState::Done))]).filter(|(count, _)| return *count > 0);
+    let parts = shares.iter().map(|share| return ([share.now, share.tally.left().saturating_sub(share.now)], category_color(share.index)));
+    let done = ([all.saturating_sub(open), 0], theme::mixed(state_color(MarkerState::Done), PLATE, dull));
+    let parts = parts.chain([done]).filter(|([full, waits], _)| return full.saturating_add(*waits) > 0);
     let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
     let mut from = -0.25;
-    for (count, color) in parts
+    for ([full, waits], color) in parts
     {
-        let to = from + share_of(count, all);
-        let points = arc(point, radius - BUBBLE_RING / 2.0, from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
-        painter.add(egui::Shape::line(points, Stroke::new(BUBBLE_RING, theme::mixed(color, PLATE, dull))));
+        let to = from + share_of(full.saturating_add(waits), all);
+        let (first, last) = (from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
+        let turn = egui::lerp(first..=last, share_of(full, full.saturating_add(waits)));
+        for (count, ends, color) in [(full, [first, turn], color), (waits, [turn, last], theme::mixed(color, PLATE, WAITING))]
+        {
+            if count > 0
+            {
+                painter.add(egui::Shape::line(arc(point, radius - BUBBLE_RING / 2.0, ends[0], ends[1]), Stroke::new(BUBBLE_RING, color)));
+            }
+        }
         from = to;
     }
     let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);

@@ -41,8 +41,25 @@ const CATEGORY_COLORS: [Color32; 12] = [
     Color32::from_rgb(94, 216, 222),
 ];
 
-/// How much duller the colours are the second time they are used, and the third.
-const ROUND_SHADES: [f32; 3] = [0.0, 0.2, 0.38];
+/// The colours of the next twelve. Each is told apart from all of the first and of
+/// its own, and none looks like the colours of done, missed or closed.
+const LATER_CATEGORY_COLORS: [Color32; 12] = [
+    Color32::from_rgb(148, 135, 57),
+    Color32::from_rgb(63, 140, 158),
+    Color32::from_rgb(207, 72, 171),
+    Color32::from_rgb(180, 127, 162),
+    Color32::from_rgb(169, 100, 235),
+    Color32::from_rgb(184, 163, 105),
+    Color32::from_rgb(136, 175, 42),
+    Color32::from_rgb(9, 178, 199),
+    Color32::from_rgb(196, 196, 253),
+    Color32::from_rgb(250, 182, 186),
+    Color32::from_rgb(122, 119, 186),
+    Color32::from_rgb(207, 99, 13),
+];
+
+/// How much duller the first colours are when they are used again.
+const ROUND_SHADES: [f32; 2] = [0.2, 0.38];
 
 const ROUND_SHADE: Color32 = Color32::from_rgb(60, 66, 78);
 
@@ -53,7 +70,8 @@ pub(super) fn category_color(index: usize) -> Color32
     let shaded = ROUND_SHADES.iter().flat_map(|part| {
         return CATEGORY_COLORS.iter().map(move |color| return theme::mixed(*color, ROUND_SHADE, *part));
     });
-    return shaded.cycle().nth(index).unwrap_or(UNKNOWN);
+    let colors = CATEGORY_COLORS.into_iter().chain(LATER_CATEGORY_COLORS).chain(shaded);
+    return colors.cycle().nth(index).unwrap_or(UNKNOWN);
 }
 
 pub(super) fn state_color(state: MarkerState) -> Color32
@@ -329,6 +347,16 @@ impl<'a> CategoryLook<'a>
         self.paint_sign(painter, area.center(), area.height() * 0.48, [ink, colors.surface]);
     }
 
+    /// The tile of a category that is complete: its own sign in green, so that
+    /// complete ones are still told apart.
+    pub(super) fn paint_done_tile(self, ui: &egui::Ui, area: Rect)
+    {
+        let (painter, colors) = (ui.painter(), theme::colors(ui));
+        let ground = theme::mixed(colors.surface, colors.done, 0.22);
+        paint_tile(painter, area, ground);
+        self.paint_sign(painter, area.center(), area.height() * 0.48, [colors.done, ground]);
+    }
+
     /// The tile in a line of text.
     pub(super) fn tile(self, ui: &mut egui::Ui, side: f32) -> egui::Response
     {
@@ -455,10 +483,40 @@ mod tests
         {
             assert_eq!(marks.iter().position(|other| return other == mark), Some(index));
         }
-        let colors: Vec<Color32> = (0..36).map(category_color).collect();
+        let colors: Vec<Color32> = (0..48).map(category_color).collect();
         for (index, color) in colors.iter().enumerate()
         {
             assert_eq!(colors.iter().position(|other| return other == color), Some(index), "the colour of category {index}");
+        }
+    }
+
+    /// How far apart two colours look: their distance in OKLab, times 100.
+    fn apart(one: Color32, other: Color32) -> f32
+    {
+        let lab = |color: Color32| {
+            let [red, green, blue, _] = egui::Rgba::from(color).to_array();
+            let cone = |parts: [f32; 3]| return (parts[0] * red + parts[1] * green + parts[2] * blue).cbrt();
+            let (long, middle, short) = (cone([0.412_22, 0.536_33, 0.051_45]), cone([0.211_9, 0.680_7, 0.107_4]), cone([0.088_3, 0.281_72, 0.629_98]));
+            return [
+                0.210_45 * long + 0.793_62 * middle - 0.004_07 * short,
+                1.978 * long - 2.428_59 * middle + 0.450_59 * short,
+                0.025_9 * long + 0.782_77 * middle - 0.808_68 * short,
+            ];
+        };
+        let squares = lab(one).into_iter().zip(lab(other)).map(|(one, other)| return (one - other).powi(2));
+        return squares.sum::<f32>().sqrt() * 100.0;
+    }
+
+    #[test]
+    fn the_second_twelve_colours_are_told_apart_from_all_of_the_first_two_rounds()
+    {
+        for later in 12..24
+        {
+            for other in (0..24).filter(|other| return *other != later)
+            {
+                let apart = apart(category_color(later), category_color(other));
+                assert!(apart >= 10.0, "the colours of category {later} and {other} are {apart} apart");
+            }
         }
     }
 }
