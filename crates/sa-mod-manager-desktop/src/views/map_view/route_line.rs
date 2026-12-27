@@ -9,7 +9,7 @@ use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
 use super::super::compact_text::distance_in_words;
 pub(super) use crate::capabilities::world_map::measures::travel_time_in_words as time_in_words;
-use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
+use super::super::icons::{Icon, icon_button, icon_toggle};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
 use crate::capabilities::world_map::MapMarker;
@@ -211,16 +211,12 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                         });
                     }
                 }
-                if is_wide
-                {
-                    action = remove_button(ui).or(action.take());
-                    return;
-                }
-                if icon_toggle(ui, Icon::Sliders, "How the route is travelled", is_open).clicked()
+                if !is_wide && icon_toggle(ui, Icon::Sliders, "How the route is travelled", is_open).clicked()
                 {
                     is_open = !is_open;
                     ui.data_mut(|data| data.insert_temp(open_id, is_open));
                 }
+                // The words stand on the button beside the filters.
                 if icon_button(ui, Icon::Remove, "Remove route").clicked()
                 {
                     action = Some(MapAction::EndRoute);
@@ -252,12 +248,6 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
         });
     });
     return action;
-}
-
-fn remove_button(ui: &mut egui::Ui) -> Option<MapAction>
-{
-    let button = labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map");
-    return button.clicked().then_some(MapAction::EndRoute);
 }
 
 /// How long all of the way ahead is.
