@@ -102,7 +102,8 @@ pub(super) fn print_route(
     println!("save: {save}");
     if unplaced > 0
     {
-        println!("{unplaced} more can be done now and have no place on the map");
+        let have = if unplaced == 1 { "has" } else { "have" };
+        println!("{unplaced} more can be done now and {have} no place on the map");
     }
     if !closed.is_empty()
     {
