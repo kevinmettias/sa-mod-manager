@@ -36,6 +36,25 @@ fn effective_display_prefers_manual_then_provider_then_config()
 }
 
 #[test]
+fn a_release_page_called_after_its_version_does_not_name_the_mod()
+{
+    let root = state_root_fixture("version-title");
+    let config = ModConfigJson { id: "console.anims".to_string(), ..ModConfigJson::default() };
+    let shown = |title: &str, version: &str| {
+        let record = ModDisplayRecord { title: Some(title.to_string()), version: Some(version.to_string()), ..Default::default() };
+        let display = effective_display(&root, &config, Some(&record), None);
+        return (display.title, display.version.unwrap_or_default());
+    };
+    let own = effective_display(&root, &config, None, None).title;
+    assert!(own.to_lowercase().contains("anims"), "{own}");
+    assert_eq!(shown("2.1.2", "latest"), (own.clone(), "2.1.2".to_string()));
+    assert_eq!(shown("v1.4", "1.4.0"), (own, "1.4.0".to_string()));
+    assert_eq!(shown("GTAIV.EFLC.FusionFix v5.1.2", "v5.1.2").0, "GTAIV.EFLC.FusionFix v5.1.2", "a name with a version stays");
+    assert_eq!(shown("1942", "1.0").0, "1942", "a bare number can be a name");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn local_record_uses_package_metadata_and_readme()
 {
     let root = state_root_fixture("local");

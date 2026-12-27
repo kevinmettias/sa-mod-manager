@@ -16,16 +16,19 @@ pub fn effective_display(
         .and_then(|meta| meta.display_name.as_deref())
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    let record_title = record
+    let told_title = record
         .title
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty());
+    // A release page is often called after the release: several mods of one
+    // author would all have the same number for a name.
+    let record_title = told_title.filter(|title| return !is_only_a_version(title));
     let config_title = config
         .name
         .as_deref()
         .map(str::trim)
-        .filter(|value| !value.is_empty());
+        .filter(|value| return !value.is_empty() && !is_only_a_version(value));
     let (title, title_source) = if let Some(title) = manual_title
     {
         (title.to_string(), "manual".to_string())
@@ -83,6 +86,10 @@ pub fn effective_display(
     let version = record
         .version
         .clone()
+        // "latest" is what was asked for; the page says which one that was.
+        .filter(|version| return !version.eq_ignore_ascii_case("latest"))
+        .or_else(|| return told_title.filter(|title| return is_only_a_version(title)).map(str::to_string))
+        .or_else(|| return record.version.clone())
         .or_else(|| config.release_version.clone());
     let page_url = record
         .page_url
@@ -132,4 +139,11 @@ pub(super) fn resolve_thumbnail_path(
     let thumbnail = record?;
     let path = super::super::thumbnail::thumbnail_path(state_root, thumbnail);
     return path.is_file().then_some(path);
+}
+
+/// `2.1.2` or `v1.4`: digits with dots between them, and nothing that names.
+fn is_only_a_version(title: &str) -> bool
+{
+    let digits = title.strip_prefix(['v', 'V']).unwrap_or(title);
+    return digits.contains('.') && digits.split('.').all(|part| return !part.is_empty() && part.bytes().all(|byte| return byte.is_ascii_digit()));
 }
