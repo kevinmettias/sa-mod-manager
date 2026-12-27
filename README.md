@@ -124,7 +124,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows
   how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
   its card would cover moves aside. Right-click the map to set a pin of your own or to start a route there; a marker's
-  card also takes a note. The button in the corner of the map folds the list away.
+  card also takes a note. The button in the corner of the map folds the list away. Closer than the game's own
+  picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
@@ -205,6 +206,7 @@ cargo run -- mod list
 cargo run -- mod info <mod-id>
 cargo run -- mod display show <mod-id>
 cargo run -- mod display set <mod-id> --name "Hosted Name" --description "What it does"
+cargo run -- mod display backfill             # names and descriptions from the readmes, without install notes
 cargo run -- mod display backfill --network   # local names/thumbnails + confirmed hosted sources
 cargo run -- mod refresh-metadata --all       # refresh every mod's hosted/local metadata
 cargo run -- profile-display <profile> --title "July 2026 Save — All Mods" --description "Full mod set"
