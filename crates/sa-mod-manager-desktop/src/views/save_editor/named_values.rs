@@ -19,6 +19,9 @@ const NARROW_COLUMNS: usize = 2;
 const ONE_FIELD: f32 = 210.0;
 const SEVERAL_FIELDS: f32 = 134.0;
 
+/// A column of switches needs no more than its head does.
+const SWITCHES: f32 = 72.0;
+
 /// How much of it a field of figures gives to one with a list of names.
 const NAMES_GAIN: f32 = 26.0;
 const FIELD_OF_WHOLE: f32 = 232.0;
@@ -316,22 +319,39 @@ fn widths(ui: &egui::Ui, group: &SheetGroup) -> (f32, Vec<f32>)
     return ((line - taken).clamp(0.0, LONGEST_NAME), fields);
 }
 
+/// What a column holds, as far as its width goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ColumnKind
+{
+    Names,
+    Figures,
+    Switches,
+}
+
 /// A name needs more room than a figure, so the one gives some to the other.
 fn fields_beside_each_other(group: &SheetGroup, count: usize) -> Vec<f32>
 {
-    let has_names = |place: usize| return group.values.iter().any(|value| {
-        return value.fields.get(place).is_some_and(|field| return field.as_ref().is_some_and(|field| return field.names.is_some()));
-    });
-    let named: Vec<bool> = (0..count).map(has_names).collect();
-    let names = named.iter().filter(|is_named| return **is_named).count();
-    let figures = count.saturating_sub(names);
-    if names == 0 || figures == 0
-    {
-        return vec![SEVERAL_FIELDS; count];
-    }
+    let kind_of = |place: usize| {
+        let mut fields = group.values.iter().filter_map(|value| return value.fields.get(place)?.as_ref()).peekable();
+        if fields.peek().is_some() && fields.clone().all(|field| return field.is_switch)
+        {
+            return ColumnKind::Switches;
+        }
+        return if fields.any(|field| return field.names.is_some()) { ColumnKind::Names } else { ColumnKind::Figures };
+    };
+    let kinds: Vec<ColumnKind> = (0..count).map(kind_of).collect();
+    let of_kind = |wanted: ColumnKind| return kinds.iter().filter(|kind| return **kind == wanted).count();
+    let (names, figures) = (of_kind(ColumnKind::Names), of_kind(ColumnKind::Figures));
+    let gain = if figures == 0 { 0.0 } else { NAMES_GAIN };
     // cast: allow a group has a handful of columns
-    let given = NAMES_GAIN * names as f32 / figures as f32;
-    return named.into_iter().map(|is_named| return if is_named { SEVERAL_FIELDS + NAMES_GAIN } else { SEVERAL_FIELDS - given }).collect();
+    let given = gain * names as f32 / figures.max(1) as f32;
+    let width_of = |kind: ColumnKind| return match kind
+    {
+        ColumnKind::Names => SEVERAL_FIELDS + gain,
+        ColumnKind::Figures => SEVERAL_FIELDS - given,
+        ColumnKind::Switches => SWITCHES,
+    };
+    return kinds.into_iter().map(width_of).collect();
 }
 
 /// What the fields beside each other stand for.
@@ -448,6 +468,21 @@ mod tests
             })
             .collect();
         assert_eq!(told, ["a | b c", "wide", "d | "]);
+    }
+
+    #[test]
+    fn a_column_of_switches_leaves_its_room_to_the_names()
+    {
+        let field = |is_switch: bool| {
+            return Some(SheetField { address: "a".to_string(), also: Vec::new(), limits: None, names: None, is_switch });
+        };
+        let mut weapons = group("Weapons", 2, 3);
+        for value in &mut weapons.values
+        {
+            value.fields = vec![field(false), field(true)];
+        }
+        assert_eq!(fields_beside_each_other(&weapons, 2), [SEVERAL_FIELDS, SWITCHES]);
+        assert_eq!(fields_beside_each_other(&group("empty", 2, 3), 2), [SEVERAL_FIELDS, SEVERAL_FIELDS]);
     }
 
     #[test]
