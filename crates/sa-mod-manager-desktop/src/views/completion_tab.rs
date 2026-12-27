@@ -131,6 +131,8 @@ enum ChecklistAction
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
     ShowRegionOnMap,
+    /// Open the map on this category alone, with the filter and the region of the list.
+    ShowCategoryOnMap(String),
     /// The pointer is on this item: a map on the page shows where it is.
     Point(MarkerKey),
     /// List what can be done now by its distance.
@@ -407,6 +409,15 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
+            Some(ChecklistAction::ShowCategoryOnMap(category)) =>
+            {
+                let filter = self.completion.filter.where_told(checklist.report.story.is_some());
+                let (only_missing, only_now) = on_the_map(filter);
+                self.map_panel.show_alone(category, only_missing);
+                self.map_panel.only_now = only_now;
+                self.map_panel.region.clone_from(&self.completion.region);
+                self.tab = UiTab::Map;
+            }
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
             Some(ChecklistAction::PlanRoute) =>
@@ -537,6 +548,15 @@ impl ManagerWindow
                     if icon_button(ui, Icon::Close, "Close this list").clicked()
                     {
                         action = Some(ChecklistAction::Toggle(group.key.clone()));
+                    }
+                    let mapped = group.category.and_then(|category| return checklist.report.categories.get(category));
+                    if let Some(category) = mapped.filter(|category| return checklist.mapped.contains(&category.id) && !group.items.is_empty())
+                    {
+                        let button = labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain);
+                        if button.on_hover_text("Open the map with only this category").clicked()
+                        {
+                            action = Some(ChecklistAction::ShowCategoryOnMap(category.id.clone()));
+                        }
                     }
                 });
             });
@@ -789,7 +809,19 @@ fn category_head(
     return action;
 }
 
-/// What stands where the list has nothing to show.
+/// Whether the map shows only what is missing, and only what can be done now, to
+/// show what this filter lists. It has no filter for what is done, ends or is
+/// missed, and shows that among the rest of the category.
+fn on_the_map(filter: ChecklistFilter) -> (bool, bool)
+{
+    return match filter
+    {
+        ChecklistFilter::Now | ChecklistFilter::Ending => (true, true),
+        ChecklistFilter::ToDo | ChecklistFilter::Missed => (true, false),
+        ChecklistFilter::All | ChecklistFilter::Done => (false, false),
+    };
+}
+
 /// What a search says that finds nothing of the kind that is listed: `found` items
 /// have the name, and all of them are of another kind.
 fn nothing_found(filter: ChecklistFilter, found: usize) -> String
@@ -811,6 +843,7 @@ fn nothing_found(filter: ChecklistFilter, found: usize) -> String
     };
 }
 
+/// What stands where the list has nothing to show.
 fn nothing_listed(filter: ChecklistFilter) -> &'static str
 {
     return match filter
@@ -836,6 +869,13 @@ mod tests
         assert_eq!(shapes, [PageShape::Stacked, PageShape::OneSide, PageShape::TwoSides]);
         // The checklist keeps the room of its cards between the two sides.
         assert!(BOTH_SIDES - FIGURES_WIDTH - NEXT_WIDTH > SIDE_BY_SIDE - FIGURES_WIDTH);
+    }
+
+    #[test]
+    fn the_map_opens_with_the_filter_of_the_list()
+    {
+        let shown = [ChecklistFilter::ToDo, ChecklistFilter::Now, ChecklistFilter::All, ChecklistFilter::Done].map(on_the_map);
+        assert_eq!(shown, [(true, false), (true, true), (false, false), (false, false)]);
     }
 
     #[test]
