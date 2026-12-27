@@ -6,6 +6,7 @@ use eframe::egui::{self, Align, Align2, CornerRadius, Key, Layout, Margin, Modif
 use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_library};
 use self::matching::{found_letters, plain};
 use super::cards::overline;
+use super::completion_tab::map_link;
 use super::game_facts::GameFacts;
 use super::icons::Icon;
 use super::mod_tile::paint_mod_tile;
@@ -338,9 +339,8 @@ impl ManagerWindow
             Goal::Command(Command::ChangeLook) => self.dark_mode = !self.dark_mode,
             Goal::Item { category, item, is_on_map, .. } if is_on_map && !lists =>
             {
-                let package = self.completion.checklist.as_ref().and_then(|checklist| return checklist.report.package.as_ref());
-                let package = package.map(|package| return package.id.clone()).unwrap_or_default();
-                self.open_map_marker(format!("{package}:{category}:{item}"));
+                let link = self.completion.checklist.as_ref().map(|checklist| return map_link(checklist, &category, &item));
+                self.open_map_marker(link.unwrap_or_default());
             }
             Goal::Item { name, .. } => self.list_in_checklist(name),
             Goal::Category(category) =>

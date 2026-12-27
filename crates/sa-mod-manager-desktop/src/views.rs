@@ -45,6 +45,7 @@ mod save_picker;
 mod package_notice;
 mod state_marks;
 mod fact_table;
+mod page_columns;
 mod page_parts;
 mod paths;
 mod sheet;
@@ -61,8 +62,8 @@ use self::palette::{MOD_COLORS, meta_color};
 use self::overview_tab::readiness_label;
 use self::compact_text::clip_text;
 
-/// The most a page of text and tables takes of a wide window.
-const WIDEST_PAGE: f32 = 1280.0;
+/// The most a page with columns takes of a very wide window.
+const WIDEST_PAGE: f32 = 2400.0;
 
 impl ManagerWindow
 {
@@ -118,7 +119,9 @@ impl ManagerWindow
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         // Long lines are hard to read, however wide the window is.
-                        ui.set_max_width(ui.available_width().min(WIDEST_PAGE));
+                        let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Game);
+                        let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
+                        ui.set_max_width(ui.available_width().min(widest));
                         match other {
                         UiTab::Loader => self.folder_loader_panel(ui),
                         UiTab::Import => self.import_panel(ui),

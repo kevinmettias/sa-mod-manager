@@ -1,21 +1,23 @@
 //! The Overview: what to do next, how far the save is, and what the mods and
 //! the game need.
 
-use eframe::egui::{self, vec2};
+use eframe::egui;
 use super::super::window::{ManagerWindow, PendingRunStatus};
 use super::super::widgets::selected_profile_entries;
 use super::cards::CARD_GAP;
+use super::page_columns::{PageColumn, columns_from};
 use crate::theme;
 
 mod next_step;
 mod progress_card;
 mod state_cards;
 
-/// From this width on, the save stands beside the rest.
-const SIDE_BY_SIDE: f32 = 860.0;
+/// The least each of the columns takes: two beside each other, and three.
+const LEAST_OF_TWO: f32 = 355.0;
+const LEAST_OF_THREE: f32 = 540.0;
 
-/// The part of a wide page that the save takes.
-const PROGRESS_SHARE: f32 = 0.42;
+/// How many kinds of things to do next are listed.
+const MOST_KINDS: usize = 8;
 
 impl ManagerWindow
 {
@@ -24,25 +26,18 @@ impl ManagerWindow
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         ui.label(theme::strong(ui, "Overview", theme::TITLE_SIZE));
         self.next_step_card(ui);
-        let width = ui.available_width();
-        if width < SIDE_BY_SIDE
+        let progress = |share: f32| return PageColumn::new(share, |window, ui| window.progress_card(ui));
+        let state = |share: f32| return PageColumn::new(share, |window, ui| window.state_cards(ui));
+        let is_wide = ui.available_width() >= LEAST_OF_THREE * 3.0 + CARD_GAP * 2.0;
+        if is_wide && self.knows_what_is_next()
         {
-            self.progress_card(ui);
-            self.state_cards(ui);
-            return;
+            let next = PageColumn::new(1.0, |window, ui| window.next_up(ui, MOST_KINDS));
+            columns_from(LEAST_OF_THREE, ui, self, [progress(1.0), next, state(1.0)]);
         }
-        let progress = width * PROGRESS_SHARE;
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = CARD_GAP;
-            let part = |ui: &mut egui::Ui, width: f32, draw: &mut dyn FnMut(&mut egui::Ui)| {
-                ui.allocate_ui_with_layout(vec2(width, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_width(width);
-                    draw(ui);
-                });
-            };
-            part(ui, width - progress - CARD_GAP, &mut |ui| self.state_cards(ui));
-            part(ui, progress, &mut |ui| self.progress_card(ui));
-        });
+        else
+        {
+            columns_from(LEAST_OF_TWO, ui, self, [progress(0.42), state(0.58)]);
+        }
     }
 }
 

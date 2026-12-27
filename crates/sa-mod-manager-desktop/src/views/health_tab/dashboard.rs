@@ -5,6 +5,7 @@ use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::super::cards::CARD_GAP;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_columns::{PageColumn, page_columns};
 use super::super::page_parts::{card_group, fact_line, fold_card, left_label, page_head, titled_card, told};
 use crate::theme::colors;
 
@@ -28,7 +29,15 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         self.health_head(ui);
-        self.findings_list(ui);
+        page_columns(ui, self, [
+            PageColumn::new(1.0, |window, ui| window.findings_list(ui)),
+            PageColumn::new(1.0, |window, ui| window.tools_and_copies(ui)),
+        ]);
+    }
+
+    /// The tools, what is kept, and where updates come from.
+    fn tools_and_copies(&mut self, ui: &mut egui::Ui)
+    {
         card_group(ui, "Tools", |ui| {
             self.health_tools(ui);
             self.bootstrap_components(ui);

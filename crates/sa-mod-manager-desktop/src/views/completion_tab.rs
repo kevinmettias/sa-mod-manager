@@ -105,6 +105,13 @@ enum ChecklistAction
     PlanRoute,
 }
 
+/// The link that opens an item on the map.
+pub(super) fn map_link(checklist: &Checklist, category: &str, item: &str) -> String
+{
+    let package = checklist.report.package.as_ref().map(|package| return package.id.as_str());
+    return format!("{}:{category}:{item}", package.unwrap_or_default());
+}
+
 /// An item that is to be marked, and how the save has it.
 struct ItemToMark
 {
@@ -115,6 +122,49 @@ struct ItemToMark
 
 impl ManagerWindow
 {
+    /// Whether there is a list of what to do next, or will be when the save is
+    /// read.
+    pub(super) fn knows_what_is_next(&self) -> bool
+    {
+        let checklist = self.completion.checklist.as_ref();
+        return checklist.map_or(self.completion.is_loading(), |checklist| return !checklist.players.is_empty());
+    }
+
+    /// What to do next in the game, for another page.
+    pub(super) fn next_up(&mut self, ui: &mut egui::Ui, most: usize)
+    {
+        let Some(checklist) = self.completion.checklist.take() else
+        {
+            return;
+        };
+        let everywhere = Narrowed { counted_only: false, region: None };
+        match next_card(ui, &checklist, everywhere, most)
+        {
+            Some(ChecklistAction::ListNearest) =>
+            {
+                self.completion.region = None;
+                self.completion.counted_only = false;
+                self.list_nearest();
+                self.tab = UiTab::Completion;
+            }
+            Some(ChecklistAction::PlanRoute) =>
+            {
+                self.map_panel.region = None;
+                self.plan_route_through_the_rest(checklist.report.story.is_some());
+            }
+            Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
+            _ => {}
+        }
+        self.completion.checklist = Some(checklist);
+    }
+
+    fn list_nearest(&mut self)
+    {
+        self.completion.grouping = ChecklistGrouping::Nearest;
+        self.completion.filter = ChecklistFilter::Now;
+        self.completion.search.clear();
+    }
+
     pub(crate) fn completion_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -286,22 +336,13 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
-            Some(ChecklistAction::ListNearest) =>
-            {
-                self.completion.grouping = ChecklistGrouping::Nearest;
-                self.completion.filter = ChecklistFilter::Now;
-                self.completion.search.clear();
-            }
+            Some(ChecklistAction::ListNearest) => self.list_nearest(),
             Some(ChecklistAction::PlanRoute) =>
             {
                 self.map_panel.region.clone_from(&self.completion.region);
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
-            Some(ChecklistAction::ShowOnMap { category, item }) =>
-            {
-                let package = checklist.report.package.as_ref().map(|package| return package.id.clone());
-                self.open_map_marker(format!("{}:{category}:{item}", package.unwrap_or_default()));
-            }
+            Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(checklist, &category, &item)),
             Some(ChecklistAction::Edit { category, item }) =>
             {
                 let save = checklist.save.clone();

@@ -6,6 +6,7 @@ use super::cards::CARD_GAP;
 use super::chips::badge;
 use super::compact_text::as_sentence;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{ListLine, card_group, fact_line, fold_card, page_head, picker, titled_card, told, text_field};
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
@@ -22,10 +23,10 @@ impl ManagerWindow
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
         page_head(ui, "Game", "Where the game is, how it is started, and where mods go", |_| {});
-        self.known_installs(ui);
         let context = GameContext::resolve(&self.game_root());
         if context.install.is_none()
         {
+            self.known_installs(ui);
             titled_card(ui, Icon::Warning, "No game found", |ui| {
                 let reason = context.ambiguity_error().map_or_else(|| return "No game that a package knows is in the chosen folder.".to_string(), |err| return err.to_string());
                 ui.add(egui::Label::new(egui::RichText::new(reason).color(colors(ui).warning)).wrap());
@@ -33,12 +34,19 @@ impl ManagerWindow
             });
             return;
         }
-        self.install_card(ui, &context);
-        card_group(ui, "Connections", |ui| {
-            self.steam_prompt_card(ui);
-            self.vortex_card(ui);
-        });
-        card_group(ui, "About this game", |ui| self.about_game(ui, &context));
+        page_columns(ui, self, [
+            PageColumn::new(1.0, |window, ui| {
+                window.known_installs(ui);
+                window.install_card(ui, &context);
+                card_group(ui, "About this game", |ui| window.about_game(ui, &context));
+            }),
+            PageColumn::new(1.0, |window, ui| {
+                card_group(ui, "Connections", |ui| {
+                    window.steam_prompt_card(ui);
+                    window.vortex_card(ui);
+                });
+            }),
+        ]);
     }
 
     fn about_game(&mut self, ui: &mut egui::Ui, context: &GameContext)

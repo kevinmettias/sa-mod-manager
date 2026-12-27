@@ -2,6 +2,7 @@
 
 use eframe::egui;
 use super::cards::CARD_GAP;
+use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::card_group;
 use super::super::window::ManagerWindow;
 use super::{CowStatus, human_bytes, LAUNCH_ARGS_FIELD_WIDTH, BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, list_profile_patches, COMPACT_FIELD_WIDTH, PresetDifference, PresetValueAt, ANALYSIS_NOTES_MAX_HEIGHT, readiness_label, DeploymentMode, vfs_provider_status};
@@ -39,20 +40,31 @@ impl ManagerWindow
         {
             self.run_panel_pending_runs(ui);
         }
-        self.run_panel_launch_options(ui);
-        self.run_panel_checks(ui);
-        card_group(ui, "Files and settings of this profile", |ui| {
-            self.run_panel_skipped_files(ui);
-            self.run_panel_ignore_files(ui);
-            self.run_panel_winners(ui);
-            self.run_panel_patches(ui);
-            self.run_panel_preset_remix(ui);
-        });
-        card_group(ui, "Other ways to play", |ui| {
-            self.run_panel_environment_section(ui);
-            self.run_panel_vfs(ui);
-            self.executables_editor(ui);
-        });
+        page_columns(ui, self, [
+            PageColumn::new(1.0, |window, ui| {
+                window.run_panel_launch_options(ui);
+                window.run_panel_checks(ui);
+                window.what_is_in_the_folder(ui);
+            }),
+            PageColumn::new(1.0, |window, ui| {
+                card_group(ui, "Files and settings of this profile", |ui| {
+                    window.run_panel_skipped_files(ui);
+                    window.run_panel_ignore_files(ui);
+                    window.run_panel_winners(ui);
+                    window.run_panel_patches(ui);
+                    window.run_panel_preset_remix(ui);
+                });
+                card_group(ui, "Other ways to play", |ui| {
+                    window.run_panel_environment_section(ui);
+                    window.run_panel_vfs(ui);
+                    window.executables_editor(ui);
+                });
+            }),
+        ]);
+    }
+
+    fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)
+    {
         card_group(ui, "In the game folder", |ui| {
             self.run_panel_infrastructure(ui);
             self.overwrite_panel(ui);

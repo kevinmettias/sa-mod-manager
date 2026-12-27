@@ -5,6 +5,7 @@ use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::moments::ago;
 use super::{enabled_profile_count, has_cleanable_pending_run, is_game_executable_present};
 use crate::theme::{self, colors};
 
@@ -28,6 +29,19 @@ struct NextStep
     button: (&'static str, StepAct),
     /// Another page that helps here.
     other: Option<(Icon, &'static str, UiTab)>,
+}
+
+/// When the game ran last, and how that went.
+fn last_run(window: &ManagerWindow) -> String
+{
+    let run = window.telemetry.recent_events.iter().find(|event| return event.kind == "run");
+    return run.map(|run| {
+        let how = run.detail.split(" \u{b7} ").next().unwrap_or_default().trim();
+        // A run that was not followed to its end says only what was copied.
+        let is_known = how.starts_with(char::is_alphabetic);
+        let how = if is_known { format!(": {}", how.to_lowercase()) } else { String::new() };
+        return format!(" Last run {}{how}.", ago(run.created_unix));
+    }).unwrap_or_default();
 }
 
 /// The first thing that stands between the user and a played game, or playing.
@@ -78,7 +92,7 @@ fn next_step(window: &ManagerWindow) -> NextStep
     return NextStep {
         icon: Icon::Play,
         title: format!("{profile} is ready"),
-        about: if on == 1 { "One mod is on.".to_string() } else { format!("{on} mods are on.") },
+        about: format!("{}{}", if on == 1 { "One mod is on.".to_string() } else { format!("{on} mods are on.") }, last_run(window)),
         button: ("Play", StepAct::Play),
         other: Some((Icon::Loader, "Launch options", UiTab::Run)),
     };

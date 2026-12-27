@@ -402,7 +402,7 @@ pub(super) fn figure_tiles(ui: &mut egui::Ui, figures: &[Figure<'_>])
     let width = ui.available_width();
     let in_line = figures_in_a_line(width, figures.len());
     let gaps = FIGURE_GAP * in_line.saturating_sub(1) as f32;
-    let tile_width = ((width - gaps) / in_line as f32).floor();
+    let tile_width = (width - gaps) / in_line as f32;
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = vec2(FIGURE_GAP, FIGURE_GAP);
         for line in figures.chunks(in_line)

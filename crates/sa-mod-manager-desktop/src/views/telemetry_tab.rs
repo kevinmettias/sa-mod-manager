@@ -7,12 +7,18 @@ use super::chips::choice;
 use super::human_datetime;
 use super::icons::{Icon, Weight, labeled_button};
 use super::moments::ago;
+use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, page_head, titled_card, told};
 use super::search_field::search_field;
 use super::super::window::{ModTelemetry, ManagerWindow, TelemetryEvent};
 use crate::theme::{self, colors};
 
 const SEARCH_WIDTH: f32 = 280.0;
+
+/// The gaps between the eight columns of the table of mods, and how wide one is.
+const GAPS_BETWEEN: f32 = 7.0;
+const LEAST_BETWEEN: f32 = 22.0;
+const MOST_BETWEEN: f32 = 110.0;
 
 /// How many lines each list shows before somebody asks for all of them.
 const FIRST_EVENTS: usize = 10;
@@ -55,8 +61,10 @@ impl ManagerWindow
                 choice(ui, &mut self.filters.telemetry_kind, kind.to_string(), words, None);
             }
         });
-        self.recent_activity(ui);
-        self.history_of_mods(ui);
+        page_columns(ui, self, [
+            PageColumn::new(1.0, |window, ui| window.recent_activity(ui)),
+            PageColumn::new(1.0, |window, ui| window.history_of_mods(ui)),
+        ]);
     }
 
     fn telemetry_figures(&self, ui: &mut egui::Ui)
@@ -135,7 +143,12 @@ impl ManagerWindow
             let list = LongList::new(ui, "telemetry_mods", [rows.len(), FIRST_MODS]);
             let shown = list.shown(ui);
             egui::ScrollArea::horizontal().id_salt("telemetry_mods").show(ui, |ui| {
-                egui::Grid::new("telemetry_mod_history").num_columns(8).striped(true).spacing([22.0, 8.0]).show(ui, |ui| {
+                // The room that is left goes between the columns, by what they took a frame ago.
+                let kept = ui.id().with("telemetry_mods_width");
+                let taken: Option<f32> = ui.data(|data| return data.get_temp(kept));
+                let spare = taken.map_or(0.0, |taken| return ui.available_width() - taken);
+                let between = (spare / GAPS_BETWEEN).clamp(LEAST_BETWEEN, MOST_BETWEEN);
+                let grid = egui::Grid::new("telemetry_mod_history").num_columns(8).striped(true).spacing([between, 8.0]).show(ui, |ui| {
                     ui.label(theme::muted(ui, "Mod"));
                     for title in ["Imports", "Runs", "Installs", "Copied", "Overwritten", "Issues"]
                     {
@@ -157,6 +170,8 @@ impl ManagerWindow
                         ui.end_row();
                     }
                 });
+                let taken = grid.response.rect.width() - between * GAPS_BETWEEN;
+                ui.data_mut(|data| data.insert_temp(kept, taken));
             });
             list.more_button(ui);
         });
