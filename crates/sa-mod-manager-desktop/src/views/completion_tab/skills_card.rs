@@ -3,7 +3,7 @@
 //! of the story, and how long that takes.
 
 use eframe::egui::{self, collapsing_header::CollapsingState};
-use super::super::cards::{card, heading};
+use super::super::cards::{card, fold, fold_icon, heading};
 use super::super::fact_table::row;
 use super::super::icons::Icon;
 use super::super::progress_marks::progress_bar;
@@ -44,7 +44,7 @@ pub(super) fn skills_card(ui: &mut egui::Ui, checklist: &Checklist)
         for group in groups_of(skills)
         {
             let members = || return skills.iter().filter(|skill| return skill.group == group);
-            egui::CollapsingHeader::new(format!("{group}: {}", done_in_words(members())))
+            fold(format!("{group}: {}", done_in_words(members())))
                 .id_salt(("skill_group", group))
                 .show(ui, |ui| {
                     for (place, skill) in members().enumerate()
@@ -83,22 +83,28 @@ fn done_in_words<'s>(skills: impl Iterator<Item = &'s SkillStanding>) -> String
 fn skill_row(ui: &mut egui::Ui, skill: &SkillStanding, place: (&str, usize), is_open: bool)
 {
     let id = ui.make_persistent_id(("skill", place, &skill.category, &skill.item));
-    let state = CollapsingState::load_with_default_open(ui.ctx(), id, is_open);
-    let header = state.show_header(ui, |ui| {
+    let mut state = CollapsingState::load_with_default_open(ui.ctx(), id, is_open);
+    let line = ui.horizontal(|ui| {
+        let button = state.show_toggle_button(ui, fold_icon);
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(theme::muted(ui, short_time(skill)));
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        ui.add(egui::Label::new(theme::strong(ui, skill.name.as_str(), theme::BODY_SIZE)).truncate());
+                        let name = egui::Label::new(theme::strong(ui, skill.name.as_str(), theme::BODY_SIZE));
+                        if ui.add(name.truncate().selectable(false).sense(egui::Sense::click())).clicked()
+                        {
+                            state.toggle(ui);
+                        }
                     });
                 });
             });
             let width = ui.available_width();
             progress_bar(ui, width, skill.share()).on_hover_text(skill.level_in_words());
         });
+        return button;
     });
-    header.body(|ui| how_to_train(ui, skill));
+    state.show_body_indented(&line.inner, ui, |ui| how_to_train(ui, skill));
 }
 
 /// What is left of a skill, short enough to stand beside its name.

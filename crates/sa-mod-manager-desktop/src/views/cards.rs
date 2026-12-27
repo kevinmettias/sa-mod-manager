@@ -47,11 +47,15 @@ pub(super) fn heading(ui: &mut egui::Ui, icon: Icon, text: &str)
 /// What folds in under its title until somebody wants to see it.
 pub(super) fn fold(title: impl Into<egui::WidgetText>) -> egui::CollapsingHeader
 {
-    return egui::CollapsingHeader::new(title).icon(|ui, openness, response| {
-        let colors = colors(ui);
-        let color = if response.hovered() || response.has_focus() { colors.text } else { colors.muted };
-        paint_fold_mark(ui.painter(), response.rect.center(), openness, color);
-    });
+    return egui::CollapsingHeader::new(title).icon(fold_icon);
+}
+
+/// The chevron as the button of what folds in.
+pub(super) fn fold_icon(ui: &mut egui::Ui, openness: f32, response: &egui::Response)
+{
+    let colors = colors(ui);
+    let color = if response.hovered() || response.has_focus() { colors.text } else { colors.muted };
+    paint_fold_mark(ui.painter(), response.rect.center(), openness, color);
 }
 
 /// A chevron that points at the title, and turns down to what is open.
