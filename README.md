@@ -77,7 +77,9 @@ Third has a small checklist and a picture of its map.
   at once, edits can be undone before they are saved, and "Compare" takes single values over from another save.
   The raw view shows the bytes coloured by field.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
-  district, or from where you saved outwards, and what changed since the save before. Tick an item
+  district, or from where you saved outwards, and what changed since the save before.
+  "Region" is a table of what is done in each city and county, category by category; the box beside the
+  search lists and counts one region alone, so you see when Los Santos has no tag left. Tick an item
   to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save of the save set, and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
@@ -92,9 +94,11 @@ Third has a small checklist and a picture of its map.
   has it done; "Remove route" takes its lines off the map. In San Andreas it goes by land over the
   roads or by air in straight lines. By land there is the fastest way, which takes the highways, and the
   shortest, which has the fewest metres; the times come from a speed the package assumes for
-  each kind of road. Right-click the map to set a pin of your own or to start a route there; a marker's
+  each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
+  stunt jumps before the first race; a planned route shows the time of both. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away.
-  Missions carry the name of who gives them, and the list beside "Can do now" shows one person's alone.
+  Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
+  The other shows one city or region alone, and how much of it is done.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible, and the list "Hidden" keeps all of those and brings them back.
   Where the story has barred the roads the map is red, where many wanted stars wait orange, and where a
@@ -116,6 +120,8 @@ cargo run -- progress --install <game> --export list.html # a page with boxes to
 cargo run -- map --install <game> --open                  # the map in the app
 cargo run -- map --install <game> --route                 # a way through what is missing, from where you saved
 cargo run -- map --install <game> --route --by air        # in straight lines; also by fastest or shortest over the roads
+cargo run -- map --install <game> --route --order by-kind # all of one category before the next, and how much longer that is
+cargo run -- map --install <game> --regions               # how much of each category is done in each city or region
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
 cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"

@@ -3,16 +3,17 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
-use super::closed_areas::{draw_closed_areas, draw_closed_labels};
+use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{draw_district_names, note};
+use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
-use super::super::super::window::{MapCamera, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
+use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::PlayerPlace;
 
@@ -45,8 +46,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         note(&painter, canvas.center(), Align2::CENTER_CENTER, "There is no map picture. The text on the left says why.");
         return None;
     };
+    let look = MapLook::of(panel.original_colors, ui.visuals().dark_mode);
     // The sea around an island goes on to the edges of the window.
-    painter.rect_filled(canvas, 0.0, picture.edge().unwrap_or(colors(ui).sunken));
+    painter.rect_filled(canvas, 0.0, picture.edge().map_or(colors(ui).sunken, |edge| return look.graded(edge)));
     let [width, height] = picture.size();
     // cast: allow a picture side is far below what an f32 holds exactly
     let picture_size = vec2(width as f32, height as f32);
@@ -55,21 +57,24 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     panel.fit_if_wanted(map, canvas, picture_size);
     let shown = glided_camera(ui, panel);
     let placed = shown.placed(canvas, picture_size);
-    draw_tiles(ui.ctx(), &painter, panel, &picture, placed);
+    draw_tiles(&painter, panel, &picture, look, placed);
+    let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     if !panel.closed_hidden
     {
         draw_closed_areas(&painter, &map.closed, placed);
     }
+    let mut covered = marks.covered(canvas);
+    let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &covered) };
+    covered.extend(closed_words.iter().map(|label| return label.plate));
     if !panel.names_hidden
     {
-        draw_district_names(&painter, &map.districts, placed);
+        draw_district_names(&painter, &map.districts, placed, &covered, look);
     }
     if !panel.closed_hidden
     {
-        draw_closed_labels(&painter, &map.closed, placed);
+        draw_closed_labels(&painter, &map.closed, placed, closed_words);
     }
 
-    let marks = Marks::lay_out(panel, map, placed, shown.zoom);
     let pointer = response.hover_pos();
     let under = pointer.and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
@@ -259,14 +264,9 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
     }
 }
 
-fn draw_tiles(
-    context: &egui::Context,
-    painter: &egui::Painter,
-    panel: &mut MapPanelState,
-    picture: &Arc<MapPicture>,
-    placed: Rect,
-)
+fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
 {
+    let context = painter.ctx();
     let sharpness = context.pixels_per_point();
     let [full_width, _] = picture.size();
     // cast: allow picture and tile sides are far below what an f32 holds exactly
@@ -277,7 +277,7 @@ fn draw_tiles(
         let corner = placed.lerp_inside(vec2(column as f32 / width as f32, row as f32 / height as f32));
         return pos2((corner.x * sharpness).round() / sharpness, (corner.y * sharpness).round() / sharpness);
     };
-    panel.textures.begin(picture);
+    panel.textures.begin(picture, look);
     for row in 0..height.div_ceil(TILE_SIDE)
     {
         for column in 0..width.div_ceil(TILE_SIDE)
@@ -291,22 +291,16 @@ fn draw_tiles(
             {
                 continue;
             }
-            let Some((texture, [tile_width, tile_height])) =
-                panel.textures.tile(context, picture, (level, column, row))
-            else
+            if let Some((texture, part)) = panel.textures.part(context, picture, (level, column, row))
             {
-                continue;
-            };
-            // Leave the one-pixel border out of the drawn part.
-            let bordered = vec2(tile_width as f32 + 2.0, tile_height as f32 + 2.0);
-            let inner = Rect::from_min_max(
-                pos2(1.0 / bordered.x, 1.0 / bordered.y),
-                pos2(1.0 - 1.0 / bordered.x, 1.0 - 1.0 / bordered.y),
-            );
-            painter.image(texture, area, inner, Color32::WHITE);
+                painter.image(texture, area, part, Color32::WHITE);
+            }
         }
     }
-    panel.textures.finish();
+    if panel.textures.finish()
+    {
+        context.request_repaint();
+    }
 }
 
 /// Mark where the player was when the game was saved. Returns what to say about
@@ -321,6 +315,11 @@ fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: 
             continue;
         };
         painter.circle_filled(point, PLAYER_MARK * 2.2, PLAYER_COLOR.gamma_multiply(0.28));
+        let place = (player.name.as_deref(), player.world.map(f64::to_bits));
+        if let Some(part) = beat(painter.ctx(), egui::Id::new("map_player_beat"), place)
+        {
+            painter.circle_filled(point, PLAYER_MARK * (1.0 + part * 3.2), PLAYER_COLOR.gamma_multiply(0.45 * (1.0 - part)));
+        }
         painter.circle_filled(pos2(point.x, point.y + 1.0), PLAYER_MARK + 2.0, Color32::from_black_alpha(110));
         painter.circle(point, PLAYER_MARK, PLAYER_COLOR, Stroke::new(3.0_f32, Color32::WHITE));
         if pointer.is_some_and(|pointer| return pointer.distance(point) <= PLAYER_MARK + PLAYER_REACH)

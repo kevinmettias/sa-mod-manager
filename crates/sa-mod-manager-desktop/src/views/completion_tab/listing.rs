@@ -1,11 +1,12 @@
 //! Which items the checklist lists, and how they are put together: by category,
-//! by district, or by how far they are from where the player saved.
+//! by region or district, or by how far they are from where the player saved.
 
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
 use super::super::progress_marks::share_of;
 use super::story_card;
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
+use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, region_name};
 
 /// How many items the list of the nearest ones shows.
 const NEAREST_DRAWN: usize = 200;
@@ -91,8 +92,22 @@ pub(super) struct ListingRequest<'a>
     pub(super) filter: ChecklistFilter,
     /// Leave out what the game's own 100% does not need.
     pub(super) counted_only: bool,
+    /// Only what lies in this city or county.
+    pub(super) region: Option<&'a str>,
     /// In lower case and without spaces around it.
     pub(super) search: &'a str,
+}
+
+impl ListingRequest<'_>
+{
+    /// The items that are counted, whether the filter lists them or not.
+    fn counts(&self, item: &Seen<'_>) -> bool
+    {
+        let is_there = self.region.is_none_or(|wanted| {
+            return item.place.is_some_and(|place| return region_name(place.region.as_deref()) == wanted);
+        });
+        return is_there && (!self.counted_only || item.is_needed == Some(true));
+    }
 }
 
 impl ListingRequest<'_>
@@ -169,13 +184,14 @@ pub(super) fn grouping_to_show(wanted: ChecklistGrouping, is_known: bool, is_pla
 {
     return match wanted
     {
-        ChecklistGrouping::Area | ChecklistGrouping::Nearest if !is_known =>
+        ChecklistGrouping::Area | ChecklistGrouping::Region | ChecklistGrouping::Nearest if !is_known =>
         {
             (!is_placing).then_some(ChecklistGrouping::Category)
         }
         ChecklistGrouping::Story | ChecklistGrouping::Person if !is_known => Some(ChecklistGrouping::Category),
         ChecklistGrouping::Category
         | ChecklistGrouping::Area
+        | ChecklistGrouping::Region
         | ChecklistGrouping::Nearest
         | ChecklistGrouping::Story
         | ChecklistGrouping::Person => Some(wanted),
@@ -212,7 +228,7 @@ impl FilterCounts
     fn count(seen: &[Seen<'_>], search: &str) -> Self
     {
         let request = |filter: ChecklistFilter| {
-            return ListingRequest { grouping: ChecklistGrouping::Category, filter, counted_only: false, search };
+            return ListingRequest { grouping: ChecklistGrouping::Category, filter, counted_only: false, region: None, search };
         };
         let found: Vec<&Seen<'_>> = seen.iter().filter(|item| return request(ChecklistFilter::All).finds(item)).collect();
         let count = |filter: ChecklistFilter| {
@@ -230,27 +246,36 @@ impl FilterCounts
     }
 }
 
-pub(super) fn filter_counts(checklist: &Checklist, counted_only: bool, search: &str) -> FilterCounts
+/// How many items each filter would list, whatever the filter of the request.
+pub(super) fn filter_counts(checklist: &Checklist, request: &ListingRequest<'_>) -> FilterCounts
 {
     let mut seen = every_item(checklist);
-    if counted_only
-    {
-        seen.retain(|item| return item.is_needed == Some(true));
-    }
-    return FilterCounts::count(&seen, search);
+    seen.retain(|item| return request.counts(item));
+    return FilterCounts::count(&seen, request.search);
+}
+
+/// What is done in each region, and how many items have no known place.
+pub(super) fn region_tallies(checklist: &Checklist, counted_only: bool) -> (RegionTallies<'_>, usize)
+{
+    let mut seen = every_item(checklist);
+    seen.retain(|item| return !counted_only || item.is_needed == Some(true));
+    let placeless = seen.iter().filter(|item| return item.place.is_none()).count();
+    let placed = seen.iter().filter_map(|item| return Some((item.place?, item)));
+    let tallies = RegionTallies::of(placed.map(|(place, item)| {
+        return (place.region.as_deref(), item.category_id, item.state == MarkerState::Done);
+    }));
+    return (tallies, placeless);
 }
 
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>
 {
     let mut seen = every_item(checklist);
-    if request.counted_only
-    {
-        seen.retain(|item| return item.is_needed == Some(true));
-    }
+    seen.retain(|item| return request.counts(item));
     return match request.grouping
     {
         ChecklistGrouping::Category => by_category(checklist, request, &seen),
-        ChecklistGrouping::Area => by_area(request, &seen),
+        ChecklistGrouping::Area => by_place(request, &seen, "area", |place| return place.area.as_deref().unwrap_or(NO_AREA)),
+        ChecklistGrouping::Region => by_place(request, &seen, "region", |place| return region_name(place.region.as_deref())),
         ChecklistGrouping::Story => match &checklist.report.story
         {
             Some(story) => by_story(&story.parts, request, &seen),
@@ -318,6 +343,10 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
         .zip(&checklist.report.categories)
         .enumerate()
         .filter_map(|(index, (definition, category))| {
+            if request.region.is_some()
+            {
+                return part_of_category(index, category, request, seen);
+            }
             let needed = definition.needed_part(category);
             let mut group = ItemGroup {
                 key: category.id.clone(),
@@ -360,7 +389,21 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
     return groups;
 }
 
-fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
+/// A category with only the items that lie in the region of the request;
+/// nothing when none of them does.
+fn part_of_category(index: usize, category: &CategoryProgress, request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Option<ItemGroup>
+{
+    let there: Vec<&Seen<'_>> = seen.iter().filter(|item| return item.category_index == index).collect();
+    if there.is_empty()
+    {
+        return None;
+    }
+    let group = mixed_group(category.id.clone(), category.name.clone(), request, &there);
+    return Some(ItemGroup { category: Some(index), items: Vec::new(), ..group });
+}
+
+/// The items by a name of the place they are at.
+fn by_place(request: &ListingRequest<'_>, seen: &[Seen<'_>], kind: &str, name_of: impl Fn(&KnownPlace) -> &str) -> Vec<ItemGroup>
 {
     let mut groups: Vec<(String, Vec<&Seen<'_>>)> = Vec::new();
     for item in seen
@@ -368,7 +411,7 @@ fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
         let area = match item.place
         {
             None => NO_PLACE,
-            Some(place) => place.area.as_deref().unwrap_or(NO_AREA),
+            Some(place) => name_of(place),
         };
         match groups.iter_mut().find(|(name, _)| return name == area)
         {
@@ -376,11 +419,11 @@ fn by_area(request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
             None => groups.push((area.to_string(), vec![item])),
         }
     }
-    let rank = |name: &str| return (name == NO_PLACE, name == NO_AREA);
+    let rank = |name: &str| return (name == NO_PLACE, name == NO_AREA || name == ELSEWHERE);
     groups.sort_by(|(left, _), (right, _)| return rank(left).cmp(&rank(right)).then_with(|| return left.cmp(right)));
     return groups
         .into_iter()
-        .map(|(name, items)| return mixed_group(format!("area:{name}"), name, request, &items))
+        .map(|(name, items)| return mixed_group(format!("{kind}:{name}"), name, request, &items))
         .collect();
 }
 
@@ -586,7 +629,7 @@ mod tests
 
     fn request(grouping: ChecklistGrouping, search: &str) -> ListingRequest<'_>
     {
-        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, search };
+        return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, region: None, search };
     }
 
     #[test]
@@ -619,7 +662,7 @@ mod tests
 
     fn known(area: Option<&str>, distance: f64) -> KnownPlace
     {
-        return KnownPlace { area: area.map(str::to_string), distance: Some(distance) };
+        return KnownPlace { area: area.map(str::to_string), region: None, distance: Some(distance) };
     }
 
     #[test]
@@ -641,7 +684,7 @@ mod tests
             seen("CD 3", MarkerState::Done, Some(&harbour)),
             seen("CD 4", MarkerState::Missing, Some(&harbour)),
         ];
-        let groups = by_area(&request(ChecklistGrouping::Area, ""), &items);
+        let groups = by_place(&request(ChecklistGrouping::Area, ""), &items, "area", |place| return place.area.as_deref().unwrap_or(NO_AREA));
         let names: Vec<&str> = groups.iter().map(|group| return group.name.as_str()).collect();
         assert_eq!(names, ["Harbour", NO_AREA, NO_PLACE]);
         let first = groups.first().expect("the harbour");
@@ -649,10 +692,33 @@ mod tests
     }
 
     #[test]
+    fn a_region_counts_only_what_lies_in_it()
+    {
+        let there = |region: Option<&str>| return KnownPlace { region: region.map(str::to_string), ..known(Some("Pier"), 1.0) };
+        let (harbour, sea) = (there(Some("Harbour")), there(None));
+        let items = [
+            seen("CD 1", MarkerState::Done, Some(&harbour)),
+            seen("CD 2", MarkerState::Missing, Some(&harbour)),
+            seen("CD 3", MarkerState::Missing, Some(&sea)),
+            seen("CD 4", MarkerState::Missing, None),
+        ];
+        let in_region = |region: &'static str| return ListingRequest { region: Some(region), ..request(ChecklistGrouping::Category, "") };
+        let counted = |request: ListingRequest<'_>| {
+            return items.iter().filter(|item| return request.counts(item)).map(|item| return item.name).collect::<Vec<_>>();
+        };
+        assert_eq!(counted(in_region("Harbour")), ["CD 1", "CD 2"]);
+        assert_eq!(counted(in_region(ELSEWHERE)), ["CD 3"], "what has no place is not elsewhere");
+        assert_eq!(counted(request(ChecklistGrouping::Category, "")).len(), 4);
+        let regions = by_place(&request(ChecklistGrouping::Region, ""), &items, "region", |place| return region_name(place.region.as_deref()));
+        let names: Vec<(&str, usize, usize)> = regions.iter().map(|group| return (group.name.as_str(), group.done, group.total)).collect();
+        assert_eq!(names, [("Harbour", 1, 2), (ELSEWHERE, 0, 1), (NO_PLACE, 0, 1)]);
+    }
+
+    #[test]
     fn a_list_by_place_waits_for_the_places_and_falls_back_without_them()
     {
         use super::{ChecklistGrouping, grouping_to_show};
-        for by_place in [ChecklistGrouping::Area, ChecklistGrouping::Nearest]
+        for by_place in [ChecklistGrouping::Area, ChecklistGrouping::Region, ChecklistGrouping::Nearest]
         {
             assert_eq!(grouping_to_show(by_place, true, false), Some(by_place));
             assert_eq!(grouping_to_show(by_place, false, true), None);

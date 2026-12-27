@@ -3,10 +3,19 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
 use super::super::super::theme;
-use super::super::super::window::DistrictLabel;
+use super::super::super::window::{DistrictLabel, MapLook};
 
-const NAME_COLOR: Color32 = Color32::from_rgb(250, 251, 253);
-const HALO: Color32 = Color32::from_rgba_premultiplied(8, 11, 16, 165);
+/// The colour of the names on each look of the map, and what lies around the
+/// letters so that they can be read on any ground.
+fn name_inks(look: MapLook) -> [Color32; 2]
+{
+    return match look
+    {
+        MapLook::Original => [Color32::from_rgb(250, 251, 253), Color32::from_rgba_premultiplied(8, 11, 16, 165)],
+        MapLook::CalmDark => [Color32::from_rgb(208, 217, 230), Color32::from_rgba_premultiplied(11, 14, 20, 150)],
+        MapLook::CalmLight => [Color32::from_rgb(52, 61, 77), Color32::from_rgba_premultiplied(176, 179, 184, 184)],
+    };
+}
 
 /// The size of a district's name, by how large the district is on the screen.
 const SMALLEST_NAME: f32 = 12.0;
@@ -24,14 +33,74 @@ const NAME_OVERHANG: f32 = 1.25;
 /// The room two names keep between each other.
 const NAME_ROOM: f32 = 14.0;
 
+/// The room between the letters of a name, by their size.
+const NAME_SPACING: f32 = 0.05;
+
+/// How far a name may go up or down out of the way, in its own heights, and to
+/// the sides, in its own widths. What is tried first is nearer to the middle.
+const STEPS_DOWN: [f32; 9] = [0.0, -0.8, 0.8, -1.6, 1.6, -2.4, 2.4, -3.6, 3.6];
+const STEPS_ASIDE: [f32; 7] = [0.0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8];
+
+/// How far from its middle a district still counts as the same place, by its
+/// own size.
+const NAME_REACH: f32 = 0.4;
+
+/// The part of a name that marks may cover at the most: a large district keeps
+/// its name even in a crowd.
+const MOST_COVERED: f32 = 0.06;
+const MOST_COVERED_LARGE: f32 = 0.22;
+
 const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
 const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
 const PLATE_TEXT: Color32 = Color32::from_rgb(232, 237, 244);
 
-/// Name the districts that are large enough on the screen, the larger ones
-/// first, and no two over each other.
-pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[DistrictLabel], placed: Rect)
+/// How much of `area` the marks cover, about.
+pub(super) fn covered_share(area: Rect, covered: &[Rect]) -> f32
 {
+    let shared = covered.iter().map(|mark| return mark.intersect(area)).filter(|part| return part.is_positive());
+    return shared.map(|part| return part.area()).sum::<f32>() / area.area().max(1.0);
+}
+
+/// Where a name of `letters` size stands best in a district of `size`: in the
+/// middle, or as near to it as marks leave room. A district whose middle is under
+/// another name has none: it is a part of the place that is named there.
+fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], covered: &[Rect], most: f32) -> Option<Rect>
+{
+    let is_free = |area: Rect| return !taken.iter().any(|other| return other.intersects(area.expand(NAME_ROOM)));
+    if !is_free(Align2::CENTER_CENTER.anchor_size(middle, letters))
+    {
+        return None;
+    }
+    let mut best: Option<(f32, Rect)> = None;
+    for aside in STEPS_ASIDE.map(|step| return step * letters.x)
+    {
+        for down in STEPS_DOWN.map(|step| return step * letters.y)
+        {
+            let is_inside = aside.abs() <= size.x * NAME_REACH && down.abs() <= size.y * NAME_REACH;
+            let area = Align2::CENTER_CENTER.anchor_size(pos2(middle.x + aside, middle.y + down), letters);
+            if !is_inside || !is_free(area)
+            {
+                continue;
+            }
+            let share = covered_share(area.expand(2.0), covered);
+            if share <= 0.0
+            {
+                return Some(area);
+            }
+            if best.is_none_or(|(least, _)| return share < least)
+            {
+                best = Some((share, area));
+            }
+        }
+    }
+    return best.filter(|(share, _)| return *share <= most).map(|(_, area)| return area);
+}
+
+/// Name the districts that are large enough on the screen, the larger ones
+/// first, no two over each other, and beside the marks where there is room.
+pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[DistrictLabel], placed: Rect, covered: &[Rect], look: MapLook)
+{
+    let [ink, halo] = name_inks(look);
     let canvas = painter.clip_rect();
     let style = painter.ctx().style();
     let mut taken: Vec<Rect> = Vec::new();
@@ -44,20 +113,28 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
             continue;
         }
         let letters = (size.x * NAME_SHARE).clamp(SMALLEST_NAME, LARGEST_NAME);
-        let font = theme::strong_font(&style, letters);
-        let galley = painter.layout_no_wrap(district.name.clone(), font, Color32::PLACEHOLDER);
-        let area = Align2::CENTER_CENTER.anchor_size(middle, galley.size());
-        let is_free = !taken.iter().any(|other| return other.intersects(area.expand(NAME_ROOM)));
-        if galley.size().x > size.x * NAME_OVERHANG || !is_free
+        let format = egui::TextFormat {
+            font_id: theme::strong_font(&style, letters),
+            color: Color32::PLACEHOLDER,
+            extra_letter_spacing: letters * NAME_SPACING,
+            ..Default::default()
+        };
+        let galley = painter.layout_job(egui::text::LayoutJob::single_section(district.name.clone(), format));
+        if galley.size().x > size.x * NAME_OVERHANG
         {
             continue;
         }
+        let most = if letters >= LARGEST_NAME { MOST_COVERED_LARGE } else { MOST_COVERED };
+        let Some(area) = free_place(middle, size, galley.size(), &taken, covered, most) else
+        {
+            continue;
+        };
         taken.push(area);
         for (right, down) in [(-1.3, 0.0), (1.3, 0.0), (0.0, -1.3), (0.0, 1.3), (1.0, 1.0), (-1.0, 1.0)]
         {
-            painter.galley(pos2(area.left() + right, area.top() + down), galley.clone(), HALO);
+            painter.galley(pos2(area.left() + right, area.top() + down), galley.clone(), halo);
         }
-        painter.galley(area.min, galley, NAME_COLOR);
+        painter.galley(area.min, galley, ink);
     }
 }
 
@@ -83,25 +160,45 @@ mod tests
         return DistrictLabel { name: name.to_string(), middle, size: vec2(width, width) };
     }
 
-    /// The names that are written when the picture lies at `placed`.
-    fn written(districts: &[DistrictLabel], placed: Rect) -> Vec<String>
+    /// The names that are written when the picture lies at `placed` and marks
+    /// cover these parts of it, each with where it stands.
+    fn written_around(districts: &[DistrictLabel], placed: Rect, covered: &[Rect]) -> Vec<(String, Rect)>
     {
         let context = egui::Context::default();
         let input = egui::RawInput { screen_rect: Some(SCREEN), ..Default::default() };
         let output = context.run(input, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), SCREEN);
-            draw_district_names(&painter, districts, placed);
+            draw_district_names(&painter, districts, placed, covered, MapLook::CalmDark);
         });
-        let mut names: Vec<String> = Vec::new();
+        let mut names: Vec<(String, Rect)> = Vec::new();
         for shape in &output.shapes
         {
             if let egui::Shape::Text(text) = &shape.shape
-                && !names.iter().any(|name| return name == text.galley.text())
+                && !names.iter().any(|(name, _)| return name == text.galley.text())
             {
-                names.push(text.galley.text().to_string());
+                names.push((text.galley.text().to_string(), Rect::from_min_size(text.pos, text.galley.size())));
             }
         }
         return names;
+    }
+
+    fn written(districts: &[DistrictLabel], placed: Rect) -> Vec<String>
+    {
+        return written_around(districts, placed, &[]).into_iter().map(|(name, _)| return name).collect();
+    }
+
+    #[test]
+    fn a_name_goes_out_of_the_way_of_a_mark_and_stays_away_from_a_crowd()
+    {
+        let districts = [district("Town", pos2(0.5, 0.5), 0.6)];
+        let mark = Rect::from_center_size(SCREEN.center(), vec2(30.0, 16.0));
+        let moved = written_around(&districts, SCREEN, &[mark]);
+        let [(_, area)] = moved.as_slice() else
+        {
+            panic!("one name, not {}", moved.len());
+        };
+        assert!(!area.shrink(2.0).intersects(mark), "{area:?} lies on {mark:?}");
+        assert!(written_around(&districts, SCREEN, &[SCREEN]).is_empty());
     }
 
     #[test]

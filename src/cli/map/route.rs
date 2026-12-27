@@ -2,7 +2,7 @@
 
 use super::{MapArguments, in_area};
 use crate::capabilities::world_map::roads::{Aim, Leg};
-use crate::capabilities::world_map::route::{Travel, length_and_time, stops_through};
+use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, open_stops};
 use crate::capabilities::world_map::{Danger, MapMarker, WorldMapModel};
 use crate::prelude::AppError;
 use super::super::{print_json_report, usage_error};
@@ -12,6 +12,14 @@ pub(super) fn travel_from(text: &str) -> Result<Travel, AppError>
 {
     return Travel::from_id(text).ok_or_else(|| {
         return usage_error("--by needs fastest or shortest, which follow the roads, or air, which goes straight");
+    });
+}
+
+/// Which stop comes after which, as `--order` names it.
+pub(super) fn order_from(text: &str) -> Result<StopOrder, AppError>
+{
+    return StopOrder::from_id(text).ok_or_else(|| {
+        return usage_error("--order needs mixed, which does what lies next to each other, or by-kind, which does one category at a time");
     });
 }
 
@@ -49,17 +57,22 @@ pub(super) fn print_route(
         .filter(can_be_done)
         .partition(|marker| return !arguments.through_closed && is_in_closed_area(model, marker));
     let ways = model.ways(travel);
-    let stops = stops_through(&ways, start, open.iter().copied());
-    let mut here = start;
-    let legs: Vec<Leg> = stops
-        .iter()
-        .map(|stop| {
-            let leg = ways.leg(here, stop.world);
-            here = stop.world;
-            return leg;
-        })
-        .collect();
-    let (length, seconds) = length_and_time(&legs);
+    let unordered = open_stops(open.iter().copied());
+    let places: Vec<([f64; 2], &str)> = unordered.iter().map(|stop| return (stop.world, stop.kind())).collect();
+    let itinerary = Itinerary::new(&ways, start, &places);
+    let way_in = |order: StopOrder| {
+        let way = itinerary.in_order(order);
+        let stops: Vec<&Stop<'_>> = way.into_iter().filter_map(|place| return unordered.get(place)).collect();
+        let mut here = start;
+        let legs: Vec<Leg> =
+            stops.iter().map(|stop| return ways.leg(std::mem::replace(&mut here, stop.world), stop.world)).collect();
+        let kinds: Vec<&str> = stops.iter().map(|stop| return stop.kind()).collect();
+        let figures = OrderFigures::of(order, &legs, &kinds);
+        return (stops, legs, figures);
+    };
+    let order = arguments.order.unwrap_or_default();
+    let (stops, legs, figures) = way_in(order);
+    let OrderFigures { length, seconds, .. } = figures;
     if arguments.json
     {
         let rows: Vec<serde_json::Value> = stops
@@ -79,6 +92,8 @@ pub(super) fn print_route(
             "save": save,
             "start": start,
             "by": travel.id(),
+            "order": order.id(),
+            "changes_of_category": figures.changes,
             "length": length,
             "seconds": seconds,
             "in_closed_areas": closed.len(),
@@ -106,7 +121,26 @@ pub(super) fn print_route(
         Travel::Road(Aim::Shortest) => "over the roads, the shortest way",
         Travel::Air => "from one to the next in straight lines",
     };
-    println!("{} stop(s), {length:.0} {how}{}", stops.len(), time_in_words(seconds));
+    println!("{} stop(s), {} {how}{}", stops.len(), length_in_words(length, seconds), time_in_words(seconds));
+    // The other order is only worth a word where there is more than one kind.
+    if let Some(other) = StopOrder::ALL.into_iter().find(|other| return *other != order)
+        && figures.changes > 0
+    {
+        let (_, _, others) = way_in(other);
+        let what = match other
+        {
+            StopOrder::Mixed => "in any order",
+            StopOrder::KindByKind => "one kind at a time",
+        };
+        println!(
+            "this order has {}; {what} (--order {}) it is {}{}, with {}",
+            figures.changes_in_words(),
+            other.id(),
+            length_in_words(others.length, others.seconds),
+            time_in_words(others.seconds),
+            others.changes_in_words(),
+        );
+    }
     for (index, (stop, leg)) in stops.iter().zip(&legs).enumerate()
     {
         let [x, y] = stop.world;
@@ -125,6 +159,13 @@ pub(super) fn print_route(
         );
     }
     return Ok(());
+}
+
+/// `47.7 km` where a time is known and so the world is measured in metres; else
+/// only the number.
+fn length_in_words(length: f64, seconds: Option<f64>) -> String
+{
+    return if seconds.is_some() { format!("{:.1} km", length / 1000.0) } else { format!("{length:.0}") };
 }
 
 /// `, about 12 minutes of travel`; nothing when no speed is known.
@@ -146,6 +187,8 @@ mod tests
             assert_eq!(travel_from(name).expect("a known way").id(), name);
         }
         assert!(travel_from("boat").is_err());
+        assert_eq!(order_from("by-kind").expect("a known order"), StopOrder::KindByKind);
+        assert!(order_from("random").is_err());
         assert_eq!(time_in_words(Some(61.0)), ", about 2 minute(s) of travel");
         assert_eq!(time_in_words(None), "");
     }

@@ -1,6 +1,7 @@
 //! The health panel of a category whose scripts a runtime loads.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::{CARD_VERTICAL_GAP, ScriptDiagnostics};
 
 /// What is wrong with the scripts in the actual game folder (from the last
@@ -20,7 +21,7 @@ pub(in crate::views) fn script_health_panel(
         return;
     }
 
-    egui::CollapsingHeader::new(format!("{script_label} health (installed game folder)"))
+    fold(format!("{script_label} health (installed game folder)"))
         .id_salt("script_health")
         .default_open(true)
         .show(ui, |ui| {

@@ -1,6 +1,7 @@
 //! The Save Editor controls above its list: what to list, a new address, and the presets.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::ROW_HEIGHT;
 use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
 use super::save_bar::changes;
@@ -62,7 +63,7 @@ pub(in crate::views) fn save_editor_new_address(
     {
         return;
     }
-    ui.collapsing("An address that is not listed", |ui| {
+    fold("An address that is not listed").show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label("Address");
             ui.add_sized(

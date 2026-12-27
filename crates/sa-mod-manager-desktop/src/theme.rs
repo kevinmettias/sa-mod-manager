@@ -263,6 +263,19 @@ fn visuals(is_dark: bool) -> egui::Visuals
     return visuals;
 }
 
+/// The colour of a mark as the colour of words: as it is on the dark ground, and
+/// much deeper on the light one, where a bright mark is seen and bright words
+/// are not read.
+pub(crate) fn ink(ui: &egui::Ui, mark: Color32) -> Color32
+{
+    return if ui.visuals().dark_mode { mark } else { deepened(mark) };
+}
+
+fn deepened(mark: Color32) -> Color32
+{
+    return mixed(mark, LIGHT.text, 0.6);
+}
+
 /// `part` of the way from one colour to another.
 pub(crate) fn mixed(from: Color32, to: Color32, part: f32) -> Color32
 {
@@ -300,6 +313,16 @@ mod tests
             assert!(contrast(colors.faint, colors.surface) >= 4.5, "faint text");
             assert!(contrast(colors.on_accent, colors.accent) >= 4.5, "text on the accent");
             assert!(contrast(colors.text, colors.chosen) >= 7.0, "text on what is chosen");
+        }
+    }
+
+    #[test]
+    fn bright_marks_become_words_that_can_be_read()
+    {
+        for mark in [Color32::from_rgb(255, 204, 64), Color32::from_rgb(196, 168, 108), Color32::from_rgb(222, 98, 108)]
+        {
+            assert!(contrast(mark, DARK.surface) >= 4.5, "{mark:?} in the dark");
+            assert!(contrast(deepened(mark), LIGHT.window) >= 4.5, "{mark:?} in the light");
         }
     }
 

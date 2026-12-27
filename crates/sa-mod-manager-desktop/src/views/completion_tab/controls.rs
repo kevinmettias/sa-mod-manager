@@ -3,14 +3,20 @@
 
 use eframe::egui::{self, Key};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping};
-use super::super::chips::{Chip, choice};
+use super::super::chips::{Chip, NamePicker, choice};
 use super::super::icons::{Icon, icon_button};
 use super::super::super::theme::colors;
-use super::listing::FilterCounts;
+use super::listing::{FilterCounts, grouping_to_show};
+use crate::capabilities::world_map::regions::Tally;
+use std::collections::BTreeSet;
 
 /// The search takes what the other controls leave it, between these widths.
 const NARROWEST_SEARCH: f32 = 200.0;
 const WIDEST_SEARCH: f32 = 420.0;
+
+/// What the picker of the region and the icons beside the search take.
+const REGION_WIDTH: f32 = 170.0;
+const ICONS_WIDTH: f32 = 120.0;
 
 /// What was clicked beside the filters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,10 +34,11 @@ pub(super) struct ViewSettings<'a>
     pub(super) filter: &'a mut ChecklistFilter,
     pub(super) grouping: &'a mut ChecklistGrouping,
     pub(super) counted_only: &'a mut bool,
+    pub(super) region: &'a mut Option<String>,
 }
 
 /// What the controls have to know besides their own settings.
-pub(super) struct Offered
+pub(super) struct Offered<'a>
 {
     pub(super) has_places: bool,
     pub(super) has_player: bool,
@@ -42,11 +49,16 @@ pub(super) struct Offered
     pub(super) has_story: bool,
     /// Whether the package says who gives something.
     pub(super) has_people: bool,
+    /// The cities and counties of the game with what is done there; none where
+    /// there is nothing to tell apart.
+    pub(super) regions: Vec<(&'a str, Tally)>,
+    /// The regions are larger than the districts, and not those by another name.
+    pub(super) has_wide_regions: bool,
 }
 
-impl Offered
+impl<'a> Offered<'a>
 {
-    pub(super) fn by(checklist: &Checklist, is_placing: bool) -> Self
+    pub(super) fn by(checklist: &Checklist, regions: Vec<(&'a str, Tally)>, is_placing: bool) -> Self
     {
         return Self {
             has_places: !checklist.places.is_empty(),
@@ -55,16 +67,46 @@ impl Offered
             tells_needed: checklist.data.progress.tells_needed(),
             has_story: checklist.report.story.is_some(),
             has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
+            has_wide_regions: are_wide(checklist, regions.len()),
+            regions: if regions.len() > 1 { regions } else { Vec::new() },
         };
+    }
+
+    /// The grouping that is shown when `wanted` was chosen; none while the
+    /// places it needs are still being read.
+    pub(super) fn grouping_to_show(&self, wanted: ChecklistGrouping) -> Option<ChecklistGrouping>
+    {
+        let is_known = match wanted
+        {
+            ChecklistGrouping::Nearest => self.has_player,
+            ChecklistGrouping::Category | ChecklistGrouping::Area => self.has_places,
+            ChecklistGrouping::Region => self.has_wide_regions && !self.regions.is_empty(),
+            ChecklistGrouping::Story => self.has_story,
+            ChecklistGrouping::Person => self.has_people,
+        };
+        return grouping_to_show(wanted, is_known, self.is_placing);
     }
 }
 
-pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered, counts: &FilterCounts) -> Option<ControlClick>
+/// Whether each of `regions` holds two districts or more, on average.
+fn are_wide(checklist: &Checklist, regions: usize) -> bool
+{
+    let districts: BTreeSet<&str> = checklist.places.iter().flatten().flatten().filter_map(|place| return place.area.as_deref()).collect();
+    return regions <= districts.len() / 2;
+}
+
+pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered<'_>, counts: &FilterCounts) -> Option<ControlClick>
 {
     let mut clicked = None;
-    let ViewSettings { search, filter, grouping, counted_only } = view;
+    let before = (view.region.clone(), *view.grouping);
+    let ViewSettings { search, filter, grouping, counted_only, region } = view;
     ui.horizontal(|ui| {
-        search_field(ui, search);
+        search_field(ui, search, if offered.regions.is_empty() { 0.0 } else { REGION_WIDTH });
+        if !offered.regions.is_empty()
+        {
+            let picker = NamePicker { id: "completion_region", width: REGION_WIDTH - 20.0, any: "Everywhere", before: "" };
+            picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
+        }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             for (icon, hint, click) in [
                 (Icon::Export, "Export: write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
@@ -108,13 +150,33 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
         ui.label(egui::RichText::new("Grouped by").color(colors(ui).muted));
         grouping_choice(ui, grouping, offered);
     });
+    keep_apart(&before, region, grouping);
     return clicked;
 }
 
-/// The search. Ctrl+F gives it the keyboard, and Escape empties it.
-fn search_field(ui: &mut egui::Ui, search: &mut String)
+/// All regions beside each other and one region alone exclude each other: what
+/// was chosen last holds.
+fn keep_apart(before: &(Option<String>, ChecklistGrouping), region: &mut Option<String>, grouping: &mut ChecklistGrouping)
 {
-    let width = (ui.available_width() - 120.0).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
+    if *grouping != ChecklistGrouping::Region || region.is_none()
+    {
+        return;
+    }
+    if before.1 == ChecklistGrouping::Region && before.0 != *region
+    {
+        *grouping = ChecklistGrouping::Category;
+    }
+    else
+    {
+        *region = None;
+    }
+}
+
+/// The search, which leaves the room that others have `taken`. Ctrl+F gives it
+/// the keyboard, and Escape empties it.
+fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
+{
+    let width = (ui.available_width() - ICONS_WIDTH - taken).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
     let field = egui::TextEdit::singleline(search)
         .desired_width(width)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
@@ -147,10 +209,13 @@ fn search_field(ui: &mut egui::Ui, search: &mut String)
 }
 
 /// How the items are put together. By place needs the game's files.
-fn grouping_choice(ui: &mut egui::Ui, choice_of: &mut ChecklistGrouping, offered: &Offered)
+fn grouping_choice(ui: &mut egui::Ui, chosen: &mut ChecklistGrouping, offered: &Offered<'_>)
 {
+    // What was chosen in another game may not be there in this one.
+    let before = offered.grouping_to_show(*chosen).unwrap_or(*chosen);
+    let mut shown = before;
     let mut offer = |ui: &mut egui::Ui, is_offered: bool, grouping: ChecklistGrouping, text: &str| {
-        return ui.add_enabled_ui(is_offered, |ui| return choice(ui, choice_of, grouping, text, None)).inner;
+        return ui.add_enabled_ui(is_offered, |ui| return choice(ui, &mut shown, grouping, text, None)).inner;
     };
     offer(ui, true, ChecklistGrouping::Category, "Category");
     if offered.has_story
@@ -162,6 +227,10 @@ fn grouping_choice(ui: &mut egui::Ui, choice_of: &mut ChecklistGrouping, offered
     {
         offer(ui, true, ChecklistGrouping::Person, "Given by").on_hover_text("The missions of each person together");
     }
+    if offered.has_wide_regions && !offered.regions.is_empty()
+    {
+        offer(ui, true, ChecklistGrouping::Region, "Region").on_hover_text("What is done in each city and region, category by category");
+    }
     offer(ui, offered.has_places, ChecklistGrouping::Area, "District")
         .on_disabled_hover_text("The game's files give no places for this checklist");
     offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Distance")
@@ -171,12 +240,32 @@ fn grouping_choice(ui: &mut egui::Ui, choice_of: &mut ChecklistGrouping, offered
     {
         ui.spinner().on_hover_text("Reading from the game's files where the items are");
     }
+    if shown != before
+    {
+        *chosen = shown;
+    }
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn one_region_and_all_of_them_beside_each_other_are_not_shown_at_once()
+    {
+        let (harbour, by_region) = (Some("Harbour".to_string()), ChecklistGrouping::Region);
+        let after = |before: (Option<String>, ChecklistGrouping), mut region: Option<String>, mut grouping: ChecklistGrouping| {
+            keep_apart(&before, &mut region, &mut grouping);
+            return (region, grouping);
+        };
+        let picked = after((None, by_region), harbour.clone(), by_region);
+        assert_eq!(picked, (harbour.clone(), ChecklistGrouping::Category), "a region was picked over the table");
+        let table = after((harbour.clone(), ChecklistGrouping::Story), harbour.clone(), by_region);
+        assert_eq!(table, (None, by_region), "the table was asked for in a region");
+        let story = after((harbour.clone(), ChecklistGrouping::Category), harbour.clone(), ChecklistGrouping::Story);
+        assert_eq!(story, (harbour, ChecklistGrouping::Story));
+    }
 
     /// One frame of the search field with these keys pressed.
     fn frame(context: &egui::Context, search: &mut String, keys: &[(Key, egui::Modifiers)])
@@ -187,7 +276,7 @@ mod tests
         let modifiers = keys.first().map(|(_, modifiers)| return *modifiers).unwrap_or_default();
         let input = egui::RawInput { events: events.collect(), modifiers, ..Default::default() };
         let _ = context.run(input, |context| {
-            egui::CentralPanel::default().show(context, |ui| search_field(ui, search));
+            egui::CentralPanel::default().show(context, |ui| search_field(ui, search, 0.0));
         });
     }
 

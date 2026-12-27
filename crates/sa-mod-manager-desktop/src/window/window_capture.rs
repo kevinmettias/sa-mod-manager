@@ -10,7 +10,7 @@ use super::{
 };
 use super::resolve_initial_game_root;
 use crate::capabilities::world_map::pins::Hiding;
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Far outside every monitor, so nothing on the screen is covered.
@@ -162,6 +162,16 @@ fn apply_view(
             let travel = Travel::from_id(value);
             ui.map_panel.travel = travel.ok_or_else(|| return AppError::Usage(format!("there is no way to travel called `{value}`")))?;
         }
+        "order" =>
+        {
+            let order = StopOrder::from_id(value);
+            ui.map_panel.order = order.ok_or_else(|| return AppError::Usage(format!("there is no order of stops called `{value}`")))?;
+        }
+        "region" =>
+        {
+            ui.map_panel.region = Some(value.to_string());
+            ui.completion.region = Some(value.to_string());
+        }
         "closed" => ui.map_panel.closed_hidden = value != "true",
         // Shown and not kept, as with `pin`.
         "fade" | "conceal" =>
@@ -171,6 +181,7 @@ fn apply_view(
             let game_root = ui.game_root();
             ui.map_panel.pins.hide_unkept(&game_root, category, item, hiding);
         }
+        "original" => ui.map_panel.original_colors = value == "true",
         "names" => ui.map_panel.names_hidden = value != "true",
         "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",
@@ -201,6 +212,7 @@ fn apply_view(
             (ui.completion.grouping, ui.map_panel.nearest_first) = match value
             {
                 "district" => (ChecklistGrouping::Area, false),
+                "region" => (ChecklistGrouping::Region, false),
                 "nearest" => (ChecklistGrouping::Nearest, true),
                 "story" => (ChecklistGrouping::Story, false),
                 "person" => (ChecklistGrouping::Person, false),

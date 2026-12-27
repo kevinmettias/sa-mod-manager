@@ -5,7 +5,7 @@ use eframe::egui;
 use super::super::window::{MapReading, ManagerWindow, MarkerKey, ShownMap, Wish};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::pins::{Hiding, MapPin};
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
@@ -16,6 +16,7 @@ mod hidden_list;
 mod hover_card;
 mod keys;
 mod lettering;
+mod mark_motion;
 mod marker_card;
 mod marker_list;
 mod markers;
@@ -69,8 +70,8 @@ enum MapAction
     ShowStop,
     SkipStop,
     EndRoute,
-    /// Travel routes by land or by air from now on.
-    TravelBy(Travel),
+    /// Travel routes by land or by air from now on, and in this order.
+    TravelBy(Travel, StopOrder),
     /// Hide these items in this way, or show them again.
     Hide(Vec<MarkerKey>, Option<Hiding>),
     /// Go to the item with this name.
@@ -225,9 +226,9 @@ impl ManagerWindow
                 self.map_panel.route = None;
                 self.map_panel.notice = None;
             }
-            MapAction::TravelBy(travel) =>
+            MapAction::TravelBy(travel, order) =>
             {
-                self.map_panel.travel_by(map, travel);
+                self.map_panel.travel_by(map, travel, order);
                 self.map_panel.look_at_stop(map);
             }
             MapAction::Hide(keys, hiding) =>

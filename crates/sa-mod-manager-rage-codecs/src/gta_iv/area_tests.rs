@@ -78,6 +78,26 @@ fn a_zone_is_a_box_with_the_name_the_game_shows()
 }
 
 #[test]
+fn the_boroughs_come_after_the_neighbourhoods_and_are_told_apart_by_their_level()
+{
+    let files = install("HARB1, 0, 0.0, 0.0, -20.0, 9.0, 9.0, 350.0, 1, HARB\r\n", text_file(&[("HARB", "The Harbour")])).with(
+        "common/data/map.zon",
+        b"mzon\r\n\
+          ONE, 0, 0.0, 0.0, -40.0, 50.0, 60.0, 460.0, 2, NOTEXT\r\n\
+          TWO, 0, 50.0, 0.0, -40.0, 55.0, 60.0, 460.0, 2, NOTEXT\r\n\
+          THREE, 0, 55.0, 0.0, -40.0, 90.0, 60.0, 460.0, 0, NOTEXT\r\n\
+          FOUR, 0, 90.0, 0.0, -40.0, 95.0, 60.0, 460.0, 9, NOTEXT\r\n\
+          end\r\n"
+            .to_vec(),
+    );
+    let found = areas(&files).expect("areas");
+    let names: Vec<&str> = found.iter().map(|area| return area.name.as_str()).collect();
+    assert_eq!(names, ["The Harbour", "Algonquin", "Algonquin", "Broker and Dukes"], "no borough has the last level");
+    assert_eq!(found.last().expect("one").outline, [[55.0, 0.0], [90.0, 0.0], [90.0, 60.0], [55.0, 60.0]]);
+    assert_eq!(area_sources(&files).expect("the files").len(), 3);
+}
+
+#[test]
 fn files_without_areas_are_refused_with_the_reason()
 {
     let zone = "HARB1, 0, 0.0, 0.0, -20.0, 9.0, 9.0, 350.0, 1, HARB\r\n";

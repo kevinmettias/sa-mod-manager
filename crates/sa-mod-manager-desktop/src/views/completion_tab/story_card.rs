@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, RichText};
 use super::ChecklistAction;
-use super::super::cards::{card, heading};
+use super::super::cards::{card, fold, heading};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::Icon;
 use super::super::progress_marks::{progress_bar, share_of};
@@ -105,7 +105,7 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
             1 => "1 item can no longer be done in this save".to_string(),
             count => format!("{count} items can no longer be done in this save"),
         };
-        let link = ui.link(RichText::new(text).color(missed_color())).on_hover_text("List them");
+        let link = ui.link(RichText::new(text).color(theme::ink(ui, missed_color()))).on_hover_text("List them");
         if link.clicked()
         {
             action = Some(ChecklistAction::List(ChecklistFilter::Missed));
@@ -186,8 +186,8 @@ fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> O
     let shown = shown_deadlines(&deadlines);
     for deadline in &shown
     {
-        let color = urgency_color(deadline.ending.urgency());
-        egui::CollapsingHeader::new(wrapped_title(ui, deadline_in_words(deadline), color))
+        let color = theme::ink(ui, urgency_color(deadline.ending.urgency()));
+        fold(wrapped_title(ui, deadline_in_words(deadline), color))
             .id_salt(("story_ending", &deadline.ending.key))
             // The few things that the next mission may take away are seen at once.
             .default_open(deadline.ending.urgency() == Urgency::Next && deadline.items.len() <= NAMES_LISTED)
@@ -242,7 +242,7 @@ fn pauses(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Op
     for pause in story.pauses().iter().filter(|pause| return pause.ending.urgency() < Urgency::Far)
     {
         let color = ui.visuals().text_color();
-        egui::CollapsingHeader::new(wrapped_title(ui, pause_in_words(pause), color))
+        fold(wrapped_title(ui, pause_in_words(pause), color))
             .id_salt(("story_pause", &pause.ending.key, &pause.ending.again_after))
             .show(ui, |ui| {
                 for item in &pause.items
@@ -278,7 +278,7 @@ pub(super) fn item_link(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryIt
         None => item.name.clone(),
     };
     let color = standing.and_then(|standing| return availability_color(&standing.availability));
-    let text = RichText::new(text).color(color.unwrap_or(ui.visuals().text_color()));
+    let text = RichText::new(text).color(color.map_or(ui.visuals().text_color(), |mark| return theme::ink(ui, mark)));
     let name = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
     let name = match standing
     {

@@ -1,6 +1,7 @@
 //! The two-profile compare panel and its membership, enabled and load-order diff.
 
 use eframe::egui;
+use super::cards::fold;
 use super::super::window::ManagerWindow;
 use super::{render_profile_diff, collect_profile_diff};
 
@@ -38,7 +39,7 @@ impl ManagerWindow
                 .find(|id| id != &self.profile_panel.compare_left)
                 .unwrap_or_default();
         }
-        egui::CollapsingHeader::new("Compare profiles")
+        fold("Compare profiles")
             .id_salt("profile_compare")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {

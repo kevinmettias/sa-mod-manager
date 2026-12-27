@@ -104,7 +104,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
         pos2(card.left() + PADDING, card.bottom() - PADDING - CARD_BAR),
         pos2(card.right() - PADDING, card.bottom() - PADDING),
     );
-    paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.raised }]);
+    paint_bar(&painter, bar, share_of(group.done, group.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = response.on_hover_ui(|ui| {
         ui.strong(&group.name);

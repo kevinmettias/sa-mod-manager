@@ -37,11 +37,16 @@ fn what_is_listed(panel: &CompletionPanelState, grouping: ChecklistGrouping, tel
         {
             ChecklistGrouping::Category => "by category",
             ChecklistGrouping::Area => "by district",
+            ChecklistGrouping::Region => "by region",
             ChecklistGrouping::Nearest => "the nearest first",
             ChecklistGrouping::Story => "by the part of the story it opens in",
             ChecklistGrouping::Person => "by who gives it",
         }
     );
+    if let Some(region) = panel.region.as_ref().filter(|_| return grouping != ChecklistGrouping::Region)
+    {
+        listed.push_str(&format!(", only in {region}"));
+    }
     if panel.counted_only && tells_needed
     {
         listed.push_str(", only what the game's own 100% needs");
@@ -102,6 +107,10 @@ mod tests
         let untold = what_is_listed(&panel, ChecklistGrouping::Area, false, true);
         assert_eq!(untold, "Listed: everything, by district, found with \"tag\"");
         panel.search.clear();
+        panel.region = Some("Harbour".to_string());
+        let there = what_is_listed(&panel, ChecklistGrouping::Category, false, true);
+        assert_eq!(there, "Listed: everything, by category, only in Harbour");
+        panel.region = None;
         panel.filter = ChecklistFilter::Ending;
         let ending = what_is_listed(&panel, ChecklistGrouping::Story, false, true);
         assert_eq!(ending, "Listed: what can be done now and ends later in the story, by the part of the story it opens in");

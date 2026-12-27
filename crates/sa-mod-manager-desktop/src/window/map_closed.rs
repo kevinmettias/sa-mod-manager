@@ -1,7 +1,7 @@
 //! The closed areas as they lie on the picture, cut into triangles: an outline
 //! has any shape, and the screen only fills triangles.
 
-use eframe::egui::{Pos2, Rect, pos2};
+use eframe::egui::{Pos2, Rect, pos2, vec2};
 use super::map_panel::ShownMap;
 use crate::capabilities::world_map::ClosedArea;
 use std::sync::Arc;
@@ -20,9 +20,13 @@ pub(crate) struct ClosedPart
     /// The places of three corners each.
     pub(crate) triangles: Vec<[u32; 3]>,
     pub(crate) bounds: Rect,
-    /// Where its name is written: well inside of it.
-    pub(crate) middle: Pos2,
+    /// Where its name can be written: well inside of it first, then anywhere
+    /// over it.
+    pub(crate) name_places: Vec<Pos2>,
 }
+
+/// So many places for a name are tried from side to side, and as many down.
+const NAME_STEPS: u8 = 12;
 
 impl ClosedPart
 {
@@ -34,8 +38,13 @@ impl ClosedPart
             return None;
         }
         let bounds = Rect::from_points(&corners);
-        let middle = inner_middle(&corners, &triangles);
-        return Some(Self { corners, triangles, bounds, middle });
+        let step = |at: u8| return (f32::from(at) + 0.5) / f32::from(NAME_STEPS);
+        let anywhere = (0..NAME_STEPS).flat_map(|down| return (0..NAME_STEPS).map(move |right| return vec2(step(right), step(down))));
+        let over_it = anywhere.map(|part| return bounds.lerp_inside(part)).filter(|place| {
+            return triangles.iter().any(|triangle| return holds(corners_of(&corners, triangle), *place));
+        });
+        let name_places = std::iter::once(inner_middle(&corners, &triangles)).chain(over_it).collect();
+        return Some(Self { corners, triangles, bounds, name_places });
     }
 }
 
@@ -62,6 +71,21 @@ pub(super) fn closed_shapes(map: &ShownMap) -> Vec<ClosedShape>
 fn turn(from: Pos2, over: Pos2, to: Pos2) -> f32
 {
     return (over.x - from.x) * (to.y - from.y) - (over.y - from.y) * (to.x - from.x);
+}
+
+/// The three places a triangle is made of.
+fn corners_of(corners: &[Pos2], triangle: &[u32; 3]) -> [Pos2; 3]
+{
+    return triangle.map(|index| {
+        return usize::try_from(index).ok().and_then(|index| return corners.get(index)).copied().unwrap_or_default();
+    });
+}
+
+/// Whether a place lies in a triangle, whichever way around that is.
+fn holds([one, two, three]: [Pos2; 3], place: Pos2) -> bool
+{
+    let sides = [turn(one, two, place), turn(two, three, place), turn(three, one, place)];
+    return sides.iter().all(|side| return *side >= 0.0) || sides.iter().all(|side| return *side <= 0.0);
 }
 
 /// Cut a simple polygon into triangles, one ear after the other.
@@ -122,11 +146,10 @@ fn triangles_of(corners: &[Pos2]) -> Vec<[u32; 3]>
 /// bends around it.
 fn inner_middle(corners: &[Pos2], triangles: &[[u32; 3]]) -> Pos2
 {
-    let at = |index: u32| return usize::try_from(index).ok().and_then(|index| return corners.get(index)).copied().unwrap_or_default();
     let weighed: Vec<(f32, Pos2, [Pos2; 3])> = triangles
         .iter()
         .map(|triangle| {
-            let points = triangle.map(at);
+            let points = corners_of(corners, triangle);
             let [one, two, three] = points;
             let middle = pos2((one.x + two.x + three.x) / 3.0, (one.y + two.y + three.y) / 3.0);
             return (turn(one, two, three).abs(), middle, points);
@@ -135,18 +158,13 @@ fn inner_middle(corners: &[Pos2], triangles: &[[u32; 3]]) -> Pos2
     let surface: f32 = weighed.iter().map(|(size, _, _)| return *size).sum();
     if surface <= 0.0
     {
-        return at(0);
+        return corners.first().copied().unwrap_or_default();
     }
     let middle = weighed.iter().fold(Pos2::ZERO, |sum, (size, middle, _)| {
         let share = size / surface;
         return pos2(sum.x + middle.x * share, sum.y + middle.y * share);
     });
-    let holds = |points: &[Pos2; 3]| {
-        let [one, two, three] = *points;
-        let sides = [turn(one, two, middle), turn(two, three, middle), turn(three, one, middle)];
-        return sides.iter().all(|side| return *side >= 0.0) || sides.iter().all(|side| return *side <= 0.0);
-    };
-    if weighed.iter().any(|(_, _, points)| return holds(points))
+    if weighed.iter().any(|(_, _, points)| return holds(*points, middle))
     {
         return middle;
     }
@@ -192,9 +210,12 @@ mod tests
             pos2(0.0, 0.0), pos2(10.0, 0.0), pos2(10.0, 10.0), pos2(9.0, 10.0), pos2(9.0, 1.0), pos2(1.0, 1.0), pos2(1.0, 10.0),
             pos2(0.0, 10.0),
         ];
-        let middle = ClosedPart::new(corners).expect("it can be filled").middle;
-        let is_in_an_arm = middle.x < 1.0 || middle.x > 9.0 || middle.y < 1.0;
-        assert!(is_in_an_arm, "{middle:?}");
+        let part = ClosedPart::new(corners).expect("it can be filled");
+        assert!(part.name_places.len() > 20, "{} places", part.name_places.len());
+        for place in part.name_places
+        {
+            assert!(place.x <= 1.0 || place.x >= 9.0 || place.y <= 1.0, "{place:?}");
+        }
     }
 
     #[test]

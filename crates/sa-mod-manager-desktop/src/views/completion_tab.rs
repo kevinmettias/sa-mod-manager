@@ -6,10 +6,13 @@ use std::path::Path;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
-use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, grouping_to_show, listed_groups};
+use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
+use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
+use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
+use super::compact_text::as_sentence;
 use super::icons::{Icon, icon_button};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
@@ -23,6 +26,7 @@ mod group_cards;
 mod history_chart;
 mod item_cell;
 mod listing;
+mod region_table;
 mod since;
 mod story_card;
 mod summary;
@@ -50,6 +54,10 @@ enum ChecklistAction
     WantAll { items: Vec<ItemToMark>, done: bool },
     /// List only these items, with every group open.
     List(ChecklistFilter),
+    /// List a category of a region.
+    ListRegion(WantedList),
+    /// Open the map on the region that is listed.
+    ShowRegionOnMap,
 }
 
 /// An item that is to be marked, and how the save has it.
@@ -93,23 +101,23 @@ impl ManagerWindow
             Some(Ok(history)) => history.as_ref(),
             Some(Err(_)) | None => None,
         };
-        let offered = Offered::by(checklist, self.completion.is_placing());
-        let is_known = match self.completion.grouping
-        {
-            ChecklistGrouping::Nearest => offered.has_player,
-            ChecklistGrouping::Category | ChecklistGrouping::Area => offered.has_places,
-            ChecklistGrouping::Story => offered.has_story,
-            ChecklistGrouping::Person => offered.has_people,
-        };
-        let grouping = grouping_to_show(self.completion.grouping, is_known, offered.is_placing);
+        let (tallies, placeless) = region_tallies(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
+        let regions = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
+        let offered = Offered::by(checklist, regions, self.completion.is_placing());
+        let grouping = offered.grouping_to_show(self.completion.grouping);
         let search = self.completion.search.trim().to_lowercase();
         let counted_only = self.completion.counted_only && offered.tells_needed;
         let filter = self.completion.filter.where_told(offered.has_story);
-        let counts = filter_counts(checklist, counted_only, &search);
-        let listed = grouping.map(|grouping| {
-            let request = ListingRequest { grouping, filter, counted_only, search: &search };
-            return (grouping, listed_groups(checklist, &request));
-        });
+        // A region of another game, or one whose places are still being read.
+        let wanted_region = self.completion.region.clone();
+        let region = offered.regions.iter().find(|(name, _)| return Some(*name) == wanted_region.as_deref()).copied();
+        let grouping = grouping.filter(|_| return region.is_some() || wanted_region.is_none() || !offered.is_placing);
+        let request = |grouping: ChecklistGrouping| {
+            let region = region.map(|(name, _)| return name).filter(|_| return grouping != ChecklistGrouping::Region);
+            return ListingRequest { grouping, filter, counted_only, region, search: &search };
+        };
+        let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
+        let listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
         let mut action = None;
         // The list borrows the whole panel, so these two are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
@@ -130,6 +138,7 @@ impl ManagerWindow
             filter: &mut self.completion.filter,
             grouping: &mut self.completion.grouping,
             counted_only: &mut self.completion.counted_only,
+            region: &mut self.completion.region,
         };
         let clicked = controls(ui, settings, &offered, &counts);
         ui.add_space(4.0);
@@ -145,7 +154,24 @@ impl ManagerWindow
                 }
                 match &listed
                 {
-                    Some((_, listed)) => action = self.checklist_groups(ui, checklist, listed).or(action.take()),
+                    Some((ChecklistGrouping::Region, _)) if search.is_empty() && fits_a_table(offered.regions.len()) =>
+                    {
+                        action = region_table(ui, checklist, &tallies, placeless).map(ChecklistAction::ListRegion).or(action.take());
+                    }
+                    Some((grouping, listed)) =>
+                    {
+                        if let Some((name, tally)) = region.filter(|_| return *grouping != ChecklistGrouping::Region)
+                        {
+                            action = match region_head(ui, name, tally)
+                            {
+                                Some(RegionClick::ShowOnMap) => Some(ChecklistAction::ShowRegionOnMap),
+                                Some(RegionClick::Leave) => Some(ChecklistAction::ListRegion(WantedList { region: None, category: None })),
+                                None => action.take(),
+                            };
+                            ui.add_space(4.0);
+                        }
+                        action = self.checklist_groups(ui, checklist, listed).or(action.take());
+                    }
                     None =>
                     {
                         ui.horizontal(|ui| {
@@ -188,7 +214,22 @@ impl ManagerWindow
                 (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
                 // The card counts everything, so nothing else may hide a part of it.
                 self.completion.counted_only = false;
+                self.completion.region = None;
                 self.completion.search.clear();
+            }
+            Some(ChecklistAction::ListRegion(WantedList { region, category })) =>
+            {
+                self.completion.region = region;
+                self.completion.grouping = ChecklistGrouping::Category;
+                self.completion.search.clear();
+                self.completion.expanded.extend(category);
+            }
+            Some(ChecklistAction::ShowRegionOnMap) =>
+            {
+                self.map_panel.clear_filters();
+                self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.fit_wanted = true;
+                self.tab = UiTab::Map;
             }
             Some(ChecklistAction::ShowOnMap { category, item }) =>
             {
@@ -376,7 +417,7 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
     let kind = group.key.split_once(':').map_or(group.key.as_str(), |(kind, _)| return kind);
     return GroupSign::Kind(match kind
     {
-        "area" => Icon::Pin,
+        "area" | "region" => Icon::Pin,
         "story" => Icon::Flag,
         "person" => Icon::Person,
         _ => Icon::Locate,
@@ -405,6 +446,13 @@ fn category_head(
     if let Some(reason) = &report.unknown_reason
     {
         ui.weak(format!("Not listed one by one: {reason}."));
+    }
+    if let Some(reason) = &report.not_counted
+    {
+        ui.horizontal(|ui| {
+            Icon::Warning.show(ui, 15.0, theme::colors(ui).warning);
+            ui.label(theme::muted(ui, as_sentence(reason)));
+        });
     }
     if listed.is_empty()
     {

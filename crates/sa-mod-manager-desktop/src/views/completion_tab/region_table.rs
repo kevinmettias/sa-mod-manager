@@ -1,0 +1,292 @@
+//! What is done in each city and county: a table with a line for each category
+//! and a column for each region. A click on a figure lists those items.
+
+use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
+use super::super::cards::{card, heading};
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::progress_marks::{paint_bar, progress_bar, share_of};
+use super::super::state_marks::CategoryLook;
+use super::super::super::theme::{self, colors};
+use super::super::super::window::Checklist;
+use crate::capabilities::world_map::regions::{RegionTallies, Tally};
+
+/// With more regions than this, a table is a wall of figures.
+const MOST_COLUMNS: usize = 14;
+
+/// The room of the names: at least this, and more where the columns leave some.
+const LEAST_NAMES: f32 = 210.0;
+const WIDEST_NAMES: f32 = 330.0;
+const LEAST_COLUMN: f32 = 68.0;
+const WIDEST_COLUMN: f32 = 132.0;
+const HEAD_HEIGHT: f32 = 70.0;
+const ROW_HEIGHT: f32 = 38.0;
+const TILE_SIDE: f32 = 22.0;
+const CELL_BAR: f32 = 3.0;
+
+/// What a click in the table asks to be listed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct WantedList
+{
+    /// One region, or all of them.
+    pub(super) region: Option<String>,
+    /// One category, or all of them.
+    pub(super) category: Option<String>,
+}
+
+/// Whether there are regions to put beside each other.
+pub(super) fn fits_a_table(regions: usize) -> bool
+{
+    return (2..=MOST_COLUMNS).contains(&regions);
+}
+
+pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, tallies: &RegionTallies<'_>, placeless: usize) -> Option<WantedList>
+{
+    return card(ui, |ui| {
+        ui.horizontal(|ui| {
+            heading(ui, Icon::Map, "Progress by region");
+            ui.label(theme::muted(ui, "Click a figure to list what it stands for"));
+        });
+        ui.add_space(6.0);
+        let regions = tallies.regions();
+        // The first column has all regions together.
+        let columns: Vec<Option<&str>> = std::iter::once(None).chain(regions.into_iter().map(Some)).collect();
+        // cast: allow a table has a handful of columns
+        let count = columns.len() as f32;
+        let width = ui.available_width();
+        let column = ((width - LEAST_NAMES) / count).clamp(LEAST_COLUMN, WIDEST_COLUMN);
+        let names = (width - column * count).clamp(LEAST_NAMES, WIDEST_NAMES);
+        let table = Table { tallies, columns, column, names };
+        let wanted = egui::ScrollArea::horizontal().id_salt("region_table").show(ui, |ui| return table.show(ui, checklist)).inner;
+        if placeless > 0
+        {
+            ui.add_space(4.0);
+            let note = match placeless
+            {
+                1 => "1 item has no known place, so it counts in no region.".to_string(),
+                count => format!("{count} items have no known place, so they count in no region."),
+            };
+            ui.label(theme::muted(ui, note));
+        }
+        return wanted;
+    });
+}
+
+struct Table<'t>
+{
+    tallies: &'t RegionTallies<'t>,
+    columns: Vec<Option<&'t str>>,
+    /// The width of a column, and that of the names before them.
+    column: f32,
+    names: f32,
+}
+
+impl Table<'_>
+{
+    fn show(&self, ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
+    {
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        let mut wanted = self.head(ui);
+        for (index, category) in checklist.report.categories.iter().enumerate()
+        {
+            if self.tallies.category(&category.id).total == 0
+            {
+                continue;
+            }
+            let look = CategoryLook::new(index, checklist.symbols.get(&category.id).map(String::as_str));
+            wanted = self.line(ui, &category.id, &category.name, look).or(wanted);
+        }
+        return wanted;
+    }
+
+    fn tally(&self, region: Option<&str>, category: Option<&str>) -> Tally
+    {
+        return match (region, category)
+        {
+            (Some(region), Some(category)) => self.tallies.cell(region, category),
+            (Some(region), None) => self.tallies.region(region),
+            (None, Some(category)) => self.tallies.category(category),
+            (None, None) => self.tallies.all(),
+        };
+    }
+
+    /// A line of the table: the room of the names, and that of each column.
+    fn cells(&self, ui: &mut egui::Ui, height: f32) -> (Rect, Vec<Rect>)
+    {
+        // cast: allow a table has a handful of columns
+        let width = self.names + self.column * self.columns.len() as f32;
+        let (line, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
+        let mut left = line.left() + self.names;
+        let cells = self.columns.iter().map(|_| {
+            let cell = Rect::from_min_size(pos2(left, line.top()), vec2(self.column, height));
+            left += self.column;
+            return cell;
+        });
+        let cells = cells.collect();
+        return (Rect::from_min_size(line.min, vec2(self.names, height)), cells);
+    }
+
+    /// The names of the regions, each with how much of it is done.
+    fn head(&self, ui: &mut egui::Ui) -> Option<WantedList>
+    {
+        let mut wanted = None;
+        let (_, cells) = self.cells(ui, HEAD_HEIGHT);
+        let colors = colors(ui);
+        for (region, cell) in self.columns.iter().zip(cells)
+        {
+            let name = region.unwrap_or("All regions");
+            let tally = self.tally(*region, None);
+            let response = figure_cell(ui, cell, &format!("head {name}"), &hint(name, "Everything", tally));
+            let painter = ui.painter();
+            let share = share_of(tally.done, tally.total);
+            let ink = if tally.is_complete() { colors.done } else { colors.muted };
+            let percent = format!("{:.0}%", share * 100.0);
+            painter.text(pos2(cell.center().x, cell.bottom() - 20.0), Align2::CENTER_CENTER, percent, egui::FontId::proportional(theme::SMALL_SIZE), ink);
+            let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
+            let mut job = egui::text::LayoutJob::simple(name.to_string(), font, colors.text, cell.width() - 10.0);
+            job.halign = egui::Align::Center;
+            let name = ui.fonts(|fonts| return fonts.layout_job(job));
+            painter.galley(pos2(cell.center().x, cell.top() + 23.0 - name.size().y / 2.0), name, colors.text);
+            bar_below(painter, cell, share, [colors.done, colors.line]);
+            if response.clicked()
+            {
+                wanted = Some(WantedList { region: region.map(str::to_string), category: None });
+            }
+        }
+        return wanted;
+    }
+
+    fn line(&self, ui: &mut egui::Ui, id: &str, name: &str, look: CategoryLook<'_>) -> Option<WantedList>
+    {
+        let mut wanted = None;
+        let (names, cells) = self.cells(ui, ROW_HEIGHT);
+        let colors = colors(ui);
+        let painter = ui.painter().clone();
+        painter.hline(names.left()..=cells.last().map_or(names.right(), |cell| return cell.right()), names.top(), (1.0_f32, colors.line));
+        let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
+        look.paint_tile(&painter, tile);
+        let left = tile.right() + 9.0;
+        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - 6.0 - left);
+        let text = ui.fonts(|fonts| return fonts.layout_job(job));
+        painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
+        for (region, cell) in self.columns.iter().zip(cells)
+        {
+            let tally = self.tally(*region, Some(id));
+            if tally.total == 0
+            {
+                painter.text(cell.center(), Align2::CENTER_CENTER, "\u{2013}", egui::FontId::proportional(theme::SMALL_SIZE), colors.faint);
+                continue;
+            }
+            let place = region.unwrap_or("All regions");
+            let response = figure_cell(ui, cell, &format!("{id} {place}"), &hint(place, name, tally));
+            paint_figures(ui, cell, tally, region.is_none());
+            if response.clicked()
+            {
+                wanted = Some(WantedList { region: region.map(str::to_string), category: Some(id.to_string()) });
+            }
+        }
+        return wanted;
+    }
+}
+
+/// `Los Santos, Tags: 40 of 100 done, 60 left`.
+fn hint(region: &str, category: &str, tally: Tally) -> String
+{
+    let left = match tally.left()
+    {
+        0 => "all done".to_string(),
+        left => format!("{} of {} done, {left} left", tally.done, tally.total),
+    };
+    return format!("{region}, {category}: {left}");
+}
+
+/// The part of the table that is clicked, lit up under the pointer.
+fn figure_cell(ui: &mut egui::Ui, cell: Rect, name: &str, hint: &str) -> egui::Response
+{
+    let response = ui.interact(cell, ui.id().with(("region_cell", name)), egui::Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, hint));
+    if response.hovered() || response.has_focus()
+    {
+        ui.painter().rect_filled(cell.shrink(2.0), CornerRadius::same(theme::CONTROL_CORNER), colors(ui).hovered);
+    }
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
+}
+
+fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, is_sum: bool)
+{
+    let colors = colors(ui);
+    let painter = ui.painter();
+    let middle = pos2(cell.center().x, cell.center().y - 4.0);
+    let font = if is_sum { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
+    let ink = match tally
+    {
+        _ if tally.is_complete() => colors.done,
+        Tally { done: 0, .. } => colors.muted,
+        _ => colors.text,
+    };
+    let text = painter.layout_no_wrap(format!("{} / {}", tally.done, tally.total), font, ink);
+    let room = if tally.is_complete() { 17.0 } else { 0.0 };
+    let left = middle.x - (text.size().x + room) / 2.0;
+    if tally.is_complete()
+    {
+        Icon::Check.paint(painter, pos2(left + 6.0, middle.y), 13.0, colors.done);
+    }
+    painter.galley(pos2(left + room, middle.y - text.size().y / 2.0), text, ink);
+    bar_below(painter, cell, share_of(tally.done, tally.total), [colors.done, colors.line]);
+}
+
+fn bar_below(painter: &egui::Painter, cell: Rect, share: f32, ink: [Color32; 2])
+{
+    let bar = Rect::from_min_max(pos2(cell.left() + 9.0, cell.bottom() - 7.0 - CELL_BAR), pos2(cell.right() - 9.0, cell.bottom() - 7.0));
+    paint_bar(painter, bar, share, ink);
+}
+
+/// What was clicked over the list of one region.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum RegionClick
+{
+    ShowOnMap,
+    Leave,
+}
+
+/// How much of the region that is listed is done, and the ways out of it.
+pub(super) fn region_head(ui: &mut egui::Ui, region: &str, tally: Tally) -> Option<RegionClick>
+{
+    let mut clicked = None;
+    ui.horizontal_wrapped(|ui| {
+        heading(ui, Icon::Pin, region);
+        ui.add_space(4.0);
+        progress_bar(ui, 160.0, share_of(tally.done, tally.total));
+        let ink = if tally.is_complete() { colors(ui).done } else { colors(ui).muted };
+        let percent = share_of(tally.done, tally.total) * 100.0;
+        ui.label(egui::RichText::new(format!("{} of {} done, {percent:.0}%", tally.done, tally.total)).color(ink));
+        if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Open the map with only this region").clicked()
+        {
+            clicked = Some(RegionClick::ShowOnMap);
+        }
+        if labeled_button(ui, Icon::Close, "Everywhere", Weight::Plain).on_hover_text("List all regions again").clicked()
+        {
+            clicked = Some(RegionClick::Leave);
+        }
+    });
+    return clicked;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_figure_says_what_it_stands_for()
+    {
+        assert_eq!(hint("Harbour", "Tags", Tally { done: 40, total: 100 }), "Harbour, Tags: 40 of 100 done, 60 left");
+        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, total: 3 }), "Harbour, Tags: all done");
+    }
+
+    #[test]
+    fn one_region_or_very_many_make_no_table()
+    {
+        assert_eq!([0, 1, 2, 9, 40].map(fits_a_table), [false, false, true, true, false]);
+    }
+}

@@ -170,7 +170,7 @@ impl ItemCell<'_>
         if let Some(standing) = &self.item.standing
             && let Some(when) = standing.hint()
         {
-            let color = availability_color(&standing.availability).unwrap_or(colors.muted);
+            let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
             text.append(&when, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(color) });
         }
         if !self.item.hint.is_empty()

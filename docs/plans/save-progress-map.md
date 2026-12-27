@@ -84,8 +84,9 @@ On the command line:
 | `progress --games [--roots <a;b>] [--json]` | every installed game, the one played last first: its save, how much is done, the missions that come next, how much can be done now and what ends next. Games are looked for beside the known ones and in Steam's libraries |
 | `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
 | `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
-| `map [<save>] [--category <id>]… [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
-| `map [<save>] --route [--by fastest\|shortest\|air] [--through-closed] [--from X,Y] [--category <id>]… [--json]` | a way through the missing markers, stop by stop |
+| `map [<save>] [--category <id>]… [--region <name>] [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
+| `map [<save>] --regions [--json]` | how much of each category is done in each region of the map |
+| `map [<save>] --route [--by fastest\|shortest\|air] [--order mixed\|by-kind] [--through-closed] [--from X,Y] [--category <id>]… [--region <name>] [--json]` | a way through the missing markers, stop by stop |
 | `ui [game-root] --screenshot <file.png> --tab <name> [--view <key>=<value>]…` | draws a tab off the screen, to check the interface; `--view route=true` plans a route on the map first |
 
 ## How it is built
@@ -525,7 +526,17 @@ item = { category = "cribs", array = "cribs.records", index = "player.nearest_cr
 
 The area codec returns each district's name with its outline, from the installed game.
 Every item with a place then shows its district (the smallest one around it), in the
-checklist, on the map and in what `map` prints. `inside` is for a save made in
+checklist, on the map and in what `map` prints.
+
+Its region is the largest area around it: in San Andreas the city or the county, such as
+Los Santos or Bone County, whose districts lie inside it. What lies in none is "Elsewhere",
+and an item without a place counts in no region. Nothing has to be said for this in the
+package. In a game whose areas are not nested, the regions are the districts, and the
+Completion page then offers only "District". Elsewhere it counts by region in a table, up to 14 of them, and as cards above that; its box beside
+the search and the one on the map show a single region. `map --regions` prints the figures,
+and `map --region <name>` the markers of one.
+
+`inside` is for a save made in
 a building, whose coordinates lie outside the world: the field names the door the player
 came through, and the player is shown at that door. Several `[[player]]` tables are
 several characters, each with a `name`. `played = { field, equals }` says when one of
@@ -576,8 +587,13 @@ and without roads it is made of straight lines. By land each stop is joined to t
 roads, and the way runs over them: "Fastest" weighs each road by the speed the package
 assumes for its kind, "Shortest" by its length alone. One-way roads are driven one way. The
 ways keep out of closed areas where a road goes around them. What lies in one is left out,
-which the sidebar says, unless "Into closed areas" is on. Changing any of this orders the
-stops that are left anew.
+which the sidebar says, unless "Into closed areas" is on.
+
+"Mixed" orders the stops for the least travel. "One kind at a time" does every stop of a
+category before the first of the next: more travel, and fewer changes of activity. Where a
+route has several categories, both orders are worked out, and the bar shows the time of
+each, with the length and the number of changes in its hint. Changing any of this orders
+the stops that are left anew.
 
 The bar at the lower edge of the map names the next stop, how far it is and how long it
 takes. Its arrows go one stop on or back, "Skip" leaves the stop out and "Remove route",
@@ -588,13 +604,16 @@ that stop's card was open, the map goes on to the next one. A route is not store
 with the window, or when another game or profile is opened.
 
 The way always goes to the place that is reached next soonest. Then parts of it are turned around and up to
-three stops at a time are moved, as long as that makes it better. A stop that the story
+three stops at a time are moved, as long as that makes it better. After that two parts are swapped at random and
+the way is improved again around the places where it was cut, up to 600 times, and the best is kept; the same stops always give the
+same way. For one kind at a time the same is done with a price on every change of category that no detour is
+worth, and the stops of a category are also moved together. A stop that the story
 shuts is passed over too, and not told as done. A save of another episode, whose map lacks
 the route's items, leaves the route as it is.
 
 On the command line `map --route` starts where the player saved, with several characters
 at the one that is played, or at `--from X,Y`. `--category` can be repeated, and `--search`
-works too. `--by` says how to travel, and `--through-closed` goes into closed areas as well.
+works too. `--by` says how to travel, `--order by-kind` finishes one category before the next, and `--through-closed` goes into closed areas as well.
 It also says how many missing items have no place on the map or lie in a closed area. `--json` prints
 `package`, `save`, `start`, `by`, `length`, `seconds`, `in_closed_areas` and `stops`. A stop has its place in
 `world`, the `distance` from the stop before it, and its missing items in `markers`,

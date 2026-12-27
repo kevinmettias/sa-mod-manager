@@ -10,6 +10,7 @@ pub mod model;
 pub mod own_files;
 pub mod pins;
 mod places;
+pub mod regions;
 pub mod roads;
 pub mod route;
 pub mod schema;

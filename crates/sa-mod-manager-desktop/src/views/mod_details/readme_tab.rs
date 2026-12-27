@@ -1,6 +1,7 @@
 //! The Readme tab of the mod info window: declared incompatibilities and each readme's text.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::ManagerWindow;
 
 impl ManagerWindow
@@ -43,7 +44,7 @@ impl ManagerWindow
             .show(ui, |ui| {
                 for (name, text) in &details.readmes
                 {
-                    egui::CollapsingHeader::new(name)
+                    fold(name)
                         .id_salt(name)
                         .default_open(details.readmes.len() == 1)
                         .show(ui, |ui| {

@@ -8,6 +8,7 @@ use super::{
 use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
 use crate::planning::{LoaderFolders, SectionRows, viewer_sections};
 use eframe::egui;
+use super::super::cards::fold;
 
 /// Every group starts open up to this many, so small profiles read at a
 /// glance; longer lists start collapsed.
@@ -55,7 +56,7 @@ pub(in crate::views) fn declared_viewer(
     for group in groups
     {
         let id = format!("{}_{}", style.key, group.label);
-        egui::CollapsingHeader::new(group_header(viewer, &group))
+        fold(group_header(viewer, &group))
             .id_salt(format!("content_group_{id}"))
             .default_open(default_open)
             .show(ui, |ui| {

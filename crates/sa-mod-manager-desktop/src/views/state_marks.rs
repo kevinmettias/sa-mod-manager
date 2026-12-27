@@ -287,6 +287,9 @@ impl CategoryMark
 /// From this radius on, a marker has room for the sign of its category.
 const SIGN_RADIUS: f32 = 7.0;
 
+/// What lies behind the sign of a marker that is not bright.
+const DARK_GROUND: Color32 = Color32::from_rgb(28, 34, 43);
+
 /// The height of a symbol against the radius of its badge.
 const SYMBOL_SHARE: f32 = 1.3;
 
@@ -312,7 +315,7 @@ impl<'a> CategoryLook<'a>
     pub(super) fn paint_tile(self, painter: &egui::Painter, area: Rect)
     {
         paint_tile(painter, area, self.color);
-        self.paint_sign(painter, area.center(), area.height() * 0.48, self.color);
+        self.paint_sign(painter, area.center(), area.height() * 0.48, [INK, self.color]);
     }
 
     /// The tile in a line of text.
@@ -323,41 +326,51 @@ impl<'a> CategoryLook<'a>
         return response;
     }
 
-    fn paint_sign(self, painter: &egui::Painter, center: Pos2, radius: f32, ground: Color32)
+    fn paint_sign(self, painter: &egui::Painter, center: Pos2, radius: f32, [ink, ground]: [Color32; 2])
     {
         match self.symbol
         {
-            Some(symbol) => paint_sign(painter, center, radius * SYMBOL_SHARE, INK, symbol),
-            None => self.mark.paint(painter, center, radius * 0.52, [INK, ground]),
+            Some(symbol) => paint_sign(painter, center, radius * SYMBOL_SHARE, ink, symbol),
+            None => self.mark.paint(painter, center, radius * 0.52, [ink, ground]),
         }
     }
 
-    /// A marker on the map. What can be done now is a bright badge, what comes
-    /// later is dull, and what is done is a small tick that leaves room.
+    /// A marker on the map. What can be done now is a bright badge with a white
+    /// edge, what comes later a smaller one that is hollow, what was missed is
+    /// struck through, and what is done is a small green spot that gets a tick
+    /// once there is room.
     pub(super) fn paint_marker(self, painter: &egui::Painter, center: Pos2, radius: f32, standing: Standing)
     {
         if standing == Standing::Done
         {
-            let radius = (radius * 0.62).max(3.0);
-            painter.circle(center, radius, DONE, Stroke::new(1.2_f32, INK));
+            let radius = (radius * 0.56).max(2.8);
+            painter.circle(center, radius, theme::mixed(DONE, DARK_GROUND, 0.28), Stroke::new(1.2_f32, INK));
             if radius >= 5.0
             {
                 Icon::Check.paint(painter, center, radius * 1.5, Color32::WHITE);
             }
             return;
         }
-        let (fill, edge) = match standing
+        let dull = theme::mixed(self.color, Color32::from_rgb(134, 143, 158), 0.6);
+        let (radius, fill, edge, ink) = match standing
         {
-            Standing::Later => (theme::mixed(self.color, Color32::from_rgb(104, 112, 127), 0.75), Color32::from_rgb(38, 44, 54)),
-            Standing::Missed => (theme::mixed(self.color, Color32::from_rgb(92, 70, 76), 0.75), MISSED),
-            Standing::Open | Standing::Unknown | Standing::Done => (self.color, Color32::WHITE),
+            Standing::Later => (radius * 0.84, DARK_GROUND, dull, dull),
+            Standing::Missed => (radius * 0.9, theme::mixed(self.color, Color32::from_rgb(92, 70, 76), 0.75), MISSED, INK),
+            Standing::Open | Standing::Unknown | Standing::Done => (radius, self.color, Color32::WHITE, INK),
         };
         painter.circle_filled(pos2(center.x, center.y + 1.0), radius + 2.0, Color32::from_black_alpha(95));
         painter.circle(center, radius, fill, Stroke::new((radius * 0.15).clamp(1.0, 2.0), edge));
         // The spot from afar grows into a badge with a sign.
-        if radius >= SIGN_RADIUS
+        if radius >= SIGN_RADIUS * 0.84
         {
-            self.paint_sign(painter, center, radius, fill);
+            self.paint_sign(painter, center, radius, [ink, fill]);
+        }
+        if standing == Standing::Missed
+        {
+            let reach = radius * 0.72;
+            let ends = [pos2(center.x - reach, center.y + reach), pos2(center.x + reach, center.y - reach)];
+            painter.line_segment(ends, Stroke::new((radius * 0.42).max(2.5), DARK_GROUND));
+            painter.line_segment(ends, Stroke::new((radius * 0.2).max(1.2), MISSED));
         }
         if standing == Standing::Unknown
         {

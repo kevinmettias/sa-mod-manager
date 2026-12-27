@@ -80,6 +80,12 @@ impl MapPicture
         return level;
     }
 
+    /// The smallest level, which is one tile or little more.
+    pub(crate) fn coarsest(&self) -> usize
+    {
+        return self.levels.len().saturating_sub(1);
+    }
+
     pub(crate) fn level_size(&self, level: usize) -> [usize; 2]
     {
         return self.levels.get(level).map_or([1, 1], |picture| return picture.size);

@@ -2,6 +2,7 @@
 //! which the user can add to it, and placing the markers by hand.
 
 use eframe::egui;
+use super::super::cards::fold;
 use std::path::Path;
 use super::MapAction;
 use super::super::super::window::{MapPanelState, ShownMap};
@@ -29,7 +30,7 @@ pub(super) fn map_notes(ui: &mut egui::Ui, map: &ShownMap, game_root: &Path)
         1 => "1 note about this map".to_string(),
         count => format!("{count} notes about this map"),
     };
-    egui::CollapsingHeader::new(title).id_salt("map_notes").show(ui, |ui| {
+    fold(title).id_salt("map_notes").show(ui, |ui| {
         for note in notes
         {
             ui.label(note);
@@ -63,7 +64,7 @@ pub(super) fn calibration_controls(
     }
     let mut action = None;
     let is_open = (panel.calibrating || !map.can_place_markers()).then_some(true);
-    egui::CollapsingHeader::new("Markers in the wrong place?").open(is_open).show(ui, |ui| {
+    fold("Markers in the wrong place?").open(is_open).show(ui, |ui| {
         let pairs = map.placed_pairs(game_root).len();
         ui.label(
             "Pick a marker in the list, then click where it belongs on the map. Two markers far \

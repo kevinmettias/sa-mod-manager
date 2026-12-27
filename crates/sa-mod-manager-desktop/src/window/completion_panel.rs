@@ -200,6 +200,8 @@ pub(crate) enum ChecklistGrouping
 {
     #[default]
     Category,
+    /// What is done in each city or county, category by category.
+    Region,
     /// By the district they are in.
     Area,
     /// One list, starting from where the player saved.
@@ -225,6 +227,8 @@ pub(crate) struct CompletionPanelState
     pub(crate) grouping: ChecklistGrouping,
     /// List only what the game's own 100% needs, where the package says that.
     pub(crate) counted_only: bool,
+    /// List only what lies in this city or county.
+    pub(crate) region: Option<String>,
     pub(crate) save_marks: SaveMarks,
     pub(crate) since: SincePanelState,
     pub(crate) history: HistoryPanelState,

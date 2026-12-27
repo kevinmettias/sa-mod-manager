@@ -502,8 +502,11 @@ verified on the Complete Edition install, 2026-12-26.*
   pickups and stunt jumps; those 10 are at bridges and tunnels. 16 lie in no box.
 - The Lost and Damned has a zone file of its own that moves one border a little; The
   Ballad of Gay Tony has none. The map uses the base game's file for all three.
-- `map.zon` has boxes for the boroughs, but its labels have no text, so the boroughs are
-  not named.
+- `map.zon` has boxes for the boroughs in the same form. Its labels have no text, but the
+  level of a box says which borough it is: 0 is Broker with Dukes, 1 Bohan, 2 Algonquin and
+  3 Alderney. The reader gives them after the neighbourhoods, by these names. Some of the 17
+  boxes are strips narrower than a neighbourhood that lies across them, so a region is told
+  by the surface of all boxes of its name together.
 - `american.gxt` is a GXT file of version 4: tables by name, each with the hash of a label
   (one-at-a-time, in lower case) and the place of its text in UTF-16.
 

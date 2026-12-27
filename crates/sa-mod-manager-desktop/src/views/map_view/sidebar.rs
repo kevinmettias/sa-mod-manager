@@ -5,18 +5,19 @@ use eframe::egui::{self, vec2};
 use std::path::Path;
 use super::MapAction;
 use super::canvas::player_text;
-use super::category_list::category_list;
+use super::category_list::{category_list, listed_layers};
 use super::hidden_list::{hidden_list, hidden_markers};
 use super::keys::search_id;
 use super::marker_list::marker_list;
 use super::own_map::{calibration_controls, map_notes, own_map_hint};
 use super::own_pins::pin_list;
-use super::route_line::travel_choice;
-use super::super::chips::{choice, toggle};
+use super::route_line::{order_choice, travel_choice};
+use super::super::chips::{NamePicker, choice, toggle};
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, ShownMap};
-use crate::capabilities::world_map::Danger;
+use crate::capabilities::world_map::regions::Tally;
+use crate::capabilities::world_map::{Danger, MarkerState};
 
 /// One line of the controls at the bottom.
 const LINE_HEIGHT: f32 = 22.0;
@@ -30,9 +31,8 @@ const CONTROLS_PANEL: &str = "map_calibration";
 /// The part the controls at the bottom may take before they scroll.
 const CONTROLS_SHARE: f32 = 0.5;
 
-/// The box that picks a person, and the list that opens from it.
-const PERSON_WIDTH: f32 = 128.0;
-const PEOPLE_HEIGHT: f32 = 460.0;
+/// The boxes that pick a person and a region.
+const PICKER_WIDTH: f32 = 128.0;
 
 /// The room of the icons in the search field.
 const FIELD_ICON: f32 = 28.0;
@@ -157,8 +157,29 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             // Remembered from a package that told a story; nothing here could take it back.
             panel.only_now = false;
         }
+        region_choice(ui, panel, map);
         person_choice(ui, panel, map);
     });
+}
+
+/// Which city or county is shown.
+fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+{
+    let tallies = map.model.regions();
+    let regions: Vec<(&str, Tally)> = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
+    // One name for the whole map tells nothing apart.
+    if regions.len() < 2
+    {
+        panel.region = None;
+        return;
+    }
+    let before = panel.region.clone();
+    let picker = NamePicker { id: "map_region", width: PICKER_WIDTH, any: "Everywhere", before: "" };
+    picker.show(ui, &mut panel.region, &regions).on_hover_text("Only what lies in one city or region, and how much of it is done");
+    if panel.region != before
+    {
+        panel.fit_wanted = true;
+    }
 }
 
 /// Whose missions are shown.
@@ -171,21 +192,17 @@ fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
         return;
     }
     let chosen = panel.person.clone();
-    let text = chosen.as_deref().map_or_else(|| return "From anyone".to_string(), |person| return format!("From {person}"));
-    let list = egui::ComboBox::from_id_salt("map_person").selected_text(text).width(PERSON_WIDTH).truncate().height(PEOPLE_HEIGHT);
-    let shown = list.show_ui(ui, |ui| {
-        ui.selectable_value(&mut panel.person, None, "From anyone");
-        for person in people
+    let done_for = |person: &str| {
+        let mut tally = Tally::default();
+        for marker in map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person) && !marker.is_left_out)
         {
-            let given = map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person));
-            let (all, left) = given.fold((0usize, 0usize), |(all, left), marker| {
-                return (all.saturating_add(1), left.saturating_add(usize::from(marker.is_open())));
-            });
-            let count = if left == 0 { "all done".to_string() } else { format!("{left} of {all} left") };
-            ui.selectable_value(&mut panel.person, Some(person.to_string()), format!("{person}   {count}"));
+            tally.count(marker.state == MarkerState::Done);
         }
-    });
-    shown.response.on_hover_text("Only the missions that one person gives");
+        return tally;
+    };
+    let people: Vec<(&str, Tally)> = people.into_iter().map(|person| return (person, done_for(person))).collect();
+    let picker = NamePicker { id: "map_person", width: PICKER_WIDTH, any: "From anyone", before: "From " };
+    picker.show(ui, &mut panel.person, &people).on_hover_text("Only the missions that one person gives");
     if panel.person != chosen
     {
         panel.fit_wanted = panel.person.is_some();
@@ -221,40 +238,50 @@ fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> 
         {
             action = route_button(ui, map).or(action.take());
         }
+        if map.can_place_markers() && map.model.closed.iter().any(|area| return area.danger >= Danger::Police)
+        {
+            action = closed_choice(ui, panel).or(action.take());
+        }
     });
-    if map.can_place_markers()
+    if map.can_place_markers() && panel.route.is_none()
     {
         action = route_settings(ui, panel, map).or(action);
     }
     return action;
 }
 
-/// How routes are travelled, and whether they lead where the police waits.
-fn route_settings(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+/// How a route is travelled and in which order. A planned one has these choices
+/// in its bar, where each order shows its time.
+fn route_settings(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
     let mut action = None;
-    let has_closed = map.model.closed.iter().any(|area| return area.danger >= Danger::Police);
     ui.horizontal_wrapped(|ui| {
         if let Some(travel) = travel_choice(ui, map, panel.travel)
         {
-            action = Some(MapAction::TravelBy(travel));
+            action = Some(MapAction::TravelBy(travel, panel.order));
         }
-        if has_closed
+        if map.model.has_roads()
         {
-            let was = panel.through_closed;
-            let hint = "Routes leave out what lies where the police hunts you now. Turn this on to go there all the same.";
-            if icon_toggle(ui, Icon::Warning, "Into closed areas", was).on_hover_text(hint).clicked()
-            {
-                panel.through_closed = !was;
-            }
-            if panel.through_closed != was
-                && let Some(route) = &panel.route
-            {
-                action = Some(MapAction::PlanRoute(route.here()));
-            }
+            ui.separator();
+        }
+        if let Some(order) = order_choice(ui, map, panel.order, &[])
+        {
+            action = Some(MapAction::TravelBy(panel.travel, order));
         }
     });
     return action;
+}
+
+/// Whether routes lead where the police waits.
+fn closed_choice(ui: &mut egui::Ui, panel: &mut MapPanelState) -> Option<MapAction>
+{
+    let hint = "Routes leave out what lies where the police hunts you now. Turn this on to go there all the same.";
+    if !icon_toggle(ui, Icon::Warning, "Into closed areas", panel.through_closed).on_hover_text(hint).clicked()
+    {
+        return None;
+    }
+    panel.through_closed = !panel.through_closed;
+    return panel.route.as_ref().map(|route| return MapAction::PlanRoute(route.here()));
 }
 
 /// Plan a route through what is shown and missing.
@@ -299,9 +326,10 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
     let pins = panel.pins.pins().len();
     let hidden = hidden_markers(panel, map).len();
+    let categories = listed_layers(panel, map).len();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(map.model.layout.layers.len()));
+        choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(categories));
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown));
         choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))
             .on_hover_text("Places you marked yourself. They are kept for this game, whatever the save.");

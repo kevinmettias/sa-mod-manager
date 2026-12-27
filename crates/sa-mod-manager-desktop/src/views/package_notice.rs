@@ -3,6 +3,7 @@
 //! tabs when no game package is, because no save can be read without one.
 
 use eframe::egui;
+use super::cards::fold;
 use super::super::window::ManagerWindow;
 use super::CARD_VERTICAL_GAP;
 use super::error_banner::{ERROR_BANNER_BLUE, ERROR_BANNER_GREEN, ERROR_BANNER_RED};
@@ -37,7 +38,7 @@ impl ManagerWindow
         let color = egui::Color32::from_rgb(ERROR_BANNER_RED, ERROR_BANNER_GREEN, ERROR_BANNER_BLUE);
         let heading = egui::RichText::new(format!("Game packages that are not loaded: {}", names.join(", "))).color(color);
         egui::TopBottomPanel::top("unloaded_packages").show(ctx, |ui| {
-            egui::CollapsingHeader::new(heading).id_salt("unloaded_packages_reasons").show(ui, |ui| {
+            fold(heading).id_salt("unloaded_packages_reasons").show(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(REASONS_MAX_HEIGHT).show(ui, |ui| {
                     for problem in &unloaded
                     {

@@ -20,6 +20,7 @@ mod completion_panel;
 mod map_closed;
 mod map_panel;
 mod map_camera;
+mod map_look;
 mod map_picture;
 mod map_pins;
 mod map_route;
@@ -61,6 +62,7 @@ pub(super) use self::map_panel::{DistrictLabel, MapListing, MapPanelState, MapRe
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;
 pub(super) use self::map_camera::MapCamera;
+pub(super) use self::map_look::MapLook;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
 pub(super) use self::map_pins::PinBoard;
 pub(super) use self::map_route::{MapRoute, RouteStop};

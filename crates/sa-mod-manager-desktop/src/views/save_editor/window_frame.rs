@@ -1,6 +1,7 @@
 //! The Save Editor window itself: its frame, the top bar with the loaded save, and the status line.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::ROW_HEIGHT;
 use super::super::super::window::{SaveEditorState, SaveEditorTab};
 use super::super::state_marks::state_color;
@@ -99,13 +100,13 @@ pub(in crate::views) fn save_editor_top_bar(
         }
         if !loaded.regions.is_empty()
         {
-            ui.collapsing(format!("Regions ({})", loaded.regions.len()), |ui| {
+            fold(format!("Regions ({})", loaded.regions.len())).show(ui, |ui| {
                 note_list(ui, "save_editor_regions", &loaded.regions);
             });
         }
         if !loaded.notes.is_empty()
         {
-            ui.collapsing(format!("Parser notes ({})", loaded.notes.len()), |ui| {
+            fold(format!("Parser notes ({})", loaded.notes.len())).show(ui, |ui| {
                 note_list(ui, "save_editor_notes", &loaded.notes);
             });
         }

@@ -4,7 +4,7 @@ use eframe::egui;
 use std::path::Path;
 use super::ChecklistAction;
 use super::story_card::item_link;
-use super::super::cards::{card, heading};
+use super::super::cards::{card, fold, heading};
 use super::super::human_datetime;
 use super::super::icons::Icon;
 use super::super::super::window::{Checklist, SincePanelState};
@@ -77,7 +77,7 @@ fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelStat
         shown.items.iter().partition(|item| return item.is_done);
     let mut action = None;
     let title = if shown.is_later { "What changed until that save" } else { "What changed since that save" };
-    egui::CollapsingHeader::new(title).id_salt("since_changes").show(ui, |ui| {
+    fold(title).id_salt("since_changes").show(ui, |ui| {
         for (title, items) in [("Done", done), ("No longer done", undone)]
         {
             if items.is_empty()

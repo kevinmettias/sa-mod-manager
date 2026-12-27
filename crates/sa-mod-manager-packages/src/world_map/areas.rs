@@ -1,9 +1,11 @@
-//! Which district a place is in: the smallest named outline around it.
+//! Which region a place is in, the city or county or borough, and which district
+//! of it.
 
 use super::NamedArea;
+use std::collections::BTreeMap;
 
-/// The districts of one game, ready to be asked. The smallest come first, so
-/// that a neighbourhood goes before the city around it.
+/// The districts of one game, ready to be asked. The smallest outlines come
+/// first, so that a neighbourhood goes before the city around it.
 #[derive(Debug, Default)]
 pub(crate) struct Districts
 {
@@ -17,6 +19,9 @@ struct Outline
     corners: Vec<[f64; 2]>,
     /// Twice the surface; only compared.
     size: f64,
+    /// The same of every outline with this name together. A region can be made
+    /// of several, of which one is smaller than a district in it.
+    whole: f64,
 }
 
 /// Where the name of a district is written on the map.
@@ -66,21 +71,44 @@ impl Districts
             .into_iter()
             .map(|area| {
                 let size = double_surface(&area.outline);
-                return Outline { name: area.name, corners: area.outline, size };
+                return Outline { name: area.name, corners: area.outline, size, whole: 0.0 };
             })
             .collect();
+        let mut wholes: BTreeMap<String, f64> = BTreeMap::new();
+        for outline in &outlines
+        {
+            *wholes.entry(outline.name.clone()).or_default() += outline.size;
+        }
+        for outline in &mut outlines
+        {
+            outline.whole = wholes.get(&outline.name).copied().unwrap_or_default();
+        }
         outlines.sort_by(|left, right| return left.size.total_cmp(&right.size));
         return Self { outlines };
     }
 
-    /// The name of the district a place is in; none for a place outside all.
+    /// The name of the district a place is in: the smallest outline around it in
+    /// its region, and the region itself where it has none there. None for a
+    /// place outside all.
     pub(super) fn name_at(&self, place: [f64; 2]) -> Option<&str>
     {
-        return self
-            .outlines
-            .iter()
-            .find(|outline| return is_inside(&outline.corners, place))
-            .map(|outline| return outline.name.as_str());
+        let region = self.region_at(place)?;
+        let within = self.around(place).find(|outline| return outline.name != region);
+        return Some(within.map_or(region, |outline| return outline.name.as_str()));
+    }
+
+    /// The name of the region a place is in: the city or the county that the
+    /// district is a part of, or the district itself where it is part of none.
+    pub(super) fn region_at(&self, place: [f64; 2]) -> Option<&str>
+    {
+        let largest = self.around(place).max_by(|one, other| return one.whole.total_cmp(&other.whole));
+        return largest.map(|outline| return outline.name.as_str());
+    }
+
+    /// Every outline around a place, the smallest first.
+    fn around(&self, place: [f64; 2]) -> impl Iterator<Item = &Outline>
+    {
+        return self.outlines.iter().filter(move |outline| return is_inside(&outline.corners, place));
     }
 }
 
@@ -135,6 +163,35 @@ mod tests
         assert_eq!(districts.name_at([20.0, 20.0]), Some("Harbour"));
         assert_eq!(districts.name_at([50.0, 50.0]), Some("City"));
         assert_eq!(districts.name_at([-1.0, 50.0]), None, "outside every district");
+    }
+
+    #[test]
+    fn a_region_is_the_largest_district_around_a_place()
+    {
+        let districts = Districts::new(vec![
+            area("City", &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]),
+            area("Harbour", &[[10.0, 10.0], [30.0, 10.0], [30.0, 30.0], [10.0, 30.0]]),
+            area("Lighthouse", &[[12.0, 12.0], [14.0, 12.0], [14.0, 14.0], [12.0, 14.0]]),
+            area("Island", &[[200.0, 0.0], [220.0, 0.0], [220.0, 20.0], [200.0, 20.0]]),
+        ]);
+        assert_eq!(districts.region_at([13.0, 13.0]), Some("City"));
+        assert_eq!(districts.region_at([210.0, 10.0]), Some("Island"), "it is part of nothing larger");
+        assert_eq!(districts.region_at([-1.0, 50.0]), None);
+    }
+
+    #[test]
+    fn a_region_of_several_parts_can_have_one_that_is_smaller_than_a_district()
+    {
+        let districts = Districts::new(vec![
+            area("City", &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]),
+            area("City", &[[100.0, 0.0], [110.0, 0.0], [110.0, 100.0], [100.0, 100.0]]),
+            area("Harbour", &[[70.0, 10.0], [110.0, 10.0], [110.0, 60.0], [70.0, 60.0]]),
+        ]);
+        for place in [[80.0, 20.0], [105.0, 20.0]]
+        {
+            assert_eq!((districts.name_at(place), districts.region_at(place)), (Some("Harbour"), Some("City")), "{place:?}");
+        }
+        assert_eq!(districts.name_at([105.0, 90.0]), Some("City"), "no district is there");
     }
 
     #[test]

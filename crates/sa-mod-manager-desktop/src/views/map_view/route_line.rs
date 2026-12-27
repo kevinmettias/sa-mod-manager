@@ -9,7 +9,7 @@ use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
 use crate::capabilities::world_map::roads::{Aim, Leg};
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
 use crate::capabilities::world_map::schema::RoadsSpec;
 
 const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
@@ -165,7 +165,15 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                 ui.separator();
                 if let Some(travel) = travel_choice(ui, map, route.travel())
                 {
-                    action = Some(MapAction::TravelBy(travel));
+                    action = Some(MapAction::TravelBy(travel, route.order()));
+                }
+                if !route.orders().is_empty()
+                {
+                    ui.separator();
+                    if let Some(order) = order_choice(ui, map, route.order(), route.orders())
+                    {
+                        action = Some(MapAction::TravelBy(route.travel(), order));
+                    }
                 }
                 if labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map").clicked()
                 {
@@ -227,6 +235,45 @@ pub(super) fn travel_choice(ui: &mut egui::Ui, map: &ShownMap, travel: Travel) -
             .on_hover_text("The fewest metres: it takes the small roads through towns");
     }
     return (chosen != travel).then_some(chosen);
+}
+
+/// Which stop comes after which. With a planned route each order has its time
+/// behind its name. Returns what was chosen anew.
+pub(super) fn order_choice(ui: &mut egui::Ui, map: &ShownMap, order: StopOrder, figures: &[OrderFigures]) -> Option<StopOrder>
+{
+    let mut chosen = None;
+    ui.spacing_mut().item_spacing.x = 4.0;
+    for (own, name, hint) in [
+        (StopOrder::Mixed, "Mixed", "The least travel: whatever lies next to each other is done together."),
+        (StopOrder::KindByKind, "One kind at a time", "All of one category, then all of the next: more travel, and you stay with one activity."),
+    ]
+    {
+        let figures = figures.iter().find(|figures| return figures.order == own);
+        let mut chip = Chip::new(name, order == own);
+        if let Some(OrderFigures { length, seconds, .. }) = figures
+        {
+            chip = chip.count(seconds.map_or_else(|| return length_in_words(map, *length), time_in_words));
+        }
+        let response = chip.show(ui).on_hover_ui(|ui| {
+            ui.label(hint);
+            if let Some(figures) = figures
+            {
+                ui.label(theme::muted(ui, order_in_words(map, figures)));
+            }
+        });
+        if response.clicked() && order != own
+        {
+            chosen = Some(own);
+        }
+    }
+    return chosen;
+}
+
+/// `47.7 km, about 1 h 11 min, 38 changes of activity`.
+fn order_in_words(map: &ShownMap, figures: &OrderFigures) -> String
+{
+    let time = figures.seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
+    return format!("{}{time}, {}", length_in_words(map, figures.length), figures.changes_in_words());
 }
 
 fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>

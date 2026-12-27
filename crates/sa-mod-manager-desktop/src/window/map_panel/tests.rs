@@ -33,6 +33,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         state,
         world,
         area: None,
+        region: None,
         standing: None,
         person: None,
         is_left_out: false,
@@ -118,6 +119,23 @@ fn markers_are_filtered_by_category_state_and_name()
     panel.only_missing = false;
     panel.search = " WALL ".to_string();
     assert_eq!(names(&panel, &map), ["Harbour wall"]);
+}
+
+#[test]
+fn a_region_shows_only_what_lies_in_it_and_is_a_filter()
+{
+    let mut map = sample_map();
+    if let Some(first) = map.model.markers.first_mut()
+    {
+        first.region = Some("Harbour".to_string());
+    }
+    let mut panel = MapPanelState { region: Some("Harbour".to_string()), ..MapPanelState::default() };
+    assert_eq!(names(&panel, &map), ["Harbour wall"]);
+    panel.region = Some(crate::capabilities::world_map::regions::ELSEWHERE.to_string());
+    assert_eq!(names(&panel, &map), ["Hilltop", "Bridge"], "what has no place is not elsewhere");
+    assert!(panel.is_filtered());
+    panel.clear_filters();
+    assert_eq!(names(&panel, &map).len(), 4);
 }
 
 #[test]

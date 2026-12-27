@@ -3,7 +3,7 @@
 use crate::progress::{ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
-use crate::world_map::route::{Ways, stops_through};
+use crate::world_map::route::{StopOrder, Ways, stops_through};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
 use crate::world_map::{ClosedArea, Danger, Opening};
@@ -82,6 +82,7 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 state: MarkerState::Unknown,
                 world: Some([f64::from(u32::try_from(markers.len()).expect("a few")), 0.0]),
                 area: None,
+                region: None,
                 standing: None,
                 person: None,
                 is_left_out: false,
@@ -122,7 +123,7 @@ fn what_a_save_only_counts_stays_open_until_all_of_it_is_done()
     let some = markers(&progress, &report);
     assert_eq!(open_ids(&some), ["car-0", "car-1", "car-2", "home-1", "home-2"], "which car is delivered is not told");
     assert!(some.iter().take(3).all(|marker| return marker.state == MarkerState::Unknown && marker.is_perhaps_missing));
-    assert_eq!(stops_through(&Ways::Air { speed: None }, [0.0, 0.0], some.iter()).len(), 5, "a route leads there");
+    assert_eq!(stops_through(&Ways::Air { speed: None }, [0.0, 0.0], StopOrder::Mixed, some.iter()).len(), 5, "a route leads there");
     let map = model(report, some);
     assert_eq!(map.category_counts(), [("cars", 3, 1, 2), ("homes", 3, 1, 2)], "the save's own count is told");
 

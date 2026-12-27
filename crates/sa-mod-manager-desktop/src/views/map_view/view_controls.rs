@@ -133,6 +133,8 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
                     .on_hover_text("Where the police hunts you at this point of the story, or roads are barred");
                 panel.closed_hidden = !is_drawn;
             }
+            ui.checkbox(&mut panel.original_colors, "The map's own colours")
+                .on_hover_text("Without it the picture is dimmed, so markers and names stand out");
             ui.separator();
             for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
             {

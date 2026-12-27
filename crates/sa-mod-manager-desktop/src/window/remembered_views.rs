@@ -3,7 +3,7 @@
 //! way it was left.
 
 use super::{ChecklistFilter, ChecklistGrouping, ManagerWindow};
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use eframe::egui::pos2;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -32,6 +32,9 @@ pub(crate) struct GameView
     ungrouped: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     names_hidden: bool,
+    /// The picture has the game's own colours.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    original_colors: bool,
     /// The closed areas are not drawn.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     closed_hidden: bool,
@@ -41,6 +44,14 @@ pub(crate) struct GameView
     /// How routes are travelled, unless it is the usual way.
     #[serde(skip_serializing_if = "String::is_empty")]
     travel: String,
+    /// Which stop of a route comes after which, unless it is the usual order.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    order: String,
+    /// The city or county that the map shows, and the one the checklist lists.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    map_region: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    listed_region: Option<String>,
     /// The zoom and the middle of the map, unless all of it was shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     looked_at: Option<(f32, [f32; 2])>,
@@ -134,6 +145,7 @@ fn grouping_name(grouping: ChecklistGrouping) -> &'static str
     {
         ChecklistGrouping::Category => "",
         ChecklistGrouping::Area => "district",
+        ChecklistGrouping::Region => "region",
         ChecklistGrouping::Nearest => "nearest",
         ChecklistGrouping::Story => "story",
         ChecklistGrouping::Person => "person",
@@ -145,6 +157,7 @@ fn grouping_named(name: &str) -> ChecklistGrouping
     return match name
     {
         "district" => ChecklistGrouping::Area,
+        "region" => ChecklistGrouping::Region,
         "nearest" => ChecklistGrouping::Nearest,
         "story" => ChecklistGrouping::Story,
         "person" => ChecklistGrouping::Person,
@@ -182,9 +195,13 @@ impl ManagerWindow
             list_folded: map.list_folded,
             ungrouped: map.ungrouped,
             names_hidden: map.names_hidden,
+            original_colors: map.original_colors,
             closed_hidden: map.closed_hidden,
             through_closed: map.through_closed,
             travel: if map.travel == Travel::default() { String::new() } else { map.travel.id().to_string() },
+            order: if map.order == StopOrder::default() { String::new() } else { map.order.id().to_string() },
+            map_region: map.region.clone(),
+            listed_region: self.completion.region.clone(),
             looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
@@ -202,9 +219,13 @@ impl ManagerWindow
         self.map_panel.list_folded = view.list_folded;
         self.map_panel.ungrouped = view.ungrouped;
         self.map_panel.names_hidden = view.names_hidden;
+        self.map_panel.original_colors = view.original_colors;
         self.map_panel.closed_hidden = view.closed_hidden;
         self.map_panel.through_closed = view.through_closed;
         self.map_panel.travel = Travel::from_id(&view.travel).unwrap_or_default();
+        self.map_panel.order = StopOrder::from_id(&view.order).unwrap_or_default();
+        self.map_panel.region = view.map_region;
+        self.completion.region = view.listed_region;
         self.map_panel.camera = Default::default();
         if let Some((zoom, [x, y])) = view.looked_at
         {

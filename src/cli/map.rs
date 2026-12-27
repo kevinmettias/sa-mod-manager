@@ -4,11 +4,12 @@ use crate::capabilities::progress::{ItemStanding, ManualMarks};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::progress::{default_save, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
 
+mod regions;
 mod route;
 
 #[derive(Debug)]
@@ -24,12 +25,18 @@ struct MapArguments
     open: bool,
     /// Only the markers of these categories; empty for all of them.
     categories: Vec<String>,
+    /// Only the markers in this city or county.
+    region: Option<String>,
+    /// Say how much is done in each region.
+    regions: bool,
     /// List the missing markers as a way to go.
     route: bool,
     /// Where the way starts instead of where the player saved.
     from: Option<[f64; 2]>,
     /// By land or by air; the fastest way over the roads when it is not said.
     travel: Option<Travel>,
+    /// Which stop comes after which; mixed when it is not said.
+    order: Option<StopOrder>,
     /// Go through the closed areas as well.
     through_closed: bool,
 }
@@ -110,10 +117,19 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         filtered.retain(|marker| return arguments.categories.contains(&marker.category));
     }
+    if let Some(region) = &arguments.region
+    {
+        let region = self::regions::region_named(&model, region)?;
+        filtered.retain(|marker| return marker.is_in_region(&region));
+    }
     if arguments.now
     {
         story_of(&model.progress)?;
         filtered.retain(|marker| return marker.can_be_done_now());
+    }
+    if arguments.regions
+    {
+        return self::regions::print_regions(&model, &place, arguments.json);
     }
     if arguments.route
     {
@@ -246,9 +262,12 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut json = false;
     let mut open = false;
     let mut categories: Vec<String> = Vec::new();
+    let mut region = None;
+    let mut regions = false;
     let mut route = false;
     let mut from: Option<[f64; 2]> = None;
     let mut travel = None;
+    let mut order = None;
     let mut through_closed = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -268,6 +287,11 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                 marker_spec_parts(&value)?;
                 marker = Some(value);
             }
+            "--region" =>
+            {
+                region = Some(iter.next().ok_or_else(|| return usage_error("--region requires the name of a city or region"))?);
+            }
+            "--regions" => regions = true,
             "--route" => route = true,
             "--through-closed" => through_closed = true,
             "--by" =>
@@ -277,6 +301,14 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                     return Err(usage_error("--by requires fastest, shortest or air"));
                 };
                 travel = Some(self::route::travel_from(&value)?);
+            }
+            "--order" =>
+            {
+                let Some(value) = iter.next() else
+                {
+                    return Err(usage_error("--order requires mixed or by-kind"));
+                };
+                order = Some(self::route::order_from(&value)?);
             }
             "--from" =>
             {
@@ -330,13 +362,20 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
         }
     }
-    if (from.is_some() || travel.is_some() || through_closed) && !route
+    if (from.is_some() || travel.is_some() || order.is_some() || through_closed) && !route
     {
-        return Err(usage_error("--from, --by and --through-closed belong to --route"));
+        return Err(usage_error("--from, --by, --order and --through-closed belong to --route"));
     }
-    if open && (only_missing || now || search.is_some() || !categories.is_empty())
+    if open && (only_missing || now || search.is_some() || region.is_some() || !categories.is_empty())
     {
-        return Err(usage_error("--open shows the map in the window; --search, --category, --only-missing and --now filter the list here"));
+        return Err(usage_error(
+            "--open shows the map in the window; --search, --category, --region, --only-missing and --now filter the list here",
+        ));
+    }
+    let is_filtered = only_missing || now || search.is_some() || region.is_some() || !categories.is_empty();
+    if regions && (is_filtered || route || open || marker.is_some())
+    {
+        return Err(usage_error("--regions counts every marker of the save; it goes with --json alone"));
     }
     if route && (open || marker.is_some())
     {
@@ -351,9 +390,12 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         json,
         open,
         categories,
+        region,
+        regions,
         route,
         from,
         travel,
+        order,
         through_closed,
     });
 }
@@ -482,19 +524,26 @@ mod tests
     fn a_route_takes_its_start_and_its_categories()
     {
         let parsed = parse_map_arguments(args(&[
-            "--route", "--from", "-10.5, 20", "--category", "tags", "--category", "oysters", "--by", "air", "save.b",
+            "--route", "--from", "-10.5, 20", "--category", "tags", "--category", "oysters", "--by", "air", "--order",
+            "by-kind", "save.b",
         ]))
         .expect("map arguments parse");
         assert!(parsed.route);
         assert_eq!(parsed.from, Some([-10.5, 20.0]));
         assert_eq!(parsed.categories, ["tags", "oysters"]);
         assert_eq!(parsed.travel, Some(Travel::Air));
+        assert_eq!(parsed.order, Some(StopOrder::KindByKind));
         for wrong in [
             &["--route", "--from", "12"][..],
             &["--route", "--from", "a,b"],
             &["--from", "1,2"],
             &["--by", "air"],
             &["--route", "--by", "boat"],
+            &["--order", "by-kind"],
+            &["--region"],
+            &["--regions", "--region", "Harbour"],
+            &["--regions", "--route"],
+            &["--route", "--order", "random"],
             &["--through-closed"],
             &["--route", "--open"],
             &["--open", "--category", "tags"],
@@ -559,6 +608,7 @@ position = { codec = "demo.positions" }
                 state: MarkerState::Missing,
                 world: Some([10.0, 20.0]),
                 area: Some("Harbour".to_string()),
+                region: Some("Harbour".to_string()),
                 standing: None,
                 person: None,
                 is_left_out: false,

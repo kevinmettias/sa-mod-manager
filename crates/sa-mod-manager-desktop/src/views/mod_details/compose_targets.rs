@@ -1,6 +1,7 @@
 //! The mod's content targets in the selected profile, ticked to build a compose command.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -33,7 +34,7 @@ impl ManagerWindow
         let mut skip_text: String = ui
             .data(|data| data.get_temp::<String>(skip_id))
             .unwrap_or_default();
-        egui::CollapsingHeader::new(format!("Compose assets ({})", targets.len()))
+        fold(format!("Compose assets ({})", targets.len()))
             .id_salt("mod_compose_targets")
             .default_open(false)
             .show(ui, |ui| {

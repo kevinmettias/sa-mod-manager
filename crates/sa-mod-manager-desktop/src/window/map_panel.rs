@@ -19,7 +19,7 @@ use crate::capabilities::world_map::{
     Danger, Grounded, MapMarker, WorldMapModel, calibration, closed_in, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
-use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::route::{StopOrder, Travel};
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -348,6 +348,8 @@ pub(crate) struct MapPanelState
     pub(crate) hidden_categories: BTreeSet<String>,
     /// Only what this person gives.
     pub(crate) person: Option<String>,
+    /// Only what lies in this city or county.
+    pub(crate) region: Option<String>,
     /// The list is folded away, so the map has the whole width.
     pub(crate) list_folded: bool,
     pub(crate) selected: Option<MarkerKey>,
@@ -359,6 +361,8 @@ pub(crate) struct MapPanelState
     pub(crate) ungrouped: bool,
     /// The names of the districts are not written on the map.
     pub(crate) names_hidden: bool,
+    /// The picture is drawn in the game's own colours, not in calmer ones.
+    pub(crate) original_colors: bool,
     pub(crate) calibrating: bool,
     /// The user's own pins and notes.
     pub(crate) pins: PinBoard,
@@ -366,6 +370,8 @@ pub(crate) struct MapPanelState
     pub(crate) route: Option<MapRoute>,
     /// How routes are travelled.
     pub(crate) travel: Travel,
+    /// Which stop comes after which.
+    pub(crate) order: StopOrder,
     /// Routes lead to what lies in closed areas too.
     pub(crate) through_closed: bool,
     /// The closed areas are not drawn over the map.
@@ -485,7 +491,7 @@ impl MapPanelState
             return self.shows(map, marker) && self.pins.hiding(marker).is_none() && marker.is_open() && !marker.is_shut();
         });
         let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = shown.partition(is_closed);
-        let route = MapRoute::plan(&map.model, self.travel, start, open.into_iter());
+        let route = MapRoute::plan(&map.model, (self.travel, self.order), start, open.into_iter());
         self.route = route;
         self.look_at_stop(map);
         self.notice = match (&self.route, closed.len())
@@ -504,13 +510,14 @@ impl MapPanelState
         return area.is_some_and(|area| return area.danger >= Danger::Police);
     }
 
-    /// Travel routes this way from now on, the one that is planned as well.
-    pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel)
+    /// Travel routes this way and in this order from now on, the one that is
+    /// planned as well.
+    pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel, order: StopOrder)
     {
-        self.travel = travel;
+        (self.travel, self.order) = (travel, order);
         if let Some(route) = &mut self.route
         {
-            route.travel_by(&map.model, travel);
+            route.go_on_by(&map.model, (travel, order));
         }
     }
 
@@ -540,7 +547,7 @@ impl MapPanelState
         self.notice = None;
         self.search.clear();
         self.hidden_categories.clear();
-        self.person = None;
+        (self.person, self.region) = (None, None);
         self.selected = None;
         self.route = None;
         self.menu_place = None;
@@ -574,6 +581,7 @@ impl MapPanelState
             || self.only_missing
             || self.only_now
             || self.person.is_some()
+            || self.region.is_some()
             || !self.hidden_categories.is_empty();
     }
 
@@ -581,7 +589,7 @@ impl MapPanelState
     {
         self.search.clear();
         (self.only_missing, self.only_now) = (false, false);
-        self.person = None;
+        (self.person, self.region) = (None, None);
         self.hidden_categories.clear();
     }
 
@@ -613,6 +621,7 @@ impl MapPanelState
             || (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
             || (self.person.is_some() && self.person != marker.person)
+            || self.region.as_ref().is_some_and(|region| return !marker.is_in_region(region))
             || self.pins.hiding(marker) == Some(Hiding::Invisible)
         {
             return false;

@@ -2,6 +2,7 @@
 
 use crate::actions::ModCategoryToggle;
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::ManagerWindow;
 use super::{ANALYSIS_NOTES_MAX_HEIGHT, MOD_COLORS};
 
@@ -21,7 +22,7 @@ pub(in crate::views) fn mod_details_analysis_notes(ui: &mut egui::Ui, notes: &[S
         return;
     }
     ui.separator();
-    egui::CollapsingHeader::new(format!("Analysis notes ({})", notes.len()))
+    fold(format!("Analysis notes ({})", notes.len()))
         .id_salt("mod_analysis_notes")
         .default_open(false)
         .show(ui, |ui| {

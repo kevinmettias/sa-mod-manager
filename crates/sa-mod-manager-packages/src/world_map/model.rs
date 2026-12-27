@@ -10,6 +10,7 @@ use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::places::{ItemPlaces, first_names, place_items};
+use super::regions::{RegionTallies, region_name};
 use super::roads::RoadNetwork;
 use super::route::{Travel, Ways};
 use super::schema::{
@@ -43,6 +44,9 @@ pub struct MapMarker
     /// The district it is in, by the name the game shows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub area: Option<String>,
+    /// The city or county that the district is a part of.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
     /// When it can be done, unless it is done or the package does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<ItemStanding>,
@@ -87,6 +91,13 @@ impl MapMarker
     pub fn is_open(&self) -> bool
     {
         return !self.is_left_out && (self.state == MarkerState::Missing || self.is_perhaps_missing);
+    }
+
+    /// Whether it lies in the region of this name. What has no place lies in none,
+    /// and not elsewhere either.
+    pub fn is_in_region(&self, name: &str) -> bool
+    {
+        return self.world.is_some() && region_name(self.region.as_deref()) == name;
     }
 
     /// Whether its time in the story has not come or is over.
@@ -196,6 +207,15 @@ impl WorldMapModel
         let people = self.progress.story.iter().flat_map(|story| return story.people());
         let has_marker = |name: &&str| return self.markers.iter().any(|marker| return marker.person.as_deref() == Some(*name));
         return people.map(String::as_str).filter(has_marker).collect();
+    }
+
+    /// What is done in each region, of all that has a place and is listed.
+    pub fn regions(&self) -> RegionTallies<'_>
+    {
+        let placed = self.markers.iter().filter(|marker| return marker.world.is_some() && !marker.is_left_out);
+        return RegionTallies::of(placed.map(|marker| {
+            return (marker.region.as_deref(), marker.category.as_str(), marker.state == MarkerState::Done);
+        }));
     }
 
     /// What the map lacks and why, in sentences for the user.
@@ -474,6 +494,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 state: MarkerState::Unknown,
                 world: places.worlds.get(index).copied().flatten(),
                 area: None,
+                region: None,
                 standing: None,
                 person: None,
                 is_left_out: false,
@@ -535,6 +556,7 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
     for marker in &mut markers
     {
         marker.area = marker.world.and_then(|world| return districts.name_at(world)).map(str::to_string);
+        marker.region = marker.world.and_then(|world| return districts.region_at(world)).map(str::to_string);
     }
     let mut doors = BTreeMap::new();
     for door in context.layout.players.iter().filter_map(|player| return player.inside.as_ref())

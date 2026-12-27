@@ -3,7 +3,7 @@
 
 mod order;
 
-use self::order::{Costs, cheapest_order};
+use self::order::{Costs, cheapest_order, order_kind_by_kind};
 use super::MapMarker;
 use super::roads::{Aim, Leg, RoadWays};
 
@@ -92,14 +92,52 @@ pub struct Stop<'m>
     pub markers: Vec<&'m MapMarker>,
 }
 
-/// The way from `start` through the places of `markers` where something is
-/// missing that can be done at this point of the story. Markers at one place are
-/// one stop. It ends at the last one and does not lead back.
-pub fn stops_through<'m>(
-    ways: &Ways<'_>,
-    start: [f64; 2],
-    markers: impl Iterator<Item = &'m MapMarker>,
-) -> Vec<Stop<'m>>
+impl<'m> Stop<'m>
+{
+    /// The category that is done here; the first, where there are several.
+    #[must_use]
+    pub fn kind(&self) -> &'m str
+    {
+        return self.markers.first().map_or("", |marker| return marker.category.as_str());
+    }
+}
+
+/// What decides which stop comes after which.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StopOrder
+{
+    /// Only the way: whatever lies next to each other is done together.
+    #[default]
+    Mixed,
+    /// Every stop of a category before the first of the next. The way is longer,
+    /// and one kind of thing is done at a time.
+    KindByKind,
+}
+
+impl StopOrder
+{
+    pub const ALL: [Self; 2] = [Self::Mixed, Self::KindByKind];
+
+    #[must_use]
+    pub fn id(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Mixed => "mixed",
+            Self::KindByKind => "by-kind",
+        };
+    }
+
+    #[must_use]
+    pub fn from_id(id: &str) -> Option<Self>
+    {
+        return Self::ALL.into_iter().find(|order| return order.id() == id);
+    }
+}
+
+/// The places of `markers` where something is missing that can be done at this
+/// point of the story. Markers at one place are one stop.
+pub fn open_stops<'m>(markers: impl Iterator<Item = &'m MapMarker>) -> Vec<Stop<'m>>
 {
     let mut stops: Vec<Stop<'m>> = Vec::new();
     for marker in markers.filter(|marker| return marker.is_open() && !marker.is_shut())
@@ -114,17 +152,95 @@ pub fn stops_through<'m>(
             None => stops.push(Stop { world, markers: vec![marker] }),
         }
     }
-    let places: Vec<[f64; 2]> = stops.iter().map(|stop| return stop.world).collect();
-    return order_to_visit(ways, start, &places).into_iter().filter_map(|place| return stops.get(place).cloned()).collect();
+    return stops;
 }
 
-/// These places by their number, in the order in which to visit them from `start`.
-#[must_use]
-pub fn order_to_visit(ways: &Ways<'_>, start: [f64; 2], places: &[[f64; 2]]) -> Vec<usize>
+/// What it costs to go between a start and some places, each of a kind. Finding
+/// that out takes most of the time, so each order is asked of the same one.
+pub struct Itinerary
 {
-    let all: Vec<[f64; 2]> = std::iter::once(start).chain(places.iter().copied()).collect();
-    let order = cheapest_order(&Costs(ways.costs_between(&all)));
-    return order.into_iter().filter_map(|place| return place.checked_sub(1)).collect();
+    table: Vec<Vec<f64>>,
+    kinds: Vec<usize>,
+}
+
+impl Itinerary
+{
+    /// The kinds are only compared: the same text is the same kind.
+    #[must_use]
+    pub fn new(ways: &Ways<'_>, start: [f64; 2], places: &[([f64; 2], &str)]) -> Self
+    {
+        let all: Vec<[f64; 2]> = std::iter::once(start).chain(places.iter().map(|(place, _)| return *place)).collect();
+        let mut names: Vec<&str> = Vec::new();
+        let mut number_of = |kind| {
+            return names.iter().position(|name| return *name == kind).unwrap_or_else(|| {
+                names.push(kind);
+                return names.len().saturating_sub(1);
+            });
+        };
+        let kinds = std::iter::once(0).chain(places.iter().map(|(_, kind)| return number_of(kind))).collect();
+        return Self { table: ways.costs_between(&all), kinds };
+    }
+
+    /// The places by their number, in the order in which to visit them. The way
+    /// ends at the last one and does not lead back.
+    #[must_use]
+    pub fn in_order(&self, order: StopOrder) -> Vec<usize>
+    {
+        let costs = Costs::new(self.table.clone(), self.kinds.clone());
+        let way = match order
+        {
+            StopOrder::Mixed => cheapest_order(&costs),
+            StopOrder::KindByKind => order_kind_by_kind(costs),
+        };
+        return way.into_iter().filter_map(|place| return place.checked_sub(1)).collect();
+    }
+}
+
+/// The way from `start` through the stops that are open among `markers`.
+pub fn stops_through<'m>(
+    ways: &Ways<'_>,
+    start: [f64; 2],
+    order: StopOrder,
+    markers: impl Iterator<Item = &'m MapMarker>,
+) -> Vec<Stop<'m>>
+{
+    let stops = open_stops(markers);
+    let places: Vec<([f64; 2], &str)> = stops.iter().map(|stop| return (stop.world, stop.kind())).collect();
+    let way = Itinerary::new(ways, start, &places).in_order(order);
+    return way.into_iter().filter_map(|place| return stops.get(place).cloned()).collect();
+}
+
+/// What a whole way is like with its stops in one order.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OrderFigures
+{
+    pub order: StopOrder,
+    pub length: f64,
+    pub seconds: Option<f64>,
+    /// How often the next stop is of another kind.
+    pub changes: usize,
+}
+
+impl OrderFigures
+{
+    /// The figures of these legs, which lead to stops of these kinds.
+    pub fn of<'l>(order: StopOrder, legs: impl IntoIterator<Item = &'l Leg>, kinds: &[&str]) -> Self
+    {
+        let (length, seconds) = length_and_time(legs);
+        let changes = kinds.iter().zip(kinds.iter().skip(1)).filter(|(one, other)| return one != other).count();
+        return Self { order, length, seconds, changes };
+    }
+
+    /// `1 change of activity`.
+    #[must_use]
+    pub fn changes_in_words(&self) -> String
+    {
+        return match self.changes
+        {
+            1 => "1 change of activity".to_string(),
+            changes => format!("{changes} changes of activity"),
+        };
+    }
 }
 
 /// How long a whole way is, and how long it takes when every part of it says.

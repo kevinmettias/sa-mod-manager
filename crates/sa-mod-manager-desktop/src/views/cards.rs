@@ -1,11 +1,14 @@
 //! Cards: the raised plates that hold one thing each, and their headings.
 
-use eframe::egui::{self, CornerRadius, Margin, Stroke};
+use eframe::egui::{self, CornerRadius, Margin, Shape, Stroke, pos2};
 use super::super::theme::{self, colors};
 use super::icons::{ICON_SIDE, Icon};
 
 /// The room between two cards.
 pub(super) const CARD_GAP: f32 = 10.0;
+
+/// Half the height of the mark that says whether something is folded in.
+const FOLD_MARK: f32 = 4.2;
 
 /// One plate over the ground of the page, as wide as there is room.
 pub(super) fn card<Drawn>(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Drawn
@@ -39,6 +42,26 @@ pub(super) fn heading(ui: &mut egui::Ui, icon: Icon, text: &str)
     let color = colors(ui).accent;
     icon.show(ui, ICON_SIDE, color);
     ui.label(theme::strong(ui, text, theme::SUBTITLE_SIZE));
+}
+
+/// What folds in under its title until somebody wants to see it.
+pub(super) fn fold(title: impl Into<egui::WidgetText>) -> egui::CollapsingHeader
+{
+    return egui::CollapsingHeader::new(title).icon(|ui, openness, response| {
+        let colors = colors(ui);
+        let color = if response.hovered() || response.has_focus() { colors.text } else { colors.muted };
+        paint_fold_mark(ui.painter(), response.rect.center(), openness, color);
+    });
+}
+
+/// A chevron that points at the title, and turns down to what is open.
+pub(super) fn paint_fold_mark(painter: &egui::Painter, middle: egui::Pos2, openness: f32, color: egui::Color32)
+{
+    let (sine, cosine) = (openness * std::f32::consts::FRAC_PI_2).sin_cos();
+    let points = [[-0.5_f32, -1.0_f32], [0.5, 0.0], [-0.5, 1.0]].map(|[x, y]| {
+        return pos2(middle.x + (x * cosine - y * sine) * FOLD_MARK, middle.y + (x * sine + y * cosine) * FOLD_MARK);
+    });
+    painter.add(Shape::line(points.to_vec(), Stroke::new(1.6_f32, color)));
 }
 
 /// A small heading over a part of a panel.

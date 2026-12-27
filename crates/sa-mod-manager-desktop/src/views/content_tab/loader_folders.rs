@@ -3,6 +3,7 @@
 //! between folders.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::{ContentViewContext, FolderLoaderLogSummary, UI_SMALL_GAP, ContentEntry, loader_conflicts, CONTENT_GRID_COLUMNS};
 
 /// A compact "what ModLoader actually did last run" panel from `modloader.log`:
@@ -34,7 +35,7 @@ pub(in crate::views) fn content_folder_loader_log_summary(
         log.warnings.len(),
         if log.truncated { " (truncated)" } else { "" }
     );
-    egui::CollapsingHeader::new(header)
+    fold(header)
         .id_salt("loader_log_summary")
         .default_open(!log.errors.is_empty())
         .show(ui, |ui| {
@@ -117,7 +118,7 @@ pub(in crate::views) fn loader_folder_panels(
             parts.push(format!("{ambiguous} tied"));
         }
         let header = format!("Cross-folder conflicts — {}", parts.join(", "));
-        egui::CollapsingHeader::new(header)
+        fold(header)
             .id_salt("loader_virtual_conflicts")
             .default_open(override_count > 0)
             .show(ui, |ui| {

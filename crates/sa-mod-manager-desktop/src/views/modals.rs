@@ -1,6 +1,7 @@
 //! Modal dialogs: destructive-action confirmation, managed-launch save check, vault choice and update plan review.
 
 use eframe::egui;
+use super::cards::fold;
 use super::super::window::ManagerWindow;
 use super::{DETAIL_ROW_GAP, human_bytes, write_update_plan};
 
@@ -253,7 +254,7 @@ impl ManagerWindow
                 });
             if !skipped.is_empty()
             {
-                egui::CollapsingHeader::new(format!("Skipped ({})", skipped.len()))
+                fold(format!("Skipped ({})", skipped.len()))
                     .id_salt("update_plan_skipped")
                     .default_open(false)
                     .show(ui, |ui| {

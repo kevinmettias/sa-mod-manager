@@ -1,21 +1,26 @@
-//! Chips: small rounded choices with an optional count, and the line of them
-//! of which one is chosen.
+//! Chips: small rounded choices with an optional count, the line of them of
+//! which one is chosen, and the list to pick one of many names from.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, pos2, vec2};
 use super::super::theme::{self, colors};
 use super::icons::Icon;
+use crate::capabilities::world_map::regions::Tally;
 
 const CHIP_HEIGHT: f32 = 28.0;
 const CHIP_PADDING: f32 = 11.0;
 const CHIP_ICON: f32 = 14.0;
 const CHIP_GAP: f32 = 6.0;
 
+/// The list that opens from a picker, and one name in it.
+const PICKER_LIST: egui::Vec2 = vec2(260.0, 460.0);
+const PICKER_ROW: f32 = 27.0;
+
 /// One choice.
 pub(super) struct Chip<'a>
 {
     text: &'a str,
-    /// How many things the choice stands for, behind its name.
-    count: Option<usize>,
+    /// How many things the choice stands for, or how much, behind its name.
+    count: Option<String>,
     icon: Option<Icon>,
     is_on: bool,
 }
@@ -33,14 +38,20 @@ impl<'a> Chip<'a>
         return self;
     }
 
+    pub(super) fn count(mut self, count: String) -> Self
+    {
+        self.count = Some(count);
+        return self;
+    }
+
     pub(super) fn show(self, ui: &mut egui::Ui) -> egui::Response
     {
         let colors = colors(ui);
         let font = if self.is_on { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
         let text = ui.painter().layout_no_wrap(self.text.to_string(), font, Color32::PLACEHOLDER);
-        let count = self.count.map(|count| {
+        let count = self.count.as_ref().map(|count| {
             let font = egui::FontId::proportional(theme::TINY_SIZE);
-            return ui.painter().layout_no_wrap(count.to_string(), font, Color32::PLACEHOLDER);
+            return ui.painter().layout_no_wrap(count.clone(), font, Color32::PLACEHOLDER);
         });
         let icon_room = if self.icon.is_some() { CHIP_ICON + CHIP_GAP } else { 0.0 };
         let count_room = count.as_ref().map_or(0.0, |count| return count.size().x + CHIP_GAP);
@@ -82,7 +93,7 @@ impl<'a> Chip<'a>
 pub(super) fn choice<Value: PartialEq>(ui: &mut egui::Ui, value: &mut Value, own: Value, text: &str, count: Option<usize>) -> egui::Response
 {
     let mut chip = Chip::new(text, *value == own);
-    chip.count = count;
+    chip.count = count.map(|count| return count.to_string());
     let response = chip.show(ui);
     if response.clicked()
     {
@@ -99,6 +110,79 @@ pub(super) fn toggle(ui: &mut egui::Ui, is_on: &mut bool, icon: Icon, text: &str
     {
         *is_on = !*is_on;
     }
+    return response;
+}
+
+/// Which name of many is picked, or none of them.
+pub(super) struct NamePicker<'a>
+{
+    /// What tells this picker from the others.
+    pub(super) id: &'a str,
+    pub(super) width: f32,
+    /// What stands for none of the names.
+    pub(super) any: &'a str,
+    /// What stands before the picked name.
+    pub(super) before: &'a str,
+}
+
+impl NamePicker<'_>
+{
+    /// The box with the picked name. Its list tells how much of each is done.
+    pub(super) fn show(&self, ui: &mut egui::Ui, picked: &mut Option<String>, names: &[(&str, Tally)]) -> egui::Response
+    {
+        let text = picked.as_ref().map_or_else(|| return self.any.to_string(), |name| return format!("{}{name}", self.before));
+        let list = egui::ComboBox::from_id_salt(self.id).selected_text(text).width(self.width).truncate().height(PICKER_LIST.y);
+        let shown = list.show_ui(ui, |ui| {
+            ui.set_min_width(PICKER_LIST.x);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            if picker_row(ui, self.any, None, picked.is_none()).clicked()
+            {
+                *picked = None;
+            }
+            for (name, tally) in names
+            {
+                if picker_row(ui, name, Some(tally), picked.as_deref() == Some(*name)).clicked()
+                {
+                    *picked = Some((*name).to_string());
+                }
+            }
+        });
+        return shown.response;
+    }
+}
+
+/// One name with how much of it is done, at the right.
+fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: bool) -> egui::Response
+{
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), PICKER_ROW), egui::Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_picked, name));
+    let colors = colors(ui);
+    let is_near = response.hovered() || response.has_focus();
+    let painter = ui.painter();
+    if is_picked || is_near
+    {
+        painter.rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), if is_picked { colors.chosen } else { colors.hovered });
+    }
+    let middle = row.center().y;
+    let mut right = row.right() - 8.0;
+    if let Some(tally) = tally
+    {
+        let ink = if tally.is_complete() { colors.done } else { colors.muted };
+        let figures = format!("{} / {}", tally.done, tally.total);
+        let figures = painter.layout_no_wrap(figures, egui::FontId::proportional(theme::SMALL_SIZE), ink);
+        right -= figures.size().x;
+        painter.galley(pos2(right, middle - figures.size().y / 2.0), figures, ink);
+        if tally.is_complete()
+        {
+            right -= 16.0;
+            Icon::Check.paint(painter, pos2(right + 5.0, middle), 13.0, colors.done);
+        }
+    }
+    let left = row.left() + 9.0;
+    let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::TextStyle::Body.resolve(ui.style()), colors.text);
+    job.wrap = egui::text::TextWrapping::truncate_at_width((right - 10.0 - left).max(0.0));
+    let name = ui.fonts(|fonts| return fonts.layout_job(job));
+    painter.galley(pos2(left, middle - name.size().y / 2.0), name, colors.text);
     return response;
 }
 

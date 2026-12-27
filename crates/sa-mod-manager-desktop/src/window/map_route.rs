@@ -3,7 +3,7 @@
 
 use super::BTreeMap;
 use super::map_panel::{MarkerKey, ShownMap};
-use crate::capabilities::world_map::route::{Travel, Ways, length_and_time, order_to_visit, stops_through};
+use crate::capabilities::world_map::route::{Itinerary, OrderFigures, StopOrder, Travel, Ways, length_and_time, open_stops};
 use crate::capabilities::world_map::{MapMarker, WorldMapModel};
 use crate::capabilities::world_map::roads::Leg;
 use std::sync::Arc;
@@ -25,6 +25,12 @@ impl RouteStop
     {
         return !self.missing.is_empty();
     }
+
+    /// The category that is done here; the first, where there are several.
+    fn kind(&self) -> &str
+    {
+        return self.items.first().map_or("", |key| return key.category.as_str());
+    }
 }
 
 /// The ends of a leg, as bits: they are only compared.
@@ -37,6 +43,10 @@ pub(crate) struct MapRoute
 {
     start: [f64; 2],
     travel: Travel,
+    order: StopOrder,
+    /// Each order of the stops with its figures, where there is more than one
+    /// category to put in order.
+    orders: Vec<OrderFigures>,
     stops: Vec<RouteStop>,
     next: usize,
     /// The way behind: from the start over every stop before the next one.
@@ -54,13 +64,12 @@ impl MapRoute
     /// `None` when there is none.
     pub(crate) fn plan<'m>(
         model: &WorldMapModel,
-        travel: Travel,
+        (travel, order): (Travel, StopOrder),
         start: [f64; 2],
         markers: impl Iterator<Item = &'m MapMarker>,
     ) -> Option<Self>
     {
-        let ways = model.ways(travel);
-        let stops: Vec<RouteStop> = stops_through(&ways, start, markers)
+        let stops: Vec<RouteStop> = open_stops(markers)
             .into_iter()
             .map(|stop| {
                 let items: Vec<MarkerKey> = stop.markers.into_iter().map(MarkerKey::of).collect();
@@ -71,31 +80,86 @@ impl MapRoute
         {
             return None;
         }
-        let mut route =
-            Self { start, travel, stops, next: 0, behind: Vec::new(), ahead: Vec::new(), found: BTreeMap::new() };
+        let mut route = Self {
+            start,
+            travel,
+            order,
+            orders: Vec::new(),
+            stops: Vec::new(),
+            next: 0,
+            behind: Vec::new(),
+            ahead: Vec::new(),
+            found: BTreeMap::new(),
+        };
+        let ways = model.ways(travel);
+        route.put_in_order(&ways, &stops);
         route.find_legs(&ways);
         return Some(route);
     }
 
-    /// Travel another way from here on: the stops that are left are put in the
-    /// order that suits it.
-    pub(crate) fn travel_by(&mut self, model: &WorldMapModel, travel: Travel)
+    /// Go on in another way or another order from here: the stops that are left
+    /// are put in the order that suits it.
+    pub(crate) fn go_on_by(&mut self, model: &WorldMapModel, (travel, order): (Travel, StopOrder))
     {
-        self.travel = travel;
-        self.found.clear();
+        if self.travel != travel
+        {
+            self.found.clear();
+        }
+        (self.travel, self.order) = (travel, order);
         let ways = model.ways(travel);
         let rest = self.stops.split_off(self.next.min(self.stops.len()));
         let (open, done): (Vec<RouteStop>, Vec<RouteStop>) = rest.into_iter().partition(RouteStop::is_open);
-        let places: Vec<[f64; 2]> = open.iter().map(|stop| return stop.world).collect();
-        let order = order_to_visit(&ways, self.here(), &places);
-        self.stops.extend(order.into_iter().filter_map(|place| return open.get(place).cloned()));
+        self.put_in_order(&ways, &open);
         self.stops.extend(done);
         self.find_legs(&ways);
+    }
+
+    /// Put these stops behind the ones the route has, in its order, and see what
+    /// the way would be like in each of the orders.
+    fn put_in_order(&mut self, ways: &Ways<'_>, open: &[RouteStop])
+    {
+        let places: Vec<([f64; 2], &str)> = open.iter().map(|stop| return (stop.world, stop.kind())).collect();
+        let here = self.here();
+        let itinerary = Itinerary::new(ways, here, &places);
+        let has_kinds = open.iter().zip(open.iter().skip(1)).any(|(one, other)| return one.kind() != other.kind());
+        let in_order = |order: StopOrder| {
+            return itinerary.in_order(order).into_iter().filter_map(|place| return open.get(place)).collect::<Vec<_>>();
+        };
+        self.orders.clear();
+        if !has_kinds
+        {
+            self.stops.extend(in_order(StopOrder::Mixed).into_iter().cloned());
+            return;
+        }
+        for order in StopOrder::ALL
+        {
+            let way = in_order(order);
+            let mut from = here;
+            let legs: Vec<Arc<Leg>> =
+                way.iter().map(|stop| return self.leg(ways, std::mem::replace(&mut from, stop.world), stop.world)).collect();
+            let kinds: Vec<&str> = way.iter().map(|stop| return stop.kind()).collect();
+            self.orders.push(OrderFigures::of(order, legs.iter().map(Arc::as_ref), &kinds));
+            if order == self.order
+            {
+                self.stops.extend(way.into_iter().cloned());
+            }
+        }
     }
 
     pub(crate) fn travel(&self) -> Travel
     {
         return self.travel;
+    }
+
+    pub(crate) fn order(&self) -> StopOrder
+    {
+        return self.order;
+    }
+
+    /// The orders to choose from; none when all stops are of one category.
+    pub(crate) fn orders(&self) -> &[OrderFigures]
+    {
+        return &self.orders;
     }
 
     /// The way behind and the way ahead, a leg for every stop.
@@ -109,18 +173,22 @@ impl MapRoute
         return &self.ahead;
     }
 
+    /// The way from one place to another, found once.
+    fn leg(&mut self, ways: &Ways<'_>, from: [f64; 2], to: [f64; 2]) -> Arc<Leg>
+    {
+        let ends = [from.map(f64::to_bits), to.map(f64::to_bits)];
+        return self.found.entry(ends).or_insert_with(|| return Arc::new(ways.leg(from, to))).clone();
+    }
+
     /// Find the legs again after the stops changed.
     fn find_legs(&mut self, ways: &Ways<'_>)
     {
-        let mut here = self.start;
-        let mut to = |found: &mut BTreeMap<LegEnds, Arc<Leg>>, stop: &RouteStop| {
-            let from = std::mem::replace(&mut here, stop.world);
-            let ends = [from.map(f64::to_bits), stop.world.map(f64::to_bits)];
-            return found.entry(ends).or_insert_with(|| return Arc::new(ways.leg(from, stop.world))).clone();
-        };
-        self.behind = self.stops.iter().take(self.next).map(|stop| return to(&mut self.found, stop)).collect();
+        let behind: Vec<[f64; 2]> = self.stops.iter().take(self.next).map(|stop| return stop.world).collect();
         let left = self.stops.iter().skip(self.next).filter(|stop| return stop.is_open());
-        self.ahead = left.map(|stop| return to(&mut self.found, stop)).collect();
+        let ahead: Vec<[f64; 2]> = left.map(|stop| return stop.world).collect();
+        let mut here = self.start;
+        self.behind = behind.into_iter().map(|to| return self.leg(ways, std::mem::replace(&mut here, to), to)).collect();
+        self.ahead = ahead.into_iter().map(|to| return self.leg(ways, std::mem::replace(&mut here, to), to)).collect();
     }
 
     pub(crate) fn stops(&self) -> &[RouteStop]
@@ -245,7 +313,7 @@ impl MapRoute
 #[cfg(test)]
 mod tests
 {
-    use super::{MapRoute, Travel};
+    use super::{MapRoute, StopOrder, Travel};
     use crate::capabilities::world_map::{MapMarker, MarkerState};
     use crate::window::sample_map;
 
@@ -280,7 +348,7 @@ mod tests
             marker("near-too", 10.0, MarkerState::Missing),
             marker("middle", 20.0, MarkerState::Missing),
         ];
-        let mut route = MapRoute::plan(&sample_map().model, Travel::Air, [0.0, 0.0], markers.iter()).expect("something is missing");
+        let mut route = MapRoute::plan(&sample_map().model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("something is missing");
         assert_eq!(first_items(&route), ["near", "middle", "far"]);
         assert_eq!(route.next_stop().map(|stop| return stop.missing.len()), Some(2), "one place is one stop");
         assert!(is_near(route.left().0, 30.0));
@@ -320,7 +388,7 @@ mod tests
     {
         use crate::capabilities::progress::{Availability, Facts, ItemStanding, MissedBy};
         let markers = vec![marker("near", 10.0, MarkerState::Missing), marker("far", 20.0, MarkerState::Missing)];
-        let mut route = MapRoute::plan(&sample_map().model, Travel::Air, [0.0, 0.0], markers.iter()).expect("something is missing");
+        let mut route = MapRoute::plan(&sample_map().model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("something is missing");
         let mut map = sample_map();
         map.model.markers = markers.iter().cloned().map(|marker| return MapMarker { item_id: format!("other-{}", marker.item_id), ..marker }).collect();
         assert_eq!(route.follow_save(&map), 0, "a save of another episode says nothing of these");
@@ -345,7 +413,7 @@ mod tests
     fn steps_and_skips_stay_on_the_route()
     {
         let markers = [10.0, 20.0, 30.0].map(|x| return marker(&format!("at-{x}"), x, MarkerState::Missing));
-        let mut route = MapRoute::plan(&sample_map().model, Travel::Air, [0.0, 0.0], markers.iter()).expect("something is missing");
+        let mut route = MapRoute::plan(&sample_map().model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("something is missing");
         let model = sample_map().model;
         route.step(&model, false);
         assert_eq!(route.next_index(), 0);
@@ -362,13 +430,34 @@ mod tests
     }
 
     #[test]
+    fn one_kind_at_a_time_is_told_apart_from_the_shortest_way()
+    {
+        let markers = [("a", 10.0), ("b", 11.0), ("a", 20.0), ("b", 21.0)].map(|(category, x)| {
+            return MapMarker { category: category.to_string(), ..marker(&format!("{category}-{x}"), x, MarkerState::Missing) };
+        });
+        let model = sample_map().model;
+        let start = [0.0, 0.0];
+        let mut route = MapRoute::plan(&model, (Travel::Air, StopOrder::Mixed), start, markers.iter()).expect("something is missing");
+        assert_eq!(first_items(&route), ["a-10", "b-11", "a-20", "b-21"]);
+        let told: Vec<(StopOrder, usize)> = route.orders().iter().map(|figures| return (figures.order, figures.changes)).collect();
+        assert_eq!(told, [(StopOrder::Mixed, 3), (StopOrder::KindByKind, 1)]);
+        let lengths: Vec<f64> = route.orders().iter().map(|figures| return figures.length).collect();
+        assert!(lengths.iter().zip([21.0, 31.0]).all(|(length, expected)| return is_near(*length, expected)), "{lengths:?}");
+        route.go_on_by(&model, (Travel::Air, StopOrder::KindByKind));
+        assert_eq!(first_items(&route), ["a-10", "a-20", "b-21", "b-11"]);
+        assert!(is_near(route.left().0, 31.0));
+        let same = MapRoute::plan(&model, (Travel::Air, StopOrder::Mixed), start, markers.iter().step_by(2)).expect("something is missing");
+        assert!(same.orders().is_empty(), "one category has no other order");
+    }
+
+    #[test]
     fn another_way_to_travel_puts_only_the_stops_that_are_left_in_order_again()
     {
         let markers = [10.0, 20.0, 30.0].map(|x| return marker(&format!("at-{x}"), x, MarkerState::Missing));
         let model = sample_map().model;
-        let mut route = MapRoute::plan(&model, Travel::Air, [0.0, 0.0], markers.iter()).expect("something is missing");
+        let mut route = MapRoute::plan(&model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], markers.iter()).expect("something is missing");
         route.step(&model, true);
-        route.travel_by(&model, Travel::default());
+        route.go_on_by(&model, (Travel::default(), StopOrder::Mixed));
         assert_eq!(first_items(&route), ["at-10", "at-20", "at-30"]);
         assert_eq!((route.next_index(), route.travel()), (1, Travel::default()));
         assert!(is_near(route.left().0, 20.0));
@@ -378,6 +467,6 @@ mod tests
     fn there_is_no_route_through_nothing()
     {
         let done = [marker("done", 5.0, MarkerState::Done)];
-        assert_eq!(MapRoute::plan(&sample_map().model, Travel::Air, [0.0, 0.0], done.iter()), None);
+        assert_eq!(MapRoute::plan(&sample_map().model, (Travel::Air, StopOrder::Mixed), [0.0, 0.0], done.iter()), None);
     }
 }

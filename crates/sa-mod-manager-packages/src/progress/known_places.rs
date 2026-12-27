@@ -10,6 +10,8 @@ pub struct KnownPlace
 {
     /// The district, by the name the game shows.
     pub area: Option<String>,
+    /// The city or county that the district is a part of.
+    pub region: Option<String>,
     /// How far it is from where the player saved.
     pub distance: Option<f64>,
 }
@@ -37,7 +39,7 @@ impl PlacedItems
                 .map(|item| {
                     let marker = by_item.get(&(category.id.as_str(), item.id.as_str()))?;
                     let distance = marker.world.and_then(|world| return distance_to_nearest(&players, world));
-                    return Some(KnownPlace { area: marker.area.clone(), distance });
+                    return Some(KnownPlace { area: marker.area.clone(), region: marker.region.clone(), distance });
                 })
                 .collect();
         };

@@ -1,6 +1,7 @@
 //! The Overview tab of the mod info window: thumbnail, title, author, summary and the name and description editor.
 
 use eframe::egui;
+use super::super::cards::fold;
 use super::super::super::window::ManagerWindow;
 use super::MOD_CONFIG_PANEL_HEIGHT;
 
@@ -102,7 +103,7 @@ impl ManagerWindow
             .map(|details| details.edits.description.clone())
             .unwrap_or_default();
         let mut save = false;
-        ui.collapsing("Edit name and description", |ui| {
+        fold("Edit name and description").show(ui, |ui| {
             ui.label("Name");
             ui.add(egui::TextEdit::singleline(&mut name).desired_width(f32::INFINITY));
             ui.label("Summary");
