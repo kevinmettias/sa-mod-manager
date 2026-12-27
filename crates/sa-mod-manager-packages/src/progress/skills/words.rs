@@ -33,6 +33,12 @@ pub(super) fn level_text(level: f64) -> String
     return format!("{:.0}", level.floor());
 }
 
+/// The same as a number.
+pub(super) fn whole_level(level: f64) -> u64
+{
+    return level_text(level).parse().unwrap_or(0);
+}
+
 impl SkillStanding
 {
     /// The level and what is left: "150 of 1000, about 17 min to the maximum".
@@ -70,7 +76,7 @@ impl SkillGoal
     {
         let time = self.seconds.map_or_else(String::new, |seconds| return format!(": {}", time_in_words(seconds)));
         let opens = self.opens.as_ref().map_or_else(String::new, |opens| return format!(", open {opens}"));
-        return match self.is_needed
+        return match self.needed_for.is_some()
         {
             true => format!("needs {} for “{}”{opens}{time}", level_text(self.level), self.name),
             false => format!("{} at {}{time}", self.name, level_text(self.level)),

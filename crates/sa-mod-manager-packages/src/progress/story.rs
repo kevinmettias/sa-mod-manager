@@ -15,7 +15,7 @@ use super::save_fields::SaveFields;
 use super::state::ItemState;
 use self::facts::Risk;
 
-pub use self::facts::{FactKind, Facts};
+pub use self::facts::{FactKind, Facts, LowSkill};
 pub use self::schema::parse_story;
 pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding};
 pub use self::words::{Urgency, WhenRow};

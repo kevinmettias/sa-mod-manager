@@ -154,11 +154,15 @@ pub(super) fn evaluate_with_companions(
         (category_fraction_sum / category_weight_sum) * 100.0
     };
     let game_percent = game_percent(progress, &fields);
-    let story = progress
+    let mut story = progress
         .story
         .as_ref()
         .map(|story| return StoryStanding::new(story, progress, &categories, &story.event_states(&fields)));
     let skills = progress.skill_standings(&fields, &categories, story.as_ref());
+    if let Some(story) = &mut story
+    {
+        story.ask_for_training(&skills);
+    }
     return ProgressReport {
         package: annotated.package.clone(),
         game_percent,

@@ -114,7 +114,12 @@ impl ItemStanding
     {
         return match &self.availability
         {
-            Availability::Now { ends: None } => None,
+            Availability::Now { ends: None } => match self.facts.training.as_slice()
+            {
+                [] => None,
+                [one] => Some(format!("train {} first", one.name)),
+                [first, rest @ ..] => Some(format!("train {} and {} more first", first.name, rest.len())),
+            },
             Availability::Now { ends: Some(ending) } if !ending.is_pause() => Some(format!("until “{}”", ending.name)),
             // A pause that is far off is no reason to hurry.
             Availability::Now { ends: Some(ending) } => (ending.urgency() < Urgency::Far).then(|| return format!("pauses with “{}”", ending.name)),

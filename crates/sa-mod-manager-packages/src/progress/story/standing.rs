@@ -6,6 +6,7 @@ use super::{EventStates, Facts, People, Story, StoryPart, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
 use super::super::report::CategoryProgress;
 use super::super::schema::ProgressLayout;
+use super::super::skills::SkillStanding;
 
 /// When an item that is not done can be done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -296,6 +297,21 @@ impl StoryStanding
             .collect();
         let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
         return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone() };
+    }
+
+    /// Tell at each item which skill is still too low for it.
+    pub(in crate::progress) fn ask_for_training(&mut self, skills: &[SkillStanding])
+    {
+        for skill in skills
+        {
+            for (key, low) in skill.too_low_for()
+            {
+                if let Some(item) = self.items.get_mut(key)
+                {
+                    item.facts.training.push(low);
+                }
+            }
+        }
     }
 
     /// Who gives the player an item, done or not.

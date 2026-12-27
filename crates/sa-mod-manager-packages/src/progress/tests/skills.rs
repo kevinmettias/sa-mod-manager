@@ -63,10 +63,15 @@ after = ["missions/first"]
 /// The skills of a save with this level of both, and these two missions done.
 fn standing(lungs: u16, aim: u8, missions: [bool; 2]) -> Vec<SkillStanding>
 {
-    return standing_with(SKILLS, lungs, aim, missions);
+    return report_with(SKILLS, lungs, aim, missions).skills;
 }
 
 fn standing_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> Vec<SkillStanding>
+{
+    return report_with(training, lungs, aim, missions).skills;
+}
+
+fn report_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> ProgressReport
 {
     let mut bytes = vec![0u8; 32];
     let [low, high] = lungs.to_le_bytes();
@@ -79,8 +84,7 @@ fn standing_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> Ve
     let mut progress = parse_progress(CHECKLIST).expect("the checklist parses");
     progress.story = Some(crate::progress::story::parse_story(STORY, &progress).expect("the story parses"));
     progress.skills = Some(parse_skills(training, &progress).expect("the skills parse"));
-    let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
-    return report.skills;
+    return evaluate_progress(&progress, &annotated, &ManualMarks::default());
 }
 
 #[test]
@@ -148,6 +152,27 @@ fn what_a_mission_waits_for_is_trained_first()
     assert_eq!(named(&standing(1000, 100, [false, false])), Vec::<String>::new());
     let closed = standing(150, 99, [false, true]);
     assert_eq!(closed.get(1).map(SkillStanding::level_in_words).as_deref(), Some("99 of 100, no way to the maximum is open yet"));
+}
+
+#[test]
+fn an_item_says_which_skill_is_too_low_for_it()
+{
+    let told = |lungs: u16, missions: [bool; 2]| {
+        let story = report_with(SKILLS, lungs, 99, missions).story.expect("the package has a story");
+        let dive = story.of("missions", "dive")?;
+        return Some((dive.hint(), dive.in_words()));
+    };
+    let words = |hint: Option<&str>, all: &str| return Some((hint.map(str::to_string), all.to_string()));
+    assert_eq!(
+        told(150, [true, false]),
+        words(Some("train Lung capacity first"), "Can be done now. Train first: Lung capacity from 150 to 300, about 2 min.")
+    );
+    assert_eq!(told(300, [true, false]), words(None, "Can be done now."), "the level is reached");
+    assert_eq!(
+        told(150, [false, false]),
+        words(Some("after “First steps”"), "Opens after “First steps”. Train first: Lung capacity from 150 to 300, about 3 min.")
+    );
+    assert_eq!(told(150, [true, true]), None, "it is done");
 }
 
 #[test]

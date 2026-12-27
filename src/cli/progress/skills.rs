@@ -35,7 +35,7 @@ pub(super) fn print_skills(opened: &OpenedChecklist, json: bool) -> Result<(), A
     {
         let way = skill.now.as_ref().map_or_else(String::new, |now| return now.in_words());
         println!("train next {}: {}, {} — {way}", place.saturating_add(1), skill.name, skill.level_in_words());
-        for goal in skill.goals.iter().filter(|goal| return goal.is_needed)
+        for goal in skill.goals.iter().filter(|goal| return goal.needed_for.is_some())
         {
             println!("  {}", goal.in_words());
         }

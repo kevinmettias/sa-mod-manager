@@ -2,6 +2,7 @@
 //! at what hour, who calls, what it needs. What fits none of these is its note.
 
 use crate::prelude::*;
+use super::super::skills::time_in_words;
 
 /// What a fact is about, in the order in which facts are told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -11,6 +12,7 @@ pub enum FactKind
     Call,
     Place,
     Needs,
+    Training,
     Reward,
     Risk,
 }
@@ -26,6 +28,7 @@ impl FactKind
             Self::Call => "Call",
             Self::Place => "Where",
             Self::Needs => "Needs",
+            Self::Training => "Train first",
             Self::Reward => "Reward",
             Self::Risk => "Careful",
         };
@@ -47,6 +50,9 @@ pub struct Facts
     /// What the player must have or bring, besides what the story asks for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// The skills that are too low for it in this save.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub training: Vec<LowSkill>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reward: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -54,6 +60,28 @@ pub struct Facts
     /// Anything else, in sentences.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+}
+
+/// A skill below the level that an item asks for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct LowSkill
+{
+    pub name: String,
+    pub from: u64,
+    pub to: u64,
+    /// How long that takes, where it is known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seconds: Option<u64>,
+}
+
+impl LowSkill
+{
+    /// "Cycling from 100 to 200, about 3 min".
+    fn in_words(&self) -> String
+    {
+        let time = self.seconds.map_or_else(String::new, |seconds| return format!(", {}", time_in_words(seconds)));
+        return format!("{} from {} to {}{time}", self.name, self.from, self.to);
+    }
 }
 
 impl Facts
@@ -67,11 +95,13 @@ impl Facts
     pub fn rows(&self) -> Vec<(FactKind, String)>
     {
         let needs = (!self.needs.is_empty()).then(|| return self.needs.join(", "));
+        let training: Vec<String> = self.training.iter().map(LowSkill::in_words).collect();
         let rows = [
             (FactKind::When, self.when.clone()),
             (FactKind::Call, self.call.clone()),
             (FactKind::Place, self.place.clone()),
             (FactKind::Needs, needs),
+            (FactKind::Training, (!training.is_empty()).then(|| return training.join("; "))),
             (FactKind::Reward, self.reward.clone()),
             (FactKind::Risk, self.risk.clone()),
         ];

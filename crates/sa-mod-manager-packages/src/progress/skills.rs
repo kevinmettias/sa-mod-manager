@@ -13,8 +13,9 @@ use crate::prelude::*;
 use super::report::CategoryProgress;
 use super::save_fields::SaveFields;
 use super::schema::{ProgressItem, ProgressLayout};
-use super::story::{Availability, StoryStanding};
+use super::story::{Availability, LowSkill, StoryStanding, item_key};
 use self::plan::quickest_plan;
+use self::words::whole_level;
 
 pub use self::schema::parse_skills;
 pub use self::words::time_in_words;
@@ -142,8 +143,9 @@ pub struct SkillGoal
     pub level: f64,
     /// The name of the rank, or of the item that asks for the level.
     pub name: String,
-    /// An item of the checklist cannot be done below the level.
-    pub is_needed: bool,
+    /// The item that cannot be done below the level, as `category/item`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needed_for: Option<String>,
     /// Such as "after “Doberman”", for an item that the story opens later.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub opens: Option<String>,
@@ -187,10 +189,20 @@ impl SkillStanding
         return f32::from(format!("{percent:.0}").parse::<u8>().unwrap_or(0).min(100)) / 100.0;
     }
 
+    /// The items that ask for a higher level than the save has, by their key; none
+    /// when the save does not hold the level.
+    pub(super) fn too_low_for(&self) -> impl Iterator<Item = (&str, LowSkill)>
+    {
+        return self.goals.iter().filter_map(|goal| {
+            let (from, to) = (whole_level(self.level?), whole_level(goal.level));
+            return Some((goal.needed_for.as_deref()?, LowSkill { name: self.name.clone(), from, to, seconds: goal.seconds }));
+        });
+    }
+
     /// The seconds until something can be done that waits for the level alone.
     fn soonest_need(&self) -> Option<u64>
     {
-        let needs = self.goals.iter().filter(|goal| return goal.is_needed && goal.opens.is_none());
+        let needs = self.goals.iter().filter(|goal| return goal.needed_for.is_some() && goal.opens.is_none());
         return needs.filter_map(|goal| return goal.seconds).min();
     }
 }
@@ -238,11 +250,12 @@ impl ProgressLayout
             .min_by(|left, right| return left.seconds_a_point(from).total_cmp(&right.seconds_a_point(from)))
             .filter(|way| return whole.first.is_none_or(|best| return way.is_much_better_than(best, from)))
             .map(|way| return way.training(from, missing(way)));
-        let goal = |level: f64, name: String| return SkillGoal { level, name, is_needed: false, opens: None, seconds: to(level).seconds };
+        let goal = |level: f64, name: String| return SkillGoal { level, name, needed_for: None, opens: None, seconds: to(level).seconds };
         let ranks = skill.ranks.iter().map(|rank| return goal(rank.at, rank.name.clone()));
         let wanted = skill.wanted.iter().filter(|wanted| return saved.is_left(&wanted.item)).map(|wanted| {
             let opens = saved.opens(&wanted.item);
-            return SkillGoal { is_needed: true, opens, ..goal(wanted.level, self.name_of(&wanted.item)) };
+            let needed_for = Some(item_key(&wanted.item.category, &wanted.item.item));
+            return SkillGoal { needed_for, opens, ..goal(wanted.level, self.name_of(&wanted.item)) };
         });
         let mut goals: Vec<SkillGoal> = ranks.chain(wanted).filter(|goal| return goal.level > from).collect();
         goals.sort_by(|left, right| return left.level.total_cmp(&right.level));

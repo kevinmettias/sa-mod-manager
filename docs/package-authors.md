@@ -1874,7 +1874,7 @@ An unknown field is an error in this file, and so is a reference that names no i
 | `[[skill]] group` | string | – | The heading it stands under, such as "Weapons" or the name of a character. |
 | `[[skill]] good_for` | string | – | What a high level brings, to stand after "good for". |
 | `[[skill]] ranks` | list of `{ at, name }` | – | Levels that have a name in the game, from the lowest up. |
-| `[[skill]] wanted` | list of `{ level, item }` | – | Items of the checklist that cannot be done below a level. |
+| `[[skill]] wanted` | list of `{ level, item }` | – | Items of the checklist that cannot be done below a level. While a save is below it, the item says so everywhere: "Train first: Cycling from 100 to 200, about 3 min". Needs a `story.toml`. |
 | `[[skill.way]] do` | string | **required** | What to do, in a few words. At least one way for each skill. |
 | `[[skill.way]] place`, `note` | string | – | Where, and what else to know. |
 | `[[skill.way]] gain`, `every` | number | – | So many points every so many seconds, … |

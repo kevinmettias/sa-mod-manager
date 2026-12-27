@@ -499,7 +499,7 @@ fn skills_are_set_as_tasks_with_a_way_to_train_and_a_time()
         return found.unwrap_or_else(|| panic!("no skill {key}"));
     };
     let first = named(&read["train_next"][0]);
-    assert!(first["goals"].as_array().is_some_and(|goals| return goals.iter().any(|goal| return goal["is_needed"] == true)), "{first}");
+    assert!(first["goals"].as_array().is_some_and(|goals| return goals.iter().any(|goal| return goal["needed_for"].is_string())), "{first}");
     assert!(first["now"]["seconds"].as_u64().is_some_and(|seconds| return seconds > 0), "{first}");
 
     let told = run(&["progress", &save, "--skills"]);

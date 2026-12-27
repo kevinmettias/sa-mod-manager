@@ -133,7 +133,7 @@ fn how_to_train(ui: &mut egui::Ui, skill: &SkillStanding)
     {
         say(ui, "Better later", &format!("{}, {}", later.in_words(), later.result_in_words()));
     }
-    for goal in skill.goals.iter().filter(|goal| return goal.is_needed)
+    for goal in skill.goals.iter().filter(|goal| return goal.needed_for.is_some())
     {
         say(ui, "Needs", goal.in_words().trim_start_matches("needs "));
     }
