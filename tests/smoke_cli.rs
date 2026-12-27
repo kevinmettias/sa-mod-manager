@@ -41,6 +41,54 @@ fn doctor_with_a_save_folder(
     return serde_json::from_slice(&output.stdout).expect("parse doctor json");
 }
 
+/// The least of a Windows program that carries the mark of version 1.0 US at
+/// the address where CLEO looks for it.
+fn a_program_of_version_1_0_us() -> Vec<u8>
+{
+    const HEADER: usize = 0x80;
+    const SECTIONS: usize = HEADER + 24 + 0xE0;
+    const CONTENT: usize = 0x400;
+    let mut bytes = vec![0u8; CONTENT + 0x1000];
+    let mut put = |at: usize, value: &[u8]| {
+        bytes[at..at + value.len()].copy_from_slice(value);
+    };
+    put(0, b"MZ");
+    put(0x3C, &(HEADER as u32).to_le_bytes());
+    put(HEADER, b"PE\0\0");
+    put(HEADER + 6, &1u16.to_le_bytes());
+    put(HEADER + 20, &0xE0u16.to_le_bytes());
+    put(HEADER + 24 + 28, &0x40_0000u32.to_le_bytes());
+    put(SECTIONS + 8, &0x1000u32.to_le_bytes());
+    put(SECTIONS + 12, &0x4A_4000u32.to_le_bytes());
+    put(SECTIONS + 20, &(CONTENT as u32).to_le_bytes());
+    put(CONTENT + 4, &0x83_39CAu32.to_le_bytes());
+    return bytes;
+}
+
+#[test]
+fn doctor_knows_a_san_andreas_program_of_version_1_0_us()
+{
+    // The package's module read the program past its host, which always fails,
+    // and doctor called every good 1.0 US program unfit for CLEO.
+    let root = temp_root("doctor-exe-version");
+    let game = root.join("San Andreas");
+    fs::create_dir_all(&game).expect("create game folder");
+    fs::write(game.join("gta_sa.exe"), a_program_of_version_1_0_us()).expect("write program");
+
+    // The bare folder lacks its loaders, so doctor itself ends with an error.
+    let output = run_failing(&root, &["doctor", "--json", "--game", &game.display().to_string()]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse doctor json");
+
+    let findings = report["findings"].as_array().expect("doctor findings");
+    let version = findings
+        .iter()
+        .find(|finding| finding["id"] == "bootstrap.exe_version")
+        .unwrap_or_else(|| panic!("no finding about the version: {report}"));
+    assert_eq!(version["severity"], "info", "{version}");
+    assert!(version["title"].as_str().unwrap_or_default().contains("1.0 US"), "{version}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 #[test]
 fn an_external_package_game_is_discovered_and_placed_by_its_package()
 {

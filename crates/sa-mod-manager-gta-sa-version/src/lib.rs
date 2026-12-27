@@ -10,8 +10,6 @@
 
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use std::fmt;
-use std::fs;
-use std::path::Path;
 
 const PE_SIGNATURE_LEN: usize = 4;
 const PE_MIN_DOS_HEADER_LEN: usize = 0x40;
@@ -121,16 +119,8 @@ pub fn sa_variant(version: GameVersion) -> SaVariant
     };
 }
 
-/// Detect the version of a GTA SA executable file.
-pub fn detect_game_version(exe_path: &Path) -> GameVersion
-{
-    return match fs::read(exe_path) {
-        Ok(bytes) => detect_game_version_bytes(&bytes),
-        Err(_) => GameVersion::Unreadable,
-    };
-}
-
-/// Detect the version of a GTA SA executable from its file bytes.
+/// Detect the version of a GTA SA executable from its file bytes. The caller
+/// reads the file: package modules reach it only through their host.
 pub fn detect_game_version_bytes(bytes: &[u8]) -> GameVersion
 {
     return detect_from_bytes(bytes);

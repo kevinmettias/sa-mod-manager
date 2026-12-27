@@ -4,7 +4,7 @@
 use sa_mod_manager_file_system::sandbox_fs as fs;
 use crate::finding::{Finding, FindingDraft, Severity};
 use sa_mod_manager_cleo_runtime::{CleoDiagnostics, CleoRuntime};
-use sa_mod_manager_gta_sa_version::detect_game_version;
+use sa_mod_manager_gta_sa_version::{GameVersion, detect_game_version_bytes};
 use std::path::Path;
 
 /// How many changed and missing baseline paths one finding samples.
@@ -231,7 +231,11 @@ fn collect_version_findings(context: &GtaSaContext<'_>, findings: &mut Vec<Findi
     {
         return;
     };
-    let version = detect_game_version(&exe);
+    let version = match fs::read(&exe)
+    {
+        Ok(bytes) => detect_game_version_bytes(&bytes),
+        Err(_) => GameVersion::Unreadable,
+    };
     if !version.is_cleo_supported()
     {
         FindingDraft::new(

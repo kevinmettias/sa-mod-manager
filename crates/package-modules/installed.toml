@@ -1,15 +1,15 @@
 # Written by `cargo run -p sa-mod-manager-module-builder`. Do not edit.
 
 [gta-iv]
-source = "sha256:7c627c7f9912b716ee0fc519064eb5d0ce4ecfc5da02d33680d79fdd9f17e95f"
+source = "sha256:0736fe4a772246274d45e59e2e4a5580fdeeb99ceaaba0f3dd9a677b6df2c2d7"
 module = "sha256:7612fdc491aa0040735f29ef20bacfef68b2af0a5b2576efda90fdf31a689290"
 
 [gta-sa]
-source = "sha256:1124def9395babc7d167f55191c57da0fdbd456f4beb3239a01dd450e4821772"
-module = "sha256:daf4f82d3818371eb2e6dda0e786930fea2803c16b1c464cde823c03cf783978"
+source = "sha256:8d6e70384348c25db6af8b7e2ce6b5389df8b48709b33abfea8ba23541bd7bde"
+module = "sha256:93348a7b7bc829613b263f088a1d81029c246bd0fd498f1beee5104ff8c6ea6e"
 
 [gta-v]
-source = "sha256:e25964dcfe6ba1beb1e35e39d2cd4d2d6e412dc4fbe28b44f19fad90f041db59"
+source = "sha256:b9d858d32690a089af85b4355937f048b922b2fb3490ee5c0a49c8700369480b"
 module = "sha256:01883f2953fcc1c84e6db562de05ba2e93427e883c2f3a04b9f55e43f9fbf6fe"
 
 [openiv-payloads]
@@ -17,19 +17,19 @@ source = "sha256:26afde45c08b6399ec34d48cd984c192ae72657c36206ef8079f18e5cfd061a
 module = "sha256:f97d0e712a43b47047ac0790688ecee395662943abbf2b912233c053d0097889"
 
 [runtime-loaders]
-source = "sha256:59fe84f1ff5e93c0b56b07c3033b28087b144e9635daa468563636774702fa51"
+source = "sha256:e492d18bc45b56df65bb8efb8f6327355ef0bc09d2add36a1c02ecfb9eb1ba37"
 module = "sha256:0a438c208c3b1cda518cb8a4963ea7ab0b8494e1c05aa54eb40fb27d19de14bf"
 
 [saints-row-2]
-source = "sha256:b5a339e3378dc406d9f039b1e1d15d09088333fc2ed3313563e93c6b4bac071f"
+source = "sha256:b4087b94a5bdab89da05c5cf39dfdcebbe758ad06d0366f41cb1b53f3f5e02b4"
 module = "sha256:160ae7aea3062526db8e6e002ffdca39eb92471cea9d5fb6ca6f227a52c2fadf"
 
 [saints-row-3]
-source = "sha256:9aecde1e23cd342dd1141191a44bac6560057d7330a045468a65d43759bd770b"
+source = "sha256:a22128fa0bc05e6a94a977a156100811f8243aaff089df16a224515a28254c33"
 module = "sha256:c51193032aa6e4392a525507b96a7f358010c5e83115e0e47c595e512a6c2a3c"
 
 [saints-row-3-remastered]
-source = "sha256:381d88e8da5b52417e9cb3127bdd6f254940b8e827c47e827c6341394d0bc77a"
+source = "sha256:12349fa8058cc214e5a675f9b2fb7c1ed0c7eb4b9bf3c434774b994ab002def7"
 module = "sha256:de0dbda609cf6b43faa245c0e7c1cb6e65c311f90287f00b95cad30b1ed0aee9"
 
 [saints-row-3-saves]
