@@ -43,6 +43,7 @@ pub struct NamedArea
     pub outline: Vec<[f64; 2]>,
 }
 
+pub use self::areas::DistrictPlace;
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
     load_world_map_model, player_places,

@@ -19,8 +19,47 @@ struct Outline
     size: f64,
 }
 
+/// Where the name of a district is written on the map.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DistrictPlace
+{
+    pub name: String,
+    /// The middle of the box around its largest outline, and the box's sides.
+    pub middle: [f64; 2],
+    pub sides: [f64; 2],
+}
+
 impl Districts
 {
+    /// Every district once, the largest first. One of several parts is written
+    /// on its largest.
+    pub(super) fn places(&self) -> Vec<DistrictPlace>
+    {
+        let mut places: Vec<DistrictPlace> = Vec::new();
+        for outline in self.outlines.iter().rev()
+        {
+            if places.iter().any(|place| return place.name == outline.name)
+            {
+                continue;
+            }
+            let start = ([f64::MAX; 2], [f64::MIN; 2]);
+            let (low, high) = outline.corners.iter().fold(start, |([left, bottom], [right, top]), [x, y]| {
+                return ([left.min(*x), bottom.min(*y)], [right.max(*x), top.max(*y)]);
+            });
+            let ([left, bottom], [right, top]) = (low, high);
+            if right < left
+            {
+                continue;
+            }
+            places.push(DistrictPlace {
+                name: outline.name.clone(),
+                middle: [(left + right) / 2.0, (bottom + top) / 2.0],
+                sides: [right - left, top - bottom],
+            });
+        }
+        return places;
+    }
+
     pub(super) fn new(areas: Vec<NamedArea>) -> Self
     {
         let mut outlines: Vec<Outline> = areas
@@ -96,6 +135,22 @@ mod tests
         assert_eq!(districts.name_at([20.0, 20.0]), Some("Harbour"));
         assert_eq!(districts.name_at([50.0, 50.0]), Some("City"));
         assert_eq!(districts.name_at([-1.0, 50.0]), None, "outside every district");
+    }
+
+    #[test]
+    fn a_name_is_written_once_on_the_largest_part_and_the_largest_come_first()
+    {
+        let districts = Districts::new(vec![
+            area("Harbour", &[[10.0, 10.0], [30.0, 10.0], [30.0, 20.0], [10.0, 20.0]]),
+            area("City", &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]),
+            area("Harbour", &[[40.0, 40.0], [45.0, 40.0], [45.0, 45.0], [40.0, 45.0]]),
+            area("Nowhere", &[]),
+        ]);
+        let places = districts.places();
+        let names: Vec<&str> = places.iter().map(|place| return place.name.as_str()).collect();
+        assert_eq!(names, ["City", "Harbour"]);
+        let harbour = places.last().expect("the harbour");
+        assert_eq!((harbour.middle, harbour.sides), ([20.0, 15.0], [20.0, 10.0]));
     }
 
     #[test]

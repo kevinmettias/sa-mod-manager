@@ -7,7 +7,7 @@ use crate::progress::{
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
-use super::areas::Districts;
+use super::areas::{DistrictPlace, Districts};
 use super::places::{ItemPlaces, first_names, place_items};
 use super::schema::{
     AreaSource, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
@@ -105,6 +105,12 @@ impl WorldMapModel
     pub fn district_at(&self, world: [f64; 2]) -> Option<&str>
     {
         return self.landmarks.districts.name_at(world);
+    }
+
+    /// The names of the districts and where they are, the largest first.
+    pub fn districts(&self) -> Vec<DistrictPlace>
+    {
+        return self.landmarks.districts.places();
     }
 
     /// What the map lacks and why, in sentences for the user.
