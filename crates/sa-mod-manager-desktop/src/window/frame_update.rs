@@ -122,7 +122,7 @@ impl eframe::App for ManagerWindow
 {
     fn raw_input_hook(&mut self, _context: &egui::Context, input: &mut egui::RawInput)
     {
-        if let Some(capture) = &self.capture
+        if let Some(capture) = &mut self.capture
         {
             capture.hold_pointer(input);
         }

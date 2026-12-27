@@ -19,6 +19,9 @@ const OFF_SCREEN: [f32; 2] = [-30_000.0, -30_000.0];
 /// Frames drawn after the last panel finished, so layout and textures settle.
 const SETTLED_FRAMES: u32 = 4;
 
+/// How long a list takes to come to rest after it was scrolled.
+const SCROLLED_TIME: Duration = Duration::from_millis(700);
+
 /// A panel that still reads after this long is pictured as it is.
 const LONGEST_WAIT: Duration = Duration::from_secs(300);
 
@@ -44,6 +47,9 @@ pub(super) struct WindowCapture
     wait: Duration,
     /// Where the pointer is in the picture, in points from the corner.
     pointer: Option<egui::Pos2>,
+    /// How far the list under the pointer is scrolled once everything is drawn, and when it was.
+    scroll: Option<egui::Vec2>,
+    scrolled: Option<Instant>,
     settled: u32,
     is_requested: bool,
     outcome: CaptureOutcome,
@@ -86,6 +92,8 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         opened: Instant::now(),
         wait: Duration::ZERO,
         pointer: None,
+        scroll: None,
+        scrolled: None,
         settled: 0,
         is_requested: false,
         outcome: outcome.clone(),
@@ -292,6 +300,7 @@ fn apply_view(
             ui.finder.search = value.to_string();
         }
         "pointer" => capture.pointer = Some(view_point(key, value)?),
+        "scroll" => capture.scroll = Some(view_point(key, value)?.to_vec2()),
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
     }
@@ -326,9 +335,20 @@ impl WindowCapture
 {
     /// Hold the pointer where the picture wants it. The window is off the
     /// screen, so the real one never comes near it.
-    pub(super) fn hold_pointer(&self, input: &mut egui::RawInput)
+    pub(super) fn hold_pointer(&mut self, input: &mut egui::RawInput)
     {
         input.events.extend(self.pointer.map(egui::Event::PointerMoved));
+        if self.settled > SETTLED_FRAMES && let Some(way) = self.scroll.take()
+        {
+            input.events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(-way.x, -way.y), modifiers: egui::Modifiers::NONE });
+            self.scrolled = Some(Instant::now());
+        }
+    }
+
+    /// Whether a list is still to be scrolled, or on its way.
+    fn is_scrolling(&self) -> bool
+    {
+        return self.scroll.is_some() || self.scrolled.is_some_and(|since| return since.elapsed() < SCROLLED_TIME);
     }
 }
 
@@ -370,7 +390,7 @@ impl ManagerWindow
         }
         let elapsed = capture.opened.elapsed();
         capture.settled = if is_busy { 0 } else { capture.settled.saturating_add(1) };
-        let is_ready = capture.settled > SETTLED_FRAMES && elapsed >= capture.wait;
+        let is_ready = capture.settled > SETTLED_FRAMES && elapsed >= capture.wait && !capture.is_scrolling();
         if !capture.is_requested && (is_ready || elapsed >= LONGEST_WAIT)
         {
             capture.is_requested = true;

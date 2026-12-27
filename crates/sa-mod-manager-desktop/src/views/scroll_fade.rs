@@ -25,10 +25,16 @@ pub(super) fn end_exactly(ui: &mut egui::Ui)
 /// Let the rows of a list fade out at the ends where it goes on.
 pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
 {
+    fade(ui, list, FadedEnds::Both);
+}
+
+fn fade<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>, ends: FadedEnds)
+{
     // The line around a card lies on the very edge of the list.
     let room = list.inner_rect.expand2(vec2(1.0, 0.0));
     let page = ui.visuals().panel_fill;
     let [above, below] = fade_heights(list.state.offset.y, list.content_size.y, room.height());
+    let above = if ends == FadedEnds::Both { above } else { 0.0 };
     // The outer edge of each, and where it has faded away.
     for (edge, inner) in [(room.top(), room.top() + above), (room.bottom(), room.bottom() - below)]
     {
@@ -39,12 +45,32 @@ pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
     }
 }
 
+/// Which ends of a list fade.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum FadedEnds
+{
+    Both,
+    /// A head stays in place at the upper one and must be read.
+    Lower,
+}
+
 /// A list that fades out at the ends where it goes on.
 pub(super) fn show_faded<Drawn>(ui: &mut egui::Ui, area: egui::ScrollArea, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> ScrollAreaOutput<Drawn>
 {
+    return show_faded_at(ui, area, FadedEnds::Both, draw);
+}
+
+/// The same for a list that says which of its ends fade.
+pub(super) fn show_faded_at<Drawn>(
+    ui: &mut egui::Ui,
+    area: egui::ScrollArea,
+    ends: FadedEnds,
+    draw: impl FnOnce(&mut egui::Ui) -> Drawn,
+) -> ScrollAreaOutput<Drawn>
+{
     end_exactly(ui);
     let list = area.show(ui, draw);
-    fade_ends(ui, &list);
+    fade(ui, &list, ends);
     return list;
 }
 

@@ -21,7 +21,7 @@ use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::map_view::land_around::LEAST_LAND;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
-use super::scroll_fade::show_faded;
+use super::scroll_fade::{FadedEnds, show_faded, show_faded_at};
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
 use crate::workspace::SaveHistory;
@@ -294,7 +294,11 @@ impl ManagerWindow
         let clicked = controls(ui, settings, &offered, &counts);
         ui.add_space(4.0);
         let area = egui::ScrollArea::vertical().id_salt("completion_scroll").auto_shrink([false, false]);
-        let list = show_faded(ui, area, |ui| {
+        let is_table = |grouping: &ChecklistGrouping| {
+            return *grouping == ChecklistGrouping::Region && search.is_empty() && fits_a_table(offered.regions.len());
+        };
+        let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
+        let list = show_faded_at(ui, area, if has_table { FadedEnds::Lower } else { FadedEnds::Both }, |ui| {
             // What is searched for comes first.
             if shape == PageShape::Stacked && search.is_empty()
             {
@@ -303,7 +307,7 @@ impl ManagerWindow
             }
             match &listed
             {
-                Some((ChecklistGrouping::Region, _)) if search.is_empty() && fits_a_table(offered.regions.len()) =>
+                Some((grouping, _)) if is_table(grouping) =>
                 {
                     action = region_table(ui, checklist, &by_region).map(ChecklistAction::ListRegion).or(action.take());
                 }

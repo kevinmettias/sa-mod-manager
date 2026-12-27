@@ -1,5 +1,6 @@
 //! What is done in each city and county: a table with a line for each category
-//! and a column for each region. A click on a figure lists those items.
+//! and a column for each region. A click on a figure lists those items. The names
+//! of the regions and of the categories stay in sight while the figures move.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::listing::RegionFigures;
@@ -121,13 +122,27 @@ impl Table<'_>
     fn show(&self, ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
     {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
-        let mut wanted = self.head(ui);
+        let mut wanted = None;
+        let (names, cells) = self.cells(ui, HEAD_HEIGHT);
         for (index, id, name) in listed_categories(checklist, self.figures)
         {
             let look = CategoryLook::new(index, checklist.symbols.get(id).map(String::as_str));
             wanted = self.line(ui, id, name, look).or(wanted);
         }
-        return wanted;
+        // Drawn last, for the lines pass below it. The last one stays in sight with it.
+        let lowest = ui.min_rect().bottom() - HEAD_HEIGHT - ROW_HEIGHT;
+        let down = held_in_sight(names.top(), ui.clip_rect().top(), lowest) - names.top();
+        let moved = |cell: Rect| return cell.translate(vec2(0.0, down));
+        let cells: Vec<Rect> = cells.into_iter().map(moved).collect();
+        return self.head(ui, moved(names), &cells, down > 0.0).or(wanted);
+    }
+
+    /// How far the names of the categories move to the right to stay in sight.
+    fn names_aside(&self, ui: &egui::Ui, names: Rect) -> f32
+    {
+        // cast: allow a table has a handful of columns
+        let last = names.left() + self.column * (self.columns.len() as f32 - 1.0);
+        return held_in_sight(names.left(), ui.clip_rect().left(), last) - names.left();
     }
 
     fn tally(&self, region: Option<&str>, category: Option<&str>) -> Tally
@@ -158,13 +173,19 @@ impl Table<'_>
         return (Rect::from_min_size(line.min, vec2(self.names, height)), cells);
     }
 
-    /// The names of the regions, each with how much of it is done.
-    fn head(&self, ui: &mut egui::Ui) -> Option<WantedList>
+    /// The names of the regions, each with how much of it is done. `is_held` says
+    /// that lines of the table are below it.
+    fn head(&self, ui: &mut egui::Ui, names: Rect, cells: &[Rect], is_held: bool) -> Option<WantedList>
     {
         let mut wanted = None;
-        let (_, cells) = self.cells(ui, HEAD_HEIGHT);
         let colors = colors(ui);
-        for (region, cell) in self.columns.iter().zip(cells)
+        if is_held
+        {
+            let whole = cells.iter().fold(names, |whole, cell| return whole.union(*cell));
+            cover(ui, whole, "head");
+            ui.painter().hline(whole.x_range(), whole.bottom(), (1.0_f32, colors.line));
+        }
+        for (region, cell) in self.columns.iter().zip(cells.iter().copied())
         {
             let name = region.unwrap_or("All regions");
             let tally = self.tally(*region, None);
@@ -186,6 +207,13 @@ impl Table<'_>
                 wanted = Some(WantedList { region: region.map(str::to_string), category: None });
             }
         }
+        let aside = self.names_aside(ui, names);
+        if aside > 0.0
+        {
+            let corner = names.translate(vec2(aside, 0.0));
+            cover(ui, corner, "corner");
+            ui.painter().vline(corner.right(), corner.y_range(), (1.0_f32, colors.line));
+        }
         return wanted;
     }
 
@@ -195,14 +223,7 @@ impl Table<'_>
         let (names, cells) = self.cells(ui, ROW_HEIGHT);
         let colors = colors(ui);
         let painter = ui.painter().clone();
-        painter.hline(names.left()..=cells.last().map_or(names.right(), |cell| return cell.right()), names.top(), (1.0_f32, colors.line));
-        let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
-        look.paint_tile(&painter, tile);
-        let left = tile.right() + NAME_GAP;
-        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);
-        let text = ui.fonts(|fonts| return fonts.layout_job(job));
-        painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
+        let ends = names.left()..=cells.last().map_or(names.right(), |cell| return cell.right());
         for (region, cell) in self.columns.iter().zip(cells)
         {
             let tally = self.tally(*region, Some(id));
@@ -220,8 +241,38 @@ impl Table<'_>
                 wanted = Some(WantedList { region: region.map(str::to_string), category: Some(id.to_string()) });
             }
         }
+        // Drawn last, for the figures pass below it.
+        let aside = self.names_aside(ui, names);
+        let names = names.translate(vec2(aside, 0.0));
+        if aside > 0.0
+        {
+            cover(ui, names, id);
+            painter.vline(names.right(), names.y_range(), (1.0_f32, colors.line));
+        }
+        painter.hline(ends, names.top(), (1.0_f32, colors.line));
+        let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
+        look.paint_tile(&painter, tile);
+        let left = tile.right() + NAME_GAP;
+        let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);
+        let text = ui.fonts(|fonts| return fonts.layout_job(job));
+        painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
         return wanted;
     }
+}
+
+/// Where something that begins at `start` is drawn so that it stays in sight, when
+/// what is seen begins at `seen`. It goes no further than `last`.
+fn held_in_sight(start: f32, seen: f32, last: f32) -> f32
+{
+    return seen.clamp(start, last.max(start));
+}
+
+/// Lay the ground of the card over what passes below, which can not be clicked there.
+fn cover(ui: &egui::Ui, area: Rect, name: &str)
+{
+    ui.painter().rect_filled(area, CornerRadius::ZERO, colors(ui).surface);
+    ui.interact(area, ui.id().with(("region_cover", name)), egui::Sense::click());
 }
 
 /// The size in which no word of a name is broken in a column of this width.
@@ -361,6 +412,15 @@ mod tests
         assert_eq!(hint("Harbour", "Tags", some, 0), "Harbour, Tags: 40 of 100 done, 60 left");
         assert_eq!(hint("Harbour", "Tags", some, 12), "Harbour, Tags: 40 of 100 done, 60 left, 12 can be done now");
         assert_eq!(hint("Harbour", "Tags", Tally { done: 3, missing: 0, unsure: 0, total: 3 }, 0), "Harbour, Tags: all done");
+    }
+
+    #[test]
+    fn the_names_stay_in_sight_as_long_as_the_table_is()
+    {
+        assert!((held_in_sight(100.0, 40.0, 900.0) - 100.0).abs() < 0.01, "nothing is scrolled");
+        assert!((held_in_sight(-300.0, 40.0, 900.0) - 40.0).abs() < 0.01, "at the edge of what is seen");
+        assert!((held_in_sight(-300.0, 40.0, -20.0) + 20.0).abs() < 0.01, "it leaves with the last line");
+        assert!((held_in_sight(100.0, 400.0, 60.0) - 100.0).abs() < 0.01, "a table without lines");
     }
 
     #[test]
