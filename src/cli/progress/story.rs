@@ -56,6 +56,10 @@ pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), Ap
         {
             println!("  {}", in_line(item));
         }
+        for item in &deadline.again
+        {
+            println!("  open now, closed for a while, then open again: {}", in_line(item));
+        }
         for item in &deadline.opening
         {
             println!("  opens later: {}", in_line(item));

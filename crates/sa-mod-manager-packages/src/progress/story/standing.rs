@@ -170,7 +170,9 @@ pub struct Deadline
     pub ending: Ending,
     /// What can be done now and no longer then.
     pub items: Vec<StoryItem>,
-    /// What opens, or opens again, before that and ends with it as well.
+    /// What can be done now, not for a while then, and again until this ends it.
+    pub again: Vec<StoryItem>,
+    /// What opens before that and ends with it as well.
     pub opening: Vec<StoryItem>,
     /// What never opens when it happens.
     pub never: Vec<StoryItem>,
@@ -180,7 +182,7 @@ impl Deadline
 {
     fn of(ending: &Ending) -> Self
     {
-        return Self { ending: ending.clone(), items: Vec::new(), opening: Vec::new(), never: Vec::new() };
+        return Self { ending: ending.clone(), items: Vec::new(), again: Vec::new(), opening: Vec::new(), never: Vec::new() };
     }
 }
 
@@ -363,6 +365,7 @@ impl StoryStanding
                 let items = match &item.availability
                 {
                     Availability::Later(waiting) if waiting.only_without => &mut deadline.never,
+                    Availability::Now { ends: Some(ending) } if ending.is_pause() => &mut deadline.again,
                     availability if availability.ending().is_none() => &mut deadline.opening,
                     _ => &mut deadline.items,
                 };

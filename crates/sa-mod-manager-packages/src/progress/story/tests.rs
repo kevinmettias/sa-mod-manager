@@ -357,8 +357,9 @@ items = ["dates/bea", "tags/*"]
         "Can be done now until “The Bridge”, 2 missions away, and again after “Third” until “Bea is gone”."
     );
     let deadlines = start.deadlines();
-    let told: Vec<_> = deadlines.iter().map(|end| return (end.ending.name.as_str(), end.items.len(), names(&end.opening))).collect();
+    let told: Vec<_> = deadlines.iter().map(|end| return (end.ending.name.as_str(), end.items.len(), names(&end.again))).collect();
     assert_eq!(told, [("Bea is gone", 0, vec!["Ann".to_string()])], "the loss behind the pause is told");
+    assert!(deadlines.iter().all(|end| return end.opening.is_empty()), "what can be done now is not told as opening later");
     assert_eq!(start.pauses().len(), 1);
 
     let after = story.replace("after = [\"missions/third\"]\nuntil", "after = [\"missions/third\", \"dates/bea\"]\nuntil");

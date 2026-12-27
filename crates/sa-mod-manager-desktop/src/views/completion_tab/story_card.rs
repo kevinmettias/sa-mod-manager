@@ -40,7 +40,8 @@ fn deadline_in_words(deadline: &Deadline) -> String
 {
     let with = deadline.ending.in_words();
     let say = |count: usize, one: &str, several: &str| return format!("{count} {}", if count == 1 { one } else { several });
-    return match (deadline.items.len(), deadline.opening.len(), deadline.never.len())
+    let open_now = deadline.items.len().saturating_add(deadline.again.len());
+    return match (open_now, deadline.opening.len(), deadline.never.len())
     {
         (0, 0, never) => format!("{} if this happens: {with}", say(never, "never opens", "never open")),
         (0, later, _) => format!("{} with {with}", say(later, "opens later and ends", "open later and end")),
@@ -150,6 +151,14 @@ fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> O
             .default_open(deadline.ending.urgency() == Urgency::Next && deadline.items.len() <= NAMES_LISTED)
             .show(ui, |ui| {
                 for item in &deadline.items
+                {
+                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
+                }
+                if !deadline.again.is_empty()
+                {
+                    ui.weak("Open now, closed for a while, then open again until this:");
+                }
+                for item in &deadline.again
                 {
                     action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
                 }
@@ -274,6 +283,7 @@ mod tests
                 then: None,
             },
             items: vec![item("Ann"); items],
+            again: Vec::new(),
             opening: Vec::new(),
             never: Vec::new(),
         };
@@ -323,8 +333,10 @@ mod tests
         assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 2 more open before that");
         later.opening.truncate(1);
         assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 1 more opens before that");
+        later.again = std::mem::take(&mut later.items);
+        assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 1 more opens before that", "a pause is no later opening");
         later.opening.push(item("Cho"));
-        later.items.clear();
+        later.again.clear();
         assert_eq!(deadline_in_words(&later), "2 open later and end with “Last”, 5 missions away");
         later.never = std::mem::take(&mut later.opening);
         assert_eq!(deadline_in_words(&later), "2 never open if this happens: “Last”, 5 missions away");
