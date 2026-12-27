@@ -2895,6 +2895,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sa-mod-manager-package-openiv-payloads"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
 name = "sa-mod-manager-package-runtime-loaders"
 version = "0.1.0"
 dependencies = [

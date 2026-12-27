@@ -1,7 +1,7 @@
 //! Tests for the manager-owned `ModLoader` profile's name, parent and rendered sections.
 
 use crate::prelude::FixtureValue;
-use super::super::ModLoaderManagedProfileRender;
+use super::super::FolderLoaderManagedProfileRender;
 use super::MODLOADER_TEST_LIMIT;
 use crate::prelude::*;
 use crate::test_support::LoaderGame;
@@ -42,7 +42,7 @@ fn a_dotted_profile_name_stays_one_modloader_profile()
     );
     let mut priorities = BTreeMap::new();
     priorities.insert("early_mod".to_string(), 1);
-    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: None,
         profile: &managed,
         parent: "Default",
@@ -73,7 +73,7 @@ fn managed_profile_from_scratch_writes_config_and_priority_without_folder_config
     let mut priorities = BTreeMap::new();
     priorities.insert("early_mod".to_string(), 1);
     priorities.insert("late_mod".to_string(), MODLOADER_TEST_LIMIT);
-    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -102,7 +102,7 @@ fn managed_profile_writes_ignoremods_for_disabled_folders()
     let mut priorities = BTreeMap::new();
     priorities.insert("enabled_mod".to_string(), MODLOADER_TEST_LIMIT);
     let ignore = vec!["off_mod".to_string(), "also_off".to_string()];
-    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -120,7 +120,7 @@ fn managed_profile_writes_ignoremods_for_disabled_folders()
     assert!(ini.contains("off_mod"));
     assert!(ini.contains("also_off"));
     // Clearing the disabled set removes the IgnoreMods block again.
-    let cleared = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let cleared = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: Some(&ini),
         profile: "SAMM_default",
         parent: "Default",
@@ -144,7 +144,7 @@ fn managed_profile_writes_ignorefiles_globs()
     let mut priorities = BTreeMap::new();
     priorities.insert("mod".to_string(), MODLOADER_TEST_LIMIT);
     let ignore_files = vec!["*.dff".to_string(), "to_ignore/bad.txd".to_string()];
-    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: None,
         profile: "SAMM_default",
         parent: "Default",
@@ -162,7 +162,7 @@ fn managed_profile_writes_ignorefiles_globs()
     assert!(ini.contains("*.dff"));
     assert!(ini.contains("to_ignore/bad.txd"));
     // Clearing the globs drops the IgnoreFiles block.
-    let cleared = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let cleared = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: Some(&ini),
         profile: "SAMM_default",
         parent: "Default",
@@ -192,7 +192,7 @@ UserMod = 70
 ";
     let mut priorities = BTreeMap::new();
     priorities.insert("my_mod".to_string(), MODLOADER_TEST_LIMIT);
-    let ini = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let ini = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: Some(existing),
         profile: "SAMM_default",
         parent: "Default",
@@ -227,7 +227,7 @@ my_mod = 100
     let mut priorities = BTreeMap::new();
     priorities.insert("my_mod".to_string(), MODLOADER_TEST_LIMIT);
     assert!(
-        game.profiles().render_managed(ModLoaderManagedProfileRender {
+        game.profiles().render_managed(FolderLoaderManagedProfileRender {
             existing: Some(existing),
             profile: "SAMM_default",
             parent: "Default",
@@ -253,7 +253,7 @@ fn a_managed_profile_never_inherits_another_managed_profile()
     assert_eq!(game.profiles().managed_parent("MyProfile"), "MyProfile");
     // A Parents line an earlier render wrote is corrected, not kept.
     let existing = "[Profiles.SAMM_pb.Config]\nParents = SAMM_pa\n\n[Folder.Config]\nProfile = SAMM_pa\n";
-    let rendered = game.profiles().render_managed(ModLoaderManagedProfileRender {
+    let rendered = game.profiles().render_managed(FolderLoaderManagedProfileRender {
         existing: Some(existing),
         profile: "SAMM_pb",
         parent: "Default",

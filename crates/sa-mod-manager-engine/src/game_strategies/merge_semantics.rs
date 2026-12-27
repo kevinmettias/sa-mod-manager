@@ -4,9 +4,9 @@ use crate::prelude::normalize_path;
 
 /// Whether a game with ModLoader-style runtime mechanics reads this data file
 /// by name from a mod folder; package metadata selects the runtime.
-pub(crate) fn is_loose_loader_data_file_with(uses_modloader_runtime: bool, path: &str) -> bool
+pub(crate) fn is_loose_loader_data_file_with(uses_folder_loader: bool, path: &str) -> bool
 {
-    if !uses_modloader_runtime
+    if !uses_folder_loader
     {
         return false;
     }

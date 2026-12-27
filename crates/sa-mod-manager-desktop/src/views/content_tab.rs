@@ -4,7 +4,7 @@ use eframe::egui;
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
-use super::{ContentEntry, CONTENT_GRID_COLUMNS, ModLoaderPriorities, ModLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, modloader_conflicts, group_entries, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
+use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
 
 use crate::planning::ContentCategories;
 
@@ -165,8 +165,8 @@ impl ManagerWindow
 
         let conflict_color = ui.visuals().warn_fg_color;
         // Cloned out so the tailored viewers can borrow them inside the closure.
-        let priorities = self.modloader_priorities.to_owned();
-        let modloader_log = self.modloader_log.to_owned();
+        let priorities = self.folder_priorities.to_owned();
+        let loader_log = self.loader_log.to_owned();
         let script_diagnostics = self.script_diagnostics.to_owned();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -180,7 +180,7 @@ impl ManagerWindow
                     ContentViewContext {
                         conflict_color,
                         priorities: priorities.as_ref(),
-                        modloader_log: modloader_log.as_ref(),
+                        loader_log: loader_log.as_ref(),
                         script_diagnostics: script_diagnostics.as_ref(),
                         categories: &index.categories,
                     },

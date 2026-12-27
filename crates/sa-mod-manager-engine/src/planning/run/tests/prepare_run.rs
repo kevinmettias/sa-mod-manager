@@ -178,7 +178,7 @@ fn a_run_left_for_a_manual_launch_names_the_modloader_argument_it_needs()
             Activation::LeaveInactive => vec!["-modprof".to_string(), managed],
             Activation::Activate => Vec::new(),
         };
-        assert_eq!(prepared.modloader_launch_args, needed);
+        assert_eq!(prepared.loader_launch_args, needed);
         let journal = PathBuf::from(&prepared.journal);
         crate::planning::rollback_journal(&journal, &game_root).fixture("clean up");
         remove_directory_if_exists(&game_root).fixture("remove fixture");
@@ -260,7 +260,7 @@ fn prepare_run_defaults_to_materialize_only()
 {
     let options = PrepareRunOptions::default();
     assert!(!options.launch, "prepare-run must not auto-launch by default");
-    assert!(options.modloader_profile);
+    assert!(options.writes_loader_profile);
 }
 
 #[cfg(windows)]

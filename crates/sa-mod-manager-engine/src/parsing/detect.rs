@@ -1,7 +1,7 @@
 use crate::prelude::*;
 
 mod plugins;
-mod modloader;
+mod folder_loader;
 mod routed_components;
 mod data_replacements;
 mod loose_overrides;
@@ -10,7 +10,7 @@ mod option_groups;
 mod candidate_assembly;
 
 use self::plugins::{detect_loader_proxy_candidate, detect_plugin_config_candidate};
-use self::modloader::detect_modloader_candidate;
+use self::folder_loader::detect_folder_loader_candidate;
 use self::routed_components::detect_routed_component_candidate;
 pub(crate) use self::routed_components::routed_component_candidate;
 use self::data_replacements::{
@@ -65,7 +65,7 @@ pub(crate) fn detect_install_candidate_with_rules(
     let package = game_id.and_then(package_for_game);
     let compatibility = compatibility
         .or_else(|| package.as_ref().and_then(|package| package.compatibility.as_ref()));
-    let uses_modloader_runtime = package
+    let uses_folder_loader = package
         .as_ref()
         .and_then(|package| package.infrastructure.as_ref())
         .and_then(|spec| return spec.runtime_with(crate::model::RuntimeCapability::FolderPriorities))
@@ -79,7 +79,7 @@ pub(crate) fn detect_install_candidate_with_rules(
         path,
         size,
         compatibility,
-        uses_modloader_runtime,
+        uses_folder_loader,
         &package_directories,
     );
 }
@@ -88,7 +88,7 @@ pub(crate) fn detect_install_candidate_with_context(
     path: &str,
     size: u64,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
-    uses_modloader_runtime: bool,
+    uses_folder_loader: bool,
     game_directories: &[String],
 ) -> Option<InstallCandidate>
 {
@@ -107,7 +107,7 @@ pub(crate) fn detect_install_candidate_with_context(
         original_parts: &original_parts,
         size,
         compatibility,
-        uses_modloader_runtime,
+        uses_folder_loader,
         game_directories,
     };
     // The runtime layer is checked first: `modloader.asi` is the loader an ASI
@@ -116,7 +116,7 @@ pub(crate) fn detect_install_candidate_with_context(
     // route to loader content below.
     let mut candidate = detect_loader_proxy_candidate(&detection)
         // fixed-chain: allow: built-in ordered fallback after package-declared detect_install_candidate plugins
-        .or_else(|| detect_modloader_candidate(&detection))
+        .or_else(|| detect_folder_loader_candidate(&detection))
         .or_else(|| detect_routed_component_candidate(&detection))
         .or_else(|| detect_archive_file_candidate(&detection))
         .or_else(|| detect_plugin_config_candidate(&detection))

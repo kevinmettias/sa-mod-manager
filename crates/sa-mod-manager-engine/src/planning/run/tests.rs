@@ -8,7 +8,7 @@ mod profile_patches;
 mod winner_claims;
 mod cleanup;
 mod deployment_plan;
-mod modloader_priorities;
+mod folder_priorities;
 mod modloader_ignore_lists;
 mod modloader_managed_profile;
 mod declared_loader_folder;

@@ -26,13 +26,13 @@ mod review;
 mod doctor;
 mod compatibility;
 mod conflicts;
-mod openiv_package;
+mod tool_package;
 mod mods;
 mod wrap_export;
 mod preflight;
 mod save_provenance;
 mod trash;
-mod modloader;
+mod folder_loader;
 mod vanilla_baseline;
 mod garbage_collection;
 mod emulator;
@@ -188,7 +188,7 @@ use self::conflicts::handle_conflicts_command;
 use self::conflicts::handle_explain_command;
 use self::conflicts::handle_conflict_prefer_command;
 use self::conflicts::handle_overwrites_command;
-use self::openiv_package::handle_oiv_command;
+use self::tool_package::handle_tool_package_command;
 use self::mods::handle_mod_command;
 #[cfg(test)]
 use self::mods::handle_mod_rollback_command;
@@ -197,7 +197,7 @@ use self::preflight::handle_preflight_command;
 use self::save_provenance::handle_profile_for_save_command;
 use self::save_provenance::handle_reconstruct_command;
 use self::trash::handle_trash_command;
-use self::modloader::handle_modloader_command;
+use self::folder_loader::handle_folder_loader_command;
 use self::vanilla_baseline::handle_baseline_command;
 use self::garbage_collection::handle_garbage_collection_command;
 use self::emulator::handle_emulator_command;
@@ -324,6 +324,7 @@ fn run() -> Result<(), AppError>
     let level = cli_level.unwrap_or_else(crate::settings::configured_log_level);
     crate::logging::set_console_level(level);
 
+    let mut shell_arguments = crate::capabilities::published_names::current_arguments(shell_arguments);
     shell_arguments.extend(verbatim);
     let mut shell_arguments = shell_arguments.into_iter();
     let Some(command) = shell_arguments.next() else {

@@ -8,7 +8,7 @@ use super::{
     merge_context_rules_dependencies, merge_dependencies_dependencies, merge_diagnostics_dependencies,
     merge_discovery_dependencies, merge_infrastructure_dependencies, merge_metadata_dependencies,
     merge_plugins_dependencies, merge_readme_dependencies, merge_scalar_policy_dependencies,
-    merge_shapes_dependencies, merge_special_k_dependencies, merge_strategies_dependencies, merge_variants_dependencies,
+    merge_shapes_dependencies, merge_special_k_dependencies, merge_tool_package_dependencies, merge_strategies_dependencies, merge_variants_dependencies,
     reject_unmet_dependencies,
     resolve_dependencies, resolve_strategy_declarations, claims, content_categories, host_values,
     runtime_identity, strategy_owners,
@@ -118,6 +118,7 @@ impl PackageSet
         merge_scalar_policy_dependencies(&mut resolved, &dependencies);
         merge_discovery_dependencies(&mut resolved, &dependencies);
         merge_special_k_dependencies(&mut resolved, &dependencies);
+        merge_tool_package_dependencies(&mut resolved, &dependencies);
         return Some(resolved);
     }
 
@@ -427,6 +428,11 @@ impl PackageSet
             .as_ref()
             .map(|spec| spec.apply_order.clone())
             .unwrap_or_default();
+        let mut routes = package
+            .placement
+            .as_ref()
+            .map(|spec| spec.routes.clone())
+            .unwrap_or_default();
         let mut destination_aliases = package
             .placement
             .as_ref()
@@ -452,6 +458,10 @@ impl PackageSet
                 for (destination, target) in dependency_placement.destinations
                 {
                     destinations.entry(destination).or_insert(target);
+                }
+                for (route, destination) in dependency_placement.routes
+                {
+                    routes.entry(route).or_insert(destination);
                 }
                 for (alias, destination) in dependency_placement.destination_aliases
                 {
@@ -540,6 +550,7 @@ impl PackageSet
             && readme_asset_folders.is_empty()
             && readme_targets.is_empty()
             && readme_archive_targets.is_empty()
+            && routes.is_empty()
             && destination_aliases.is_empty()
             && readme_target_roles.is_empty()
             && !keep_unknown_folders
@@ -562,6 +573,7 @@ impl PackageSet
             runtime_requirements,
             loader_destination,
             apply_order,
+            routes,
             destination_aliases,
             readme_target_roles,
         });

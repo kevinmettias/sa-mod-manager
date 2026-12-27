@@ -22,13 +22,13 @@ pub(super) fn settings_a_mount_leaves_out(game_root: &Path, profile_name: &str) 
             "{patched} file(s) the profile patches are not patched in a VFS launch; a run or an environment launch applies the patches"
         ));
     }
-    let ordered = super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name)
+    let ordered = super::super::loader_priority::profile_folder_loader_priorities(game_root, profile_name)
         .map(|priorities| priorities.by_folder.len())
         .unwrap_or(0);
     if ordered > 0
     {
         let loader_label = crate::workspace::loader_label(game_root);
-        let loader_config = crate::workspace::modloader_layout(game_root)
+        let loader_config = crate::workspace::folder_loader_layout(game_root)
             .and_then(|layout| layout.config_file)
             .map(|path| {
                 return path

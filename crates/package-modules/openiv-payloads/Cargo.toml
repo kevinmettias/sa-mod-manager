@@ -1,0 +1,15 @@
+[package]
+name = "sa-mod-manager-package-openiv-payloads"
+version = "0.1.0"
+edition = "2024"
+description = "The plugin module of the openiv-payloads package"
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+sa-mod-manager-wasm-codec-guest = { path = "../../sa-mod-manager-wasm-codec-guest" }
+serde_json = "1"

@@ -119,10 +119,12 @@ pub(in crate::planning::analysis) fn add_readme_context_hints(text: &str, hints:
     {
         hints.insert("readme mentions loader install support".to_string());
     }
-    if lower.contains("asi loader")
+    if crate::declared_names::plugin_extensions()
+        .iter()
+        .any(|extension| return lower.contains(&format!("{extension} loader")))
         || crate::declared_names::component_suffix_mentioned(&lower, "plugin")
     {
-        hints.insert("readme mentions ASI/plugin install requirements".to_string());
+        hints.insert("readme mentions plugin install requirements".to_string());
     }
     if lower.contains("copy") && lower.contains("root")
     {

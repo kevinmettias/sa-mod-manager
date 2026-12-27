@@ -1,6 +1,6 @@
 //! Printing a profile's settings and its mod list for the show command.
 
-use super::{Path, AppError, load_profile_for_edit, read_modloader_overrides, state_directory, ProfileModEntry};
+use super::{Path, AppError, load_profile_for_edit, read_priority_overrides, state_directory, ProfileModEntry};
 
 pub fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<(), AppError>
 {
@@ -58,7 +58,7 @@ pub fn show_profile_json(game_root: &Path, profile_name: &str) -> Result<(), App
             }
         }
     }
-    let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
+    let overrides = read_priority_overrides(&state_directory(game_root), profile_name);
     for (folder, priority) in overrides
     {
         println!("priority: {folder} = {priority}");

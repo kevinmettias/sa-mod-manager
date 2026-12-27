@@ -49,7 +49,7 @@ requirement = "An ASI loader is required by the runtime layer (vorbisFile.dll ke
 
 [[runtime]]
 name = "ModLoader"
-asi = "modloader.asi"
+library = "modloader.asi"
 folder = "modloader"
 kind = "modloader"
 capabilities = ["folder-priorities"]
@@ -74,7 +74,7 @@ exclusive_arguments = ["-nomods", "-mod"]
 
 [[runtime]]
 name = "CLEO"
-asi = "CLEO.asi"
+library = "CLEO.asi"
 folder = "CLEO"
 kind = "cleo"
 capabilities = ["script-inventory"]

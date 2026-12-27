@@ -1,0 +1,5 @@
+[[plugin]]
+id = "openiv-payloads.assembly"
+module = "assembly.wasm"
+contract = "1.0"
+operations = ["tool_package"]

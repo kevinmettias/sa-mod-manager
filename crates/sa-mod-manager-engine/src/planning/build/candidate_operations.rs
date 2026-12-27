@@ -1,6 +1,6 @@
 //! Operations for the analyzer's install candidates: whole roots, or file by file when one folder holds several kinds.
 
-use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_modloader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild, package_component_target_root};
+use super::{PackageReport, CommandOptions, PlanBuildCollections, PlanBuildContext, SourceStatsIndex, BTreeMap, BTreeSet, TargetKind, normalize_path, target_kind, PackageShape, PackageEntry, InstallCandidate, adapter_overlay_target, target_root_for, is_excluded_path, is_optional_source, is_option_selected, InstallOperation, collapse_folder_loader_source, file_name, adapter_unknown_folder_target, is_source_inside_option, option_paths_under, is_options_payload_variants, selected_option_sources, decomposed_option_sources, is_source_file, is_readme_name, decomposed_destination, DecomposedChild, package_component_target_root};
 use crate::prelude::{PlanPlacement, TargetStrategy};
 
 pub(super) fn add_candidate_operations(
@@ -168,7 +168,7 @@ pub(super) fn push_plan_operation(
 )
 {
     let source = installed_source(candidate, context.report, context.placement);
-    let source = collapse_modloader_source(context.report, context.placement, &source);
+    let source = collapse_folder_loader_source(context.report, context.placement, &source);
     if is_excluded_path(&source, &context.options.excludes)
     {
         return;
@@ -187,7 +187,7 @@ pub(super) fn push_plan_operation(
     {
         // The loader distribution's own tree installs into the game's loader
         // folder; sandboxing it would hide its plugins from the loader.
-        let Some(layout) = crate::workspace::modloader_layout(&context.options.game_root) else
+        let Some(layout) = crate::workspace::folder_loader_layout(&context.options.game_root) else
         {
             return;
         };

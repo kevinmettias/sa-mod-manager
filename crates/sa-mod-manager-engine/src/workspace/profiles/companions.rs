@@ -36,7 +36,7 @@ pub(super) fn profile_companion_files(game_root: &Path, profile: &str) -> [PathB
     let state = state_directory(game_root);
     return [
         super::super::separators::separators_path(&state, profile),
-        super::super::modloader_priority::overrides_path(&state, profile),
+        super::super::loader_priority::overrides_path(&state, profile),
     ];
 }
 

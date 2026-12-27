@@ -1,6 +1,6 @@
 //! Resolving the effective settings from environment, config file and compiled-in defaults.
 
-use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
+use super::{SettingsFile, EnvironmentOverrides, Settings, PathBuf, resolved_default_game_root, component_rule_from_file, context_rule_from_file, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_LOADER_ORDER_PREFIX, SaveBackupMode, DEFAULT_SAVE_RETENTION, UPDATE_CHECK_MAX_INTERVAL_MINUTES, DEFAULT_STATE_BACKUP_KEEP, MAX_STATE_BACKUP_KEEP, MAX_ENVIRONMENT_TRASH_KEEP, safe_name, SavePolicyDefaults, UpdateCheckDefaults};
 
 use crate::prelude::{ComponentRule, ContextRule};
 use sa_mod_manager_packages::vocabulary::{component_rules_from_packages, context_rules_from_packages};
@@ -83,9 +83,9 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
         .pending_run_watch_secs
         .filter(|&secs| secs > 0)
         .unwrap_or(DEFAULT_PENDING_RUN_WATCH_SECS);
-    let modloader_order_prefix = file
-        .modloader_order_prefix
-        .unwrap_or(DEFAULT_MODLOADER_ORDER_PREFIX);
+    let loader_order_prefix = file
+        .loader_order_prefix
+        .unwrap_or(DEFAULT_LOADER_ORDER_PREFIX);
     let infrastructure_checks = file
         .infrastructure_checks
         .into_iter()
@@ -185,7 +185,7 @@ pub(super) fn resolve_settings(file: SettingsFile, env: EnvironmentOverrides) ->
         readme_auto_confidence,
         readme_review_confidence,
         pending_run_watch_secs,
-        modloader_order_prefix,
+        loader_order_prefix,
         infrastructure_checks,
         default_launch_args: file.default_launch_args,
         default_launch_environment: file.default_launch_environment,

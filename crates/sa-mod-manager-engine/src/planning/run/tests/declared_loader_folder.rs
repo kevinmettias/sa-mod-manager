@@ -90,7 +90,7 @@ fn a_run_uses_the_profile_names_and_argument_the_package_declares()
 
     let config = fs::read_to_string(game.root().join("crates/crates.ini")).fixture("the loader's config");
     assert!(config.starts_with("[OWN_default/Order]"), "the game's own plugin renders it: {config}");
-    assert_eq!(prepared.modloader_launch_args, vec!["-crates".to_string(), "OWN_default".to_string()]);
+    assert_eq!(prepared.loader_launch_args, vec!["-crates".to_string(), "OWN_default".to_string()]);
     let rules = crate::planning::LoaderRules::of_game(game.root());
     let profiles = rules.profiles().fixture("the loader keeps profiles");
     assert!(profiles.is_chosen_by(&["-plain".to_string()]));
@@ -124,7 +124,7 @@ fn a_loader_without_profiles_gets_no_config_and_no_argument()
 
     assert!(game_root.join("game/crates/only/shared.txt").is_file(), "the mod itself is deployed");
     assert!(!game_root.join("game/crates/crates.ini").exists(), "nothing says how to write this config");
-    assert!(prepared.modloader_launch_args.is_empty(), "{:?}", prepared.modloader_launch_args);
+    assert!(prepared.loader_launch_args.is_empty(), "{:?}", prepared.loader_launch_args);
     drop(loaded);
     remove_directory_if_exists(&fixture).fixture("remove fixture");
 }

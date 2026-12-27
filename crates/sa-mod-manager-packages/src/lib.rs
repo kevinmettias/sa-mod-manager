@@ -10,6 +10,7 @@ pub mod model;
 pub mod package_store;
 pub mod plugin_operations;
 pub mod progress;
+pub mod published_names;
 pub mod raw_view;
 pub mod save_layout;
 pub mod save_matching;

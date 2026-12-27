@@ -240,7 +240,7 @@ You can delete all original folders in \"Myths Maker/CLEO/Myths\" and install on
     let plan = crate::prelude::build_install_plan(&report, &options);
     let loader = game
         .join("modloader")
-        .join(crate::settings::modloader_folder_name(&plan.package_id));
+        .join(crate::settings::mod_folder_name(&plan.package_id));
     assert!(
         plan.operations.iter().any(|operation| operation.source_root == "Myths Maker"
             && operation.target_root == loader),
@@ -299,7 +299,7 @@ fn a_folder_named_without_its_space_still_resolves()
     let plan = crate::prelude::build_install_plan(&report, &options);
     let loader = game
         .join("modloader")
-        .join(crate::settings::modloader_folder_name(&plan.package_id));
+        .join(crate::settings::mod_folder_name(&plan.package_id));
     assert!(
         plan.operations.iter().any(|operation| operation.source_root == "Wheel Detach"
             && operation.target_root == loader),

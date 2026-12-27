@@ -10,5 +10,5 @@ mod line_diff;
 mod winner_choice;
 #[path = "smoke_conflicts/protected_targets.rs"]
 mod protected_targets;
-#[path = "smoke_conflicts/modloader_assets.rs"]
-mod modloader_assets;
+#[path = "smoke_conflicts/folder_loader_assets.rs"]
+mod folder_loader_assets;

@@ -1,7 +1,6 @@
 strategy = "destination-map"
 loader_destination = "modloader"
 apply_order = ["bootstrap", "modloader", "cleo", "cleo_modules", "cleo_plugins", "cleo_text", "cleo_saves", "scripts", "asi", "direct-managed"]
-runtime_providers = ["modloader"]
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 readme_archive_targets = ["gta3_img"]
@@ -25,9 +24,6 @@ scripts = "scripts"
 plugins = "plugins"
 gta3_img = "modloader/gta3.img"
 
-[runtime_requirements]
-modloader = "modloader"
-
 [destinations]
 "modloader" = "modloader/{loader_package}"
 "cleo" = "CLEO"
@@ -39,6 +35,16 @@ modloader = "modloader"
 "scripts" = "scripts"
 "bootstrap" = "."
 "direct-managed" = "."
+
+[routes]
+mod-content = "modloader"
+script = "cleo"
+script-plugin = "cleo_plugins"
+script-module = "cleo_modules"
+script-save = "cleo_saves"
+script-text = "cleo_text"
+plugin = "asi"
+hook-script = "scripts"
 
 [overlay]
 preserve_source_trees = false

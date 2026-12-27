@@ -1,14 +1,14 @@
 //! Explains one queried target: its providers, the winner, and the external steps, collisions and `ModLoader` state behind it.
 
-use super::{Serialize, effective_rule_claim, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, winner_claims, pick_effective_winner, provider_differences, protected_target_kind_for_context, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_modloader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
+use super::{Serialize, effective_rule_claim, ProviderDifference, is_false_flag, ManualStepTarget, CrossKindCollision, BootstrapCollision, Path, AppError, indexed_mods, build_content_index, profile_winner_map, winner_claims, pick_effective_winner, provider_differences, protected_target_kind_for_context, is_documentation_target, collect_cross_kind_collisions, collect_bootstrap_collisions, BTreeSet, collect_profile_folder_loader_conflicts, profile_ignore_entries, collect_manual_step_inventory};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProviderInfo
 {
     pub mod_id: String,
     pub load_order: i32,
-    pub modloader_folder: Option<String>,
-    pub modloader_priority: Option<i32>,
+    pub loader_mod_folder: Option<String>,
+    pub loader_priority: Option<i32>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -55,11 +55,11 @@ pub struct Explanation
     /// mod folders never share a destination, so each of `matches` wins only
     /// its own sandbox path, not the game.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub modloader_conflicts: Vec<crate::planning::ModLoaderConflict>,
+    pub loader_conflicts: Vec<crate::planning::FolderLoaderConflict>,
     /// Matched assets the profile hides from ModLoader (`IgnoreFiles`): no mod
     /// folder's copy loads, the game keeps its own.
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub modloader_ignored: Vec<String>,
+    pub loader_ignored: Vec<String>,
 }
 
 /// Whether an explanation includes the per-provider difference detail.
@@ -95,7 +95,7 @@ pub fn explain_target_with_diff(
     let mods = indexed_mods(game_root, profile_name)?;
     let index = build_content_index(game_root, &mods);
     let loader_folders = index.loader_folders();
-    let priorities = super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name);
+    let priorities = super::super::loader_priority::profile_folder_loader_priorities(game_root, profile_name);
     let winners = profile_winner_map(game_root, profile_name)?;
     let context = crate::game::GameContext::resolve(game_root);
     // Spelled as a game file: `./x` and `.\x` (typed in a shell at the game
@@ -124,8 +124,8 @@ pub fn explain_target_with_diff(
                 return ProviderInfo {
                     mod_id: provider.clone(),
                     load_order,
-                    modloader_folder: folder.clone(),
-                    modloader_priority: priority,
+                    loader_mod_folder: folder.clone(),
+                    loader_priority: priority,
                 };
             })
             .collect();
@@ -170,12 +170,12 @@ pub fn explain_target_with_diff(
         .iter()
         .filter_map(|target| return loader_folders.virtual_asset(&target.target))
         .collect();
-    let modloader_conflicts = collect_profile_modloader_conflicts(game_root, profile_name)?
+    let loader_conflicts = collect_profile_folder_loader_conflicts(game_root, profile_name)?
         .into_iter()
         .filter(|conflict| assets.contains(&conflict.asset))
         .collect();
     let ignored = profile_ignore_entries(game_root, profile_name);
-    let modloader_ignored = assets
+    let loader_ignored = assets
         .into_iter()
         .filter(|asset| crate::planning::should_skip_file(&ignored, Path::new(asset)))
         .collect();
@@ -186,8 +186,8 @@ pub fn explain_target_with_diff(
         external_matches,
         cross_kind,
         bootstrap_matches,
-        modloader_conflicts,
-        modloader_ignored,
+        loader_conflicts,
+        loader_ignored,
     });
 }
 

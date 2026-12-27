@@ -11,7 +11,7 @@ pub(super) const DEFAULT_README_REVIEW_CONFIDENCE: f32 = 0.60;
 pub(super) const DEFAULT_PENDING_RUN_WATCH_SECS: u64 = 2;
 
 /// Load-order number prefixed to a mod's Mod Loader folder (`<prefix>_<mod>`).
-pub(super) const DEFAULT_MODLOADER_ORDER_PREFIX: u32 = 100;
+pub(super) const DEFAULT_LOADER_ORDER_PREFIX: u32 = 100;
 
 /// How many timestamped save snapshots to retain by default.
 pub(super) const DEFAULT_SAVE_RETENTION: usize = 10;

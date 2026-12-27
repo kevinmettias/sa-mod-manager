@@ -13,7 +13,7 @@ mod summary;
 
 pub use archive_entry_fields::ArchiveEntryFields;
 pub use entry_classification_state::EntryClassificationState;
-pub use kind::{Kind as PackageKind, MultiVolumePart, external_container, multi_volume_part}; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes
+pub use kind::{Kind as PackageKind, MultiVolumePart, multi_volume_part}; // facade-alias: allow: the child module names the general type; the alias is the package-qualified public name this facade publishes
 pub use manifest_root::ManifestInstallRoot;
 pub use manual_payload::ManualPayload;
 pub use nested::NestedArchiveInfo;

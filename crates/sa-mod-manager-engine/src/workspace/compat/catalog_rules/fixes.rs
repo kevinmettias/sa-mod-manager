@@ -1,6 +1,6 @@
 //! Applies the rule fixes a profile can express safely and records them in provenance.
 
-use super::{Path, AppError, check_profile_compat, state_directory, read_profile_json, read_modloader_overrides, folders_named_by, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write};
+use super::{Path, AppError, check_profile_compat, state_directory, read_profile_json, read_priority_overrides, folders_named_by, write_priority_overrides, write_profile_json_file, fs, unix_now, Write};
 use crate::model::CompatRuleFixKind;
 
 /// Apply every rule fix that can be expressed safely in the profile: currently
@@ -30,23 +30,23 @@ pub fn apply_compat_fixes(
             };
             // The rule finds its folders by a fragment of their name. Pinned
             // under the fragment, which names no folder, the fix never applied.
-            let Some(priorities) = super::super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name)
+            let Some(priorities) = super::super::super::loader_priority::profile_folder_loader_priorities(game_root, profile_name)
             else
             {
                 continue;
             };
             let highest = crate::planning::LoaderRules::of_game(game_root).scale().limit;
             let state = state_directory(game_root);
-            let mut overrides = read_modloader_overrides(&state, profile_name);
+            let mut overrides = read_priority_overrides(&state, profile_name);
             for (folder, _) in folders_named_by(&priorities, above)
             {
-                super::super::super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(highest));
+                super::super::super::loader_priority::set_folder_priority(&mut overrides, &folder, Some(highest));
             }
             for (folder, _) in folders_named_by(&priorities, below)
             {
-                super::super::super::modloader_priority::set_folder_priority(&mut overrides, &folder, Some(1));
+                super::super::super::loader_priority::set_folder_priority(&mut overrides, &folder, Some(1));
             }
-            write_modloader_overrides(&state, profile_name, &overrides)?;
+            write_priority_overrides(&state, profile_name, &overrides)?;
             fixed.push(format!(
                 "priority {above} above {below} ({})",
                 finding.rule

@@ -413,10 +413,10 @@ fn a_priority_fix_moves_the_folders_the_rule_found()
     }
     // The run orders the pair by the rule; priorities pinned by hand win.
     let state = state_directory(&root);
-    let mut overrides = super::super::super::modloader_priority::read_modloader_overrides(&state, "default");
-    super::super::super::modloader_priority::set_folder_priority(&mut overrides, "1 Proper Fixes", Some(PINNED_LOW));
-    super::super::super::modloader_priority::set_folder_priority(&mut overrides, "RoSA Project Evolved v2", Some(PINNED_HIGH));
-    super::super::super::modloader_priority::write_modloader_overrides(&state, "default", &overrides)
+    let mut overrides = super::super::super::loader_priority::read_priority_overrides(&state, "default");
+    super::super::super::loader_priority::set_folder_priority(&mut overrides, "1 Proper Fixes", Some(PINNED_LOW));
+    super::super::super::loader_priority::set_folder_priority(&mut overrides, "RoSA Project Evolved v2", Some(PINNED_HIGH));
+    super::super::super::loader_priority::write_priority_overrides(&state, "default", &overrides)
         .fixture("pin the priorities");
     let is_violated = || {
         return check_profile_compat(&root, "default")
@@ -452,7 +452,7 @@ fn a_rule_without_a_game_is_about_the_game_of_the_package_that_brings_it()
 
     assert_eq!(fixed.len(), 1, "{fixed:?}");
     let state = state_directory(game.root());
-    let pinned = super::super::super::modloader_priority::read_modloader_overrides(&state, "default");
+    let pinned = super::super::super::loader_priority::read_priority_overrides(&state, "default");
     let expected = BTreeMap::from([("alpha".to_string(), 40), ("zulu".to_string(), 1)]);
     assert_eq!(pinned, expected, "the highest priority is the one the game's loader allows");
 

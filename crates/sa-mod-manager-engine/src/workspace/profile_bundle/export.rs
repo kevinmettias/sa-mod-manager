@@ -1,6 +1,6 @@
 //! Writing a profile, its mod configs, separators and `ModLoader` priorities out as a portable bundle.
 
-use super::{Serialize, Path, AppError, safe_name, state_directory, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, read_profile_json, OsStr, unix_now, read_separators, read_modloader_overrides, fs, write_text_atomic, PathBuf};
+use super::{Serialize, Path, AppError, safe_name, state_directory, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, read_profile_json, OsStr, unix_now, read_separators, read_priority_overrides, fs, write_text_atomic, PathBuf};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProfileBundleExport
@@ -81,7 +81,7 @@ pub fn export_profile_bundle(
     let separators = read_separators(&state, &profile_name);
     let separators = serde_json::to_value(&separators)
         .map_err(|err| AppError::Tool(format!("serialize separators: {err}")))?;
-    let priorities = read_modloader_overrides(&state, &profile_name);
+    let priorities = read_priority_overrides(&state, &profile_name);
     let loader_label = crate::workspace::loader_label(game_root);
     let priorities = serde_json::to_value(&priorities)
         .map_err(|err| AppError::Tool(format!("serialize {loader_label} priorities: {err}")))?;
@@ -89,7 +89,7 @@ pub fn export_profile_bundle(
     {
         fields.insert("separators".to_string(), separators);
         fields.insert(
-            super::super::modloader_priority::BUNDLE_PRIORITY_KEY.to_string(),
+            sa_mod_manager_packages::published_names::BUNDLE_PRIORITY_KEY.to_string(),
             priorities,
         );
     }

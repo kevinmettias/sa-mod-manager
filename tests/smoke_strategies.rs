@@ -16,3 +16,5 @@ mod environment_staleness;
 mod loader_priorities;
 #[path = "smoke_strategies/mount_answers.rs"]
 mod mount_answers;
+#[path = "smoke_strategies/content_routes.rs"]
+mod content_routes;

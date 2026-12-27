@@ -44,7 +44,7 @@ fn plugins_on_a_game_without_an_asi_loader_are_reported()
     )
     .fixture("write fixture");
     let loader_missing = |outcome: &PreflightOutcome| {
-        return outcome.warnings.iter().any(|line| line.contains("no ASI loader"));
+        return outcome.warnings.iter().any(|line| line.contains("needs the ASI loader DLL"));
     };
 
     let outcome = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
@@ -148,7 +148,7 @@ fn a_folder_the_inherited_modloader_profile_skips_is_reported()
 fn the_missing_asi_loader_warning_agrees_with_what_it_names()
 {
     // With one thing needing an ASI loader the warning read "ModLoader
-    // need an ASI loader".
+    // need the ASI loader DLL".
     let root = env::temp_dir().join(format!(
         "sa-mod-manager-preflight-asi-loader-verb-{}-{}",
         std::process::id(),
@@ -176,13 +176,13 @@ fn the_missing_asi_loader_warning_agrees_with_what_it_names()
         let profile = serde_json::json!({"version": 1, "name": "p", "mods": mods});
         fs::write(state.join("profiles").join("p.json"), profile.to_string()).fixture("write fixture");
         let report = preflight_profile(&root, "p", ForceMode::Unforced).fixture("preflight");
-        return report.warnings.into_iter().find(|warning| warning.contains("an ASI loader, but")).unwrap_or_default();
+        return report.warnings.into_iter().find(|warning| warning.contains("which is not in this game")).unwrap_or_default();
     };
 
     let one = warning_for(vec![car.clone()]);
-    assert!(one.starts_with("ModLoader needs an ASI loader"), "{one}");
+    assert!(one.starts_with("ModLoader needs the ASI loader DLL"), "{one}");
     let two = warning_for(vec![car, plugin]);
-    assert!(two.contains(" need an ASI loader"), "{two}");
+    assert!(two.contains(" need the ASI loader DLL"), "{two}");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

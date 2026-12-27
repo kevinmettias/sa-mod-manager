@@ -1,10 +1,10 @@
 //! `environment refresh`: re-render the environment's `ModLoader` profile without rebuilding content.
 
-use super::{EnvironmentCommandContext, AppError, refresh_environment_modloader, print_json_report, human_bytes};
+use super::{EnvironmentCommandContext, AppError, refresh_environment_folder_loader, print_json_report, human_bytes};
 
 pub(in crate::cli) fn environment_refresh_command(context: EnvironmentCommandContext<'_>) -> Result<(), AppError>
 {
-    let refreshed = refresh_environment_modloader(context.game_root, context.profile)?;
+    let refreshed = refresh_environment_folder_loader(context.game_root, context.profile)?;
     if context.json
     {
         print_json_report(&refreshed)?;

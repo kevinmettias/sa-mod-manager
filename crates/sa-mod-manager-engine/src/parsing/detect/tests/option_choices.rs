@@ -311,7 +311,7 @@ fn a_payload_folder_that_asks_for_a_version_installs_only_the_choice()
     let plan = crate::prelude::build_install_plan(&report, &options);
     let loader = game
         .join("modloader")
-        .join(crate::settings::modloader_folder_name(&plan.package_id));
+        .join(crate::settings::mod_folder_name(&plan.package_id));
     assert!(
         plan.operations.iter().any(|operation| operation.source_root
             == "Pack/Mobile/HD Version"

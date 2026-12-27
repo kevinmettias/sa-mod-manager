@@ -1,2 +1,2 @@
 [conflicts]
-strategy = "modloader-virtual"
+strategy = "resource-identity"

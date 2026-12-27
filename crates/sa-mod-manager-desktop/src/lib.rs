@@ -48,10 +48,10 @@ mod prelude
         pair_lines_by_key,
     };
     pub(crate) use sa_mod_manager_engine::planning::{
-        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, ModLoaderLogSummary,
-        ModLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
+        ContentCategory, ContentEntry, ContentIndex, IndexedMod, ModContentFlags, FolderLoaderLogSummary,
+        FolderLoaderPriorities, RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS,
         RunOutcome, AnalyzeOptions, analyze_package_with_options, build_content_index,
-        effective_install_roots, group_entries, interrupted_install, modloader_conflicts, per_mod_flags, read_modloader_log, read_modloader_priorities, GameFileRewrite,
+        effective_install_roots, group_entries, interrupted_install, loader_conflicts, per_mod_flags, read_folder_loader_log, read_folder_loader_priorities, GameFileRewrite,
         rewrite_game_file_journaled, read_run_outcome_for_journal, recover_interrupted_install,
         rollback_journal, rollback_journal_with_options, txid_from_journal, write_run_outcome,
         RollbackOptions, RunLock, acquire_run_lock, materialize_profile_for_run_preflighted_with_force,
@@ -94,7 +94,7 @@ mod prelude
         StateBackupEntry, StateBackupRestoreReport, StateBackupTarget, create_state_backup, list_state_backups,
         prune_state_backups, restore_state_backup, verify_state_backup, ScriptDiagnostics, Executable,
         ModDisplayOverride, ModMeta, Separator, set_mod_display_override, set_profile_display,
-        add_mod_to_profile_json, apply_modloader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes,
+        add_mod_to_profile_json, apply_folder_loader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes,
         collect_script_diagnostics, collect_overwrite_files, AdoptApply, AdoptReport, BootstrapReport,
         DoctorReport, ProfileMerge, apply_adopt, AssetFilter, ConfigFilter, ProfileConfig, compose_command_line,
         list_profile_assets, list_profile_configs, DevLinkRequest, collect_local_packages, link_dev_folder,
@@ -109,8 +109,8 @@ mod prelude
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile, apply_load_order,
         LoadOrderReport, AddProfilePatch, add_profile_patch, clear_profile_patches, PatchMerge,
         list_profile_patches, merge_patch_document, create_profile, delete_profile, DifferenceDetail,
-        explain_target_with_diff, patch_template_for_target, collect_dependency_status, export_oiv,
-        fetch_dependency, DependencyFetch, DependencyStatus, OivExportRequest, run_gc, RunPlan, collect_run_plan,
+        explain_target_with_diff, patch_template_for_target, collect_dependency_status, export_tool_package,
+        fetch_dependency, DependencyFetch, DependencyStatus, ToolPackageExportRequest, run_gc, RunPlan, collect_run_plan,
         DEFAULT_GC_KEEP, GcReport, list_trash, restore_trash, empty_trash, TrashBatch, LibraryRetention,
         ModRemoval, remove_mod, export_wrap, GameCompatEvaluation, GameCompatStatus, apply_readme_compat_heuristic,
         ensure_state, evaluate_all_game_compat, evaluate_mod_game_compat, read_game_version_info,
@@ -119,7 +119,7 @@ mod prelude
         profile_launch_settings, profile_variant, export_profile_bundle, import_profile_bundle,
         BundleImportRequest, ProfileBundleImport, set_profile_launch_executable, set_profile_variant,
         register_installs, unregister_instance, preflight_profile, read_active_profile, read_executables,
-        read_import_manifest, read_mod_meta, read_modloader_overrides, read_separators,
+        read_import_manifest, read_mod_meta, read_priority_overrides, read_separators,
         remove_mod_from_profile_json, rename_profile, set_mod_config_review, resolve_save_policy, save_history,
         SaveReconstruction, reconstruct_save, scan_saves_for_rules, set_active_profile, set_all_profile_mods,
         set_profile_launch_args, OnlinePolicy, online_launch_gate, profile_online_policy,
@@ -129,7 +129,7 @@ mod prelude
         render_state_report_markdown, set_profile_mod_activation, set_profile_mod_order_list,
         set_profile_ignore_file, set_profile_skip_file, set_profile_winner, set_profile_root_override,
         set_profile_root_target, update_mod_config_install_root, write_executables, write_mod_meta,
-        write_modloader_overrides, write_separators,
+        write_priority_overrides, write_separators,
     };
     #[cfg(test)]
     pub(crate) use sa_mod_manager_engine::workspace::write_profile_json;

@@ -54,7 +54,7 @@ pub(super) fn detect_plugin_config_candidate(detection: &CandidateDetection) -> 
         {
             component_paths.insert(component);
         }
-        let note = "Config file should stay beside its matching ASI/plugin".to_string();
+        let note = "Config file should stay beside its matching plugin".to_string();
         notes.insert(note);
         let source_root = component_root(path);
         let metadata = CandidateMetadata { component_paths, notes };

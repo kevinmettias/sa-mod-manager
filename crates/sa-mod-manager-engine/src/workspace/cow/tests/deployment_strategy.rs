@@ -31,7 +31,7 @@ fn recorded(game: &ArchiveGame) -> CowManifest
 /// Why a refresh leaves the environment in need of a rebuild.
 fn rebuild_reason(game: &ArchiveGame) -> Option<String>
 {
-    return refresh_environment_modloader(&game.root, "p").fixture("refresh").rebuild_reason;
+    return refresh_environment_folder_loader(&game.root, "p").fixture("refresh").rebuild_reason;
 }
 
 /// The environment verifies in full, is current, and a refresh finds nothing

@@ -1,9 +1,9 @@
 //! The game folder in use and reloading everything profile-scoped from disk.
 
-use super::{PathBuf, AppError, read_active_profile, read_executables, state_directory, list_save_sets, read_mod_meta, read_display_meta, read_separators, read_modloader_overrides};
+use super::{PathBuf, AppError, read_active_profile, read_executables, state_directory, list_save_sets, read_mod_meta, read_display_meta, read_separators, read_priority_overrides};
 use super::super::state::load_ui_state;
 use super::{ManagerWindow, load_telemetry_summary};
-use super::startup::suggested_openiv_archive;
+use super::startup::suggested_tool_archive;
 
 impl ManagerWindow
 {
@@ -71,7 +71,7 @@ impl ManagerWindow
         self.selected_profile = profile;
         if !is_same_game
         {
-            self.inputs.oiv.archive = suggested_openiv_archive(&game_root);
+            self.inputs.tool_package.archive = suggested_tool_archive(&game_root);
         }
         self.profile_game = game_root;
         if !state
@@ -109,9 +109,9 @@ impl ManagerWindow
         // Overwrite/compat badges come from the per-profile revision cache (or a
         // cheap recompute), so they never wait for a manual content scan.
         self.refresh_badge_caches();
-        self.modloader_priorities = None;
+        self.folder_priorities = None;
         self.overwrite_files = Vec::new();
-        self.modloader_log = None;
+        self.loader_log = None;
         self.script_diagnostics = None;
         // The environment's staleness depends on the profile; re-read it on the
         // next Play-tab visit rather than trusting a pre-edit status.
@@ -137,8 +137,8 @@ impl ManagerWindow
         }
         self.separators =
             read_separators(&state_directory(&self.game_root()), &self.selected_profile);
-        self.modloader_overrides =
-            read_modloader_overrides(&state_directory(&self.game_root()), &self.selected_profile);
+        self.priority_overrides =
+            read_priority_overrides(&state_directory(&self.game_root()), &self.selected_profile);
         // Keep the run-target selection in range if a tool was removed elsewhere.
         if self.selected_run_target > self.executables.len()
         {

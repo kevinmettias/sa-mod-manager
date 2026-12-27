@@ -91,7 +91,7 @@ pub(super) fn detect_img_candidate(detection: &CandidateDetection) -> Option<Ins
 pub(super) fn detect_loader_data_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
     if !crate::game_strategies::is_loose_loader_data_file_with(
-        detection.uses_modloader_runtime,
+        detection.uses_folder_loader,
         detection.lower,
     )
     {
@@ -152,7 +152,7 @@ pub(super) fn detect_script_candidate(detection: &CandidateDetection) -> Option<
     return None;
 }
 
-fn loader_target_label(suffix: &str) -> String
+pub(super) fn loader_target_label(suffix: &str) -> String
 {
     let folder = crate::declared_names::loader_component_words()
         .first()

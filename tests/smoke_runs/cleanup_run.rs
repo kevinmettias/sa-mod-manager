@@ -10,9 +10,9 @@ fn sa_activation_incremental_and_cleanup_are_reversible()
 {
     let root = temp_root("sa");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-    let modloader = root.join("modloader");
-    fs::create_dir_all(&modloader).expect("create modloader");
-    let ini = modloader.join("modloader.ini");
+    let folder_loader = root.join("modloader");
+    fs::create_dir_all(&folder_loader).expect("create modloader");
+    let ini = folder_loader.join("modloader.ini");
     let original_ini = b"[Folder.Config]\nProfile = Default\n".to_vec();
     fs::write(&ini, &original_ini).expect("write ini");
 

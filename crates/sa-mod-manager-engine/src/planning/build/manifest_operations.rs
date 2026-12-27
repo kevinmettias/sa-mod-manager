@@ -67,7 +67,7 @@ pub(super) fn push_manifest_operation(
     // different ids would share one.
     let target_rel = if context.placement.is_loader_destination(&root.kind)
     {
-        own_modloader_folder(&target_rel, context.package_id, &LoaderFolders::of_game(&options.game_root))
+        own_mod_folder(&target_rel, context.package_id, &LoaderFolders::of_game(&options.game_root))
     }
     else
     {
@@ -89,7 +89,7 @@ pub(super) fn push_manifest_operation(
 /// A target in a mod's folder of the game's loader with the mod's own folder
 /// in place of that one; any deeper part (`gta3.img`) keeps its place. Other
 /// targets are returned as they are.
-pub(super) fn own_modloader_folder(target: &Path, package_id: &str, loader_folders: &LoaderFolders) -> PathBuf
+pub(super) fn own_mod_folder(target: &Path, package_id: &str, loader_folders: &LoaderFolders) -> PathBuf
 {
     let path = normalize_path(&target.to_string_lossy());
     let Some(below) = loader_folders.below(&path).filter(|below| return !below.is_empty()) else
@@ -97,7 +97,7 @@ pub(super) fn own_modloader_folder(target: &Path, package_id: &str, loader_folde
         return target.to_path_buf();
     };
     let loader = path.strip_suffix(below).unwrap_or(&path);
-    let mut own = PathBuf::from(loader).join(crate::settings::modloader_folder_name(package_id));
+    let mut own = PathBuf::from(loader).join(crate::settings::mod_folder_name(package_id));
     own.extend(below.split('/').skip(1).filter(|part| return !part.is_empty()));
     return own;
 }

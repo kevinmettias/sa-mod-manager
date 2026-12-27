@@ -1,23 +1,23 @@
 //! Game files enabled mods' external-tool steps declare they write, read from the packages' own manifests (`OpenIV` today).
 
-use super::{Serialize, Path, inspect_oiv_package, oiv_target_label, AppError, state_directory, read_profile_json, read_mod_config_json, is_uninstall_path, step_choices_from_profile, BTreeMap, BTreeSet, MIN_PROVIDERS_FOR_CONFLICT};
+use super::{Serialize, Path, inspect_tool_package, tool_package_target_label, AppError, state_directory, read_profile_json, read_mod_config_json, is_uninstall_path, step_choices_from_profile, BTreeMap, BTreeSet, MIN_PROVIDERS_FOR_CONFLICT};
 
-pub(in crate::workspace::compat) fn oiv_payload_targets(package: &Path) -> OivPayloadTargets
+pub(in crate::workspace::compat) fn tool_package_targets(package: &Path) -> ToolPackageTargets
 {
-    let Ok(summary) = inspect_oiv_package(package) else {
-        return OivPayloadTargets::Unreadable;
+    let Ok(summary) = inspect_tool_package(package) else {
+        return ToolPackageTargets::Unreadable;
     };
-    return OivPayloadTargets::Found(
+    return ToolPackageTargets::Found(
         summary
             .targets
             .iter()
-            .map(|target| oiv_target_label(&target.archive, &target.destination))
+            .map(|target| tool_package_target_label(&target.archive, &target.destination))
             .collect(),
     );
 }
 
 /// What an OpenIV payload yields for the step-target report.
-pub(in crate::workspace::compat) enum OivPayloadTargets
+pub(in crate::workspace::compat) enum ToolPackageTargets
 {
     Found(Vec<String>),
     Unreadable,
@@ -125,10 +125,10 @@ pub(in crate::workspace::compat) fn collect_step_targets(
                 continue;
             };
             let package = source_root.join(&payload.path);
-            match oiv_payload_targets(&package)
+            match tool_package_targets(&package)
             {
-                OivPayloadTargets::Found(found) => targets.extend(found),
-                OivPayloadTargets::Unreadable => {
+                ToolPackageTargets::Found(found) => targets.extend(found),
+                ToolPackageTargets::Unreadable => {
                     unreadable.push(format!("{} ({})", payload.path, config.id));
                 }
             }

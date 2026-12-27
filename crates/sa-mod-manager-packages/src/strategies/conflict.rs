@@ -4,7 +4,7 @@
 // strategy-selection-type: ConflictStrategy
 pub enum ConflictStrategy
 {
-    ModLoaderVirtual,
+    ResourceIdentity,
     Path,
     Custom(String),
 }
@@ -12,13 +12,13 @@ pub enum ConflictStrategy
 impl ConflictStrategy
 {
     pub const ALL: [ConflictStrategy; 2] =
-        [ConflictStrategy::ModLoaderVirtual, ConflictStrategy::Path];
+        [ConflictStrategy::ResourceIdentity, ConflictStrategy::Path];
 
     pub fn id(&self) -> &str
     {
         return match self
         {
-            ConflictStrategy::ModLoaderVirtual => "modloader-virtual", // domain-vocabulary: allow: built-in game strategy id kept stable for package data
+            ConflictStrategy::ResourceIdentity => "resource-identity",
             ConflictStrategy::Path => "path",
             ConflictStrategy::Custom(id) => id.as_str(),
         };
@@ -31,6 +31,6 @@ impl ConflictStrategy
 
     pub fn merges_game_resources(&self) -> bool
     {
-        return matches!(self, ConflictStrategy::ModLoaderVirtual);
+        return matches!(self, ConflictStrategy::ResourceIdentity);
     }
 }

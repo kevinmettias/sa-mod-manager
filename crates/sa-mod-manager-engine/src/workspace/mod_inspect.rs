@@ -164,7 +164,7 @@ fn enrich_step_targets(item: &mut ImportedMod, context: &crate::game::GameContex
         {
             continue;
         }
-        match inspect_oiv_package(&source_root.join(&payload.path))
+        match inspect_tool_package(&source_root.join(&payload.path))
         {
             Ok(summary) =>
             {

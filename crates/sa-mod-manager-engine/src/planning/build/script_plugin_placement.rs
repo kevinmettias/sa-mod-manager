@@ -22,9 +22,9 @@ pub(super) fn place_script_plugins_for_runtime(placement: &ScriptPluginPlacement
         let name = path.rsplit('/').next().unwrap_or_default();
         return !entry.is_dir
             && layout
-                .asi_names
+                .library_names
                 .iter()
-                .any(|asi| asi.eq_ignore_ascii_case(name));
+                .any(|library| library.eq_ignore_ascii_case(name));
     });
     let bound_for_plugins = operations
         .iter_mut()

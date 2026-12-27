@@ -106,7 +106,7 @@ fn declared_readme_target_word(
     }
     for key in spec.destinations.keys()
     {
-        if is_canonical_destination_key(key.as_str())
+        if is_destination_of_a_route(spec, key.as_str())
         {
             continue;
         }
@@ -129,7 +129,9 @@ fn is_role_readme_key(
         .any(|declared| return declared.as_str() == key);
 }
 
-fn is_canonical_destination_key(key: &str) -> bool
+/// Whether the host places content of a kind it recognises at `key`: such a destination has words
+/// of its own in readme files, which are read before this.
+fn is_destination_of_a_route(spec: &crate::capabilities::package_store::PlacementSpec, key: &str) -> bool
 {
     if key == crate::model::TargetKind::BOOTSTRAP.key()
         || key == crate::model::TargetKind::DIRECT_MANAGED.key()
@@ -138,7 +140,9 @@ fn is_canonical_destination_key(key: &str) -> bool
     }
     return crate::settings::component_rules()
         .iter()
-        .any(|rule| return rule.strategy.as_ref().is_some_and(|strategy| return strategy.id() == key));
+        .filter_map(|rule| return rule.strategy.as_ref()?.destination_id())
+        .filter_map(|route| return spec.destination_of_route(&route))
+        .any(|destination| return destination.as_str() == key);
 }
 
 /// Built-in target/runtime words the host already interprets before asking

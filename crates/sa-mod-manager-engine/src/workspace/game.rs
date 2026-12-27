@@ -3,7 +3,7 @@ use crate::prelude::*;
 mod infrastructure_checklist;
 mod adapter_content_folders;
 mod script_runtime;
-mod modloader_runtime;
+mod folder_loader_layout;
 mod script_health;
 mod script_inventory;
 
@@ -13,8 +13,8 @@ pub use self::script_runtime::{
     ScriptRuntimeLayout, ScriptRuntimeState, detect_script_runtime, installed_plugin_folder, legacy_generation,
     script_runtime_layout,
 };
-pub use self::modloader_runtime::{loader_label, modloader_layout};
-pub use self::modloader_runtime::ModloaderLayout;
+pub use self::folder_loader_layout::{loader_label, folder_loader_layout};
+pub use self::folder_loader_layout::FolderLoaderLayout;
 pub use self::script_health::{ScriptDiagnostics, collect_script_diagnostics};
 use self::script_inventory::print_game_script_inventory;
 

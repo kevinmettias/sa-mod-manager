@@ -158,12 +158,15 @@ pub enum PluginOperation
     ScriptRuntime,
     GameDoctors,
     Diagnose,
+    /// `action = "read"` with the `manifest` text of a tool's package -> what it
+    /// writes; `action = "write"` with the files to add -> the texts of a new one.
+    ToolPackage,
 }
 
 impl PluginOperation
 {
     /// Every operation.
-    pub const ALL: [PluginOperation; 41] = [
+    pub const ALL: [PluginOperation; 42] = [
         PluginOperation::ValidateProposal,
         PluginOperation::ValidateLaunch,
         PluginOperation::ClassifyEntry,
@@ -205,6 +208,7 @@ impl PluginOperation
         PluginOperation::ScriptRuntime,
         PluginOperation::GameDoctors,
         PluginOperation::Diagnose,
+        PluginOperation::ToolPackage,
     ];
 
     /// The name in a package's `operations` and in a request.
@@ -254,6 +258,7 @@ impl PluginOperation
             PluginOperation::ScriptRuntime => "script_runtime",
             PluginOperation::GameDoctors => "game_doctors",
             PluginOperation::Diagnose => "diagnose",
+            PluginOperation::ToolPackage => "tool_package",
         };
     }
 
@@ -330,12 +335,13 @@ impl PluginOperation
             | PluginOperation::SaveMetadata
             | PluginOperation::SaveCodec
             | PluginOperation::ArchiveFormat => OperationOwner::Game,
-            // A graphics tool, two script runtimes that several games use, and
-            // findings about the tools around any game.
+            // A graphics tool, two script runtimes that several games use, findings
+            // about the tools around any game, and the packages of a modding tool.
             PluginOperation::SpecialK
             | PluginOperation::LoaderConfig
             | PluginOperation::ScriptRuntime
-            | PluginOperation::GameDoctors => OperationOwner::Tool,
+            | PluginOperation::GameDoctors
+            | PluginOperation::ToolPackage => OperationOwner::Tool,
         };
     }
 }

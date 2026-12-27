@@ -73,10 +73,10 @@ fn ignore_files_and_priority_overrides_round_trip()
         .contains_key("winners"));
 
     set_profile_folder_priority(&game_root, "p", "Proper Fixes", Some(SAMPLE_PRIORITY)).fixture("priority");
-    let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
+    let overrides = read_priority_overrides(&state_directory(&game_root), "p");
     assert_eq!(overrides.get("Proper Fixes"), Some(&SAMPLE_PRIORITY));
     set_profile_folder_priority(&game_root, "p", "proper fixes", None).fixture("clear");
-    assert!(read_modloader_overrides(&state_directory(&game_root), "p").is_empty());
+    assert!(read_priority_overrides(&state_directory(&game_root), "p").is_empty());
     remove_test_profile(&game_root);
 }
 

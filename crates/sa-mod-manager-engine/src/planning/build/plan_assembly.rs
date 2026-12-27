@@ -35,11 +35,7 @@ pub(super) fn make_install_plan(
     let mut operations = parts.operations;
     let mut warnings = parts.warnings;
     drop_user_data_operations(report, options, &mut operations, &mut warnings);
-    let reshade_shader_operations_value = crate::planning::graphics_overlay::reshade_shader_operations(
-        report,
-        &options.game_root,
-    );
-    operations.extend(reshade_shader_operations_value);
+    operations.extend(crate::planning::graphics_overlay::overlay_shader_operations(report, &options.game_root));
     crate::planning::plan_dedupe::collapse_covered_operations(&mut operations, report);
     crate::planning::plan_dedupe::split_enclosing_operations(&mut operations, report);
     dedupe_operations(&mut operations);

@@ -2,7 +2,7 @@
 //! tables, as the category's package describes them.
 
 use super::{
-    CARD_VERTICAL_GAP, ContentEntry, ModLoaderPriorities, group_entries,
+    CARD_VERTICAL_GAP, ContentEntry, FolderLoaderPriorities, group_entries,
     viewer_table,
 };
 use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
@@ -24,7 +24,7 @@ pub(in crate::views) struct ViewerStyle<'a>
     pub(in crate::views) key: &'a str,
     pub(in crate::views) conflict_color: egui::Color32,
     /// What the viewer's priority source says, when it could be read.
-    pub(in crate::views) priorities: Option<&'a ModLoaderPriorities>,
+    pub(in crate::views) priorities: Option<&'a FolderLoaderPriorities>,
     /// Where files grouped by the runtime's folders have them.
     pub(in crate::views) loader_folders: &'a LoaderFolders,
 }

@@ -38,7 +38,7 @@ impl ManagerWindow
                 if ui
                     .button("Find configs")
                     .on_hover_text(
-                        "List the profile's key=value configs (ReShade/ENB presets, ini/cfg) with setting counts",
+                        "List the profile's key=value configs (graphics presets, ini/cfg) with setting counts",
                     )
                     .clicked()
                 {

@@ -9,29 +9,18 @@ use crate::prelude::PackageEntry;
 use crate::prelude::PackageReport;
 use crate::prelude::Path;
 use crate::prelude::normalize_path;
+use crate::capabilities::package_store::{GraphicsOverlay, ShaderFolder};
 
-/// ENB engine files that live beside the game executable. The engine names
-/// them, not the game, so every adapter routes them the same way.
-pub(crate) fn is_graphics_overlay_file(name: &str) -> bool
+/// The loaded packages' tool that reads the file called `name` from beside the game executable. The
+/// tool names the file, not the game, so every game routes them the same way.
+fn overlay_of_file(name: &str) -> Option<&'static GraphicsOverlay>
 {
-    let lower = name.to_ascii_lowercase();
-    if matches!(lower.as_str(), "enbseries.ini" | "enblocal.ini" | "reshade.ini")
-    {
-        return true;
-    }
-    let Some((stem, extension)) = lower.rsplit_once('.') else
-    {
-        return false;
-    };
-    if !stem.starts_with("enb")
-    {
-        return false;
-    }
-    // extension-vocabulary: allow: generic graphics overlay shader and image formats
-    return matches!(extension, "fx" | "fxh" | "bmp" | "png" | "tga" | "ini");
+    return crate::capabilities::vocabulary::graphics_overlays()
+        .iter()
+        .find(|overlay| return overlay.has_file(name));
 }
 
-/// Route each unique ENB/ReShade engine file to the game root. Only a file
+/// Route each unique file of a graphics overlay to the game root. Only a file
 /// name that appears once in the package is routed: duplicated copies are
 /// variant presets, each installed as its own folder and offered as a choice
 /// (the returned folders), never copied over each other.
@@ -42,12 +31,12 @@ pub(crate) fn mark_graphics_overlay_root_files(
 {
     // First, so the shaders inside the folder are covered by it and not
     // routed onto the game root one by one.
-    mark_enbseries_folder(entries, roots);
+    mark_overlay_folders(entries, roots);
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let name = crate::prelude::file_name(&entry.path).to_ascii_lowercase();
-        if is_graphics_overlay_file(&name)
+        if overlay_of_file(&name).is_some()
         {
             let count = counts.entry(name).or_default();
             *count = count.saturating_add(1);
@@ -56,10 +45,10 @@ pub(crate) fn mark_graphics_overlay_root_files(
     for entry in entries.iter().filter(|entry| !entry.is_dir)
     {
         let name = crate::prelude::file_name(&entry.path).to_ascii_lowercase();
-        if !is_graphics_overlay_file(&name) || !is_single_occurrence(&counts, &name)
+        let Some(overlay) = overlay_of_file(&name).filter(|_| return is_single_occurrence(&counts, &name)) else
         {
             continue;
-        }
+        };
         let source = normalize_path(&entry.path);
         let already_covered = roots.values().any(|candidate| {
             normalize_path(&candidate.source_root) == source
@@ -80,9 +69,7 @@ pub(crate) fn mark_graphics_overlay_root_files(
             file_count: 1,
             total_bytes: entry.size,
             component_paths: BTreeSet::new(),
-            notes: BTreeSet::from([
-                "ENB/ReShade engine payload; sits beside the game executable".to_string(),
-            ]),
+            notes: BTreeSet::from([format!("{} file; sits beside the game executable", overlay.name)]),
             file_paths: vec![entry.path.clone()],
         };
         roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
@@ -90,16 +77,32 @@ pub(crate) fn mark_graphics_overlay_root_files(
     return mark_overlay_preset_folders(entries, &counts, roots);
 }
 
-/// ENB reads its shaders and per-weather settings from an `enbseries` folder
-/// beside the game executable. A package's one such folder installs there
-/// whole, by name; several are variant presets the option system chooses
-/// between, as duplicated root files are.
-fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>)
+/// A tool may read a whole folder, by its own name, from beside the game
+/// executable. A package's one such folder installs there whole; several are
+/// variant presets the option system chooses between, as duplicated root
+/// files are.
+fn mark_overlay_folders(entries: &[PackageEntry], roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>)
+{
+    for overlay in crate::capabilities::vocabulary::graphics_overlays()
+    {
+        if let Some(folder) = &overlay.folder
+        {
+            mark_overlay_folder(entries, overlay, folder, roots);
+        }
+    }
+}
+
+fn mark_overlay_folder(
+    entries: &[PackageEntry],
+    overlay: &GraphicsOverlay,
+    folder_name: &str,
+    roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
+)
 {
     let folders: BTreeSet<String> = entries
         .iter()
         .filter(|entry| !entry.is_dir)
-        .filter_map(|entry| named_folder(&entry.path, "enbseries"))
+        .filter_map(|entry| named_folder(&entry.path, folder_name))
         .collect();
     let Some(folder) = folders.iter().next().filter(|_| folders.len() == 1).cloned() else
     {
@@ -118,7 +121,7 @@ fn mark_enbseries_folder(entries: &[PackageEntry], roots: &mut BTreeMap<Candidat
         file_count: files.len(),
         total_bytes: files.iter().map(|entry| entry.size).sum(),
         component_paths: BTreeSet::new(),
-        notes: BTreeSet::from(["ENB engine folder; kept as enbseries/ beside the game executable".to_string()]),
+        notes: BTreeSet::from([format!("{} folder; kept as {folder_name}/ beside the game executable", overlay.name)]),
         file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
     };
     roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
@@ -141,7 +144,7 @@ fn mark_overlay_preset_folders(
         .filter(|entry| !entry.is_dir)
         .filter(|entry| {
             let name = crate::prelude::file_name(&entry.path).to_ascii_lowercase();
-            return is_graphics_overlay_file(&name) && !is_single_occurrence(counts, &name);
+            return overlay_of_file(&name).is_some() && !is_single_occurrence(counts, &name);
         })
         .filter_map(|entry| preset_folder(&entry.path))
         .collect();
@@ -168,7 +171,7 @@ fn mark_overlay_preset_folders(
             file_count: files.len(),
             total_bytes: files.iter().map(|entry| entry.size).sum(),
             component_paths: BTreeSet::new(),
-            notes: BTreeSet::from(["ENB/ReShade preset; installs beside the game executable".to_string()]),
+            notes: BTreeSet::from(["graphics preset; installs beside the game executable".to_string()]),
             file_paths: files.iter().map(|entry| entry.path.clone()).collect(),
         };
         roots.insert(CandidateRootKey::for_candidate(&candidate), candidate);
@@ -180,53 +183,74 @@ fn mark_overlay_preset_folders(
 const MIN_PRESET_FOLDERS: usize = 2;
 
 /// The preset folder an overlay file belongs to: the folder holding it, or
-/// for a file in ENB's own `enbseries/` the folder holding that. `None` for a
+/// for a file in a tool's own folder the folder holding that. `None` for a
 /// file at the package root.
 fn preset_folder(path: &str) -> Option<String>
 {
     let (folder, _name) = normalize_path(path).rsplit_once('/').map(|(folder, name)| (folder.to_string(), name.to_string()))?;
     let Some((parent, last)) = folder.rsplit_once('/') else
     {
-        return (!folder.eq_ignore_ascii_case("enbseries")).then_some(folder.clone());
+        return (!is_overlay_folder(&folder)).then_some(folder.clone());
     };
-    if last.eq_ignore_ascii_case("enbseries")
+    if is_overlay_folder(last)
     {
         return Some(parent.to_string());
     }
     return Some(folder.clone());
 }
 
-/// ReShade looks for shaders under `reshade-shaders/Shaders` and
-/// `reshade-shaders/Textures`; a distribution's root-level folders belong
-/// there rather than at the game root or in a manual-step list.
-pub(crate) fn reshade_shader_operations(
+/// Whether `name` is the folder a loaded package's tool reads whole.
+fn is_overlay_folder(name: &str) -> bool
+{
+    return crate::capabilities::vocabulary::graphics_overlays()
+        .iter()
+        .filter_map(|overlay| return overlay.folder.as_deref())
+        .any(|folder| return folder.eq_ignore_ascii_case(name));
+}
+
+/// Shaders that a tool reads from a folder of its own beside the game
+/// executable: a package's own copy of that folder, or the parts of it at the
+/// package's top, belong there rather than at the game root or in a
+/// manual-step list.
+pub(crate) fn overlay_shader_operations(report: &PackageReport, game_root: &Path) -> Vec<InstallOperation>
+{
+    return crate::capabilities::vocabulary::graphics_overlays()
+        .iter()
+        .filter_map(|overlay| return Some((overlay, overlay.shaders.as_ref()?)))
+        .flat_map(|(overlay, shaders)| return shader_operations(report, game_root, overlay, shaders))
+        .collect();
+}
+
+fn shader_operations(
     report: &PackageReport,
     game_root: &Path,
+    overlay: &GraphicsOverlay,
+    shaders: &ShaderFolder,
 ) -> Vec<InstallOperation>
 {
     use crate::prelude::TargetKind;
     let has_shader = report
         .entries
         .iter()
-        .any(|entry| !entry.is_dir && is_shader_file(&entry.path));
+        .any(|entry| !entry.is_dir && shaders.has_shader(&entry.path));
     if !has_shader
     {
         return Vec::new();
     }
-    // A preset ships its `reshade-shaders` tree ready-made, usually under its
+    // A preset ships the tool's shader folder ready-made, usually under its
     // own folder; one such tree installs by name. Several are variant presets,
     // whose choice the plan does not make.
     let trees: BTreeSet<String> = report
         .entries
         .iter()
         .filter(|entry| !entry.is_dir)
-        .filter_map(|entry| named_folder(&entry.path, "reshade-shaders"))
+        .filter_map(|entry| named_folder(&entry.path, &shaders.folder))
         .collect();
     let single_tree = trees.iter().next().filter(|_| trees.len() == 1);
     let mut sources: BTreeMap<String, std::path::PathBuf> = BTreeMap::new();
     if let Some(tree) = single_tree
     {
-        sources.insert(tree.clone(), game_root.join("reshade-shaders"));
+        sources.insert(tree.clone(), game_root.join(&shaders.folder));
     }
     // Folder entries may be implicit in a zip listing; derive them from the
     // first path segment of the files instead.
@@ -242,10 +266,9 @@ pub(crate) fn reshade_shader_operations(
         {
             continue;
         }
-        let lower = first.to_ascii_lowercase();
-        if lower == "shaders" || lower == "textures"
+        if shaders.parts.iter().any(|part| return part.eq_ignore_ascii_case(first))
         {
-            sources.insert(first.to_string(), game_root.join("reshade-shaders").join(first));
+            sources.insert(first.to_string(), game_root.join(&shaders.folder).join(first));
         }
     }
     let mut operations = Vec::new();
@@ -268,19 +291,11 @@ pub(crate) fn reshade_shader_operations(
             target_root,
             file_count,
             total_bytes,
-            notes: vec!["ReShade shader distribution: kept under reshade-shaders/".to_string()],
+            notes: vec![format!("{} shaders: kept under {}/", overlay.name, shaders.folder)],
             optional: false,
         });
     }
     return operations;
-}
-
-/// A shader file anywhere in the package, or a root-level `Shaders`/`Textures`
-/// pair, marks a ReShade shader distribution.
-fn is_shader_file(path: &str) -> bool
-{
-    let lower = path.to_ascii_lowercase();
-    return lower.ends_with(".fx") || lower.ends_with(".fxh");
 }
 
 fn is_single_occurrence(counts: &BTreeMap<String, usize>, name: &str) -> bool
@@ -312,11 +327,11 @@ mod tests
     {
         for name in engine_file_names_are_recognized_but_ordinary_content_is_not_cases()
         {
-            assert!(is_graphics_overlay_file(name), "{name} is engine payload");
+            assert!(overlay_of_file(name).is_some(), "{name} is engine payload");
         }
         for name in engine_file_names_are_recognized_but_ordinary_content_is_not_cases_2()
         {
-            assert!(!is_graphics_overlay_file(name), "{name} is not engine payload");
+            assert!(overlay_of_file(name).is_none(), "{name} is not engine payload");
         }
     }
 

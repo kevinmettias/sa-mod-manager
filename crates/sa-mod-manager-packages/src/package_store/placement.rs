@@ -57,7 +57,10 @@ pub struct PlacementSpec
     pub loader_destination: Option<DestinationId>,
     /// Order in which destination kinds apply, lowest first.
     pub apply_order: Vec<DestinationId>,
-    /// Legacy destination spelling aliases (`cleo_plugin` -> `cleo_plugins`).
+    /// Where content of each kind goes: the route a shared component rule names, to one of this
+    /// package's own destinations. What a file is says the rule; where it belongs says the game.
+    pub routes: BTreeMap<DestinationId, DestinationId>,
+    /// Other spellings of a destination, and ids that older records of this game hold.
     pub destination_aliases: BTreeMap<String, DestinationId>,
     /// Semantic role (`loader`, `script`, `scripts`, `plugins`) -> readme target key.
     pub readme_target_roles: BTreeMap<String, DestinationId>,
@@ -71,7 +74,7 @@ const FIELDS: &KnownFields = &[
             "strategy", "destinations", "runtime_providers", "loader_destination", "apply_order",
             "runtime_requirements", "overlay", "root_phrases", "readme_archive_targets",
             "keep_unknown_folders", "game_directories", "readme_asset_folders", "readme_targets",
-            "aliases", "readme_roles",
+            "aliases", "readme_roles", "routes",
         ],
     ),
     ("overlay", &["folders", "root_aliases", "preserve_source_trees"]),
@@ -303,6 +306,7 @@ pub(super) fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
             destination_aliases.insert(normalized, target);
         }
     }
+    let routes = parse_routes(&root, path)?;
     let mut readme_target_roles = BTreeMap::new();
     if let Some(value) = root.get("readme_roles")
     {
@@ -361,7 +365,56 @@ pub(super) fn parse_placement_spec(path: &Path) -> Result<PlacementSpec, String>
         runtime_requirements,
         loader_destination,
         apply_order,
+        routes,
         destination_aliases,
         readme_target_roles,
     });
+}
+
+fn parse_routes(root: &toml::Table, path: &Path) -> Result<BTreeMap<DestinationId, DestinationId>, String>
+{
+    let Some(value) = root.get("routes") else
+    {
+        return Ok(BTreeMap::new());
+    };
+    let Some(table) = value.as_table() else
+    {
+        return Err(format!("{} field `routes` must be a table", path.display()));
+    };
+    let mut routes = BTreeMap::new();
+    for (route, destination) in table
+    {
+        let Some(destination) = destination.as_str() else
+        {
+            return Err(format!("route `{route}` must name a destination"));
+        };
+        let route_id = DestinationId::parse(route.trim()).map_err(|reason| return format!("route `{route}`: {reason}"))?;
+        let destination =
+            DestinationId::parse(destination.trim()).map_err(|reason| return format!("route `{route}`: {reason}"))?;
+        routes.insert(route_id, destination);
+    }
+    return Ok(routes);
+}
+
+impl PlacementSpec
+{
+    /// The destination of this game that takes content of the kind `route` names. `None` when the
+    /// game says nothing about it: such content goes to the game folder.
+    ///
+    /// A package that has no route for it but a destination of that name means that one, and one
+    /// from before there were routes names the destination as the rules did then.
+    pub fn destination_of_route(&self, route: &DestinationId) -> Option<DestinationId>
+    {
+        if let Some(destination) = self.routes.get(route)
+        {
+            return Some(destination.clone());
+        }
+        if self.destinations.contains_key(route)
+        {
+            return Some(route.clone());
+        }
+        return crate::published_names::first_destination_of_route(route.as_str())
+            .and_then(|name| return DestinationId::parse(name).ok())
+            .filter(|destination| return self.destinations.contains_key(destination));
+    }
 }

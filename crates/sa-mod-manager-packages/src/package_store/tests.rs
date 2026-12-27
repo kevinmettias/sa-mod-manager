@@ -3,7 +3,9 @@ use sa_mod_manager_content_identity::sha256_file;
 use sa_mod_manager_content_identity::{TreeFile, tree_digest};
 
 mod codec_owners;
+mod content_routes;
 mod snapshot;
+mod tool_files;
 
 const TEST_VERSION: &str = "0.1.0";
 
@@ -1253,7 +1255,7 @@ fn resolved_packages_compose_capability_data_from_dependencies()
     );
     assert_eq!(
         resolved.load_order.as_ref().expect("load order").strategy,
-        crate::strategies::LoadOrderStrategy::AsiAlpha
+        crate::strategies::LoadOrderStrategy::Alphabetical
     );
     fs::remove_dir_all(&root).expect("remove test root");
 }
@@ -2817,7 +2819,7 @@ fn package_store_rejects_duplicate_normalized_script_version_labels()
     .expect("write package manifest");
     fs::write(
         directory.join("infrastructure.toml"),
-        "[[runtime]]\nname = \"Runtime\"\nasi = \"runtime.asi\"\nfolder = \"runtime\"\nkind = \"cleo\"\nplugins_folder = \"plugins\"\nmodules_folder = \"modules\"\n\n[runtime.script_version_labels]\nCS = \"First\"\ncs = \"Second\"\n",
+        "[[runtime]]\nname = \"Runtime\"\nasi = \"runtime.library\"\nfolder = \"runtime\"\nkind = \"cleo\"\nplugins_folder = \"plugins\"\nmodules_folder = \"modules\"\n\n[runtime.script_version_labels]\nCS = \"First\"\ncs = \"Second\"\n",
     )
     .expect("write infrastructure spec");
     let set = load_packages(&roots).expect("load packages");

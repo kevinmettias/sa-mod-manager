@@ -78,11 +78,14 @@ pub fn inspect_engine(game_root: &Path) -> Result<EngineReport, AppError>
     let context = crate::game::GameContext::resolve(game_root);
     let mut renderer_files: Vec<String> = Vec::new();
     let mut loader_files: Vec<String> = Vec::new();
-    for name in RENDERER_FILES
+    let overlay_files = crate::capabilities::vocabulary::graphics_overlays()
+        .iter()
+        .flat_map(|overlay| return overlay.settings_files.iter().map(String::as_str));
+    for name in RENDERER_FILES.iter().copied().chain(overlay_files)
     {
         if game_root.join(name).is_file()
         {
-            renderer_files.push((*name).to_string());
+            renderer_files.push(name.to_string());
         }
     }
     for name in runtime_loader_names(&context)
@@ -239,8 +242,6 @@ const RENDERER_FILES: &[&str] = &[
     "dxgi.dll",
     "vulkan-1.dll",
     "opengl32.dll",
-    "enbseries.ini",
-    "ReShade.ini",
 ];
 
 /// Runtime loader/proxy names from the loaded packages: discovery loaders,
@@ -279,7 +280,7 @@ fn runtime_loader_names(context: &crate::game::GameContext) -> Vec<String>
         }
         for runtime in &spec.runtimes
         {
-            add(&runtime.asi);
+            add(&runtime.library);
         }
         for hook in &spec.script_hooks
         {

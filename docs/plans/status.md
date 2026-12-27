@@ -46,7 +46,7 @@ Branch: `dev`. This file is the durable checkpoint for the `/loop` work. Update 
 
 All planned workstreams are implemented and verified. Follow-ups, in priority order:
 
-1. Validate an `oiv export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
+1. Validate a `tool-package export` package in OpenIV on a copied `update.rpf` before relying on it for real edits.
 2. Episode-specific profile presets: a variant-bound profile is one click in the Game tab (`Profile for this variant`), and profiles persist their variant (`profile-variant`). GTA IV preflight now warns about content-level hazards (mod-provided `commandline.txt`, replaced `GTAIV.exe`, wholesale `update/update.rpf`, `plugins/` content with no ASI loader or with duplicate loaders, `.net.dll` scripts with no ScriptHook loaders; paths duplicated between the base tree and `update/`; adopted identity roots are exempt); catalog rules keyed to specific mod ids still need real-install evidence.
 3. [x] Per-file conflict winner overrides in the UI (Play panel list/edit; a mod's Conflicts tab reports the effective winner, and the Content tab labels its column as the load-order winner) and in reports: `conflicts` and `explain` now name the override winner (or `none` when an override suppresses every copy), and preflight blocks overrides whose winner provides none of the matched files or whose patterns disagree.
 4. Run the Windows CI/release workflow once the repo is pushed to GitHub.
@@ -5310,8 +5310,19 @@ promise is listed in `docs/architecture.md`.
   had no layout once the game folder was known, because all of that lay in the
   original game's package.
 
-What stays as it was: the published mechanism names `modloader`,
-`modloader-virtual` and `modloader-priority` and the command `modloader`, because
-profiles and packages name them. Archives that Grand Theft Auto IV and V and the
-Saints Row games ship are mostly encrypted or packed as one block; their
-packages refuse those.
+- No loader or tool is named in the program either: ModLoader, CLEO, ASI, OpenIV,
+  ENB and ReShade are package data and modules. The format of OpenIV's packages
+  moved from the engine into a module of `openiv-payloads`
+  (`tool-package.toml`), and the files of ENB and ReShade into the package
+  `graphics-overlays`.
+- What content is and where it goes are separate. Shared rules name a kind of
+  content and `[routes]` of each game says which of its folders takes it, so GTA
+  IV, GTA V and the Saints Row games no longer have San Andreas destinations.
+- Names that changed keep working where they were published: package fields and
+  ids, settings, `modloader prune`, `oiv inspect|export`, `--no-modloader-profile`
+  and what modules are asked. `published_names.rs` holds them all.
+
+What is left is Phase 6 of `xvpe-migration-plan.md`, a repository for each game: it
+waits for Phase 5 and for repositories that only the owner can create. Archives
+that Grand Theft Auto IV and V and the Saints Row games ship are mostly encrypted
+or packed as one block; their packages refuse those.

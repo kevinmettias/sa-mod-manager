@@ -179,9 +179,9 @@ impl ManagerWindow
             {
                 Some(Badge { text: self.pending_runs.len().to_string(), color: colors.warning })
             }
-            UiTab::Loader if self.modloader_log.as_ref().is_some_and(|log| return !log.is_clean()) =>
+            UiTab::Loader if self.loader_log.as_ref().is_some_and(|log| return !log.is_clean()) =>
             {
-                let count = self.modloader_log.as_ref().map_or(0, |log| return log.errors.len());
+                let count = self.loader_log.as_ref().map_or(0, |log| return log.errors.len());
                 Some(Badge { text: count.to_string(), color: colors.warning })
             }
             _ => None,

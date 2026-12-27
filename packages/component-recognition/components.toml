@@ -1,13 +1,14 @@
-# Shared content recognition rules for the host's built-in component families.
-# A rule with `strategy` routes a matched path to the placement destination key
-# named by that strategy; `label` is report presentation only. `route = false`
-# keeps a rule classification-only when a specialised detector owns routing.
+# What the files of a mod are, for the mods of every game. `strategy` names the
+# kind of content, and the `[routes]` of a game's `placement.toml` say which of
+# its destinations takes that kind: a rule here never says where a file goes.
+# `label` and `note` are only shown. `route = false` keeps a rule for
+# recognising when a specialised detector places the file.
 [[component]]
 id = "modloader"
 role = "loader"
 contains = ["modloader", "mod loader", "mod-loader"]
-strategy = "modloader"
-label = "modloader"
+strategy = "mod-content"
+label = "folder of the game's mod loader"
 route = false
 
 [[component]]
@@ -19,33 +20,33 @@ id = "cleo-plugin"
 role = "script-plugin"
 contains = ["cleo_plugins"]
 suffixes = [".cleo"]
-strategy = "cleo_plugins"
-label = "CLEO/cleo_plugins"
-note = "CLEO5 plugin module; loads from CLEO/cleo_plugins"
+strategy = "script-plugin"
+label = "plugin folder of the script library"
+note = "a plugin of the script library; the library loads it from its own plugin folder"
 
 [[component]]
 id = "cleo-module"
 role = "script-module"
 contains = ["cleo_modules"]
-strategy = "cleo_modules"
-label = "CLEO/cleo_modules"
-note = "CLEO script module; loads from CLEO/cleo_modules (the modules: path)"
+strategy = "script-module"
+label = "module folder of the script library"
+note = "a module that scripts load from the module folder of the script library"
 
 [[component]]
 id = "cleo-save"
 role = "script-save"
 contains = ["cleo_saves"]
-strategy = "cleo_saves"
-label = "CLEO/cleo_saves"
-note = "CLEO save data is runtime-generated user data; shipping it in a mod can overwrite the player's own saves"
+strategy = "script-save"
+label = "save folder of the script library"
+note = "save data of scripts is written while playing; shipping it in a mod can overwrite the player's own"
 
 [[component]]
 id = "cleo-text"
 role = "script-text"
 contains = ["cleo_text"]
 suffixes = [".fxt"]
-strategy = "cleo_text"
-label = "CLEO/cleo_text"
+strategy = "script-text"
+label = "text folder of the script library"
 source_root = "top"
 
 [[component]]
@@ -53,23 +54,23 @@ id = "cleo"
 role = "script"
 contains = ["cleo"]
 suffixes = [".cs", ".cs4", ".cs3"]
-strategy = "cleo"
-label = "CLEO or game root"
+strategy = "script"
+label = "script folder or game root"
 root_only = true
 
 [[component]]
 id = "asi"
 role = "plugin"
 suffixes = [".asi"]
-strategy = "asi"
-label = "game root or modloader/<mod>"
+strategy = "plugin"
+label = "game root or the mod's own loader folder"
 note = "plugin loads from the game root (with a loader) or from the package loader folder"
 
 [[component]]
 id = "scripts"
 role = "hook-script"
 suffixes = [".net.dll"]
-strategy = "scripts"
+strategy = "hook-script"
 label = "scripts folder"
 note = "ScriptHookDotNet script (.net.dll) loads from the scripts/ folder"
 

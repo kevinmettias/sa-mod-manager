@@ -9,11 +9,11 @@ use crate::game::GameContext;
 use crate::model::RuntimeCapability;
 use crate::planning::LoaderRules;
 use crate::prelude::{
-    MAX_CONTROL_FILE_BYTES, read_active_profile, read_modloader_log, read_text_any_encoding_capped,
+    MAX_CONTROL_FILE_BYTES, read_active_profile, read_folder_loader_log, read_text_any_encoding_capped,
 };
 use crate::workspace::infrastructure::runtime_library_folders;
 use crate::workspace::{
-    ScriptRuntimeState, collect_script_diagnostics, detect_script_runtime, modloader_layout,
+    ScriptRuntimeState, collect_script_diagnostics, detect_script_runtime, folder_loader_layout,
 };
 use serde_json::{Map, Value, json};
 
@@ -39,11 +39,11 @@ fn runtime_fact(
 {
     let folder = inspected_root.join(&runtime.folder);
     let config_file = runtime.config_file.as_ref().map(|file| return slash_path(&folder.join(file)));
-    let mut library_names = vec![runtime.asi.clone(), runtime.asi.to_ascii_lowercase()];
+    let mut library_names = vec![runtime.library.clone(), runtime.library.to_ascii_lowercase()];
     library_names.dedup();
     let present = runtime_library_folders(spec)
         .iter()
-        .any(|searched| return inspected_root.join(searched).join(&runtime.asi).is_file());
+        .any(|searched| return inspected_root.join(searched).join(&runtime.library).is_file());
     let capabilities: Vec<&str> =
         runtime.capabilities.iter().map(|capability| return capability.id()).collect();
     let mut fact = Map::from_iter([
@@ -74,7 +74,7 @@ fn runtime_fact(
 /// profiles the manager accounts for.
 fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
 {
-    let Some(layout) = modloader_layout(inspected_root) else
+    let Some(layout) = folder_loader_layout(inspected_root) else
     {
         return Value::Null;
     };
@@ -83,7 +83,7 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
             .ok()
             .map(|(text, _encoding)| return text);
     });
-    let log = read_modloader_log(inspected_root).map(|summary| {
+    let log = read_folder_loader_log(inspected_root).map(|summary| {
         return json!({
             "version": summary.version,
             "errors": summary.errors,
@@ -96,7 +96,7 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
         .profiles()
         .map(|profiles| return profiles.managed_name(&read_active_profile(game_root)));
     // The game folder's own config is the one `doctor --fix` cleans up.
-    let stale = crate::workspace::modloader_cleanup::prune_stale_managed_profiles(game_root)
+    let stale = crate::workspace::folder_loader_cleanup::prune_stale_managed_profiles(game_root)
         .unwrap_or_default();
     return json!({
         sa_mod_manager_plugin_contract::loader::LOADER: rules.declared_facts(),

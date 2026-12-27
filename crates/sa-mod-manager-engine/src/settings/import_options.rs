@@ -57,7 +57,7 @@ impl Default for ReadmeThresholds
 }
 
 /// The Mod Loader folder name for a mod: `<order-prefix>_<package-id>`.
-pub fn modloader_folder_name(package_id: &str) -> String
+pub fn mod_folder_name(package_id: &str) -> String
 {
-    return format!("{}_{package_id}", settings().modloader_order_prefix);
+    return format!("{}_{package_id}", settings().loader_order_prefix);
 }

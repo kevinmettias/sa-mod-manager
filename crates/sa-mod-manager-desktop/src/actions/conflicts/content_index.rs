@@ -1,7 +1,7 @@
 //! The content and conflict index of the profile's enabled mods, its cached overwrite and compat badges, and focusing the Content tab on one mod.
 
 use super::super::super::window::ManagerWindow;
-use super::{log_warn, badge_revision, load_badge_cache, collect_overwrite_states, read_game_version_info, BTreeMap, evaluate_mod_game_compat, BadgeCacheFile, unix_now, store_badge_cache, effective_install_roots, IndexedMod, build_content_index, BTreeSet, collect_overwrite_files, refresh_game_version, read_modloader_priorities, read_modloader_log, collect_script_diagnostics};
+use super::{log_warn, badge_revision, load_badge_cache, collect_overwrite_states, read_game_version_info, BTreeMap, evaluate_mod_game_compat, BadgeCacheFile, unix_now, store_badge_cache, effective_install_roots, IndexedMod, build_content_index, BTreeSet, collect_overwrite_files, refresh_game_version, read_folder_loader_priorities, read_folder_loader_log, collect_script_diagnostics};
 
 pub(crate) enum ContentFocus
 {
@@ -226,9 +226,9 @@ impl ManagerWindow
         self.content.index = Some(index);
         // ModLoader's own priority config governs load order within modloader/;
         // read it alongside the scan so the ModLoader viewer can surface it.
-        self.modloader_priorities = read_modloader_priorities(&self.game_root());
+        self.folder_priorities = read_folder_loader_priorities(&self.game_root());
         // And what ModLoader actually did last run, for the after-the-fact check.
-        self.modloader_log = read_modloader_log(&self.game_root());
+        self.loader_log = read_folder_loader_log(&self.game_root());
         // CLEO health for the installed game folder, surfaced in the CLEO viewer.
         self.script_diagnostics = Some(collect_script_diagnostics(&self.game_root()));
     }

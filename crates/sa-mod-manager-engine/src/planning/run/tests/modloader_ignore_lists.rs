@@ -1,7 +1,7 @@
 //! Tests of the `IgnoreMods` and `IgnoreFiles` lists a run writes for `ModLoader`.
 
 use crate::prelude::FixtureValue;
-use super::super::{extract_ignore_files, materialize_profile_for_run, modloader_run_profile};
+use super::super::{extract_ignore_files, materialize_profile_for_run, loader_run_profile};
 use crate::prelude::*;
 use super::*;
 
@@ -137,7 +137,7 @@ fn a_disabled_modloader_folder_is_ignored_when_no_modloader_mod_is_enabled()
     assert!(ini.contains("[Profiles.SAMM_default.IgnoreMods]"), "ini was:\n{ini}");
     assert!(ini.contains("off_mod"), "ini was:\n{ini}");
     assert_eq!(
-        modloader_run_profile(&game_root, "default").as_deref(),
+        loader_run_profile(&game_root, "default").as_deref(),
         Some("SAMM_default"),
         "the launch activates the section that ignores it"
     );
@@ -148,18 +148,18 @@ fn a_disabled_modloader_folder_is_ignored_when_no_modloader_mod_is_enabled()
 fn ignoremods_omits_folders_that_are_not_deployed()
 {
     let game_root = test_root("ignore_missing_folder");
-    let modloader = game_root.join("modloader");
-    fs::create_dir_all(&modloader)
+    let folder_loader = game_root.join("modloader");
+    fs::create_dir_all(&folder_loader)
         .fixture("the test fixture is created before this assertion reads it");
     let overrides = BTreeMap::from([("Ghost Mod".to_string(), 0)]);
-    let rendered = super::super::render_profile_modloader_ini(
+    let rendered = super::super::render_profile_loader_config(
     "",
     "default",
-    super::super::ModloaderRender {
+    super::super::FolderLoaderRender {
         entries: &[],
         folder_overrides: &overrides,
         ignore_files: &[],
-        modloader_root: &modloader,
+        loader_root_folder: &folder_loader,
             loader_folders: &crate::planning::LoaderFolders::of_game(&game_root),
             rules: &crate::planning::LoaderRules::of_game(&game_root),
     },

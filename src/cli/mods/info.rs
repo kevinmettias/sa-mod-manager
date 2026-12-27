@@ -1,6 +1,6 @@
 //! `mod info`: one mod's details, notes and the game files its external steps write.
 
-use super::{AppError, default_game_root_path, GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, PathBuf, inspect_imported_mod, human_bytes, option_tree_lines, ImportedMod, oiv_target_label};
+use super::{AppError, default_game_root_path, GAME_FLAG, usage_error, GAME_FLAG_REQUIRES_PATH, PathBuf, inspect_imported_mod, human_bytes, option_tree_lines, ImportedMod, tool_package_target_label};
 
 pub(in crate::cli) fn handle_mod_info_command(arguments: Vec<String>) -> Result<(), AppError>
 {
@@ -201,7 +201,7 @@ pub(in crate::cli) fn print_manual_step_targets(item: &ImportedMod, payload_path
     {
         println!(
             "      {}",
-            oiv_target_label(&target.archive, &target.destination)
+            tool_package_target_label(&target.archive, &target.destination)
         );
     }
     let hidden = step_targets.len().saturating_sub(MOD_INFO_TARGET_LIMIT);

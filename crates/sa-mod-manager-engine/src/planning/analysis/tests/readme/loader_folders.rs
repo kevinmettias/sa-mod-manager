@@ -108,7 +108,9 @@ fn a_readme_naming_the_plugins_folder_installs_the_plugin_there()
         .expect("the copy line is read as an instruction");
     assert_eq!(copy.target.as_deref(), Some("plugins"), "{}", copy.text);
 
-    // CLEO's own plugin folder is not this one.
+    // CLEO's own plugin folder is not this one, in the game that has both.
+    fs::remove_file(root.join("GTAIV.exe")).expect("the fixture game was written above");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("the test fixture is created before this assertion reads it");
     let cleo_package = root.join("cleo-plugin.zip");
     write_zip_package(
         &cleo_package,
@@ -242,7 +244,7 @@ fn readme_maps_loose_model_files_to_modloader_gta3_img()
     assert_eq!(
         operation.target_root,
         root.join("modloader")
-            .join(crate::settings::modloader_folder_name(&plan.package_id))
+            .join(crate::settings::mod_folder_name(&plan.package_id))
             .join("gta3.img")
     );
     remove_directory_if_exists(&root).fixture("the test fixture is created before this assertion reads it");
@@ -276,7 +278,7 @@ fn a_readme_gta3_img_copy_lands_in_the_mods_own_loader_folder()
 
     let loader = root
         .join("modloader")
-        .join(crate::settings::modloader_folder_name("vehicle"));
+        .join(crate::settings::mod_folder_name("vehicle"));
     let [operation] = plan.operations.as_slice() else {
         panic!("expected one operation: {:#?}", describe_plan(&plan));
     };

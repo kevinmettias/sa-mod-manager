@@ -97,7 +97,11 @@ pub(super) fn read_config_file() -> SettingsFile
     let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
         return SettingsFile::default();
     };
-    return match serde_json::from_str(&text)
+    let settings = serde_json::from_str(&text).and_then(|mut value| {
+        sa_mod_manager_packages::published_names::update_settings(&mut value);
+        return serde_json::from_value(value);
+    });
+    return match settings
     {
         Ok(file) => file,
         Err(err) => {

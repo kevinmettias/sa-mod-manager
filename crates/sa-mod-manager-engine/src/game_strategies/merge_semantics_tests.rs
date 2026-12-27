@@ -6,34 +6,34 @@ use crate::game_strategies::has_game_resource_file_merge_in_folder;
 #[test]
 fn only_the_modloader_strategy_merges_resource_files_in_its_sandbox()
 {
-    let modloader = ConflictStrategy::ModLoaderVirtual;
+    let folder_loader = ConflictStrategy::ResourceIdentity;
     let path = ConflictStrategy::Path;
     assert!(has_game_resource_file_merge_in_folder(
-        modloader.clone(),
+        folder_loader.clone(),
         "modloader",
         "modloader/ModA/data/handling.cfg"
     ));
     assert!(has_game_resource_file_merge_in_folder(
-        modloader.clone(),
+        folder_loader.clone(),
         "modloader",
         "modloader/ModA/data/maps/x.ide"
     ));
     assert!(has_game_resource_file_merge_in_folder(
-        modloader.clone(),
+        folder_loader.clone(),
         "customloader",
         "customloader/ModA/data/handling.cfg"
     ));
     assert!(
-        !has_game_resource_file_merge_in_folder(modloader.clone(), "customloader", "modloader/ModA/data/handling.cfg"),
+        !has_game_resource_file_merge_in_folder(folder_loader.clone(), "customloader", "modloader/ModA/data/handling.cfg"),
         "the runtime folder comes from the loaded package rather than a compiled literal"
     );
     assert!(
-        !has_game_resource_file_merge_in_folder(modloader.clone(), "modloader", "data/handling.cfg"),
+        !has_game_resource_file_merge_in_folder(folder_loader.clone(), "modloader", "data/handling.cfg"),
         "a copy outside the ModLoader sandbox is winner-take-all"
     );
     assert!(
         !has_game_resource_file_merge_in_folder(
-            modloader.clone(),
+            folder_loader.clone(),
             "modloader",
             "modloader/ModA/data/timecyc.dat"
         ),
@@ -45,7 +45,7 @@ fn only_the_modloader_strategy_merges_resource_files_in_its_sandbox()
     );
     assert!(!has_game_resource_file_merge_in_folder(path.clone(), "modloader", "common/data/vehicles.ide"));
     assert!(!has_game_resource_file_merge_in_folder(
-        modloader.clone(),
+        folder_loader.clone(),
         "modloader",
         "update/update.rpf/common/data/vehicles.ide"
     ));

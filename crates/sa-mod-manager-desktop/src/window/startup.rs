@@ -3,7 +3,7 @@
 use super::{read_active_profile, PathBuf, Instant, BTreeMap, BTreeSet, refresh_game_version, evaluate_all_game_compat, recover_save_sessions, active_session};
 use super::super::preferences::UiPreferences;
 use super::super::state::{ThumbnailCache, UiState};
-use super::{CompletionPanelState, MapPanelState, SaveSource, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, OivInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
+use super::{CompletionPanelState, MapPanelState, SaveSource, SaveEditorState, ManagerWindow, UiInputs, ProfileInputs, SaveInputs, ProfilePatchInputs, PresetInputs, ToolPackageInputs, PanelSummaries, TelemetrySummary, UiFilters, ModStatusFilter, UpdatePanelState, LaunchState, SavePanelState, LaunchSaveSet, ProfilePanelState, UiContentView};
 
 /// UI defaults and panel dimensions for the main window.
 pub(super) const DEFAULT_KEEP_VERSIONS: usize = 3;
@@ -12,10 +12,10 @@ pub(super) const SECS_PER_MINUTE: u64 = 60;
 
 /// The archive the game's package suggests for an OpenIV package, or nothing
 /// for a game without one.
-pub(super) fn suggested_openiv_archive(game_root: &std::path::Path) -> String
+pub(super) fn suggested_tool_archive(game_root: &std::path::Path) -> String
 {
     return crate::game::GameContext::resolve(game_root)
-        .openiv_archive()
+        .tool_package_archive()
         .unwrap_or_default()
         .to_string();
 }
@@ -81,9 +81,9 @@ impl ManagerWindow
                     only: String::new(),
                     plan: String::new(),
                 },
-                oiv: OivInputs {
+                tool_package: ToolPackageInputs {
                     mod_id: String::new(),
-                    archive: suggested_openiv_archive(&game_root),
+                    archive: suggested_tool_archive(&game_root),
                     destination: String::new(),
                     all_files: false,
                 },
@@ -198,9 +198,9 @@ impl ManagerWindow
                 search: String::new(),
                 conflicts_only: false,
             },
-            modloader_priorities: None,
+            folder_priorities: None,
             overwrite_files: Vec::new(),
-            modloader_log: None,
+            loader_log: None,
             script_diagnostics: None,
             doctor: None,
             doctor_show_suppressed: false,
@@ -220,7 +220,7 @@ impl ManagerWindow
             mod_meta: BTreeMap::new(),
             display_records: BTreeMap::new(),
             thumbnails: ThumbnailCache::default(),
-            modloader_overrides: BTreeMap::new(),
+            priority_overrides: BTreeMap::new(),
             separators: Vec::new(),
             collapsed_separators: BTreeSet::new(),
             separator_edit: None,

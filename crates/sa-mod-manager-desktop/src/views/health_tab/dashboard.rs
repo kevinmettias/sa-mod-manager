@@ -51,7 +51,7 @@ impl ManagerWindow
                     .on_hover_text(format!("Journaled removal of stale {} sections", profiles.managed_sections()))
                     .clicked()
             {
-                self.request_prune_modloader();
+                self.request_prune_folder_loader();
             }
             if ui
                 .button("Apply safe fixes")

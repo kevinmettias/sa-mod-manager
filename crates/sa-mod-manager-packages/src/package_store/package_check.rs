@@ -307,6 +307,8 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "adopt" => super::parse_adopt_spec(path).map(drop),
         "launch" => super::parse_launch_spec(path).map(drop),
         "special-k" => super::parse_special_k_spec(path).map(drop),
+        "graphics-overlays" => super::parse_graphics_overlays(path).map(drop),
+        "tool-package" => super::parse_tool_package_fields(path).map(drop),
         "save-layout" => crate::save_layout::parse_save_layout(&read_text(path)?)
             .map(drop)
             .map_err(|err| return err.to_string()),

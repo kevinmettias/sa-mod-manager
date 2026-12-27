@@ -191,7 +191,7 @@ cargo run -- baseline create
 cargo run -- baseline diff
 cargo run -- conflicts <profile>
 cargo run -- conflicts <profile> --assets          # group contested targets by asset family
-cargo run -- modloader prune --dry-run
+cargo run -- loader prune --dry-run
 cargo run -- doctor --fix
 cargo run -- profile-ignore <profile> weapon.dat
 cargo run -- profile-priority <profile> "Proper Fixes" 80
@@ -288,7 +288,7 @@ cargo run -- fetch pedfuncs --yes
 cargo run -- fetch pedfuncs --yes --url https://example.com/pedfuncs.zip --sha256 <hex>
 
 # Build an OpenIV package scaffold for an RPF edit (manual apply in OpenIV)
-cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
+cargo run -- tool-package export <mod-id> --archive update/update.rpf --dest common/data
 
 # Discover the installed game without copying anything
 cargo run -- adopt --json
@@ -366,7 +366,7 @@ verifies the catalog SHA-256, and appends a record to
 detection entry and empty `source` fields to fill in. Nothing is auto-imported or
 auto-enabled.
 
-`oiv export <mod-id> --archive <file.rpf> --dest <folder>` builds an OpenIV package
+`tool-package export <mod-id> --archive <file.rpf> --dest <folder>` builds an OpenIV package
 directory (copied `files/`, `assembly.xml`, `plan.json`, `README.txt`) from a mod's
 imported source. Content extensions are packaged by default; add `--include <ext>`
 or `--all-files` for readmes/other files. The manager never edits RPF archives
@@ -490,8 +490,8 @@ cargo run -- foreign apply installed.ini --profile <profile> --apply   # enable 
 cargo run -- import-batch "F:\...\Mod Manager\Games\DMC5\Mods"
 
 # OpenIV packages: read what they write, and record which package to apply
-cargo run -- oiv inspect "Install.oiv" --json
-cargo run -- oiv export <mod-id> --archive update/update.rpf --dest common/data
+cargo run -- tool-package inspect "Install.oiv" --json
+cargo run -- tool-package export <mod-id> --archive update/update.rpf --dest common/data
 cargo run -- step-choice <profile> "update/update.rpf::common/data/ai/weapons.meta" <mod-id>
 cargo run -- step-unchoice <profile> "update/update.rpf::common/data/ai/weapons.meta"
 # every undecided shared target at once: load-order-latest provider, preview or --apply
@@ -556,12 +556,12 @@ cargo run -- cleanup-run ".sa-mod-manager\journals\<run-transaction>.journal"
 # Or let the manager launch, wait for exit, record the outcome, and restore:
 cargo run -- prepare-run vanilla-plus --launch
 # If the managed ModLoader profile causes a launch failure:
-cargo run -- prepare-run vanilla-plus --launch --no-modloader-profile
+cargo run -- prepare-run vanilla-plus --launch --no-loader-profile
 # A tool (watch script, xvpe) can read the journal path and forced overrides:
 cargo run -- prepare-run vanilla-plus --json
 ```
 
-`import` extracts the package once into `.sa-mod-manager/library/<mod>/source` and writes a matching `.sa-mod-manager/mods/<mod>/mod.json`. `prepare-run` reads `.sa-mod-manager/profiles/<profile>.json`, sorts enabled mods by `load_order`, reads each mod JSON, then copies the configured source roots from the pre-extracted library into the configured game targets. Later mods overwrite earlier mods according to load order. Every file change is journaled so cleanup can remove new files and restore overwritten files. By default `prepare-run` only materializes; launch the game yourself, then run `cleanup-run`. The run writes its ModLoader priorities and ignore lists into a managed profile, so start the game with the `-modprof SAMM_<profile>` arguments the run names (its JSON report lists them as `modloader_launch_args`), or pass `--activate` to make that profile ModLoader's active one for the run. Pass `--launch` to have the manager launch and wait, and add `--no-modloader-profile` to omit the managed `-modprof` argument when a ModLoader build rejects it.
+`import` extracts the package once into `.sa-mod-manager/library/<mod>/source` and writes a matching `.sa-mod-manager/mods/<mod>/mod.json`. `prepare-run` reads `.sa-mod-manager/profiles/<profile>.json`, sorts enabled mods by `load_order`, reads each mod JSON, then copies the configured source roots from the pre-extracted library into the configured game targets. Later mods overwrite earlier mods according to load order. Every file change is journaled so cleanup can remove new files and restore overwritten files. By default `prepare-run` only materializes; launch the game yourself, then run `cleanup-run`. The run writes its ModLoader priorities and ignore lists into a managed profile, so start the game with the `-modprof SAMM_<profile>` arguments the run names (its JSON report lists them as `modloader_launch_args`), or pass `--activate` to make that profile ModLoader's active one for the run. Pass `--launch` to have the manager launch and wait, and add `--no-loader-profile` to omit the managed `-modprof` argument when a ModLoader build rejects it.
 
 Legacy configs without `source_root` still work, but they fall back to extraction during `prepare-run`. Imported configs are preferred for speed.
 

@@ -54,7 +54,7 @@ const FIELDS: &KnownFields = &[
 
 const RUNTIME_FIELDS: [&str; 26] = [
     "name",
-    "asi",
+    "library",
     "folder",
     "kind",
     "capabilities",
@@ -87,7 +87,7 @@ pub struct InfrastructureRuntimeSpec
 {
     pub name: String,
     /// The library file the game loads for this runtime.
-    pub asi: String,
+    pub library: String,
     pub folder: String,
     // typed-selection: kind
     pub kind: RuntimeKind,
@@ -325,18 +325,18 @@ pub(super) fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpe
                 return Err(format!("{} runtime entries must be tables", path.display()));
             };
             let name = required_text(table, "name")?.trim().to_string();
-            let asi = required_text(table, "asi")?.trim().to_string();
+            let library = required_text(table, "library")?.trim().to_string();
             let folder = required_text(table, "folder")?.trim().to_string();
-            if name.is_empty() || asi.is_empty() || folder.is_empty()
+            if name.is_empty() || library.is_empty() || folder.is_empty()
             {
                 return Err(format!(
-                    "{} runtime needs name, asi, folder and kind",
+                    "{} runtime needs name, library, folder and kind",
                     path.display()
                 ));
             }
             let named = |reason: String| return format!("{} runtime `{name}`: {reason}", path.display());
             refuse_unknown_fields(table, &RUNTIME_FIELDS).map_err(named)?;
-            validate_relative_destination(&format!("runtime {name} asi"), &asi)?;
+            validate_relative_destination(&format!("runtime {name} library"), &library)?;
             validate_relative_destination(&format!("runtime {name} folder"), &folder)?;
             let runtime_identity::RuntimeIdentity { kind, capabilities, load_roles, missing_severity } =
                 runtime_identity::parse(path, table, &name)?;
@@ -546,7 +546,7 @@ pub(super) fn parse_infrastructure_spec(path: &Path) -> Result<InfrastructureSpe
             }
             runtimes.push(InfrastructureRuntimeSpec {
                 name,
-                asi,
+                library,
                 folder,
                 kind,
                 capabilities,

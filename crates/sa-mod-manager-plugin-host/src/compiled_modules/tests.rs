@@ -1,4 +1,4 @@
-use super::{MAX_KEPT_BYTES, MAX_KEPT_MODULES, ModuleCache, compile, module_at};
+use super::{MAX_KEPT_BYTES, MAX_KEPT_MODULES, ModuleCache, compile};
 use crate::{ModuleCall, PluginError, execute_wasm_module, invoke_plugin};
 use std::cell::Cell;
 use std::fs;
@@ -95,19 +95,22 @@ fn is_same_compilation(left: &Module, right: &Module) -> bool
     return Engine::same(left.engine(), right.engine());
 }
 
+/// Asks a cache of its own: the tests that run beside this one could push the module out of the
+/// program's cache between two of the lookups.
 #[test]
 fn a_module_is_compiled_once_for_the_same_bytes()
 {
+    let cache = ModuleCache::new(MAX_KEPT_MODULES, MAX_KEPT_BYTES);
+    let module_in = |folder: &Folder| {
+        let bytes = fs::read(folder.write(&counting_module(1, ""))).expect("read module");
+        return cache.module_of(&bytes, |wasm| return compile(wasm, "test")).expect("module");
+    };
     let folder = Folder::new("once");
-    let path = folder.write(&counting_module(1, ""));
-    let first = module_at(&path, "test").expect("module");
-    let second = module_at(&path, "test").expect("module");
-    assert!(is_same_compilation(&first, &second));
+    let first = module_in(&folder);
+    assert!(is_same_compilation(&first, &module_in(&folder)));
 
     // Another file with the same bytes, as packages that share a module have.
-    let other = Folder::new("once-other");
-    let elsewhere = module_at(&other.write(&counting_module(1, "")), "test").expect("module");
-    assert!(is_same_compilation(&first, &elsewhere));
+    assert!(is_same_compilation(&first, &module_in(&Folder::new("once-other"))));
 }
 
 #[test]

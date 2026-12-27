@@ -167,7 +167,7 @@ fn an_environment_renders_a_code_page_modloader_ini_in_its_own_encoding()
         game_root: &root,
         profile_name: "p",
     };
-    let entry = activate_environment_modloader(&build, &[]).fixture("render the environment's profile");
+    let entry = activate_environment_folder_loader(&build, &[]).fixture("render the environment's profile");
 
     assert!(entry.is_some(), "the environment's ModLoader profile is rendered");
     let written = fs::read(&ini).fixture("read the rendered ini");

@@ -183,7 +183,7 @@ const GAME_WORDS: [&str; 16] = [
 ];
 
 /// `line` without its comment, in lower case words: `GameThing::new("a-b")`
-/// reads ` game thing new a b `.
+/// reads ` game thing new a b `. A comma stays a word: `Mod, Loader` is two names, not one.
 pub(super) fn words_of_code(line: &str) -> String
 {
     let code = match line.find("//")
@@ -198,7 +198,7 @@ pub(super) fn words_of_code(line: &str) -> String
     {
         if !character.is_alphanumeric()
         {
-            words.push(' ');
+            words.push_str(if character == ',' { " , " } else { " " });
             was_lower = false;
             continue;
         }

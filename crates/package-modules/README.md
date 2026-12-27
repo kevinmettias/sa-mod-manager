@@ -13,6 +13,7 @@ codecs and doctor.
 | `saints-row-3` | `packages/saints-row-3/domain.wasm` |
 | `saints-row-3-remastered` | `packages/saints-row-3-remastered/domain.wasm` |
 | `saints-row-3-saves` | `packages/saints-row-3-saves/codecs.wasm` |
+| `openiv-payloads` | `packages/openiv-payloads/assembly.wasm` |
 | `runtime-loaders` | `packages/runtime-loaders/modloader-ini.wasm`, `packages/runtime-loaders/game-doctors.wasm` |
 
 The files are those the package's `plugins.toml` and `codecs.toml` name.

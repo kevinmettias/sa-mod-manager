@@ -13,7 +13,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
     plugins: &[crate::capabilities::package_store::ExternalPluginSpec],
     game_root: &std::path::Path,
     compatibility: Option<&crate::capabilities::package_store::CompatibilitySpec>,
-    uses_modloader_runtime: bool,
+    uses_folder_loader: bool,
     game_directories: &[String],
     package_executables: &[String],
 )
@@ -61,7 +61,7 @@ pub(in crate::planning::analysis) fn classify_package_entry(
             entry,
             path: &path,
             compatibility,
-            uses_modloader_runtime,
+            uses_folder_loader,
             game_directories,
         },
         roots,
@@ -233,7 +233,7 @@ pub(in crate::planning::analysis) struct CandidateView<'a>
     pub(in crate::planning::analysis) entry: &'a PackageEntry,
     pub(in crate::planning::analysis) path: &'a str,
     pub(in crate::planning::analysis) compatibility: Option<&'a crate::capabilities::package_store::CompatibilitySpec>,
-    pub(in crate::planning::analysis) uses_modloader_runtime: bool,
+    pub(in crate::planning::analysis) uses_folder_loader: bool,
     pub(in crate::planning::analysis) game_directories: &'a [String],
 }
 
@@ -270,7 +270,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
         entry,
         path,
         compatibility,
-        uses_modloader_runtime,
+        uses_folder_loader,
         game_directories,
     } = candidate;
     // Example/template/docs folders carry reference material, not payload; a
@@ -370,7 +370,7 @@ pub(in crate::planning::analysis) fn classify_install_candidate(
             path,
             entry.size,
             compatibility,
-            uses_modloader_runtime,
+            uses_folder_loader,
             game_directories,
         )
     {

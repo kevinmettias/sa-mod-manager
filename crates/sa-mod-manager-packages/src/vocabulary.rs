@@ -4,7 +4,7 @@
 use crate::model::{
     ComponentRule, ContentCategory, ContentCategoryRule, ContextRule, PackageShape, PackageShapeRule,
 };
-use crate::package_store::{PackageSet, platform_packages};
+use crate::package_store::{GraphicsOverlay, ManualPayloadRuleSpec, PackageSet, platform_packages};
 use std::sync::OnceLock;
 
 /// The rules in use once the settings were read: those of the packages, then
@@ -82,6 +82,23 @@ pub fn content_category_rule(
         return matching.first().copied();
     }
     return None;
+}
+
+/// The tools that change the picture of any game from beside its executable.
+pub fn graphics_overlays() -> &'static [GraphicsOverlay]
+{
+    return &loaded_packages().vocabulary().graphics_overlays;
+}
+
+/// The tool that applies a file with this extension as a whole, and why the manager does not:
+/// `None` when no loaded package names one.
+pub fn container_of_another_tool(extension: &str) -> Option<&'static ManualPayloadRuleSpec>
+{
+    return loaded_packages()
+        .vocabulary()
+        .containers
+        .iter()
+        .find(|container| return container.extensions.iter().any(|known| return known.eq_ignore_ascii_case(extension)));
 }
 
 pub fn archive_extensions() -> &'static [String]

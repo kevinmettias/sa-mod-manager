@@ -2,7 +2,7 @@
 use crate::prelude::{CandidateRootKey, TargetStrategy};
 
 use super::{BTreeMap, InstallCandidate, PackageEntry, normalize_path, merge_install_candidate, BTreeSet};
-use crate::workspace::ModloaderLayout;
+use crate::workspace::FolderLoaderLayout;
 
 /// A package that ships the Mod Loader runtime itself (`modloader.asi` beside
 /// the loader's reserved folders) is a runtime distribution, not a mod: the
@@ -12,7 +12,7 @@ use crate::workspace::ModloaderLayout;
 pub(in crate::planning::analysis) fn mark_loader_distribution(
     roots: &mut BTreeMap<CandidateRootKey, InstallCandidate>,
     entries: &[PackageEntry],
-    layout: Option<&ModloaderLayout>,
+    layout: Option<&FolderLoaderLayout>,
 )
 {
     let Some(layout) = layout else
@@ -29,7 +29,7 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         let path = normalize_path(&entry.path).to_ascii_lowercase();
         return !entry.is_dir && path.starts_with(prefix.as_str());
     };
-    let has_asi = entries.iter().any(|entry| {
+    let has_plugin = entries.iter().any(|entry| {
         if entry.is_dir
         {
             return false;
@@ -37,9 +37,9 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         let path = normalize_path(&entry.path).to_ascii_lowercase();
         let name = path.rsplit('/').next().unwrap_or_default();
         return layout
-            .asi_names
+            .library_names
             .iter()
-            .any(|asi| asi.eq_ignore_ascii_case(name));
+            .any(|library| library.eq_ignore_ascii_case(name));
     });
     // A pack that bundles the loader beside its own mod content still sandboxes
     // that content; only a pure runtime tree is global. Reserved entries
@@ -60,7 +60,7 @@ pub(in crate::planning::analysis) fn mark_loader_distribution(
         }
         return false;
     });
-    if !has_asi || !runtime_only
+    if !has_plugin || !runtime_only
     {
         return;
     }

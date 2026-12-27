@@ -194,9 +194,19 @@ fn title_case_token(token: &str) -> String
     let lower = token.to_lowercase();
     // A name often says which game a mod came from, so the words of every
     // loaded game count, whichever game the mod is installed for.
-    if let Some(acronym) = crate::settings::declared_acronym(&lower).or_else(|| return known_acronym(&lower))
+    let overlay = crate::capabilities::vocabulary::graphics_overlays()
+        .iter()
+        .find(|overlay| return overlay.name.eq_ignore_ascii_case(&lower))
+        .map(|overlay| return overlay.name.as_str());
+    if let Some(acronym) = overlay
+        .or_else(|| return crate::settings::declared_acronym(&lower))
+        .or_else(|| return known_acronym(&lower))
     {
         return acronym.to_string();
+    }
+    if crate::declared_names::plugin_extensions().contains(&lower)
+    {
+        return lower.to_uppercase();
     }
     let mut characters = token.chars();
     let Some(first) = characters.next()
@@ -222,13 +232,11 @@ fn known_acronym(lower: &str) -> Option<&'static str>
     {
         "hd" => Some("HD"),
         "dlc" => Some("DLC"),
-        "asi" => Some("ASI"),
         "hud" => Some("HUD"),
         "ui" => Some("UI"),
         "ai" => Some("AI"),
         "ped" => Some("Ped"),
         "lod" => Some("LOD"),
-        "enb" => Some("ENB"),
         "dxvk" => Some("DXVK"),
         _ => None,
     };

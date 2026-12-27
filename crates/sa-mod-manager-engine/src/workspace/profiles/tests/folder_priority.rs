@@ -25,10 +25,10 @@ fn a_folder_priority_set_in_another_case_replaces_the_old_one()
     set_profile_folder_priority(&game_root, "p", "mymod", Some(earlier)).fixture("priority");
     set_profile_folder_priority(&game_root, "p", "MyMod", Some(newest)).fixture("priority again");
 
-    let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
+    let overrides = read_priority_overrides(&state_directory(&game_root), "p");
     assert_eq!(overrides.len(), 1, "one folder, one priority: {overrides:?}");
-    let rendered = crate::workspace::modloader_priority::write_priority_section(
-        crate::workspace::modloader_priority::PrioritySectionWrite {
+    let rendered = crate::workspace::loader_priority::write_priority_section(
+        crate::workspace::loader_priority::PrioritySectionWrite {
             existing: "[Profiles.Default.Priority]\n",
             section: "Profiles.Default.Priority",
             // literal: allow: the fixture value is the specimen under judgment
@@ -77,7 +77,7 @@ fn a_priority_pin_must_name_a_folder_of_the_profiles_mods()
     let pinned = set_profile_folder_priority(&game_root, "p", "pack", Some(PINNED)).fixture("pin the folder");
     assert_eq!(pinned, PinReach::Applies, "a folder of the profile's mod");
     set_profile_folder_priority(&game_root, "p", "Pakc", None).fixture("clear the typo");
-    let overrides = read_modloader_overrides(&state_directory(&game_root), "p");
+    let overrides = read_priority_overrides(&state_directory(&game_root), "p");
     assert_eq!(overrides.values().copied().collect::<Vec<_>>(), vec![PINNED], "{overrides:?}");
     remove_test_profile(&game_root);
 }

@@ -4,8 +4,8 @@
 // strategy-selection-type: LoadOrderStrategy
 pub enum LoadOrderStrategy
 {
-    ModLoaderPriority,
-    AsiAlpha,
+    FolderPriority,
+    Alphabetical,
     None,
     Custom(String),
 }
@@ -13,8 +13,8 @@ pub enum LoadOrderStrategy
 impl LoadOrderStrategy
 {
     pub const ALL: [LoadOrderStrategy; 3] = [
-        LoadOrderStrategy::ModLoaderPriority,
-        LoadOrderStrategy::AsiAlpha,
+        LoadOrderStrategy::FolderPriority,
+        LoadOrderStrategy::Alphabetical,
         LoadOrderStrategy::None,
     ];
 
@@ -22,8 +22,8 @@ impl LoadOrderStrategy
     {
         return match self
         {
-            LoadOrderStrategy::ModLoaderPriority => "modloader-priority", // domain-vocabulary: allow: built-in game strategy id kept stable for package data
-            LoadOrderStrategy::AsiAlpha => "asi-alpha",
+            LoadOrderStrategy::FolderPriority => "profile",
+            LoadOrderStrategy::Alphabetical => "alphabetical",
             LoadOrderStrategy::None => "none",
             LoadOrderStrategy::Custom(id) => id.as_str(),
         };
@@ -32,16 +32,5 @@ impl LoadOrderStrategy
     pub fn from_id(id: &str) -> Option<Self>
     {
         return Self::ALL.into_iter().find(|strategy| strategy.id() == id);
-    }
-
-    pub fn policy_id(&self) -> &str
-    {
-        return match self
-        {
-            LoadOrderStrategy::ModLoaderPriority => "profile",
-            LoadOrderStrategy::AsiAlpha => "alphabetical",
-            LoadOrderStrategy::None => "none",
-            LoadOrderStrategy::Custom(id) => id.as_str(),
-        };
     }
 }

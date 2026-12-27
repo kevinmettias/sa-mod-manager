@@ -202,56 +202,62 @@ impl GameContext
             .unwrap_or_default();
     }
 
-    /// Whether the loaded package says OpenIV `.oiv` scaffolding applies.
-    pub fn has_openiv_scaffold_use(&self) -> bool
+    /// The packages of the game's modding tool, when the loaded package or one it depends on
+    /// describes them.
+    pub fn tool_package(&self) -> Option<&crate::capabilities::package_store::ToolPackageSpec>
+    {
+        return self.game_package()?.tool_package.as_ref();
+    }
+
+    /// Whether the loaded package says the game's modding tool applies packages of its own.
+    pub fn has_tool_package_export(&self) -> bool
     {
         return self
             .metadata()
-            .and_then(|metadata| metadata.openiv_scaffold)
+            .and_then(|metadata| metadata.tool_package_export)
             .unwrap_or(false);
     }
 
-    /// Package-declared OpenIV `assembly.xml` target name.
-    pub(crate) fn openiv_target(&self) -> Option<&str>
+    /// What the packages of the game's modding tool call this game.
+    pub(crate) fn tool_package_target(&self) -> Option<&str>
     {
         return self
             .metadata()
-            .and_then(|metadata| metadata.openiv_target.as_deref());
+            .and_then(|metadata| metadata.tool_package_target.as_deref());
     }
 
-    /// Package-declared game display name for OpenIV scaffold instructions.
-    pub(crate) fn openiv_game_name(&self) -> Option<&str>
+    /// The game's name in the notes of such a package.
+    pub(crate) fn tool_package_game_name(&self) -> Option<&str>
     {
         return self
             .metadata()
-            .and_then(|metadata| metadata.openiv_game_name.as_deref());
+            .and_then(|metadata| metadata.tool_package_game_name.as_deref());
     }
 
-    /// Package-declared content extensions copied by default into an OpenIV
-    /// package scaffold.
-    pub(crate) fn openiv_extensions(&self) -> &[String]
+    /// The extensions of the files such a package takes from a mod by default.
+    pub(crate) fn tool_package_extensions(&self) -> &[String]
     {
         return self
             .metadata()
-            .map(|metadata| metadata.openiv_extensions.as_slice())
+            .map(|metadata| metadata.tool_package_extensions.as_slice())
             .unwrap_or(&[]);
     }
 
-    /// The archive the loaded package suggests as an OpenIV export's target.
-    pub fn openiv_archive(&self) -> Option<&str>
+    /// The archive the loaded package suggests as an export's target.
+    pub fn tool_package_archive(&self) -> Option<&str>
     {
         return self
             .metadata()
-            .and_then(|metadata| metadata.openiv_archive.as_deref());
+            .and_then(|metadata| metadata.tool_package_archive.as_deref());
     }
 
-    /// Extensions of the archives an OpenIV export may target, as the loaded
+    /// Extensions of the archives an export may target, as the loaded
     /// package declares them.
-    pub(crate) fn openiv_archive_extensions(&self) -> &[String]
+    pub(crate) fn tool_package_archive_extensions(&self) -> &[String]
     {
         return self
             .metadata()
-            .map(|metadata| metadata.openiv_archive_extensions.as_slice())
+            .map(|metadata| metadata.tool_package_archive_extensions.as_slice())
             .unwrap_or(&[]);
     }
 

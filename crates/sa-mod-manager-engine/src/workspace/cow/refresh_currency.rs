@@ -4,7 +4,7 @@ use crate::model::CowEntryKind;
 use crate::planning::DeploymentExecution;
 use super::archive_edits::{first_outdated_archive, placed_overlay};
 use super::placement_steps::{PlacementStep, StepAction, resolve_steps};
-use super::{Path, CowManifest, AppError, environment_status, state_directory, safe_name, read_profile_json, collect_run_plan_including_runtime, environment_root, BTreeMap, relative_string, entry_key, CowEntry, sha256_file, BTreeSet, PathBuf, base_relative_key, is_skipping_base_modloader};
+use super::{Path, CowManifest, AppError, environment_status, state_directory, safe_name, read_profile_json, collect_run_plan_including_runtime, environment_root, BTreeMap, relative_string, entry_key, CowEntry, sha256_file, BTreeSet, PathBuf, base_relative_key, is_skipping_base_folder_loader};
 
 /// What a refresh makes of a built environment: the `ModLoader` folders it
 /// holds that the profile no longer places, which the refreshed ini switches
@@ -82,7 +82,7 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
     {
         return Ok(RefreshCurrency::stale(reason));
     }
-    let runtime_ini_key = crate::workspace::modloader_layout(game_root)
+    let runtime_ini_key = crate::workspace::folder_loader_layout(game_root)
         .and_then(|layout| layout.config_file)
         .map(|path| {
             return path
@@ -92,7 +92,7 @@ pub(super) fn refresh_currency(game_root: &Path, profile_name: &str, manifest: &
                 .replace('\\', "/");
         });
     let loader_folders = crate::planning::LoaderFolders::of_game(game_root);
-    let ignore_folders = match leftover_modloader_folders(
+    let ignore_folders = match leftover_mod_folders(
         &planned,
         &recorded,
         runtime_ini_key.as_deref(),
@@ -201,7 +201,7 @@ pub(super) fn first_unbuilt_placement(
 /// which `IgnoreMods` switches off. A leftover file anywhere else stays
 /// loaded, and one in a folder a placed file also uses cannot be switched
 /// off on its own: either needs a rebuild.
-pub(super) fn leftover_modloader_folders(
+pub(super) fn leftover_mod_folders(
     planned: &BTreeMap<String, PlannedFile<'_>>,
     recorded: &BTreeMap<String, &CowEntry>,
     runtime_ini_key: Option<&str>,
@@ -294,6 +294,6 @@ pub(super) fn changed_in_place_file(check: &InPlaceCheck<'_>) -> Option<String>
         .manifest
         .base
         .iter()
-        .find(|entry| is_skipping_base_modloader(Path::new(&entry.path), check.loader_folders) && !kept.contains(&entry_key(&entry.path)));
+        .find(|entry| is_skipping_base_folder_loader(Path::new(&entry.path), check.loader_folders) && !kept.contains(&entry_key(&entry.path)));
     return dropped.map(|entry| format!("{} is from a mod the profile no longer uses in place", entry.path));
 }

@@ -90,9 +90,9 @@ fn a_modloader_priority_is_explained_as_the_run_writes_it()
     fs::write(&config, mod_json.to_string()).fixture("write mod.json");
     add_mod_to_profile_json(&root, "default", &config).fixture("add the mod");
     let state = state_directory(&root);
-    let mut overrides = super::super::super::modloader_priority::read_modloader_overrides(&state, "default");
-    super::super::super::modloader_priority::set_folder_priority(&mut overrides, "pack", Some(PINNED_PRIORITY));
-    super::super::super::modloader_priority::write_modloader_overrides(&state, "default", &overrides)
+    let mut overrides = super::super::super::loader_priority::read_priority_overrides(&state, "default");
+    super::super::super::loader_priority::set_folder_priority(&mut overrides, "pack", Some(PINNED_PRIORITY));
+    super::super::super::loader_priority::write_priority_overrides(&state, "default", &overrides)
         .fixture("pin the folder's priority");
 
     let explanation = explain_target_with_diff(&root, "default", "car.dff", DifferenceDetail::Omit)
@@ -104,7 +104,7 @@ fn a_modloader_priority_is_explained_as_the_run_writes_it()
         .first()
         .and_then(|found| found.providers.first())
         .fixture("the match's provider");
-    assert_eq!(provider.modloader_priority, Some(PINNED_PRIORITY));
+    assert_eq!(provider.loader_priority, Some(PINNED_PRIORITY));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 

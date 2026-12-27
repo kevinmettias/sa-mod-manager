@@ -60,7 +60,7 @@ fn a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder()
     // GTA SA: asset folders live in the package's ModLoader tree.
     let loader = root
         .join("modloader")
-        .join(crate::settings::modloader_folder_name(&plan.package_id));
+        .join(crate::settings::mod_folder_name(&plan.package_id));
     for folder in a_multi_folder_drag_and_drop_line_expands_to_one_root_per_folder_cases_2()
     {
         assert!(

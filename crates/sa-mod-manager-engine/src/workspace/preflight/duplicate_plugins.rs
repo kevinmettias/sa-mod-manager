@@ -20,7 +20,7 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
     {
         return;
     };
-    let asi_folders: Vec<String> = spec
+    let plugin_folders: Vec<String> = spec
         .loader
         .as_ref()
         .map(|loader| loader.search_folders.clone())
@@ -30,7 +30,7 @@ pub(super) fn push_duplicate_plugin_warnings(outcome: &mut PreflightOutcome, gam
     let mut locations: BTreeMap<String, PluginCopies> = BTreeMap::new();
     for target in &targets
     {
-        let Some(location) = plugin_load_location(target, &asi_folders, &spec.runtimes, &loader_folders) else {
+        let Some(location) = plugin_load_location(target, &plugin_folders, &spec.runtimes, &loader_folders) else {
             continue;
         };
         locations
@@ -109,7 +109,7 @@ fn runtime_folders(lower: &str, runtimes: &[InfrastructureRuntimeSpec]) -> Vec<S
 /// the priority loader.
 pub(super) fn plugin_load_location(
     target: &str,
-    asi_folders: &[String],
+    plugin_folders: &[String],
     runtimes: &[InfrastructureRuntimeSpec],
     priority_loader: &LoaderFolders,
 ) -> Option<PluginLocation>
@@ -117,7 +117,7 @@ pub(super) fn plugin_load_location(
     let lower = target.to_ascii_lowercase();
     let folders = if crate::parsing::component_rule_matches_role(&lower, "plugin")
     {
-        asi_folders.to_vec()
+        plugin_folders.to_vec()
     }
     else
     {

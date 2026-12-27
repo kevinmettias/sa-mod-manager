@@ -7,11 +7,21 @@ pub(super) const MIN_TOKEN_CHARS: usize = 4;
 
 /// Words too generic to identify a mod in an author's incompatibility line;
 /// matching them would warn about unrelated mods.
-pub(super) const GENERIC_README_CONFLICT_WORDS: [&str; 21] = [
+pub(super) const GENERIC_README_CONFLICT_WORDS: [&str; 19] = [
     "with", "from", "version", "latest", "other", "files", "file", "folder", "mods", "mod",
-    "the", "and", "enb", "reshade", "preset", "presets", "shader", "shaders", "settings",
+    "the", "and", "preset", "presets", "shader", "shaders", "settings",
     "first", "main",
 ];
+
+/// Whether a word says nothing about which mod is meant: one of the words above, or the name of a
+/// graphics tool, which every preset for it has.
+fn is_generic_word(word: &str) -> bool
+{
+    return GENERIC_README_CONFLICT_WORDS.contains(&word)
+        || crate::capabilities::vocabulary::graphics_overlays()
+            .iter()
+            .any(|overlay| return overlay.name.eq_ignore_ascii_case(word));
+}
 
 pub(super) struct EnabledModFacts
 {
@@ -131,7 +141,7 @@ pub(super) fn distinctive_tokens(facts: &EnabledModFacts) -> BTreeSet<String>
         {
             let distinctive = token.len() >= MIN_TOKEN_CHARS
                 && !token.chars().all(|character| character.is_ascii_digit())
-                && !GENERIC_README_CONFLICT_WORDS.contains(&token);
+                && !is_generic_word(token);
             if distinctive
             {
                 tokens.insert(token.to_string());
@@ -155,7 +165,7 @@ pub(super) fn has_tokens_mentioned_in_line(line: &str, haystack: &str, subject_t
         .any(|token| {
             token.len() >= MIN_TOKEN_CHARS
                 && !token.chars().all(|character| character.is_ascii_digit())
-                && !GENERIC_README_CONFLICT_WORDS.contains(&token)
+                && !is_generic_word(token)
                 && !subject_tokens.contains(token)
                 && words.contains(token)
         });

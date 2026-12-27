@@ -4,24 +4,24 @@ mod category;
 mod mod_flags;
 mod indexing;
 mod entry_groups;
-mod modloader;
+mod folder_loader;
 pub mod viewer_sections;
 
 pub use self::category::{ContentCategories, ContentCategory};
 pub use self::mod_flags::{ModContentFlags, per_mod_flags};
 pub use self::indexing::{build_content_index, effective_install_roots, locate_source_for_target};
 pub use self::entry_groups::group_entries;
-pub use self::modloader::{ModLoaderConflict, modloader_conflicts};
-pub use self::modloader::{
-    LoaderFolders, LoaderRules, ModLoaderLogSummary, ModLoaderManagedProfileRender, ModLoaderPriorities,
-    is_mergeable_game_resource_file, read_modloader_ini, read_modloader_log, read_modloader_priorities,
-    read_modloader_priorities_for_profile, spread_priority,
+pub use self::folder_loader::{FolderLoaderConflict, loader_conflicts};
+pub use self::folder_loader::{
+    LoaderFolders, LoaderRules, FolderLoaderLogSummary, FolderLoaderManagedProfileRender, FolderLoaderPriorities,
+    is_mergeable_game_resource_file, read_folder_loader_config, read_folder_loader_log, read_folder_loader_priorities,
+    read_folder_loader_priorities_for_profile, spread_priority,
 };
 #[cfg(any(test, feature = "test-support"))]
-pub use self::modloader::LoaderProfiles;
+pub use self::folder_loader::LoaderProfiles;
 #[cfg(test)]
-pub use self::modloader::parse_modloader_log;
-pub(crate) use self::modloader::RulesOf;
+pub use self::folder_loader::parse_folder_loader_log;
+pub(crate) use self::folder_loader::RulesOf;
 pub use self::viewer_sections::{SectionRows, ViewerRow, viewer_sections};
 
 /// One enabled mod resolved to what it will actually copy: where its files live

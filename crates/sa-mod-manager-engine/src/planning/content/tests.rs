@@ -6,13 +6,13 @@ mod indexing;
 mod mod_flags;
 mod category;
 mod viewers;
-mod modloader_priorities;
-mod modloader_conflicts;
+mod folder_priorities;
+mod loader_conflicts;
 mod modloader_sandbox_paths;
 mod modloader_priority_writer;
 mod modloader_folder_config;
 mod modloader_managed_profile;
-mod modloader_log;
+mod loader_log;
 
 use crate::prelude::*;
 

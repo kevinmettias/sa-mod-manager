@@ -13,7 +13,7 @@ mod gta_iv;
 mod saints_row;
 mod gta_v;
 mod exit_code;
-mod modloader_log;
+mod loader_log;
 mod unmanaged_modloader_folders;
 mod steam_and_special_k;
 mod modloader_ini;

@@ -1,6 +1,6 @@
 //! Operations the package readme's copy instructions add, reconciled with the ones the package layout planned.
 
-use super::{TargetKind, ReadmeAction, normalize_path, is_source_file, ReadmeInstruction, PlanBuildCollections, collapse_modloader_source, is_excluded_path, is_include_naming_source, path_from_package_root, is_optional_source, is_option_selected, is_strictly_contained_by_source, is_same_source_root, has_source_overlap, is_same_target_root, InstallOperation, Path, InstallCandidate, is_path_under_folder, PlanPlacement, is_runtime_layer_file, is_documentation_file_name, file_name, BTreeSet, ModInstallRootJson, AppError, target_root_for, PathBuf, PackageReport, SourceStatsIndex, CommandOptions};
+use super::{TargetKind, ReadmeAction, normalize_path, is_source_file, ReadmeInstruction, PlanBuildCollections, collapse_folder_loader_source, is_excluded_path, is_include_naming_source, path_from_package_root, is_optional_source, is_option_selected, is_strictly_contained_by_source, is_same_source_root, has_source_overlap, is_same_target_root, InstallOperation, Path, InstallCandidate, is_path_under_folder, PlanPlacement, is_runtime_layer_file, is_documentation_file_name, file_name, BTreeSet, ModInstallRootJson, AppError, target_root_for, PathBuf, PackageReport, SourceStatsIndex, CommandOptions};
 
 mod folder_roots;
 mod reconciliation;

@@ -33,7 +33,7 @@ full path of the program if it is not on your `PATH`.
    - [Level 3: a module of your own](#level-3-a-module-of-your-own)
 4. [Reference: capability files](#4-reference-capability-files)
    - [Rules for all of them](#rules-for-all-of-them)
-   - The game: [`game.toml`](#gametoml), [`discovery.toml`](#discoverytoml), [`variants.toml`](#variantstoml), [`launch.toml`](#launchtoml), [`special-k.toml`](#special-ktoml)
+   - The game: [`game.toml`](#gametoml), [`discovery.toml`](#discoverytoml), [`variants.toml`](#variantstoml), [`launch.toml`](#launchtoml), [`special-k.toml`](#special-ktoml), [`graphics-overlays.toml`](#graphics-overlaystoml), [`tool-package.toml`](#tool-packagetoml)
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
@@ -172,7 +172,7 @@ The names are these. Two of them do not follow from the file name.
 | `package-shapes` | `shapes.toml` |
 | `content-categories` | `categories.toml` |
 | `compatibility-rules` | `compatibility-rules.json` |
-| `game`, `discovery`, `variants`, `launch`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
+| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
 
 A capability with any other id is an **extension**. It needs a file `<id>.toml` or `<id>.json`, not both,
 which has to be valid TOML or JSON. The host does nothing else with it. So a misspelt capability name,
@@ -203,7 +203,7 @@ What your package says itself comes first; a dependency fills in the rest.
 | `compatibility` | Its manual payloads, its installer and tool-step extensions, and of `[content]` the asset families, risks, `plugin_config_names`, `script_replacement_suffixes`, `image_replacement_folder`, `image_replacement_suffixes` and `wholesale_archive_suffixes`. The rest of `[content]` stays your own. |
 | `compatibility-rules` | Its rules, except those whose id you use yourself. |
 | `shapes`, `content-categories` | Those of a game, behind yours. Those of a shared package are for every game, with or without `depends`. |
-| `special-k` | The file of the first dependency that has one, when your package has none. |
+| `special-k`, `tool-package` | The file of the first dependency that has one, when your package has none. |
 
 Two traps:
 
@@ -367,19 +367,20 @@ file the host asks these in turn, and the first answer counts:
    content (`[content]` in [`compatibility.toml`](#compatibilitytoml)), and `game_directories` in
    `placement.toml`.
 
-Most games need only data for this. The ways differ in what they take from a mod, and in the destination
-id they ask for:
+Most games need only data for this. The ways differ in what they take from a mod, and in the kind of
+content they call it:
 
-| You write | What is taken | Destination id |
+| You write | What is taken | Kind of content |
 |---|---|---|
-| `game_directories = ["Content"]` in `placement.toml` | The folder that holds `Content`, with everything beside it, also a `readme.txt`. `Content` keeps its name. | `modloader` |
-| `loose_game_folders = ["content"]` in `compatibility.toml` | The folder `Content` only. | `modloader` |
+| `game_directories = ["Content"]` in `placement.toml` | The folder that holds `Content`, with everything beside it, also a `readme.txt`. `Content` keeps its name. | `mod-content` |
+| `loose_game_folders = ["content"]` in `compatibility.toml` | The folder `Content` only. | `mod-content` |
 | `loose_extensions = ["dds"]` in `compatibility.toml` | Files with that ending. One that lies deeper than one folder brings its folder along. | `direct-managed` |
 | a rule in `components.toml` | The folder each matching file is in, or with `source_root = "top"` the whole top folder. | the `strategy` of the component, or its id when it has none |
 
-`direct-managed` is a fixed name of the host. `modloader` comes from the bundled package
-`component-recognition`, and is asked for also when the game has no mod loader. A destination id that
-`[destinations]` does not have means the game root.
+A kind says what the content is, and your `placement.toml` says where that goes: `[routes]` gives a kind one
+of your destinations, and a destination called like the kind needs no route. A kind you say nothing about
+goes to the game root. The kinds of the bundled package `component-recognition` are
+[listed below](#kinds-of-content); `direct-managed` is a fixed destination of the host.
 
 **What is taken is copied without the name of the folder it came from.** A mod that consists of
 `content\Textures\sky.dds` ends up as `Textures\sky.dds` with `loose_game_folders`. `[overlay] folders`
@@ -395,7 +396,7 @@ but the first need `compatibility` in the list of capabilities.
 game_directories = ["Content"]
 
 [destinations]
-modloader = ""
+mod-content = ""
 ```
 
 **The game reads one folder.** Only `Content` is taken out of the mod, and nothing beside it:
@@ -420,7 +421,7 @@ destination already ends in the folder's name:
 ```toml
 # placement.toml
 [destinations]
-modloader = "Mods/{package}/Content"
+mod-content = "Mods/{package}/Content"
 ```
 
 ```toml
@@ -474,7 +475,7 @@ name.
 |---|---|---|---|
 | placement | `strategy` in `placement.toml` | `destination-map` | `destination-map` |
 | deployment | `[deployment] strategy` in `deployment.toml` | `copy`, `link`, `overlay` | `copy` |
-| conflicts | `[conflicts] strategy` in `conflicts.toml` | `path`, `modloader-virtual` | `path` |
+| conflicts | `[conflicts] strategy` in `conflicts.toml` | `path`, `resource-identity` | `path` |
 | load order | `[load_order] strategy` in `load-order.toml` | `profile`, `alphabetical`, `none` | the order of the profile |
 | launch | `[launch] strategy` in `launch.toml` | `exe` | `exe`, if there is a `launch.toml` |
 | saves | `[saves] strategy` in `saves.toml` | `rule-scan` | `rule-scan` |
@@ -491,13 +492,12 @@ What they do:
   the mods' files seem to be there. A permanent install is refused, and `prepare-run` cannot put the files
   in place; the launch shows them to the game, unless the user sets another mode for the profile.
 - **`path`**: two mods conflict when they write the same path. The later mod in the user's order wins.
-- **`modloader-virtual`** is `path` for a game whose mod loader merges some files itself. Files that
+- **`resource-identity`** is `path` for a game whose mod loader merges some files itself. Files that
   `mergeable_files` and `mergeable_suffixes` in `compatibility.toml` name are then no conflict, when they
   lie in the folder of the runtime that has the capability `folder-priorities` in `infrastructure.toml`.
 - **`profile`**, **`alphabetical`** and **`none`** all apply mods by the load order number of the profile,
   and by id where numbers are equal: the user's order counts in every game. The name only tells how the
-  game's own loader orders what it finds: by the priorities of the profile, by name, or not at all. `games`
-  shows them as `modloader-priority`, `asi-alpha` and `none`.
+  game's own loader orders what it finds: by the priorities of the profile, by name, or not at all.
 - **`exe`** starts the launcher the profile names, or else the first executable of the chosen variant that
   exists.
 - **`rule-scan`** finds saves by the folders and file names in `saves.toml`.
@@ -587,11 +587,11 @@ Capability `game`. The name of the game, and how other sites and tools call it.
 | `[online] services` | true/false | – | The game talks to online services. |
 | `[online] offline_launch_args` | list | empty | Arguments that start the game without them. |
 | `[ui] placement_rules` | list | empty | Sentences shown to the user about where files go. |
-| `[ui] openiv_scaffold` | true/false | – | Offer an export for OpenIV, an archive tool for Rockstar games. |
-| `[ui] openiv_target`, `openiv_game_name` | string | – | The target and game name in that export. One line. |
-| `[ui] openiv_extensions` | extensions | empty | What that export takes along. |
-| `[ui] openiv_archive` | path | – | The archive of the game that the export suggests as its target. |
-| `[ui] openiv_archive_extensions` | extensions | empty | The archives it may have as its target. |
+| `[ui] tool_package_export` | true/false | – | Offer to make a package for the tool that edits the game's archives. Needs a [`tool-package.toml`](#tool-packagetoml), your own or that of a package you depend on. |
+| `[ui] tool_package_target`, `tool_package_game_name` | string | – | What the tool calls the game, and the game's name in the notes. One line. |
+| `[ui] tool_package_extensions` | extensions | empty | Which files of a mod it takes along. |
+| `[ui] tool_package_archive` | path | – | The archive of the game it suggests as its target. |
+| `[ui] tool_package_archive_extensions` | extensions | empty | The archives it may have as its target. |
 
 ```toml
 # game.toml
@@ -738,6 +738,56 @@ d3d11=true
 
 A package that has no such file takes the one of the first package it depends on that has one.
 
+### `graphics-overlays.toml`
+
+Capability `graphics-overlays`. Tools that change the picture of any game from files beside its executable.
+A mod for one of them is placed there, whatever the game is. The bundled package `graphics-overlays` has two.
+
+| Field of `[[overlay]]` | Type | Default | Meaning |
+|---|---|---|---|
+| `name` | string | **required** | What the tool is called. |
+| `settings_files` | list of names | empty | Its settings files. |
+| `file_prefix`, `file_extensions` | name, extensions | – | Its other files beside the executable: what their names start with, and their extensions. Both or neither. |
+| `folder` | name | – | A folder it reads whole, by this name. |
+| `shader_folder` | name | – | The folder it keeps shaders in. |
+| `shader_parts` | list of names | empty | Folders of `shader_folder` that a mod often has at its own top. |
+| `shader_extensions` | extensions | empty | What a shader is. Required with `shader_folder`. |
+
+```toml
+# graphics-overlays.toml
+[[overlay]]
+name = "Skypaint"
+settings_files = ["skypaint.ini"]
+shader_folder = "skypaint-shaders"
+shader_extensions = ["fx"]
+```
+
+### `tool-package.toml`
+
+Capability `tool-package`. The packages that a modding tool applies by itself, such as those of an editor of
+the game's archives. The manager lists what one would write (`tool-package inspect`) and makes one from a mod
+(`tool-package export`). It never applies one: the user does, in the tool. The package needs a module with
+the operation [`tool_package`](#tool_package), which knows the format.
+
+| Field of `[package]` | Type | Default | Meaning |
+|---|---|---|---|
+| `tool` | string | **required** | What the tool is called. |
+| `extension` | extension | **required** | The extension of its packages. |
+| `manifest` | name | **required** | The file of a package that says what it writes. |
+| `content_folder` | name | **required** | The folder of a new package that holds the files it adds. |
+| `other_files` | list of names | empty | The files a new package has beside those two. The module may write no others. |
+
+```toml
+# tool-package.toml
+[package]
+tool = "Skylark Archive Editor"
+extension = "sae"
+manifest = "manifest.json"
+content_folder = "files"
+```
+
+What the tool calls your game, and which files it takes, is in `[ui]` of [`game.toml`](#gametoml).
+
 ### `placement.toml`
 
 Capability `placement`. Where the parts of a mod go. The fields stand at the top of the file, except those
@@ -753,7 +803,8 @@ in a table. Read
 | `[overlay] preserve_source_trees` | true/false | true | Content below a folder of `[overlay]` keeps its folders. |
 | `[overlay] folders` | list | empty | Folder names from which the path is kept: `anything/Content/a.dds` goes to `Content/a.dds`, whatever the destination says. |
 | `[overlay] root_aliases` | list of names | empty | Names mods use for the game folder itself, such as `Skylark`. The name is taken off the path. |
-| `[aliases]` | table: name = destination id | empty | Other spellings of a destination id, for the settings files of mods. |
+| `[routes]` | table: kind of content = destination id | empty | Where content of each [kind](#kinds-of-content) goes. |
+| `[aliases]` | table: name = destination id | empty | Other spellings of a destination id, for the settings files of mods and for ids your package had before. |
 | `apply_order` | list of destination ids | empty | The order in which destinations are applied, first one lowest. |
 | `loader_destination` | destination id | – | The destination that is the folder of the game's mod loader. |
 | `runtime_providers` | list of ids | empty | Mod loaders and the like that the package says the game has. |
@@ -789,6 +840,34 @@ scripts = "scripts"
 Refused: no `[destinations]` table, a path that leaves the game root, an entry twice in `apply_order`, and
 a name in `readme_archive_targets` or `[readme_roles]` that `[readme_targets]` does not have.
 
+#### Kinds of content
+
+A rule that several games share cannot say where a file goes, because each game keeps such files somewhere
+else. It says what the file is, and each game routes that kind to a destination of its own. The bundled
+package `component-recognition` knows these kinds:
+
+| Kind | What it is |
+|---|---|
+| `mod-content` | Files and folders the game reads in place of its own, and the folder of a mod loader. |
+| `script`, `script-text`, `script-save` | Scripts for a script library, their texts and what they save. |
+| `script-plugin`, `script-module` | Plugins and modules of such a library. |
+| `hook-script` | Scripts of a script hook. |
+| `plugin` | Library files that the game or a loader loads by itself. |
+
+```toml
+# placement.toml
+[destinations]
+plugins = "bin/plugins"
+content = "Mods/{package}"
+
+[routes]
+mod-content = "content"
+plugin = "plugins"
+```
+
+A destination called like a kind takes it without a route. A package may add kinds of its own: any id a
+`strategy` in [`components.toml`](#componentstoml) names.
+
 ### `components.toml`
 
 Capability `components`. Kinds of files your game's mods have.
@@ -802,7 +881,7 @@ Capability `components`. Kinds of files your game's mods have.
 | `role` | id | – | What the kind is for. One component has one role. |
 | `label` | string | the strategy | The name shown for the `strategy`. |
 | `note` | string | – | A remark shown with the content. |
-| `strategy` | destination id | – | Where the content goes. |
+| `strategy` | id | – | The [kind of content](#kinds-of-content), or the destination it goes to. |
 | `route` | true/false | true | `false`: name the content, but let the other rules decide where it goes. Only with `strategy`. |
 | `source_root` | `parent`, `top` | `parent` | What is copied: the folder a matching file is in, or the whole top folder of the mod, with the folders in it. |
 | `root_only` | true/false | false | A text of `contains` has to be the whole name of the top folder. |
@@ -837,7 +916,8 @@ Capability `compatibility`. What the game's files are, and what cannot be instal
 
 | Field | Type | Default | Meaning |
 |---|---|---|---|
-| `[[manual_payload]] extensions`, `tool`, `reason` | extensions, string, string | **all required** in the table | Files that need another tool. The user is told which one, and why. |
+| `[[manual_payload]] extensions`, `tool`, `reason` | extensions, string, string | **all required** in the table | Files in a mod that need another tool. The user is told which one, and why. |
+| `[[container]] extensions`, `tool`, `reason` | extensions, string, string | **all required** in the table | Files that are a whole package of another tool. The import of one is refused with the tool's name, for every game. |
 | `[tool_steps] installer_extensions`, `tool_step_extensions` | extensions | empty | Files that are installers, or input for a tool. |
 | `[addon_packs] official_folder` | path | **required** in the table | The folder of add-on packs, which also have to be entered in a list of the game. |
 | `[addon_packs] archive`, `list_file` | name | **required** in the table | The archive every pack folder holds, and the file with that list. |
@@ -857,7 +937,7 @@ At least one table has to be there. The fields of `[content]`:
 | `script_folders` | list of names | empty | Folders in a mod, such as `scripts`, that are content as a whole. A component with the role `hook-script` says where it goes. |
 | `variant_folders` | list | empty | Folder names that stand for editions of the game; the user picks one. |
 | `install_mode_words` | list | empty | Words that make a folder of a mod one of several ways to play or install, such as the name of an online client. One or two words of letters and digits. |
-| `modloader_overlay_folders` | list | empty | Top folders that belong to the overlay of the mod loader. |
+| `loader_overlay_folders` | list | empty | Top folders that belong to the overlay of the mod loader. |
 | `is_64_bit` | true/false | false | Of two builds of a mod, for 32 and 64 bits, take the one that fits. |
 | `replace_only_hint` | string | – | What the user reads when a mod only replaces things and has no add-on version. One line. |
 | `mergeable_files` | list of names | empty | Data files that the mod loader merges record by record. |
@@ -1078,7 +1158,7 @@ strategy = "copy"
 
 ### `conflicts.toml`
 
-Capability `conflicts`. Which mod wins when two have the same file: `path`, `modloader-virtual` or your own.
+Capability `conflicts`. Which mod wins when two have the same file: `path`, `resource-identity` or your own.
 
 ```toml
 # conflicts.toml
@@ -1159,7 +1239,7 @@ parts has to be there.
 | `[loader] search_folders` | list | **required**, not empty | Where to look for them. |
 | `[loader] provider_files`, `missing_title` | list, string | – | |
 | `[[runtime]] name` | string | **required** in the table | A library that loads one kind of mod. |
-| `[[runtime]] asi` | string | **required** in the table | The library's file. |
+| `[[runtime]] library` | string | **required** in the table | The library's file. |
 | `[[runtime]] folder` | string | **required** in the table | The folder it loads from. |
 | `[[runtime]] kind` | id | **required** in the table | One runtime for each kind. |
 | `[[runtime]] capabilities` | list | see below | `folder-priorities`: folders have priorities. `script-inventory`: the host can list its scripts; needs `plugins_folder` and `modules_folder`. |
@@ -1368,7 +1448,7 @@ Capability `adopt`. How to take over a game folder into which mods were copied b
 
 | Field of `[adopt]` | Type | Default | Meaning |
 |---|---|---|---|
-| `style` | `loose`, `modloader`, `mods-tree` | `loose` | Mods lie loose in folders, each in a folder of a mod loader, or in a `Mods` tree. |
+| `style` | `loose`, `loader-tree`, `mods-tree` | `loose` | Mods lie loose in folders, each in a folder of a mod loader, or in a `Mods` tree. |
 | `shape` | shape id | – | The shape written for an adopted mod. |
 | `folders` | list | see below | For `loose`: folders with mod content. |
 | `mods_folders` | list | empty | For `mods-tree`: names of the folder. |
@@ -2209,7 +2289,7 @@ without `accepted` all **stop** the action. So a plugin with a mistake blocks wh
 | `validate_proposal` | deployments, imports, patches, rollbacks and updates that were put forward as a proposal, and a permanent install | `proposal`: `{plan_digest, authorization_digest, items: [{mod_id, from_version?, to_version, source_kind, include, dependency_of?, download_sha256?, compatibility?}], skipped?, items_requiring_archive?}`. For a permanent install `to_version` is `verified-package` and `source_kind` is `install`. |
 | `validate_launch` | the game is started | `executable` (relative to the game root, with `/`), `variant` or null, `launcher` or null, `args` (list) |
 | `validate_deployment_plan` | a run puts its files in place | `plan`: `{profile, roots, total_files, skipped_files, suppressed_files, already_present_files, identical_files, existing_files, runtime_files, save_files, total_bytes, overwrites: […], missing_sources: […], option_choices: {mod: […]}, placements: [{mod_id, source, destination}], in_place: […]}` and further counts |
-| `validate_rollback` | a run is taken back | `journal`, `cleanup`, `keep_modloader_ini` |
+| `validate_rollback` | a run is taken back | `journal`, `cleanup`, `keep_loader_config` |
 | `validate_import` | a mod is imported | `package`, `as_id` or null, `include_all_options`, `refresh_roots` |
 | `validate_mod_removal` | an imported mod is removed | `removal`: `{id, config_dir, library_dir, local_package_dir, profiles, unreadable_profiles, bytes, trash_batches, bootstrap_files}`, `keep_library` |
 | `validate_adopt` | a game folder is adopted | `report`: `{version, game_root, profile, candidates: [{folder, path, files, bytes, matched_mod, confidence, evidence}], bootstrap, root_plugins, script_files, direct_changes: [{path, bytes, mtime_unix}], warnings}`, `profile`, `activate`, `merge` |
@@ -2550,6 +2630,16 @@ Paths in the requests are full paths with `/`. `{"error": "…"}` refuses.
 | `logs` | `special_k_root`, `instances` | A list: `[{"instance_id", "profile", "log_folder", "files": [{"name", "bytes", "modified_unix"}], "crash_tail": […]}]` |
 | `render_status`, `render_logs` | `status`; `games` | `{"text"}` |
 | `injected_log` | `special_k_root`, `instances`, `launched_unix` | `{"log"}`, a path or null |
+
+#### `tool_package`
+
+The format behind a [`tool-package.toml`](#tool-packagetoml). The host reads and writes the files; the module
+only sees and answers texts.
+
+| `action` | What is asked | Answer |
+|---|---|---|
+| `read` | `manifest`: the text of the manifest | `{"name"?, "version"?, "author"?, "targets": [{"archive", "destination", "source"}]}`. `archive` is empty for a file outside an archive. |
+| `write` | `target`, `game_name`, `archive`, `destination`, `additions`: `[{"source", "destination"}]` | `{"files": [{"name", "text"}]}`, with the manifest among them |
 
 #### `loader_config`
 

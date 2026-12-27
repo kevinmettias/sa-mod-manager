@@ -25,6 +25,7 @@ mod deployment;
 mod diagnostics;
 mod discovery;
 mod game_metadata;
+mod graphics_overlays;
 mod hazards;
 mod host_values;
 mod infrastructure;
@@ -51,6 +52,7 @@ mod special_k;
 mod strategies;
 mod strategy_owners;
 mod toml_fields;
+mod tool_package;
 mod variants;
 
 pub use self::adopt::AdoptSpec;
@@ -66,7 +68,8 @@ pub(crate) use self::codecs::CodecIds;
 use self::codecs::{CodecsSpec, is_webassembly_binary, merge_codecs_dependencies, parse_codecs_spec};
 pub use self::compatibility::{AddonPacksSpec, CompatibilitySpec};
 pub use self::compatibility::RiskRuleSpec;
-use self::compatibility::{ManualPayloadRuleSpec, optional_extension_vocabulary, parse_compatibility_spec};
+pub use self::compatibility::ManualPayloadRuleSpec;
+use self::compatibility::{optional_extension_vocabulary, parse_compatibility_spec};
 pub use self::compatibility_rules::{CompatRuleSpec, RuntimeStepSpec};
 use self::compatibility_rules::parse_compatibility_rules_file;
 pub use self::components::PackageComponentRule;
@@ -100,6 +103,10 @@ use self::known_names::{KnownFields, nearest_name, parse_known_fields, refuse_un
 pub use self::launch::LaunchSpec;
 pub use self::special_k::SpecialKSpec;
 use self::special_k::{merge_special_k_dependencies, parse_special_k_spec};
+use self::graphics_overlays::parse_graphics_overlays;
+pub use self::graphics_overlays::{GraphicsOverlay, ShaderFolder};
+pub use self::tool_package::{ToolPackageSpec, tool_package_specs};
+use self::tool_package::{merge_tool_package_dependencies, parse_tool_package_fields, parse_tool_package_spec};
 use self::launch::parse_launch_spec;
 pub use self::load_order::LoadOrderSpec;
 use self::load_order::parse_load_order_spec;
@@ -220,6 +227,8 @@ pub struct LoadedPackage
     pub adopt: Option<AdoptSpec>,
     pub launch: Option<LaunchSpec>,
     pub special_k: Option<SpecialKSpec>,
+    pub tool_package: Option<ToolPackageSpec>,
+    pub graphics_overlays: Vec<GraphicsOverlay>,
     pub depends: Vec<String>,
     pub content_identity: String,
 }

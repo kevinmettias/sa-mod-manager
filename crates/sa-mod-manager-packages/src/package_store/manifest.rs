@@ -9,7 +9,7 @@ use super::{
     parse_dependencies_spec, parse_deployment_spec, parse_diagnostics_spec, parse_discovery_spec,
     parse_game_metadata_spec, parse_hazards_spec, parse_infrastructure_spec, parse_launch_spec,
     parse_load_order_spec, parse_placement_spec, parse_plugins_spec, parse_readme_spec,
-    parse_saves_spec, parse_shapes_spec, parse_special_k_spec, parse_strategies_spec, parse_variants_spec, required_text,
+    parse_saves_spec, parse_shapes_spec, parse_special_k_spec, parse_graphics_overlays, parse_tool_package_spec, parse_strategies_spec, parse_variants_spec, required_text,
     string_list, capability_files,
 };
 use crate::prelude::*;
@@ -402,6 +402,23 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
     {
         None
     };
+    let tool_package = if capabilities.iter().any(|capability| capability.as_str() == "tool-package")
+    {
+        let declared = plugins.as_ref().map(|spec| return spec.plugins.as_slice()).unwrap_or_default();
+        Some(parse_tool_package_spec(&location.directory.join("tool-package.toml"), declared)?)
+    }
+    else
+    {
+        None
+    };
+    let graphics_overlays = if capabilities.iter().any(|capability| capability.as_str() == "graphics-overlays")
+    {
+        parse_graphics_overlays(&location.directory.join("graphics-overlays.toml"))?
+    }
+    else
+    {
+        Vec::new()
+    };
     let depends = optional_string_list(table, "depends")?;
     let content_identity = package_content_identity(&location.directory)
         .map_err(|reason| format!("content identity: {reason}"))?;
@@ -436,6 +453,8 @@ fn parse_loaded_package(location: &PackageLocation, table: &toml::Table) -> Resu
         adopt,
         launch,
         special_k,
+        tool_package,
+        graphics_overlays,
         depends,
         content_identity,
     });

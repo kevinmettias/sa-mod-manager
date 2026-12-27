@@ -69,7 +69,7 @@ fn readme_accept_root_is_validated_like_manual_edits()
     });
     assert_eq!(
         img.target,
-        format!("modloader/{}/gta3.img", crate::settings::modloader_folder_name("vehicle"))
+        format!("modloader/{}/gta3.img", crate::settings::mod_folder_name("vehicle"))
     );
     assert_eq!(img.kind, "modloader");
     remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");

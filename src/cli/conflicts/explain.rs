@@ -96,7 +96,9 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
     }
     if json
     {
-        let text = serde_json::to_string_pretty(&explanation)
+        let text = serde_json::to_value(&explanation)
+            .map(crate::capabilities::published_names::with_first_report_names)
+            .and_then(|document| return serde_json::to_string_pretty(&document))
             .map_err(|err| AppError::Tool(format!("serialize explanation: {err}")))?;
         println!("{text}");
         return Ok(());
@@ -186,11 +188,11 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
         for provider in target.providers
         {
             let folder = provider
-                .modloader_folder
+                .loader_mod_folder
                 .as_deref()
                 .unwrap_or(not_loader_label.as_str());
             let priority = provider
-                .modloader_priority
+                .loader_priority
                 .map(|priority| priority.to_string())
                 .unwrap_or_else(|| "-".to_string());
             println!(
@@ -215,7 +217,7 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
             }
         }
     }
-    for conflict in &explanation.modloader_conflicts
+    for conflict in &explanation.loader_conflicts
     {
         let contenders: Vec<String> = conflict
             .contenders
@@ -229,7 +231,7 @@ pub(in crate::cli) fn handle_explain_command(arguments: Vec<String>) -> Result<(
             contenders.join(", ")
         );
     }
-    for asset in &explanation.modloader_ignored
+    for asset in &explanation.loader_ignored
     {
         println!("{loader_label} loads {asset} from no mod folder: the profile ignores it (IgnoreFiles)");
     }

@@ -4,7 +4,7 @@ use super::super::copy_journal::{
     sync_journal, write_journal_preamble,
 };
 use super::super::transaction_claim::{ClaimedTransaction, claim_transaction, create_claimed_journal};
-use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_supported_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, ModLoaderPriorityRunContext, write_modloader_priorities_for_run, ProfileJson, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
+use super::{log_warn, log_info, Path, Activation, ForceMode, PathBuf, AppError, preflight_profile, ensure_supported_install, ensure_state, Write, escape_value, profile_manifest_hash, record_deploy_event, WinnerRules, apply_profile_mods_for_run, RunPaths, RunRules, apply_profile_patches_for_run, FolderLoaderPriorityRunContext, write_folder_loader_priorities_for_run, ProfileJson, BTreeSet, normalize_path, RunApplyState, safe_name, fs, unix_now, rollback_journal};
 use crate::planning::{DeploymentExecution, DeploymentLedger, ProfileDeployment, resolve_profile_deployment};
 
 #[cfg(test)]
@@ -223,7 +223,7 @@ pub(super) fn materialize_profile_for_run_inner(
     // prior modloader.ini.
     // Nothing is written for a game without a runtime that declares
     // `folder-priorities` and a config file.
-    let priority_context = ModLoaderPriorityRunContext {
+    let priority_context = FolderLoaderPriorityRunContext {
         entries: &profile.mods,
         profile_name,
         game_root,
@@ -231,7 +231,7 @@ pub(super) fn materialize_profile_for_run_inner(
         ledger: &ledger,
         activate: activate.is_active(),
     };
-    let settled = write_modloader_priorities_for_run(priority_context, &mut journal)
+    let settled = write_folder_loader_priorities_for_run(priority_context, &mut journal)
         .and_then(|()| return super::mod_copy::fill_archives_for_run(paths, &mut journal, &deployment));
     if let Err(err) = settled
     {

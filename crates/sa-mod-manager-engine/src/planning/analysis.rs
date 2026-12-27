@@ -34,7 +34,7 @@ pub(crate) use self::readme::{
 
 use crate::prelude::{
     AppError, BTreeSet, MultiVolumePart, PackageEntry, PackageKind, PackageReport, Path, classify_package_shape,
-    collect_manual_payloads_for_context, collect_package_metadata, external_container, multi_volume_part, normalize_path,
+    collect_manual_payloads_for_context, collect_package_metadata, multi_volume_part, normalize_path,
     synthesize_unrecognized_payloads,
 };
 
@@ -140,12 +140,12 @@ fn package_kind_or_error(package: &Path, context: &crate::game::GameContext) -> 
             package.display()
         )));
     }
-    if let Some(container) = external_container(&extension)
+    if let Some(container) = crate::capabilities::vocabulary::container_of_another_tool(&extension)
     {
         return Err(AppError::Usage(format!(
             "`{}` is a .{extension} package: {}; import it with {} on the game install instead",
             package.display(),
-            container.guidance,
+            container.reason,
             container.tool
         )));
     }

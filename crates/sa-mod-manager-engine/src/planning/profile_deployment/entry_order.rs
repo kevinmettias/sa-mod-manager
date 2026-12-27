@@ -25,7 +25,7 @@ pub(super) fn order_entries(
     sort_by_user_order(&mut profile.mods);
     return match context.load_order_strategy()
     {
-        LoadOrderStrategy::ModLoaderPriority | LoadOrderStrategy::AsiAlpha | LoadOrderStrategy::None => Ok(()),
+        LoadOrderStrategy::FolderPriority | LoadOrderStrategy::Alphabetical | LoadOrderStrategy::None => Ok(()),
         LoadOrderStrategy::Custom(strategy) => order_by_strategy(context, game_root, &strategy, profile),
     };
 }

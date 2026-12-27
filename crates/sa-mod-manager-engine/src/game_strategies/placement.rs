@@ -1,6 +1,6 @@
 //! Placement strategy helpers: package-declared destination maps for target kinds and overlay trees.
 
-use crate::prelude::{AppError, TargetKind};
+use crate::prelude::{AppError, BTreeMap, DestinationId, TargetKind};
 use sa_mod_manager_packages::strategies::PlacementStrategy;
 
 use std::path::{Path, PathBuf};
@@ -120,9 +120,32 @@ fn placement_policy_json(
         "runtime_requirements": runtime_requirements,
         "loader_destination": spec.loader_destination.as_ref().map(|id| return id.as_str()),
         "apply_order": spec.apply_order.iter().map(|id| return id.as_str()).collect::<Vec<_>>(),
+        "routes": spec.routes.iter().map(|(route, id)| return (route.as_str(), id.as_str())).collect::<BTreeMap<_, _>>(),
         "destination_aliases": destination_aliases,
         "readme_target_roles": readme_target_roles,
     });
+}
+
+/// The routes a placement strategy answers in place of the package's own.
+fn answered_routes(value: &serde_json::Value) -> Result<BTreeMap<DestinationId, DestinationId>, String>
+{
+    let Some(table) = value.as_object() else
+    {
+        return Err("field `routes` must be an object".to_string());
+    };
+    let mut routes = BTreeMap::new();
+    for (route, destination) in table
+    {
+        let Some(destination) = destination.as_str() else
+        {
+            return Err(format!("route `{route}` must name a destination"));
+        };
+        let route = DestinationId::parse(route.trim()).map_err(|reason| return format!("route `{route}`: {reason}"))?;
+        let destination = DestinationId::parse(destination.trim())
+            .map_err(|reason| return format!("route `{route}`: {reason}"))?;
+        routes.insert(route, destination);
+    }
+    return Ok(routes);
 }
 
 fn apply_placement_response(
@@ -294,6 +317,10 @@ fn apply_placement_response(
         }
         resolved.apply_order = order;
     }
+    if let Some(value) = object.get("routes")
+    {
+        resolved.routes = answered_routes(value).map_err(invalid)?;
+    }
     if let Some(value) = object.get("destination_aliases")
     {
         let Some(table) = value.as_object() else
@@ -422,64 +449,55 @@ fn placement_destination_value_map(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct DestinationMap
 {
-    destinations: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
-    overlay_folders: Vec<String>,
-    root_aliases: Vec<String>,
-    root_phrases: Vec<String>,
-    game_directories: Vec<String>,
-    readme_asset_folders: Vec<String>,
-    readme_targets: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
-    readme_archive_targets: Vec<String>,
-    destination_aliases: std::collections::BTreeMap<String, crate::prelude::DestinationId>,
-    readme_target_roles: std::collections::BTreeMap<String, crate::prelude::DestinationId>,
-    keep_unknown_folders: bool,
-    preserve_source_trees: bool,
-    runtime_providers: Vec<String>,
-    runtime_requirements: std::collections::BTreeMap<crate::prelude::DestinationId, String>,
-    loader_destination: Option<crate::prelude::DestinationId>,
-    apply_order: Vec<crate::prelude::DestinationId>,
+    spec: crate::capabilities::package_store::PlacementSpec,
 }
 
 impl DestinationMap
 {
     pub(crate) fn from_spec(spec: &crate::capabilities::package_store::PlacementSpec) -> Self
     {
-        return Self {
-            destinations: spec.destinations.clone(),
-            overlay_folders: spec.overlay_folders.clone(),
-            root_aliases: spec.root_aliases.clone(),
-            root_phrases: spec.root_phrases.clone(),
-            game_directories: spec.game_directories.clone(),
-            readme_asset_folders: spec.readme_asset_folders.clone(),
-            readme_targets: spec.readme_targets.clone(),
-            readme_archive_targets: spec.readme_archive_targets.clone(),
-            destination_aliases: spec.destination_aliases.clone(),
-            readme_target_roles: spec.readme_target_roles.clone(),
-            keep_unknown_folders: spec.keep_unknown_folders,
-            preserve_source_trees: spec.preserve_source_trees,
-            runtime_providers: spec.runtime_providers.clone(),
-            runtime_requirements: spec.runtime_requirements.clone(),
-            loader_destination: spec.loader_destination.clone(),
-            apply_order: spec.apply_order.clone(),
-        };
+        return Self { spec: spec.clone() };
+    }
+
+    /// The destination a record's `kind` means: the one of that name, or the one the package has
+    /// had in its place since the record was written.
+    pub(crate) fn destination_of_kind(&self, kind: &TargetKind) -> Option<DestinationId>
+    {
+        let id = DestinationId::parse(kind.key()).ok()?;
+        if self.spec.destinations.contains_key(&id)
+        {
+            return Some(id);
+        }
+        return self
+            .spec
+            .destination_aliases
+            .get(id.as_str())
+            .filter(|destination| return self.spec.destinations.contains_key(*destination))
+            .cloned();
+    }
+
+    /// The destination that takes content of the kind `route` names, when this game has one.
+    pub(crate) fn destination_of_route(&self, route: &DestinationId) -> Option<DestinationId>
+    {
+        return self.spec.destination_of_route(route);
     }
 
     pub(crate) fn game_directories(&self) -> &[String]
     {
-        return &self.game_directories;
+        return &self.spec.game_directories;
     }
 
     pub(crate) fn readme_target(&self, key: &str) -> Option<&str>
     {
         let key = crate::prelude::DestinationId::parse(key).ok()?;
-        return self.readme_targets.get(&key).map(String::as_str);
+        return self.spec.readme_targets.get(&key).map(String::as_str);
     }
 
     pub(crate) fn canonical_destination_key(&self, key: &str) -> String
     {
         let normalized = key.trim().to_ascii_lowercase().replace('\\', "/");
         return self
-            .destination_aliases
+            .spec.destination_aliases
             .get(&normalized)
             .map(|destination| return destination.as_str().to_string())
             .unwrap_or(normalized);
@@ -488,37 +506,37 @@ impl DestinationMap
     /// Package-declared readme target keys that name image/archive folders.
     pub(crate) fn readme_archive_targets(&self) -> &[String]
     {
-        return &self.readme_archive_targets;
+        return &self.spec.readme_archive_targets;
     }
 
     /// Whether a package source already carries a game-tree prefix this
     /// placement declares (`update/...`, `Mods/...`) and where it lands.
     pub(crate) fn overlay_target(&self, game_root: &Path, source: &str) -> Option<PathBuf>
     {
-        if !self.preserve_source_trees
+        if !self.spec.preserve_source_trees
         {
             return None;
         }
-        if self.overlay_folders.is_empty() && self.root_aliases.is_empty()
+        if self.spec.overlay_folders.is_empty() && self.spec.root_aliases.is_empty()
         {
             return None;
         }
-        let folders: Vec<&str> = self.overlay_folders.iter().map(String::as_str).collect();
-        let aliases: Vec<&str> = self.root_aliases.iter().map(String::as_str).collect();
+        let folders: Vec<&str> = self.spec.overlay_folders.iter().map(String::as_str).collect();
+        let aliases: Vec<&str> = self.spec.root_aliases.iter().map(String::as_str).collect();
         return super::overlay::nested_overlay_target(game_root, source, &aliases, &folders);
     }
 
     pub(crate) fn keeps_unknown_folders(&self) -> bool
     {
-        return self.keep_unknown_folders;
+        return self.spec.keep_unknown_folders;
     }
 
     /// The game-relative destination a readme line spells out as a path, using
     /// this package's overlay folders and root aliases as its vocabulary.
     pub(crate) fn readme_path_target(&self, game_root: &Path, line: &str) -> Option<PathBuf>
     {
-        let aliases: Vec<&str> = self.root_aliases.iter().map(String::as_str).collect();
-        let folders: Vec<&str> = self.overlay_folders.iter().map(String::as_str).collect();
+        let aliases: Vec<&str> = self.spec.root_aliases.iter().map(String::as_str).collect();
+        let folders: Vec<&str> = self.spec.overlay_folders.iter().map(String::as_str).collect();
         return super::readme_path::absolute_path_target(game_root, line, &aliases, &folders);
     }
 
@@ -529,12 +547,12 @@ impl DestinationMap
         {
             return false;
         };
-        return self.destinations.contains_key(&id);
+        return self.spec.destinations.contains_key(&id);
     }
 
     pub(crate) fn target_root(&self, kind: &TargetKind, game_root: &Path, package_id: &str) -> PathBuf
     {
-        let key = kind.to_string();
+        let key = self.destination_of_kind(kind).map_or_else(|| return kind.to_string(), |id| return id.to_string());
         return self
             .destination_target_root(&key, game_root, package_id)
             .unwrap_or_else(|| game_root.to_path_buf());
@@ -544,16 +562,14 @@ impl DestinationMap
     /// `{package}` and `{loader_package}` resolved for `package_id`.
     pub(crate) fn destination_template(&self, kind: &TargetKind, package_id: &str) -> Option<String>
     {
-        let destination = self
-            .destinations
-            .get(&crate::prelude::DestinationId::parse(kind.key()).ok()?)?;
+        let destination = self.spec.destinations.get(&self.destination_of_kind(kind)?)?;
         let resolved = if destination.contains("{loader_package}")
         {
             destination
                 .replace("{package}", package_id)
                 .replace(
                     "{loader_package}",
-                    &crate::settings::modloader_folder_name(package_id),
+                    &crate::settings::mod_folder_name(package_id),
                 )
         }
         else
@@ -579,7 +595,7 @@ impl DestinationMap
     ) -> Option<PathBuf>
     {
         let destination = self
-            .destinations
+            .spec.destinations
             .get(&crate::prelude::DestinationId::parse(key).ok()?)?;
         let resolved = if destination.contains("{loader_package}")
         {
@@ -587,7 +603,7 @@ impl DestinationMap
                 .replace("{package}", package_id)
                 .replace(
                     "{loader_package}",
-                    &crate::settings::modloader_folder_name(package_id),
+                    &crate::settings::mod_folder_name(package_id),
                 )
         }
         else
@@ -630,6 +646,7 @@ mod tests
             loader_destination: None,
             apply_order: Vec::new(),
             destination_aliases: BTreeMap::new(),
+            routes: BTreeMap::new(),
             readme_target_roles: BTreeMap::new(),
         };
     }

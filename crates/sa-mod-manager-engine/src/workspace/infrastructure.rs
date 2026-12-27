@@ -60,17 +60,17 @@ fn runtime_item(
 {
     let installed = runtime_library_folders(spec)
         .into_iter()
-        .map(|folder| if folder.is_empty() { runtime.asi.clone() } else { format!("{folder}/{}", runtime.asi) })
+        .map(|folder| if folder.is_empty() { runtime.library.clone() } else { format!("{folder}/{}", runtime.library) })
         .find(|relative| game_root.join(relative).is_file());
     return InfrastructureItem {
         label: runtime.name.clone(),
         present: installed.is_some(),
-        relative: installed.unwrap_or_else(|| runtime.asi.clone()),
+        relative: installed.unwrap_or_else(|| runtime.library.clone()),
         is_game_executable: false,
         provider_files: Vec::new(),
         requirement: Some(format!(
             "Mods in {}/ load only with {} ({}).",
-            runtime.folder, runtime.name, runtime.asi
+            runtime.folder, runtime.name, runtime.library
         )),
         from_settings: false,
         missing_severity: runtime.missing_severity.map(|severity| severity.id().to_string()),
@@ -134,7 +134,7 @@ pub fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
             let has_own_check = spec
                 .checks
                 .iter()
-                .any(|check| check.path.eq_ignore_ascii_case(&runtime.asi));
+                .any(|check| check.path.eq_ignore_ascii_case(&runtime.library));
             if !has_own_check
             {
                 items.push(runtime_item(game_root, spec, runtime));
@@ -172,7 +172,7 @@ pub fn infrastructure_requirement(item: &InfrastructureItem) -> String
 
 /// The ASI loader file in the game folder, if the package declares a loader
 /// and one of its marker files is installed.
-pub(crate) fn installed_asi_loader(game_root: &Path) -> Option<String>
+pub(crate) fn installed_library_loader(game_root: &Path) -> Option<String>
 {
     let context = crate::game::GameContext::resolve(game_root);
     let loader = context.infrastructure_spec()?.loader.as_ref()?;

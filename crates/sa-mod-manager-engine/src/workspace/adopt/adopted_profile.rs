@@ -1,6 +1,6 @@
 //! Turns the adopt report into a profile that references the installed folders in place.
 
-use super::{Serialize, Path, Activation, AppError, collect_adopt_report, safe_name, state_directory, read_profile_json, read_modloader_priorities, local_package_configs, adopt_roots_for, BTreeSet, adopt_existing_matched, AdoptMatchRequest, create_local_package, BTreeMap, live_folder, identity_root_overrides, ProfileRootOverride, ProfileModEntry, ProfileJson, write_profile_json, set_active_profile, OsStr};
+use super::{Serialize, Path, Activation, AppError, collect_adopt_report, safe_name, state_directory, read_profile_json, read_folder_loader_priorities, local_package_configs, adopt_roots_for, BTreeSet, adopt_existing_matched, AdoptMatchRequest, create_local_package, BTreeMap, live_folder, identity_root_overrides, ProfileRootOverride, ProfileModEntry, ProfileJson, write_profile_json, set_active_profile, OsStr};
 
 /// Adopted entries follow existing profile entries at ModLoader priority 100.
 pub(super) const BASE_LOAD_ORDER: i32 = 100;
@@ -162,11 +162,11 @@ pub fn apply_adopt(
     {
         None
     };
-    let priorities = read_modloader_priorities(game_root);
+    let priorities = read_folder_loader_priorities(game_root);
     // A folder the user switched off in ModLoader is adopted switched off:
     // the profile mirrors what the game loads.
     let loader = crate::planning::LoaderRules::of_game(game_root);
-    let load_rules = crate::planning::read_modloader_ini(game_root).and_then(|ini| {
+    let load_rules = crate::planning::read_folder_loader_config(game_root).and_then(|ini| {
         let profiles = loader.profiles()?;
         let folders: Vec<String> =
             report.candidates.iter().map(|candidate| return candidate.folder.clone()).collect();

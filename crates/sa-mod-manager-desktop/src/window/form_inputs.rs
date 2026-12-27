@@ -49,7 +49,7 @@ pub(crate) struct PresetInputs
 
 /// OpenIV package builder form: chosen mod, target archive, destination
 /// folder inside it, and whether non-content files are included.
-pub(crate) struct OivInputs
+pub(crate) struct ToolPackageInputs
 {
     pub(crate) mod_id: String,
     pub(crate) archive: String,
@@ -89,5 +89,5 @@ pub(crate) struct UiInputs
     /// Profile-patch editor: target path, operation and its arguments.
     pub(crate) patch: ProfilePatchInputs,
     pub(crate) preset: PresetInputs,
-    pub(crate) oiv: OivInputs,
+    pub(crate) tool_package: ToolPackageInputs,
 }

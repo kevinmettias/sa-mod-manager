@@ -4,7 +4,7 @@ use crate::model::CowEntryKind;
 use crate::planning::DeploymentExecution;
 use super::overlay_placement::OverlayPlacement;
 use super::placement_steps::resolve_steps;
-use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_modloader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, modified_unix, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_modloader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
+use super::{log_info, log_warn, Path, CowBuildOptions, CowBuildProgress, CowBuildReport, AppError, ensure_state, environment_root, manifest_path, fs, deployment_directory, safe_name, unix_now, collect_run_plan_including_runtime, state_directory, CowManifest, profile_manifest_hash, current_game_version, current_game_generation, CowStats, BTreeSet, base_relative_key, collect_files_following_links, is_skipping_base_folder_loader, is_clone_supported, free_space_bytes, disk_space_shortfall, human_bytes, place_base_file, PlacementOptions, ErrorContext, link_count, base_entry, BaseEntryFacts, modified_unix, entry_key, EnvironmentBuild, apply_environment_patches, activate_environment_folder_loader, finalize_stats, recipe_digest, write_text_atomic, PathBuf};
 
 /// Progress is reported once per this many completed files.
 pub(super) const PROGRESS_ENTRY_BATCH: usize = 16;
@@ -127,7 +127,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
         let Ok(relative) = source.strip_prefix(game_root) else {
             return false;
         };
-        return !is_skipping_base_modloader(relative, &loader_folders) || in_place.contains(&base_relative_key(relative));
+        return !is_skipping_base_folder_loader(relative, &loader_folders) || in_place.contains(&base_relative_key(relative));
     });
     // Where the volume cannot block-clone (NTFS), the large game assets a game
     // never writes (archives, models, audio: see `should_link`) are hardlinked
@@ -281,7 +281,7 @@ pub(super) fn build_environment_with_options_and_progress_locked(
     overlay.fill_archives(&owed, &mut manifest, &mut overlay_paths)?;
     drop(owed);
     // A build copies only the profile's own folders: none to switch off.
-    if let Some(entry) = activate_environment_modloader(&environment, &[])?
+    if let Some(entry) = activate_environment_folder_loader(&environment, &[])?
     {
         overlay_paths.insert(entry_key(&entry.path));
         manifest.overlay.push(entry);

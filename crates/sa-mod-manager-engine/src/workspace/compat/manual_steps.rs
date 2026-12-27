@@ -1,6 +1,6 @@
 //! Files enabled mods leave to be applied by hand (external-tool steps and runtime layers), their collisions and the user's recorded choices.
 
-use super::{Serialize, Path, AppError, state_directory, read_profile_json, BTreeMap, ManualPayload, read_mod_config_json, BTreeSet, is_uninstall_path, normalize_path, MIN_PROVIDERS_FOR_CONFLICT, inspect_oiv_package, oiv_target_label, indexed_mods, build_content_index, path_from_package_root, collect_files_recursive, load_profile_for_edit, write_profile_json, ProfileJson};
+use super::{Serialize, Path, AppError, state_directory, read_profile_json, BTreeMap, ManualPayload, read_mod_config_json, BTreeSet, is_uninstall_path, normalize_path, MIN_PROVIDERS_FOR_CONFLICT, inspect_tool_package, tool_package_target_label, indexed_mods, build_content_index, path_from_package_root, collect_files_recursive, load_profile_for_edit, write_profile_json, ProfileJson};
 
 mod path_collisions;
 mod declared_targets;

@@ -18,7 +18,7 @@ mod profile_patches;
 mod mod_copy;
 mod winner_claims;
 mod skip_files;
-mod modloader;
+mod folder_loader;
 
 #[cfg(test)]
 pub(crate) use self::materialization::materialize_profile_for_run;
@@ -32,13 +32,13 @@ use self::mod_copy::{RunPaths, RunRules, apply_profile_mods_for_run, settle_save
 pub(super) use self::winner_claims::winner_provided_destinations;
 use self::winner_claims::WinnerRules;
 pub(super) use self::skip_files::profile_skip_files;
-pub use self::modloader::{
-    ModloaderRender, add_modloader_profile_argument, modloader_folders_of, render_profile_modloader_ini,
+pub use self::folder_loader::{
+    FolderLoaderRender, add_folder_loader_profile_argument, mod_folders_of, render_profile_loader_config,
 };
-use self::modloader::{ModLoaderPriorityRunContext, write_modloader_priorities_for_run};
+use self::folder_loader::{FolderLoaderPriorityRunContext, write_folder_loader_priorities_for_run};
 #[cfg(test)]
-use self::modloader::{
-    PriorityConstraint, extract_ignore_files, modloader_run_profile, solve_folder_order_with,
+use self::folder_loader::{
+    PriorityConstraint, extract_ignore_files, loader_run_profile, solve_folder_order_with,
 };
 
 #[cfg(test)]

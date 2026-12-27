@@ -29,7 +29,7 @@ pub(super) fn adopt_roots_for(game_root: &Path) -> AdoptRoots
     let uses_loader_layout = context
         .adopt_spec()
         .as_ref()
-        .is_some_and(|spec| return spec.style == Some(crate::model::AdoptStyle::Modloader));
+        .is_some_and(|spec| return spec.style == Some(crate::model::AdoptStyle::LoaderTree));
     if !uses_loader_layout
     {
         return AdoptRoots::Identity;

@@ -55,7 +55,7 @@ impl PlanPlacement
 
     /// Whether a readme target is a game asset folder this game overlays
     /// through its loader, using package content rules when present.
-    pub(crate) fn is_modloader_overlay_target(&self, target: &str) -> bool
+    pub(crate) fn is_loader_overlay_target(&self, target: &str) -> bool
     {
         let Some(spec) = &self.compatibility else
         {
@@ -65,7 +65,7 @@ impl PlanPlacement
         let first = normalized.split('/').next().unwrap_or("");
         return spec
             .content
-            .modloader_overlay_folders
+            .loader_overlay_folders
             .iter()
             .any(|folder| folder == first);
     }
@@ -171,6 +171,7 @@ impl PlanPlacement
     /// still applies first; undeclared kinds sort after declared ones.
     pub(crate) fn target_order(&self, kind: &TargetKind) -> usize
     {
+        let kind = &self.current_kind(kind.clone());
         if let Some(index) = self
             .apply_order
             .iter()
@@ -212,6 +213,7 @@ impl PlanPlacement
     /// runtime the game does not have.
     pub(crate) fn resolve_target_kind(&self, kind: TargetKind) -> TargetKind
     {
+        let kind = self.current_kind(kind);
         let Some(destination) = DestinationId::parse(kind.key()).ok() else
         {
             return kind;
@@ -225,6 +227,26 @@ impl PlanPlacement
             return kind;
         }
         return TargetKind::DIRECT_MANAGED;
+    }
+
+    /// `kind` under the name the package has for that destination now. One it does not know stays
+    /// as the record says it.
+    fn current_kind(&self, kind: TargetKind) -> TargetKind
+    {
+        let current = self.external.as_ref().and_then(|map| return map.destination_of_kind(&kind));
+        return current.map_or(kind, TargetKind::custom);
+    }
+
+    /// The destination of this game for content of the kind `route` names. What the game's package
+    /// says nothing about keeps the route's name, and goes to the game folder as every destination
+    /// does that the package has no folder for.
+    pub(crate) fn kind_of_route(&self, route: &DestinationId) -> TargetKind
+    {
+        return self
+            .external
+            .as_ref()
+            .and_then(|map| return map.destination_of_route(route))
+            .map_or_else(|| return TargetKind::custom(route.clone()), TargetKind::custom);
     }
 
     pub(crate) fn overlay_target(&self, source: &str) -> Option<PathBuf>

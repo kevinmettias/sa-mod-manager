@@ -29,7 +29,7 @@ pub use package::{
     ManualPayload, PackageMetadata,
     NestedArchiveInfo, PackageKind, PackageRef, PackageReport, PackageSummary,
     ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeInstruction,
-    external_container, multi_volume_part, MultiVolumePart,
+    multi_volume_part, MultiVolumePart,
 };
 pub use profile::{CommandOptions, ProfileModActivation};
 pub use profile::{

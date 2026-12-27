@@ -125,7 +125,7 @@ return vec![
     (
         "set a ModLoader priority",
         Box::new(|root: &Path| {
-            crate::workspace::write_modloader_overrides(
+            crate::workspace::write_priority_overrides(
                 &state_directory(root),
                 "p",
                 &BTreeMap::from([("m".to_string(), 0)]),

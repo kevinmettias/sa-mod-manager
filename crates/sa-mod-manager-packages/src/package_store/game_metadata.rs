@@ -19,17 +19,17 @@ pub struct GameMetadataSpec
     pub online_services: Option<bool>,
     pub offline_launch_args: Vec<String>,
     pub placement_rules: Vec<String>,
-    pub openiv_scaffold: Option<bool>,
-    /// OpenIV `assembly.xml` package target name (`ui.openiv_target`).
-    pub openiv_target: Option<String>,
-    /// Human game name in the OpenIV scaffold README (`ui.openiv_game_name`).
-    pub openiv_game_name: Option<String>,
-    /// Content extensions packaged by default by an OpenIV export.
-    pub openiv_extensions: Vec<String>,
-    /// The game-relative archive an OpenIV export suggests as its target.
-    pub openiv_archive: Option<String>,
-    /// Extensions of the archives an OpenIV export may target.
-    pub openiv_archive_extensions: Vec<String>,
+    pub tool_package_export: Option<bool>,
+    /// What the packages of the game's modding tool call this game (`ui.tool_package_target`).
+    pub tool_package_target: Option<String>,
+    /// The game's name in the notes of such a package (`ui.tool_package_game_name`).
+    pub tool_package_game_name: Option<String>,
+    /// Content extensions an export of such a package takes by default.
+    pub tool_package_extensions: Vec<String>,
+    /// The game-relative archive an export suggests as its target.
+    pub tool_package_archive: Option<String>,
+    /// Extensions of the archives an export may target.
+    pub tool_package_archive_extensions: Vec<String>,
 }
 
 pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependencies: &[LoadedPackage])
@@ -65,34 +65,34 @@ pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependen
         {
             target.online_services = metadata.online_services;
         }
-        if target.openiv_scaffold.is_none()
+        if target.tool_package_export.is_none()
         {
-            target.openiv_scaffold = metadata.openiv_scaffold;
+            target.tool_package_export = metadata.tool_package_export;
         }
-        if target.openiv_target.is_none()
+        if target.tool_package_target.is_none()
         {
-            target.openiv_target = metadata.openiv_target.clone();
+            target.tool_package_target = metadata.tool_package_target.clone();
         }
-        if target.openiv_game_name.is_none()
+        if target.tool_package_game_name.is_none()
         {
-            target.openiv_game_name = metadata.openiv_game_name.clone();
+            target.tool_package_game_name = metadata.tool_package_game_name.clone();
         }
-        for extension in &metadata.openiv_extensions
+        for extension in &metadata.tool_package_extensions
         {
-            if !target.openiv_extensions.contains(extension)
+            if !target.tool_package_extensions.contains(extension)
             {
-                target.openiv_extensions.push(extension.clone());
+                target.tool_package_extensions.push(extension.clone());
             }
         }
-        if target.openiv_archive.is_none()
+        if target.tool_package_archive.is_none()
         {
-            target.openiv_archive = metadata.openiv_archive.clone();
+            target.tool_package_archive = metadata.tool_package_archive.clone();
         }
-        for extension in &metadata.openiv_archive_extensions
+        for extension in &metadata.tool_package_archive_extensions
         {
-            if !target.openiv_archive_extensions.contains(extension)
+            if !target.tool_package_archive_extensions.contains(extension)
             {
-                target.openiv_archive_extensions.push(extension.clone());
+                target.tool_package_archive_extensions.push(extension.clone());
             }
         }
         for acronym in &metadata.acronyms
@@ -126,12 +126,12 @@ pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependen
                 && metadata.online_services.is_none()
                 && metadata.offline_launch_args.is_empty()
                 && metadata.placement_rules.is_empty()
-                && metadata.openiv_scaffold.is_none()
-                && metadata.openiv_target.is_none()
-                && metadata.openiv_game_name.is_none()
-                && metadata.openiv_extensions.is_empty()
-                && metadata.openiv_archive.is_none()
-                && metadata.openiv_archive_extensions.is_empty()
+                && metadata.tool_package_export.is_none()
+                && metadata.tool_package_target.is_none()
+                && metadata.tool_package_game_name.is_none()
+                && metadata.tool_package_extensions.is_empty()
+                && metadata.tool_package_archive.is_none()
+                && metadata.tool_package_archive_extensions.is_empty()
                 && metadata.acronyms.is_empty()
         })
     {
@@ -140,7 +140,7 @@ pub(super) fn merge_metadata_dependencies(resolved: &mut LoadedPackage, dependen
 }
 
 /// The file extensions one `[ui]` list names: lowercased, without their dot.
-fn openiv_extension_list(table: &toml::Table, path: &Path, key: &str) -> Result<Vec<String>, String>
+fn extension_list(table: &toml::Table, path: &Path, key: &str) -> Result<Vec<String>, String>
 {
     let mut extensions = Vec::new();
     for extension in optional_string_list(table, key)?
@@ -189,16 +189,16 @@ fn parse_acronyms(table: &toml::Table, path: &Path) -> Result<Vec<String>, Strin
     return Ok(acronyms);
 }
 
-/// The archive an OpenIV export suggests, as a path inside the game folder.
-fn parse_openiv_archive(table: &toml::Table, path: &Path) -> Result<Option<String>, String>
+/// The archive an export for the game's modding tool suggests, as a path inside the game folder.
+fn parse_tool_package_archive(table: &toml::Table, path: &Path) -> Result<Option<String>, String>
 {
-    let Some(value) = table.get("openiv_archive") else
+    let Some(value) = table.get("tool_package_archive") else
     {
         return Ok(None);
     };
     let Some(text) = value.as_str() else
     {
-        return Err(format!("{} field `ui.openiv_archive` must be a string", path.display()));
+        return Err(format!("{} field `ui.tool_package_archive` must be a string", path.display()));
     };
     let archive = text.trim().replace('\\', "/");
     let is_inside_game = !archive.contains(':')
@@ -208,7 +208,7 @@ fn parse_openiv_archive(table: &toml::Table, path: &Path) -> Result<Option<Strin
     if !is_inside_game
     {
         return Err(format!(
-            "{} field `ui.openiv_archive` must be a file path relative to the game folder",
+            "{} field `ui.tool_package_archive` must be a file path relative to the game folder",
             path.display()
         ));
     }
@@ -224,8 +224,8 @@ const FIELDS: &KnownFields = &[
     (
         "ui",
         &[
-            "openiv_scaffold", "openiv_target", "openiv_game_name", "openiv_archive",
-            "openiv_extensions", "openiv_archive_extensions", "placement_rules",
+            "tool_package_export", "tool_package_target", "tool_package_game_name", "tool_package_archive",
+            "tool_package_extensions", "tool_package_archive_extensions", "placement_rules",
         ],
     ),
 ];
@@ -341,23 +341,23 @@ pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, 
         {
             return Err(format!("{} field `ui` must be a table", path.display()));
         };
-        if let Some(scaffold) = table.get("openiv_scaffold")
+        if let Some(scaffold) = table.get("tool_package_export")
         {
             let Some(value) = scaffold.as_bool() else
             {
                 return Err(format!(
-                    "{} field `ui.openiv_scaffold` must be a boolean",
+                    "{} field `ui.tool_package_export` must be a boolean",
                     path.display()
                 ));
             };
-            spec.openiv_scaffold = Some(value);
+            spec.tool_package_export = Some(value);
         }
-        if let Some(target) = table.get("openiv_target")
+        if let Some(target) = table.get("tool_package_target")
         {
             let Some(text) = target.as_str() else
             {
                 return Err(format!(
-                    "{} field `ui.openiv_target` must be a string",
+                    "{} field `ui.tool_package_target` must be a string",
                     path.display()
                 ));
             };
@@ -365,18 +365,18 @@ pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, 
             if trimmed.is_empty() || trimmed.chars().any(char::is_control)
             {
                 return Err(format!(
-                    "{} field `ui.openiv_target` must be a non-empty single line",
+                    "{} field `ui.tool_package_target` must be a non-empty single line",
                     path.display()
                 ));
             }
-            spec.openiv_target = Some(trimmed.to_string());
+            spec.tool_package_target = Some(trimmed.to_string());
         }
-        if let Some(game_name) = table.get("openiv_game_name")
+        if let Some(game_name) = table.get("tool_package_game_name")
         {
             let Some(text) = game_name.as_str() else
             {
                 return Err(format!(
-                    "{} field `ui.openiv_game_name` must be a string",
+                    "{} field `ui.tool_package_game_name` must be a string",
                     path.display()
                 ));
             };
@@ -384,16 +384,16 @@ pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, 
             if trimmed.is_empty() || trimmed.chars().any(char::is_control)
             {
                 return Err(format!(
-                    "{} field `ui.openiv_game_name` must be a non-empty single line",
+                    "{} field `ui.tool_package_game_name` must be a non-empty single line",
                     path.display()
                 ));
             }
-            spec.openiv_game_name = Some(trimmed.to_string());
+            spec.tool_package_game_name = Some(trimmed.to_string());
         }
-        spec.openiv_extensions = openiv_extension_list(table, path, "openiv_extensions")?;
-        spec.openiv_archive_extensions =
-            openiv_extension_list(table, path, "openiv_archive_extensions")?;
-        spec.openiv_archive = parse_openiv_archive(table, path)?;
+        spec.tool_package_extensions = extension_list(table, path, "tool_package_extensions")?;
+        spec.tool_package_archive_extensions =
+            extension_list(table, path, "tool_package_archive_extensions")?;
+        spec.tool_package_archive = parse_tool_package_archive(table, path)?;
         for rule in optional_string_list(table, "placement_rules")?
         {
             let trimmed = rule.trim();
@@ -420,12 +420,12 @@ pub(super) fn parse_game_metadata_spec(path: &Path) -> Result<GameMetadataSpec, 
         && spec.online_services.is_none()
         && spec.offline_launch_args.is_empty()
         && spec.placement_rules.is_empty()
-        && spec.openiv_scaffold.is_none()
-        && spec.openiv_target.is_none()
-        && spec.openiv_game_name.is_none()
-        && spec.openiv_extensions.is_empty()
-        && spec.openiv_archive.is_none()
-        && spec.openiv_archive_extensions.is_empty()
+        && spec.tool_package_export.is_none()
+        && spec.tool_package_target.is_none()
+        && spec.tool_package_game_name.is_none()
+        && spec.tool_package_extensions.is_empty()
+        && spec.tool_package_archive.is_none()
+        && spec.tool_package_archive_extensions.is_empty()
         && spec.acronyms.is_empty()
     {
         return Err(format!(

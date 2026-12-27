@@ -1,5 +1,5 @@
 [adopt]
-style = "modloader"
+style = "loader-tree"
 shape = "modloader-folder"
 ignored_folders = ["_ESSENTIALS"]
 bootstrap_folders = ["modloader/_ESSENTIALS"]

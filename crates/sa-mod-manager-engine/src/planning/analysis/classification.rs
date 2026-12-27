@@ -40,7 +40,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
 {
     let mut roots: BTreeMap<CandidateRootKey, InstallCandidate> = BTreeMap::new();
     let mut state = EntryClassificationState::default();
-    let uses_modloader_runtime = context.has_folder_loader();
+    let uses_folder_loader = context.has_folder_loader();
     let game_directories = context
         .placement_spec()
         .map(|spec| spec.game_directories.clone())
@@ -80,7 +80,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
             plugins,
             &context.root,
             context.compatibility(),
-            uses_modloader_runtime,
+            uses_folder_loader,
             &game_directories,
             &package_executables,
         );
@@ -96,8 +96,8 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         }
     }
     state.readmes = readmes;
-    let modloader_layout = crate::workspace::modloader_layout(&context.root);
-    mark_loader_distribution(&mut roots, &report.entries, modloader_layout.as_ref());
+    let folder_loader_layout = crate::workspace::folder_loader_layout(&context.root);
+    mark_loader_distribution(&mut roots, &report.entries, folder_loader_layout.as_ref());
     mark_plugin_config_siblings(&mut roots, &report.entries, &readme_asset_folders);
     mark_named_option_folders(&report.entries, &mut state);
     let install_mode_words = context
@@ -124,7 +124,7 @@ pub(super) fn classify_entries(report: &mut PackageReport, context: &crate::game
         .unwrap_or_default();
     mark_edition_option_families(&report.entries, &variant_refs, &mut state);
     mark_shared_payload_options(&roots, &variant_refs, install_mode_words, &mut state);
-    mark_identical_payload_siblings(&report.entries, uses_modloader_runtime, &mut state);
+    mark_identical_payload_siblings(&report.entries, uses_folder_loader, &mut state);
     release_own_architecture_build(context.compatibility(), &mut state);
     let preset_choices = crate::planning::graphics_overlay::mark_graphics_overlay_root_files(&report.entries, &mut roots);
     state.option_roots.extend(preset_choices);

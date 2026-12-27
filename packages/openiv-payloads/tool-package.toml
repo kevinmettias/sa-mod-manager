@@ -1,0 +1,8 @@
+# The packages OpenIV applies by itself. The manager reads what one would write, and can write a new
+# one; it never edits an archive.
+[package]
+tool = "OpenIV"
+extension = "oiv"
+manifest = "assembly.xml"
+content_folder = "files"
+other_files = ["README.txt", "plan.json"]

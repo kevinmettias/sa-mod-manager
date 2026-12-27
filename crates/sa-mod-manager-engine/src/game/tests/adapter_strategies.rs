@@ -228,6 +228,7 @@ fn a_package_destination_map_places_content()
         readme_asset_folders: vec!["data".to_string(), "models".to_string()],
         readme_targets: BTreeMap::new(),
         readme_archive_targets: Vec::new(),
+        routes: BTreeMap::new(),
         destination_aliases: BTreeMap::new(),
         readme_target_roles: BTreeMap::new(),
         keep_unknown_folders: true,
@@ -324,9 +325,9 @@ fn load_order_strategy_ids_resolve_and_follow_selection()
     use crate::game::LoadOrderStrategy;
     let set = bundled_packages();
     let cases = [
-        (ADAPTER_SA, LoadOrderStrategy::ModLoaderPriority, "modloader-priority"),
-        (ADAPTER_IV, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
-        (ADAPTER_V, LoadOrderStrategy::AsiAlpha, "asi-alpha"),
+        (ADAPTER_SA, LoadOrderStrategy::FolderPriority, "profile"),
+        (ADAPTER_IV, LoadOrderStrategy::Alphabetical, "alphabetical"),
+        (ADAPTER_V, LoadOrderStrategy::Alphabetical, "alphabetical"),
         (ADAPTER_ROW_2, LoadOrderStrategy::None, "none"),
         (ADAPTER_ROW_3, LoadOrderStrategy::None, "none"),
         (ADAPTER_ROW_3_REMASTERED, LoadOrderStrategy::None, "none"),
@@ -399,7 +400,7 @@ fn bundled_adopt_data_matches_compiled_strategy()
     };
     let set = load_packages(&roots).expect("load bundled packages");
     let cases = [
-        (ADAPTER_SA, AdoptStyle::Modloader, Vec::<String>::new()),
+        (ADAPTER_SA, AdoptStyle::LoaderTree, Vec::<String>::new()),
         (
             ADAPTER_IV,
             AdoptStyle::Loose,
@@ -551,7 +552,7 @@ fn bundled_deployment_and_conflict_policies_match_compiled_strategies()
             .expect("bundled package declares conflicts data");
         let expected_conflict = if adapter == ADAPTER_SA
         {
-            ConflictStrategy::ModLoaderVirtual
+            ConflictStrategy::ResourceIdentity
         }
         else
         {
@@ -636,7 +637,7 @@ fn bundled_compatibility_rules_declare_expected_payload_and_content_policy()
 
     let sa = compatibility(ADAPTER_SA);
     assert_eq!(
-        sa.content.modloader_overlay_folders,
+        sa.content.loader_overlay_folders,
         vec!["models", "data", "text", "anim", "audio"]
             .into_iter()
             .map(str::to_string)
@@ -1158,17 +1159,17 @@ fn strategy_selection_reports_the_policies_execution_reads()
     // typed strategy execution uses and the reported selection; there is no
     // separate declared id that can drift from execution.
     let mut package = bundled_package(&set, ADAPTER_IV);
-    package.conflicts.as_mut().expect("conflicts data").strategy = ConflictStrategy::ModLoaderVirtual;
-    package.load_order.as_mut().expect("load-order data").strategy = LoadOrderStrategy::ModLoaderPriority;
+    package.conflicts.as_mut().expect("conflicts data").strategy = ConflictStrategy::ResourceIdentity;
+    package.load_order.as_mut().expect("load-order data").strategy = LoadOrderStrategy::FolderPriority;
     let selection = crate::game::StrategySelection::for_package(&package);
     let conflict = package.conflicts.as_ref().expect("conflicts").strategy.clone();
     let load_order = package.load_order.as_ref().expect("load order").strategy.clone();
     assert_eq!(selection.conflict, conflict.id());
-    assert_eq!(selection.conflict, "modloader-virtual");
+    assert_eq!(selection.conflict, "resource-identity");
     assert!(conflict.merges_game_resources());
     assert_eq!(selection.load_order, load_order.id());
-    assert_eq!(selection.load_order, "modloader-priority");
-    assert_eq!(load_order, LoadOrderStrategy::ModLoaderPriority);
+    assert_eq!(selection.load_order, "profile");
+    assert_eq!(load_order, LoadOrderStrategy::FolderPriority);
 }
 
 #[test]

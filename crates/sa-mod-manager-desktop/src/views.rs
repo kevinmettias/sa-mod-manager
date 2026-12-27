@@ -32,7 +32,7 @@ mod library_tab;
 mod content_tab;
 mod mod_details;
 mod import_tab;
-mod modloader_tab;
+mod folder_loader_tab;
 mod run_tab;
 mod telemetry_tab;
 mod health_tab;
@@ -115,7 +115,7 @@ impl ManagerWindow
                         // Long lines are hard to read, however wide the window is.
                         ui.set_max_width(ui.available_width().min(WIDEST_PAGE));
                         match other {
-                        UiTab::Loader => self.modloader_panel(ui),
+                        UiTab::Loader => self.folder_loader_panel(ui),
                         UiTab::Import => self.import_panel(ui),
                         UiTab::Run => self.run_panel(ui),
                         UiTab::Telemetry => self.telemetry_panel(ui),

@@ -7,7 +7,7 @@ mod target_placement;
 mod apply_order;
 mod manifest_operations;
 mod candidate_operations;
-mod modloader_containers;
+mod folder_loader_containers;
 mod option_payloads;
 mod readme;
 mod option_overlays;
@@ -34,7 +34,7 @@ pub use self::apply_order::sort_operations_for_apply;
 pub use self::proposed_operations::add_plugin_proposed_operations;
 use self::manifest_operations::{ManifestPlanContext, add_manifest_operations};
 use self::candidate_operations::add_candidate_operations;
-use self::modloader_containers::{LOADER_EXTRA_PARTS, collapse_modloader_source, loader_folder_children};
+use self::folder_loader_containers::{LOADER_EXTRA_PARTS, collapse_folder_loader_source, loader_folder_children};
 use self::option_payloads::{
     DecomposedChild, decomposed_destination, decomposed_option_sources, is_options_payload_variants,
     option_paths_under,

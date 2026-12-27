@@ -2,7 +2,7 @@
 use crate::prelude::{
     ProfileModActivation,
     AppError, Deserialize, Serialize, command_word,
-    has_extension_equal_to, list_matching, load_profile_for_edit, read_profile_json, state_directory,
+    list_matching, load_profile_for_edit, read_profile_json, state_directory,
     write_profile_json,
 };
 use crate::game::GameContext;
@@ -411,7 +411,7 @@ fn deployed_content(game_root: &Path) -> Vec<String>
 fn code_loading_files(game_root: &Path) -> Vec<String>
 {
     let context = crate::game::GameContext::resolve(game_root);
-    let mut files: Vec<String> = super::infrastructure::installed_asi_loader(game_root)
+    let mut files: Vec<String> = super::infrastructure::installed_library_loader(game_root)
         .into_iter()
         .collect();
     let Some(spec) = context.infrastructure_spec() else
@@ -432,7 +432,9 @@ fn code_loading_files(game_root: &Path) -> Vec<String>
         .unwrap_or_default();
     for folder in search_folders
     {
-        let scripts = list_matching(&game_root.join(folder), |path| has_extension_equal_to(path, "asi")).unwrap_or_default();
+        let scripts = list_matching(&game_root.join(folder), |path| {
+            return crate::declared_names::has_plugin_extension(&path.to_string_lossy().to_ascii_lowercase());
+        }).unwrap_or_default();
         files.extend(scripts.iter().filter_map(|path| path.strip_prefix(game_root).ok()).map(|relative| relative.to_string_lossy().replace('\\', "/")));
     }
     return files;

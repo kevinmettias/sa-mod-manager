@@ -1,6 +1,6 @@
 # Content rules for a GTA San Andreas profile (archive and patch payload rules come from dependency packages).
 [content]
-modloader_overlay_folders = ["models", "data", "text", "anim", "audio"]
+loader_overlay_folders = ["models", "data", "text", "anim", "audio"]
 user_data_suffixes = [".set"]
 user_data_names = ["cinfo.bin", "adjustable.cfg", "stream.ini"]
 user_data_prefixes = ["fastman92limitadjuster"]

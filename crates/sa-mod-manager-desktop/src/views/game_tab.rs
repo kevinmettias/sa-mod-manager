@@ -202,14 +202,15 @@ impl ManagerWindow
             ui.label(format!("• {line}"));
         }
 
-        if context.has_openiv_scaffold_use()
+        if let Some(format) = context.tool_package().filter(|_| return context.has_tool_package_export())
         {
             ui.separator();
-            ui.strong("OpenIV package (.oiv)");
-            ui.label(
-                "Edits inside the game's archives stay manual: build a scaffold, apply it in OpenIV, then re-import \
+            ui.strong(format.label());
+            ui.label(format!(
+                "Edits inside the game's archives stay manual: build a package, apply it in {}, then re-import \
                  loose results if the manager should track them.",
-            );
+                format.tool
+            ));
             let mod_ids: Vec<String> = self
                 .state
                 .mods
@@ -218,17 +219,17 @@ impl ManagerWindow
                 .collect();
             ui.horizontal(|ui| {
                 ui.label("Mod");
-                egui::ComboBox::from_id_salt("oiv_mod")
-                    .selected_text(if self.inputs.oiv.mod_id.is_empty() {
+                egui::ComboBox::from_id_salt("tool_package_mod")
+                    .selected_text(if self.inputs.tool_package.mod_id.is_empty() {
                         "(pick a mod)"
                     } else {
-                        self.inputs.oiv.mod_id.as_str()
+                        self.inputs.tool_package.mod_id.as_str()
                     })
                     .show_ui(ui, |ui| {
                         for id in &mod_ids
                         {
                             ui.selectable_value(
-                                &mut self.inputs.oiv.mod_id,
+                                &mut self.inputs.tool_package.mod_id,
                                 id.clone(),
                                 id,
                             );
@@ -237,27 +238,28 @@ impl ManagerWindow
                 ui.label("Archive");
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.oiv.archive),
+                    egui::TextEdit::singleline(&mut self.inputs.tool_package.archive),
                 );
             });
             ui.horizontal(|ui| {
                 ui.label("Destination");
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.oiv.destination)
+                    egui::TextEdit::singleline(&mut self.inputs.tool_package.destination)
                         .hint_text("folder inside the archive (blank = archive root)"),
                 );
                 if ui
-                    .button("Export .oiv…")
-                    .on_hover_text(
-                        "Writes files/, assembly.xml, plan.json and README.txt under \
-                         .sa-mod-manager/oiv/",
-                    )
+                    .button(format!("Export .{}…", format.extension))
+                    .on_hover_text(format!(
+                        "Writes {} under .sa-mod-manager/{}/",
+                        format.written_entries().collect::<Vec<_>>().join(", "),
+                        format.extension
+                    ))
                     .clicked()
                 {
-                    self.export_oiv_from_ui();
+                    self.export_tool_package_from_ui();
                 }
-                ui.checkbox(&mut self.inputs.oiv.all_files, "Include all files")
+                ui.checkbox(&mut self.inputs.tool_package.all_files, "Include all files")
                     .on_hover_text(
                         "Package every file, not only recognized content extensions (needed for \
                          some configs and text files)",

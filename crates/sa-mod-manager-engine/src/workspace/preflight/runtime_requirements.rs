@@ -1,6 +1,6 @@
 //! Runtimes the deployed mods need, as the game's package declares them, the ASI loader those need, and folders a priority loader would skip.
 
-use super::{PreflightOutcome, Path, AppError, state_directory, read_profile_json, ProfileModEntry, ModConfigJson, read_mod_config_json, EVIDENCE_LIMIT, BTreeSet, read_modloader_overrides, BTreeMap, ProfileRootOverride, normalize_path};
+use super::{PreflightOutcome, Path, AppError, state_directory, read_profile_json, ProfileModEntry, ModConfigJson, read_mod_config_json, EVIDENCE_LIMIT, BTreeSet, read_priority_overrides, BTreeMap, ProfileRootOverride, normalize_path};
 use crate::capabilities::package_store::InfrastructureRuntimeSpec;
 use crate::model::RuntimeCapability;
 use crate::planning::{LoaderFolders, LoaderRules};
@@ -37,8 +37,8 @@ pub(super) fn push_missing_runtime_warnings(
     {
         let installed = folders
             .iter()
-            .any(|folder| game_root.join(folder).join(&runtime.asi).is_file())
-            || super::super::compat::is_deployed_by_run(&targets, &folders, &runtime.asi);
+            .any(|folder| game_root.join(folder).join(&runtime.library).is_file())
+            || super::super::compat::is_deployed_by_run(&targets, &folders, &runtime.library);
         if installed
         {
             continue;
@@ -61,10 +61,10 @@ pub(super) fn push_missing_runtime_warnings(
             runtime.folder,
             sample.join(", "),
             runtime.name,
-            runtime.asi
+            runtime.library
         ));
     }
-    push_missing_asi_loader_warning(outcome, game_root, &deployed, &targets);
+    push_missing_library_loader_warning(outcome, game_root, &deployed, &targets);
     if spec.runtime_with(RuntimeCapability::FolderPriorities).is_some()
     {
         push_inherited_skip_warning(outcome, game_root, profile_name, &deployed);
@@ -81,14 +81,14 @@ fn runtime_needed(
 {
     if runtime.capabilities.contains(&RuntimeCapability::FolderPriorities)
     {
-        return !crate::planning::modloader_folders_of(config, overrides, loader_folders).is_empty();
+        return !crate::planning::mod_folders_of(config, overrides, loader_folders).is_empty();
     }
     return is_mod_in_runtime_folder(config, overrides, &runtime.folder);
 }
 
 /// Every `.asi`, a runtime's own library included, loads only through an ASI
 /// loader. On a game without one, none of the plugins a profile deploys loads.
-pub(super) fn push_missing_asi_loader_warning(
+pub(super) fn push_missing_library_loader_warning(
     outcome: &mut PreflightOutcome,
     game_root: &Path,
     deployed: &[(&ProfileModEntry, ModConfigJson)],
@@ -104,21 +104,21 @@ pub(super) fn push_missing_asi_loader_warning(
     {
         return;
     };
-    if super::super::infrastructure::installed_asi_loader(game_root).is_some()
+    if super::super::infrastructure::installed_library_loader(game_root).is_some()
     {
         return;
     }
     let mut needing: Vec<String> = targets
         .iter()
-        .filter(|target| target.ends_with(".asi"))
+        .filter(|target| return crate::declared_names::has_plugin_extension(target))
         .map(|target| target.rsplit('/').next().unwrap_or(target).to_string())
         .take(EVIDENCE_LIMIT)
         .collect();
     let loader_folders = LoaderFolders::of_context(game_root, &context);
     for runtime in &spec.runtimes
     {
-        // A runtime the game loads itself, such as a hook DLL, needs no ASI loader.
-        let needed = runtime.asi.to_ascii_lowercase().ends_with(".asi")
+        // A runtime the game loads itself, such as a hook DLL, needs no loader.
+        let needed = crate::declared_names::has_plugin_extension(&runtime.library.to_ascii_lowercase())
             && deployed
                 .iter()
                 .any(|(entry, config)| return runtime_needed(runtime, config, &entry.root_overrides, &loader_folders));
@@ -141,9 +141,10 @@ pub(super) fn push_missing_asi_loader_warning(
         loader.markers.join(", ")
     };
     outcome.warnings.push(format!(
-        "{} {verb} an ASI loader, but there is no ASI loader in this game (looked for {}): no .asi loads until one is installed",
+        "{} {verb} the {}, which is not in this game (looked for {markers}): no .{} loads until it is installed",
         needing.join(", "),
-        markers
+        loader.label,
+        crate::declared_names::plugin_extensions().join(" or .")
     ));
 }
 
@@ -158,7 +159,7 @@ pub(super) fn push_inherited_skip_warning(
     deployed: &[(&ProfileModEntry, ModConfigJson)],
 )
 {
-    let Some(ini) = crate::planning::read_modloader_ini(game_root) else {
+    let Some(ini) = crate::planning::read_folder_loader_config(game_root) else {
         return;
     };
     let loader = LoaderRules::of_game(game_root);
@@ -168,12 +169,12 @@ pub(super) fn push_inherited_skip_warning(
     };
     let parent = profiles.managed_parent(&profiles.active(&ini));
     // A folder the profile switches off itself is skipped by its own choice.
-    let overrides = read_modloader_overrides(&state_directory(game_root), profile_name);
+    let overrides = read_priority_overrides(&state_directory(game_root), profile_name);
     let loader_folders = LoaderFolders::of_game(game_root);
     let mut wanted: Vec<(String, String)> = Vec::new();
     for (entry, config) in deployed
     {
-        for folder in crate::planning::modloader_folders_of(config, &entry.root_overrides, &loader_folders)
+        for folder in crate::planning::mod_folders_of(config, &entry.root_overrides, &loader_folders)
         {
             let switched_off = overrides
                 .iter()
@@ -207,7 +208,7 @@ pub(super) fn push_inherited_skip_warning(
     else
     {
         // The entries to remove, as written: a pattern can name several folders.
-        let ini_display = crate::workspace::modloader_layout(game_root)
+        let ini_display = crate::workspace::folder_loader_layout(game_root)
             .and_then(|layout| layout.config_file)
             .map(|path| {
                 return path

@@ -96,7 +96,7 @@ impl ManagerWindow
             }
             // Post-scan reality checks: what the loader logged last run and
             // script health. Labels come from the package-declared categories.
-            if let Some(log) = &self.modloader_log
+            if let Some(log) = &self.loader_log
             {
                 if !log.is_clean()
                 {

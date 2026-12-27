@@ -12,7 +12,7 @@ fn a_bundle_carries_the_profiles_modloader_priorities()
     let root = bundle_root("priorities");
     let state = state_directory(&root);
     write_empty_profile(&root, "portable");
-    write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
+    write_priority_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
         .fixture("write overrides");
 
     let export = export_profile_bundle(&root, "portable", None).fixture("export");
@@ -25,7 +25,7 @@ fn a_bundle_carries_the_profiles_modloader_priorities()
 })
         .fixture("import");
 
-    assert_eq!(read_modloader_overrides(&state, "restored").get("skygfx"), Some(&0));
+    assert_eq!(read_priority_overrides(&state, "restored").get("skygfx"), Some(&0));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
@@ -40,7 +40,7 @@ fn importing_over_a_profile_replaces_its_separators_and_priorities()
     let state = state_directory(&root);
     write_empty_profile(&root, "source");
     write_empty_profile(&root, "target");
-    write_modloader_overrides(&state, "target", &BTreeMap::from([("skygfx".to_string(), 0)]))
+    write_priority_overrides(&state, "target", &BTreeMap::from([("skygfx".to_string(), 0)]))
         .fixture("write overrides");
     write_separators(
         &state,
@@ -63,7 +63,7 @@ fn importing_over_a_profile_replaces_its_separators_and_priorities()
 })
         .fixture("import");
 
-    assert!(read_modloader_overrides(&state, "target").is_empty(), "no stale overrides");
+    assert!(read_priority_overrides(&state, "target").is_empty(), "no stale overrides");
     assert!(read_separators(&state, "target").is_empty(), "no stale separators");
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
@@ -77,7 +77,7 @@ fn an_older_bundle_without_priorities_keeps_the_profiles_own()
     let root = bundle_root("older-bundle");
     let state = state_directory(&root);
     write_empty_profile(&root, "portable");
-    write_modloader_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
+    write_priority_overrides(&state, "portable", &BTreeMap::from([("skygfx".to_string(), 0)]))
         .fixture("write overrides");
     let export = export_profile_bundle(&root, "portable", None).fixture("export");
     let mut bundle: serde_json::Value =
@@ -97,6 +97,6 @@ fn an_older_bundle_without_priorities_keeps_the_profiles_own()
 })
         .fixture("import");
 
-    assert_eq!(read_modloader_overrides(&state, "portable").get("skygfx"), Some(&0));
+    assert_eq!(read_priority_overrides(&state, "portable").get("skygfx"), Some(&0));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

@@ -30,7 +30,7 @@ pub(super) fn parse_load_order_spec(path: &Path) -> Result<LoadOrderSpec, String
         table,
         "load-order",
         &crate::strategies::LoadOrderStrategy::ALL,
-        crate::strategies::LoadOrderStrategy::policy_id,
+        crate::strategies::LoadOrderStrategy::id,
         crate::strategies::LoadOrderStrategy::Custom,
     )?;
     return Ok(LoadOrderSpec { strategy });

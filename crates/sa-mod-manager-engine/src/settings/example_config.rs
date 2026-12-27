@@ -1,6 +1,6 @@
 //! Writing a documented example config that round-trips with the reader.
 
-use super::{PathBuf, AppError, config_file_path, before_global_state_write, StateWriteKind, fs, SettingsFile, default_game_root, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_MODLOADER_ORDER_PREFIX, ComponentRuleFile, ContextRuleFile, InfrastructureCheckFile, BTreeMap, SaveDefaultsFile, SaveBackupMode, DEFAULT_SAVE_RETENTION, UpdateDefaultsFile, DEFAULT_STATE_BACKUP_MODE, DEFAULT_STATE_BACKUP_KEEP, write_text_atomic, default_mod_roots};
+use super::{PathBuf, AppError, config_file_path, before_global_state_write, StateWriteKind, fs, SettingsFile, default_game_root, DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS, DEFAULT_LOADER_ORDER_PREFIX, ComponentRuleFile, ContextRuleFile, InfrastructureCheckFile, BTreeMap, SaveDefaultsFile, SaveBackupMode, DEFAULT_SAVE_RETENTION, UpdateDefaultsFile, DEFAULT_STATE_BACKUP_MODE, DEFAULT_STATE_BACKUP_KEEP, write_text_atomic, default_mod_roots};
 
 /// Write a documented example config to the resolved path, via serde so the file
 /// round-trips exactly with the reader. Returns the path written.
@@ -28,7 +28,7 @@ pub fn write_example_config(force: bool) -> Result<PathBuf, AppError>
         readme_auto_confidence: Some(DEFAULT_README_AUTO_CONFIDENCE),
         readme_review_confidence: Some(DEFAULT_README_REVIEW_CONFIDENCE),
         pending_run_watch_secs: Some(DEFAULT_PENDING_RUN_WATCH_SECS),
-        modloader_order_prefix: Some(DEFAULT_MODLOADER_ORDER_PREFIX),
+        loader_order_prefix: Some(DEFAULT_LOADER_ORDER_PREFIX),
         component_rules: vec![ComponentRuleFile {
             component: "example-script".to_string(),
             contains: vec!["example".to_string()],

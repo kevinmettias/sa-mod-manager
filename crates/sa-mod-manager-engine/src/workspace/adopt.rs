@@ -3,7 +3,7 @@ use crate::prelude::*;
 mod loose_folders;
 mod mods_tree;
 mod manager_mods;
-mod modloader_candidates;
+mod folder_loader_candidates;
 mod game_inventory;
 mod adopted_profile;
 mod identity_overrides;
@@ -15,7 +15,7 @@ use self::mods_tree::collect_mods_tree_adopt;
 #[cfg(test)]
 use self::mods_tree::matched_manager_mod;
 use self::manager_mods::{manager_mod_folders, manager_mod_ids};
-use self::modloader_candidates::modloader_candidates;
+use self::folder_loader_candidates::folder_loader_candidates;
 use self::game_inventory::{bootstrap_and_root_asis, count_files, direct_changes};
 pub use self::adopted_profile::{ProfileMerge, apply_adopt};
 pub use self::adopted_profile::AdoptApply;
@@ -96,7 +96,7 @@ pub fn collect_adopt_report(game_root: &Path) -> Result<AdoptReport, AppError>
                     Some(&spec),
                 ))
             }
-            AdoptStyle::Modloader => collect_modloader_adopt(game_root, Some(&spec)),
+            AdoptStyle::LoaderTree => collect_folder_loader_adopt(game_root, Some(&spec)),
             AdoptStyle::Loose => Ok(collect_spec_adopt(
                 game_root,
                 install.adapter.as_str(),
@@ -130,7 +130,7 @@ fn collect_unrecognized_adopt(game_root: &Path) -> AdoptReport
 }
 
 /// Adopt `modloader/<name>` folders and the runtime layer around them.
-fn collect_modloader_adopt(
+fn collect_folder_loader_adopt(
     game_root: &Path,
     spec: Option<&crate::capabilities::package_store::AdoptSpec>,
 ) -> Result<AdoptReport, AppError>
@@ -141,7 +141,7 @@ fn collect_modloader_adopt(
     let ignored_folders: &[String] = spec
         .map(|spec| spec.ignored_folders.as_slice())
         .unwrap_or(&[]);
-    let mut candidates = modloader_candidates(game_root, &known_folders, &known_ids, ignored_folders)?;
+    let mut candidates = folder_loader_candidates(game_root, &known_folders, &known_ids, ignored_folders)?;
     candidates.sort_by(|left, right| left.folder.cmp(&right.folder));
     let inventory = bootstrap_and_root_asis(game_root, spec);
     let mut bootstrap = inventory.bootstrap;
@@ -166,7 +166,7 @@ fn collect_modloader_adopt(
     let direct_changes = direct_changes(game_root, spec);
     let mut warnings = Vec::new();
     let loader_label = crate::workspace::loader_label(game_root);
-    if !crate::workspace::modloader_layout(game_root)
+    if !crate::workspace::folder_loader_layout(game_root)
         .is_some_and(|layout| layout.folder.is_dir())
     {
         warnings.push(format!("No {loader_label} folder found; nothing to adopt there."));

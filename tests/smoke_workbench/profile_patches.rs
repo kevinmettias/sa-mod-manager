@@ -8,10 +8,10 @@ fn profile_key_patches_set_and_remove_keys_end_to_end()
 {
     let root = temp_root("key-patch");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-    let modloader = root.join("modloader");
-    fs::create_dir_all(&modloader).expect("create modloader");
+    let folder_loader = root.join("modloader");
+    fs::create_dir_all(&folder_loader).expect("create modloader");
     fs::write(
-        modloader.join("modloader.ini"),
+        folder_loader.join("modloader.ini"),
         b"[Folder.Config]\nProfile = Default\n",
     )
     .expect("write ini");

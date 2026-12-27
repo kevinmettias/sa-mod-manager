@@ -35,7 +35,7 @@ impl ManagerWindow
         if ui
             .button("External-tool writes")
             .on_hover_text(
-                "Read the OpenIV manifests for this profile and list every game file this mod's steps declare they write",
+                "Read the packages for external tools in this profile and list every game file this mod's steps declare they write",
             )
             .clicked()
         {

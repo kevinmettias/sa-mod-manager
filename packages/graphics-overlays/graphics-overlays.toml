@@ -1,0 +1,16 @@
+# Tools that change the picture of any game from files beside its executable. The program knows how
+# such files are placed; which files they are is said here.
+
+[[overlay]]
+name = "ENB"
+settings_files = ["enbseries.ini", "enblocal.ini"]
+file_prefix = "enb"
+file_extensions = ["fx", "fxh", "bmp", "png", "tga", "ini"]
+folder = "enbseries"
+
+[[overlay]]
+name = "ReShade"
+settings_files = ["ReShade.ini"]
+shader_folder = "reshade-shaders"
+shader_parts = ["Shaders", "Textures"]
+shader_extensions = ["fx", "fxh"]

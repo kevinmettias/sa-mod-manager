@@ -1,3 +1,8 @@
 # Content rules shared by games whose VPP packfiles are replaced wholesale.
+[[container]]
+extensions = ["vpp_pc"]
+tool = "the game's own packfile tools"
+reason = "packfiles are replaced with the game's own tools"
+
 [content]
 wholesale_archive_suffixes = [".vpp_pc"]

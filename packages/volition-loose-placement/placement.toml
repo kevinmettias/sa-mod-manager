@@ -3,40 +3,30 @@ strategy = "destination-map"
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 
 [readme_targets]
-cleo = "CLEO"
-modloader = "modloader"
 scripts = "scripts"
 plugins = "plugins"
 
 [destinations]
-"modloader" = "."
-"cleo" = "."
-"cleo_text" = "."
-"cleo_plugins" = "."
-"cleo_modules" = "."
-"cleo_saves" = "."
 "asi" = "."
 "scripts" = "."
 "bootstrap" = "."
 "direct-managed" = "."
 
+[routes]
+mod-content = "direct-managed"
+plugin = "asi"
+hook-script = "scripts"
+
 [overlay]
 folders = ["mods", "packfiles", "cache"]
 
 [readme_roles]
-loader = "modloader"
-script = "cleo"
 scripts = "scripts"
 plugins = "plugins"
 
 [aliases]
-cleo_plugin = "cleo_plugins"
-cleo_module = "cleo_modules"
-cleo_save = "cleo_saves"
-"cleo/cleo_text" = "cleo_text"
-"cleo/cleo_plugins" = "cleo_plugins"
-"cleo/cleo_modules" = "cleo_modules"
-"cleo/cleo_saves" = "cleo_saves"
+# Records of this game from before it had destinations of its own.
+modloader = "direct-managed"
 script = "scripts"
 plugin = "asi"
 runtime = "bootstrap"

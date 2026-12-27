@@ -128,7 +128,7 @@ pub fn collect_state_report(game_root: &Path) -> Result<StateReport, AppError>
             .then_with(|| left.id.cmp(&right.id))
     });
     let priorities =
-        read_modloader_priorities(game_root).map(|priorities| priorities.by_folder).unwrap_or_default();
+        read_folder_loader_priorities(game_root).map(|priorities| priorities.by_folder).unwrap_or_default();
     let bootstrap = collect_bootstrap_report(game_root);
     let doctor = collect_doctor_report(game_root)?;
     let preflight = preflight_profile(game_root, &profile, ForceMode::Unforced).unwrap_or_default();

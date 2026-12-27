@@ -2,6 +2,7 @@
 
 use super::{CandidateDetection, InstallCandidate, BTreeSet, CandidateMetadata, install_candidate_from_detection, DetectedInstallTarget, top_install_root};
 use super::candidate_assembly::{component_for_role, component_target_for_role};
+use super::data_replacements::loader_target_label;
 
 pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) -> Option<InstallCandidate>
 {
@@ -22,8 +23,7 @@ pub(super) fn detect_game_directory_candidate(detection: &CandidateDetection) ->
             detection.game_directories,
         );
         let metadata = CandidateMetadata { component_paths, notes };
-        // domain-vocabulary: allow: candidate report label for the package-declared loader route
-        let target = component_target_for_role("loader", Some("modloader/<mod>"))?;
+        let target = component_target_for_role("loader", Some(&loader_target_label("/<mod>")))?;
         return Some(install_candidate_from_detection(
             DetectedInstallTarget {
                 source_root: &source_root,

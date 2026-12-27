@@ -48,7 +48,7 @@ fn keep_ini_leaves_a_rewritten_modloader_ini_in_place()
         &journal,
         &game_root,
         RollbackOptions {
-            keep_modloader_ini: true,
+            keep_loader_config: true,
             ..RollbackOptions::default()
         },
     )
@@ -112,7 +112,7 @@ fn keep_ini_leaves_the_ini_however_the_journal_spells_its_path()
         &journal,
         &game_root,
         RollbackOptions {
-            keep_modloader_ini: true,
+            keep_loader_config: true,
             ..RollbackOptions::default()
         },
     )

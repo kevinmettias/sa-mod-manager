@@ -61,7 +61,7 @@ pub(super) fn invoke_plugin(
         &plugin.contract,
         install_root,
         operation,
-        payload,
+        &crate::published_names::with_first_request_names(payload),
     )
     .map_err(failure);
 }

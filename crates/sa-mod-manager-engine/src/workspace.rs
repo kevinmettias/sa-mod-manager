@@ -50,9 +50,9 @@ mod mod_config;
 mod mod_inspect;
 mod mod_meta;
 mod mod_remove;
-mod modloader_cleanup;
-mod modloader_priority;
-mod oiv;
+mod folder_loader_cleanup;
+mod loader_priority;
+mod tool_package;
 mod online_policy;
 mod option_select;
 mod overwrite;
@@ -168,7 +168,7 @@ pub use compat::{
     apply_compat_fixes, check_profile_compat, collect_conflict_differences, has_compat_rules,
     group_conflicts_by_asset_family, collect_cross_kind_collisions, collect_manual_step_collisions,
     collect_manual_step_inventory, collect_bootstrap_collisions, BootstrapCollision,
-    collect_manual_step_targets, collect_profile_conflicts, collect_profile_modloader_conflicts,
+    collect_manual_step_targets, collect_profile_conflicts, collect_profile_folder_loader_conflicts,
     collect_mod_conflict_summary, CrossKindCollision, ModConflictReport, prefer_conflict_copy,
     pair_winners, ConflictPreference, clear_step_choice, apply_step_suggestions, suggest_step_choices,
     set_step_choice, ConflictDifferenceReport, DifferenceDetail, explain_target_with_diff,
@@ -205,9 +205,9 @@ pub use experiment::{
 };
 pub(crate) use experiment::collect_experiment_record;
 pub use executables::{Executable, read_executables, write_executables};
-pub use game::{inspect_game, loader_label, modloader_layout};
+pub use game::{inspect_game, loader_label, folder_loader_layout};
 pub use game::{
-    ScriptDiagnostics, ScriptRuntimeLayout, ScriptRuntimeState, ModloaderLayout, script_runtime_layout,
+    ScriptDiagnostics, ScriptRuntimeLayout, ScriptRuntimeState, FolderLoaderLayout, script_runtime_layout,
     collect_script_diagnostics, detect_script_runtime, installed_plugin_folder, legacy_generation,
 };
 pub use game_compat::{
@@ -264,11 +264,11 @@ pub use vortex::{
 };
 pub use mod_remove::{LibraryRetention, plan_mod_removal, remove_mod};
 pub use mod_remove::ModRemoval;
-pub use modloader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles};
-pub use modloader_priority::{
-    apply_modloader_priorities, read_modloader_overrides, write_modloader_overrides,
+pub use folder_loader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles};
+pub use loader_priority::{
+    apply_folder_loader_priorities, read_priority_overrides, write_priority_overrides,
 };
-pub use oiv::{OivExportRequest, export_oiv, inspect_oiv_package, oiv_target_label};
+pub use tool_package::{ToolPackageExportRequest, export_tool_package, inspect_tool_package, tool_package_target_label};
 pub use cow::{
     CowBuildOptions, CowBuildReport, CowLaunchReport, active_environment_root,
     build_environment_with_options, rebuild_environment_with_options,
@@ -276,7 +276,7 @@ pub use cow::{
     delete_environment, environment_status, launch_environment, LaunchWait,
     launch_environment_with_pid_hook, prepare_environment_for_launch,
     prepare_environment_for_launch_with_progress, is_environment_build_due, rebuild_environment,
-    refresh_environment_modloader, verify_environment,
+    refresh_environment_folder_loader, verify_environment,
 };
 pub use cow::{CowBuildProgress, CowStatus, CowVerifyReport, should_link};
 /// Tests across the crate build an environment with the default options.

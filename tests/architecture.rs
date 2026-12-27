@@ -316,18 +316,15 @@ const CAPABILITY_FORBIDDEN_TOKENS: [&str; 11] = [
 /// of vocabulary reads.
 const FILES_THAT_NAME_A_GAME: [&str; 3] = ["adapter_codecs", "declared_names.rs", "test_support"];
 
-/// Names of one game's loaders, which only package data and plugins hold.
-const CAPABILITY_LOADER_TOKENS: [&str; 3] = ["cleo", "modloader", "mod loader"];
-
-/// Files that still spell one: a field or value of a published package file.
-const FILES_WITH_LOADER_TOKENS: [&str; 6] = [
-    "model/kinds.rs",
-    "package_store/adopt.rs",
-    "package_store/compatibility.rs",
-    "package_store/placement.rs",
-    "strategies/conflict.rs",
-    "strategies/load_order.rs",
+/// Loaders and tools of the mods of some games, and what their files are called: only package data
+/// and modules hold these.
+const TOOL_NAMES: [&str; 10] = [
+    "asi", "cleo", "enb", "enbseries", "mod loader", "modloader", "oiv", "open iv", "openiv", "reshade",
 ];
+
+/// The one file that may spell them: it gives a package, script or settings file from before the
+/// names of today.
+const FILE_OF_FORMER_NAMES: &str = "crates/sa-mod-manager-packages/src/published_names.rs";
 
 /// Lowercase text with every run of punctuation or whitespace folded to one
 /// space and padded at both ends, so whole-word tokens can be matched.
@@ -397,31 +394,34 @@ fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
     }
 }
 
+/// "The core should be able to deploy a CLEO script without knowing what CLEO is": a new loader or
+/// tool is a package, and no line of the program changes for it.
 #[test]
-fn capability_engines_leave_loader_names_to_packages()
+fn the_program_leaves_loader_and_tool_names_to_packages()
 {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/sa-mod-manager-packages/src");
-    for file in rust_files(&root)
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut named = Vec::new();
+    for (path, file) in program_files(root)
     {
-        let path = file.to_string_lossy().replace('\\', "/");
-        let is_listed = FILES_WITH_LOADER_TOKENS.iter().any(|name| path.ends_with(&format!("/src/{name}")));
-        if is_listed || is_test_file(&path)
+        if path == FILE_OF_FORMER_NAMES || is_test_file(&path)
         {
             continue;
         }
-        let text = fs::read_to_string(&file).expect("read capability source");
+        let text = fs::read_to_string(&file).expect("read a source file");
         for (number, line) in lines_of_the_program(&text)
         {
+            // `mod loader_rules;` is a module, not the name of a loader.
+            let is_module = line.trim_end().ends_with(';') && line.trim_start().trim_start_matches("pub ").starts_with("mod ");
             let words = words_of_code(line);
-            for token in CAPABILITY_LOADER_TOKENS
-            {
-                assert!(
-                    !words.contains(&format!(" {token} ")),
-                    "{path}:{number} names `{token}`; a loader's name belongs in its game's package"
-                );
-            }
+            named.extend(
+                TOOL_NAMES
+                    .iter()
+                    .filter(|name| return !is_module && words.contains(&format!(" {name} ")))
+                    .map(|name| return format!("{path}:{number} names `{name}`")),
+            );
         }
     }
+    assert!(named.is_empty(), "the name of a loader or tool belongs in its package: {named:#?}");
 }
 
 #[test]
@@ -961,7 +961,7 @@ const OPERATIONS_ON_ONE_PACKAGE_SET: [(&str, &str); 13] = [
     ("crates/sa-mod-manager-engine/src/workspace/preflight.rs", "preflight_profile"),
     ("crates/sa-mod-manager-engine/src/workspace/cow/build.rs", "build_environment_with_options_and_progress"),
     ("crates/sa-mod-manager-engine/src/workspace/cow/rebuild.rs", "rebuild_environment_with_options_and_progress"),
-    ("crates/sa-mod-manager-engine/src/workspace/cow/modloader_refresh.rs", "refresh_environment_modloader"),
+    ("crates/sa-mod-manager-engine/src/workspace/cow/folder_loader_refresh.rs", "refresh_environment_folder_loader"),
     ("crates/sa-mod-manager-engine/src/workspace/vfs_plan/profile_mounts.rs", "collect_vfs_mount_plan"),
     ("crates/sa-mod-manager-engine/src/workspace/vfs_engine/profile_launch.rs", "launch_profile_via_vfs"),
     // Its worker threads each hold the set of the thread that starts them.
@@ -1050,7 +1050,7 @@ fn lookups_read_the_shared_package_snapshot()
 /// no package strategy places.
 const GENERATED_FILE_WRITERS: [&str; 4] = [
     "crates/sa-mod-manager-engine/src/planning/copy_journal/deployment.rs",
-    "crates/sa-mod-manager-engine/src/planning/run/modloader/managed_profile.rs",
+    "crates/sa-mod-manager-engine/src/planning/run/folder_loader/managed_profile.rs",
     "crates/sa-mod-manager-engine/src/planning/run/profile_patches.rs",
     "crates/sa-mod-manager-engine/src/planning/run/semantic_merges.rs",
 ];

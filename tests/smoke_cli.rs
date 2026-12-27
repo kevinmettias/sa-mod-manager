@@ -422,7 +422,7 @@ fn an_external_package_game_is_discovered_and_placed_by_its_package()
     for (field, expected) in [
         ("/variants/0/strategies/placement", "destination-map"),
         ("/variants/0/strategies/deployment", "copy"),
-        ("/variants/0/strategies/load_order", "asi-alpha"),
+        ("/variants/0/strategies/load_order", "alphabetical"),
         ("/variants/0/strategies/conflict", "path"),
         ("/variants/0/strategies/launch", "exe"),
         ("/variants/0/strategies/saves", "rule-scan"),

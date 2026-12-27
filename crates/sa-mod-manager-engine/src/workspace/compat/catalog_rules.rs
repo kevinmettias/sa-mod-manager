@@ -1,6 +1,6 @@
 //! Evaluates the compatibility catalog's rules against a profile's enabled mods and applies the fixes they carry.
 
-use super::{Serialize, Path, BTreeSet, has_profile_file_ignore, state_directory, collect_files_recursive, OsStr, AppError, read_profile_json, read_modloader_overrides, write_modloader_overrides, write_profile_json_file, fs, unix_now, Write, profile_ids};
+use super::{Serialize, Path, BTreeSet, has_profile_file_ignore, state_directory, collect_files_recursive, OsStr, AppError, read_profile_json, read_priority_overrides, write_priority_overrides, write_profile_json_file, fs, unix_now, Write, profile_ids};
 use crate::model::{CompatRuleFixKind, CompatRuleKind, Severity};
 
 mod findings;

@@ -80,7 +80,7 @@ pub(super) fn missing_custom_strategy(
             .collect(),
         StrategyConcern::LoadOrder => crate::strategies::LoadOrderStrategy::ALL
             .iter()
-            .map(|strategy| strategy.policy_id())
+            .map(|strategy| strategy.id())
             .collect(),
         StrategyConcern::Placement => crate::strategies::PlacementStrategy::ALL
             .iter()

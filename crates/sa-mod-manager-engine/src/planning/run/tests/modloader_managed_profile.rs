@@ -2,7 +2,7 @@
 
 use crate::prelude::FixtureValue;
 use crate::test_support::LoaderGame;
-use super::super::{materialize_profile_for_run, modloader_run_profile};
+use super::super::{materialize_profile_for_run, loader_run_profile};
 use crate::prelude::*;
 use super::*;
 
@@ -158,7 +158,7 @@ fn no_modloader_mods_writes_no_profile_and_no_modprof()
 
     // No modloader mods -> no managed profile written, so nothing to activate.
     assert!(!game_root.join("modloader").join("modloader.ini").exists());
-    assert_eq!(modloader_run_profile(&game_root, "default"), None);
+    assert_eq!(loader_run_profile(&game_root, "default"), None);
     remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
 }
 
@@ -211,14 +211,14 @@ fn a_code_page_ini_still_selects_the_profiles_modloader_profile()
     // folder name hid that section, and the game was launched on the
     // player's own ModLoader profile, without the run's priorities.
     let game_root = test_root("code_page_launch_profile");
-    let modloader = game_root.join("modloader");
-    fs::create_dir_all(&modloader).fixture("create fixture");
+    let folder_loader = game_root.join("modloader");
+    fs::create_dir_all(&folder_loader).fixture("create fixture");
     let mut ini: Vec<u8> = b"[Folder.Config]\r\nProfile = Default\r\n\r\n[Profiles.SAMM_default.Priority]\r\n".to_vec();
     // literal: allow: the fixture bytes are a Cyrillic folder name as CP1251 writes it
     ini.extend([0xCC, 0xEE, 0xE9, b' ', 0xEC, 0xEE, 0xE4]);
     ini.extend(b" = 80\r\n");
-    fs::write(modloader.join("modloader.ini"), &ini).fixture("write fixture");
+    fs::write(folder_loader.join("modloader.ini"), &ini).fixture("write fixture");
 
-    assert_eq!(modloader_run_profile(&game_root, "default").as_deref(), Some("SAMM_default"));
+    assert_eq!(loader_run_profile(&game_root, "default").as_deref(), Some("SAMM_default"));
     remove_directory_if_exists(&game_root).fixture("remove fixture");
 }

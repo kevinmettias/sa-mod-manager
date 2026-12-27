@@ -112,7 +112,7 @@ pub struct ContentRulesSpec
     pub replace_only_hint: Option<String>,
     pub is_64_bit: bool,
     pub asset_families: Vec<AssetFamilySpec>,
-    pub modloader_overlay_folders: Vec<String>,
+    pub loader_overlay_folders: Vec<String>,
     pub user_data_suffixes: Vec<String>,
     pub user_data_names: Vec<String>,
     pub user_data_prefixes: Vec<String>,
@@ -163,6 +163,9 @@ pub struct ContentRulesSpec
 pub struct CompatibilitySpec
 {
     pub manual_payloads: Vec<ManualPayloadRuleSpec>,
+    /// Files that are a whole package of another tool. One that somebody tries to import is refused
+    /// with that tool's name, whatever game it is for.
+    pub containers: Vec<ManualPayloadRuleSpec>,
     pub installer_package_extensions: Vec<String>,
     pub tool_step_extensions: Vec<String>,
     pub content: ContentRulesSpec,
@@ -338,8 +341,9 @@ fn parse_addon_packs(table: &toml::Table, path: &Path) -> Result<AddonPacksSpec,
 
 /// Every field this file may have.
 const FIELDS: &KnownFields = &[
-    ("", &["manual_payload", "tool_steps", "content", "addon_packs"]),
+    ("", &["manual_payload", "container", "tool_steps", "content", "addon_packs"]),
     ("manual_payload", &["extensions", "tool", "reason"]),
+    ("container", &["extensions", "tool", "reason"]),
     ("tool_steps", &["installer_extensions", "tool_step_extensions"]),
     (
         "content",
@@ -347,7 +351,7 @@ const FIELDS: &KnownFields = &[
             "loose_overlay_folder", "loose_game_folders", "loose_extensions",
             "game_directories_below_root_only", "is_64_bit", "script_folders", "mod_root_folders",
             "install_mode_words", "replace_only_hint", "variant_folders",
-            "modloader_overlay_folders", "user_data_suffixes", "user_data_names",
+            "loader_overlay_folders", "user_data_suffixes", "user_data_names",
             "user_data_prefixes", "mergeable_files", "mergeable_suffixes",
             "override_only_loader_data", "baseline", "asset_family", "risk", "plugin_config_names",
             "script_replacement_suffixes", "image_replacement_suffixes",
@@ -363,27 +367,27 @@ const FIELDS: &KnownFields = &[
     ("addon_packs", &["official_folder", "archive", "list_file", "placeholder_folders", "message"]),
 ];
 
-pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
+/// The tables called `name`, each for the files of some extensions that another tool applies.
+fn parse_payload_rules(root: &toml::Table, path: &Path, name: &str) -> Result<Vec<ManualPayloadRuleSpec>, String>
 {
-    let root = parse_known_fields(path, FIELDS)?;
-    let mut manual_payloads = Vec::new();
+    let mut rules = Vec::new();
     let mut seen_extensions: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    if let Some(entries) = root.get("manual_payload")
+    if let Some(entries) = root.get(name)
     {
         let Some(entries) = entries.as_array() else
         {
-            return Err(format!("{} field `manual_payload` must be an array of tables", path.display()));
+            return Err(format!("{} field `{name}` must be an array of tables", path.display()));
         };
         for entry in entries
         {
             let Some(table) = entry.as_table() else
             {
-                return Err(format!("{} manual_payload entries must be tables", path.display()));
+                return Err(format!("{} {name} entries must be tables", path.display()));
             };
             let extensions = optional_string_list(table, "extensions")?;
             if extensions.is_empty()
             {
-                return Err(format!("{} manual_payload must declare extensions", path.display()));
+                return Err(format!("{} {name} must declare extensions", path.display()));
             }
             let mut normalized = Vec::with_capacity(extensions.len());
             for extension in extensions
@@ -396,14 +400,14 @@ pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec,
                         .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-')
                 {
                     return Err(format!(
-                        "{} manual_payload extension `{extension}` is not a file extension",
+                        "{} {name} extension `{extension}` is not a file extension",
                         path.display()
                     ));
                 }
                 if !seen_extensions.insert(lower.clone())
                 {
                     return Err(format!(
-                        "{} manual_payload extension `{lower}` is declared twice",
+                        "{} {name} extension `{lower}` is declared twice",
                         path.display()
                     ));
                 }
@@ -412,20 +416,28 @@ pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec,
             let tool = required_text(table, "tool")?.trim().to_string();
             if tool.is_empty()
             {
-                return Err(format!("{} manual_payload tool must not be empty", path.display()));
+                return Err(format!("{} {name} tool must not be empty", path.display()));
             }
             let reason = required_text(table, "reason")?.trim().to_string();
             if reason.is_empty()
             {
-                return Err(format!("{} manual_payload reason must not be empty", path.display()));
+                return Err(format!("{} {name} reason must not be empty", path.display()));
             }
-            manual_payloads.push(ManualPayloadRuleSpec {
+            rules.push(ManualPayloadRuleSpec {
                 extensions: normalized,
                 tool,
                 reason,
             });
         }
     }
+    return Ok(rules);
+}
+
+pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec, String>
+{
+    let root = parse_known_fields(path, FIELDS)?;
+    let manual_payloads = parse_payload_rules(&root, path, "manual_payload")?;
+    let containers = parse_payload_rules(&root, path, "container")?;
     let mut installer_package_extensions = Vec::new();
     let mut tool_step_extensions = Vec::new();
     if let Some(value) = root.get("tool_steps")
@@ -534,13 +546,13 @@ pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec,
             validate_discovery_name("variant folder", &folder)?;
             variant_folders.push(folder.to_ascii_lowercase());
         }
-        let mut modloader_overlay_folders = Vec::new();
+        let mut loader_overlay_folders = Vec::new();
         // domain-vocabulary: allow: package policy schema field name
-        for folder in optional_string_list(table, "modloader_overlay_folders")?
+        for folder in optional_string_list(table, "loader_overlay_folders")?
         {
             // domain-vocabulary: allow: package policy schema field name
-            validate_discovery_name("modloader overlay folder", &folder)?;
-            modloader_overlay_folders.push(folder.to_ascii_lowercase());
+            validate_discovery_name("loader overlay folder", &folder)?;
+            loader_overlay_folders.push(folder.to_ascii_lowercase());
         }
         let mut user_data_suffixes = Vec::new();
         for suffix in optional_string_list(table, "user_data_suffixes")?
@@ -875,7 +887,7 @@ pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec,
             replace_only_hint,
             is_64_bit,
             asset_families,
-            modloader_overlay_folders,
+            loader_overlay_folders,
             user_data_suffixes,
             user_data_names,
             user_data_prefixes,
@@ -916,18 +928,20 @@ pub(super) fn parse_compatibility_spec(path: &Path) -> Result<CompatibilitySpec,
         None
     };
     if manual_payloads.is_empty()
+        && containers.is_empty()
         && installer_package_extensions.is_empty()
         && tool_step_extensions.is_empty()
         && content == ContentRulesSpec::default()
         && addon_packs.is_none()
     {
         return Err(format!(
-            "{} declares no manual payload rules, tool steps, content rules or add-on pack layout",
+            "{} declares no manual payload rules, containers, tool steps, content rules or add-on pack layout",
             path.display()
         ));
     }
     return Ok(CompatibilitySpec {
         manual_payloads,
+        containers,
         installer_package_extensions,
         tool_step_extensions,
         content,

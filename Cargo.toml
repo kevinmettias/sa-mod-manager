@@ -32,6 +32,7 @@ members = [
     "crates/package-modules/gta-iv",
     "crates/package-modules/gta-sa",
     "crates/package-modules/gta-v",
+    "crates/package-modules/openiv-payloads",
     "crates/package-modules/runtime-loaders",
     "crates/package-modules/saints-row-2",
     "crates/package-modules/saints-row-3",

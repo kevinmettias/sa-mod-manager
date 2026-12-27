@@ -254,7 +254,7 @@ fn example_config_round_trips_through_serde()
         readme_auto_confidence: Some(SAMPLE_AUTO_CONFIDENCE),
         readme_review_confidence: Some(SAMPLE_REVIEW_CONFIDENCE),
         pending_run_watch_secs: Some(SAMPLE_WATCH_SECS),
-        modloader_order_prefix: Some(SAMPLE_ORDER_PREFIX),
+        loader_order_prefix: Some(SAMPLE_ORDER_PREFIX),
         component_rules: vec![ComponentRuleFile {
             component: "asi".to_string(),
             contains: Vec::new(),
@@ -306,7 +306,7 @@ fn example_config_round_trips_through_serde()
     assert!((resolved.readme_auto_confidence - SAMPLE_AUTO_CONFIDENCE).abs() < f32::EPSILON);
     assert!((resolved.readme_review_confidence - SAMPLE_REVIEW_CONFIDENCE).abs() < f32::EPSILON);
     assert_eq!(resolved.pending_run_watch_secs, SAMPLE_WATCH_SECS);
-    assert_eq!(resolved.modloader_order_prefix, SAMPLE_ORDER_PREFIX);
+    assert_eq!(resolved.loader_order_prefix, SAMPLE_ORDER_PREFIX);
     // Configured infrastructure checks round-trip and drop blank entries.
     assert_eq!(
         resolved.infrastructure_checks,
@@ -334,7 +334,7 @@ fn behavioral_tunables_default_and_clamp()
     let s = resolve_settings(SettingsFile::default(), empty_environment());
     assert!((s.readme_auto_confidence - DEFAULT_README_AUTO_CONFIDENCE).abs() < f32::EPSILON);
     assert_eq!(s.pending_run_watch_secs, DEFAULT_PENDING_RUN_WATCH_SECS);
-    assert_eq!(s.modloader_order_prefix, DEFAULT_MODLOADER_ORDER_PREFIX);
+    assert_eq!(s.loader_order_prefix, DEFAULT_LOADER_ORDER_PREFIX);
 
     // Out-of-range confidence is clamped; a zero interval falls back to default.
     let file = SettingsFile {
@@ -384,11 +384,11 @@ fn bundled_component_and_context_rules_are_declared_by_packages()
         .expect("CLEO plugin component rule");
     assert!(plugin.contains.iter().any(|known| known == "cleo_plugins"));
     assert!(plugin.suffixes.iter().any(|known| known == ".cleo"));
-    let modloader = rules
+    let folder_loader = rules
         .iter()
         .find(|rule| rule.component == Component::MODLOADER)
         .expect("ModLoader component rule");
-    assert!(modloader.contains.iter().any(|known| known == "modloader"));
+    assert!(folder_loader.contains.iter().any(|known| known == "modloader"));
 
     let context = sa_mod_manager_packages::vocabulary::context_rules_from_packages(&packages);
     assert!(context

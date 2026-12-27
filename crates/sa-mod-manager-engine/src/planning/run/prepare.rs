@@ -7,7 +7,7 @@ use super::managed_launch::{
 use super::materialization::materialize_profile_for_run_inner;
 use super::abandoned_runs::recover_abandoned_runs;
 use crate::workspace::RunSnapshot;
-use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, preflight_profile, ForceMode, launch_variant, profile_launch_executable, game_executable_path_for_launch, profile_launch_settings, acquire_run_lock, Activation, add_modloader_profile_argument, unix_now, Instant, GameLaunch};
+use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, preflight_profile, ForceMode, launch_variant, profile_launch_executable, game_executable_path_for_launch, profile_launch_settings, acquire_run_lock, Activation, add_folder_loader_profile_argument, unix_now, Instant, GameLaunch};
 
 /// How `prepare-run` should behave. Materializing without launching is the
 /// default: the user launches the game from Steam or the manager UI, then
@@ -17,7 +17,7 @@ use super::{Serialize, log_warn, log_info, ResolvedSavePolicy, Path, AppError, p
 pub struct PrepareRunOptions
 {
     pub launch: bool,
-    pub modloader_profile: bool,
+    pub writes_loader_profile: bool,
     /// Write `[Folder.Config] Profile = SAMM_<profile>` into the journaled
     /// `modloader.ini` so a plain Steam launch activates the managed profile.
     pub activate: bool,
@@ -40,7 +40,7 @@ impl Default for PrepareRunOptions
     {
         return Self {
             launch: false,
-            modloader_profile: true,
+            writes_loader_profile: true,
             activate: false,
             force: false,
             save_policy: None,
@@ -66,7 +66,7 @@ pub struct PrepareRunReport
     /// start with for `ModLoader` to apply the run's priorities and ignore
     /// lists (`-modprof SAMM_<profile>`). Empty when the run launched the
     /// game, activated its `ModLoader` profile, or wrote none.
-    pub(crate) modloader_launch_args: Vec<String>,
+    pub(crate) loader_launch_args: Vec<String>,
 }
 
 pub fn prepare_run(
@@ -156,16 +156,16 @@ pub fn prepare_run(
         // The run wrote its ModLoader settings into a managed profile that
         // only `-modprof` (or `--activate`) makes ModLoader use; started any
         // other way, the game loads the mods by ModLoader's own profile.
-        let mut modloader_launch_args = Vec::new();
-        if options.modloader_profile && !options.activate
+        let mut loader_launch_args = Vec::new();
+        if options.writes_loader_profile && !options.activate
         {
-            add_modloader_profile_argument(game_root, profile_name, &mut modloader_launch_args);
+            add_folder_loader_profile_argument(game_root, profile_name, &mut loader_launch_args);
         }
-        if !modloader_launch_args.is_empty()
+        if !loader_launch_args.is_empty()
         {
             log_warn!(
                 "start the game with `{}` for the loader to apply this run's priorities and ignore lists, or rerun with --activate to make it the loader's active profile",
-                modloader_launch_args.join(" ")
+                loader_launch_args.join(" ")
             );
         }
         log_info!(
@@ -178,7 +178,7 @@ pub fn prepare_run(
             overrides: preflight.overrides,
             launched: false,
             launch_args: Vec::new(),
-            modloader_launch_args,
+            loader_launch_args,
         });
     }
     let (mut launch_args, launch_env) = launch_settings.unwrap_or_default();
@@ -188,9 +188,9 @@ pub fn prepare_run(
     // unless the user's own launch args already choose a ModLoader mode. `-nomods`,
     // `-mod`, and `-modprof` are mutually exclusive (nomods > modprof > mod), so a
     // second `-modprof` would be dead; respect the explicit choice instead.
-    if options.modloader_profile
+    if options.writes_loader_profile
     {
-        add_modloader_profile_argument(game_root, profile_name, &mut launch_args);
+        add_folder_loader_profile_argument(game_root, profile_name, &mut launch_args);
     }
     let started_unix = unix_now();
     let launched = Instant::now();
@@ -254,7 +254,7 @@ pub fn prepare_run(
         overrides: preflight.overrides,
         launched: true,
         launch_args,
-        modloader_launch_args: Vec::new(),
+        loader_launch_args: Vec::new(),
     };
     finish_launched_run(launch_result, rollback_result, &journal_path)?;
     return Ok(report);

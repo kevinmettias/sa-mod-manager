@@ -335,10 +335,11 @@ fn payloads_with_runtime_files_are_bootstrap_roots()
     executable.file_paths = vec!["GTA5.exe".to_string()];
     assert_eq!(target_kind(&executable, &placement), TargetKind::BOOTSTRAP);
 
+    // Without a game nothing says where a plugin goes, so it stays the kind of content it is.
     let ordinary = candidate_with(Component::ASI);
     assert_eq!(
         target_kind(&ordinary, &placement),
-        TargetKind::custom(crate::prelude::DestinationId::parse("asi").expect("destination id"))
+        TargetKind::custom(crate::prelude::DestinationId::parse("plugin").expect("destination id"))
     );
 }
 

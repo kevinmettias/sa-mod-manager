@@ -12,7 +12,7 @@ mod staleness;
 mod verification;
 mod rebuild;
 mod launch;
-mod modloader_refresh;
+mod folder_loader_refresh;
 mod deployment_strategy;
 
 /// Fixture values: the environment under judgment is what these name.

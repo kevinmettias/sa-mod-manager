@@ -56,21 +56,21 @@ impl fmt::Display for Severity
 pub enum AdoptStyle
 {
     Loose,
-    Modloader,
+    LoaderTree,
     ModsTree,
 }
 
 impl AdoptStyle
 {
     pub const ALL: [AdoptStyle; 3] =
-        [AdoptStyle::Loose, AdoptStyle::Modloader, AdoptStyle::ModsTree];
+        [AdoptStyle::Loose, AdoptStyle::LoaderTree, AdoptStyle::ModsTree];
 
     pub fn id(self) -> &'static str
     {
         return match self
         {
             AdoptStyle::Loose => "loose",
-            AdoptStyle::Modloader => "modloader", // domain-vocabulary: allow: host mechanism id selected by package data
+            AdoptStyle::LoaderTree => "loader-tree",
             AdoptStyle::ModsTree => "mods-tree",
         };
     }

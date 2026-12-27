@@ -97,7 +97,7 @@ pub fn should_link(relative: &Path, bytes: u64) -> bool
 /// Mod folders of the game's loader not requested by the profile are left out
 /// of the environment; the profile's overlay supplies its own. The loader's
 /// state folders and the files directly in its folder (its config) are kept.
-pub(super) fn is_skipping_base_modloader(relative: &Path, loader_folders: &crate::planning::LoaderFolders) -> bool
+pub(super) fn is_skipping_base_folder_loader(relative: &Path, loader_folders: &crate::planning::LoaderFolders) -> bool
 {
     let path = relative.to_string_lossy();
     // Only a file inside a mod's folder has a separator left here.

@@ -12,11 +12,11 @@ use super::{PackageEntry, EntryClassificationState, BTreeMap, BTreeSet, normaliz
 /// `dlcpacks/<name>/dlc.rpf` are two add-ons), so the rule is San Andreas's.
 pub(in crate::planning::analysis) fn mark_identical_payload_siblings(
     entries: &[PackageEntry],
-    uses_modloader_runtime: bool,
+    uses_folder_loader: bool,
     state: &mut EntryClassificationState,
 )
 {
-    if !uses_modloader_runtime
+    if !uses_folder_loader
     {
         return;
     }

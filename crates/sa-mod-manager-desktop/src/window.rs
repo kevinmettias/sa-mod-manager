@@ -41,7 +41,7 @@ mod frame_update;
 mod save_watch;
 mod display_labels;
 
-pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, OivInputs, UiInputs};
+pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};
 pub(super) use self::mod_details::{ModDetailsTab, ModDetailsEdits, ModDetailsView};
 pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
@@ -294,13 +294,13 @@ pub(super) struct ManagerWindow
     /// Cached content/conflict index and active filter state for the selected profile.
     pub(super) content: UiContentView,
     /// ModLoader's own per-folder priorities, read alongside a content scan.
-    pub(super) modloader_priorities: Option<ModLoaderPriorities>,
+    pub(super) folder_priorities: Option<FolderLoaderPriorities>,
     /// Game-folder files under mod areas that no enabled mod owns (MO2's
     /// "overwrite"), computed during a content scan.
     pub(super) overwrite_files: Vec<String>,
     /// Summary of the last run's `modloader.log` (what ModLoader actually loaded
     /// or failed to), read alongside a content scan. `None` until scanned.
-    pub(super) modloader_log: Option<ModLoaderLogSummary>,
+    pub(super) loader_log: Option<FolderLoaderLogSummary>,
     /// CLEO health for the installed game folder (blacklisted plugins, FXT key
     /// conflicts, per-script missing-plugin/capability issues), read alongside a
     /// content scan. `None` until scanned.
@@ -349,7 +349,7 @@ pub(super) struct ManagerWindow
     pub(super) thumbnails: ThumbnailCache,
     /// Per-profile ModLoader priority overrides (folder → priority; 0 = disabled
     /// in ModLoader), applied to modloader.ini on demand.
-    pub(super) modloader_overrides: BTreeMap<String, i32>,
+    pub(super) priority_overrides: BTreeMap<String, i32>,
     /// Load-order separators (labeled group dividers) for the selected profile.
     pub(super) separators: Vec<Separator>,
     /// Ids of separators whose sections are collapsed in the list (UI-only).

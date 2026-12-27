@@ -24,7 +24,7 @@ pub struct ScriptRuntimeLayout
     pub config_file: Option<PathBuf>,
     pub(crate) opcode_database: Option<PathBuf>,
     pub log: Option<PathBuf>,
-    pub(crate) asi_names: Vec<String>,
+    pub(crate) library_names: Vec<String>,
     pub(crate) generations: Vec<GenerationLayout>,
     pub(crate) plugin_extension: Option<String>,
     pub(crate) blacklisted_plugins: Vec<String>,
@@ -108,7 +108,7 @@ fn layout_payload(layout: &ScriptRuntimeLayout) -> serde_json::Value
         "config_file": optional_slash_path(layout.config_file.as_deref()),
         "opcode_database": optional_slash_path(layout.opcode_database.as_deref()),
         "log": optional_slash_path(layout.log.as_deref()),
-        "asi_names": layout.asi_names,
+        "library_names": layout.library_names,
         "blacklisted_plugins": layout.blacklisted_plugins,
         "bundled_plugins": layout.bundled_plugins,
         "script_extensions": layout.script_extensions,
@@ -189,11 +189,11 @@ pub fn script_runtime_layout(game_root: &Path) -> Option<ScriptRuntimeLayout>
         })
         .collect();
     let in_folder = |file: Option<&str>| return file.map(|file| return folder.join(file));
-    let mut asi_names = vec![runtime.asi.clone()];
-    let lower = runtime.asi.to_ascii_lowercase();
-    if !asi_names.contains(&lower)
+    let mut library_names = vec![runtime.library.clone()];
+    let lower = runtime.library.to_ascii_lowercase();
+    if !library_names.contains(&lower)
     {
-        asi_names.push(lower);
+        library_names.push(lower);
     }
     return Some(ScriptRuntimeLayout {
         name: runtime.name.clone(),
@@ -206,7 +206,7 @@ pub fn script_runtime_layout(game_root: &Path) -> Option<ScriptRuntimeLayout>
         config_file: in_folder(runtime.config_file.as_deref()),
         opcode_database: in_folder(runtime.opcode_database.as_deref()),
         log: in_folder(runtime.log_file.as_deref()),
-        asi_names,
+        library_names,
         generations,
         plugin_extension: runtime.plugin_extension.clone(),
         blacklisted_plugins: runtime.blacklisted_plugins.clone(),

@@ -389,7 +389,7 @@ pub(in crate::actions) struct LaunchProfileRequest<'a>
 /// `prepare-run --launch` activates it.
 pub(in crate::actions) fn launch_arguments_after_run(game_root: &Path, profile: &str, mut launch_args: Vec<String>) -> Vec<String>
 {
-    crate::planning::add_modloader_profile_argument(game_root, profile, &mut launch_args);
+    crate::planning::add_folder_loader_profile_argument(game_root, profile, &mut launch_args);
     return launch_args;
 }
 

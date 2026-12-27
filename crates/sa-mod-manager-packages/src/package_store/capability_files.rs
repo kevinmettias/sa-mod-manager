@@ -3,7 +3,7 @@
 
 use crate::prelude::*;
 
-const CAPABILITY_FILES: [(&str, &str); 30] = [
+const CAPABILITY_FILES: [(&str, &str); 32] = [
     ("game", "game.toml"),
     ("readme", "readme.toml"),
     ("compatibility", "compatibility.toml"),
@@ -34,6 +34,8 @@ const CAPABILITY_FILES: [(&str, &str); 30] = [
     ("adopt", "adopt.toml"),
     ("launch", "launch.toml"),
     ("special-k", "special-k.toml"),
+    ("tool-package", "tool-package.toml"),
+    ("graphics-overlays", "graphics-overlays.toml"),
 ];
 
 /// Validate declared capabilities against files and return the files of any

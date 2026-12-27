@@ -2,9 +2,9 @@
 
 use super::{TargetKind, InstallCandidate, PathBuf, normalize_path, SourceShape, PlanPlacement};
 
-/// The typed placement destination a candidate installs as. Content routes
-/// come from the candidate's open strategy id (declared by package component
-/// rules); runtime-gated destinations fall back through the package's declared
+/// The typed placement destination a candidate installs as. The candidate's
+/// component rule names a content route, and the game's package says which of
+/// its destinations takes it; runtime-gated destinations fall back through the package's declared
 /// runtime policy.
 pub(super) fn target_kind(candidate: &InstallCandidate, placement: &PlanPlacement) -> TargetKind
 {
@@ -19,7 +19,7 @@ pub(super) fn target_kind(candidate: &InstallCandidate, placement: &PlanPlacemen
     }
     let kind = match candidate.target.destination_id()
     {
-        Some(id) => TargetKind::custom(id),
+        Some(route) => placement.kind_of_route(&route),
         None => TargetKind::DIRECT_MANAGED,
     };
     return placement.resolve_target_kind(kind);

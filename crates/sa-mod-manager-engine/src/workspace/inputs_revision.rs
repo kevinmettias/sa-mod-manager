@@ -116,8 +116,8 @@ fn inputs_revision_by(game_root: &Path, profile_name: &str, form: RevisionForm<'
             hasher.update(in_place_fingerprint(&source).as_bytes());
         }
     }
-    hasher.update(b"\nmodloader-priority\n");
-    let overrides_path_value = super::modloader_priority::overrides_path(&state, profile_name);
+    hasher.update(sa_mod_manager_packages::published_names::PRIORITY_FINGERPRINT_HEADING);
+    let overrides_path_value = super::loader_priority::overrides_path(&state, profile_name);
     if let Ok(bytes) = fs::read(overrides_path_value)
     {
         hasher.update(&bytes);

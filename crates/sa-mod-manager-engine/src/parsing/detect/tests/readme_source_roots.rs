@@ -51,7 +51,7 @@ fn a_copy_of_a_loader_container_installs_its_named_folder()
     let plan = crate::prelude::build_install_plan(&report, &options);
     let loader = game
         .join("modloader")
-        .join(crate::settings::modloader_folder_name(&plan.package_id));
+        .join(crate::settings::mod_folder_name(&plan.package_id));
     let sources: Vec<&str> = plan
         .operations
         .iter()

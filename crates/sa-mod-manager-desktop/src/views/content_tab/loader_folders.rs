@@ -3,14 +3,14 @@
 //! between folders.
 
 use eframe::egui;
-use super::{ContentViewContext, ModLoaderLogSummary, UI_SMALL_GAP, ContentEntry, modloader_conflicts, CONTENT_GRID_COLUMNS};
+use super::{ContentViewContext, FolderLoaderLogSummary, UI_SMALL_GAP, ContentEntry, loader_conflicts, CONTENT_GRID_COLUMNS};
 
 /// A compact "what ModLoader actually did last run" panel from `modloader.log`:
 /// the version banner, and any lines that read as errors/warnings. Best-effort —
 /// the log is free text — so it is framed as a reality check, not authoritative.
-pub(in crate::views) fn content_modloader_log_summary(
+pub(in crate::views) fn content_folder_loader_log_summary(
     ui: &mut egui::Ui,
-    log: &ModLoaderLogSummary,
+    log: &FolderLoaderLogSummary,
     loader_label: &str,
     conflict_color: egui::Color32,
 )
@@ -66,9 +66,9 @@ pub(in crate::views) fn loader_folder_panels(
 {
     let loader_folders = context.categories.loader_folders();
     let loader_label = loader_folders.label();
-    if let Some(log) = context.modloader_log
+    if let Some(log) = context.loader_log
     {
-        content_modloader_log_summary(ui, log, loader_label, context.conflict_color);
+        content_folder_loader_log_summary(ui, log, loader_label, context.conflict_color);
     }
     match context.priorities
     {
@@ -91,7 +91,7 @@ pub(in crate::views) fn loader_folder_panels(
     // file tables below — ModLoader resolves them by priority at runtime. Surface
     // them explicitly, since this is the conflict class the viewer exists to show.
     let effective_priorities = context.priorities.cloned().unwrap_or_default();
-    let conflicts = modloader_conflicts(rows, &effective_priorities, loader_folders);
+    let conflicts = loader_conflicts(rows, &effective_priorities, loader_folders);
     if !conflicts.is_empty()
     {
         // Mergeable data files (handling.cfg, *.ide…) are soft: ModLoader combines

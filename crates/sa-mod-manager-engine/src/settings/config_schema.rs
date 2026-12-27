@@ -20,7 +20,7 @@ pub(super) struct SettingsFile
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) pending_run_watch_secs: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) modloader_order_prefix: Option<u32>,
+    pub(super) loader_order_prefix: Option<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(super) component_rules: Vec<ComponentRuleFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

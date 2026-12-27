@@ -2,7 +2,9 @@
 //! the host's vocabulary.
 
 use super::{PackageSet, extend_unique};
-use crate::package_store::{ContentCategoriesSpec, GameMetadataSpec, ShapesSpec};
+use crate::package_store::{
+    ContentCategoriesSpec, GameMetadataSpec, GraphicsOverlay, ManualPayloadRuleSpec, ShapesSpec,
+};
 use crate::model::{ContentCategoryRule, PackageShapeRule, PackageShapeRuleKind};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, PoisonError};
@@ -26,6 +28,10 @@ pub struct PackageVocabulary
     /// The spelling of an acronym in a readable name, by its lowercased form
     /// without spaces.
     pub acronyms: BTreeMap<String, String>,
+    /// The tools that change the picture of any game, each name once.
+    pub graphics_overlays: Vec<GraphicsOverlay>,
+    /// The files that are a whole package of another tool.
+    pub containers: Vec<ManualPayloadRuleSpec>,
     pub(crate) vortex_aliases: BTreeMap<String, Vec<String>>,
 }
 
@@ -108,6 +114,13 @@ fn gather(packages: &PackageSet) -> PackageVocabulary
         {
             vocabulary.add_categories(categories);
         }
+        for overlay in &package.graphics_overlays
+        {
+            if !vocabulary.graphics_overlays.iter().any(|known| return known.name == overlay.name)
+            {
+                vocabulary.graphics_overlays.push(overlay.clone());
+            }
+        }
         if let Some(metadata) = &package.metadata
         {
             vocabulary.add_vortex_aliases(metadata);
@@ -116,6 +129,7 @@ fn gather(packages: &PackageSet) -> PackageVocabulary
         if let Some(compatibility) = &package.compatibility
         {
             let content = &compatibility.content;
+            extend_unique(&mut vocabulary.containers, &compatibility.containers);
             extend_unique(&mut vocabulary.archive_extensions, &content.archive_extensions);
             extend_unique(
                 &mut vocabulary.streamed_asset_extensions,

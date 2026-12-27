@@ -201,8 +201,8 @@ impl ManagerWindow
     {
         // Snapshot counts first so the borrow on `self.*` is released before a
         // click mutates `self.tab`/`self.content.category`.
-        let modloader = self
-            .modloader_log
+        let folder_loader = self
+            .loader_log
             .as_ref()
             .map(|log| (log.is_clean(), log.errors.len(), log.warnings.len()));
         let scripts = self.script_diagnostics.as_ref().map(|diag| {
@@ -224,7 +224,7 @@ impl ManagerWindow
             .map(|category| return category.label())
             .unwrap_or_else(|| return "Scripts".to_string());
 
-        let modloader_jump = match modloader {
+        let folder_loader_jump = match folder_loader {
             None => {
                 ui.weak(format!("{loader_label}: run Analyze"));
                 false
@@ -242,7 +242,7 @@ impl ManagerWindow
                 .on_hover_text(format!("Open the {loader_label} viewer"))
                 .clicked(),
         };
-        if modloader_jump && let Some(category) = loader_category
+        if folder_loader_jump && let Some(category) = loader_category
         {
             self.content.category = Some(category);
             self.tab = UiTab::Content;

@@ -181,7 +181,7 @@ pub(super) fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(
     }
     let mut profile = None;
     let mut launch = false;
-    let mut modloader_profile = true;
+    let mut writes_loader_profile = true;
     let mut activate = false;
     let mut force = false;
     let mut json = false;
@@ -193,7 +193,7 @@ pub(super) fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(
             "--launch" => launch = true,
             "--no-launch" => launch = false,
             // domain-vocabulary: allow: stable CLI flag name
-            "--no-modloader-profile" => modloader_profile = false,
+            "--no-loader-profile" => writes_loader_profile = false,
             "--activate" => activate = true,
             "--no-activate" => activate = false,
             "--force" => force = true,
@@ -230,7 +230,7 @@ pub(super) fn handle_prepare_run_command(mut arguments: Vec<String>) -> Result<(
         &profile_name,
         PrepareRunOptions {
             launch,
-            modloader_profile,
+            writes_loader_profile,
             activate,
             force,
             save_policy: Some(policy),
@@ -264,7 +264,7 @@ pub(super) fn print_prepare_run_report(report: &PrepareRunReport, format: Report
 
 pub(super) fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(), AppError>
 {
-    let keep_modloader_ini = arguments.iter().any(|argument| argument == "--keep-ini");
+    let keep_loader_config = arguments.iter().any(|argument| argument == "--keep-ini");
     arguments.retain(|argument| argument != "--keep-ini");
     let mut cursor = CliArguments::new(arguments);
     let journal = cursor.required("journal path")?;
@@ -273,7 +273,7 @@ pub(super) fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(
     // Hold the run lock through cleanup so a concurrent prepare-run cannot start
     // while files/journal entries are being removed.
     let _run_lock = acquire_run_lock(&game_root)?;
-    validate_rollback_plugins(&game_root, &journal_path, true, keep_modloader_ini)?;
+    validate_rollback_plugins(&game_root, &journal_path, true, keep_loader_config)?;
     if let Err(err) = observe_saves_for_journal(&game_root, &journal_path)
     {
         log_warn!("could not record save provenance (continuing): {err}");
@@ -282,7 +282,7 @@ pub(super) fn handle_cleanup_run_command(mut arguments: Vec<String>) -> Result<(
         &journal_path,
         &game_root,
         RollbackOptions {
-            keep_modloader_ini,
+            keep_loader_config,
             ..RollbackOptions::for_cleanup(&journal_path)
         },
     );

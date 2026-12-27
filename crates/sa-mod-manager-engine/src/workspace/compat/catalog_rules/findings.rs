@@ -64,7 +64,7 @@ pub(in crate::workspace::compat) fn priority_order_evidence(
 {
     let above = rule.above.as_deref()?;
     let below = rule.below.as_deref()?;
-    let priorities = super::super::super::modloader_priority::profile_modloader_priorities(game_root, profile_name)?;
+    let priorities = super::super::super::loader_priority::profile_folder_loader_priorities(game_root, profile_name)?;
     let above_priority = folders_named_by(&priorities, above).first().map(|(_, value)| *value);
     let below_priority = folders_named_by(&priorities, below).first().map(|(_, value)| *value);
     let (Some(above_priority), Some(below_priority)) = (above_priority, below_priority)
@@ -83,7 +83,7 @@ pub(in crate::workspace::compat) fn priority_order_evidence(
 
 /// The ModLoader folders, with their priorities, that a `priority_above` rule
 /// names by `fragment`: every folder whose name contains it.
-pub(in crate::workspace::compat) fn folders_named_by(priorities: &crate::planning::ModLoaderPriorities, fragment: &str) -> Vec<(String, i32)>
+pub(in crate::workspace::compat) fn folders_named_by(priorities: &crate::planning::FolderLoaderPriorities, fragment: &str) -> Vec<(String, i32)>
 {
     let fragment = fragment.to_lowercase();
     return priorities

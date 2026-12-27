@@ -84,7 +84,7 @@ strategies:
 | placement | `destination-map` | all adapter packages |
 | deployment | `copy` (journaled) | all adapter packages |
 | load order | `profile` / `alphabetical` / `none` | SA / GTA IV, GTA V / Saints Row |
-| conflict | `modloader-virtual` / `path` | SA / GTA IV, GTA V, Saints Row |
+| conflict | `resource-identity` / `path` | SA / GTA IV, GTA V, Saints Row |
 | launch | `exe` | all adapter packages |
 | saves | `rule-scan` | all adapter packages |
 | bootstrap | `verification-rules` | all adapter packages |
@@ -94,14 +94,14 @@ Placement, overlay and unknown-folder routing execute the package's
 locations, scanning, snapshots and in-tree user data execute `saves.toml`
 through `SaveStrategy::RuleScan`; bootstrap verification executes
 `bootstrap.toml` through `BootstrapStrategy::VerificationRules`; conflict
-behavior resolves through `ConflictStrategy` (`modloader-virtual` merges shared
+behavior resolves through `ConflictStrategy` (`resource-identity` merges shared
 game resources, `path` does not); load order resolves through
 `LoadOrderStrategy`; launch resolution and deployment materialization resolve
 `LaunchStrategy` and `DeploymentStrategy`.
 
 Every built-in load-order strategy deploys the user's own order: ascending
 numeric `load_order`, equal numbers alphabetically by id. That includes
-`alphabetical` (`asi-alpha`): it names how the game's loader starts plugins, and
+`alphabetical`: it names how the game's loader starts plugins, and
 it settles entries the user left on one number, but it never overrides the
 numbers. An import puts each new mod last and every reordering command writes
 contiguous numbers, so they always carry a choice; sorting by id instead would
@@ -187,7 +187,7 @@ Packages for several games are loaded side by side, so
   install or save folder around the file, then the save rules, save layouts and
   archive extensions the packages declare, then the plugins' own reading of the
   bytes. Several owners are an error that names them; `--game <folder>` chooses.
-- **A tool's operation** (Special K, `modloader.ini`, the CLEO inventory) may
+- **A tool's operation** (Special K, `modloader.ini`, the CLEO inventory, OpenIV's `.oiv`) may
   come from any loaded package. When several ship it, the game it is asked about
   answers with its own.
 
@@ -268,7 +268,8 @@ Under `<game-root>/.sa-mod-manager/`:
 - `save-backups/` — snapshots (configurable elsewhere).
 - `local-packages/` — adopted in-place manifests (no copies).
 - `downloads/` — explicit fetch staging and results.
-- `oiv/` — generated OpenIV package scaffolds (never applied automatically).
+- `oiv/` — packages made for OpenIV, never applied automatically. The folder is named after the
+  extension of the tool's packages, which its `tool-package.toml` says.
 - `logs/sa-mod-manager.log`.
 - `instances.json` (per-user, outside the game root) — registered installs.
 
@@ -330,12 +331,22 @@ Groups are skipped unless chosen at import; their contents collapse to one
 manual step per choice. Docs/example/template folders and filesystem metadata
 (`desktop.ini`, `Thumbs.db`) are never payload.
 
-`build_install_plan` turns a report into `InstallOperation`s. Target routing is
-adapter-aware: SA uses ModLoader/CLEO bootstrap destinations; GTA IV routes
-ASI/plugin content to `plugins/`, script content to `scripts/`, proxy DLLs to
-the root, and preserves package trees that start with `update/`, `common`,
-`pc`, `platform`, `TLAD`, `TBoGT`, `EFLC`, `GTAIV`, `plugins` or `scripts`;
-Saints Row content is loose under the game root. Placement is resolved once per
+`build_install_plan` turns a report into `InstallOperation`s. Three things are
+kept apart:
+
+1. **What the content is.** A component rule names a kind: `plugin`, `script`,
+   `mod-content`. The shared package `component-recognition` holds the rules
+   that every game shares, and names no game's folder.
+2. **Where it goes.** `[routes]` in the `placement.toml` of the game gives each
+   kind one of that game's own `[destinations]`: a `plugin` goes to `asi` in all
+   three GTA games, which is the game folder in San Andreas and `plugins/` in
+   GTA IV. Only San Andreas has the destinations `modloader` and `cleo`.
+   `[overlay]` keeps package trees of the game (`update/`, `common`, `TLAD`).
+3. **How it gets there.** The deployment strategy copies, links or overlays, and
+   knows neither of the two.
+
+An id that a game had before stays in its `[aliases]`, so a mod imported under it
+still finds its destination. Placement is resolved once per
 plan as a `PlanPlacement` (the destination map of the game's package) and
 passed through the plan build and readme contexts.
 
@@ -392,16 +403,24 @@ dependency only where the package has none. Shared packages such as
 `runtime-loaders`, `patch-payloads` or `volition-vpp` claim no game folder. A
 missing, mismatched or circular dependency refuses the package.
 
+The program spells no loader, script library or archive tool either: what they are
+called and what their files look like is package data, and what their formats mean
+is in a module. `tests/architecture.rs` checks every line of the program for this.
+One file is excused, `published_names.rs`: it gives packages, settings, scripts and
+module requests from before the names of today. Steam, Nexus, Vortex and Special K
+are named, because they serve any game and are integrations of the program itself.
+
 A capability the host does not know is accepted as an extension when the
 package has `<id>.toml` or `<id>.json`. The host checks that the file can be
 read and passes it to the package's plugins.
 
-Archive packaging outside that flow is explicit: `oiv export` writes an OpenIV
-package scaffold from a mod's source and never edits the game; dependency
+Archive packaging outside that flow is explicit: `tool-package export` writes a
+package for the game's modding tool from a mod's source and never edits the game;
+the format belongs to the package with that tool's `tool-package.toml`. Dependency
 fetching is catalog/URL-explicit and hash-verified.
 
 The UI mirrors the descriptors: the Game tab renders the discovered adapter,
-variants, strategy ids, placement rules and dependency status; the ModLoader tab
+variants, strategy ids, placement rules and dependency status; the tab of the folder loader
 appears for a game whose package has a runtime with the capability
 `folder-priorities`.
 

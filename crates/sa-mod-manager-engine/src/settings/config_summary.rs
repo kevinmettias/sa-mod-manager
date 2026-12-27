@@ -24,7 +24,7 @@ pub fn config_summary() -> serde_json::Value
         "readme_review_confidence": settings.readme_review_confidence,
         "pending_run_watch_secs": settings.pending_run_watch_secs,
         // domain-vocabulary: allow: configuration schema field key
-        "modloader_order_prefix": settings.modloader_order_prefix,
+        "loader_order_prefix": settings.loader_order_prefix,
         "update_check_scope": settings.update.scope,
         "update_check_on_start": settings.update.on_start,
         "update_check_interval_minutes": settings.update.interval_minutes,

@@ -30,12 +30,12 @@ fn modloader_prune_waits_for_a_live_run()
     ];
 
     let live_run = acquire_run_lock(&root).fixture("a run is live");
-    let refused = handle_modloader_command(arguments.clone());
+    let refused = handle_folder_loader_command(arguments.clone());
     assert!(refused.is_err(), "prune waits for the live run");
     assert_eq!(fs::read_to_string(&ini).fixture("read ini"), original, "modloader.ini is untouched");
     drop(live_run);
 
-    handle_modloader_command(arguments).fixture("prune once the run ends");
+    handle_folder_loader_command(arguments).fixture("prune once the run ends");
     assert!(!fs::read_to_string(&ini).fixture("read ini").contains("SAMM_gone"));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

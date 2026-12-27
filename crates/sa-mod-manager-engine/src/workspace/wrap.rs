@@ -265,7 +265,7 @@ mod tests
 
         let plan = build_install_plan(&report, &options);
 
-        let own = root.join("modloader").join(crate::settings::modloader_folder_name("other"));
+        let own = root.join("modloader").join(crate::settings::mod_folder_name("other"));
         let mut targets: Vec<PathBuf> = plan.operations.iter().map(|operation| operation.target_root.clone()).collect();
         targets.sort();
         assert_eq!(targets, vec![own.clone(), own.join("gta3.img")]);

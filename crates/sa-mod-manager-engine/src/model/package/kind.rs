@@ -79,30 +79,6 @@ fn is_volume_number(value: &str) -> bool
     return !value.is_empty() && value.chars().all(|character| character.is_ascii_digit());
 }
 
-/// A container the manager deliberately hands to an external tool. The import
-/// gate names the tool instead of reporting a generic unsupported type.
-pub struct ExternalContainer
-{
-    pub tool: &'static str,
-    pub(crate) guidance: &'static str,
-}
-
-/// Known archive/package formats the manager never imports, keyed by file
-/// extension. Game packages may declare tool-specific containers through
-/// `manual_payload` rules; this remains the generic fallback for wholesale
-/// packfile containers.
-pub fn external_container(extension: &str) -> Option<ExternalContainer>
-{
-    return match extension.to_ascii_lowercase().as_str()
-    {
-        "vpp_pc" => Some(ExternalContainer {
-            tool: "the game's own packfile tools",
-            guidance: "packfiles are replaced with the game's own tools",
-        }),
-        _ => None,
-    };
-}
-
 impl fmt::Display for Kind
 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result
@@ -121,17 +97,6 @@ impl fmt::Display for Kind
 mod tests
 {
     use super::*;
-
-    #[test]
-    fn generic_external_container_names_its_tool()
-    {
-        assert_eq!(
-            external_container("vpp_pc").map(|container| container.tool),
-            Some("the game's own packfile tools")
-        );
-        assert!(external_container("zip").is_none());
-        assert!(external_container("").is_none());
-    }
 
     #[test]
     fn multi_volume_names_identify_the_first_and_later_parts()

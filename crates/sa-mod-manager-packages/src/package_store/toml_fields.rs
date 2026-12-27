@@ -155,10 +155,11 @@ pub(super) fn parse_toml_table(path: &Path) -> Result<toml::Table, String>
     let text = fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
     let parsed: toml::Value = toml::from_str(&text)
         .map_err(|err| format!("invalid {}: {err}", path.display()))?;
-    let toml::Value::Table(root) = parsed else
+    let toml::Value::Table(mut root) = parsed else
     {
         return Err(format!("{} is not a TOML table", path.display()));
     };
+    crate::published_names::update_package_file(path, &mut root);
     return Ok(root);
 }
 

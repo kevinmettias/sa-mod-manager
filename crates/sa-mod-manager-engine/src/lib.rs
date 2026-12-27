@@ -50,7 +50,7 @@ mod prelude
         InstallCandidate, InstallOperation, InstallPlan, ManifestInstallRoot, ModConfigJson, PlanPlacement,
         TargetStrategy, ModDisplayRecord, ProfileDisplay, humanize_mod_name, profile_display, repair_mojibake,
         summarize_text, DeclaredDependency, ManualPayload, ModInstallRootJson, NestedArchiveInfo, PackageEntry,
-        PackageKind, PackageMetadata, PackageRef, MultiVolumePart, external_container, multi_volume_part,
+        PackageKind, PackageMetadata, PackageRef, MultiVolumePart, multi_volume_part,
         PackageReport, PackageShape, PackageSummary, classify_package_shape, PlanBuildCollections,
         PlanBuildContext, ProfileJson, ProfileModActivation, ProfileModEntry, ProfileOrderRule,
         ProfileRootOverride, ReadmeAction, ReadmeDocument, ReadmeInsight, ReadmeInsightKind, ReadmeConflictEntry,
@@ -90,15 +90,15 @@ mod prelude
         build_install_plan_with_id, effective_install_roots, interrupted_install, cached_content_hash,
         flush_hash_cache, locate_source_for_target, record_deploy_event, read_deploy_history,
         latest_deploy_evidence, DeployEvidence, print_install_plan, print_recovered_manual_steps,
-        read_modloader_log, read_modloader_priorities, should_skip_file, has_destination_winner_allowance,
+        read_folder_loader_log, read_folder_loader_priorities, should_skip_file, has_destination_winner_allowance,
         CopyPolicy, is_runtime_layer_file, is_save_file, destination_is_identical, install_root_destination,
         install_root_relative, WinnerClaims, winner_claims, is_winner_pattern_match, read_run_outcome_for_journal,
         rollback_journal, txid_from_journal, write_run_outcome, RunLock, acquire_run_lock, apply_line_patches,
-        key_value_of_line, LinePatch, parse_profile_patches, render_profile_modloader_ini,
+        key_value_of_line, LinePatch, parse_profile_patches, render_profile_loader_config,
     };
     #[cfg(test)]
     pub(crate) use crate::planning::{
-        ContentCategory, ModLoaderPriorities, AnalyzeOptions, analyze_package_with_options, build_install_plan,
+        ContentCategory, FolderLoaderPriorities, AnalyzeOptions, analyze_package_with_options, build_install_plan,
         prepare_run, PrepareRunOptions, materialize_profile_for_run_preflighted_with_force,
     };
     pub(crate) use crate::reporting::{
@@ -142,19 +142,19 @@ mod prelude
         ManualStepTargetReport, is_config_conflict_target, collect_bootstrap_report, collect_doctor_report,
         RuleClear, ConstraintReport, AddProfilePatch, add_profile_patch, collect_declared_requirements,
         DECLARED_STATUS_AVAILABLE, DECLARED_STATUS_CONFLICTING, DECLARED_STATUS_MISSING,
-        DECLARED_STATUS_VERSION_MISMATCH, DeclaredRequirement, inspect_oiv_package, oiv_target_label, PlanDetail,
+        DECLARED_STATUS_VERSION_MISMATCH, DeclaredRequirement, inspect_tool_package, tool_package_target_label, PlanDetail,
         RunPlan, collect_run_plan_including_runtime, collect_run_plan_with_identity, GameCompatEvaluation,
         GameCompatStatus, detect_game_version, ensure_state, evaluate_mod_game_compat, hash_tree,
         read_game_version_info, ImportRequest, OptionSelection, RootRefresh, import_package_with_options,
         import_package_with_options_as_preserving_capture, inspect_infrastructure, load_profile_for_edit,
         profile_launch_executable, profile_launch_settings, profile_variant, launch_variant, preflight_profile,
-        read_active_profile, read_import_manifest, read_mod_meta, read_modloader_overrides, read_separators,
+        read_active_profile, read_import_manifest, read_mod_meta, read_priority_overrides, read_separators,
         inspect_imported_mod, list_imported_mods, repair_lossy_path, resolve_save_policy, save_history,
         restore_history, scan_saves_for_rules, set_active_profile, OnlinePolicy, OnlineReadiness,
         online_launch_gate, profile_online_policy, profile_online_readiness, is_profile_online_risk_acknowledged,
         collect_steam_status, collect_special_k_status, default_special_k_roots, steam_instance_names, sha256_file,
         SavePolicyOverrides, profile_manifest_hash, verify_library, set_profile_mod_order_list, target_template,
-        write_mod_config_json_with_source_mode, write_modloader_overrides, write_profile_json,
+        write_mod_config_json_with_source_mode, write_priority_overrides, write_profile_json,
         write_profile_json_file,
     };
     #[cfg(test)]

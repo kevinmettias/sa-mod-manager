@@ -1,7 +1,7 @@
-//! Exporting a library mod as a .wrap package or an OpenIV package scaffold.
+//! Exporting a library mod as a .wrap package or as a package for the game's modding tool.
 
 use super::super::super::window::ManagerWindow;
-use super::{safe_name, export_wrap, PathBuf, OivExportRequest, export_oiv};
+use super::{safe_name, export_wrap, PathBuf, ToolPackageExportRequest, export_tool_package};
 
 impl ManagerWindow
 {
@@ -37,19 +37,19 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
-    /// Build an OpenIV package scaffold for a mod (the CLI's `oiv export`).
-    /// The manager never edits the archive itself: the user applies the
-    /// package in OpenIV.
-    pub(crate) fn export_oiv_from_ui(&mut self)
+    /// Build a package for the game's modding tool from a mod (the CLI's
+    /// `tool-package export`). The manager never edits the archive itself:
+    /// the user applies the package in the tool.
+    pub(crate) fn export_tool_package_from_ui(&mut self)
     {
-        let mod_id = self.inputs.oiv.mod_id.trim().to_string();
+        let mod_id = self.inputs.tool_package.mod_id.trim().to_string();
         if mod_id.is_empty()
         {
-            self.status = "pick a mod for the OpenIV package".to_string();
+            self.status = "pick a mod for the package".to_string();
             return;
         }
-        let mut archive = self.inputs.oiv.archive.trim().to_string();
-        let destination = self.inputs.oiv.destination.trim().to_string();
+        let mut archive = self.inputs.tool_package.archive.trim().to_string();
+        let destination = self.inputs.tool_package.destination.trim().to_string();
         let game_root = self.game_root();
         // Accept an absolute archive path under the install; the package assembly
         // needs the archive relative to the game root.
@@ -59,7 +59,7 @@ impl ManagerWindow
         {
             archive = relative.display().to_string().replace('\\', "/");
         }
-        let request = OivExportRequest {
+        let request = ToolPackageExportRequest {
             game_root: &game_root,
             mod_id: &mod_id,
             archive: &archive,
@@ -67,16 +67,15 @@ impl ManagerWindow
             source_subdir: None,
             output: None,
             includes: &[],
-            all_files: self.inputs.oiv.all_files,
+            all_files: self.inputs.tool_package.all_files,
         };
-        match export_oiv(request)
+        match export_tool_package(request)
         {
             Ok(path) => {
                 self.last_error = None;
-                self.status = format!(
-                    "OpenIV package: {} (apply it manually in OpenIV)",
-                    path.display()
-                );
+                let context = crate::game::GameContext::resolve(&game_root);
+                let tool = context.tool_package().map_or("the modding tool", |format| return format.tool.as_str());
+                self.status = format!("package: {} (apply it yourself in {tool})", path.display());
             }
             Err(err) => self.record_error(err),
         }

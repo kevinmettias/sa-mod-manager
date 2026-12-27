@@ -1,6 +1,6 @@
 //! One readme copy instruction turned into an operation, or reconciled with the operations the package layout already planned.
 
-use super::{ReadmeInstruction, PlanReadmeContext, ReadmeFolderRoot, PlanBuildCollections, ReadmeAction, normalize_path, collapse_modloader_source, is_excluded_path, is_include_naming_source, path_from_package_root, is_optional_source, is_option_selected, readme_target_kind, is_strictly_contained_by_source, resolve_readme_target, TargetKind, is_same_source_root, has_source_overlap, is_same_target_root, drop_alternative_source_operations, is_source_file, absorb_refined_operations, is_operation_payload_within_folder, drop_refined_operations, InstallOperation, residual_readme_operations, ResidualReadmeRequest, RefinedSandboxCheck, is_loaded_by_name_where_it_lies, runtime_files_left_by_refinement, remainder_game_directory_operations, plugin_configs_left_by_refinement, PlannedTarget};
+use super::{ReadmeInstruction, PlanReadmeContext, ReadmeFolderRoot, PlanBuildCollections, ReadmeAction, normalize_path, collapse_folder_loader_source, is_excluded_path, is_include_naming_source, path_from_package_root, is_optional_source, is_option_selected, readme_target_kind, is_strictly_contained_by_source, resolve_readme_target, TargetKind, is_same_source_root, has_source_overlap, is_same_target_root, drop_alternative_source_operations, is_source_file, absorb_refined_operations, is_operation_payload_within_folder, drop_refined_operations, InstallOperation, residual_readme_operations, ResidualReadmeRequest, RefinedSandboxCheck, is_loaded_by_name_where_it_lies, runtime_files_left_by_refinement, remainder_game_directory_operations, plugin_configs_left_by_refinement, PlannedTarget};
 
 pub(in crate::planning::build) fn should_push_readme_operation(
     instruction: &ReadmeInstruction,
@@ -25,7 +25,7 @@ pub(in crate::planning::build) fn should_push_readme_operation(
         Some(value) => normalize_path(value),
         None => return false,
     };
-    let source = collapse_modloader_source(context.report, context.placement, &source);
+    let source = collapse_folder_loader_source(context.report, context.placement, &source);
     // An excluded root is left out whichever operation names it; readme
     // operations never checked, so excluding their root installed it anyway.
     if is_excluded_path(&source, &context.options.excludes)

@@ -1,6 +1,6 @@
 //! `ModLoader` per-folder priority pins for a profile and whether a pin reaches a folder.
 
-use super::{Path, AppError, state_directory, read_modloader_overrides, write_modloader_overrides, load_profile_for_edit, BTreeSet, read_mod_config_json, fs};
+use super::{Path, AppError, state_directory, read_priority_overrides, write_priority_overrides, load_profile_for_edit, BTreeSet, read_mod_config_json, fs};
 
 /// Set or clear one ModLoader per-folder priority override for a profile.
 pub fn set_profile_folder_priority(
@@ -16,9 +16,9 @@ pub fn set_profile_folder_priority(
         None => PinReach::Applies,
     };
     let state = state_directory(game_root);
-    let mut overrides = read_modloader_overrides(&state, profile_name);
-    super::super::modloader_priority::set_folder_priority(&mut overrides, folder, priority);
-    write_modloader_overrides(&state, profile_name, &overrides)?;
+    let mut overrides = read_priority_overrides(&state, profile_name);
+    super::super::loader_priority::set_folder_priority(&mut overrides, folder, priority);
+    write_priority_overrides(&state, profile_name, &overrides)?;
     return Ok(reach);
 }
 
@@ -44,12 +44,12 @@ pub(super) fn pin_reach(game_root: &Path, profile_name: &str, folder: &str, prio
     {
         if let Ok(config) = read_mod_config_json(&entry.config)
         {
-            let provided = crate::planning::modloader_folders_of(&config, &entry.root_overrides, &loader_folders);
+            let provided = crate::planning::mod_folders_of(&config, &entry.root_overrides, &loader_folders);
             folders.extend(provided);
         }
     }
     if priority <= 0
-        && let Some(layout) = crate::workspace::modloader_layout(game_root)
+        && let Some(layout) = crate::workspace::folder_loader_layout(game_root)
         && let Ok(entries) = fs::read_dir(layout.folder)
     {
         for entry in entries.flatten().filter(|entry| entry.path().is_dir())

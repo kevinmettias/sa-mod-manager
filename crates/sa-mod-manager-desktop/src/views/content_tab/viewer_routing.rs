@@ -3,8 +3,8 @@
 
 use eframe::egui;
 use super::{
-    ScriptDiagnostics, ContentCategories, ContentCategory, ContentEntry, ModLoaderLogSummary,
-    ModLoaderPriorities, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
+    ScriptDiagnostics, ContentCategories, ContentCategory, ContentEntry, FolderLoaderLogSummary,
+    FolderLoaderPriorities, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
 };
 use crate::model::RuntimeCapability;
 
@@ -12,8 +12,8 @@ use crate::model::RuntimeCapability;
 pub(in crate::views) struct ContentViewContext<'a>
 {
     pub(in crate::views) conflict_color: egui::Color32,
-    pub(in crate::views) priorities: Option<&'a ModLoaderPriorities>,
-    pub(in crate::views) modloader_log: Option<&'a ModLoaderLogSummary>,
+    pub(in crate::views) priorities: Option<&'a FolderLoaderPriorities>,
+    pub(in crate::views) loader_log: Option<&'a FolderLoaderLogSummary>,
     pub(in crate::views) script_diagnostics: Option<&'a ScriptDiagnostics>,
     /// The categories of the game whose files are shown, and its loader.
     pub(in crate::views) categories: &'a ContentCategories,

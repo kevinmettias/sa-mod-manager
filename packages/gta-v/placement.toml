@@ -1,49 +1,37 @@
 strategy = "destination-map"
-loader_destination = "modloader"
-apply_order = ["bootstrap", "modloader", "cleo", "cleo_modules", "cleo_plugins", "cleo_text", "cleo_saves", "scripts", "asi", "direct-managed"]
+apply_order = ["bootstrap", "scripts", "asi", "direct-managed"]
 readme_asset_folders = ["data", "models", "text", "anim", "audio"]
 game_directories = ["data", "models", "text", "anim", "audio", "movies", "scripts", "txd"]
 keep_unknown_folders = true
 
 [readme_targets]
-cleo = "CLEO"
-modloader = "modloader"
 scripts = "scripts"
 plugins = "plugins"
 
-[runtime_requirements]
-modloader = "modloader"
-
 [destinations]
-"cleo" = "scripts"
-"cleo_text" = "scripts"
-"cleo_saves" = "scripts"
 "scripts" = "scripts"
-"modloader" = "."
-"cleo_plugins" = "."
-"cleo_modules" = "."
 "asi" = "."
 "bootstrap" = "."
 "direct-managed" = "."
+
+[routes]
+mod-content = "direct-managed"
+plugin = "asi"
+script = "scripts"
+hook-script = "scripts"
 
 [overlay]
 folders = ["update", "common", "platform", "mods", "lml", "scripts", "plugins", "x64", "battleye"]
 root_aliases = ["gtav", "gta v", "gta 5", "grand theft auto v"]
 
 [readme_roles]
-loader = "modloader"
-script = "cleo"
 scripts = "scripts"
 plugins = "plugins"
 
 [aliases]
-cleo_plugin = "cleo_plugins"
-cleo_module = "cleo_modules"
-cleo_save = "cleo_saves"
-"cleo/cleo_text" = "cleo_text"
-"cleo/cleo_plugins" = "cleo_plugins"
-"cleo/cleo_modules" = "cleo_modules"
-"cleo/cleo_saves" = "cleo_saves"
+# Records of this game from before it had destinations of its own.
+modloader = "direct-managed"
+cleo = "scripts"
 script = "scripts"
 plugin = "asi"
 runtime = "bootstrap"

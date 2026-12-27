@@ -124,7 +124,7 @@ pub fn resolve_deployment_of(game_root: &Path, profile: ProfileJson) -> Result<P
     let winners = match context.conflict_strategy()
     {
         ConflictStrategy::Custom(_) => content_of(&context, game_root, &ordered)?.winners,
-        ConflictStrategy::ModLoaderVirtual | ConflictStrategy::Path => ordered.winner_rules(),
+        ConflictStrategy::ResourceIdentity | ConflictStrategy::Path => ordered.winner_rules(),
     };
     return Ok(ProfileDeployment {
         profile: ordered.profile,

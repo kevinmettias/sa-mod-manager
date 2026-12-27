@@ -69,7 +69,7 @@ and HD CJ notes. Unknown rules stay warnings, not silent actions.
   prefix.
 - **RPF/DLC edits** — `update.rpf` and `dlcpacks` content is review-gated and
   never edited by the manager; use OpenIV (or an `.oiv`) manually. Build the
-  package with `oiv export` or the Game tab’s OIV builder, apply it in OpenIV,
+  package with `tool-package export` or the Game tab, apply it in OpenIV,
   and import loose results if the manager should track them. A package with an
   OpenIV `assembly.xml` is refused at import.
 - **commandline.txt** — GTA V reads it at launch; a mod-provided copy overrides

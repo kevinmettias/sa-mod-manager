@@ -8,10 +8,10 @@ fn profile_line_patches_apply_after_copy_and_cleanup_restores()
 {
     let root = temp_root("line-patch");
     fs::write(root.join("gta_sa.exe"), b"exe").expect("write exe");
-    let modloader = root.join("modloader");
-    fs::create_dir_all(&modloader).expect("create modloader");
+    let folder_loader = root.join("modloader");
+    fs::create_dir_all(&folder_loader).expect("create modloader");
     fs::write(
-        modloader.join("modloader.ini"),
+        folder_loader.join("modloader.ini"),
         b"[Folder.Config]\nProfile = Default\n",
     )
     .expect("write ini");

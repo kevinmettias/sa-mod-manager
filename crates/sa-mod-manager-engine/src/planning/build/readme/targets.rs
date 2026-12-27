@@ -114,7 +114,7 @@ pub(in crate::planning::build) fn overlay_readme_target(
         target_kind,
         target_root,
     } = request;
-    if target_kind != TargetKind::DIRECT_MANAGED || !placement.is_modloader_overlay_target(target)
+    if target_kind != TargetKind::DIRECT_MANAGED || !placement.is_loader_overlay_target(target)
     {
         return ReadmeTarget { kind: target_kind, root: target_root };
     }

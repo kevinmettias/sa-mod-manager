@@ -18,7 +18,7 @@ mod config_summary;
 
 use self::compiled_defaults::{
     DEFAULT_README_AUTO_CONFIDENCE, DEFAULT_README_REVIEW_CONFIDENCE, DEFAULT_PENDING_RUN_WATCH_SECS,
-    DEFAULT_MODLOADER_ORDER_PREFIX, DEFAULT_SAVE_RETENTION, DEFAULT_STATE_BACKUP_MODE,
+    DEFAULT_LOADER_ORDER_PREFIX, DEFAULT_SAVE_RETENTION, DEFAULT_STATE_BACKUP_MODE,
     DEFAULT_STATE_BACKUP_KEEP, UPDATE_CHECK_MAX_INTERVAL_MINUTES, MAX_STATE_BACKUP_KEEP,
     MAX_ENVIRONMENT_TRASH_KEEP,
 };
@@ -31,7 +31,7 @@ pub use self::command_line_overrides::{selected_variant, selected_launcher, conf
 use self::game_root_detection::resolved_default_game_root;
 pub use self::import_options::{
     readme_auto_confidence, readme_review_confidence, is_hosted_metadata_on_import, ReadmeThresholds,
-    modloader_folder_name,
+    mod_folder_name,
 };
 pub use self::launch_options::{
     pending_run_watch_interval, vfs_provider_sha256, default_launch_args, default_launch_environment,
@@ -85,7 +85,7 @@ pub struct Settings
     readme_auto_confidence: f32,
     readme_review_confidence: f32,
     pending_run_watch_secs: u64,
-    modloader_order_prefix: u32,
+    loader_order_prefix: u32,
     /// Extra `(label, relative-path)` infrastructure checks from the config,
     /// appended to the built-in set so alternate loaders (e.g. `dinput8.dll`) can
     /// be recognized in the status panel.

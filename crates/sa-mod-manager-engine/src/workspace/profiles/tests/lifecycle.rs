@@ -43,7 +43,7 @@ fn separators_and_modloader_priorities_follow_copy_rename_and_delete()
         position: 0,
     };
     crate::workspace::write_separators(&state, "base", &[separator]).fixture("write separators");
-    crate::workspace::write_modloader_overrides(
+    crate::workspace::write_priority_overrides(
         &state,
         "base",
         &BTreeMap::from([("skygfx".to_string(), SAMPLE_PRIORITY)]),
@@ -52,7 +52,7 @@ fn separators_and_modloader_priorities_follow_copy_rename_and_delete()
     let companions = |profile: &str| {
         return (
             crate::workspace::read_separators(&state, profile).len(),
-            crate::workspace::read_modloader_overrides(&state, profile).get("skygfx").copied(),
+            crate::workspace::read_priority_overrides(&state, profile).get("skygfx").copied(),
         );
     };
 

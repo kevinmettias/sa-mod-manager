@@ -15,14 +15,25 @@
 // dispatch-table-exempt: crates/sa-mod-manager-volition-codecs/
 // dispatch-table-exempt: crates/package-modules/
 // dispatch-table-exempt: src/cli/
-/// CLEO script extensions (no leading dot) declared by loaded packages'
-/// component rules for the `cleo` component.
+/// Script extensions (no leading dot) that loaded packages' component rules
+/// declare for the `script` role.
 pub fn script_extensions() -> Vec<String>
+{
+    return extensions_of_role("script");
+}
+
+/// The extensions (no leading dot) of the plugin modules a game loads.
+pub fn plugin_extensions() -> Vec<String>
+{
+    return extensions_of_role("plugin");
+}
+
+fn extensions_of_role(role: &str) -> Vec<String>
 {
     let mut extensions = Vec::new();
     for rule in crate::vocabulary::component_rules()
     {
-        if rule.role.as_deref() != Some("script")
+        if rule.role.as_deref() != Some(role)
         {
             continue;
         }

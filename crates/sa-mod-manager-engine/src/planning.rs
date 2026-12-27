@@ -32,14 +32,14 @@ pub use analysis::{
 pub use apply::apply_install_plan_with_overrides;
 pub use build::{add_plugin_proposed_operations, build_install_plan, sort_operations_for_apply};
 pub use build::{ReadmeCopyInstallRoot, build_install_plan_with_id, readme_copy_install_root};
-pub use content::{ModLoaderConflict, modloader_conflicts};
+pub use content::{FolderLoaderConflict, loader_conflicts};
 pub use content::{
     ContentCategories, ContentCategory, ContentEntry, ContentIndex, IndexedMod, LoaderFolders,
-    LoaderRules, ModContentFlags, ModLoaderLogSummary, ModLoaderPriorities, SectionRows, ViewerRow,
+    LoaderRules, ModContentFlags, FolderLoaderLogSummary, FolderLoaderPriorities, SectionRows, ViewerRow,
     build_content_index, effective_install_roots, effective_winner, group_entries,
     is_mergeable_game_resource_file, locate_source_for_target, viewer_sections, per_mod_flags,
-    read_modloader_log, read_modloader_priorities, read_modloader_ini,
-    read_modloader_priorities_for_profile,
+    read_folder_loader_log, read_folder_loader_priorities, read_folder_loader_config,
+    read_folder_loader_priorities_for_profile,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub use content::LoaderProfiles;
@@ -84,8 +84,8 @@ pub use run::{
     PrepareRunOptions, PrepareRunReport, validate_deployment_plan,
 };
 pub use run::{
-    add_modloader_profile_argument, is_mod_config_deployable, modloader_folders_of, render_profile_patch,
-    render_profile_modloader_ini, ModloaderRender,
+    add_folder_loader_profile_argument, is_mod_config_deployable, mod_folders_of, render_profile_patch,
+    render_profile_loader_config, FolderLoaderRender,
 };
 pub use run_outcome::{
     RUN_RESULT_GAME_ERROR, RUN_RESULT_LAUNCH_FAILED, RUN_RESULT_SUCCESS, RunOutcome,

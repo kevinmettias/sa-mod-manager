@@ -308,13 +308,13 @@ pub(super) fn is_unsafe_runtime_file(path: &str) -> bool
     // What this game's loaders run as code: only its packages know that.
     let is_declared_code = crate::declared_names::has_script_extension(&name)
         || crate::declared_names::has_script_plugin_extension(&name)
+        || crate::declared_names::has_plugin_extension(&name)
         || crate::settings::executable_extensions().iter().any(|known| return known == extension);
     // extension-vocabulary: allow: generic executable and script formats the host verifies in an environment
     return is_declared_code || matches!(
         extension,
         "exe"
             | "dll"
-            | "asi"
             | "lua"
             | "vbs"
             | "js"

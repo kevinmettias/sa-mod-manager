@@ -30,14 +30,14 @@ use self::leftover_removal::{remove_created_directories, remove_staged_copies};
 /// pathological/corrupt journal instead of reading it whole into memory.
 const MAX_JOURNAL_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Optional rollback behavior. `keep_modloader_ini` leaves the current
+/// Optional rollback behavior. `keep_loader_config` leaves the current
 /// `modloader/modloader.ini` untouched while restoring everything else; useful
 /// when ModLoader or the user rewrote the ini after the run and those edits
 /// should survive cleanup.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct RollbackOptions
 {
-    pub keep_modloader_ini: bool,
+    pub keep_loader_config: bool,
     pub changed_files: ChangedFiles,
 }
 
@@ -48,7 +48,7 @@ impl RollbackOptions
     pub fn after_play() -> Self
     {
         return Self {
-            keep_modloader_ini: false,
+            keep_loader_config: false,
             changed_files: ChangedFiles::KeepInTrash,
         };
     }
@@ -88,7 +88,7 @@ pub fn validate_rollback_plugins(
     game_root: &Path,
     journal_path: &Path,
     cleanup: bool,
-    keep_modloader_ini: bool,
+    keep_loader_config: bool,
 ) -> Result<(), AppError>
 {
     let context = crate::game::GameContext::resolve(game_root);
@@ -101,7 +101,7 @@ pub fn validate_rollback_plugins(
         game_root,
         journal_path,
         cleanup,
-        keep_modloader_ini,
+        keep_loader_config,
     );
 }
 
@@ -110,7 +110,7 @@ fn validate_rollback_with_plugins(
     game_root: &Path,
     journal_path: &Path,
     cleanup: bool,
-    keep_modloader_ini: bool,
+    keep_loader_config: bool,
 ) -> Result<(), AppError>
 {
     if !plugins
@@ -123,7 +123,7 @@ fn validate_rollback_with_plugins(
         "journal": journal_path.display().to_string(),
         "cleanup": cleanup,
         // domain-vocabulary: allow: rollback plugin payload schema key
-        "keep_modloader_ini": keep_modloader_ini,
+        "keep_loader_config": keep_loader_config,
     });
     for plugin in plugins
     {
@@ -217,9 +217,9 @@ pub fn rollback_journal_with_options(
     }
     let rollback = parse_rollback_journal(&content, game_root)?;
     let mut skipped = KeptDestinations::default();
-    if options.keep_modloader_ini
+    if options.keep_loader_config
         && let Some(config_file) =
-            crate::workspace::modloader_layout(game_root).and_then(|layout| layout.config_file)
+            crate::workspace::folder_loader_layout(game_root).and_then(|layout| layout.config_file)
     {
         skipped.keep(&config_file);
     }

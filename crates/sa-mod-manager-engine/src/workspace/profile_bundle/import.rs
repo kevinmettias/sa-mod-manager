@@ -1,6 +1,6 @@
 //! Reading a profile bundle back into an install: mod configs, the profile, its companion files and what a shared bundle may not carry.
 
-use super::{Serialize, Path, AppError, BTreeSet, before_game_state_write, StateWriteKind, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, refuse_content_for_another_game, BTreeMap, state_directory, unix_now, fs, write_text_atomic, read_profile_json, safe_name, PathBuf, read_import_manifest, bundled_source_path, write_profile_json, Separator, write_modloader_overrides, set_active_profile};
+use super::{Serialize, Path, AppError, BTreeSet, before_game_state_write, StateWriteKind, ErrorContext, read_capped, MAX_CONTROL_FILE_BYTES, refuse_content_for_another_game, BTreeMap, state_directory, unix_now, fs, write_text_atomic, read_profile_json, safe_name, PathBuf, read_import_manifest, bundled_source_path, write_profile_json, Separator, write_priority_overrides, set_active_profile};
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProfileBundleImport
@@ -138,7 +138,7 @@ pub(super) fn import_bundle(
     // nothing about them; one that has it, even empty, is authoritative.
     let loader_label = crate::workspace::loader_label(game_root);
     let priorities: Option<BTreeMap<String, i32>> = bundle
-        .get(super::super::modloader_priority::BUNDLE_PRIORITY_KEY)
+        .get(sa_mod_manager_packages::published_names::BUNDLE_PRIORITY_KEY)
         .map(|value| {
             return serde_json::from_value(value.clone()).map_err(|err| {
                 AppError::Usage(format!("invalid {loader_label} priorities in profile bundle: {err}"))
@@ -339,7 +339,7 @@ pub(super) fn import_bundle(
     let mut replaced = vec![super::super::separators::separators_path(&state, &name)];
     if priorities.is_some()
     {
-        let overrides_path_value_2 = super::super::modloader_priority::overrides_path(&state, &name);
+        let overrides_path_value_2 = super::super::loader_priority::overrides_path(&state, &name);
         replaced.push(overrides_path_value_2);
     }
     replaced.retain(|path| path.is_file());
@@ -350,7 +350,7 @@ pub(super) fn import_bundle(
     }
     if let Some(priorities) = priorities.filter(|priorities| !priorities.is_empty())
     {
-        write_modloader_overrides(&state, &name, &priorities)?;
+        write_priority_overrides(&state, &name, &priorities)?;
     }
     if activate
     {

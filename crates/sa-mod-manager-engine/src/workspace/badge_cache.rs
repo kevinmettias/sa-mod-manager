@@ -71,7 +71,7 @@ pub fn badge_revision(game_root: &Path, profile: &str) -> Option<String>
 
 fn overrides_path(game_root: &Path, profile: &str) -> PathBuf
 {
-    return super::modloader_priority::overrides_path(&state_directory(game_root), profile);
+    return super::loader_priority::overrides_path(&state_directory(game_root), profile);
 }
 
 pub fn load_badge_cache(

@@ -69,7 +69,7 @@ fn an_accepted_readme_proposal_lands_where_the_automatic_import_puts_it()
         package_id: "p",
         game_root: &sa,
     });
-    assert_eq!(data.target, format!("modloader/{}/data", crate::settings::modloader_folder_name("p")));
+    assert_eq!(data.target, format!("modloader/{}/data", crate::settings::mod_folder_name("p")));
     let gta_v = test_root("accept-readme-gtav");
     fs::write(gta_v.join("GTA5.exe"), b"exe").fixture("the test fixture is created before this assertion reads it");
     let plugins = readme_copy_install_root(ReadmeCopyInstallRoot {
