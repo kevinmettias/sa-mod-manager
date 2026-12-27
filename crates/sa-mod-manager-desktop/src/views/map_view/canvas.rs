@@ -28,7 +28,7 @@ const WHEEL_ZOOM: f32 = 0.0025;
 const LONGEST_STEP: f32 = 0.05;
 
 /// Half the size of the mark where the player saved.
-const PLAYER_MARK: f32 = 9.0;
+pub(super) const PLAYER_MARK: f32 = 9.0;
 const PLAYER_REACH: f32 = 4.0;
 const PLAYER_COLOR: Color32 = Color32::from_rgb(40, 120, 235);
 

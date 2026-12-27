@@ -74,7 +74,7 @@ fn places_of_kinds(tile: Rect, count: usize) -> Vec<Rect>
 {
     let step = KIND_SIDE + KIND_GAP;
     let rows = if count > 2 { 2.0 } else { 1.0 };
-    let half = vec2(step + KIND_SIDE, step * (rows - 1.0) + KIND_SIDE) * 0.5;
+    let half = vec2((step + KIND_SIDE) * 0.5, (step * (rows - 1.0) + KIND_SIDE) * 0.5);
     let first = pos2(tile.center().x - half.x, tile.center().y - half.y);
     let cells = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0_f32]];
     let place = |[column, row]: [f32; 2]| {

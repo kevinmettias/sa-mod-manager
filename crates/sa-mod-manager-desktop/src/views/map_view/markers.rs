@@ -4,6 +4,8 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
+use super::canvas::PLAYER_MARK;
+use super::lettering::covered_share;
 use super::mark_motion::{Travel, beat};
 use super::super::icons::{Icon, arc};
 use super::super::progress_marks::share_of;
@@ -317,15 +319,25 @@ const NAMED_ZOOM: f32 = 1.9;
 
 impl Marks
 {
-    /// Who gives what is left to do, under each marker that has the room.
+    /// Who gives what is left to do, at each marker that has the room.
     fn draw_people(&self, painter: &egui::Painter, map: &ShownMap)
     {
         if !self.is_named
         {
             return;
         }
-        let mut taken: Vec<Rect> = Vec::new();
+        let square = |center: Pos2, half: f32| return Rect::from_center_size(center, Vec2::splat(half * 2.0));
+        // No name is written under where the player saved, nor over another name.
+        let saved = map.model.players.iter().filter_map(|player| return map.place_of(player.world));
+        let mut taken: Vec<Rect> = saved.map(|at| return square(self.on_screen(at), PLAYER_MARK + 3.0)).collect();
+        let marks: Vec<(usize, Rect)> = self
+            .spots
+            .iter()
+            .filter(|spot| return !spot.is_faded)
+            .map(|spot| return (spot.front, square(self.on_screen(spot.at), self.radius)))
+            .collect();
         let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE + 0.5);
+        let mut named: Vec<(&str, Pos2)> = Vec::new();
         for spot in self.spots.iter().filter(|spot| return !spot.is_faded)
         {
             let Some(marker) = map.model.markers.get(spot.front).filter(|marker| return marker.state != MarkerState::Done) else
@@ -337,18 +349,44 @@ impl Marks
             {
                 continue;
             };
-            let galley = painter.layout_no_wrap(person.clone(), font.clone(), PLATE_TEXT);
-            let size = vec2(galley.size().x + 10.0, galley.size().y + 3.0);
-            let plate = Rect::from_center_size(pos2(point.x, point.y + self.radius + 4.0 + size.y / 2.0), size);
-            if taken.iter().any(|other| return other.intersects(plate))
+            // Two places of one person beside each other are named once.
+            if named.iter().any(|(name, at)| return *name == person && at.distance(point) < SAME_PERSON_ROOM)
             {
                 continue;
             }
+            let galley = painter.layout_no_wrap(person.clone(), font.clone(), PLATE_TEXT);
+            let size = vec2(galley.size().x + 10.0, galley.size().y + 3.0);
+            let is_free = |plate: &Rect| {
+                let covered: Vec<Rect> = marks.iter().filter(|(front, _)| return *front != spot.front).map(|(_, mark)| return *mark).collect();
+                return !taken.iter().any(|other| return other.intersects(*plate)) && covered_share(*plate, &covered) <= MOST_UNDER_MARKS;
+            };
+            let Some(plate) = name_places(point, self.radius, size).into_iter().find(is_free) else
+            {
+                continue;
+            };
             painter.rect_filled(plate, 5.0, PLATE.gamma_multiply(0.88));
             painter.galley(pos2(plate.left() + 5.0, plate.top() + 1.5), galley, PLATE_TEXT);
             taken.push(plate);
+            named.push((person, point));
         }
     }
+}
+
+/// So near to a marker with the same name, a marker needs none of its own.
+const SAME_PERSON_ROOM: f32 = 60.0;
+
+/// The part of a name that may lie over other markers.
+const MOST_UNDER_MARKS: f32 = 0.12;
+
+/// Where the name of a person can stand at a marker, the best place first:
+/// below it, above, to the right and to the left.
+fn name_places(point: Pos2, radius: f32, size: Vec2) -> [Rect; 4]
+{
+    let below = radius + 4.0 + size.y / 2.0;
+    // The count at the upper right of the marker stays free.
+    let aside = radius + 10.0 + size.x / 2.0;
+    let places = [vec2(0.0, below), vec2(0.0, -below - 3.0), vec2(aside, 0.0), vec2(-aside, 0.0)];
+    return places.map(|place| return Rect::from_center_size(pos2(point.x + place.x, point.y + place.y), size));
 }
 
 /// How much a marker wants to be seen: what can be done now the most.
@@ -577,6 +615,20 @@ mod tests
         assert_eq!(marks.spots.len(), 3, "a marker without a place is only listed");
         assert_eq!(marks.at(pos2(303.0, 98.0)), Some(Hit::Marker(1)));
         assert_eq!(marks.at(pos2(20.0, 390.0)), None);
+    }
+
+    #[test]
+    fn the_name_at_a_marker_covers_neither_it_nor_another_place_for_a_name()
+    {
+        let (point, radius) = (pos2(200.0, 100.0), 14.0);
+        let places = name_places(point, radius, vec2(60.0, 16.0));
+        let mark = Rect::from_center_size(point, Vec2::splat(radius * 2.0));
+        for (index, place) in places.iter().enumerate()
+        {
+            assert!(!place.intersects(mark), "{place:?} lies on the marker");
+            assert!(places.iter().skip(index + 1).all(|other| return !place.intersects(*other)));
+        }
+        assert!(places[0].top() > mark.bottom(), "below is tried first");
     }
 
     #[test]
