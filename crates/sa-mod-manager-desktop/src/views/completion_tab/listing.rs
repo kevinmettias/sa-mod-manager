@@ -49,22 +49,41 @@ pub(super) struct Kind
 {
     pub(super) category: usize,
     pub(super) left: usize,
+    /// How many of those can be done now.
+    pub(super) now: usize,
+    /// Whether the package says of any of the others that it has to wait.
+    has_waiting: bool,
 }
 
-/// The kinds of what is not done, the most first and then as the checklist has
-/// them.
+impl Kind
+{
+    /// Whether none of it can be done yet.
+    pub(super) fn is_later(&self) -> bool
+    {
+        return self.now == 0 && self.has_waiting;
+    }
+}
+
+/// The kinds of what is not done: first those with something to do now, then
+/// the most first, and then as the checklist has them.
 fn kinds_left(items: &[&Seen<'_>]) -> Vec<Kind>
 {
     let mut kinds: Vec<Kind> = Vec::new();
     for item in items.iter().filter(|item| return item.state != MarkerState::Done)
     {
+        let open = OpenNow::of(std::iter::once(*item));
         match kinds.iter_mut().find(|kind| return kind.category == item.category_index)
         {
-            Some(kind) => kind.left = kind.left.saturating_add(1),
-            None => kinds.push(Kind { category: item.category_index, left: 1 }),
+            Some(kind) =>
+            {
+                kind.left = kind.left.saturating_add(1);
+                kind.now = kind.now.saturating_add(open.now);
+                kind.has_waiting |= open.shut > 0;
+            }
+            None => kinds.push(Kind { category: item.category_index, left: 1, now: open.now, has_waiting: open.shut > 0 }),
         }
     }
-    kinds.sort_by_key(|kind| return (std::cmp::Reverse(kind.left), kind.category));
+    kinds.sort_by_key(|kind| return (kind.now == 0, std::cmp::Reverse(kind.left), kind.category));
     return kinds;
 }
 
@@ -694,6 +713,7 @@ fn enough_in_words(part: &NeededPart) -> String
 mod tests
 {
     use super::*;
+    use super::super::card_sections::{CardSection, card_sections};
     use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState, Waiting};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
@@ -928,6 +948,57 @@ mod tests
         assert_eq!(told, [false, true, false], "a part without a hit is not in the way");
         let left: Vec<String> = groups.iter().map(ItemGroup::left_in_words).collect();
         assert_eq!(left, ["1 missing, 1 now", "2 missing, 1 now, 1 ends", "1 missing"]);
+    }
+
+    #[test]
+    fn the_kinds_with_something_to_do_now_come_first()
+    {
+        let open = standing(Availability::Now { ends: None });
+        let missed = standing(Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) });
+        let told = [(0, Some(&missed)), (0, Some(&missed)), (1, Some(&missed)), (1, Some(&open)), (2, None)];
+        let mut items: Vec<Seen<'_>> = told
+            .into_iter()
+            .map(|(category_index, standing)| return Seen { category_index, standing, ..seen("Item", MarkerState::Missing, None) })
+            .collect();
+        items.push(Seen { category_index: 3, standing: Some(&open), ..seen("Item", MarkerState::Done, None) });
+        let kinds = kinds_left(&items.iter().collect::<Vec<_>>());
+        let told: Vec<_> = kinds.iter().map(|kind| return (kind.category, kind.left, kind.now, kind.is_later())).collect();
+        assert_eq!(told, [(1, 2, 1, false), (0, 2, 0, true), (2, 1, 0, false)], "what nothing is said of is not called later");
+    }
+
+    #[test]
+    fn many_cards_stand_by_what_is_left_there_and_few_as_they_are()
+    {
+        let [done, here, there] = ["Aldea", "Bay", "Creek"].map(|area| return known(Some(area), 1.0));
+        let open = standing(Availability::Now { ends: None });
+        let missed = standing(Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) });
+        let mut items = [
+            seen("finished", MarkerState::Done, Some(&done)),
+            seen("missed", MarkerState::Missing, Some(&here)),
+            seen("open", MarkerState::Missing, Some(&there)),
+            seen("untold", MarkerState::Missing, None),
+        ];
+        for (item, told) in items.iter_mut().zip([None, Some(&missed), Some(&open), None])
+        {
+            item.standing = told;
+        }
+        let name_of = |place: &KnownPlace| return place.area.clone().unwrap_or_default();
+        let names = ["Aldea", "Bay", "Creek"];
+        let groups = by_place(&request(ChecklistGrouping::Area, ""), &items, "district", |place| {
+            return names.into_iter().find(|name| return *name == name_of(place)).unwrap_or(NO_AREA);
+        });
+        let told = |columns: usize, is_ordered: bool| {
+            let sections = card_sections(groups.iter().collect(), columns, is_ordered);
+            let in_words = |section: &CardSection<'_>| {
+                let cards = section.groups.iter().map(|group| return group.name.clone()).collect::<Vec<_>>().join(", ");
+                return section.head.as_ref().map_or_else(|| return cards.clone(), |head| return format!("{}: {cards}", head.text));
+            };
+            return sections.iter().map(in_words).collect::<Vec<String>>();
+        };
+        let as_they_are = format!("Aldea, Bay, Creek, {NO_PLACE}");
+        assert_eq!(told(1, false), ["Something to do now: Creek", "Nothing to do yet: Bay", &format!("Something left: {NO_PLACE}"), "Complete: Aldea"]);
+        assert_eq!(told(1, true), [as_they_are.as_str()], "the story keeps its order");
+        assert_eq!(told(2, false), [as_they_are.as_str()], "two rows are seen at a glance");
     }
 
     #[test]

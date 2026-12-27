@@ -48,6 +48,24 @@ pub(super) struct KindLeft<'a>
     pub(super) look: CategoryLook<'a>,
     pub(super) name: &'a str,
     pub(super) left: usize,
+    pub(super) now: usize,
+    pub(super) is_later: bool,
+}
+
+impl KindLeft<'_>
+{
+    /// Bright where something can be done now, and hollow where all of it waits.
+    fn paint_tile(&self, ui: &egui::Ui, area: Rect)
+    {
+        if self.is_later
+        {
+            self.look.paint_later_tile(ui, area);
+        }
+        else
+        {
+            self.look.paint_tile(ui.painter(), area);
+        }
+    }
 }
 
 /// Where the small tiles of so many kinds stand on the tile: beside each other,
@@ -83,13 +101,13 @@ fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
                 paint_tile(painter, tile, theme::mixed(colors.surface, colors.done, 0.22));
                 Icon::Check.paint(painter, tile.center(), TILE_SIDE * 0.55, colors.done);
             }
-            [only] => only.look.paint_tile(painter, tile),
+            [only] => only.paint_tile(ui, tile),
             several =>
             {
                 paint_tile(painter, tile, theme::mixed(colors.surface, colors.text, 0.09));
                 for (kind, place) in several.iter().zip(places_of_kinds(tile, several.len()))
                 {
-                    kind.look.paint_tile(painter, place);
+                    kind.paint_tile(ui, place);
                 }
             }
         },
@@ -103,9 +121,15 @@ fn kinds_in_words(ui: &mut egui::Ui, kinds: &[KindLeft<'_>])
     for kind in kinds
     {
         ui.horizontal(|ui| {
-            kind.look.tile(ui, KIND_LINE);
+            let (tile, _) = ui.allocate_exact_size(Vec2::splat(KIND_LINE), egui::Sense::hover());
+            kind.paint_tile(ui, tile);
             ui.label(theme::strong(ui, kind.left.to_string(), theme::BODY_SIZE));
             ui.label(kind.name);
+            if kind.now > 0
+            {
+                let now = format!("{} now", kind.now);
+                ui.label(theme::strong(ui, now, theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).accent)));
+            }
         });
     }
 }

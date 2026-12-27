@@ -3,6 +3,7 @@
 //! window has what to do next at the right.
 
 use eframe::egui::{self, Margin, UiBuilder, vec2};
+use self::card_sections::card_sections;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
@@ -23,6 +24,7 @@ use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
 use crate::workspace::SaveHistory;
 
+mod card_sections;
 mod controls;
 mod export;
 mod group_cards;
@@ -412,22 +414,31 @@ impl ManagerWindow
         };
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
-        for row in shown.chunks(columns)
+        // Categories have their order in the game, and the parts of the story follow each other.
+        let is_ordered = !matches!(self.completion.grouping, ChecklistGrouping::Area | ChecklistGrouping::Person);
+        for section in card_sections(shown, columns, is_ordered)
         {
-            ui.horizontal(|ui| {
-                for group in row
-                {
-                    if group_card(ui, width, group, &sign_of(checklist, group), is_open(group))
-                    {
-                        action = Some(ChecklistAction::Toggle(group.key.clone()));
-                    }
-                }
-            });
-            for group in row.iter().filter(|group| return is_open(group))
+            if let Some(head) = &section.head
             {
-                if let Some(clicked) = self.group_items(ui, checklist, group)
+                section_head(ui, head, section.groups.len());
+            }
+            for row in section.groups.chunks(columns)
+            {
+                ui.horizontal(|ui| {
+                    for group in row
+                    {
+                        if group_card(ui, width, group, &sign_of(checklist, group), is_open(group))
+                        {
+                            action = Some(ChecklistAction::Toggle(group.key.clone()));
+                        }
+                    }
+                });
+                for group in row.iter().filter(|group| return is_open(group))
                 {
-                    action = Some(clicked);
+                    if let Some(clicked) = self.group_items(ui, checklist, group)
+                    {
+                        action = Some(clicked);
+                    }
                 }
             }
         }
@@ -623,7 +634,13 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
     }
     let kinds = group.kinds.iter().filter_map(|kind| {
         let category = checklist.report.categories.get(kind.category)?;
-        return Some(KindLeft { look: look_of(checklist, kind.category, &category.id), name: &category.name, left: kind.left });
+        return Some(KindLeft {
+            look: look_of(checklist, kind.category, &category.id),
+            name: &category.name,
+            left: kind.left,
+            now: kind.now,
+            is_later: kind.is_later(),
+        });
     });
     return GroupSign::Kinds(kinds.collect());
 }

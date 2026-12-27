@@ -318,6 +318,17 @@ impl<'a> CategoryLook<'a>
         self.paint_sign(painter, area.center(), area.height() * 0.48, [INK, self.color]);
     }
 
+    /// The tile of what comes later, hollow as its marker on the map is: the
+    /// ground of the page shows through, in the dark and in the light look.
+    pub(super) fn paint_later_tile(self, ui: &egui::Ui, area: Rect)
+    {
+        let (painter, colors) = (ui.painter(), theme::colors(ui));
+        let ink = theme::mixed(self.color, colors.muted, 0.6);
+        paint_tile(painter, area, theme::mixed(colors.surface, ink, 0.45));
+        paint_tile(painter, area.shrink((area.height() * 0.045).max(1.0)), colors.surface);
+        self.paint_sign(painter, area.center(), area.height() * 0.48, [ink, colors.surface]);
+    }
+
     /// The tile in a line of text.
     pub(super) fn tile(self, ui: &mut egui::Ui, side: f32) -> egui::Response
     {
