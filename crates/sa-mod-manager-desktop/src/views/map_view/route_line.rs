@@ -21,14 +21,24 @@ pub(super) const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
 const LINE_WIDTH: f32 = 2.5;
 const NEXT_WIDTH: f32 = 5.0;
 
+/// What lies around the line, so that it is found on a light road as on a dark
+/// one. It does not fade with the later legs.
+const SHADE: Color32 = Color32::from_black_alpha(170);
+
+/// The way that lies behind: its shade, and how much is left of its colours.
+const BEHIND_SHADE: Color32 = Color32::from_black_alpha(130);
+const BEHIND: f32 = 0.25;
+
 /// The legs after the next one get fainter, over so many of them.
 const FADING_LEGS: usize = 10;
 
-/// How many of the next stops have their number on the map.
+/// How many of the next stops have their number on a bright plate.
 const NUMBERED_STOPS: usize = 9;
 
 const NUMBER_SIZE: f32 = 11.5;
 pub(super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
+const LATER_NUMBER: Color32 = Color32::from_rgb(222, 240, 250);
+const PLATE_SIDE: f32 = 18.0;
 
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
@@ -38,6 +48,9 @@ const BAR_SIDE_ROOM: f32 = 56.0;
 
 /// From this width on, the length of the route and every choice stand on one line.
 const WIDE_BAR: f32 = 745.0;
+
+/// A leg that takes less than this has no time beside its length.
+pub(super) const TOLD_SECONDS: f64 = 10.0;
 
 /// Letters of a name the bar shows.
 const LONGEST_NAME: usize = 36;
@@ -55,7 +68,7 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
 {
     for leg in route.behind()
     {
-        draw_leg(painter, &points_of(map, leg, placed), leg, LINE_WIDTH, LINE_COLOR.gamma_multiply(0.25));
+        draw_leg(painter, &points_of(map, leg, placed), leg, [LINE_COLOR, BEHIND_SHADE].map(|color| return color.gamma_multiply(BEHIND)), LINE_WIDTH);
     }
     // The next leg lies over the later ones where they share a road.
     for (index, leg) in route.ahead().iter().enumerate().rev()
@@ -63,14 +76,14 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
         let points = points_of(map, leg, placed);
         if index > 0
         {
-            draw_leg(painter, &points, leg, LINE_WIDTH, LINE_COLOR.gamma_multiply(strength_of(index)));
+            draw_leg(painter, &points, leg, [LINE_COLOR.gamma_multiply(strength_of(index)), SHADE], LINE_WIDTH);
             continue;
         }
         // The way to the next stop is drawn from here to there.
         let ends = [route.here(), route.next_stop().map_or([0.0; 2], |stop| return stop.world)];
         let part = drawn_part(painter.ctx(), egui::Id::new("map_next_leg"), ends.map(|end| return end.map(f64::to_bits)));
         let points = first_part(&points, part);
-        draw_leg(painter, &points, leg, NEXT_WIDTH, LINE_COLOR);
+        draw_leg(painter, &points, leg, [LINE_COLOR, SHADE], NEXT_WIDTH);
         draw_arrows(painter, &points);
     }
 }
@@ -80,7 +93,7 @@ fn strength_of(after: usize) -> f32
 {
     // cast: allow both are small counts
     let share = after.min(FADING_LEGS) as f32 / FADING_LEGS as f32;
-    return egui::lerp(0.9..=0.38, share);
+    return egui::lerp(0.95..=0.62, share);
 }
 
 /// The first part of a line, for one that is still being drawn.
@@ -115,10 +128,9 @@ fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
 
 /// The part on roads is a solid line, and the way to them is dashed. A way that
 /// uses no road is solid as well: that is how an aircraft goes.
-fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, width: f32, color: Color32)
+fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, [color, shade]: [Color32; 2], width: f32)
 {
-    let strength = f32::from(color.a()) / 255.0;
-    let shade = Stroke::new(width + 2.0, Color32::from_black_alpha(130).gamma_multiply(strength));
+    let shade = Stroke::new(width + 2.0, shade);
     let [from, to] = leg.on_road;
     if from >= to
     {
@@ -133,7 +145,10 @@ fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, width: f32, col
     let ends = [points.get(..from.saturating_add(1).min(points.len())), points.get(to.saturating_sub(1)..)];
     for beside in ends.into_iter().flatten()
     {
-        painter.extend(egui::Shape::dashed_line(beside, Stroke::new(width, color), DASH, DASH_GAP));
+        for stroke in [shade, Stroke::new(width, color)]
+        {
+            painter.extend(egui::Shape::dashed_line(beside, stroke, DASH, DASH_GAP));
+        }
     }
 }
 
@@ -161,23 +176,53 @@ fn draw_arrows(painter: &egui::Painter, points: &[Pos2])
     }
 }
 
-/// The numbers lie over the markers, so they are drawn after them.
+/// The numbers of the stops ahead that are in sight. They lie over the markers, so
+/// they are drawn after them.
 pub(super) fn draw_stop_numbers(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect, radius: f32)
 {
-    for (index, stop) in route.way_ahead().take(NUMBERED_STOPS)
+    let canvas = painter.clip_rect();
+    let on_screen = |stop: &RouteStop| return map.place_of(stop.world).map(|point| return placed.lerp_inside(point.to_vec2()));
+    let ahead: Vec<(usize, usize, Pos2)> = route
+        .way_ahead()
+        .enumerate()
+        .filter_map(|(after, (index, stop))| return Some((after, index, on_screen(stop)?)))
+        .filter(|(_, _, point)| return canvas.contains(*point))
+        .collect();
+    let font = theme::strong_font(&painter.ctx().style(), NUMBER_SIZE);
+    let mut plates: Vec<NumberPlate> = Vec::new();
+    for (after, index, point) in &ahead
     {
-        let Some(point) = map.place_of(stop.world).map(|point| return placed.lerp_inside(point.to_vec2())) else
-        {
-            continue;
+        let is_soon = *after < NUMBERED_STOPS;
+        let ink = if is_soon { NUMBER_COLOR } else { LATER_NUMBER };
+        let number = painter.layout_no_wrap(index.saturating_add(1).to_string(), font.clone(), ink);
+        let size = vec2((number.size().x + 9.0).max(PLATE_SIDE), PLATE_SIDE);
+        let area = Rect::from_center_size(pos2(point.x - radius * 0.9, point.y + radius * 0.9), size);
+        // A number that has to wait gives way to the nearer ones and to the places.
+        let is_in_the_way = || {
+            return plates.iter().any(|plate| return plate.area.expand(2.0).intersects(area))
+                || ahead.iter().any(|(other, _, place)| return other != after && area.contains(*place));
         };
-        let number = index.saturating_add(1).to_string();
-        let font = theme::strong_font(&painter.ctx().style(), NUMBER_SIZE);
-        let galley = painter.layout_no_wrap(number, font, NUMBER_COLOR);
-        let plate = Rect::from_center_size(pos2(point.x - radius * 0.9, point.y + radius * 0.9), vec2(18.0, 18.0));
-        painter.rect(plate, 9.0, LINE_COLOR, Stroke::new(1.5_f32, NUMBER_COLOR), egui::StrokeKind::Outside);
-        let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
-        painter.galley(middle.min, galley, NUMBER_COLOR);
+        if is_soon || !is_in_the_way()
+        {
+            plates.push(NumberPlate { area, number, is_soon });
+        }
     }
+    // The nearest stop lies on top.
+    for NumberPlate { area, number, is_soon } in plates.into_iter().rev()
+    {
+        let (fill, edge) = if is_soon { (LINE_COLOR, NUMBER_COLOR) } else { (NUMBER_COLOR, LINE_COLOR.gamma_multiply(0.75)) };
+        painter.rect(area, PLATE_SIDE / 2.0, fill, Stroke::new(1.5_f32, edge), egui::StrokeKind::Outside);
+        let middle = Align2::CENTER_CENTER.anchor_size(area.center(), number.size());
+        painter.galley(middle.min, number, LATER_NUMBER);
+    }
+}
+
+struct NumberPlate
+{
+    area: Rect,
+    number: std::sync::Arc<egui::Galley>,
+    /// One of the next few stops.
+    is_soon: bool,
 }
 
 /// Where the user is on the route, over the lower edge of the map: the next
@@ -198,30 +243,45 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
             let is_wide = width >= WIDE_BAR;
             let open_id = egui::Id::new(ROUTE_BAR).with("choices");
             let mut is_open = ui.data(|data| return data.get_temp::<bool>(open_id)).unwrap_or_default();
-            ui.horizontal_wrapped(|ui| {
-                match route.next_stop()
-                {
-                    Some(stop) => action = stop_controls(ui, map, route, stop, is_wide),
-                    None =>
+            let next = route.next_stop();
+            if is_wide || next.is_none()
+            {
+                ui.horizontal_wrapped(|ui| {
+                    match next
                     {
-                        ui.label(match route.closed_off()
+                        Some(stop) => action = stop_controls(ui, map, route, stop),
+                        None =>
                         {
-                            0 => "Nothing on this route is missing in this save.",
-                            _ => "What is left of this route lies where the police hunts you now.",
-                        });
+                            ui.label(match route.closed_off()
+                            {
+                                0 => "Nothing on this route is missing in this save.",
+                                _ => "What is left of this route lies where the police hunts you now.",
+                            });
+                        }
                     }
-                }
-                if !is_wide && icon_toggle(ui, Icon::Sliders, "How the route is travelled", is_open).clicked()
-                {
-                    is_open = !is_open;
-                    ui.data_mut(|data| data.insert_temp(open_id, is_open));
-                }
-                // The words stand on the button beside the filters.
-                if icon_button(ui, Icon::Remove, "Remove route").clicked()
-                {
-                    action = Some(MapAction::EndRoute);
-                }
-            });
+                    action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
+                });
+            }
+            else if let Some(stop) = next
+            {
+                // The buttons stand at the end of the line; the name takes what is left.
+                ui.horizontal(|ui| {
+                    ui.set_width(ui.available_width());
+                    action = step_controls(ui, map, route);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        action = bar_buttons(ui, is_wide, open_id, &mut is_open).or(action.take());
+                        action = skip_button(ui, route).or(action.take());
+                        way_to_next(ui, map, route);
+                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            if let Some(marker) = marker_of(map, stop)
+                            {
+                                let name = egui::Label::new(theme::strong(ui, &marker.item_name, theme::BODY_SIZE)).truncate();
+                                ui.add(name).on_hover_text(&marker.item_name);
+                            }
+                        });
+                    });
+                });
+            }
             if is_wide
             {
                 ui.horizontal_wrapped(|ui| {
@@ -250,20 +310,52 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
     return action;
 }
 
+/// The buttons at the end of the bar: how to travel, where that is not on a line
+/// of its own, and the one that takes the route away.
+fn bar_buttons(ui: &mut egui::Ui, is_wide: bool, open_id: egui::Id, is_open: &mut bool) -> Option<MapAction>
+{
+    // The words stand on the button beside the filters.
+    let remove = |ui: &mut egui::Ui| return icon_button(ui, Icon::Remove, "Remove route").clicked().then_some(MapAction::EndRoute);
+    if is_wide
+    {
+        return remove(ui);
+    }
+    // From right to left, the last one comes first.
+    let action = remove(ui);
+    if icon_toggle(ui, Icon::Sliders, "How the route is travelled", *is_open).clicked()
+    {
+        *is_open = !*is_open;
+        ui.data_mut(|data| data.insert_temp(open_id, *is_open));
+    }
+    return action;
+}
+
 /// How long all of the way ahead is.
 fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
 {
     Icon::Route.show(ui, 15.0, LINE_COLOR);
     let left = route.stops().len().saturating_sub(route.next_index());
-    let all = way_in_words(map, route.left()).map_or_else(|| return format!("{left} left"), |way| return format!("{way} in all"));
+    let all = way_left(map, route).map_or_else(|| return format!("{left} left"), |way| return format!("{way} in all"));
     ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
 }
 
 /// `46.4 km, about 42 min`.
-pub(super) fn way_in_words(map: &ShownMap, (length, seconds): (f64, Option<f64>)) -> Option<String>
+pub(super) fn way_in_words(map: &ShownMap, way: (f64, Option<f64>)) -> Option<String>
+{
+    return way_told(map, way, "");
+}
+
+/// All that is ahead of a route. Without roads it says how it is gone, or the time
+/// would seem to be one by car: `99.5 km by air, about 30 min`.
+pub(super) fn way_left(map: &ShownMap, route: &MapRoute) -> Option<String>
+{
+    return way_told(map, route.left(), if route.travel() == Travel::Air { " by air" } else { "" });
+}
+
+fn way_told(map: &ShownMap, (length, seconds): (f64, Option<f64>), by: &str) -> Option<String>
 {
     let time = seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
-    return length_in_words(map, length).map(|length| return format!("{length}{time}"));
+    return length_in_words(map, length).map(|length| return format!("{length}{by}{time}"));
 }
 
 fn travel_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
@@ -372,17 +464,45 @@ fn order_in_words(map: &ShownMap, figures: &OrderFigures) -> String
     return format!("{way}{}", figures.changes_in_words());
 }
 
-/// The next stop, and the ways on from it. The district only where there is room.
-fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop, is_wide: bool) -> Option<MapAction>
+fn marker_of<'m>(map: &'m ShownMap, stop: &RouteStop) -> Option<&'m MapMarker>
+{
+    return stop.missing.first().and_then(|key| return map.marker(key));
+}
+
+/// The next stop, and the ways on from it.
+fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
+{
+    let action = step_controls(ui, map, route);
+    if let Some(marker) = marker_of(map, stop)
+    {
+        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).on_hover_text(&marker.item_name);
+        if stop.missing.len() > 1
+        {
+            ui.label(format!("and {} more", stop.missing.len().saturating_sub(1)));
+        }
+        if let Some(area) = &marker.area
+        {
+            ui.weak(shortened(area));
+        }
+    }
+    if route.next_leg().is_some_and(|leg| return length_in_words(map, leg.length).is_some())
+    {
+        ui.separator();
+    }
+    way_to_next(ui, map, route);
+    return skip_button(ui, route).or(action);
+}
+
+/// To the stop before, to the one after, and between them which one this is.
+fn step_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
 {
     let mut action = None;
-    let number = route.next_index().saturating_add(1);
     if step_button(ui, route.can_step(false), Icon::ChevronLeft, "The stop before (P)")
     {
         action = Some(MapAction::StepRoute(false));
     }
-    let text = format!("Stop {number} of {}", route.stops().len());
-    let all = way_in_words(map, route.left()).map_or_else(String::new, |way| return format!(". {way} in all"));
+    let text = format!("Stop {} of {}", route.next_index().saturating_add(1), route.stops().len());
+    let all = way_left(map, route).map_or_else(String::new, |way| return format!(". {way} in all"));
     if ui.button(text).on_hover_text(format!("Show this stop{all}")).clicked()
     {
         action = Some(MapAction::ShowStop);
@@ -391,33 +511,31 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     {
         action = Some(MapAction::StepRoute(true));
     }
-    let marker = stop.missing.first().and_then(|key| return map.marker(key));
-    if let Some(marker) = marker
-    {
-        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).on_hover_text(&marker.item_name);
-        if stop.missing.len() > 1
-        {
-            ui.label(format!("and {} more", stop.missing.len().saturating_sub(1)));
-        }
-        if let Some(area) = marker.area.as_ref().filter(|_| return is_wide)
-        {
-            ui.weak(shortened(area));
-        }
-    }
-    if let Some((leg, length)) = route.next_leg().and_then(|leg| return Some((leg, length_in_words(map, leg.length)?)))
-    {
-        ui.separator();
-        ui.label(length);
-        if let Some(seconds) = leg.seconds
-        {
-            ui.label(theme::muted(ui, time_in_words(seconds)));
-        }
-    }
-    if ui.button("Skip").on_hover_text("Leave this stop out").clicked()
-    {
-        action = Some(MapAction::LeaveOut(route.next_index()));
-    }
     return action;
+}
+
+/// How far the next stop is: `1.2 km  3 min`.
+fn way_to_next(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
+{
+    let Some((leg, length)) = route.next_leg().and_then(|leg| return Some((leg, length_in_words(map, leg.length)?))) else
+    {
+        return;
+    };
+    let mut words = egui::text::LayoutJob::default();
+    // In a line that may wrap, words stand at its foot unless they say otherwise.
+    let plain = egui::TextFormat { font_id: egui::FontId::proportional(theme::BODY_SIZE), valign: egui::Align::Center, ..Default::default() };
+    words.append(&length, 0.0, egui::TextFormat { color: theme::colors(ui).text, ..plain.clone() });
+    if let Some(seconds) = leg.seconds.filter(|seconds| return *seconds >= TOLD_SECONDS)
+    {
+        words.append(&time_in_words(seconds), 8.0, egui::TextFormat { color: theme::colors(ui).muted, ..plain });
+    }
+    ui.label(words);
+}
+
+fn skip_button(ui: &mut egui::Ui, route: &MapRoute) -> Option<MapAction>
+{
+    let is_clicked = ui.button("Skip").on_hover_text("Leave this stop out").clicked();
+    return is_clicked.then(|| return MapAction::LeaveOut(route.next_index()));
 }
 
 /// A length as people say it, where the package knows that it is in metres.

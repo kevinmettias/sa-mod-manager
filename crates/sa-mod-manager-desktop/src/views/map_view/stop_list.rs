@@ -6,7 +6,7 @@ use super::MapAction;
 use super::category_list::{shortened_line, whole_words};
 use super::hover_card::{hint_beside, marker_hint};
 use super::markers::look_of;
-use super::route_line::{LINE_COLOR, NUMBER_COLOR, length_in_words, time_in_words, way_in_words};
+use super::route_line::{LINE_COLOR, NUMBER_COLOR, TOLD_SECONDS, length_in_words, time_in_words, way_in_words, way_left};
 use super::super::icons::{Icon, icon_button};
 use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
@@ -44,7 +44,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
             ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
-            if let Some(way) = way_in_words(map, route.left())
+            if let Some(way) = way_left(map, route)
             {
                 ui.label(theme::muted(ui, way));
             }
@@ -169,7 +169,7 @@ fn stop_row(
         let length = ui.painter().layout_no_wrap(length, theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
         let mut widest = length.size().x;
         ui.painter().galley(pos2(right - length.size().x, row.top() + 6.0), length, ink);
-        if let Some(seconds) = leg.seconds
+        if let Some(seconds) = leg.seconds.filter(|seconds| return *seconds >= TOLD_SECONDS)
         {
             let font = egui::FontId::proportional(theme::TINY_SIZE + 0.5);
             let time = ui.painter().layout_no_wrap(time_in_words(seconds), font, colors.faint);
