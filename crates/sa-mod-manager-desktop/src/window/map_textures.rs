@@ -1,11 +1,14 @@
 //! The map tiles that are on the graphics card. Only the tiles in sight are
 //! uploaded, a few in each frame so that the map keeps moving, and those that
-//! left the canvas are dropped again.
+//! left the canvas are dropped again. Tiles larger than the picture are painted
+//! beside the window; the map shows the coarser ones until they are there.
 
 use eframe::egui::{self, Rect, pos2};
 use super::BTreeMap;
 use super::map_look::MapLook;
 use super::map_picture::{MapPicture, TILE_SIDE};
+use std::collections::BTreeSet;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Weak};
 
 /// How many tiles stay uploaded; a canvas of 4K size needs about forty.
@@ -14,6 +17,9 @@ const MOST_TILES: usize = 160;
 /// How many tiles one frame colours and uploads. Until its turn comes, a tile is
 /// drawn from a coarser one.
 const TILES_A_FRAME: usize = 4;
+
+/// How many tiles are painted at the same time, each on a thread of its own.
+const PAINTED_AT_ONCE: usize = 6;
 
 /// One tile: the picture level, its column and its row.
 pub(crate) type TileKey = (usize, usize, usize);
@@ -26,12 +32,69 @@ struct UploadedTile
     last_drawn: u64,
 }
 
+/// A tile ready for the graphics card: its own size, and its pixels with the
+/// border. None for a place that is not on the picture.
+type PaintedTile = Option<([usize; 2], egui::ColorImage)>;
+
+/// The tiles that are being painted for one picture in one look. Those of an
+/// earlier one find nobody who listens.
+struct Easel
+{
+    begun: BTreeSet<TileKey>,
+    painter: Sender<(TileKey, PaintedTile)>,
+    painted: Receiver<(TileKey, PaintedTile)>,
+}
+
+impl Default for Easel
+{
+    fn default() -> Self
+    {
+        let (painter, painted) = channel();
+        return Self { begun: BTreeSet::new(), painter, painted };
+    }
+}
+
+impl Easel
+{
+    /// Begin a tile, unless it is begun already or enough others are.
+    fn begin(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, look: MapLook, key: TileKey)
+    {
+        if self.begun.len() >= PAINTED_AT_ONCE || !self.begun.insert(key)
+        {
+            return;
+        }
+        let (painter, picture, context) = (self.painter.clone(), Arc::clone(picture), context.clone());
+        std::thread::spawn(move || {
+            // Nobody listens any more when another picture is shown by now.
+            if painter.send((key, look_of_tile(&picture, look, key))).is_ok()
+            {
+                context.request_repaint();
+            }
+        });
+    }
+}
+
+/// One tile of a picture in the colours the map is shown in.
+fn look_of_tile(picture: &MapPicture, look: MapLook, (level, column, row): TileKey) -> PaintedTile
+{
+    let (size, mut image) = picture.tile(level, column, row)?;
+    if look != MapLook::Original
+    {
+        for pixel in &mut image.pixels
+        {
+            *pixel = look.graded(*pixel);
+        }
+    }
+    return Some((size, image));
+}
+
 #[derive(Default)]
 pub(crate) struct MapTextures
 {
     picture: Weak<MapPicture>,
     look: MapLook,
     tiles: BTreeMap<TileKey, UploadedTile>,
+    easel: Easel,
     frame: u64,
     /// How many tiles this frame has uploaded.
     uploaded: usize,
@@ -48,6 +111,7 @@ impl MapTextures
         if self.picture.as_ptr() != Arc::as_ptr(picture) || self.look != look
         {
             self.tiles.clear();
+            self.easel = Easel::default();
             self.picture = Arc::downgrade(picture);
             self.look = look;
         }
@@ -56,15 +120,32 @@ impl MapTextures
         self.is_waiting = false;
     }
 
+    /// Upload the tiles that have been painted by now.
+    fn take_painted(&mut self, context: &egui::Context)
+    {
+        while let Ok((key, painted)) = self.easel.painted.try_recv()
+        {
+            self.easel.begun.remove(&key);
+            if let Some((size, image)) = painted
+            {
+                self.upload(context, key, size, image);
+            }
+        }
+    }
+
     /// The texture that shows one tile, and which part of it: the tile itself,
     /// or the same place on a coarser one while the tile waits for its turn.
-    pub(crate) fn part(&mut self, context: &egui::Context, picture: &MapPicture, key: TileKey) -> Option<(egui::TextureId, Rect)>
+    pub(crate) fn part(&mut self, context: &egui::Context, picture: &Arc<MapPicture>, key: TileKey) -> Option<(egui::TextureId, Rect)>
     {
+        self.take_painted(context);
         let (mut level, mut column, mut row) = key;
         let (mut left, mut top, mut share) = (0.0_f32, 0.0_f32, 1.0_f32);
         loop
         {
-            if let Some((texture, size)) = self.tile(context, picture, (level, column, row))
+            let place = (level, column, row);
+            // Only the tile that is wanted is painted, not those that stand in for it.
+            let is_skipped = place != key && MapPicture::is_enlarged(level) && !self.tiles.contains_key(&place);
+            if !is_skipped && let Some((texture, size)) = self.tile(context, picture, place)
             {
                 return Some((texture, without_border(size, [left, top, share])));
             }
@@ -79,11 +160,12 @@ impl MapTextures
     }
 
     /// The texture of one tile and the tile's size without its border; none
-    /// when the frame has uploaded enough. The coarsest level never waits.
+    /// when the frame has uploaded enough, or when the tile is still painted.
+    /// The coarsest level never waits.
     fn tile(
         &mut self,
         context: &egui::Context,
-        picture: &MapPicture,
+        picture: &Arc<MapPicture>,
         key: TileKey,
     ) -> Option<(egui::TextureId, [usize; 2])>
     {
@@ -93,29 +175,29 @@ impl MapTextures
             tile.last_drawn = frame;
             return Some((tile.texture.id(), tile.size));
         }
-        let (level, column, row) = key;
-        if self.uploaded >= TILES_A_FRAME && level < picture.coarsest()
+        if MapPicture::is_enlarged(key.0)
+        {
+            self.is_waiting = true;
+            self.easel.begin(context, picture, self.look, key);
+            return None;
+        }
+        if self.uploaded >= TILES_A_FRAME && key.0 < picture.coarsest()
         {
             self.is_waiting = true;
             return None;
         }
-        let (size, mut image) = picture.tile(level, column, row)?;
-        if self.look != MapLook::Original
-        {
-            for pixel in &mut image.pixels
-            {
-                *pixel = self.look.graded(*pixel);
-            }
-        }
+        let (size, image) = look_of_tile(picture, self.look, key)?;
         self.uploaded = self.uploaded.saturating_add(1);
-        let texture = context.load_texture(
-            format!("map-tile-{level}-{column}-{row}"),
-            image,
-            egui::TextureOptions::LINEAR,
-        );
+        return Some((self.upload(context, key, size, image), size));
+    }
+
+    fn upload(&mut self, context: &egui::Context, key: TileKey, size: [usize; 2], image: egui::ColorImage) -> egui::TextureId
+    {
+        let (level, column, row) = key;
+        let texture = context.load_texture(format!("map-tile-{level}-{column}-{row}"), image, egui::TextureOptions::LINEAR);
         let id = texture.id();
-        self.tiles.insert(key, UploadedTile { texture, size, last_drawn: frame });
-        return Some((id, size));
+        self.tiles.insert(key, UploadedTile { texture, size, last_drawn: self.frame });
+        return id;
     }
 
     /// End the frame: with too many tiles uploaded, drop those not drawn in it.
@@ -155,6 +237,7 @@ fn without_border(size: [usize; 2], [left, top, share]: [f32; 3]) -> Rect
 mod tests
 {
     use super::*;
+    use super::super::map_picture::ENLARGED_LEVELS;
     use crate::capabilities::world_map::MapImage;
 
     fn picture() -> Arc<MapPicture>
@@ -170,17 +253,17 @@ mod tests
         let first = picture();
         let mut textures = MapTextures::default();
         textures.begin(&first, MapLook::Original);
-        let (id, size) = textures.tile(&context, &first, (0, 1, 0)).expect("a tile");
+        let (id, size) = textures.tile(&context, &first, (ENLARGED_LEVELS, 1, 0)).expect("a tile");
         assert_eq!(size, [600 - 512, 40]);
         assert!(!textures.finish());
         textures.begin(&first, MapLook::Original);
-        assert_eq!(textures.tile(&context, &first, (0, 1, 0)).map(|(again, _)| return again), Some(id));
-        assert!(textures.tile(&context, &first, (0, 5, 0)).is_none());
+        assert_eq!(textures.tile(&context, &first, (ENLARGED_LEVELS, 1, 0)).map(|(again, _)| return again), Some(id));
+        assert!(textures.tile(&context, &first, (ENLARGED_LEVELS, 5, 0)).is_none());
 
         let second = picture();
         textures.begin(&second, MapLook::Original);
         assert!(textures.tiles.is_empty());
-        textures.tile(&context, &second, (0, 0, 0)).expect("a tile");
+        textures.tile(&context, &second, (ENLARGED_LEVELS, 0, 0)).expect("a tile");
         textures.begin(&second, MapLook::CalmDark);
         assert!(textures.tiles.is_empty(), "every tile is coloured anew");
     }
@@ -194,7 +277,7 @@ mod tests
         let mut textures = MapTextures::default();
         let draw = |textures: &mut MapTextures| {
             textures.begin(&picture, MapLook::CalmDark);
-            let parts: Vec<Rect> = (0..8).filter_map(|column| return textures.part(&context, &picture, (0, column, 1))).map(|(_, part)| return part).collect();
+            let parts: Vec<Rect> = (0..8).filter_map(|column| return textures.part(&context, &picture, (ENLARGED_LEVELS, column, 1))).map(|(_, part)| return part).collect();
             return (parts, textures.finish());
         };
         let (parts, is_waiting) = draw(&mut textures);
@@ -207,5 +290,30 @@ mod tests
         let (parts, is_waiting) = draw(&mut textures);
         assert!(!is_waiting);
         assert!(parts.iter().all(|part| return part.min.x < 0.01), "all eight are there");
+    }
+
+    #[test]
+    fn a_tile_larger_than_the_picture_comes_when_it_is_painted()
+    {
+        let context = egui::Context::default();
+        let picture = picture();
+        let mut textures = MapTextures::default();
+        textures.begin(&picture, MapLook::Original);
+        let (coarse, _) = textures.part(&context, &picture, (0, 0, 0)).expect("a coarser tile stands in");
+        assert_eq!(textures.tiles.keys().copied().collect::<Vec<_>>(), [(ENLARGED_LEVELS, 0, 0)], "nothing but the wanted one is painted");
+        assert!(textures.finish());
+
+        let given_up = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        while textures.is_waiting() && std::time::Instant::now() < given_up
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            textures.begin(&picture, MapLook::Original);
+            textures.part(&context, &picture, (0, 0, 0)).expect("a tile");
+            textures.finish();
+        }
+        let (sharp, part) = textures.part(&context, &picture, (0, 0, 0)).expect("a tile");
+        assert_ne!(sharp, coarse);
+        assert!(part.max.x > 0.99, "the whole of it is shown");
+        assert!(textures.easel.begun.is_empty());
     }
 }

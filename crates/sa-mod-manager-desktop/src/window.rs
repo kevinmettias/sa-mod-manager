@@ -25,6 +25,7 @@ mod map_closed;
 mod map_overlays;
 mod map_panel;
 mod map_camera;
+mod map_enlarged;
 mod map_look;
 mod map_picture;
 mod map_pins;
