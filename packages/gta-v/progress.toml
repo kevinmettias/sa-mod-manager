@@ -176,7 +176,7 @@ item = [
 # numbers the event scripts pass, and the names are descriptions, not game text.
 [[category]]
 id = "random-events"
-name = "Random events (the game asks for 14)"
+name = "Random events"
 needed_for_game_percent = 14
 adds_to_game_percent = { points = 5 }
 state = { array = "completion.random_events", field = "done", equals = 1, verify_count = "progress.random_events_done" }
@@ -368,7 +368,7 @@ state = { array = "collectibles.monkey_mosaics" }
 
 [[category]]
 id = "optional-strangers"
-name = "Strangers and freaks (not counted by the game)"
+name = "Strangers and freaks (extra)"
 state = { array = "completion.optional_strangers", field = "done", equals = 1 }
 mark = { never = "what a stranger offers next, and what the mission leaves behind, is kept in other records" }
 item = [
@@ -415,7 +415,7 @@ item = [
 
 [[category]]
 id = "optional-activities"
-name = "Activities (not counted by the game)"
+name = "Activities"
 state = { array = "completion.optional_activities", field = "done", equals = 1 }
 item = [
     { id = "sc_msc_div", name = "Diving Pickups", mark = { never = "the game gives it when the player has collected all of them" } },
@@ -436,7 +436,7 @@ item = [
 # Entries of the game's own list in groups that its percentage leaves out.
 [[category]]
 id = "optional-jobs"
-name = "Side jobs (not counted by the game)"
+name = "Side jobs"
 item = [
     { id = "sc_ojbb3", name = "Bail Bonds: Quarry", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB3" }, field = "done", equals = 1 }, mark = { never = "the job keeps in other records how far it is" } },
     { id = "sc_ojbb5", name = "Bail Bonds: Farm", state = { array = "completion.list", where = { field = "label", equals = "SC_OJBB5" }, field = "done", equals = 1 }, mark = { never = "the job keeps in other records how far it is" } },
@@ -462,7 +462,7 @@ item = [
 
 [[category]]
 id = "optional-friends"
-name = "Friend activities (not counted by the game)"
+name = "Friend activities (extra)"
 item = [
     { id = "sc_fr_gol", name = "Friends: Play Golf", state = { array = "completion.other_activities", where = { field = "label", equals = "SC_FR_GOL" }, field = "done", equals = 1 } },
     { id = "sc_fr_ten", name = "Friends: Play Tennis", state = { array = "completion.other_activities", where = { field = "label", equals = "SC_FR_TEN" }, field = "done", equals = 1 } },
@@ -473,7 +473,7 @@ item = [
 # preparation of another heist approach is left out until the save has it.
 [[category]]
 id = "gold-missions"
-name = "Gold medals: missions (not counted by the game)"
+name = "Gold medals: missions"
 item = [
     { id = "gold-arm1", name = "Franklin and Lamar", state = { array = "results.missions", where = { field = "label", equals = "ARM1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.missions[0].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
     { id = "gold-arm2", name = "Repossession", state = { array = "results.missions", where = { field = "label", equals = "ARM2" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.missions[1].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
@@ -554,7 +554,7 @@ item = [
 
 [[category]]
 id = "gold-strangers"
-name = "Gold medals: strangers and freaks (not counted by the game)"
+name = "Gold medals: strangers and freaks"
 item = [
     { id = "gold-rc_barry_1", name = "Grass Roots - Michael", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_1" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.strangers[2].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
     { id = "gold-rc_barry_2", name = "Grass Roots - Trevor", state = { array = "results.strangers", where = { field = "label", equals = "RC_BARRY_2" }, field = "result", at_least = 100 }, mark = { needs = { field = "results.strangers[3].done", equals = 1, reason = "only a mission that is passed has a medal to change" } } },
@@ -603,7 +603,7 @@ item = [
 # school lessons and 22 shooting range rounds, in this order.
 [[category]]
 id = "gold-rampages"
-name = "Gold medals: rampages (not counted by the game)"
+name = "Gold medals: rampages"
 state = { array = "results.medals", field = "result", equals = 3 }
 item = [
     { id = "gold-rampage-1", name = "Rampage 1", mark = { undone = 2, needs = { field = "results.medals[0].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -615,7 +615,7 @@ item = [
 
 [[category]]
 id = "gold-flight-school"
-name = "Gold medals: flight school (not counted by the game)"
+name = "Gold medals: flight school"
 state = { array = "results.medals", first = 5, field = "result", equals = 3 }
 item = [
     { id = "gold-flight-1", name = "Training Take Off", mark = { undone = 2, needs = { field = "results.medals[5].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -636,7 +636,7 @@ item = [
 # once one of them has a medal.
 [[category]]
 id = "gold-shooting-range"
-name = "Gold medals: shooting range (not counted by the game)"
+name = "Gold medals: shooting range"
 state = { array = "results.medals", first = 17, field = "result", equals = 3 }
 item = [
     { id = "gold-range-01", name = "Hand guns, round 1", mark = { undone = 2, needs = { field = "results.medals[17].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
@@ -665,7 +665,7 @@ item = [
 
 [[category]]
 id = "first-places"
-name = "First places: triathlons and off-road races (not counted by the game)"
+name = "First places: triathlons and off-road races"
 state = { array = "results.places", field = "result", equals = 1 }
 item = [
     { id = "first-tri1", name = "Triathlon 1: Trailer Park", mark = { undone = 2, needs = { field = "results.places[0].done", equals = 1, reason = "the race has to be done before its place can change" } } },
@@ -682,7 +682,7 @@ item = [
 # Extra content.
 [[category]]
 id = "properties"
-name = "Properties (not counted by the game)"
+name = "Properties"
 state = { array = "properties.owners", at_least = 1 }
 mark = { never = "a purchase also gives the property its income, jobs and calls, and takes the money" }
 item = [
@@ -708,7 +708,7 @@ item = [
 # train them, and how long it takes.
 [[category]]
 id = "skills"
-name = "Skills at the maximum (not counted by the game)"
+name = "Skills at the maximum"
 mark = { done = 100, undone = 99 }
 item = [
     { id = "michael-special-ability", name = "Michael: special ability", state = { field = "michael.special_ability", at_least = 100 } },
@@ -739,7 +739,7 @@ item = [
 
 [[category]]
 id = "peyote-plants"
-name = "Peyote plants (not counted by the game)"
+name = "Peyote plants"
 state = { array = "collectibles.peyotes" }
 item = [
     { id = "peyote-land-01", name = "Peyote plant on land 1" },
@@ -773,7 +773,7 @@ item = [
 
 [[category]]
 id = "murder-mystery"
-name = "Murder mystery (not counted by the game)"
+name = "Murder mystery"
 state = { array = "collectibles.murder_mystery" }
 item = [
     { id = "murder-mystery-clue-1", name = "Writing on a wall 1" },
@@ -787,6 +787,6 @@ item = [
 
 [[category]]
 id = "sale-signs"
-name = "For-sale signs (not counted by the game)"
+name = "For-sale signs"
 items = { count = 15, id_format = "sale-sign-{:02}", name_format = "For-sale sign {n}" }
 state = { array = "collectibles.sale_signs" }

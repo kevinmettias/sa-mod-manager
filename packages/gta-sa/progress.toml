@@ -867,7 +867,7 @@ item = [
 # with the rifle is not here: the game never raises it.
 [[category]]
 id = "skills"
-name = "Skills at the maximum (not counted by the game)"
+name = "Skills at the maximum"
 mark = { done = 1000, undone = 999 }
 item = [
     { id = "lung-capacity", name = "Lung capacity", state = { field = "stats.int[105]", at_least = 1000 } },

@@ -165,8 +165,15 @@ fn print_for_people(
         "true percent: {:.2}% by item, {:.2}% by category",
         report.true_percent_by_item, report.true_percent_by_category
     );
+    let tells_needed = opened.checklist.progress.tells_needed();
     for PrintedCategory { report: category, game_needs, game_gain } in categories
     {
+        let needs = match game_needs
+        {
+            Some(part) => needs_in_words(part).unwrap_or_default(),
+            None if tells_needed => ", not counted by the game".to_string(),
+            None => String::new(),
+        };
         println!(
             "{} ({}) {}/{} {:.2}% missing {} unknown {}{}{}",
             category.name,
@@ -176,7 +183,7 @@ fn print_for_people(
             category.percent,
             category.missing,
             category.unknown,
-            game_needs.as_ref().and_then(needs_in_words).unwrap_or_default(),
+            needs,
             game_gain.and_then(|gain| return gain.next_in_words()).map_or_else(String::new, |gain| return format!(", {gain} in the game")),
         );
         if let Some(note) = &category.not_counted
