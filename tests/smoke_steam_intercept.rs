@@ -215,7 +215,12 @@ fn a_launch_without_mods_backs_the_saves_up_when_there_are_new_ones()
     play();
     assert_eq!(backups(), 2);
     let told = fs::read_to_string(logs.join("shim.log")).expect("read the log");
-    assert_eq!(told.matches("the saves are backed up").count(), 3, "{told}");
+    assert_eq!(told.matches("backup of the saves before the game: ").count(), 3, "{told}");
+    fs::remove_file(&save).expect("take the save away");
+    play();
+    assert_eq!(backups(), 2);
+    let told = fs::read_to_string(logs.join("shim.log")).expect("read the log");
+    assert!(told.contains("before the game: none"), "it does not claim a backup: {told}");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 

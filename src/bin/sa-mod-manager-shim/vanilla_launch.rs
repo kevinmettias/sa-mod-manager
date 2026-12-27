@@ -93,25 +93,49 @@ fn validate_launch_policy(
     ));
 }
 
+/// How long the game waits for the backup of its saves. One that takes longer
+/// waits for something itself, such as a drive that is not there.
+const BACKUP_TIME: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Keep the saves as they are before the game starts, as a launch with mods
 /// does: the game saves over them all the same. It starts without a backup too;
 /// the log then says why there is none.
 fn back_up_saves(configuration: &Configuration)
 {
-    let output = Command::new(&configuration.manager)
+    let outcome = backup_of_saves(configuration).unwrap_or_else(|error| return format!("the saves are not backed up: {error}"));
+    append_log(&outcome);
+}
+
+/// What the manager says of the backup it made, or that it needed none.
+fn backup_of_saves(configuration: &Configuration) -> Result<String, String>
+{
+    let mut child = Command::new(&configuration.manager)
         .args(["saves", "snapshot", "--before-launch", "--game"])
         .arg(&configuration.game_root)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .creation_flags(CREATE_NO_WINDOW)
-        .output();
-    append_log(&match output
+        .spawn()
+        .map_err(|error| format!("the manager could not be started: {error}"))?;
+    let started = std::time::Instant::now();
+    // What it says fits into the pipes, so it does not wait for a reader.
+    while child.try_wait().map_err(|error| format!("the manager could not be waited for: {error}"))?.is_none()
     {
-        Ok(output) if output.status.success() => "the saves are backed up".to_string(),
-        Ok(output) => format!("the saves are not backed up: {}", launch_error_text(&String::from_utf8_lossy(&output.stderr)).trim()),
-        Err(error) => format!("the saves are not backed up: the manager could not be started: {error}"),
-    });
+        if started.elapsed() > BACKUP_TIME
+        {
+            let _ = child.kill();
+            return Err(format!("it was not done after {}s, so it was ended and the game started", BACKUP_TIME.as_secs()));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let output = child.wait_with_output().map_err(|error| format!("the manager's answer could not be read: {error}"))?;
+    if !output.status.success()
+    {
+        return Err(launch_error_text(&String::from_utf8_lossy(&output.stderr)).trim().to_string());
+    }
+    let answer = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    return Ok(format!("backup of the saves before the game: {}", answer.strip_prefix("snapshot: ").unwrap_or(&answer)));
 }
 
 /// Run the manager's `recover` for the game: it rolls back the runs left
