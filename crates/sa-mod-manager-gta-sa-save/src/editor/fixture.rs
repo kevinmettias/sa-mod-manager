@@ -111,7 +111,7 @@ fn sample_save(zone_count: u16) -> Vec<u8>
     // 9: radar blips, fixed
     bytes.extend(block_bytes(9, payload_with_len(0x1B58)));
     // 10: the zone populations, the first with a gang of strength 30
-    let mut zones = payload_with_len(10 + 0x11 * usize::from(zone_count) + 100 + 4);
+    let mut zones = payload_with_len(usize::from(zone_count).saturating_mul(0x11).saturating_add(10 + 100 + 4));
     put_u32(&mut zones, 4, u32::from(zone_count) << 16);
     put_u32(&mut zones, 10, 30 << 8);
     bytes.extend(block_bytes(10, zones));
