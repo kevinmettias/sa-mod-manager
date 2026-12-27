@@ -1,6 +1,9 @@
 //! External run targets (MO2's executables): the configured tools and the form to add one.
 
 use eframe::egui;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{ListLine, fold_card, told, text_field};
+use crate::theme::colors;
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -15,52 +18,48 @@ impl ManagerWindow
     /// tools with a Remove button, and a form to add a new one.
     pub(in crate::views) fn executables_editor(&mut self, ui: &mut egui::Ui)
     {
-        egui::CollapsingHeader::new("Run targets / tools")
-            .id_salt("executables_editor")
+        let count = match self.executables.len()
+        {
+            0 => "Map editors, archive tools or the game with arguments, started from the Play button's menu".to_string(),
+            1 => "1 tool in the Play button's menu".to_string(),
+            count => format!("{count} tools in the Play button's menu"),
+        };
+        fold_card(Icon::Play, "Run targets and tools", &count)
             .show(ui, |ui| {
-                ui.label(
-                    "Configure external tools (map editors, archive tools, a script debugger, or the \
-                     game with custom args) to launch from the dropdown above.",
-                );
                 if self.executables.is_empty()
                 {
-                    ui.weak("No tools configured yet.");
+                    told(ui, "No tool was added yet.");
                 }
                 else
                 {
                     let mut remove_index = None;
                     for (index, tool) in self.executables.iter().enumerate()
                     {
-                        ui.horizontal(|ui| {
-                            ui.strong(&tool.name);
-                            ui.monospace(&tool.path);
-                            if !tool.args.is_empty()
-                            {
-                                ui.weak(format!("args: {}", tool.args));
-                            }
-                            if ui.button("Remove").clicked()
+                        let about = if tool.args.is_empty() { tool.path.clone() } else { format!("{}  ·  {}", tool.path, tool.args) };
+                        let line = ListLine { icon: Icon::Play, color: colors(ui).muted, title: &tool.name, told: &about, is_chosen: false };
+                        let response = line.show(ui, |ui| {
+                            if icon_button(ui, Icon::Remove, "Remove").clicked()
                             {
                                 remove_index = Some(index);
                             }
                         });
+                        response.on_hover_text(&about);
                     }
                     if let Some(index) = remove_index
                     {
                         self.remove_executable(index);
                     }
                 }
-                ui.separator();
-                ui.label("Add a tool");
                 ui.horizontal(|ui| {
                     ui.label("Name");
                     ui.add_sized(
                         [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                        egui::TextEdit::singleline(&mut self.new_tool_name),
+                        text_field(&mut self.new_tool_name),
                     );
                     ui.label("Args");
                     ui.add_sized(
                         [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                        egui::TextEdit::singleline(&mut self.new_tool_args)
+                        text_field(&mut self.new_tool_args)
                             .hint_text("-optional -flags"),
                     );
                 });
@@ -68,14 +67,14 @@ impl ManagerWindow
                     ui.label("Path");
                     ui.add_sized(
                         [TOOL_PATH_FIELD_WIDTH, ROW_HEIGHT],
-                        egui::TextEdit::singleline(&mut self.new_tool_path)
+                        text_field(&mut self.new_tool_path)
                             .hint_text("full path to a .exe"),
                     );
                     if ui.button("Browse…").clicked()
                     {
                         self.browse_tool_path();
                     }
-                    if ui.button("Add").clicked()
+                    if labeled_button(ui, Icon::Plus, "Add tool", Weight::Plain).clicked()
                     {
                         self.add_executable();
                     }

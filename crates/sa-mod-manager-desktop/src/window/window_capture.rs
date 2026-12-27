@@ -279,6 +279,7 @@ impl ManagerWindow
     pub(super) fn tick_capture(&mut self, context: &egui::Context)
     {
         let is_busy = self.task.is_some()
+            || self.health_check.is_running()
             || self.completion.is_loading()
             || self.completion.is_placing()
             || self.completion.history.is_loading()

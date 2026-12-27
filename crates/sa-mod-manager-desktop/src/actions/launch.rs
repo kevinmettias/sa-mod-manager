@@ -15,7 +15,9 @@ mod steam_prompt;
 pub(super) use self::native::{materialize_and_launch_profile, LaunchProfileRequest};
 #[cfg(test)]
 pub(super) use self::native::launch_arguments_after_run;
-pub(super) use self::pending_run_records::{remember_pending_run, mark_pending_run_handed_off, cleanup_journal_for_game_root, load_pending_run_records, is_pending_run_match_for_current_session, forget_pending_run, is_running_pending_run_process, pending_record_path};
+pub(super) use self::pending_run_records::{remember_pending_run, mark_pending_run_handed_off, cleanup_journal_for_game_root, load_pending_run_records, is_pending_run_match_for_current_session, forget_pending_run, is_running_pending_run_process};
+#[cfg(test)]
+pub(super) use self::pending_run_records::pending_record_path;
 pub(super) use self::managed_request::ManagedLaunchTarget;
 pub(crate) use self::managed_request::VaultStart;
 pub(super) use self::managed_session::ManagedLaunchPlan;

@@ -43,11 +43,11 @@ pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &
         let shown = layers.len().saturating_sub(hidden);
         ui.label(theme::muted(ui, format!("{shown} of {} shown", layers.len())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add_enabled(shown > 0, egui::Button::new("None").small()).on_hover_text("Hide every category").clicked()
+            if ui.add_enabled(shown > 0, egui::Button::new("None")).on_hover_text("Hide every category").clicked()
             {
                 panel.hidden_categories.extend(layers.iter().map(|(layer, _)| return layer.category.clone()));
             }
-            if ui.add_enabled(hidden > 0, egui::Button::new("All").small()).on_hover_text("Show every category").clicked()
+            if ui.add_enabled(hidden > 0, egui::Button::new("All")).on_hover_text("Show every category").clicked()
             {
                 panel.hidden_categories.clear();
             }

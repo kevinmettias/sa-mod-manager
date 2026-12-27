@@ -1,6 +1,7 @@
 //! The per-mod info window and its tabs.
 
 use eframe::egui;
+use super::chips::choice;
 use super::super::window::{
     ModDetailsTab, ManagerWindow,
 };
@@ -78,23 +79,29 @@ impl ManagerWindow
             .map(|compatibility| (compatibility.origin, compatibility.confirmed));
         let mut open = true;
         let details_title = self.mod_display(&id).title;
-        egui::Window::new(format!("Mod: {details_title}"))
+        egui::Window::new(details_title)
             .id(egui::Id::new("mod_details_window"))
             .open(&mut open)
             .resizable(true)
             .default_size([MOD_CONFIG_PANEL_HEIGHT, MOD_CONFIG_PANEL_WIDTH])
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut tab, ModDetailsTab::Overview, "Overview");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Files, "Files");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Conflicts, "Conflicts");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Roots, "Install roots");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Versions, "Versions");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Steps, "Manual steps");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Readme, "Readme");
-                    ui.selectable_value(&mut tab, ModDetailsTab::Notes, "Notes");
+                ui.spacing_mut().item_spacing.y = 8.0;
+                ui.horizontal_wrapped(|ui| {
+                    for (own, name) in [
+                        (ModDetailsTab::Overview, "Overview"),
+                        (ModDetailsTab::Files, "Files"),
+                        (ModDetailsTab::Conflicts, "Conflicts"),
+                        (ModDetailsTab::Roots, "Install roots"),
+                        (ModDetailsTab::Versions, "Versions"),
+                        (ModDetailsTab::Steps, "Manual steps"),
+                        (ModDetailsTab::Readme, "Readme"),
+                        (ModDetailsTab::Notes, "Notes"),
+                    ]
+                    {
+                        choice(ui, &mut tab, own, name, None);
+                    }
                 });
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if let Some(url) = page_url.as_ref()
                     {
                         if ui.link("Open page").on_hover_text(url.as_str()).clicked()

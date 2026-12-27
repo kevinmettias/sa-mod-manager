@@ -3,6 +3,7 @@
 use crate::actions::{ProfileRootTargetEdit, ProfileRootToggle};
 use crate::workspace::ProfileRootEnabledState;
 use eframe::egui;
+use super::super::page_parts::text_field;
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -23,10 +24,9 @@ impl ManagerWindow
         });
         if !has_any
         {
+            ui.weak("No mod of this profile has folders of its own.");
             return;
         }
-        ui.separator();
-        ui.heading("Per-Profile Install Root Overrides");
         ui.label("Disable or retarget individual install roots for this profile without editing the mod.");
         for entry in entries
         {
@@ -85,7 +85,7 @@ impl ManagerWindow
             ui.label("→");
             ui.add_sized(
                 [ROOT_OVERRIDE_TARGET_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(target_buf),
+                text_field(target_buf),
             );
             if ui
                 .button("Retarget")

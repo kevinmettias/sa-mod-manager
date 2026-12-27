@@ -23,7 +23,7 @@ pub use self::hang_capture::capture_hung_game;
 pub use self::crash_dumps::{
     CrashDumpSetting, crash_dump_folder, crash_dump_settings, disable_crash_dumps, enable_crash_dumps, game_program_names,
 };
-pub use self::crash_report::{CrashSummary, report_crash_since};
+pub use self::crash_report::{CrashSummary, crash_in_words, report_crash_since};
 pub use self::focus_watch::watch_game_focus;
 
 /// Launch with an explicit launcher preference (profile > CLI > config is

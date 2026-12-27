@@ -1,6 +1,8 @@
 //! The Save Editor controls above its list: what to list, a new address, and the presets.
 
 use eframe::egui;
+use crate::views::page_parts::picker;
+use crate::views::switch::switch_line;
 use super::super::cards::fold;
 use super::super::super::window::ROW_HEIGHT;
 use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
@@ -30,9 +32,9 @@ pub(in crate::views) fn save_editor_controls(ui: &mut egui::Ui, editor: &mut Sav
         // The built-in editor can write every field it lists.
         if loaded.package.is_some()
         {
-            ui.checkbox(&mut editor.only_editable, "Only editable");
+            switch_line(ui, &mut editor.only_editable, "Only editable");
         }
-        ui.checkbox(&mut editor.only_changed, format!("Changed only ({})", editor.edits.len()))
+        switch_line(ui, &mut editor.only_changed, &format!("Changed only ({})", editor.edits.len()))
             .on_hover_text("List the edits that are not saved yet, with the value the save has");
     });
 }
@@ -44,7 +46,7 @@ pub(super) fn group_choice(ui: &mut egui::Ui, id: &str, groups: &[(usize, String
     let selected = chosen
         .and_then(|number| return groups.iter().find(|(candidate, _)| return *candidate == number))
         .map_or(everything, |(_, name)| return name.as_str());
-    egui::ComboBox::from_id_salt(id).height(CHOICES_HEIGHT).selected_text(selected).show_ui(ui, |ui| {
+    picker(id).height(CHOICES_HEIGHT).selected_text(selected).show_ui(ui, |ui| {
         ui.selectable_value(chosen, None, everything);
         for (number, name) in groups
         {
@@ -108,7 +110,7 @@ pub(in crate::views) fn save_editor_preset(
     let chosen = editor.preset_choice.and_then(|index| return presets.get(index).map(|preset| return (index, preset)));
     ui.horizontal(|ui| {
         ui.label("Preset");
-        egui::ComboBox::from_id_salt("save_editor_preset")
+        picker("save_editor_preset")
             .width(SAVE_EDITOR_PATH_WIDTH)
             .height(CHOICES_HEIGHT)
             .selected_text(chosen.map_or("choose what to change", |(_, preset)| return preset.text.name.as_str()))

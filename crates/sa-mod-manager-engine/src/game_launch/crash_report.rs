@@ -199,6 +199,24 @@ fn crash_from_event_log(programs: &[String], started_unix: u64) -> Option<CrashF
     });
 }
 
+/// How a game that crashed ended: `crashed with an access violation (0xc0000005)`.
+/// Nothing for a code that a program can end with by itself.
+pub fn crash_in_words(exit_code: i32) -> Option<String>
+{
+    let code = u32::from_ne_bytes(exit_code.to_ne_bytes());
+    if code == STOPPED_RESPONDING
+    {
+        return Some("stopped responding and was closed".to_string());
+    }
+    let name = exception_name(code);
+    return (name != UNNAMED_EXCEPTION).then(|| return format!("crashed with {name} ({code:#x})"));
+}
+
+/// The code Windows ends a program with that no longer answers.
+const STOPPED_RESPONDING: u32 = 0xCFFF_FFFF;
+
+const UNNAMED_EXCEPTION: &str = "an exception";
+
 /// The name of an exception code, for the codes a crashed game ends with.
 fn exception_name(code: u32) -> &'static str
 {
@@ -215,7 +233,7 @@ fn exception_name(code: u32) -> &'static str
         0xC000_0409 => "a stack buffer overrun or fail-fast exit",
         0x8000_0003 => "a breakpoint",
         0xE06D_7363 => "an unhandled C++ exception",
-        _ => "an exception",
+        _ => UNNAMED_EXCEPTION,
     };
 }
 
@@ -340,6 +358,15 @@ fn write_report(game_root: &Path, facts: &CrashFacts, started_unix: u64, text: &
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn only_the_codes_of_a_crash_are_told_as_one()
+    {
+        assert_eq!(crash_in_words(-1_073_741_819).as_deref(), Some("crashed with an access violation (0xc0000005)"));
+        assert_eq!(crash_in_words(-805_306_369).as_deref(), Some("stopped responding and was closed"));
+        assert_eq!(crash_in_words(3), None);
+        assert_eq!(crash_in_words(-1), None, "a program may end with that by itself");
+    }
 
     #[test]
     fn windows_dump_names_give_the_program_and_its_process()

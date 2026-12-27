@@ -1,6 +1,9 @@
 //! The preset remix panel: compare presets and take a single setting.
 
 use eframe::egui;
+use super::super::icons::Icon;
+use super::super::page_parts::{ListLine, fold_card, list_lines, told, text_field};
+use crate::theme::colors;
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -30,10 +33,8 @@ impl ManagerWindow
     pub(in crate::views) fn run_panel_preset_remix(&mut self, ui: &mut egui::Ui)
     {
         let mut take_setting: Option<String> = None;
-        ui.collapsing("Preset remix (settings from a losing provider)", |ui| {
-            ui.weak(
-                "Take chosen key=value settings from a losing provider's copy; they run                  as patches after the winner is written.",
-            );
+        fold_card(Icon::Loader, "Preset remix", "Take single settings from the copy of a mod that does not win").show(ui, |ui| {
+            told(ui, "The chosen settings are kept as patches, which run after the winner's file is written.");
             ui.horizontal(|ui| {
                 if ui
                     .button("Find configs")
@@ -66,36 +67,37 @@ impl ManagerWindow
                     .max_height(ANALYSIS_NOTES_MAX_HEIGHT)
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
-                        for (target, providers, settings) in rows
-                        {
-                            ui.horizontal(|ui| {
-                                if ui.small_button("use").clicked()
-                                {
-                                    self.inputs.preset.target = target.clone();
-                                }
-                                ui.monospace(format!(
-                                    "{target} [{providers}] {settings} setting(s)"
-                                ));
-                            });
-                        }
+                        list_lines(ui, |ui| {
+                            for (target, providers, settings) in rows
+                            {
+                                let is_chosen = self.inputs.preset.target == target;
+                                let about = format!("{settings} settings, from {providers}");
+                                ListLine { icon: Icon::Loader, color: colors(ui).accent, title: &target, told: &about, is_chosen }.show(ui, |ui| {
+                                    if ui.add_enabled(!is_chosen, egui::Button::new("Use")).clicked()
+                                    {
+                                        self.inputs.preset.target = target.clone();
+                                    }
+                                });
+                            }
+                        });
                     });
             }
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset.target)
+                    text_field(&mut self.inputs.preset.target)
                         .hint_text("game-relative config"),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset.from)
+                    text_field(&mut self.inputs.preset.from)
                         .hint_text("losing mod-id"),
                 );
             });
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset.only)
+                    text_field(&mut self.inputs.preset.only)
                         .hint_text("only: Section/Key, Key, Section/* (comma-separated)"),
                 );
                 if ui.button("Preview differences").clicked()
@@ -115,7 +117,7 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.preset.plan)
+                    text_field(&mut self.inputs.preset.plan)
                         .hint_text("recipe file (preset mix-plan JSON)"),
                 );
                 if ui

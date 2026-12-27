@@ -399,8 +399,8 @@ fn figures(
 ) -> Option<ChecklistAction>
 {
     ui.spacing_mut().item_spacing.y = CARD_GAP;
-    self::summary::summary(ui, checklist);
-    let action = self::story_card::story_card(ui, checklist);
+    let counted = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
+    let action = self::story_card::story_card(ui, checklist).or(counted);
     let action = self::since::since_card(ui, checklist, since, history, game_root).or(action);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
     return action;

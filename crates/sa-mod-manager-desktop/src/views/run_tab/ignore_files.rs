@@ -1,6 +1,9 @@
 //! The ModLoader IgnoreFiles editor.
 
 use eframe::egui;
+use super::super::icons::Icon;
+use super::rules_in_words;
+use super::super::page_parts::{fold_card, kept_line, told, text_field};
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -28,17 +31,17 @@ impl ManagerWindow
             .unwrap_or_default();
         let categories = self.content_categories();
         let loader_label = categories.loader_folders().label();
-        ui.collapsing(format!("Files hidden from {loader_label} (IgnoreFiles)"), |ui| {
+        let title = format!("Files hidden from {loader_label}");
+        let count = rules_in_words(ignore_patterns.len(), "Files that stay in their folder and are not loaded");
+        fold_card(Icon::EyeOff, &title, &count).keyed("ignored_files").show(ui, |ui| {
+            told(ui, &format!("Written to the IgnoreFiles section of {loader_label}."));
             let mut remove: Option<String> = None;
             for pattern in &ignore_patterns
             {
-                ui.horizontal(|ui| {
-                    ui.monospace(pattern);
-                    if ui.small_button("remove").clicked()
-                    {
-                        remove = Some(pattern.clone());
-                    }
-                });
+                if kept_line(ui, pattern, None)
+                {
+                    remove = Some(pattern.clone());
+                }
             }
             if let Some(pattern) = remove
             {
@@ -47,7 +50,7 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.ignore_pattern)
+                    text_field(&mut self.inputs.ignore_pattern)
                         .hint_text("file name or *.extension"),
                 );
                 if ui.button("Ignore file").clicked()

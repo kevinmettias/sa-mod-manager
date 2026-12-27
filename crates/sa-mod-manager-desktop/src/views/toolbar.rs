@@ -2,6 +2,7 @@
 //! and the look of the window.
 
 use eframe::egui::{self, Margin, RichText, vec2};
+use crate::views::page_parts::picker;
 use super::game_facts::GameFacts;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::theme::{self, colors};
@@ -167,7 +168,7 @@ impl ManagerWindow
             return;
         }
         let names: Vec<String> = self.executables.iter().map(|tool| return tool.name.clone()).collect();
-        egui::ComboBox::from_id_salt("toolbar_run_target")
+        picker("toolbar_run_target")
             .selected_text(selected)
             .width(RUN_TARGET_COMBO_WIDTH)
             .truncate()
@@ -229,7 +230,7 @@ fn program_mark(ui: &mut egui::Ui)
 }
 
 /// A small word and the name it is about, on the button of a menu.
-fn bar_title(ui: &egui::Ui, word: &str, name: &str) -> std::sync::Arc<egui::Galley>
+pub(super) fn bar_title(ui: &egui::Ui, word: &str, name: &str) -> std::sync::Arc<egui::Galley>
 {
     let colors = colors(ui);
     let format = |font: egui::FontId, color: egui::Color32| {

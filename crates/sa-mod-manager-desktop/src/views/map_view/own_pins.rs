@@ -2,6 +2,7 @@
 //! is named, described, done with or taken away.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
+use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::shortened_line;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH, card_head};
@@ -159,7 +160,7 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
                     .hint_text("Note"),
             );
             ui.horizontal(|ui| {
-                ui.checkbox(&mut changed.is_done, "Done");
+                switch_line(ui, &mut changed.is_done, "Done");
                 if labeled_button(ui, Icon::Route, "Route from here", Weight::Plain).clicked()
                 {
                     action = Some(MapAction::PlanRoute(pin.world));

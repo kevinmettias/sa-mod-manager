@@ -34,6 +34,8 @@ pub(crate) struct TelemetryEvent
     pub(crate) kind: String,
     pub(crate) title: String,
     pub(crate) detail: String,
+    /// The game did not start, or it ended with an error.
+    pub(crate) has_failed: bool,
 }
 
 #[derive(Clone, Default)]

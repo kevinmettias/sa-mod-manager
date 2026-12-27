@@ -1,60 +1,80 @@
-//! The Health dashboard: the doctor action bar and every Health section in display order.
-// file-size: allow: health_panel is one 479-line function that draws the action bar and every Health section in order within one egui frame, so its body cannot be divided by moving items
+//! The Health tab: what the doctor found, the tools that look closer or clean
+//! up, and what is kept and can be brought back.
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
-use super::{WIDE_FIELD_WIDTH, collect_local_packages, human_bytes, human_datetime, HEALTH_LIST_LIMIT};
+use super::super::cards::CARD_GAP;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{card_group, fact_line, fold_card, left_label, page_head, titled_card, told};
+use crate::theme::colors;
 
-/// Fixed field widths and list bounds for the Health page.
-pub(in crate::views) const MAX_KEPT_VERSIONS: usize = 50;
+/// The names of the groups of tools stand in a column this wide.
+const TOOL_GROUP: f32 = 130.0;
 
-/// Trash batches listed in the Health tab before the list is truncated.
-pub(in crate::views) const TRASH_VISIBLE_BATCHES: usize = 20;
+/// Tools with one purpose, on a line of their own.
+fn tool_line(ui: &mut egui::Ui, purpose: &str, draw: impl FnOnce(&mut egui::Ui))
+{
+    ui.horizontal(|ui| {
+        left_label(ui, purpose, TOOL_GROUP);
+        ui.horizontal_wrapped(draw);
+    });
+}
 
 impl ManagerWindow
 {
-
     /// The Health tab: the same findings as `doctor`, with explicit refresh so no
     /// disk work happens on every frame.
     pub(crate) fn health_panel(&mut self, ui: &mut egui::Ui)
     {
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        self.health_head(ui);
+        self.findings_list(ui);
+        card_group(ui, "Tools", |ui| {
+            self.health_tools(ui);
+            self.bootstrap_components(ui);
+        });
+        card_group(ui, "Kept and can be brought back", |ui| {
+            fold_card(Icon::Remove, "Trash", "Removed mods, old runs and backups").show(ui, |ui| self.trash_panel(ui));
+            fold_card(Icon::Copy, "State backups", "Copies of the manager's own records").show(ui, |ui| self.state_backups_panel(ui));
+            self.health_save_sets_panel(ui);
+            fold_card(Icon::Clock, "Update retention", "How many earlier versions of a mod are kept").show(ui, |ui| self.update_retention_panel(ui));
+        });
+        card_group(ui, "Sources and progress", |ui| {
+            self.health_update_status_panel(ui);
+            // The body runs only while the card is open, so the catalog check is not
+            // repeated every frame.
+            fold_card(Icon::Import, "Dependencies", "What the package and your settings say the game needs").show(ui, |ui| self.dependency_catalog_panel(ui));
+            fold_card(Icon::Folder, "Development links", "Working folders that take part in this profile where they lie").show(ui, |ui| self.dev_links_panel(ui));
+            fold_card(Icon::Completion, "Completion gate", "How far this profile is from being called finished").show(ui, |ui| self.completion_gate_panel(ui));
+        });
+        self.latest_run(ui);
+    }
+
+    fn health_head(&mut self, ui: &mut egui::Ui)
+    {
         let categories = self.content_categories();
         let loader_label = categories.loader_folders().label();
-        let loader_folder_example = categories
-            .loader_folders()
-            .folder()
-            .map_or_else(|| return loader_label.to_lowercase(), str::to_string);
-        let loader_rules = crate::planning::LoaderRules::of_game(&self.game_root());
-        ui.horizontal(|ui| {
-            ui.heading("Health");
-            if ui.button("Refresh").clicked()
+        let mut about = "What stands in the way of a good run, and how to mend it".to_string();
+        let mut is_interrupted = false;
+        if let Some(report) = &self.doctor
+        {
+            is_interrupted = report.findings.iter().any(|finding| return finding.id == "install.interrupted");
+            about = format!("Profile {}", report.profile);
+            if let Some(activated) = &report.activated_profile
+            {
+                about = format!("{about}  ·  {loader_label} profile {activated}");
+            }
+        }
+        page_head(ui, "Health", &about, |ui| {
+            if self.health_check.is_running()
+            {
+                ui.spinner().on_hover_text("Looking at the game, its mods and its saves");
+            }
+            else if icon_button(ui, Icon::Reload, "Look again").clicked()
             {
                 self.refresh_doctor();
             }
-            ui.checkbox(&mut self.doctor_show_suppressed, "Show suppressed");
-        });
-        ui.horizontal(|ui| {
-            if ui.button("Verify bootstrap").clicked()
-            {
-                self.refresh_bootstrap();
-            }
-            if ui
-                .button("Collect old runs")
-                .on_hover_text("Prune old journals/backups into restorable trash")
-                .clicked()
-            {
-                self.collect_old_runs();
-            }
-            if let Some(profiles) = loader_rules.profiles()
-                && ui
-                    .button(format!("Prune {loader_label} profiles"))
-                    .on_hover_text(format!("Journaled removal of stale {} sections", profiles.managed_sections()))
-                    .clicked()
-            {
-                self.request_prune_folder_loader();
-            }
-            if ui
-                .button("Apply safe fixes")
+            if labeled_button(ui, Icon::Check, "Apply safe fixes", Weight::Main)
                 .on_hover_text(format!(
                     "Like `doctor --fix`: prune stale {loader_label} profiles and apply catalog fixes \
                      (IgnoreFiles + priorities) to the active profile. Journaled; never deletes \
@@ -64,435 +84,135 @@ impl ManagerWindow
             {
                 self.apply_doctor_fixes();
             }
-            let interrupted_install = self
-                .doctor
-                .as_ref()
-                .map(|report| {
-                    report
-                        .findings
-                        .iter()
-                        .any(|finding| finding.id == "install.interrupted")
-                })
-                .unwrap_or(false);
-            if interrupted_install
-                // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-                && ui
-                    .button("Recover interrupted install")
-                    .on_hover_text(
-                        "Roll back the crashed install from its journal and clear the install lock",
-                    )
+            if is_interrupted
+                && labeled_button(ui, Icon::Warning, "Recover interrupted install", Weight::Plain)
+                    .on_hover_text("Roll back the crashed install from its journal and clear the install lock")
                     .clicked()
             {
                 self.request_recover_install();
             }
-            if ui.button("Create baseline").clicked()
+        });
+    }
+
+    /// The commands that look closer or clean up, by what they are for.
+    fn health_tools(&mut self, ui: &mut egui::Ui)
+    {
+        let categories = self.content_categories();
+        let loader_label = categories.loader_folders().label();
+        let loader_rules = crate::planning::LoaderRules::of_game(&self.game_root());
+        titled_card(ui, Icon::Health, "Look closer", |ui| {
+            tool_line(ui, "Game folder", |ui| {
+                if ui.button("Verify bootstrap").on_hover_text("Check the programs and loaders that have to be there").clicked()
+                {
+                    self.refresh_bootstrap();
+                }
+                if ui.button("Create baseline").on_hover_text("Write down how the game folder looks now").clicked()
+                {
+                    self.create_baseline_now();
+                }
+                if ui.button("Check baseline").on_hover_text("Compare the game folder with what was written down").clicked()
+                {
+                    self.check_baseline_now();
+                }
+            });
+            if let Some(summary) = &self.summaries.baseline
             {
-                self.create_baseline_now();
-            }
-            if ui.button("Check baseline").clicked()
-            {
-                self.check_baseline_now();
-            }
-            if let Some(summary) = self.summaries.baseline.clone()
-            {
-                ui.monospace(summary);
+                told(ui, summary);
             }
             if let Some(report) = &self.bootstrap_report
             {
-                ui.label(format!(
-                    "bootstrap: {} required error(s), {} optional warning(s)",
-                    report.errors, report.warnings
-                ));
+                told(ui, &format!("Bootstrap: {} required missing, {} optional missing", report.errors, report.warnings));
             }
-            if ui
-                .button("Export experiment record")
-                .on_hover_text(
-                    "Write a portable record of this profile's identity, environment recipe, \
-                     bound save revision and mod source hashes, with a digest",
-                )
-                .clicked()
-            {
-                self.export_experiment_record();
-            }
-            if ui
-                .button("Verify experiment record")
-                .on_hover_text(
-                    "Compare a saved record with the environment currently on disk",
-                )
-                .clicked()
-            {
-                self.verify_experiment_record_from_ui();
-            }
-            if ui
-                .button("Inspect save file…")
-                .on_hover_text(
-                    "What the game's plugin says about a save: checksum, name and its own facts. Nothing is changed",
-                )
-                .clicked()
-            {
-                self.inspect_save_file_from_ui();
-            }
-            if ui
-                .button("Inspect archive…")
-                .on_hover_text(
-                    "Read-only: what an archive of a game holds, and whether it is sound",
-                )
-                .clicked()
-            {
-                self.inspect_archive_from_ui();
-            }
-        });
-        self.health_save_sets_panel(ui);
-        ui.collapsing("Completion gate", |ui| {
-            if ui
-                .button("Measure gate")
-                .on_hover_text(
-                    "Measure the review's completion rungs for the selected profile \
-                     (same as `report gate`)",
-                )
-                .clicked()
-            {
-                self.refresh_completion_gate();
-            }
-            let report = self.completion_gate.clone();
-            let Some(report) = report
-            else
-            {
-                ui.weak("Not measured for this profile yet.");
-                return;
-            };
-            ui.weak(format!(
-                "{} ok, {} attention, {} blocked, {} manual, {} unknown",
-                report.summary.ok,
-                report.summary.attention,
-                report.summary.blocked,
-                report.summary.manual,
-                report.summary.unknown
-            ));
-            if report.profile != self.selected_profile
-            {
-                ui.weak(format!(
-                    "Measured for {}; measure again for the selected profile.",
-                    report.profile
-                ));
-                return;
-            }
-            for item in &report.items
-            {
-                let warn = matches!(item.status.label(), "attention" | "blocked");
-                let text = format!("[{}] {}: {}", item.status.label(), item.id, item.detail);
-                if warn
+            tool_line(ui, "Clean up", |ui| {
+                if ui.button("Collect old runs").on_hover_text("Prune old journals/backups into restorable trash").clicked()
                 {
-                    ui.colored_label(ui.visuals().warn_fg_color, text);
+                    self.collect_old_runs();
                 }
-                else
+                if let Some(profiles) = loader_rules.profiles()
+                    && ui
+                        .button(format!("Prune {loader_label} profiles"))
+                        .on_hover_text(format!("Journaled removal of stale {} sections", profiles.managed_sections()))
+                        .clicked()
                 {
-                    ui.label(text);
+                    self.request_prune_folder_loader();
                 }
-            }
-        });
-        ui.collapsing("Development links", |ui| {
-            ui.horizontal(|ui| {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.inputs.dev_link_target)
-                        .hint_text(format!("target, e.g. {loader_folder_example}/MyMod"))
-                        .desired_width(WIDE_FIELD_WIDTH),
-                );
+            });
+            tool_line(ui, "One file", |ui| {
                 if ui
-                    .button("Link folder…")
+                    .button("Inspect save file…")
+                    .on_hover_text("What the game's plugin says about a save: checksum, name and its own facts. Nothing is changed")
+                    .clicked()
+                {
+                    self.inspect_save_file_from_ui();
+                }
+                if ui.button("Inspect archive…").on_hover_text("Read-only: what an archive of a game holds, and whether it is sound").clicked()
+                {
+                    self.inspect_archive_from_ui();
+                }
+            });
+            tool_line(ui, "This profile", |ui| {
+                if ui
+                    .button("Export experiment record")
                     .on_hover_text(
-                        "Register a working folder as an in-place package in this profile; edits \
-                         are copied on the next run",
+                        "Write a portable record of this profile's identity, environment recipe, \
+                         bound save revision and mod source hashes, with a digest",
                     )
                     .clicked()
                 {
-                    self.link_dev_folder_from_ui();
-                }
-            });
-            let profile = self.selected_profile.clone();
-            let packages =
-                collect_local_packages(&self.game_root(), &profile).unwrap_or_default();
-            if packages.is_empty()
-            {
-                ui.weak("No in-place/dev packages for this profile.");
-            }
-            for package in &packages
-            {
-                ui.horizontal(|ui| {
-                    ui.label(format!(
-                        "{} [{}] {} → {}",
-                        package.id,
-                        package.kind,
-                        package.source,
-                        package.target.as_deref().unwrap_or("(live folder)")
-                    ));
-                    if ui
-                        .small_button("Refresh baseline")
-                        .on_hover_text(
-                            "Re-record this folder's counts/fingerprints after a deploy",
-                        )
-                        .clicked()
-                    {
-                        self.refresh_dev_package_now(&package.id);
-                    }
-                    if ui
-                        .small_button("Unlink")
-                        .on_hover_text(
-                            "Remove from every profile; package/config go to trash, source is kept",
-                        )
-                        .clicked()
-                    {
-                        self.request_unlink_dev_package(&package.id);
-                    }
-                });
-                if let Some(drift) = &package.drift
-                {
-                    let unchanged = drift.changed.is_empty() && drift.added.is_empty() && drift.removed.is_empty();
-                    ui.weak(if unchanged
-                    {
-                        "files unchanged since link".to_string()
-                    }
-                    else
-                    {
-                        format!(
-                            "drift: {} changed, {} added, {} removed",
-                            drift.changed.len(),
-                            drift.added.len(),
-                            drift.removed.len()
-                        )
-                    });
-                }
-            }
-        });
-        self.health_update_status_panel(ui);
-        ui.collapsing("Update retention", |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Keep versions per mod");
-                ui.add(egui::DragValue::new(&mut self.update.keep_versions).range(0..=MAX_KEPT_VERSIONS));
-                if ui
-                    .button("Check")
-                    .on_hover_text("Report what would be pruned; writes nothing")
-                    .clicked()
-                {
-                    self.prune_updates(true);
+                    self.export_experiment_record();
                 }
                 if ui
-                    .button("Prune to trash")
-                    .on_hover_text(
-                        "Move older captured versions and update plans/batches to the manager trash",
-                    )
+                    .button("Verify experiment record")
+                    .on_hover_text("Compare a saved record with the environment currently on disk")
                     .clicked()
                 {
-                    self.prune_updates(false);
+                    self.verify_experiment_record_from_ui();
                 }
             });
-            ui.weak(
-                "Pruning is reversible with `trash restore`; the current version of each mod is \
-                 always kept.",
-            );
         });
-        if let Some(report) = &self.bootstrap_report
+    }
+
+    /// The parts the last check of the bootstrap looked at.
+    fn bootstrap_components(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(report) = &self.bootstrap_report else
         {
-            ui.collapsing("Bootstrap components", |ui| {
-                for check in &report.checks
-                {
-                    let status = if check.ok {
-                        "ok"
-                    } else if check.required {
-                        "MISSING"
-                    } else {
-                        "warn"
-                    };
-                    ui.monospace(format!("[{status}] {}: {}", check.label, check.detail));
-                }
-            });
-        }
-        // Body runs only while the section is open, so the catalog check is not
-        // repeated every frame.
-        ui.collapsing("Dependencies", |ui| {
-            self.dependency_catalog_panel(ui);
-        });
-        ui.collapsing("Trash", |ui| {
-            if !self.trash_checked
-            {
-                self.refresh_trash();
-            }
-            ui.label(format!(
-                "Removed mods, old journals/backups and stale {loader_label} sections move to a \
-                 restorable trash batch instead of being deleted."
-            ));
-            ui.horizontal(|ui| {
-                if ui.button("Refresh").clicked()
-                {
-                    self.refresh_trash();
-                }
-                ui.checkbox(&mut self.force_trash_restore, "Replace files that exist now")
-                    .on_hover_text(
-                        "Without this, a restore refuses before moving anything when an original \
-                         path already exists.",
-                    );
-            });
-            if self.trash_batches.is_empty()
-            {
-                ui.weak("Trash is empty.");
-                return;
-            }
-            let mut restore: Option<String> = None;
-            for batch in self.trash_batches.iter().take(TRASH_VISIBLE_BATCHES)
-            {
-                ui.horizontal(|ui| {
-                    ui.monospace(&batch.name);
-                    ui.weak(format!(
-                        "{} item(s), {} — {}",
-                        batch.entries.len(),
-                        human_bytes(batch.bytes),
-                        human_datetime(batch.created_unix)
-                    ));
-                    if ui.small_button("restore").clicked()
-                    {
-                        restore = Some(batch.name.clone());
-                    }
-                });
-            }
-            let hidden_batches = self.trash_batches.len().saturating_sub(TRASH_VISIBLE_BATCHES);
-            if hidden_batches > 0
-            {
-                ui.weak(format!("{hidden_batches} more batch(es) not shown"));
-            }
-            if let Some(name) = restore
-            {
-                self.request_restore_trash(&name);
-            }
-            if ui
-                .button("Empty all trash")
-                .on_hover_text("Permanently delete every trash batch; cannot be undone")
-                .clicked()
-            {
-                self.request_empty_trash();
-            }
-        });
-        ui.collapsing("State backups", |ui| {
-            if !self.state_backups_checked
-            {
-                self.refresh_state_backups();
-            }
-            ui.label(
-                "Verified snapshots of profiles, mod configs, settings and metadata. Game files \
-                 and the mod library keep their own journals, trash, environment and version \
-                 backups.",
-            );
-            ui.weak(format!(
-                "Automatic snapshots: {}; keep {} (config: state_backup_mode/state_backup_keep)",
-                crate::settings::state_backup_mode(),
-                crate::settings::state_backup_keep()
-            ));
-            ui.horizontal(|ui| {
-                if ui.button("Create now").clicked()
-                {
-                    self.create_state_backup_now();
-                }
-                if ui.button("Refresh").clicked()
-                {
-                    self.refresh_state_backups();
-                }
-                if ui.button("Verify").clicked()
-                {
-                    self.verify_state_backup_selected();
-                }
-                if ui.button("Prune").clicked()
-                {
-                    self.prune_state_backups_now();
-                }
-            });
-            if self.state_backups.is_empty()
-            {
-                ui.weak("No state backups yet.");
-                return;
-            }
-            let mut restore: Option<String> = None;
-            for backup in self.state_backups.iter().take(HEALTH_LIST_LIMIT)
-            {
-                ui.horizontal(|ui| {
-                    let selected = self.state_backup_selected == backup.id;
-                    if ui.selectable_label(selected, &backup.id).clicked()
-                    {
-                        self.state_backup_selected = backup.id.clone();
-                    }
-                    ui.weak(format!(
-                        "{} file(s), {} — {}{}",
-                        backup.files,
-                        human_bytes(backup.bytes),
-                        backup.reason,
-                        if backup.in_progress { " [incomplete]" } else { "" }
-                    ));
-                    if ui.small_button("restore").clicked()
-                    {
-                        restore = Some(backup.id.clone());
-                    }
-                });
-                if let Some(error) = &backup.error
-                {
-                    ui.weak(format!("error: {error}"));
-                }
-            }
-            if let Some(id) = restore
-            {
-                self.request_restore_state_backup(&id);
-            }
-        });
-        let Some(report) = &self.doctor else {
-            ui.label("No doctor report yet.");
             return;
         };
-        ui.label(format!(
-            "{} error(s), {} warning(s), {} info(s)",
-            report.summary.errors, report.summary.warnings, report.summary.infos
-        ));
-        ui.label(format!("Profile: {}", report.profile));
-        if let Some(activated) = &report.activated_profile
-        {
-            ui.label(format!("Activated {loader_label} profile: {activated}"));
-        }
-        ui.separator();
-        let mut shown = 0usize;
-        for finding in &report.findings
-        {
-            if finding.suppressed && !self.doctor_show_suppressed
+        let state = format!("{} checked", report.checks.len());
+        fold_card(Icon::Game, "Bootstrap components", &state).show(ui, |ui| {
+            let colors = colors(ui);
+            for check in &report.checks
             {
-                continue;
+                let color = match (check.ok, check.required)
+                {
+                    (true, _) => colors.done,
+                    (false, true) => colors.danger,
+                    (false, false) => colors.warning,
+                };
+                ui.horizontal(|ui| {
+                    (if check.ok { Icon::Check } else { Icon::Warning }).show(ui, 14.0, color);
+                    fact_line(ui, &check.label, &check.detail);
+                });
             }
-            shown = shown.saturating_add(1);
-            let title = format!("[{}] {}", finding.severity.label(), finding.title);
-            ui.collapsing(title, |ui| {
-                ui.label(&finding.detail);
-                for evidence in &finding.evidence
-                {
-                    ui.label(evidence);
-                }
-                if let Some(fix) = &finding.suggested_fix
-                {
-                    ui.colored_label(ui.visuals().warn_fg_color, fix);
-                }
-            });
-        }
-        if shown == 0
+        });
+    }
+
+    fn latest_run(&self, ui: &mut egui::Ui)
+    {
+        let Some(report) = &self.doctor else
         {
-            ui.label("No findings.");
+            return;
+        };
+        if let Some(run) = &report.last_run
+        {
+            let seconds = run.duration_ms.unwrap_or(0).checked_div(1000).unwrap_or(0);
+            let code = run.exit_code.map(|code| return format!(", exit code {code}")).unwrap_or_default();
+            told(ui, &format!("Last run: {}{code}, {seconds} seconds ({})", run.result, run.txid));
         }
-        ui.separator();
         if let Some(journal) = &report.latest_journal
         {
-            ui.label(format!("Latest journal: {journal}"));
-        }
-        if let Some(last_run) = &report.last_run
-        {
-            ui.label(format!(
-                "Last run: {} ({}, exit {:?}, {} ms)",
-                last_run.txid,
-                last_run.result,
-                last_run.exit_code,
-                last_run.duration_ms.unwrap_or(0)
-            ));
+            told(ui, &format!("Latest journal: {journal}"));
         }
     }
 }

@@ -1,27 +1,7 @@
 // check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
 use crate::prelude::*;
-use eframe::egui;
 
-use super::state::{InfrastructureItem, ModConfigItem, UiState};
-
-pub(super) fn infrastructure_grid(ui: &mut egui::Ui, infrastructure: &[InfrastructureItem])
-{
-    egui::Grid::new("infra_grid").striped(true).show(ui, |ui| {
-        for item in infrastructure
-        {
-            infrastructure_row(ui, item);
-        }
-    });
-}
-
-pub(super) fn infrastructure_row(ui: &mut egui::Ui, item: &InfrastructureItem)
-{
-    ui.label(&item.label);
-    ui.label(if item.present { "present" } else { "missing" });
-    let path_display = item.path.display().to_string();
-    ui.monospace(path_display);
-    ui.end_row();
-}
+use super::state::UiState;
 
 pub(super) fn selected_profile_entries(
     state: &UiState,
@@ -42,13 +22,4 @@ pub(super) fn selected_profile_entries(
             .then_with(|| left.id.cmp(&right.id))
     });
     return entries;
-}
-
-pub(super) fn should_add_mod_to_profile(ui: &mut egui::Ui, item: &ModConfigItem) -> bool
-{
-    if item.in_selected_profile
-    {
-        return false;
-    }
-    return ui.button("Select").clicked();
 }

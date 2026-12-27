@@ -20,9 +20,10 @@ mod status_bar;
 mod error_banner;
 mod modals;
 mod file_drops;
-mod filters_panel;
 mod overview_tab;
-mod summary_tile;
+mod mod_tile;
+mod search_field;
+mod switch;
 mod compact_text;
 mod profile_lifecycle;
 mod profile_compare;
@@ -43,6 +44,8 @@ mod save_picker;
 mod package_notice;
 mod state_marks;
 mod fact_table;
+mod page_parts;
+pub(crate) mod moments;
 mod map_view;
 mod game_tab;
 
@@ -53,8 +56,7 @@ use self::layout_metrics::{
 };
 use self::palette::{RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, MOD_COLORS, meta_color};
 use self::overview_tab::readiness_label;
-use self::summary_tile::{SummaryTile, summary_tile};
-use self::compact_text::{stat_inline, clip_text};
+use self::compact_text::clip_text;
 
 /// The most a page of text and tables takes of a wide window.
 const WIDEST_PAGE: f32 = 1280.0;
@@ -66,9 +68,9 @@ impl ManagerWindow
     /// the whole window otherwise.
     pub(super) fn detail_panel(&mut self, ui: &mut egui::Ui)
     {
-        if self.tab == UiTab::Health && self.doctor.is_none()
+        if matches!(self.tab, UiTab::Home | UiTab::Health)
         {
-            self.refresh_doctor();
+            self.watch_health(ui.ctx());
         }
         if self.tab == UiTab::Health && self.update.status.is_none()
         {
@@ -78,7 +80,7 @@ impl ManagerWindow
         {
             self.refresh_save_sessions();
         }
-        if matches!(self.tab, UiTab::Saves | UiTab::Completion | UiTab::Map) && self.save_panel.policy.is_none()
+        if matches!(self.tab, UiTab::Home | UiTab::Saves | UiTab::Completion | UiTab::Map) && self.save_panel.policy.is_none()
         {
             self.refresh_saves();
         }

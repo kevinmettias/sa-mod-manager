@@ -1,6 +1,11 @@
 //! The isolated environment: build status, progress and its controls.
 
 use eframe::egui;
+use crate::views::switch::switch_line;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{fold_card, titled_card, told};
+use super::super::progress_marks::progress_bar;
+use crate::theme::colors;
 use super::super::super::window::ManagerWindow;
 use super::{CowStatus, human_bytes};
 
@@ -14,11 +19,10 @@ impl ManagerWindow
     /// Render the isolated-environment status and controls.
     pub(in crate::views) fn run_panel_environment_section(&mut self, ui: &mut egui::Ui)
     {
-
-        self.run_panel_launch_options(ui);
-        self.run_panel_vfs(ui);
-        ui.collapsing("Environment (isolated build; verify before play)", |ui| {
-            let profile = self.selected_profile.clone();
+        let profile = self.selected_profile.clone();
+        let is_built = self.environment.as_ref().is_some_and(|(name, status)| return *name == profile && status.built);
+        let state = if is_built { "Built for this profile" } else { "Plays from a folder beside the game, which is never written to" };
+        fold_card(Icon::Folder, "Isolated environment", state).show(ui, |ui| {
             let build_progress = self
                 .environment_progress
                 .as_ref()
@@ -35,7 +39,8 @@ impl ManagerWindow
                 Some(status) => Self::environment_built_panel(ui, status),
                 None =>
                 {
-                    ui.weak(
+                    told(
+                        ui,
                         "No environment built for this profile. Build one to play without \
                          writing to the Steam folder.",
                     );
@@ -53,10 +58,7 @@ impl ManagerWindow
                         let fraction = (progress.files_done as f32
                             / progress.files_total as f32)
                             .clamp(0.0, 1.0);
-                        ui.add(
-                            egui::ProgressBar::new(fraction)
-                            .desired_width(PROGRESS_BAR_WIDE),
-                        );
+                        progress_bar(ui, PROGRESS_BAR_WIDE, fraction);
                     }
                 });
             }
@@ -108,59 +110,51 @@ impl ManagerWindow
                 ui.monospace(summary);
             }
         });
+    }
+
+    /// What is looked at before a launch, and what this launch does otherwise.
+    pub(in crate::views) fn run_panel_checks(&mut self, ui: &mut egui::Ui)
+    {
+        let mut check_preflight = false;
         let categories = self.content_categories();
         let loader_label = categories.loader_folders().label();
-        ui.checkbox(
-            &mut self.profile_panel.activate,
-            format!("Activate managed {loader_label} profile for this launch"),
-        )
-        .on_hover_text(format!(
-            "Writes Profile = SAMM_<profile> into the journaled {loader_label} config so a launch that \
-             does not pass the loader profile flag still uses this profile's priorities and IgnoreMods."
-        ));
-        ui.checkbox(
-            &mut self.force_preflight,
-            "Override preflight blockers for this launch (force)",
-        )
-        .on_hover_text(
-            "Materialize even when package review, compatibility rules, library drift or \
-             dependency checks block the run. Each override is recorded in the run journal, \
-             matching `prepare-run --force`.",
-        );
-        let mut check_preflight = false;
-        ui.horizontal(|ui| {
-            check_preflight = ui
-                .button("Check preflight")
-                .on_hover_text("Review package shapes and semantic compatibility before launching")
-                .clicked();
-            if ui
-                .button("Preview changes")
-                .on_hover_text("Count files, sizes and overwritten destinations without writing")
-                .clicked()
+        titled_card(ui, Icon::Check, "Before you play", |ui| {
+            told(ui, "Both only look and tell. Play checks again by itself and stops when something is in the way.");
+            ui.horizontal(|ui| {
+                check_preflight = labeled_button(ui, Icon::Check, "Check preflight", Weight::Plain)
+                    .on_hover_text("Review package shapes and semantic compatibility before launching")
+                    .clicked();
+                if labeled_button(ui, Icon::Eye, "Preview changes", Weight::Plain)
+                    .on_hover_text("Count files, sizes and overwritten destinations without writing")
+                    .clicked()
+                {
+                    self.preview_run_plan();
+                }
+            });
+            if let Some(summary) = &self.summaries.preflight
             {
-                self.preview_run_plan();
+                let color = if self.preflight_blocked { colors(ui).warning } else { colors(ui).text };
+                ui.add(egui::Label::new(egui::RichText::new(summary).monospace().color(color)).wrap());
             }
+            if let Some(summary) = &self.summaries.run_plan
+            {
+                ui.add(egui::Label::new(egui::RichText::new(summary).monospace()).wrap());
+            }
+            switch_line(ui, &mut self.profile_panel.activate, &format!("Activate managed {loader_label} profile for this launch"))
+            .on_hover_text(format!(
+                "Writes Profile = SAMM_<profile> into the journaled {loader_label} config so a launch that \
+                 does not pass the loader profile flag still uses this profile's priorities and IgnoreMods."
+            ));
+            switch_line(ui, &mut self.force_preflight, "Play even when a check stands in the way").on_hover_text(
+                "Materialize even when package review, compatibility rules, library drift or \
+                 dependency checks block the run. Each override is recorded in the run journal, \
+                 matching `prepare-run --force`.",
+            );
         });
         if check_preflight
         {
             self.check_preflight();
         }
-        if let Some(summary) = self.summaries.preflight.clone()
-        {
-            if self.preflight_blocked
-            {
-                ui.colored_label(ui.visuals().warn_fg_color, summary);
-            }
-            else
-            {
-                ui.monospace(summary);
-            }
-        }
-        if let Some(summary) = self.summaries.run_plan.clone()
-        {
-            ui.monospace(summary);
-        }
-
     }
 }
 

@@ -2,6 +2,8 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{fold_card, told};
 
 pub(in crate::views) const OVERWRITE_PANEL_MAX_HEIGHT: f32 = 200.0;
 
@@ -15,10 +17,25 @@ impl ManagerWindow
     /// content scan; the manager never touches these, so they persist across runs.
     pub(in crate::views) fn overwrite_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.heading("Unmanaged Files (Overwrite)");
+        let state = match (self.content.index.is_some(), self.overwrite_files.len())
+        {
+            (false, _) => "Not looked for yet".to_string(),
+            (true, 0) => "None".to_string(),
+            (true, 1) => "1 file that no enabled mod provides".to_string(),
+            (true, count) => format!("{count} files that no enabled mod provides"),
+        };
+        fold_card(Icon::Folder, "Unmanaged files", &state).show(ui, |ui| self.unmanaged_files(ui));
+    }
+
+    fn unmanaged_files(&mut self, ui: &mut egui::Ui)
+    {
         if self.content.index.is_none()
         {
-            ui.weak("Run Analyze content (left panel) to detect unmanaged files.");
+            told(ui, "Files that were put into the folders of mods by hand or by a tool. Finding them reads the files of every enabled mod.");
+            if labeled_button(ui, Icon::Search, "Look for them", Weight::Plain).clicked()
+            {
+                self.rescan_content();
+            }
             return;
         }
         let categories = self.content_categories();
@@ -44,16 +61,15 @@ impl ManagerWindow
         };
         if self.overwrite_files.is_empty()
         {
-            ui.label(format!(
-                "No unmanaged files under {areas} — everything there is provided by an \
-                 enabled mod or is loader infrastructure."
+            told(ui, &format!(
+                "No unmanaged files under {areas}: everything there is provided by an \
+                 enabled mod or belongs to a loader."
             ));
             return;
         }
-        ui.label(format!(
-            "{} file(s) under {areas} that no enabled mod in this profile provides. \
-             Installed manually or left by a tool — the manager does not touch them.",
-            self.overwrite_files.len()
+        told(ui, &format!(
+            "Under {areas}, and provided by no enabled mod of this profile. They were put there by hand \
+             or left by a tool, and the manager does not touch them."
         ));
         egui::ScrollArea::vertical()
             .id_salt("overwrite_files")

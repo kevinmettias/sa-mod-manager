@@ -1,6 +1,10 @@
 //! Save sets and sessions: snapshots, profile binding, revision diffs, artifact links and interrupted sessions.
 
 use eframe::egui;
+use super::super::chips::badge;
+use super::super::icons::{Icon, Weight, labeled_button};
+use crate::theme::colors;
+use super::super::page_parts::{ListLine, fold_card, text_field};
 use super::super::super::window::ManagerWindow;
 use super::{MEDIUM_FIELD_WIDTH, COMPACT_FIELD_WIDTH, SaveSession, read_save_set_index, diff_save_revisions, SaveSetIndex, SaveSetDiff};
 
@@ -11,7 +15,8 @@ impl ManagerWindow
 
     pub(in crate::views) fn health_save_sets_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.collapsing("Save sets and sessions", |ui| {
+        let count = format!("{} save sets, each with its revisions", self.save_panel.sets.len());
+        fold_card(Icon::Saves, "Save sets and sessions", &count).show(ui, |ui| {
             let sets = self.save_panel.sets.clone();
             let sessions = self.save_panel.sessions.clone();
             let revisions = self.save_panel.detail.as_ref().map(|index| {
@@ -44,7 +49,7 @@ impl ManagerWindow
                     refresh = true;
                 }
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.inputs.save.new_set)
+                    text_field(&mut self.inputs.save.new_set)
                         .hint_text("new save set")
                         .desired_width(MEDIUM_FIELD_WIDTH),
                 );
@@ -90,26 +95,22 @@ impl ManagerWindow
             }
             for set in &sets
             {
-                ui.horizontal(|ui| {
-                    ui.label(format!(
-                        "{}: {} revision(s), active {}",
-                        set.name,
-                        set.revisions,
-                        set.active.as_deref().unwrap_or("(none)")
-                    ));
-                    if ui
-                        .small_button("Bind")
-                        .on_hover_text("Bind this set to the selected profile")
-                        .clicked()
-                    {
-                        bind = Some(set.name.clone());
-                    }
-                    if ui
-                        .small_button("Revisions")
-                        .on_hover_text("List revisions and compare two of them")
-                        .clicked()
+                let is_bound = bound_set.as_deref() == Some(set.name.as_str());
+                let about = format!("{} revisions  ·  goes on from {}", set.revisions, set.active.as_deref().unwrap_or("none"));
+                let color = if is_bound { colors(ui).accent } else { colors(ui).muted };
+                let line = ListLine { icon: Icon::Saves, color, title: &set.name, told: &about, is_chosen: is_bound };
+                line.show(ui, |ui| {
+                    if labeled_button(ui, Icon::Clock, "Revisions", Weight::Plain).on_hover_text("List revisions and compare two of them").clicked()
                     {
                         load_set = Some(set.name.clone());
+                    }
+                    if is_bound
+                    {
+                        badge(ui, "This profile's", color);
+                    }
+                    else if labeled_button(ui, Icon::Check, "Bind", Weight::Plain).on_hover_text("Bind this set to the selected profile").clicked()
+                    {
+                        bind = Some(set.name.clone());
                     }
                 });
             }
@@ -126,12 +127,12 @@ impl ManagerWindow
                     ui.weak("revision");
                     ui.label("link artifact as:");
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.inputs.artifact_provider)
+                        text_field(&mut self.inputs.artifact_provider)
                             .hint_text("provider")
                             .desired_width(COMPACT_FIELD_WIDTH),
                     );
                     ui.add(
-                        egui::TextEdit::singleline(&mut self.inputs.artifact_format)
+                        text_field(&mut self.inputs.artifact_format)
                             .hint_text("format")
                             .desired_width(COMPACT_FIELD_WIDTH),
                     );

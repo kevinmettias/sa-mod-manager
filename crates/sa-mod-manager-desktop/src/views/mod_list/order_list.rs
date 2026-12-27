@@ -1,479 +1,182 @@
-//! The ordered mod list itself: one pass that draws every row and separator.
-// file-size: allow: profile_mod_order_list is one 496-line function: a single immediate-mode pass whose rows share the snapshot maps, drag state and deferred edits it builds up front, so its body cannot be divided by moving items
+//! The ordered list of the profile's mods with its dividers. Drawing only
+//! gathers what was asked for; it is carried out once the list is drawn.
 
-use eframe::egui;
+use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
-use super::{ProfileModEntry, per_mod_flags, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, meta_color, collapsed_hidden_indices, GRIP_W, ON_W, PRIO_W, MOVE_W, SUBSYS_W, FLAGS_W, MOD_ROW_NAME_RESERVED_WIDTH, MOD_ROW_NAME_MIN_WIDTH, profile_table_header, render_separator_slot, SeparatorSlots, apply_separator_outcome, SeparatorOutcomeSinks, move_in_list, table_cell, MOD_ROW_DRAG_SPEED, MOD_THUMBNAIL_W, MOD_THUMBNAIL_IMAGE, render_mod_flags_cell, ModFlagMaps, render_mod_row_actions, draw_mod_row_drop_hover, mod_row_drop_release, ProfileOrderListActions, SeparatorActions};
+use super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, place_after_move};
+use super::flags::FlagSources;
+use super::row::{ModRow, ROW_GAP, RowAsk};
+use super::separators::{Divider, DividerAsk, folded_places, group_of};
+use super::{BTreeMap, BTreeSet, ProfileModActivation, ProfileModEntry, meta_color, per_mod_flags};
+use crate::actions::ContentFocus;
+use crate::theme;
+
+/// What was asked for in one frame.
+#[derive(Default)]
+pub(super) struct OrderListAsks
+{
+    /// Of the mod with this id.
+    pub(super) row: Option<(String, RowAsk)>,
+    /// The ids in their new order.
+    pub(super) order: Option<Vec<String>>,
+    /// Of the divider with this id.
+    pub(super) divider: Option<(String, DividerAsk)>,
+    pub(super) shows_all: bool,
+}
 
 impl ManagerWindow
 {
+    /// The mods in the order they load, those that pass the filter where one is
+    /// set. `visible` is `None` without one.
+    pub(super) fn mod_order_list(&mut self, ui: &mut egui::Ui, entries: &[ProfileModEntry], visible: Option<&BTreeSet<String>>)
+    {
+        let asks = self.draw_order_list(ui, entries, visible);
+        self.carry_out(asks);
+    }
 
-
-
-    pub(crate) fn profile_mod_order_list(
+    pub(super) fn draw_order_list(
         &mut self,
         ui: &mut egui::Ui,
         entries: &[ProfileModEntry],
-        visible: Option<&std::collections::BTreeSet<String>>,
-    )
+        visible: Option<&BTreeSet<String>>,
+    ) -> OrderListAsks
     {
-        let count = entries.len();
-        let order_ids: Vec<String> = entries.iter().map(|entry| entry.id.clone()).collect();
-        // Resolve presentation and textures before borrowing the content caches:
-        // the thumbnail cache needs `&mut self`, while the caches below are held
-        // immutably for the duration of the list.
+        let mut asks = OrderListAsks::default();
+        if visible.is_some_and(BTreeSet::is_empty)
+        {
+            asks.shows_all = no_match(ui);
+            return asks;
+        }
+        // The pictures need all of `self`, the scans below only a look at it.
         let presentations = self.mod_row_presentations(ui.ctx(), entries);
-        // Per-mod content flags come from the last content scan (if any). Cheap
-        // to derive from the cached index; absent until the user analyzes.
-        let flags_map = self.content.index.as_ref().map(per_mod_flags);
-        let overwrite_map = self.content.overwrite.as_ref();
-        let game_compat_map = self.content.game_compat.as_ref();
-        let updates_map = self.content.updates.as_ref();
-        let overwrite_color = egui::Color32::from_rgb(
-            RUNNING_STATUS_RED,
-            RUNNING_STATUS_GREEN,
-            RUNNING_STATUS_BLUE,
-        );
-        let overwritten_color = ui.visuals().warn_fg_color;
-        // Subsystem badges derived from each mod's install-root kinds through
-        // the content categories that apply to the managed game.
-        let content_categories = self.content_categories();
-        let subsystems: std::collections::BTreeMap<String, Vec<crate::model::ContentCategory>> = self
-            .state
-            .mods
-            .iter()
-            .map(|item| {
-                let mut categories = std::collections::BTreeSet::new();
-                for root in &item.config.install_roots
-                {
-                    if let Some(category) = content_categories.matching_kind(&root.kind)
-                    {
-                        categories.insert(category);
-                    }
-                }
-                (item.config.id.clone(), categories.into_iter().collect())
-            })
-            .collect();
-        // Per-mod color label + note presence, snapshotted so rows read them
-        // without holding a borrow on `self.mod_meta`.
-        let mod_marks: std::collections::BTreeMap<String, (Option<egui::Color32>, bool)> = self
+        let content = self.content.index.as_ref().map(per_mod_flags);
+        let flags = FlagSources {
+            overwrite: self.content.overwrite.as_ref(),
+            content: content.as_ref(),
+            compatibility: self.content.game_compat.as_ref(),
+            updates: self.content.updates.as_ref(),
+        };
+        let marks: BTreeMap<&String, (Option<Color32>, bool)> = self
             .mod_meta
             .iter()
-            .map(|(id, meta)| {
-                (
-                    id.clone(),
-                    (
-                        meta.color.as_deref().and_then(meta_color),
-                        !meta.note.trim().is_empty(),
-                    ),
-                )
-            })
+            .map(|(id, meta)| return (id, (meta.color.as_deref().and_then(meta_color), !meta.note.trim().is_empty())))
             .collect();
-        // A filter hides rows, which would make drag targets and priority indices
-        // point at the wrong slots, so ordering is disabled while one is active.
-        let reorderable = visible.is_none();
-        // Deferred side effects (at most one fires per frame in practice).
-        let mut activation: Option<(String, bool)> = None;
-        let mut pending_removal: Option<String> = None;
-        let mut reorder: Option<Vec<String>> = None;
-        // (mod id, conflicts_only) for a "Show in Content" cross-link click.
-        let mut focus: Option<(String, bool)> = None;
-        // Mod id to open the per-mod info window for.
-        let mut details: Option<String> = None;
-        // Separators (labeled dividers) render only in the unfiltered, reorderable
-        // view — they are organizational and reordering is off while filtering.
-        let entries_len = entries.len();
-        let separators = if reorderable {
-            self.separators.clone()
-        } else {
-            Vec::new()
-        };
-        let collapsed = self.collapsed_separators.clone();
-        let mut sep_edit = self.separator_edit.clone();
-        let hidden = collapsed_hidden_indices(&separators, &collapsed, entries_len);
-        // Deferred separator effects.
-        let mut sep_remove: Option<String> = None;
-        let mut sep_move: Option<(String, usize)> = None;
-        let mut sep_collapse: Option<String> = None;
-        let mut sep_rename: Option<(String, String)> = None;
-        let mut sep_start_edit: Option<String> = None;
-        // Fixed column widths so every row lines up as a real table; the name
-        // column flexes to fill whatever the centre pane leaves.
-        // Reserve for the trailing Remove/⋯ actions, inter-cell spacing, and the
-        // scrollbar; underfill (a small gap) rather than overflow the row.
-        let name_w = (ui.available_width()
-            - GRIP_W
-            - ON_W
-            - PRIO_W
-            - MOVE_W
-            - SUBSYS_W
-            - FLAGS_W
-            - MOD_ROW_NAME_RESERVED_WIDTH)
-            .max(MOD_ROW_NAME_MIN_WIDTH);
-        profile_table_header(ui, name_w);
-        ui.separator();
-        if !reorderable
-        {
-            ui.weak("Reordering is disabled while a filter is active — clear filters to drag or renumber.");
-        }
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                // Reorder resolved from a completed drag (source → insertion slot).
-                let mut drag_from: Option<usize> = None;
-                let mut drop_to: Option<usize> = None;
-                for (idx, entry) in entries.iter().enumerate()
+        // With a filter set, a gap between two rows is no place in the order.
+        let can_move = visible.is_none();
+        let separators = if can_move { self.separators.clone() } else { Vec::new() };
+        let folded = folded_places(&separators, &self.collapsed_separators, entries.len());
+        let enabled: Vec<bool> = entries.iter().map(|entry| return entry.enabled).collect();
+        let mut renaming = self.separator_edit.clone();
+        let mut landed = None;
+        egui::ScrollArea::vertical().id_salt("mod_order").auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = ROW_GAP;
+            let list_top = ui.cursor().top();
+            let mut dividers_at = |ui: &mut egui::Ui, asks: &mut OrderListAsks, is_here: &dyn Fn(usize) -> bool| {
+                for separator in separators.iter().filter(|separator| return is_here(separator.position))
                 {
-                    // Any separators anchored to this display slot render above it.
-                    for sep in separators.iter().filter(|sep| sep.position == idx)
-                    {
-                        let outcome = render_separator_slot(
-        ui,
-        sep,
-        SeparatorSlots {
-            collapsed: &collapsed,
-            sep_edit: &mut sep_edit,
-            entries_len,
-        },
-    );
-                        apply_separator_outcome(outcome, SeparatorOutcomeSinks {
-                                collapse: &mut sep_collapse,
-                                start_edit: &mut sep_start_edit,
-                                rename: &mut sep_rename,
-                                remove: &mut sep_remove,
-                                movement: &mut sep_move,
-                            },
-                        );
-                    }
-                    // Skip rows hidden by the active filter, but keep `idx` tied to
-                    // the full list so priority ranks stay truthful.
-                    if let Some(set) = visible
-                    {
-                        if !set.contains(&entry.id)
-                        {
-                            continue;
-                        }
-                    }
-                    // Hidden inside a collapsed separator section.
-                    if hidden.contains(&idx)
-                    {
-                        continue;
-                    }
-                    // A move requested by this row via a button or the index field.
-                    let mut move_to: Option<usize> = None;
-                    let Some((display, thumbnail_texture, thumbnail_path)) =
-                        presentations.get(&entry.id)
-                    else
-                    {
-                        continue;
+                    let divider = Divider {
+                        separator,
+                        group: group_of(&separators, separator, &enabled),
+                        is_folded: self.collapsed_separators.contains(&separator.id),
+                        count: entries.len(),
                     };
-                    let display = display.clone();
-                    let thumbnail_texture = *thumbnail_texture;
-                    let thumbnail_initial = display
-                        .title
-                        .chars()
-                        .next()
-                        .map(|character| character.to_uppercase().to_string())
-                        .unwrap_or_else(|| "?".to_string());
-                    if let Some(target) = move_to
+                    if let Some(ask) = divider.show(ui, &mut renaming)
                     {
-                        reorder = Some(move_in_list(&order_ids, idx, target));
-                    }
-                    // Drag feedback + drop resolution over the whole row rect —
-                    // only when ordering is allowed (no filter active).
-                    if reorderable
-                    {
-                        let row = ui
-                            .horizontal(|ui| {
-                                // Drag handle — the drag source carries this row index.
-                                table_cell(ui, GRIP_W, |ui| {
-                                    if reorderable
-                                    {
-                                        ui.dnd_drag_source(
-                                            egui::Id::new(("mod_grip", &entry.id)),
-                                            idx,
-                                            |ui| {
-                                                ui.label("⣿").on_hover_text("Drag to reorder");
-                                            },
-                                        );
-                                    }
-                                    else
-                                    {
-                                        ui.weak("⣿");
-                                    }
-                                });
-                                table_cell(ui, ON_W, |ui| {
-                                    let mut enabled = entry.enabled;
-                                    if ui
-                                        .checkbox(&mut enabled, "")
-                                        .on_hover_text(
-                                            "Enable or disable this mod in the current profile",
-                                        )
-                                        .changed()
-                                    {
-                                        activation = Some((entry.id.clone(), enabled));
-                                    }
-                                });
-                                table_cell(ui, PRIO_W, |ui| {
-                                    if reorderable
-                                    {
-                                        // 1-based priority; typing a new number moves it.
-                                        let mut position = idx.saturating_add(1);
-                                        if ui
-                                            .add(
-                                                egui::DragValue::new(&mut position)
-                                                    .range(1..=count.max(1))
-                                                    .speed(MOD_ROW_DRAG_SPEED),
-                                            )
-                                            .on_hover_text(
-                                                "Priority — type a number to move this mod there",
-                                            )
-                                            .changed()
-                                        {
-                                            let target = position.clamp(1, count).saturating_sub(1);
-                                            if target != idx
-                                            {
-                                                move_to = Some(target);
-                                            }
-                                        }
-                                    }
-                                    else
-                                    {
-                                        // Read-only true load-order rank while filtered.
-                                        ui.monospace(format!("{:>3}", idx.saturating_add(1))).on_hover_text(
-                                            "Load-order position — clear filters to change",
-                                        );
-                                    }
-                                });
-                                table_cell(ui, MOVE_W, |ui| {
-                                    if reorderable
-                                    {
-                                        if ui
-                                            .add_enabled(idx > 0, egui::Button::new("▲").small())
-                                            .on_hover_text("Move up (loads earlier)")
-                                            .clicked()
-                                        {
-                                            move_to = idx.checked_sub(1);
-                                        }
-                                        if ui
-                                            .add_enabled(
-                                                idx.saturating_add(1) < count,
-                                                egui::Button::new("▼").small(),
-                                            )
-                                            .on_hover_text("Move down (loads later, overwrites)")
-                                            .clicked()
-                                        {
-                                            move_to = Some(idx.saturating_add(1));
-                                        }
-                                    }
-                                });
-                                table_cell(ui, MOD_THUMBNAIL_W, |ui| {
-                                    if let Some(texture) = thumbnail_texture
-                                    {
-                                        let size = egui::vec2(MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE);
-                                        let sized = egui::load::SizedTexture::new(texture, size);
-                                        ui.add(egui::Image::new(sized))
-                                        .on_hover_text(
-                                            thumbnail_path
-                                                .as_deref()
-                                                .map(|path| path.display().to_string())
-                                                .unwrap_or_default(),
-                                        );
-                                    }
-                                    else
-                                    {
-                                        ui.add_sized(
-                                            [MOD_THUMBNAIL_IMAGE, MOD_THUMBNAIL_IMAGE],
-                                            egui::Label::new(
-                                                egui::RichText::new(&thumbnail_initial).strong(),
-                                            ),
-                                        );
-                                    }
-                                });
-                                // The mod name is itself a drag source (when ordering
-                                // is allowed), so the row body — not just the ⣿ handle
-                                // — can be grabbed to reorder. Truncated to the column
-                                // and greyed when disabled.
-                                table_cell(ui, name_w, |ui| {
-                                    let marks =
-                                        mod_marks.get(&entry.id).copied().unwrap_or((None, false));
-                                    let summary = display.summary.clone();
-                                    // Double-click opens the Mod Info dialog. When the
-                                    // list is reorderable the name is also a drag
-                                    // source (click_and_drag), so dragging it still
-                                    // reorders — we feed the drag payload manually.
-                                    let sense = if reorderable {
-                                        egui::Sense::click_and_drag()
-                                    } else {
-                                        egui::Sense::click()
-                                    };
-                                    let mut name_response = None;
-                                    ui.vertical(|ui| {
-                                        ui.horizontal(|ui| {
-                                            if let Some(color) = marks.0
-                                            {
-                                                ui.colored_label(color, "●")
-                                                    .on_hover_text("Color label");
-                                            }
-                                            let text = if entry.enabled {
-                                                egui::RichText::new(&display.title).strong()
-                                            } else {
-                                                egui::RichText::new(&display.title).weak()
-                                            };
-                                            name_response = Some(
-                                                ui.add(egui::Label::new(text).truncate().sense(sense)),
-                                            );
-                                            if marks.1
-                                            {
-                                                ui.small("📝")
-                                                    .on_hover_text("Has a note (see Details)");
-                                            }
-                                        });
-                                        if let Some(summary) = summary.as_deref()
-                                        {
-                                            ui.add(
-                                                egui::Label::new(
-                                                    egui::RichText::new(summary).small().weak(),
-                                                )
-                                                .truncate(),
-                                            );
-                                        }
-                                    });
-                                    if let Some(name) = name_response
-                                    {
-                                        if reorderable && name.dragged()
-                                        {
-                                            egui::DragAndDrop::set_payload(ui.ctx(), idx);
-                                        }
-                                        if name.double_clicked()
-                                        {
-                                            details = Some(entry.id.clone());
-                                        }
-                                        let mut hover = format!("{}\nid: {}", display.title, entry.id);
-                                        hover.push_str(&format!(
-                                            "\njson: {}",
-                                            entry.config.display()
-                                        ));
-                                        if let Some(author) = display.author.as_deref()
-                                        {
-                                            hover.push_str(&format!("\nauthor: {author}"));
-                                        }
-                                        if let Some(version) = display.version.as_deref()
-                                        {
-                                            hover.push_str(&format!("\nversion: {version}"));
-                                        }
-                                        if let Some(summary) = display.summary.as_deref()
-                                        {
-                                            hover.push_str(&format!("\n\n{summary}"));
-                                        }
-                                        name.on_hover_text(hover);
-                                    }
-                                });
-                                // Subsystem badges (always on): the package-declared
-                                // categories this mod's install-root kinds belong to.
-                                table_cell(ui, SUBSYS_W, |ui| {
-                                    if let Some(categories) = subsystems.get(&entry.id)
-                                    {
-                                        for (index, category) in categories.iter().enumerate()
-                                        {
-                                            let color = match index % 3
-                                            {
-                                                0 => ui.visuals().hyperlink_color,
-                                                1 => ui.visuals().warn_fg_color,
-                                                _ => ui.visuals().error_fg_color,
-                                            };
-                                            ui.colored_label(color, category.short_label())
-                                                .on_hover_text(category.label());
-                                        }
-                                    }
-                                });
-                                render_mod_flags_cell(
-                                    ui,
-                                    ModFlagMaps {
-                                        entry_id: &entry.id,
-                                        overwrite: overwrite_map,
-                                        flags: flags_map.as_ref(),
-                                        compatibility: game_compat_map,
-                                        updates: updates_map,
-                                        overwrite_color,
-                                        overwritten_color,
-                                    },
-                                );
-                                let actions = render_mod_row_actions(ui, &entry.id);
-                                if let Some(id) = actions.remove
-                                {
-                                    pending_removal = Some(id);
-                                }
-                                if let Some(id) = actions.details
-                                {
-                                    details = Some(id);
-                                }
-                                if let Some(target) = actions.focus
-                                {
-                                    focus = Some(target);
-                                }
-                            })
-                            .response;
-                        let row_zone = ui.interact(
-                            row.rect,
-                            egui::Id::new(("mod_row", &entry.id)),
-                            egui::Sense::hover(),
-                        );
-                        draw_mod_row_drop_hover(ui, &row, &row_zone);
-                        if let Some((from, to)) = mod_row_drop_release(ui, &row, &row_zone, idx)
-                        {
-                            drag_from = Some(from);
-                            drop_to = Some(to);
-                        }
+                        asks.divider = Some((separator.id.clone(), ask));
                     }
                 }
-                // Separators positioned at or past the end sit below every mod.
-                for sep in separators.iter().filter(|sep| sep.position >= entries_len)
+            };
+            for (rank, entry) in entries.iter().enumerate()
+            {
+                dividers_at(ui, &mut asks, &|position| return position == rank);
+                let is_left_out = visible.is_some_and(|visible| return !visible.contains(&entry.id));
+                let shown = presentations.get(&entry.id).filter(|_| return !is_left_out && !folded.contains(&rank));
+                let Some((display, picture, _)) = shown else
                 {
-                    let outcome = render_separator_slot(
-        ui,
-        sep,
-        SeparatorSlots {
-            collapsed: &collapsed,
-            sep_edit: &mut sep_edit,
-            entries_len,
-        },
-    );
-                    apply_separator_outcome(outcome, SeparatorOutcomeSinks {
-                            collapse: &mut sep_collapse,
-                            start_edit: &mut sep_start_edit,
-                            rename: &mut sep_rename,
-                            remove: &mut sep_remove,
-                            movement: &mut sep_move,
-                        },
-                    );
-                }
-                if let (Some(from), Some(to)) = (drag_from, drop_to)
+                    continue;
+                };
+                let (label, has_note) = marks.get(&entry.id).copied().unwrap_or_default();
+                let row = ModRow { entry, display, picture: *picture, label, has_note, flags, rank, count: entries.len(), can_move };
+                let (response, ask) = row.show(ui, list_top);
+                if let Some(ask) = ask
                 {
-                    // A drop onto the source's own slot (or its lower edge) is a no-op.
-                    if to != from && to != from.saturating_add(1)
-                    {
-                        let adjusted = if from < to { to.saturating_sub(1) } else { to };
-                        reorder = Some(move_in_list(&order_ids, from, adjusted));
-                    }
+                    asks.row = Some((entry.id.clone(), ask));
                 }
-            });
-        let actions = ProfileOrderListActions
+                landed = landing_on(ui, &response, rank).or(landed);
+            }
+            dividers_at(ui, &mut asks, &|position| return position >= entries.len());
+            if let Some(carried) = egui::DragAndDrop::payload::<CarriedMod>(ui.ctx())
+                && let Some((display, _, _)) = entries.get(carried.0).and_then(|entry| return presentations.get(&entry.id))
+            {
+                draw_carried(ui, &display.title);
+            }
+        });
+        let ids: Vec<String> = entries.iter().map(|entry| return entry.id.clone()).collect();
+        if let Some((from, gap)) = landed
         {
-            activation,
-            reorder,
-            pending_removal,
-            focus,
-            details,
-            separator: SeparatorActions {
-                edit: sep_edit,
-                start_edit: sep_start_edit,
-                collapse: sep_collapse,
-                rename: sep_rename,
-                movement: sep_move,
-                remove: sep_remove,
-            },
-        };
-        self.apply_profile_order_list_actions(actions);
+            asks.order = place_after_move(from, gap).map(|to| return move_in_list(&ids, from, to));
+        }
+        if let Some((id, RowAsk::MoveTo(target))) = &asks.row
+            && let Some(from) = ids.iter().position(|other| return other == id)
+        {
+            asks.order = Some(move_in_list(&ids, from, *target));
+        }
+        self.separator_edit = renaming;
+        return asks;
+    }
+
+    fn carry_out(&mut self, asks: OrderListAsks)
+    {
+        if asks.shows_all
+        {
+            self.show_all_mods();
+        }
+        if let Some(order) = asks.order
+        {
+            self.reorder_profile_mods(order);
+        }
+        match asks.row
+        {
+            Some((id, RowAsk::Enable(is_on))) =>
+            {
+                self.set_mod_activation(&id, if is_on { ProfileModActivation::Enabled } else { ProfileModActivation::Disabled });
+            }
+            Some((id, RowAsk::Details)) => self.open_mod_details(&id),
+            Some((id, RowAsk::Files)) => self.focus_mod_in_content(&id, ContentFocus::AllFiles),
+            Some((id, RowAsk::Conflicts)) => self.focus_mod_in_content(&id, ContentFocus::ConflictsOnly),
+            Some((id, RowAsk::Remove)) => self.request_remove_mod(&id),
+            // The new order is written above.
+            Some((_, RowAsk::MoveTo(_))) | None => {}
+        }
+        match asks.divider
+        {
+            Some((id, DividerAsk::Fold)) => self.toggle_separator_collapsed(&id),
+            Some((id, DividerAsk::StartRename)) =>
+            {
+                let separator = self.separators.iter().find(|separator| return separator.id == id);
+                self.separator_edit = separator.map(|separator| return (id, separator.name.clone()));
+            }
+            Some((id, DividerAsk::Rename(name))) => self.rename_separator(&id, name),
+            Some((id, DividerAsk::MoveTo(position))) => self.move_separator(&id, position),
+            Some((id, DividerAsk::Remove)) => self.remove_separator(&id),
+            None => {}
+        }
     }
 }
+
+/// Said in place of an empty list. Returns whether to show every mod again.
+fn no_match(ui: &mut egui::Ui) -> bool
+{
+    ui.add_space(48.0);
+    return ui
+        .vertical_centered(|ui| {
+            ui.label(theme::strong(ui, "No mod matches", theme::SUBTITLE_SIZE));
+            ui.label(theme::muted(ui, "Nothing in this profile fits the search and the filters."));
+            ui.add_space(6.0);
+            return ui.button("Show all mods").clicked();
+        })
+        .inner;
+}
+
+#[cfg(test)]
+mod tests;

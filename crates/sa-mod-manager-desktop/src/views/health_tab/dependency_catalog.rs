@@ -2,6 +2,9 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
+use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::{ListLine, told};
+use crate::theme::colors;
 use super::{collect_dependency_status, DependencyStatus, fetch_dependency, DependencyFetch};
 
 impl ManagerWindow
@@ -13,7 +16,7 @@ impl ManagerWindow
         let statuses = collect_dependency_status(&self.game_root());
         if statuses.is_empty()
         {
-            ui.weak("No package-declared or user-configured dependencies.");
+            told(ui, "Neither the package nor your settings name any.");
             return;
         }
         for status in statuses
@@ -28,28 +31,35 @@ impl ManagerWindow
 
     pub(in crate::views) fn dependency_row_ui(&mut self, ui: &mut egui::Ui, status: &DependencyStatus)
     {
-        let state = if status.found { "present" } else { "missing" };
-        let label = format!(
-            "[{state}] {}{}",
-            status.name,
-            if status.optional { " (optional)" } else { "" }
-        );
-        ui.monospace(label);
-        if status.found
+        let colors = colors(ui);
+        let about = match (status.found, status.optional, status.has_source)
         {
-            return;
-        }
-        if !status.has_source
-        {
-            ui.weak("no fetch source configured in the dependency catalog");
-            return;
-        }
+            (true, _, _) => "Present",
+            (false, true, true) => "Missing, and the game works without it",
+            (false, false, true) => "Missing",
+            (false, true, false) => "Missing, and the game works without it. The catalog names no place to fetch it from",
+            (false, false, false) => "Missing. The catalog names no place to fetch it from",
+        };
+        let line = ListLine {
+            icon: if status.found { Icon::Check } else { Icon::Warning },
+            color: if status.found { colors.done } else if status.optional { colors.faint } else { colors.warning },
+            title: &status.name,
+            told: about,
+            is_chosen: false,
+        };
         let confirming = self.pending_fetch.as_deref() == Some(status.id.as_str());
-        let label = if confirming { "Confirm fetch" } else { "Fetch" };
-        if ui
-            .button(label)
-            .on_hover_text("Downloads only after a second click; HTTPS and SHA-256 verified")
-            .clicked()
+        let mut is_asked = false;
+        line.show(ui, |ui| {
+            if status.found || !status.has_source
+            {
+                return;
+            }
+            let (label, weight) = if confirming { ("Confirm fetch", Weight::Main) } else { ("Fetch", Weight::Plain) };
+            is_asked = labeled_button(ui, Icon::Import, label, weight)
+                .on_hover_text("Downloads only after a second click; HTTPS and SHA-256 verified")
+                .clicked();
+        });
+        if is_asked
         {
             self.confirm_dependency_fetch(
                 status,

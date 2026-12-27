@@ -1,6 +1,8 @@
 //! The Conflicts tab of the mod info window: conflicted files with inline keyed-override evidence.
 
 use eframe::egui;
+use super::super::page_parts::{Figure, figure_tiles, told};
+use crate::theme::colors;
 use super::super::super::window::ManagerWindow;
 use super::{ContentEntry, protected_target_kind_for_context, is_documentation_target, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE, LOG_PREVIEW_GRID_MIN_COL_WIDTH, ProviderDifference, pair_lines_by_key, key_value_of_line};
 
@@ -16,7 +18,11 @@ impl ManagerWindow
     pub(in crate::views) fn mod_details_conflicts_tab(&mut self, ui: &mut egui::Ui, id: &str)
     {
         let Some(index) = &self.content.index else {
-            ui.label("Run Analyze content (left panel) to compute conflicts.");
+            ui.label("The files of the mods were not compared yet.");
+            if ui.button("Compare them").on_hover_text("Read every enabled mod's files").clicked()
+            {
+                self.rescan_content();
+            }
             return;
         };
         let conflicts: Vec<&ContentEntry> = index
@@ -57,10 +63,17 @@ impl ManagerWindow
                 Some(_) => overwritten = overwritten.saturating_add(1),
             }
         }
-        ui.label(format!(
-            "{} conflicting files: {wins} won, {overwritten} overwritten, {undecided} undecided, {protected} protected (never copied), {documentation} documentation-only",
-            conflicts.len()
-        ));
+        let [done, warning] = [colors(ui).done, colors(ui).warning];
+        figure_tiles(ui, &[
+            Figure::new("Shared files", conflicts.len()),
+            Figure::new("Won by this mod", wins).colored_if(wins > 0, done),
+            Figure::new("Won by another", overwritten).colored_if(overwritten > 0, warning),
+            Figure::new("Not decided", undecided).colored_if(undecided > 0, warning),
+        ]);
+        if protected > 0 || documentation > 0
+        {
+            told(ui, &format!("{protected} of them are protected and never copied, and {documentation} only document the mod."));
+        }
         if overwritten > 0
         {
             ui.weak(

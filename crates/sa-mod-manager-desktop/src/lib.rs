@@ -96,7 +96,7 @@ mod prelude
         ModDisplayOverride, ModMeta, Separator, set_mod_display_override, set_profile_display,
         add_mod_to_profile_json, apply_folder_loader_priorities, prune_stale_managed_profiles, apply_safe_doctor_fixes,
         collect_script_diagnostics, collect_overwrite_files, AdoptApply, AdoptReport, BootstrapReport,
-        DoctorReport, ProfileMerge, apply_adopt, AssetFilter, ConfigFilter, ProfileConfig, compose_command_line,
+        DoctorReport, Finding, Severity, ProfileMerge, apply_adopt, AssetFilter, ConfigFilter, ProfileConfig, compose_command_line,
         list_profile_assets, list_profile_configs, DevLinkRequest, collect_local_packages, link_dev_folder,
         refresh_local_package, unlink_dev_package, MixProfilePresetPlanRequest, MixProfilePresetRequest,
         PresetProfileDiffRequest, PresetProfileDifference, PresetProfileMixPlan, diff_profile_preset,

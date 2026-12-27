@@ -2,6 +2,7 @@
 //! which one is chosen, and the list to pick one of many names from.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, pos2, vec2};
+use crate::views::page_parts::picker;
 use super::super::theme::{self, colors};
 use super::icons::Icon;
 use crate::capabilities::world_map::regions::Tally;
@@ -131,7 +132,7 @@ impl NamePicker<'_>
     pub(super) fn show(&self, ui: &mut egui::Ui, picked: &mut Option<String>, names: &[(&str, Tally)]) -> egui::Response
     {
         let text = picked.as_ref().map_or_else(|| return self.any.to_string(), |name| return format!("{}{name}", self.before));
-        let list = egui::ComboBox::from_id_salt(self.id).selected_text(text).width(self.width).truncate().height(PICKER_LIST.y);
+        let list = picker(self.id).selected_text(text).width(self.width).truncate().height(PICKER_LIST.y);
         let shown = list.show_ui(ui, |ui| {
             ui.set_min_width(PICKER_LIST.x);
             ui.spacing_mut().item_spacing.y = 1.0;

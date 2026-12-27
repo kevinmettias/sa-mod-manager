@@ -2,12 +2,20 @@
 
 use eframe::egui;
 use super::super::cards::card;
+use super::super::icons::Icon;
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::Checklist;
+use super::region_table::WantedList;
 use crate::capabilities::progress::ProgressReport;
 
 const RING_SIDE: f32 = 132.0;
+
+/// From this width on, the figures stand beside the ring and not below it.
+const WIDE_CARD: f32 = 620.0;
+
+/// So many of the steps that add the most are named.
+const STEPS_NAMED: usize = 3;
 
 /// One figure with its bar.
 struct Figure<'a>
@@ -20,11 +28,13 @@ struct Figure<'a>
     share: f32,
 }
 
-pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist)
+/// The figures, and what a click on a step asks to be listed.
+pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
 {
     let report = &checklist.report;
     let (done, total) = item_totals(report);
-    card(ui, |ui| {
+    return card(ui, |ui| {
+        let is_wide = ui.available_width() >= WIDE_CARD;
         ui.horizontal(|ui| {
             let ring = figure_ring(ui, RING_SIDE, share_of(done, total), &format!("{:.1}%", report.true_percent_by_item), "complete");
             ring.on_hover_ui(|ui| {
@@ -44,19 +54,62 @@ pub(super) fn summary(ui: &mut egui::Ui, checklist: &Checklist)
                 let left = total.saturating_sub(done);
                 ui.label(theme::muted(ui, if left == 0 { "Everything is done".to_string() } else { format!("{left} left to do") }));
             });
+            if is_wide
+            {
+                ui.add_space(28.0);
+                ui.vertical(|ui| figure_lines(ui, checklist));
+            }
         });
-        for figure in figures(checklist)
+        if !is_wide
         {
-            ui.add_space(6.0);
-            figure_line(ui, &figure);
+            figure_lines(ui, checklist);
         }
+        let wanted = best_steps(ui, checklist);
         if let Some(package) = &report.package
         {
             ui.add_space(4.0);
             let text = egui::RichText::new(format!("Checklist of {} {}", package.id, package.version)).size(theme::TINY_SIZE);
             ui.add(egui::Label::new(text.color(colors(ui).faint)).truncate()).on_hover_text(&package.content_identity);
         }
+        return wanted;
     });
+}
+
+/// The categories whose next item adds the most to the game's own percentage.
+/// A click lists one of them.
+fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
+{
+    let steps = checklist.data.progress.best_gains(&checklist.report, STEPS_NAMED);
+    if steps.is_empty()
+    {
+        return None;
+    }
+    ui.add_space(4.0);
+    ui.label(theme::muted(ui, "Adds the most to the game's figure now"));
+    // Three lines that belong together.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let mut wanted = None;
+    for (category, gain) in steps
+    {
+        let Some(words) = gain.next_in_words() else
+        {
+            continue;
+        };
+        ui.horizontal(|ui| {
+            Icon::ChevronRight.show(ui, 12.0, colors(ui).accent);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(theme::muted(ui, words));
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let name = egui::Label::new(category.name.as_str()).truncate().selectable(false).sense(egui::Sense::click());
+                    if ui.add(name).on_hover_text("List what is left of it").on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
+                    {
+                        wanted = Some(WantedList { region: None, category: Some(category.id.clone()) });
+                    }
+                });
+            });
+        });
+    }
+    return wanted;
 }
 
 /// What the game says by itself, and what it needs for its own 100%.
@@ -87,6 +140,15 @@ fn figures(checklist: &Checklist) -> Vec<Figure<'static>>
         });
     }
     return figures;
+}
+
+fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist)
+{
+    for figure in figures(checklist)
+    {
+        ui.add_space(6.0);
+        figure_line(ui, &figure);
+    }
 }
 
 fn figure_line(ui: &mut egui::Ui, figure: &Figure<'_>)

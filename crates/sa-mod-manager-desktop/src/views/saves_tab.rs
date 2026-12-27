@@ -2,21 +2,25 @@
 //! snapshots, the backup policy and what is known about older saves.
 
 use eframe::egui;
+use crate::views::switch::switch_line;
+use super::cards::CARD_GAP;
+use super::chips::{badge, choice};
+use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::moments::ago;
+use super::page_parts::{ListLine, LongList, card_group, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
+use super::super::state::UiTab;
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow, SavePlace,
 };
+use crate::theme::colors;
 use crate::workspace::SetRevisionSaves;
 use std::path::{Path, PathBuf};
-use super::{CARD_VERTICAL_GAP, COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, human_datetime, human_bytes};
-use super::super::state::UiTab;
+use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, human_datetime, human_bytes};
 
-pub(super) const PROVENANCE_LIST_LIMIT: usize = 10;
-
-/// The save list scrolls on its own once it is this tall.
-const SAVE_LIST_HEIGHT: f32 = 320.0;
-
-/// The snapshot list scrolls on its own once it is this tall.
-const SNAPSHOT_LIST_HEIGHT: f32 = 200.0;
+/// How many lines a list shows before somebody asks for all of them.
+const FIRST_SAVES: usize = 8;
+const FIRST_SNAPSHOTS: usize = 5;
+const FIRST_RECORDS: usize = 10;
 
 /// What the user clicked beside a save, applied after the list is drawn.
 enum SaveAction
@@ -27,81 +31,88 @@ enum SaveAction
     GoBack { set: String, revision: String },
 }
 
-/// The buttons beside a save. An old revision has no Edit: a session goes on
-/// from the active one.
-fn save_buttons(ui: &mut egui::Ui, place: &SavePlace, shown: &Path, can_edit: bool) -> Option<SaveAction>
+/// One save of a list, wherever it lies.
+struct SaveLine<'a>
 {
-    let mut action = None;
-    ui.horizontal(|ui| {
-        if can_edit && ui.small_button("Edit").on_hover_text("Open it in the save editor").clicked()
-        {
-            action = Some(SaveAction::Edit { place: place.clone(), shown: shown.to_path_buf() });
-        }
-        for (label, hint, tab) in [
-            ("Checklist", "What this save has left to do", UiTab::Completion),
-            ("Map", "Show this save on the map", UiTab::Map),
-        ]
-        {
-            if ui.small_button(label).on_hover_text(hint).clicked()
-            {
-                action = Some(SaveAction::Show { place: place.clone(), tab });
-            }
-        }
-    });
-    return action;
+    place: SavePlace,
+    shown: &'a Path,
+    name: &'a str,
+    told: String,
+    hint: String,
+    /// The Completion and Map tabs show this one.
+    is_followed: bool,
+    /// An old revision has no Edit: a session goes on from the active one.
+    can_edit: bool,
+    /// The set and the revision to go back to.
+    earlier: Option<[&'a str; 2]>,
 }
 
-/// One revision of a save set as rows of the grid.
-fn revision_rows(ui: &mut egui::Ui, revision: &SetRevisionSaves) -> Option<SaveAction>
+impl SaveLine<'_>
+{
+    fn show(self, ui: &mut egui::Ui) -> Option<SaveAction>
+    {
+        let mut action = None;
+        let colors = colors(ui);
+        let line = ListLine {
+            icon: Icon::Saves,
+            color: if self.is_followed { colors.accent } else { colors.muted },
+            title: self.name,
+            told: &self.told,
+            is_chosen: self.is_followed,
+        };
+        let response = line.show(ui, |ui| {
+            for (icon, text, hint, tab) in [
+                (Icon::Map, "Map", "Show this save on the map", UiTab::Map),
+                (Icon::Completion, "Checklist", "What this save has left to do", UiTab::Completion),
+            ]
+            {
+                if labeled_button(ui, icon, text, Weight::Plain).on_hover_text(hint).clicked()
+                {
+                    action = Some(SaveAction::Show { place: self.place.clone(), tab });
+                }
+            }
+            if self.can_edit && labeled_button(ui, Icon::Edit, "Edit", Weight::Plain).on_hover_text("Open it in the save editor").clicked()
+            {
+                action = Some(SaveAction::Edit { place: self.place.clone(), shown: self.shown.to_path_buf() });
+            }
+            if let Some([set, revision]) = self.earlier
+                && labeled_button(ui, Icon::Clock, "Go back to it", Weight::Plain)
+                    .on_hover_text("The next launch goes on from this revision. The newer ones stay in the list")
+                    .clicked()
+            {
+                action = Some(SaveAction::GoBack { set: set.to_string(), revision: revision.to_string() });
+            }
+            if self.is_followed
+            {
+                badge(ui, "Shown now", colors.accent).on_hover_text("Completion and Map show this save");
+            }
+        });
+        response.on_hover_text(self.hint);
+        return action;
+    }
+}
+
+/// The saves of one revision of a save set.
+fn revision_lines(ui: &mut egui::Ui, revision: &SetRevisionSaves, followed: Option<&Path>) -> Option<SaveAction>
 {
     let mut action = None;
     for save in &revision.saves
     {
+        let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
         let place = SavePlace::InSet(save.save.clone());
-        ui.horizontal(|ui| {
-            action = save_buttons(ui, &place, &place.path(), revision.is_active).or(action.take());
-            if !revision.is_active
-                && ui
-                    .small_button("Go back to it")
-                    .on_hover_text("The next launch goes on from this revision. The newer ones stay in the list")
-                    .clicked()
-            {
-                action = Some(SaveAction::GoBack { set: save.save.set.clone(), revision: revision.id.clone() });
-            }
-        });
-        ui.label(human_datetime(if save.written_unix == 0 { revision.captured_unix } else { save.written_unix }));
-        ui.label(human_bytes(save.bytes));
-        ui.monospace(save.save.file_name());
-        ui.label(&revision.reason).on_hover_text(format!(
-            "Revision {}, stored {}",
-            revision.id,
-            human_datetime(revision.captured_unix)
-        ));
-        ui.end_row();
+        let path = place.path();
+        let line = SaveLine {
+            name: save.save.file_name(),
+            told: format!("{}  ·  {}  ·  {}", ago(when), human_bytes(save.bytes), revision.reason),
+            hint: format!("Saved {}\nRevision {}, stored {}", human_datetime(when), revision.id, human_datetime(revision.captured_unix)),
+            is_followed: followed == Some(path.as_path()),
+            can_edit: revision.is_active,
+            earlier: (!revision.is_active).then_some([save.save.set.as_str(), revision.id.as_str()]),
+            shown: &path,
+            place,
+        };
+        action = line.show(ui).or(action.take());
     }
-    return action;
-}
-
-fn revision_grid<'a>(
-    ui: &mut egui::Ui,
-    id: &str,
-    revisions: impl Iterator<Item = &'a SetRevisionSaves>,
-) -> Option<SaveAction>
-{
-    let mut action = None;
-    egui::ScrollArea::both().id_salt(id).max_height(SAVE_LIST_HEIGHT).show(ui, |ui| {
-        egui::Grid::new(id).striped(true).num_columns(5).show(ui, |ui| {
-            for title in ["", "Saved", "Size", "File", "Kept because"]
-            {
-                ui.weak(title);
-            }
-            ui.end_row();
-            for revision in revisions
-            {
-                action = revision_rows(ui, revision).or(action.take());
-            }
-        });
-    });
     return action;
 }
 
@@ -110,112 +121,104 @@ impl ManagerWindow
     /// The Saves tab: the followed save, discovered slots, snapshots and policy.
     pub(crate) fn saves_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.horizontal_wrapped(|ui| {
-            ui.heading("Saves");
-            if ui.button("Refresh").clicked()
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        self.saves_head(ui);
+        if self.package_notice(ui)
+        {
+            return;
+        }
+        self.set_saves_list(ui);
+        self.save_slots(ui);
+        self.save_snapshots(ui);
+        card_group(ui, "More about saves", |ui| {
+            fold_card(Icon::Loader, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
+            fold_card(Icon::Search, "Which mods was a save made with?", "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
+            let count = format!("{} kept", self.save_panel.provenance.len());
+            fold_card(Icon::Clock, "History of saves", &count).show(ui, |ui| self.save_provenance(ui));
+        });
+    }
+
+    fn saves_head(&mut self, ui: &mut egui::Ui)
+    {
+        let root = self.save_panel.policy.as_ref().and_then(|policy| return policy.save_root.as_ref());
+        let folder = root.map_or_else(|| return "The saves of this game and their copies".to_string(), |root| return root.display().to_string());
+        page_head(ui, "Saves", &folder, |ui| {
+            if icon_button(ui, Icon::Reload, "Look at the save folder again").clicked()
             {
                 self.refresh_saves();
             }
-            if ui.button("Snapshot now").on_hover_text("Copy the current saves to the backup folder").clicked()
+            if labeled_button(ui, Icon::Edit, "Save editor", Weight::Plain).on_hover_text("Inspect and edit every field of a compatible save").clicked()
             {
-                self.snapshot_saves_now();
+                self.save_editor.open = true;
             }
-            if ui
-                .button("Record current saves")
+            if labeled_button(ui, Icon::Flag, "Record", Weight::Plain)
                 .on_hover_text("Record current saves under the selected profile (for manual launches)")
                 .clicked()
             {
                 self.record_saves_now();
             }
-            if ui
-                .button("Save editor")
-                .on_hover_text("Inspect and edit every field of a compatible save")
-                .clicked()
+            if labeled_button(ui, Icon::Copy, "Snapshot now", Weight::Main).on_hover_text("Copy the current saves to the backup folder").clicked()
             {
-                self.save_editor.open = true;
+                self.snapshot_saves_now();
             }
         });
-        if self.package_notice(ui)
+        if let Some(Err(message)) = &self.save_panel.newest
         {
-            return;
+            ui.add(egui::Label::new(egui::RichText::new(message).color(colors(ui).warning)).wrap());
         }
-        self.followed_save(ui);
-        ui.separator();
-        self.set_saves_list(ui);
-        self.save_slots(ui);
-        ui.separator();
-        self.save_snapshots(ui);
-        ui.separator();
-        ui.collapsing("Backup policy and save folder", |ui| self.save_policy(ui));
-        ui.collapsing("Which mods was a save made with?", |ui| self.save_reconstruction(ui));
-        ui.collapsing(format!("Recorded saves ({})", self.save_panel.provenance.len()), |ui| {
-            self.save_provenance(ui);
-        });
     }
 
-    /// The save the Completion and Map tabs follow.
-    fn followed_save(&mut self, ui: &mut egui::Ui)
+    /// The path of the save the Completion and Map tabs follow.
+    fn followed_save(&self) -> Option<PathBuf>
     {
-        ui.add_space(CARD_VERTICAL_GAP);
-        match &self.save_panel.newest
-        {
-            Some(Ok(save)) =>
-            {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("Completion and Map follow");
-                    ui.strong(save.file_name()).on_hover_text(save.path.display().to_string());
-                    ui.weak(format!("({})", save.origin));
-                });
-            }
-            Some(Err(message)) =>
-            {
-                ui.colored_label(ui.visuals().warn_fg_color, message);
-            }
-            None => {}
-        }
-        if let Some(root) = self.save_panel.policy.as_ref().and_then(|policy| return policy.save_root.as_ref())
-        {
-            ui.weak(format!("Save folder: {}", root.display()));
-        }
+        return self.save_panel.newest.as_ref().and_then(|newest| return newest.as_ref().ok()).map(|save| return save.path.clone());
     }
 
     /// The saves of the profile's save set: the ones its next session begins
     /// from, and the ones before them.
     fn set_saves_list(&mut self, ui: &mut egui::Ui)
     {
+        let followed = self.followed_save();
+        let followed = followed.as_deref();
         let action = match &self.save_panel.set
         {
             None | Some(Ok(None)) => return,
             Some(Err(reason)) =>
             {
-                ui.strong("Saves of this profile");
-                ui.colored_label(ui.visuals().warn_fg_color, format!("The save set could not be read: {reason}"));
+                let warning = colors(ui).warning;
+                titled_card(ui, Icon::Person, "Saves of this profile", |ui| {
+                    ui.colored_label(warning, format!("The save set could not be read: {reason}"));
+                });
                 None
             }
             Some(Ok(Some(history))) =>
             {
-                ui.strong(format!("Saves of this profile (save set `{}`)", history.set))
-                    .on_hover_text("The next launch of this profile puts these in the game's folder");
                 let mut action = None;
-                match history.active()
-                {
-                    Some(active) => action = revision_grid(ui, "set_saves", std::iter::once(active)),
-                    None =>
+                titled_card(ui, Icon::Person, "Saves of this profile", |ui| {
+                    told(ui, &format!("The next launch of this profile puts these in the game's folder. Save set: {}", history.set));
+                    match history.active()
                     {
-                        ui.label("Nothing was saved in it yet.");
+                        Some(active) => action = revision_lines(ui, active, followed),
+                        None => told(ui, "Nothing was saved in it yet."),
                     }
-                }
+                });
                 let earlier = history.others().count();
                 if earlier > 0
                 {
-                    ui.collapsing(format!("Kept from before ({earlier})"), |ui| {
-                        action = revision_grid(ui, "set_history", history.others()).or(action.take());
+                    let title = "Saves of this profile from before";
+                    let count = format!("{earlier} kept; any of them can be gone back to");
+                    fold_card(Icon::Clock, title, &count).show(ui, |ui| {
+                        let list = LongList::new(ui, "set_history", [earlier, FIRST_SAVES]);
+                        for revision in history.others().take(list.shown(ui))
+                        {
+                            action = revision_lines(ui, revision, followed).or(action.take());
+                        }
+                        list.more_button(ui);
                     });
                 }
                 action
             }
         };
-        ui.separator();
         self.apply_save_action(action);
     }
 
@@ -236,73 +239,73 @@ impl ManagerWindow
 
     fn save_slots(&mut self, ui: &mut egui::Ui)
     {
-        if let Some(reason) = &self.save_panel.files_error
-        {
-            ui.strong("Saves in the game's folder");
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                format!("The saves could not be listed: {reason}"),
-            );
-            return;
-        }
-        ui.strong(format!("Saves in the game's folder ({})", self.save_panel.files.len()));
-        if self.save_panel.files.is_empty()
-        {
-            ui.label("No save of this game was found there.");
-            return;
-        }
+        let followed = self.followed_save();
         let mut action = None;
-        egui::ScrollArea::both().id_salt("save_slots").max_height(SAVE_LIST_HEIGHT).show(ui, |ui| {
-            egui::Grid::new("saves_grid").striped(true).num_columns(5).show(ui, |ui| {
-                for title in ["", "Saved", "Slot", "Size", "File"]
-                {
-                    ui.weak(title);
-                }
-                ui.end_row();
-                for save in &self.save_panel.files
+        titled_card(ui, Icon::Saves, "Saves in the game's folder", |ui| {
+            if let Some(reason) = &self.save_panel.files_error
+            {
+                ui.colored_label(colors(ui).warning, format!("The saves could not be listed: {reason}"));
+                return;
+            }
+            if self.save_panel.files.is_empty()
+            {
+                told(ui, "No save of this game was found there.");
+                return;
+            }
+            let list = LongList::new(ui, "save_slots", [self.save_panel.files.len(), FIRST_SAVES]);
+            list_lines(ui, |ui| {
+                for save in self.save_panel.files.iter().take(list.shown(ui))
                 {
                     let path = PathBuf::from(&save.path);
-                    action = save_buttons(ui, &SavePlace::File(path.clone()), &path, true).or(action.take());
-                    ui.label(human_datetime(save.mtime_unix));
-                    ui.label(save.slot.map(|slot| return slot.to_string()).unwrap_or_default());
-                    ui.label(human_bytes(save.size));
-                    ui.monospace(&save.name);
-                    ui.end_row();
+                    let slot = save.slot.map(|slot| return format!("  ·  slot {slot}")).unwrap_or_default();
+                    let line = SaveLine {
+                        name: &save.name,
+                        told: format!("{}  ·  {}{slot}", ago(save.mtime_unix), human_bytes(save.size)),
+                        hint: format!("Saved {}\n{}", human_datetime(save.mtime_unix), save.path),
+                        is_followed: followed.as_deref() == Some(path.as_path()),
+                        can_edit: true,
+                        earlier: None,
+                        shown: &path,
+                        place: SavePlace::File(path.clone()),
+                    };
+                    action = line.show(ui).or(action.take());
                 }
             });
+            list.more_button(ui);
         });
         self.apply_save_action(action);
     }
 
     fn save_snapshots(&mut self, ui: &mut egui::Ui)
     {
-        ui.strong(format!("Snapshots ({})", self.save_panel.snapshots.len()));
-        if self.save_panel.snapshots.is_empty()
-        {
-            ui.label("No save snapshots yet.");
-            return;
-        }
-        ui.checkbox(
-            &mut self.save_panel.force_restore,
-            "Allow overwriting newer saves",
-        )
-        .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
         let mut restored = None;
-        egui::ScrollArea::both().id_salt("save_snapshots").max_height(SNAPSHOT_LIST_HEIGHT).show(ui, |ui| {
-            egui::Grid::new("snapshots_grid").striped(true).num_columns(5).show(ui, |ui| {
-                for snapshot in &self.save_panel.snapshots
+        titled_card(ui, Icon::Copy, "Snapshots", |ui| {
+            if self.save_panel.snapshots.is_empty()
+            {
+                told(ui, "No copy of the saves was made yet. Snapshot now makes one, and so does each launch unless that is switched off below.");
+                return;
+            }
+            switch_line(ui, &mut self.save_panel.force_restore, "Allow overwriting newer saves")
+                .on_hover_text("Without this, restoring a snapshot refuses when the live save is newer");
+            let list = LongList::new(ui, "save_snapshots", [self.save_panel.snapshots.len(), FIRST_SNAPSHOTS]);
+            let color = colors(ui).muted;
+            list_lines(ui, |ui| {
+                for snapshot in self.save_panel.snapshots.iter().take(list.shown(ui))
                 {
-                    if ui.small_button("Restore").clicked()
-                    {
-                        restored = Some(snapshot.id.clone());
-                    }
-                    ui.label(human_datetime(snapshot.created_unix));
-                    ui.label(format!("{} file(s)", snapshot.files));
-                    ui.label(human_bytes(snapshot.bytes));
-                    ui.monospace(&snapshot.id);
-                    ui.end_row();
+                    let when = ago(snapshot.created_unix);
+                    let files = if snapshot.files == 1 { "1 file".to_string() } else { format!("{} files", snapshot.files) };
+                    let about = format!("{files}  ·  {}  ·  {}", human_bytes(snapshot.bytes), snapshot.id);
+                    let line = ListLine { icon: Icon::Copy, color, title: &when, told: &about, is_chosen: false };
+                    let response = line.show(ui, |ui| {
+                        if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).on_hover_text("Put these saves back in the game's folder").clicked()
+                        {
+                            restored = Some(snapshot.id.clone());
+                        }
+                    });
+                    response.on_hover_text(format!("Taken {}", human_datetime(snapshot.created_unix)));
                 }
             });
+            list.more_button(ui);
         });
         if let Some(snapshot) = restored
         {
@@ -312,38 +315,40 @@ impl ManagerWindow
 
     fn save_policy(&mut self, ui: &mut egui::Ui)
     {
-        egui::Grid::new("save_policy_grid").num_columns(2).show(ui, |ui| {
+        egui::Grid::new("save_policy_grid").num_columns(2).spacing([16.0, 10.0]).show(ui, |ui| {
             ui.label("Before each launch");
-            ui.add_sized(
-                [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save.mode).hint_text("off|snapshot|prompt"),
-            );
+            ui.horizontal(|ui| {
+                for (mode, text) in [("snapshot", "Copy the saves"), ("prompt", "Ask"), ("off", "Do nothing")]
+                {
+                    choice(ui, &mut self.inputs.save.mode, mode.to_string(), text, None);
+                }
+            });
             ui.end_row();
             ui.label("Snapshots to keep");
             ui.add_sized(
                 [COMPACT_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save.retention_input),
+                text_field(&mut self.inputs.save.retention_input),
             );
             ui.end_row();
             ui.label("Save folder");
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save.root_input),
+                text_field(&mut self.inputs.save.root_input),
             );
             ui.end_row();
             ui.label("Backup folder");
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save.backup_dir_input),
+                text_field(&mut self.inputs.save.backup_dir_input),
             );
             ui.end_row();
         });
         ui.horizontal(|ui| {
-            if ui.button("Save policy").on_hover_text("Store these four for the selected profile").clicked()
+            if labeled_button(ui, Icon::Check, "Save for this profile", Weight::Main).on_hover_text("Store these four for the selected profile").clicked()
             {
                 self.save_profile_save_policy_from_ui();
             }
-            if ui.button("Clear override").on_hover_text("Use the settings' own policy again").clicked()
+            if ui.button("Use the general settings").on_hover_text("Forget what this profile says, and follow the settings again").clicked()
             {
                 self.clear_profile_save_policy();
             }
@@ -352,15 +357,15 @@ impl ManagerWindow
 
     fn save_reconstruction(&mut self, ui: &mut egui::Ui)
     {
-        ui.label("Finds the mod archives that were near a save's date. This is a guess, not a record.");
+        told(ui, "Finds the mod archives that were near a save's date. This is a guess, not a record.");
         let mut reconstruct = false;
         ui.horizontal(|ui| {
             ui.add_sized(
                 [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.save.query)
+                text_field(&mut self.inputs.save.query)
                     .hint_text("save path or file name (blank = newest)"),
             );
-            reconstruct = ui.button("Reconstruct").clicked();
+            reconstruct = ui.button("Find out").clicked();
         });
         if reconstruct
         {
@@ -374,22 +379,31 @@ impl ManagerWindow
 
     fn save_provenance(&self, ui: &mut egui::Ui)
     {
-        if self.save_panel.provenance.is_empty()
+        let records = &self.save_panel.provenance;
+        if records.is_empty()
         {
-            ui.label("No save was recorded yet.");
+            told(ui, "No save was recorded yet.");
             return;
         }
-        for record in self.save_panel.provenance.iter().rev().take(PROVENANCE_LIST_LIMIT)
+        let list = LongList::new(ui, "save_records", [records.len(), FIRST_RECORDS]);
+        for record in records.iter().rev().take(list.shown(ui))
         {
-            ui.label(provenance_line(record)).on_hover_text(record.to_string());
+            let (when, what) = provenance_line(record);
+            ui.scope(|ui| fact_line(ui, &when.map(ago).unwrap_or_default(), &what))
+                .response
+                .on_hover_text(format!("{}\n{record}", when.map(human_datetime).unwrap_or_default()));
         }
+        list.more_button(ui);
     }
 }
 
-/// One line of the save history in words; the whole record is its hover text.
-fn provenance_line(record: &serde_json::Value) -> String
+/// When something happened to a save, and what, in words.
+fn provenance_line(record: &serde_json::Value) -> (Option<u64>, String)
 {
     let text = |key: &str| return record.get(key).and_then(serde_json::Value::as_str).unwrap_or_default();
+    let when = ["created_unix", "restored_unix", "recorded_unix", "mtime_unix"]
+        .iter()
+        .find_map(|key| return record.get(key).and_then(serde_json::Value::as_u64));
     let what = match text("kind")
     {
         "snapshot" => "Snapshot taken",
@@ -397,14 +411,9 @@ fn provenance_line(record: &serde_json::Value) -> String
         "recorded" => "Save recorded",
         "restore-started" => "Restore started",
         "restored" => "Snapshot restored",
-        _ => return record.to_string(),
+        _ => return (when, record.to_string()),
     };
-    let mut line = ["created_unix", "restored_unix", "recorded_unix", "mtime_unix"]
-        .iter()
-        .find_map(|key| return record.get(key).and_then(serde_json::Value::as_u64))
-        .map(|time| return format!("{}  ", human_datetime(time)))
-        .unwrap_or_default();
-    line.push_str(what);
+    let mut line = what.to_string();
     let name = if text("save").is_empty() { text("snapshot") } else { text("save") };
     if !name.is_empty()
     {
@@ -414,7 +423,7 @@ fn provenance_line(record: &serde_json::Value) -> String
     {
         line.push_str(&format!(", profile {}", text("profile")));
     }
-    return line;
+    return (when, line);
 }
 
 #[cfg(test)]
@@ -425,14 +434,14 @@ mod tests
     #[test]
     fn the_save_history_reads_as_sentences()
     {
-        let line = provenance_line(&serde_json::json!({
+        let (when, line) = provenance_line(&serde_json::json!({
             "version": 1, "kind": "snapshot", "created_unix": 86_400, "snapshot": "save-a-1", "profile": "a",
         }));
-        assert!(line.starts_with("1970-01-02 00:00:00"), "{line}");
-        assert!(line.ends_with("Snapshot taken: save-a-1, profile a"), "{line}");
-        let line = provenance_line(&serde_json::json!({ "kind": "observed", "save": "slot1" }));
-        assert_eq!(line, "Save changed during a run: slot1");
+        assert_eq!(when, Some(86_400));
+        assert_eq!(line, "Snapshot taken: save-a-1, profile a");
+        let (when, line) = provenance_line(&serde_json::json!({ "kind": "observed", "save": "slot1" }));
+        assert_eq!((when, line.as_str()), (None, "Save changed during a run: slot1"));
         let unknown = serde_json::json!({ "kind": "later", "save": "slot1" });
-        assert_eq!(provenance_line(&unknown), unknown.to_string(), "an unknown record is shown whole");
+        assert_eq!(provenance_line(&unknown).1, unknown.to_string(), "an unknown record is shown whole");
     }
 }

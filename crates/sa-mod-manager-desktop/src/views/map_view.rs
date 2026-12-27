@@ -2,6 +2,7 @@
 //! markers, the selected marker's card, and the user's own calibration.
 
 use eframe::egui;
+use super::super::state::UiTab;
 use super::super::window::{MapReading, ManagerWindow, MarkerKey, ShownMap, Wish};
 use crate::capabilities::world_map::MarkerState;
 use crate::capabilities::world_map::pins::{Hiding, MapPin};
@@ -20,6 +21,7 @@ mod mark_motion;
 mod marker_card;
 mod marker_list;
 mod markers;
+mod no_map;
 mod own_map;
 mod own_pins;
 mod place;
@@ -29,6 +31,7 @@ mod view_controls;
 
 use self::canvas::map_canvas;
 use self::marker_card::{CardFacts, marker_card};
+use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
 use self::route_line::route_bar;
 use self::sidebar::map_sidebar;
@@ -112,6 +115,14 @@ impl ManagerWindow
         {
             return;
         };
+        if has_no_map(&map)
+        {
+            if no_map_card(ui, &map, &install_root)
+            {
+                self.tab = UiTab::Completion;
+            }
+            return;
+        }
         let mut action = None;
         // Without a picture the list is all there is, and it says why.
         if !self.map_panel.list_folded || map.picture.is_none()

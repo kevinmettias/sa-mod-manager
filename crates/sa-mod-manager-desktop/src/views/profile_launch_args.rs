@@ -1,6 +1,7 @@
 //! The profile's launch arguments, launcher and bound variant editor.
 
 use eframe::egui;
+use crate::views::switch::switch_line;
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -137,11 +138,7 @@ impl ManagerWindow
                 &self.game_root(),
                 &self.selected_profile,
             );
-            if ui
-                .checkbox(
-                    &mut acknowledged,
-                    "Acknowledge online play with this profile's mods",
-                )
+            if switch_line(ui, &mut acknowledged, "Acknowledge online play with this profile's mods")
                 .on_hover_text(
                     "Online play with mods can violate the game's terms or fail anti-cheat; \
                      the manager cannot verify a modded profile is clean",

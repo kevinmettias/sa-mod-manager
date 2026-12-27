@@ -14,7 +14,9 @@ pub(super) use self::profiles::{ProfileRootToggle, ProfileRootTargetEdit};
 pub(super) use self::conflicts::ContentFocus;
 pub(super) use self::library::ModCategoryToggle;
 #[cfg(test)]
-use self::launch::{materialize_and_launch_profile, LaunchProfileRequest, launch_arguments_after_run, pending_record_path, run_native_session_launch};
+use self::launch::{materialize_and_launch_profile, LaunchProfileRequest, launch_arguments_after_run, run_native_session_launch};
+#[cfg(test)]
+use self::launch::pending_record_path;
 
 #[cfg(test)]
 mod tests;

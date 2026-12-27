@@ -3,7 +3,7 @@
 use super::super::super::window::{
     ConfirmAction, PendingConfirm, ManagerWindow,
 };
-use super::{collect_doctor_report, collect_bootstrap_report, interrupted_install, recover_interrupted_install, read_active_profile, acquire_run_lock, apply_safe_doctor_fixes};
+use super::{collect_bootstrap_report, interrupted_install, recover_interrupted_install, read_active_profile, acquire_run_lock, apply_safe_doctor_fixes};
 
 impl ManagerWindow
 {
@@ -34,27 +34,6 @@ impl ManagerWindow
         self.refresh();
         self.refresh_doctor();
 
-    }
-}
-
-impl ManagerWindow
-{
-
-    /// Recompute the doctor report on demand. The Health tab calls this when it is
-    /// opened or when the user presses Refresh; other views never pay the cost.
-    pub(crate) fn refresh_doctor(&mut self)
-    {
-        match collect_doctor_report(&self.game_root())
-        {
-            Ok(report) => {
-                self.doctor = Some(report);
-                self.last_error = None;
-            }
-            Err(err) => {
-                self.doctor = None;
-                self.last_error = Some(err.to_string());
-            }
-        }
     }
 }
 

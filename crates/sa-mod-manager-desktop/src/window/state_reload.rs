@@ -20,6 +20,7 @@ impl ManagerWindow
 
     pub(crate) fn refresh(&mut self)
     {
+        self.refresh_doctor();
         match self.reload_state()
         {
             Ok(()) => {

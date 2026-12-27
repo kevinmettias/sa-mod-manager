@@ -1,6 +1,12 @@
 //! Library update status: check controls, the check schedule, the Nexus API key, update batches and cached results.
 
 use eframe::egui;
+use crate::views::switch::switch_line;
+use super::super::cards::fold;
+use super::super::chips::{badge, choice};
+use super::super::icons::Icon;
+use super::super::page_parts::{ListLine, fold_card, told, text_field};
+use crate::theme::colors;
 use super::super::super::window::ManagerWindow;
 use super::{nexus_api_key, WIDE_FIELD_WIDTH, HEALTH_LIST_LIMIT, UpdateCheckItem};
 
@@ -12,7 +18,15 @@ impl ManagerWindow
 
     pub(in crate::views) fn health_update_status_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.collapsing("Update status (library)", |ui| {
+        let newer = self.update.status.as_ref().map(|cache| return cache.values().filter(|item| return item.update_available()).count());
+        let state = match newer
+        {
+            None => "Not looked for yet".to_string(),
+            Some(0) => "Every mod that was looked up is up to date".to_string(),
+            Some(1) => "1 mod has a newer version".to_string(),
+            Some(count) => format!("{count} mods have a newer version"),
+        };
+        fold_card(Icon::Reload, "Updates of the library", &state).show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui
                     .button("Read cache")
@@ -55,39 +69,16 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.label("Check scope");
                 let previous = self.update.scope.clone();
-                egui::ComboBox::from_id_salt("update_scope")
-                    .selected_text(
-                        if self.update.scope == "profile"
-                        {
-                            "Active profile"
-                        }
-                        else
-                        {
-                            "Whole imported library"
-                        },
-                    )
-                    .show_ui(ui, |ui| {
-                        ui.selectable_value(
-                            &mut self.update.scope,
-                            "library".to_string(),
-                            "Whole imported library",
-                        );
-                        ui.selectable_value(
-                            &mut self.update.scope,
-                            "profile".to_string(),
-                            "Active profile",
-                        );
-                    });
+                for (scope, name) in [("library", "Whole imported library"), ("profile", "Active profile")]
+                {
+                    choice(ui, &mut self.update.scope, scope.to_string(), name, None);
+                }
                 if self.update.scope != previous
                 {
                     self.save_update_check_settings();
                 }
             });
-            if ui
-                .checkbox(
-                    &mut self.update.on_start,
-                    "Check when the manager starts",
-                )
+            if switch_line(ui, &mut self.update.on_start, "Check when the manager starts")
                 .changed()
             {
                 self.save_update_check_settings();
@@ -102,16 +93,13 @@ impl ManagerWindow
             {
                 self.save_update_check_settings();
             }
-            if ui
-                .checkbox(
-                    &mut self.update.stop_on_error,
-                    "Update all stops at the first failure",
-                )
+            if switch_line(ui, &mut self.update.stop_on_error, "Update all stops at the first failure")
                 .changed()
             {
                 self.save_update_check_settings();
             }
-            ui.weak(
+            told(
+                ui,
                 "Saved to the user config; schedule and scope changes apply on the next \
                  manager start.",
             );
@@ -140,7 +128,7 @@ impl ManagerWindow
             }
             ui.horizontal(|ui| {
                 ui.add(
-                    egui::TextEdit::singleline(&mut self.nexus_key_input)
+                    text_field(&mut self.nexus_key_input)
                         .password(true)
                         .hint_text("Nexus API key")
                         .desired_width(WIDE_FIELD_WIDTH),
@@ -156,7 +144,7 @@ impl ManagerWindow
             });
             if !self.update.batches.is_empty()
             {
-                egui::CollapsingHeader::new(format!(
+                fold(format!(
                     "Recent batches ({})",
                     self.update.batches.len()
                 ))
@@ -208,28 +196,20 @@ impl ManagerWindow
             }
             let mut rows: Vec<&UpdateCheckItem> = cache.values().collect();
             rows.sort_by(|left, right| left.mod_id.cmp(&right.mod_id));
-            let warn = ui.visuals().warn_fg_color;
             for item in rows
             {
-                ui.horizontal(|ui| {
-                    ui.monospace(item.mod_id.as_str());
-                    let color = if item.update_available()
-                    {
-                        warn
-                    }
-                    else
-                    {
-                        ui.visuals().text_color()
-                    };
-                    ui.colored_label(color, item.status.as_str());
-                    let current = item.current_version.as_deref().unwrap_or("(unknown)");
-                    ui.label(format!("{current} → {}", item.latest_version));
-                    ui.weak(format!("[{}]", item.source_kind));
+                let is_newer = item.update_available();
+                let color = if is_newer { colors(ui).accent } else { colors(ui).muted };
+                let current = item.current_version.as_deref().unwrap_or("unknown version");
+                let versions = if is_newer { format!("{current}  →  {}", item.latest_version) } else { current.to_string() };
+                let evidence = item.evidence.as_deref().map(|evidence| return format!("  ·  {evidence}")).unwrap_or_default();
+                let about = format!("{versions}  ·  {}{evidence}", item.source_kind);
+                let icon = if is_newer { Icon::Import } else { Icon::Check };
+                let line = ListLine { icon, color, title: &item.mod_id, told: &about, is_chosen: false };
+                let response = line.show(ui, |ui| {
+                    badge(ui, item.status.as_str(), color);
                 });
-                if let Some(evidence) = item.evidence.as_deref()
-                {
-                    ui.weak(evidence);
-                }
+                response.on_hover_text(&about);
             }
         });
     }

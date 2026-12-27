@@ -1,258 +1,183 @@
-//! Separator (group divider) rows: header, rename, collapse and the rows a collapsed group hides.
+//! The dividers of the order list: a name over the mods below it, that can be
+//! folded, renamed, moved and removed.
 
-use eframe::egui;
+use eframe::egui::{self, Align, CornerRadius, Layout, Rangef, Rect, Stroke, pos2, vec2};
+use super::super::page_parts::text_field;
+use super::super::icons::{Icon, icon_button};
 use super::{BTreeSet, Separator};
+use crate::theme::{self, colors};
 
-pub(in crate::views) const SEPARATOR_EDIT_WIDTH: f32 = 220.0;
+const DIVIDER_HEIGHT: f32 = 34.0;
+const NAME_FIELD_WIDTH: f32 = 220.0;
 
-/// The deferred separator effects one rendered slot can request.
-pub(in crate::views) struct SeparatorOutcomeSinks<'a>
+/// How much of the buttons shows while the pointer is elsewhere.
+const RESTING: f32 = 0.25;
+
+/// What was asked of a divider.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum DividerAsk
 {
-    pub(in crate::views) collapse: &'a mut Option<String>,
-    pub(in crate::views) start_edit: &'a mut Option<String>,
-    pub(in crate::views) rename: &'a mut Option<(String, String)>,
-    pub(in crate::views) remove: &'a mut Option<String>,
-    pub(in crate::views) movement: &'a mut Option<(String, usize)>,
-}
-
-/// Fold one slot's outcome into the effects applied after the list is drawn.
-pub(in crate::views) fn apply_separator_outcome(outcome: SeparatorOutcome, sinks: SeparatorOutcomeSinks<'_>)
-{
-    if let Some(value) = outcome.collapse
-    {
-        *sinks.collapse = Some(value);
-    }
-    if let Some(value) = outcome.start_edit
-    {
-        *sinks.start_edit = Some(value);
-    }
-    if let Some(value) = outcome.rename
-    {
-        *sinks.rename = Some(value);
-    }
-    if let Some(value) = outcome.remove
-    {
-        *sinks.remove = Some(value);
-    }
-    if let Some(value) = outcome.movement
-    {
-        *sinks.movement = Some(value);
-    }
-}
-
-pub(in crate::views) struct SeparatorOutcome
-{
-    pub(in crate::views) collapse: Option<String>,
-    pub(in crate::views) start_edit: Option<String>,
-    pub(in crate::views) rename: Option<(String, String)>,
-    pub(in crate::views) remove: Option<String>,
-    pub(in crate::views) movement: Option<(String, usize)>,
-}
-
-/// The collapse/edit state one separator slot renders against.
-pub(in crate::views) struct SeparatorSlots<'a>
-{
-    pub(in crate::views) collapsed: &'a BTreeSet<String>,
-    pub(in crate::views) sep_edit: &'a mut Option<(String, String)>,
-    pub(in crate::views) entries_len: usize,
-}
-
-pub(in crate::views) fn render_separator_slot(
-    ui: &mut egui::Ui,
-    sep: &Separator,
-    slots: SeparatorSlots<'_>,
-) -> SeparatorOutcome
-{
-    let SeparatorSlots {
-        collapsed,
-        sep_edit,
-        entries_len,
-    } = slots;
-    let editing = sep_edit.as_ref().is_some_and(|(id, _)| *id == sep.id);
-    let mut buf = sep_edit
-        .as_ref()
-        .map(|(_, name)| name.clone())
-        .unwrap_or_default();
-    let action = separator_header(
-        ui,
-        sep,
-        SeparatorHeaderState {
-            collapsed: collapsed.contains(&sep.id),
-            editing,
-            buf: &mut buf,
-        },
-    );
-    let edit_state = SeparatorEditState::from_editing(editing);
-    update_separator_edit_buffer(edit_state, sep_edit.as_mut(), &buf);
-    let mut outcome = SeparatorOutcome {
-        collapse: None,
-        start_edit: None,
-        rename: None,
-        remove: None,
-        movement: None,
-    };
-    match action
-    {
-        Some(SeparatorAction::ToggleCollapse) => outcome.collapse = Some(sep.id.clone()),
-        Some(SeparatorAction::StartEdit) => outcome.start_edit = Some(sep.id.clone()),
-        Some(SeparatorAction::Commit) => outcome.rename = Some((sep.id.clone(), buf)),
-        Some(SeparatorAction::Remove) => outcome.remove = Some(sep.id.clone()),
-        Some(SeparatorAction::MoveUp) =>
-        {
-            outcome.movement = Some((sep.id.clone(), sep.position.saturating_sub(1)));
-        }
-        Some(SeparatorAction::MoveDown) =>
-        {
-            outcome.movement = Some((sep.id.clone(), sep.position.saturating_add(1).min(entries_len)));
-        }
-        None =>
-        {}
-    }
-
-    return outcome;
-}
-
-/// An action a separator header row can request.
-#[derive(Clone, Copy)]
-pub(in crate::views) enum SeparatorAction
-{
-    ToggleCollapse,
-    StartEdit,
-    Commit,
+    Fold,
+    StartRename,
+    Rename(String),
+    /// Before the mod at this place, counted from 0.
+    MoveTo(usize),
     Remove,
-    MoveUp,
-    MoveDown,
 }
 
-/// Render one separator (group divider) row: collapse toggle, name or rename
-/// field, and move/remove controls. Returns the action the user requested.
-pub(in crate::views) struct SeparatorHeaderState<'a>
+/// The mods between a divider and the next one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Group
 {
-    pub(in crate::views) collapsed: bool,
-    pub(in crate::views) editing: bool,
-    pub(in crate::views) buf: &'a mut String,
+    pub(super) all: usize,
+    pub(super) on: usize,
 }
 
-pub(in crate::views) enum SeparatorEditState
+pub(super) struct Divider<'a>
 {
-    Editing,
-    Idle,
+    pub(super) separator: &'a Separator,
+    pub(super) group: Group,
+    pub(super) is_folded: bool,
+    /// How many mods the list has, so a divider does not go past them.
+    pub(super) count: usize,
 }
 
-impl SeparatorEditState
+impl Divider<'_>
 {
-    pub(in crate::views) fn from_editing(editing: bool) -> Self
+    /// Draw the divider. `renaming` holds the id of the divider that gets a new
+    /// name, and the name as typed so far.
+    pub(super) fn show(&self, ui: &mut egui::Ui, renaming: &mut Option<(String, String)>) -> Option<DividerAsk>
     {
-        return if editing
+        let mut ask = None;
+        let place = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), DIVIDER_HEIGHT));
+        let is_near = ui.rect_contains_pointer(place);
+        let near = ui.ctx().animate_bool_responsive(egui::Id::new(("mod_divider", &self.separator.id)), is_near);
+        ui.allocate_ui_with_layout(place.size(), Layout::left_to_right(Align::Center), |ui| {
+            let (icon, hint) = if self.is_folded
+            {
+                (Icon::ChevronRight, "Show the mods of this part")
+            }
+            else
+            {
+                (Icon::ChevronDown, "Fold this part away")
+            };
+            if icon_button(ui, icon, hint).clicked()
+            {
+                ask = Some(DividerAsk::Fold);
+            }
+            match renaming.as_mut().filter(|(id, _)| return *id == self.separator.id)
+            {
+                Some((_, name)) => ask = name_field(ui, name).or(ask.take()),
+                None =>
+                {
+                    ui.label(theme::strong(ui, &self.separator.name, theme::BODY_SIZE));
+                    ui.label(theme::muted(ui, format!("{} of {} on", self.group.on, self.group.all)));
+                }
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                // Always there for the keyboard, and plain once the pointer is near.
+                ui.scope(|ui| {
+                    ui.multiply_opacity(egui::lerp(RESTING..=1.0, near));
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    ask = self.buttons(ui).or(ask.take());
+                });
+                let line = ui.available_rect_before_wrap();
+                let span = Rangef::new(line.left() + 4.0, line.right() - 4.0);
+                if span.min < span.max
+                {
+                    ui.painter().hline(span, line.center().y, Stroke::new(1.0_f32, colors(ui).line));
+                }
+            });
+        });
+        return ask;
+    }
+
+    /// From right to left.
+    fn buttons(&self, ui: &mut egui::Ui) -> Option<DividerAsk>
+    {
+        let mut ask = None;
+        let position = self.separator.position;
+        for (icon, hint, own) in [
+            (Icon::Remove, "Remove the divider; its mods stay", DividerAsk::Remove),
+            (Icon::ChevronDown, "Move the divider down", DividerAsk::MoveTo(position.saturating_add(1).min(self.count))),
+            (Icon::ChevronUp, "Move the divider up", DividerAsk::MoveTo(position.saturating_sub(1))),
+            (Icon::Edit, "Rename the divider", DividerAsk::StartRename),
+        ]
         {
-            Self::Editing
+            if icon_button(ui, icon, hint).clicked()
+            {
+                ask = Some(own);
+            }
         }
-        else
-        {
-            Self::Idle
-        };
+        return ask;
     }
 }
 
-pub(in crate::views) fn update_separator_edit_buffer(state: SeparatorEditState, current: Option<&mut (String, String)>, buf: &str)
+/// The name while it is typed. Enter and the tick keep it.
+fn name_field(ui: &mut egui::Ui, name: &mut String) -> Option<DividerAsk>
 {
-    if matches!(state, SeparatorEditState::Idle)
-    {
-        return;
-    }
-    let Some((_, name)) = current else {
-        return;
-    };
-    *name = buf.to_string();
+    let field = ui.add(text_field(name).desired_width(NAME_FIELD_WIDTH));
+    let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+    let is_kept = icon_button(ui, Icon::Check, "Keep this name").clicked();
+    let (left, right, bottom) = (field.rect.left(), field.rect.right(), field.rect.bottom());
+    let under = Rect::from_min_max(pos2(left, bottom), pos2(right, bottom + 2.0));
+    ui.painter().rect_filled(under, CornerRadius::same(1), colors(ui).accent);
+    return (is_entered || is_kept).then(|| return DividerAsk::Rename(name.clone()));
 }
 
-pub(in crate::views) fn separator_header(
-    ui: &mut egui::Ui,
-    separator: &Separator,
-    state: SeparatorHeaderState<'_>,
-) -> Option<SeparatorAction>
+/// Where the part under a divider ends: at the next divider, or with the list.
+fn end_of(separators: &[Separator], separator: &Separator, count: usize) -> usize
 {
-    let mut action = None;
-    ui.horizontal(|ui| {
-        if ui
-            .small_button(if state.collapsed { "▶" } else { "▼" })
-            .on_hover_text("Collapse or expand this section")
-            .clicked()
-        {
-            action = Some(SeparatorAction::ToggleCollapse);
-        }
-        if state.editing
-        {
-            let response =
-                ui.add(egui::TextEdit::singleline(state.buf).desired_width(SEPARATOR_EDIT_WIDTH));
-            let committed_with_enter =
-                response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
-            let save_clicked = ui.small_button("✔").on_hover_text("Save name").clicked();
-            if save_clicked || committed_with_enter
-            {
-                action = Some(SeparatorAction::Commit);
-            }
-        }
-        else
-        {
-            ui.strong(format!("═══  {}  ═══", separator.name));
-            if ui.small_button("✎").on_hover_text("Rename").clicked()
-            {
-                action = Some(SeparatorAction::StartEdit);
-            }
-        }
-        if ui
-            .small_button("▲")
-            .on_hover_text("Move divider up")
-            .clicked()
-        {
-            action = Some(SeparatorAction::MoveUp);
-        }
-        if ui
-            .small_button("▼")
-            .on_hover_text("Move divider down")
-            .clicked()
-        {
-            action = Some(SeparatorAction::MoveDown);
-        }
-        if ui
-            .small_button("✕")
-            .on_hover_text("Remove divider")
-            .clicked()
-        {
-            action = Some(SeparatorAction::Remove);
-        }
-    });
-    return action;
+    let below = separators.iter().map(|other| return other.position).filter(|position| return *position > separator.position);
+    return below.min().unwrap_or(count).min(count);
 }
 
-/// The set of mod display indices hidden inside a collapsed separator section
-/// (from the separator's slot up to the next separator, or the end).
-pub(in crate::views) fn collapsed_hidden_indices(
-    separators: &[Separator],
-    collapsed: &std::collections::BTreeSet<String>,
-    count: usize,
-) -> std::collections::BTreeSet<usize>
+/// How many mods lie under a divider, and how many of them are on.
+pub(super) fn group_of(separators: &[Separator], separator: &Separator, enabled: &[bool]) -> Group
 {
-    let mut positions: Vec<usize> = separators.iter().map(|sep| sep.position).collect();
-    positions.sort_unstable();
-    let mut hidden = std::collections::BTreeSet::new();
-    for separator in separators
+    let count = enabled.len();
+    let part = enabled.get(separator.position.min(count)..end_of(separators, separator, count)).unwrap_or_default();
+    return Group { all: part.len(), on: part.iter().filter(|is_on| return **is_on).count() };
+}
+
+/// The places in the order that folded dividers hide.
+pub(super) fn folded_places(separators: &[Separator], folded: &BTreeSet<String>, count: usize) -> BTreeSet<usize>
+{
+    return separators
+        .iter()
+        .filter(|separator| return folded.contains(&separator.id))
+        .flat_map(|separator| return separator.position.min(count)..end_of(separators, separator, count))
+        .collect();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn separator(id: &str, position: usize) -> Separator
     {
-        if collapsed.contains(&separator.id)
-        {
-            let start = separator.position.min(count);
-            let end = positions
-                .iter()
-                .copied()
-                .find(|&position| position > separator.position)
-                .unwrap_or(count)
-                .min(count);
-            for index in start..end
-            {
-                hidden.insert(index);
-            }
-        }
+        return Separator { id: id.to_string(), name: id.to_string(), position };
     }
-    return hidden;
+
+    #[test]
+    fn a_folded_divider_hides_the_mods_down_to_the_next_one()
+    {
+        let separators = [separator("maps", 1), separator("cars", 3)];
+        let folded = |id: &str| return folded_places(&separators, &BTreeSet::from([id.to_string()]), 5);
+        assert_eq!(folded("maps"), BTreeSet::from([1, 2]));
+        assert_eq!(folded("cars"), BTreeSet::from([3, 4]));
+        assert!(folded("nothing").is_empty());
+    }
+
+    #[test]
+    fn a_divider_counts_its_own_mods()
+    {
+        let separators = [separator("maps", 1), separator("cars", 3), separator("end", 9)];
+        let enabled = [true, true, false, true, true];
+        let [maps, cars, end] = &separators;
+        assert_eq!(group_of(&separators, maps, &enabled), Group { all: 2, on: 1 });
+        assert_eq!(group_of(&separators, cars, &enabled), Group { all: 2, on: 2 });
+        assert_eq!(group_of(&separators, end, &enabled), Group { all: 0, on: 0 });
+    }
 }

@@ -1,15 +1,4 @@
-//! Dense text for packed panels: inline label/value stats and ellipsis-clipped cells.
-
-use eframe::egui;
-
-/// A dense inline stat (`label value`) with a trailing separator, for packing
-/// many counts onto one wrapping line instead of a wall of boxed tiles.
-pub(super) fn stat_inline(ui: &mut egui::Ui, label: &str, value: impl std::fmt::Display)
-{
-    ui.label(label);
-    ui.strong(value.to_string());
-    ui.separator();
-}
+//! Short text for small places: reasons as sentences and clipped cells.
 
 /// A reason as a sentence of its own: with a capital first and one stop at the end.
 pub(super) fn as_sentence(reason: &str) -> String

@@ -46,7 +46,7 @@ pub(super) fn own_map_hint(ui: &mut egui::Ui, lead: &str, game_root: &Path)
         .on_hover_ui(|ui| {
             ui.monospace(OWN_MAP_EXAMPLE);
         });
-    ui.weak("Then press Reload.");
+    ui.weak("Then reload the save, above.");
 }
 
 /// Placing the map by hand, for a game whose package has no scale or whose

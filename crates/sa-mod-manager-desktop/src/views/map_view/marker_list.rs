@@ -1,6 +1,7 @@
 //! The markers beside the map, as a list: clicking one goes to it.
 
 use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
+use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::shortened_line;
 use super::markers::look_of;
@@ -26,7 +27,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         if !map.model.players.is_empty()
         {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.checkbox(&mut panel.nearest_first, "Nearest first").on_hover_text("From where you saved outwards");
+                switch_line(ui, &mut panel.nearest_first, "Nearest first").on_hover_text("From where you saved outwards");
             });
         }
     });

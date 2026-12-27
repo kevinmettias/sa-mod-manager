@@ -1,106 +1,113 @@
-//! The pending-run cleanup summary and controls, with the executables and overwrite panels beneath.
+//! The runs whose files still lie in the game folder, and what of the game
+//! itself is there.
 
 use eframe::egui;
 use super::super::super::window::{
     PendingRunStatus, ManagerWindow,
 };
-use super::super::super::widgets::infrastructure_grid;
-use super::{summary_tile, SummaryTile};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{ListLine, fold_card, titled_card, told};
+use crate::theme::colors;
 
-pub(in crate::views) const PENDING_RUN_GRID_MIN_COL_WIDTH: f32 = 88.0;
-
-pub(in crate::views) fn count_pending_status(ui_state: &ManagerWindow, status: PendingRunStatus) -> usize
+/// What became of a run, in words, and whether its files can be cleaned.
+fn status_in_words(status: PendingRunStatus) -> &'static str
 {
-    return ui_state
-        .pending_runs
-        .iter()
-        .filter(|record| record.status == status)
-        .count();
+    return match status
+    {
+        PendingRunStatus::Running => "The game is running",
+        PendingRunStatus::Stale => "The game has ended",
+        PendingRunStatus::Unknown => "Not known whether the game still runs",
+        PendingRunStatus::Invalid => "Its record cannot be read",
+    };
 }
 
 impl ManagerWindow
 {
-
-    /// Render the pending-run cleanup summary and controls.
-    pub(in crate::views) fn run_panel_cleanup_controls(&mut self, ui: &mut egui::Ui)
+    /// The files that runs left in the game folder, with the way to take them out.
+    pub(in crate::views) fn run_panel_pending_runs(&mut self, ui: &mut egui::Ui)
     {
-        ui.horizontal(|ui| {
-            if ui
-                .button("Clean selected")
-                .on_hover_text("Delete the selected run's materialized files (asks first)")
-                .clicked()
+        let runs: Vec<_> = self.pending_runs.iter().cloned().chain(self.untracked_pending_run()).collect();
+        titled_card(ui, Icon::Remove, "Files of earlier runs", |ui| {
+            if runs.is_empty()
             {
-                self.request_cleanup_selected();
-            }
-            if ui.button("Check status").clicked()
-            {
-                self.refresh_pending_runs();
-            }
-            if ui
-                .button("Clean finished")
-                .on_hover_text("Delete all finished runs' materialized files (asks first)")
-                .clicked()
-            {
-                self.request_cleanup_finished();
-            }
-        });
-        self.executables_editor(ui);
-        ui.separator();
-        self.overwrite_panel(ui);
-        ui.separator();
-        ui.heading("Temporary Files Cleanup");
-        if self.pending_runs.is_empty()
-        {
-            ui.label("No temporary mod files are waiting for cleanup.");
-        }
-        else
-        {
-            let stale = count_pending_status(self, PendingRunStatus::Stale);
-            let running = count_pending_status(self, PendingRunStatus::Running);
-            let unknown = count_pending_status(self, PendingRunStatus::Unknown);
-            let invalid = count_pending_status(self, PendingRunStatus::Invalid);
-            ui.horizontal_wrapped(|ui| {
-                summary_tile(ui, SummaryTile { label: "Finished", value: &stale.to_string() });
-                summary_tile(ui, SummaryTile { label: "Running", value: &running.to_string() });
-                summary_tile(ui, SummaryTile { label: "Unknown", value: &unknown.to_string() });
-                summary_tile(ui, SummaryTile { label: "Invalid", value: &invalid.to_string() });
-            });
-            ui.label("Running games block cleanup. Finished runs can be cleaned safely from here.");
-            let pending_runs = self.pending_runs.to_vec();
-            egui::Grid::new("pending_run_grid")
-                .striped(true)
-                .min_col_width(PENDING_RUN_GRID_MIN_COL_WIDTH)
-                .show(ui, |ui| {
-                    ui.label("Status");
-                    ui.label("PID");
-                    ui.label("Detail");
-                    ui.label("Cleanup record");
-                    ui.label("");
-                    ui.end_row();
-                    for record in pending_runs
+                ui.horizontal(|ui| {
+                    if icon_button(ui, Icon::Reload, "Look again").clicked()
                     {
-                        ui.monospace(record.status.to_string());
-                        let pid = record
-                            .pid
-                            .map(|pid| pid.to_string())
-                            .unwrap_or_else(|| "unknown".to_string());
-                        ui.monospace(pid);
-                        ui.label(&record.detail);
-                        ui.monospace(record.journal.display().to_string());
-                        if ui
-                            .button("Clean")
-                            .on_hover_text("Delete this run's materialized files (asks first)")
-                            .clicked()
-                        {
-                            self.request_cleanup_record(record);
-                        }
-                        ui.end_row();
+                        self.refresh_pending_runs();
+                    }
+                    ui.label(crate::theme::muted(ui, "No run left files of mods in the game folder."));
+                });
+                return;
+            }
+            told(ui, "These runs left files of mods in the game folder. Those of a game that has ended can be taken out; a running game keeps its own.");
+            let colors = colors(ui);
+            for record in runs
+            {
+                let is_running = record.status == PendingRunStatus::Running;
+                let color = match record.status
+                {
+                    PendingRunStatus::Running => colors.accent,
+                    PendingRunStatus::Stale => colors.warning,
+                    PendingRunStatus::Unknown | PendingRunStatus::Invalid => colors.danger,
+                };
+                let process = record.pid.map(|pid| return format!("process {pid}  ·  ")).unwrap_or_default();
+                let about = format!("{process}{}", record.detail);
+                let line = ListLine {
+                    icon: if is_running { Icon::Play } else { Icon::Warning },
+                    color,
+                    title: status_in_words(record.status),
+                    told: &about,
+                    is_chosen: false,
+                };
+                let journal = record.journal.display().to_string();
+                let response = line.show(ui, |ui| {
+                    if labeled_button(ui, Icon::Remove, "Clean", Weight::Plain).on_hover_text("Delete this run's materialized files (asks first)").clicked()
+                    {
+                        self.request_cleanup_record(record);
                     }
                 });
-        }
-        ui.separator();
-        ui.heading("Game Infrastructure");
-        infrastructure_grid(ui, &self.state.infrastructure);
+                response.on_hover_text(format!("Its record: {journal}"));
+            }
+            ui.horizontal(|ui| {
+                if labeled_button(ui, Icon::Remove, "Clean all that ended", Weight::Main)
+                    .on_hover_text("Delete all finished runs' materialized files (asks first)")
+                    .clicked()
+                {
+                    self.request_cleanup_finished();
+                }
+                if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+                {
+                    self.refresh_pending_runs();
+                }
+            });
+        });
+    }
 
+    /// The programs and loaders the package expects in the game folder.
+    pub(in crate::views) fn run_panel_infrastructure(&mut self, ui: &mut egui::Ui)
+    {
+        let items = &self.state.infrastructure;
+        let present = items.iter().filter(|item| return item.present).count();
+        let state = format!("{present} of {} are there", items.len());
+        fold_card(Icon::Game, "Programs and loaders", &state).show(ui, |ui| {
+            let colors = colors(ui);
+            for item in items
+            {
+                let path = item.path.display().to_string();
+                let line = ListLine {
+                    icon: if item.present { Icon::Check } else { Icon::Minus },
+                    color: if item.present { colors.done } else { colors.faint },
+                    title: &item.label,
+                    told: &path,
+                    is_chosen: false,
+                };
+                line.show(ui, |ui| {
+                    if !item.present
+                    {
+                        ui.label(crate::theme::muted(ui, "Not there"));
+                    }
+                });
+            }
+        });
     }
 }

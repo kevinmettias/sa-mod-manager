@@ -7,6 +7,7 @@ use super::state::{ThumbnailCache, UiState, UiTab};
 mod form_inputs;
 mod mod_details;
 mod list_filters;
+mod library_panel;
 mod content_view;
 mod managed_launch;
 mod save_panel;
@@ -16,6 +17,7 @@ mod save_history;
 mod save_since;
 mod save_source;
 mod panel_load;
+mod health_check;
 mod completion_panel;
 mod map_closed;
 mod map_panel;
@@ -45,6 +47,7 @@ mod display_labels;
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};
 pub(super) use self::mod_details::{ModDetailsTab, ModDetailsEdits, ModDetailsView};
 pub(super) use self::list_filters::{ModStatusFilter, UiFilters};
+pub(super) use self::library_panel::{LibraryEntry, LibraryPanelState, LibrarySide};
 pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
@@ -307,9 +310,9 @@ pub(super) struct ManagerWindow
     /// conflicts, per-script missing-plugin/capability issues), read alongside a
     /// content scan. `None` until scanned.
     pub(super) script_diagnostics: Option<ScriptDiagnostics>,
-    /// The latest on-demand doctor report. `None` until the Health tab asks for
-    /// one; refreshed explicitly so no disk work happens per frame.
+    /// What the last health check of this game found. `None` until one has ended.
     pub(super) doctor: Option<DoctorReport>,
+    pub(super) health_check: self::health_check::HealthCheck,
     pub(super) doctor_show_suppressed: bool,
     /// Dependency id awaiting a second click before an explicit fetch.
     pub(super) pending_fetch: Option<String>,
@@ -344,6 +347,7 @@ pub(super) struct ManagerWindow
     /// Profile mod-list filters (MO2's Categories sidebar + Filter box). While
     /// any is active, reordering is disabled so hidden rows can't misdirect it.
     pub(super) filters: UiFilters,
+    pub(super) library: LibraryPanelState,
     /// User annotations (categories / color / note) keyed by mod id.
     pub(super) mod_meta: BTreeMap<String, ModMeta>,
     /// Provider presentation metadata (hosted/local names, summaries, pictures).

@@ -1,6 +1,7 @@
 //! What the player did since the save before, over the checklist.
 
 use eframe::egui;
+use crate::views::page_parts::picker;
 use std::path::Path;
 use super::ChecklistAction;
 use super::story_card::item_link;
@@ -111,7 +112,7 @@ fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelStat
 fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, (history, game_root): (&SetHistory, &Path), shown_unix: u64)
 {
     let mut choice: Option<Option<SetSave>> = None;
-    egui::ComboBox::from_id_salt("since_save")
+    picker("since_save")
         .width(PICKER_WIDTH)
         .selected_text(human_datetime(shown_unix))
         .show_ui(ui, |ui| {

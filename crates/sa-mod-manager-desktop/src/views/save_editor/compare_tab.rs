@@ -2,6 +2,8 @@
 //! taking its values over as staged edits.
 
 use eframe::egui;
+use crate::views::page_parts::picker;
+use crate::views::switch::switch_line;
 use super::super::human_datetime;
 use super::super::super::window::ROW_HEIGHT;
 use super::super::super::window::{
@@ -53,7 +55,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
             egui::TextEdit::singleline(&mut comparison.search).hint_text("name or meaning"),
         );
         group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);
-        ui.checkbox(&mut comparison.only_editable, "Only what can be taken");
+        switch_line(ui, &mut comparison.only_editable, "Only what can be taken");
     });
     comparison.list(loaded, &editor.edits);
     let comparison = &editor.comparison;
@@ -108,7 +110,7 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
             (None, Some(place)) => place.describe(),
             (None, None) => "another save".to_string(),
         };
-        egui::ComboBox::from_id_salt("save_editor_compare_with")
+        picker("save_editor_compare_with")
             .width(PICKER_WIDTH)
             .selected_text(selected)
             .show_ui(ui, |ui| {

@@ -196,7 +196,7 @@ pub use dependencies::{
     DependencyFetch, DependencyStatus,
 };
 pub use doctor::{collect_doctor_report, print_last_run};
-pub use doctor::DoctorReport;
+pub use doctor::{DoctorReport, Finding, Severity};
 pub use engine_inspect::inspect_engine;
 pub use experiment::{
     ExperimentDesign, ExperimentResults, compare_experiment_files, export_experiment,

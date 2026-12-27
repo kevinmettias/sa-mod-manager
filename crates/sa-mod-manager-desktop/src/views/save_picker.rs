@@ -1,15 +1,22 @@
 //! The row above the checklist and the map that says which save they show, and
 //! lets the user read another one without typing a path.
 
-use eframe::egui;
+use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Sense, pos2, vec2};
 use super::super::window::{ManagerWindow, SaveLabel, SavePlace};
+use super::cards::overline;
 use super::human_datetime;
+use super::icons::{ICON_SIDE, Icon, icon_button};
+use super::mod_tile::cut;
+use super::toolbar::bar_title;
+use crate::theme::{self, colors};
 use std::path::PathBuf;
 
-const PICKER_WIDTH: f32 = 300.0;
+const MENU_WIDTH: f32 = 400.0;
+const MENU_HEIGHT: f32 = 420.0;
+const LINE_HEIGHT: f32 = 30.0;
 
-/// What a narrow window keeps free beside the list, for the button after it.
-const BUTTON_ROOM: f32 = 70.0;
+/// The room of the time at the right end of a line.
+const TIME_ROOM: f32 = 150.0;
 
 /// How many saves of a save set the list offers; the Saves tab has them all.
 const LISTED_SET_SAVES: usize = 12;
@@ -32,88 +39,65 @@ pub(super) struct PickerStatus<'a>
     pub(super) reading: &'static str,
 }
 
+/// One save that can be picked.
+struct OfferedSave
+{
+    name: String,
+    when: String,
+    place: SavePlace,
+}
+
 impl ManagerWindow
 {
-    /// The saves of the profile's save set, to choose from beside the ones in
-    /// the game's folder.
-    fn set_saves(&self) -> Vec<(String, SavePlace)>
+    /// The saves in the game's own folder.
+    fn folder_saves(&self) -> Vec<OfferedSave>
+    {
+        let files = self.save_panel.files.iter();
+        let offered = files.map(|save| {
+            return OfferedSave { name: save.name.clone(), when: human_datetime(save.mtime_unix), place: SavePlace::File(PathBuf::from(&save.path)) };
+        });
+        return offered.collect();
+    }
+
+    /// The name of the profile's save set and its latest saves, to choose from
+    /// beside the ones in the game's folder.
+    fn set_saves(&self) -> Option<(String, Vec<OfferedSave>)>
     {
         let Some(Ok(Some(history))) = &self.save_panel.set else
         {
-            return Vec::new();
+            return None;
         };
-        return history
-            .revisions
-            .iter()
-            .flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)))
-            .take(LISTED_SET_SAVES)
-            .map(|(revision, save)| {
-                let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
-                let text = format!("{}   {}   in set `{}`", save.save.file_name(), human_datetime(when), history.set);
-                return (text, SavePlace::InSet(save.save.clone()));
-            })
-            .collect();
+        let saves = history.revisions.iter().flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)));
+        let offered = saves.take(LISTED_SET_SAVES).map(|(revision, save)| {
+            let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
+            return OfferedSave { name: save.save.file_name().to_string(), when: human_datetime(when), place: SavePlace::InSet(save.save.clone()) };
+        });
+        return Some((history.set.clone(), offered.collect()));
     }
 
     pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
     {
         let mut choice = None;
         ui.horizontal(|ui| {
-            ui.label("Save");
-            let picked = picked_text(self.save_source.picked(), status.shown);
-            // A long file name is shortened before it pushes the button out.
-            ui.scope(|ui| {
-                ui.set_max_width((ui.available_width() - BUTTON_ROOM).max(0.0));
-                egui::ComboBox::from_id_salt("save_source")
-                    .width(PICKER_WIDTH)
-                    .truncate()
-                    .selected_text(picked.as_str())
-                    .show_ui(ui, |ui| {
-                        let follows = self.save_source.picked().is_none();
-                        if ui.selectable_label(follows, "Newest save (follows the game)").clicked()
-                        {
-                            choice = Some(SaveChoice::Newest);
-                        }
-                        for save in &self.save_panel.files
-                        {
-                            let path = SavePlace::File(PathBuf::from(&save.path));
-                            let selected = self.save_source.picked() == Some(&path);
-                            let text = format!("{}   {}", save.name, human_datetime(save.mtime_unix));
-                            if ui.selectable_label(selected, text).clicked()
-                            {
-                                choice = Some(SaveChoice::Save(path));
-                            }
-                        }
-                        for (text, place) in self.set_saves()
-                        {
-                            let selected = self.save_source.picked() == Some(&place);
-                            if ui.selectable_label(selected, text).clicked()
-                            {
-                                choice = Some(SaveChoice::Save(place));
-                            }
-                        }
-                        ui.separator();
-                        if ui.selectable_label(false, "Another file...").clicked()
-                        {
-                            choice = Some(SaveChoice::Browse);
-                        }
-                    })
-                    .response
-                    .on_hover_text(&picked);
-            });
-            if ui.button("Reload").on_hover_text("Read the save and the game files again").clicked()
+            let title = bar_title(ui, "Save", &picked_text(self.save_source.picked(), status.shown));
+            let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
+            menu.response.on_hover_text("Choose which save is shown");
+            if icon_button(ui, Icon::Reload, "Read the save and the game's files again").clicked()
             {
                 choice = Some(SaveChoice::Reload);
             }
             if status.is_loading
             {
                 ui.spinner();
-                ui.label(status.reading);
+                ui.label(theme::muted(ui, status.reading));
             }
             else if let Some(save) = status.shown
             {
-                ui.add(egui::Label::new(egui::RichText::new(&save.origin).weak()).truncate())
-                    .on_hover_text(save.place.describe());
+                let origin = save.origin.as_str();
+                let mut letters = origin.chars();
+                // The origin is written to stand in a sentence; here it stands alone.
+                let told = letters.next().map(|first| return first.to_uppercase().chain(letters).collect::<String>()).unwrap_or_default();
+                ui.add(egui::Label::new(theme::muted(ui, told)).truncate()).on_hover_text(save.place.describe());
             }
         });
         match choice
@@ -135,6 +119,71 @@ impl ManagerWindow
             }
         }
     }
+
+    fn save_menu(&self, ui: &mut egui::Ui) -> Option<SaveChoice>
+    {
+        let mut choice = None;
+        let picked = self.save_source.picked();
+        ui.set_width(MENU_WIDTH);
+        ui.spacing_mut().item_spacing.y = 1.0;
+        if save_line(ui, "The newest save", "follows the game", picked.is_none()).clicked()
+        {
+            choice = Some(SaveChoice::Newest);
+        }
+        let mut groups = vec![("In the game's folder".to_string(), self.folder_saves())];
+        groups.extend(self.set_saves().map(|(set, saves)| return (format!("In the save set {set}"), saves)));
+        egui::ScrollArea::vertical().max_height(MENU_HEIGHT).show(ui, |ui| {
+            for (name, saves) in groups.into_iter().filter(|(_, saves)| return !saves.is_empty())
+            {
+                ui.add_space(8.0);
+                overline(ui, &name);
+                for save in saves
+                {
+                    if save_line(ui, &save.name, &save.when, picked == Some(&save.place)).clicked()
+                    {
+                        choice = Some(SaveChoice::Save(save.place));
+                    }
+                }
+            }
+        });
+        ui.separator();
+        if save_line(ui, "Another file\u{2026}", "", false).clicked()
+        {
+            choice = Some(SaveChoice::Browse);
+        }
+        if choice.is_some()
+        {
+            ui.close_menu();
+        }
+        return choice;
+    }
+}
+
+/// One save in the menu, with its time at the right.
+fn save_line(ui: &mut egui::Ui, name: &str, when: &str, is_picked: bool) -> egui::Response
+{
+    let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), LINE_HEIGHT), Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_picked, name));
+    let colors = colors(ui);
+    let is_near = response.hovered() || response.has_focus();
+    if is_picked || is_near
+    {
+        let fill = if is_picked { colors.chosen } else { colors.hovered };
+        ui.painter().rect_filled(line, CornerRadius::same(theme::CONTROL_CORNER), fill);
+    }
+    let middle = line.center().y;
+    if is_picked
+    {
+        Icon::Check.paint(ui.painter(), pos2(line.left() + 8.0 + ICON_SIDE / 2.0, middle), ICON_SIDE, colors.accent);
+    }
+    let left = line.left() + 14.0 + ICON_SIDE;
+    let font = if is_picked { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { FontId::proportional(theme::BODY_SIZE) };
+    let name = cut(ui, name, font, colors.text, line.right() - TIME_ROOM - left);
+    ui.painter().galley(pos2(left, middle - name.size().y / 2.0), name, colors.text);
+    let place = egui::Rect::from_min_max(pos2(line.right() - TIME_ROOM, line.top()), pos2(line.right() - 10.0, line.bottom()));
+    let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
+    side.add(egui::Label::new(theme::muted(&side, when)).selectable(false));
+    return response.on_hover_cursor(egui::CursorIcon::PointingHand);
 }
 
 fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
@@ -143,8 +192,5 @@ fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
     {
         return name.to_string_lossy().into_owned();
     }
-    return shown.map_or_else(
-        || return "Newest save".to_string(),
-        |save| return format!("Newest: {}", save.file_name()),
-    );
+    return shown.map_or_else(|| return "The newest".to_string(), |save| return save.file_name());
 }

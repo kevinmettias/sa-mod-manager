@@ -1,6 +1,7 @@
 //! The Files tab of the mod info window: the library folder and a capped list of the mod's files.
 
 use eframe::egui;
+use super::super::page_parts::{fact_line, told};
 use super::super::super::window::ManagerWindow;
 
 pub(in crate::views) const MAX_LOG_PREVIEW_BYTES: usize = 5000;
@@ -16,13 +17,13 @@ impl ManagerWindow
         match &details.source_root
         {
             Some(root) => {
-                ui.weak(format!("Library: {}", root.display()));
+                fact_line(ui, "In the library", &root.display().to_string());
             }
             None => {
-                ui.weak("Not extracted to the library — file list unavailable.");
+                told(ui, "Its files are not in the library, so they cannot be listed.");
             }
         }
-        ui.label(format!("{} files", details.files.len()));
+        fact_line(ui, "Files", &details.files.len().to_string());
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {

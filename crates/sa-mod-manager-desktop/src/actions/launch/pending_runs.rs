@@ -3,34 +3,7 @@
 use super::super::super::window::{
     ConfirmAction, PendingConfirm, PendingRunRecord, PendingRunStatus, ManagerWindow,
 };
-use super::{log_warn, pending_record_path, load_pending_run_records, Instant, ExitStatus, Duration, unix_now, mark_pending_run_handed_off, RUN_RESULT_SUCCESS, RUN_RESULT_GAME_ERROR, RunOutcome, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory, is_running_pending_run_process, is_pending_run_match_for_current_session, Path, AppError, acquire_run_lock, cleanup_journal_for_game_root, fs};
-
-impl ManagerWindow
-{
-    pub(crate) fn cleanup_pending_run(&mut self)
-    {
-        let Some(record) = self.selected_pending_run() else {
-            self.status = "no cleanup record selected".to_string();
-            return;
-        };
-        if self.is_pending_run_running(&record)
-        {
-            self.status = "game is still running; cleanup is blocked".to_string();
-            return;
-        }
-        let journal = record.journal.clone();
-        let cleanup_result = self.cleanup_journal(&journal);
-        self.set_action_result(
-            "cleaned temporary files",
-            cleanup_result.map(|_| "cleaned temporary files".to_string()),
-        );
-        if !pending_record_path(&self.game_root(), &journal).exists()
-        {
-            self.pending_journal = None;
-        }
-        self.refresh_pending_runs();
-    }
-}
+use super::{log_warn, load_pending_run_records, Instant, ExitStatus, Duration, unix_now, mark_pending_run_handed_off, RUN_RESULT_SUCCESS, RUN_RESULT_GAME_ERROR, RunOutcome, MILLISECONDS_PER_SECOND, write_run_outcome, state_directory, is_running_pending_run_process, is_pending_run_match_for_current_session, Path, AppError, acquire_run_lock, cleanup_journal_for_game_root, fs};
 
 impl ManagerWindow
 {
@@ -245,25 +218,21 @@ impl ManagerWindow
         }
     }
 
-    pub(in crate::actions) fn selected_pending_run(&self) -> Option<PendingRunRecord>
+    /// The run this window prepared last, when its record is no longer among the
+    /// pending ones. Its files can still be taken out.
+    pub(crate) fn untracked_pending_run(&self) -> Option<PendingRunRecord>
     {
-        if let Some(journal) = &self.pending_journal
+        let journal = self.pending_journal.as_ref()?;
+        if self.pending_runs.iter().any(|record| return record.journal == *journal)
         {
-            if let Some(record) = self
-                .pending_runs
-                .iter()
-                .find(|record| &record.journal == journal)
-            {
-                return Some(record.clone());
-            }
-            return Some(PendingRunRecord {
-                journal: journal.clone(),
-                pid: None,
-                status: PendingRunStatus::Unknown,
-                detail: "selected cleanup record is not tracked".to_string(),
-            });
+            return None;
         }
-        return self.pending_runs.first().cloned();
+        return Some(PendingRunRecord {
+            journal: journal.clone(),
+            pid: None,
+            status: PendingRunStatus::Unknown,
+            detail: "prepared by this window, and not among the recorded runs".to_string(),
+        });
     }
 
     pub(in crate::actions) fn is_pending_run_running(&mut self, record: &PendingRunRecord) -> bool
@@ -412,15 +381,6 @@ impl ManagerWindow
             self.refresh_pending_runs();
             self.status = "game exited; cleaned temporary files".to_string();
 
-    }
-}
-
-impl ManagerWindow
-{
-
-    pub(crate) fn request_cleanup_selected(&mut self)
-    {
-        self.request_confirm(PendingConfirm { title: "Clean temporary files".to_string(), message: "Roll back the selected run and delete its materialized files from the game folder?".to_string(), confirm_label: "Clean".to_string(), action: ConfirmAction::CleanSelectedRun });
     }
 }
 

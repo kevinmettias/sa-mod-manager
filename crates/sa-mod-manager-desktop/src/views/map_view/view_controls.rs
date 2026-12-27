@@ -2,6 +2,7 @@
 //! player saved, and what is drawn on the map.
 
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
+use crate::views::switch::switch_line;
 use super::MapAction;
 use super::closed_areas::{danger_color, danger_word};
 use super::keys::KEYS_HINT;
@@ -118,22 +119,22 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_width(OPTIONS_WIDTH);
             let mut is_grouped = !panel.ungrouped;
-            ui.checkbox(&mut is_grouped, "Group crowded markers")
+            switch_line(ui, &mut is_grouped, "Group crowded markers")
                 .on_hover_text("Places that would cover each other are one bubble with the number of items left");
             panel.ungrouped = !is_grouped;
             let mut is_named = !panel.names_hidden;
             ui.add_enabled_ui(!map.districts.is_empty(), |ui| {
-                ui.checkbox(&mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
+                switch_line(ui, &mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
             });
             panel.names_hidden = !is_named;
             if !map.closed.is_empty()
             {
                 let mut is_drawn = !panel.closed_hidden;
-                ui.checkbox(&mut is_drawn, "Closed and guarded areas")
+                switch_line(ui, &mut is_drawn, "Closed and guarded areas")
                     .on_hover_text("Where the police hunts you at this point of the story, or roads are barred");
                 panel.closed_hidden = !is_drawn;
             }
-            ui.checkbox(&mut panel.original_colors, "The map's own colours")
+            switch_line(ui, &mut panel.original_colors, "The map's own colours")
                 .on_hover_text("Without it the picture is dimmed, so markers and names stand out");
             ui.separator();
             for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]

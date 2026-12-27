@@ -147,7 +147,7 @@ fn a_package_declared_viewer_is_shown_without_a_host_change()
     let texts = painted(&mut ui, "Hooks");
 
     let shown = |text: &str| return texts.iter().any(|painted| return painted == text);
-    assert!(shown("Hooks (4)"), "every file of the category is counted: {texts:?}");
+    assert!(texts.windows(2).any(|pair| return *pair == ["Hooks", "4"]), "every file of the category is counted: {texts:?}");
     assert!(shown("hooks — 3 files, 1 conflicts"), "one group per folder: {texts:?}");
     assert!(shown("other — 1 files"), "{texts:?}");
     assert!(shown("1 hooks") && shown("Loaded in name order."), "the section and its note: {texts:?}");

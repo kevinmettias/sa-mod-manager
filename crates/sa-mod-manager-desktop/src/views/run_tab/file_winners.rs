@@ -1,6 +1,9 @@
 //! The per-file winner editor.
 
 use eframe::egui;
+use super::super::icons::Icon;
+use super::rules_in_words;
+use super::super::page_parts::{fold_card, kept_line, told, text_field};
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -31,7 +34,9 @@ impl ManagerWindow
             "{}/Mod/file.dat",
             self.content_categories().loader_folders().folder().unwrap_or("folder")
         );
-        ui.collapsing("Per-file winners", |ui| {
+        let count = rules_in_words(winners.len(), "Which mod provides a file that several mods bring");
+        fold_card(Icon::Flag, "Per-file winners", &count).show(ui, |ui| {
+            told(ui, "The order of the mods decides, unless a file is given to one of them here.");
             let enabled_ids: BTreeSet<String> = self
                 .state
                 .selected_profile
@@ -48,21 +53,16 @@ impl ManagerWindow
             let mut remove: Option<String> = None;
             for (pattern, winner) in &winners
             {
-                ui.horizontal(|ui| {
-                    ui.monospace(format!("{pattern} = {winner}"));
-                    if !enabled_ids.iter().any(|id| id.eq_ignore_ascii_case(winner))
-                    {
-                        ui.colored_label(ui.visuals().warn_fg_color, "not enabled")
-                            .on_hover_text(
-                                "No enabled mod by this id copies the file, so preflight blocks \
-                                 the run until the winner is enabled or cleared.",
-                            );
-                    }
-                    if ui.small_button("remove").clicked()
-                    {
-                        remove = Some(pattern.clone());
-                    }
-                });
+                let is_enabled = enabled_ids.iter().any(|id| id.eq_ignore_ascii_case(winner));
+                let warning = (!is_enabled).then_some([
+                    "Not enabled",
+                    "No enabled mod by this id copies the file, so preflight blocks \
+                     the run until the winner is enabled or cleared.",
+                ]);
+                if kept_line(ui, &format!("{pattern}  →  {winner}"), warning)
+                {
+                    remove = Some(pattern.clone());
+                }
             }
             if let Some(pattern) = remove
             {
@@ -71,12 +71,12 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.winner_pattern)
+                    text_field(&mut self.inputs.winner_pattern)
                         .hint_text(&example),
                 );
                 ui.add_sized(
                     [MEDIUM_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.winner_mod)
+                    text_field(&mut self.inputs.winner_mod)
                         .hint_text("mod-id"),
                 );
                 if ui.button("Set winner").clicked()

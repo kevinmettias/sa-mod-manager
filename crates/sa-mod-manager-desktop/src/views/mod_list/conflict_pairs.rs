@@ -35,10 +35,7 @@ impl ManagerWindow
         let mut prefer: Option<(String, String)> = None;
         let mut choose: Option<(String, String)> = None;
         let mut clear_choice: Option<String> = None;
-        egui::CollapsingHeader::new("Conflict pairs (load order)")
-            .id_salt("conflict_pair_panel")
-            .default_open(false)
-            .show(ui, |ui| {
+        ui.vertical(|ui| {
                 load = ui
                     .button("Show pairs")
                     .on_hover_text(

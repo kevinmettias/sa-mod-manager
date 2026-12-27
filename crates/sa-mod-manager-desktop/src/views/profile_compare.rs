@@ -1,6 +1,7 @@
 //! The two-profile compare panel and its membership, enabled and load-order diff.
 
 use eframe::egui;
+use crate::views::page_parts::picker;
 use super::cards::fold;
 use super::super::window::ManagerWindow;
 use super::{render_profile_diff, collect_profile_diff};
@@ -43,7 +44,7 @@ impl ManagerWindow
             .id_salt("profile_compare")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt("profile_diff_left")
+                    picker("profile_diff_left")
                         .width(COMPARE_COMBO_WIDTH)
                         .selected_text(
                             profiles
@@ -63,7 +64,7 @@ impl ManagerWindow
                             }
                         });
                     ui.label("vs");
-                    egui::ComboBox::from_id_salt("profile_diff_right")
+                    picker("profile_diff_right")
                         .width(COMPARE_COMBO_WIDTH)
                         .selected_text(
                             profiles

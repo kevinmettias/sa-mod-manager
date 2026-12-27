@@ -1,69 +1,42 @@
-//! The Telemetry tab: the filtered event log and per-mod history.
+//! The Telemetry tab: what the manager did so far, as figures, as a list of
+//! what happened last, and by mod.
 
 use eframe::egui;
-use super::super::window::{
-    ModTelemetry, ROW_HEIGHT, ManagerWindow, TelemetryEvent,
-};
-use super::{stat_inline, human_datetime, clip_text};
+use super::cards::CARD_GAP;
+use super::chips::choice;
+use super::human_datetime;
+use super::icons::{Icon, Weight, labeled_button};
+use super::moments::ago;
+use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, page_head, titled_card, told};
+use super::search_field::search_field;
+use super::super::window::{ModTelemetry, ManagerWindow, TelemetryEvent};
+use crate::theme::{self, colors};
 
-pub(super) const TELEMETRY_FILTER_WIDTH: f32 = 240.0;
+const SEARCH_WIDTH: f32 = 280.0;
 
-pub(super) const TELEMETRY_GRID_MIN_COL_WIDTH: f32 = 48.0;
+/// How many lines each list shows before somebody asks for all of them.
+const FIRST_EVENTS: usize = 10;
+const FIRST_MODS: usize = 15;
 
-pub(super) const TELEMETRY_VISIBLE_EVENT_LIMIT: usize = 50;
+/// The kinds of events, each with the words of its filter and its icon.
+const KINDS: [(&str, &str, Icon); 3] = [("run", "Runs", Icon::Play), ("import", "Imports", Icon::Import), ("install", "Installs", Icon::Export)];
 
-pub(super) const TELEMETRY_TITLE_CLIP: usize = 40;
-
-pub(super) const TELEMETRY_DETAIL_CLIP: usize = 72;
+fn kind_icon(kind: &str) -> Icon
+{
+    return KINDS.iter().find(|(own, _, _)| return *own == kind).map_or(Icon::Clock, |(_, _, icon)| return *icon);
+}
 
 impl ManagerWindow
 {
     pub(crate) fn telemetry_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.heading("Telemetry");
-        ui.separator();
-        ui.horizontal_wrapped(|ui| {
-            stat_inline(ui, "Imports", self.telemetry.imports);
-            stat_inline(ui, "Runs", self.telemetry.run_journals);
-            stat_inline(ui, "Failed", self.telemetry.failed_launches);
-            stat_inline(ui, "Installs", self.telemetry.install_journals);
-            stat_inline(ui, "Copied", self.telemetry.copied_files);
-            stat_inline(ui, "Overwrites", self.telemetry.overwritten_files);
-            stat_inline(ui, "Cleanup", self.telemetry.pending_cleanup);
-            stat_inline(ui, "New files", self.telemetry.new_files);
-            stat_inline(ui, "Blocked bootstrap", self.telemetry.blocked_bootstrap);
-            stat_inline(ui, "Missing sources", self.telemetry.missing_sources);
-            stat_inline(ui, "Journals", self.telemetry.journals);
-        });
-        ui.separator();
-        ui.horizontal(|ui| {
-            ui.label("Filter");
-            ui.add_sized(
-                [TELEMETRY_FILTER_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.telemetry_search),
-            );
-            egui::ComboBox::from_id_salt("filters.telemetry_kind")
-                .selected_text(&self.filters.telemetry_kind)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.filters.telemetry_kind, "all".to_string(), "all");
-                    ui.selectable_value(
-                        &mut self.filters.telemetry_kind,
-                        "import".to_string(),
-                        "imports",
-                    );
-                    ui.selectable_value(&mut self.filters.telemetry_kind, "run".to_string(), "runs");
-                    ui.selectable_value(
-                        &mut self.filters.telemetry_kind,
-                        "install".to_string(),
-                        "installs",
-                    );
-                });
-            if ui.button("Export JSON").clicked()
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        page_head(ui, "Telemetry", "What the manager did on this computer. Nothing of it is sent anywhere", |ui| {
+            if labeled_button(ui, Icon::Export, "Figures", Weight::Plain).on_hover_text("Write these figures and lists as JSON").clicked()
             {
                 self.export_telemetry();
             }
-            if ui
-                .button("Export state report…")
+            if labeled_button(ui, Icon::Export, "State report…", Weight::Plain)
                 .on_hover_text(
                     "Write `report state` (profile, mods, preflight, conflicts, dependencies, \
                      baseline, trash) as Markdown or JSON",
@@ -73,75 +46,116 @@ impl ManagerWindow
                 self.export_state_report();
             }
         });
-        ui.separator();
-        ui.heading("Recent Activity");
-        let recent_events = filtered_telemetry_events(TelemetryEventFilter { events: &self.telemetry.recent_events, search: &self.telemetry_search, kind_filter: &self.filters.telemetry_kind });
-        if recent_events.is_empty()
-        {
-            ui.label("No telemetry records yet.");
-        }
-        else
-        {
-            egui::Grid::new("telemetry_recent_events")
-                .striped(true)
-                .min_col_width(TELEMETRY_GRID_MIN_COL_WIDTH)
-                .show(ui, |ui| {
-                    ui.strong("Type");
-                    ui.strong("When");
-                    ui.strong("Name");
-                    ui.strong("Details");
-                    ui.end_row();
-                    for event in recent_events
-                        .into_iter()
-                        .take(TELEMETRY_VISIBLE_EVENT_LIMIT)
+        self.telemetry_figures(ui);
+        ui.horizontal_wrapped(|ui| {
+            search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
+            choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
+            for (kind, words, _) in KINDS
+            {
+                choice(ui, &mut self.filters.telemetry_kind, kind.to_string(), words, None);
+            }
+        });
+        self.recent_activity(ui);
+        self.history_of_mods(ui);
+    }
+
+    fn telemetry_figures(&self, ui: &mut egui::Ui)
+    {
+        let [warning, danger] = [colors(ui).warning, colors(ui).danger];
+        let told = &self.telemetry;
+        figure_tiles(ui, &[
+            Figure::new("Runs", told.run_journals),
+            Figure::new("Failed launches", told.failed_launches).colored_if(told.failed_launches > 0, danger),
+            Figure::new("Imports", told.imports),
+            Figure::new("Installs", told.install_journals),
+            Figure::new("Files copied", told.copied_files),
+            Figure::new("New files", told.new_files),
+            Figure::new("Files overwritten", told.overwritten_files),
+            Figure::new("Runs to clean up", told.pending_cleanup).colored_if(told.pending_cleanup > 0, warning),
+            Figure::new("Blocked bootstrap", told.blocked_bootstrap),
+            Figure::new("Missing sources", told.missing_sources).colored_if(told.missing_sources > 0, warning),
+        ]);
+    }
+
+    fn recent_activity(&self, ui: &mut egui::Ui)
+    {
+        let events = filtered_telemetry_events(TelemetryEventFilter {
+            events: &self.telemetry.recent_events,
+            search: &self.telemetry_search,
+            kind_filter: &self.filters.telemetry_kind,
+        });
+        titled_card(ui, Icon::Clock, "Recent activity", |ui| {
+            if events.is_empty()
+            {
+                told(ui, if self.telemetry.recent_events.is_empty() { "Nothing was run or imported yet." } else { "Nothing matches." });
+                return;
+            }
+            let list = LongList::new(ui, "telemetry_events", [events.len(), FIRST_EVENTS]);
+            list_lines(ui, |ui| {
+                for event in events.iter().take(list.shown(ui))
+                {
+                    self.event_line(ui, event);
+                }
+            });
+            list.more_button(ui);
+        });
+    }
+
+    fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent)
+    {
+        let (icon, color) = if event.has_failed { (Icon::Warning, colors(ui).danger) } else { (kind_icon(&event.kind), colors(ui).muted) };
+        let title = if event.kind == "import" { event.title.clone() } else { self.profile_label(&event.title) };
+        let line = ListLine { icon, color, title: &title, told: &event.detail, is_chosen: false };
+        let response = line.show(ui, |ui| {
+            ui.label(theme::muted(ui, ago(event.created_unix)));
+        });
+        response.on_hover_text(format!("{}, {}\n{}", event.kind, human_datetime(event.created_unix), event.detail));
+    }
+
+    fn history_of_mods(&self, ui: &mut egui::Ui)
+    {
+        let rows = filtered_mod_history(&self.telemetry.mod_history, &self.telemetry_search);
+        titled_card(ui, Icon::Content, "By mod", |ui| {
+            if rows.is_empty()
+            {
+                told(ui, if self.telemetry.mod_history.is_empty() { "No mod took part in a run yet." } else { "No mod matches." });
+                return;
+            }
+            let list = LongList::new(ui, "telemetry_mods", [rows.len(), FIRST_MODS]);
+            let shown = list.shown(ui);
+            egui::ScrollArea::horizontal().id_salt("telemetry_mods").show(ui, |ui| {
+                egui::Grid::new("telemetry_mod_history").num_columns(8).striped(true).spacing([22.0, 8.0]).show(ui, |ui| {
+                    ui.label(theme::muted(ui, "Mod"));
+                    for title in ["Imports", "Runs", "Installs", "Copied", "Overwritten", "Issues"]
                     {
-                        ui.label(&event.kind);
-                        ui.monospace(human_datetime(event.created_unix))
-                            .on_hover_text(format!("unix {}", event.created_unix));
-                        let clipped_title = clip_text(&event.title, TELEMETRY_TITLE_CLIP);
-                        ui.label(clipped_title).on_hover_text(&event.title);
-                        let clipped_detail = clip_text(&event.detail, TELEMETRY_DETAIL_CLIP);
-                        ui.label(clipped_detail).on_hover_text(&event.detail);
+                        figure_cell(ui, theme::muted(ui, title));
+                    }
+                    ui.label(theme::muted(ui, "Last seen"));
+                    ui.end_row();
+                    for row in rows.iter().take(shown)
+                    {
+                        ui.label(&row.id);
+                        let issues = row.missing_sources.saturating_add(row.blocked_bootstrap);
+                        for count in [row.imports, row.runs, row.installs, row.copied_files, row.overwritten_files, issues]
+                        {
+                            // A nothing is quiet, so the figures stand out.
+                            let color = if count == 0 { colors(ui).faint } else { colors(ui).text };
+                            figure_cell(ui, egui::RichText::new(count.to_string()).color(color));
+                        }
+                        ui.label(theme::muted(ui, ago(row.last_seen_unix))).on_hover_text(human_datetime(row.last_seen_unix));
                         ui.end_row();
                     }
                 });
-        }
-        ui.separator();
-        ui.heading("Per-Mod History");
-        let mod_rows = filtered_mod_history(&self.telemetry.mod_history, &self.telemetry_search);
-        if mod_rows.is_empty()
-        {
-            ui.label("No per-mod telemetry yet.");
-            return;
-        }
-        egui::Grid::new("telemetry_mod_history")
-            .striped(true)
-            .min_col_width(TELEMETRY_GRID_MIN_COL_WIDTH)
-            .show(ui, |ui| {
-                ui.strong("Mod");
-                ui.strong("Imports");
-                ui.strong("Runs");
-                ui.strong("Installs");
-                ui.strong("Copied");
-                ui.strong("Overwrites");
-                ui.strong("Issues");
-                ui.strong("Last seen");
-                ui.end_row();
-                for row in mod_rows.into_iter().take(TELEMETRY_VISIBLE_EVENT_LIMIT)
-                {
-                    ui.label(&row.id);
-                    ui.monospace(row.imports.to_string());
-                    ui.monospace(row.runs.to_string());
-                    ui.monospace(row.installs.to_string());
-                    ui.monospace(row.copied_files.to_string());
-                    ui.monospace(row.overwritten_files.to_string());
-                    ui.monospace(row.missing_sources.saturating_add(row.blocked_bootstrap).to_string());
-                    ui.monospace(human_datetime(row.last_seen_unix))
-                        .on_hover_text(format!("unix {}", row.last_seen_unix));
-                    ui.end_row();
-                }
             });
+            list.more_button(ui);
+        });
     }
+}
+
+/// A figure at the right side of its column, so that the ones below it line up.
+fn figure_cell(ui: &mut egui::Ui, text: egui::RichText) -> egui::Response
+{
+    return ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| return ui.label(text)).inner;
 }
 
 pub(super) struct TelemetryEventFilter<'a>

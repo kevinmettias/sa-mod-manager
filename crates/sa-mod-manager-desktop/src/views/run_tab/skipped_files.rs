@@ -1,6 +1,9 @@
 //! The per-profile skip_files editor.
 
 use eframe::egui;
+use super::super::icons::Icon;
+use super::rules_in_words;
+use super::super::page_parts::{fold_card, kept_line, told, text_field};
 use super::super::super::window::{
     ROW_HEIGHT, ManagerWindow,
 };
@@ -26,17 +29,16 @@ impl ManagerWindow
                     .collect()
             })
             .unwrap_or_default();
-        ui.collapsing("Files skipped in this profile", |ui| {
+        let count = rules_in_words(skip_patterns.len(), "Files of the mods that are never copied");
+        fold_card(Icon::Close, "Files skipped in this profile", &count).show(ui, |ui| {
+            told(ui, "A file that matches is left out of every launch of this profile. The mod keeps it.");
             let mut remove: Option<String> = None;
             for pattern in &skip_patterns
             {
-                ui.horizontal(|ui| {
-                    ui.monospace(pattern);
-                    if ui.small_button("remove").clicked()
-                    {
-                        remove = Some(pattern.clone());
-                    }
-                });
+                if kept_line(ui, pattern, None)
+                {
+                    remove = Some(pattern.clone());
+                }
             }
             if let Some(pattern) = remove
             {
@@ -45,7 +47,7 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.add_sized(
                     [LAUNCH_ARGS_FIELD_WIDTH, ROW_HEIGHT],
-                    egui::TextEdit::singleline(&mut self.inputs.skip_pattern)
+                    text_field(&mut self.inputs.skip_pattern)
                         .hint_text(format!(
                             "script.{} or {}/optional/*",
                             crate::declared_names::script_extensions()

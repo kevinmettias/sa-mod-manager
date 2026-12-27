@@ -1,5 +1,6 @@
 //! Scanning library import manifests and install/run journals into the telemetry summary's per-mod rows and recent events.
 
+use crate::views::moments::lasting;
 use super::{Path, TelemetrySummary, AppError, fs, read_import_manifest, TelemetryEvent, read_capped, read_run_outcome_for_journal, RUN_RESULT_LAUNCH_FAILED, file_name, RunOutcome, unescape_value, RUN_RESULT_SUCCESS, ModTelemetry};
 
 /// The UI reads a log file up to 64 MiB and renders milliseconds as seconds.
@@ -52,6 +53,7 @@ pub(in crate::window) fn load_import_telemetry(
                 "{} entries, {} operations",
                 import.entry_count, import.operation_count
             ),
+            has_failed: false,
         });
     }
     return Ok(());
@@ -100,6 +102,7 @@ pub(in crate::window) fn load_journal_telemetry(
                     kind: "launch failed".to_string(),
                     title,
                     detail: launch_failed_detail(outcome.as_ref()),
+                    has_failed: true,
                 });
                 continue;
             }
@@ -111,6 +114,7 @@ pub(in crate::window) fn load_journal_telemetry(
                 kind: "run".to_string(),
                 title,
                 detail: run_event_detail(&text, outcome.as_ref()),
+                has_failed: outcome.as_ref().is_some_and(|record| return record.result != RUN_RESULT_SUCCESS && record.exit_code.is_some()),
             });
         }
         else
@@ -123,6 +127,7 @@ pub(in crate::window) fn load_journal_telemetry(
                 kind: "install".to_string(),
                 title,
                 detail: journal_event_detail(&text),
+                has_failed: false,
             });
         }
     }
@@ -251,12 +256,12 @@ pub(in crate::window) fn outcome_status_phrase(outcome: &RunOutcome) -> String
 {
     let status = match (outcome.result.as_str(), outcome.exit_code) {
         (RUN_RESULT_SUCCESS, _) => "exited 0".to_string(),
-        (_, Some(code)) => format!("exited with code {code}"),
+        (_, Some(code)) => crate::game_launch::crash_in_words(code).unwrap_or_else(|| return format!("exited with code {code}")),
         (_, None) => "exit status unknown".to_string(),
     };
     return match outcome.duration_ms
     {
-        Some(ms) => format!("{status} after {}s", ms / MILLIS_PER_SECOND),
+        Some(ms) => format!("{status} after {}", lasting(ms / MILLIS_PER_SECOND)),
         None => status,
     };
 }

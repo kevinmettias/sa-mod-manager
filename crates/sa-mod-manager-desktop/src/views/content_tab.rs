@@ -1,10 +1,14 @@
 //! The Content tab: what the profile materializes, by category, with a viewer per category.
 
 use eframe::egui;
-use super::super::window::{
-    ROW_HEIGHT, ManagerWindow,
-};
-use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, DETAIL_ROW_GAP, ContentIndex, summary_tile, SummaryTile, WIDE_FIELD_WIDTH};
+use super::cards::CARD_GAP;
+use super::chips::{choice, toggle};
+use super::icons::{Icon, Weight, labeled_button};
+use super::page_parts::{Figure, figure_tiles, page_head, titled_card, told};
+use super::search_field::search_field;
+use super::super::window::ManagerWindow;
+use crate::theme::colors;
+use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, ContentIndex};
 
 use crate::planning::ContentCategories;
 
@@ -14,6 +18,9 @@ mod viewer_routing;
 mod declared_viewer;
 mod loader_folders;
 mod script_health;
+
+/// The search of the page beside its toggle.
+const SEARCH_WIDTH: f32 = 260.0;
 
 use self::file_table::{CONTENT_GRID_MIN_COL_WIDTH, ROW_CAP, content_table};
 use self::viewer_table::viewer_table;
@@ -35,41 +42,32 @@ impl ManagerWindow
         };
     }
 
-    /// The SA-native "Data tab": what the selected profile actually materializes,
-    /// grouped by category (ModLoader / CLEO / ASI / direct resources) with the
-    /// load-order winner for every file and the mods it overwrites.
+    /// What the selected profile really brings into the game, by kind, with the
+    /// mod that wins each file and the ones it covers.
     pub(crate) fn content_panel(&mut self, ui: &mut egui::Ui)
     {
-        ui.heading("Content");
-        ui.label(
-            "Everything the selected profile materializes, by content category, with the \
-             load-order winner for each file. Later mods (lower in the load order) overwrite earlier ones. \
-             A per-file winner override can change what a run copies; the mod's Conflicts tab, \
-             `conflicts` and `explain` show the effective winner.",
-        );
-        ui.separator();
-
-        let mut rescan = false;
-        ui.horizontal(|ui| {
-            rescan = ui
-                .button("Scan / refresh")
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        let is_scanned = self.content.index.is_some();
+        let mut is_scan_asked = false;
+        page_head(ui, "Content", "Every file this profile brings, and the mod that wins it", |ui| {
+            let weight = if is_scanned { Weight::Plain } else { Weight::Main };
+            is_scan_asked = labeled_button(ui, Icon::Reload, if is_scanned { "Scan again" } else { "Scan" }, weight)
                 .on_hover_text("Read every enabled mod's files and rebuild the conflict index")
                 .clicked();
-            ui.separator();
-            ui.label(format!("Profile: {}", self.selected_profile));
         });
-        if rescan
+        if is_scan_asked
         {
             self.rescan_content();
         }
 
         // Take the cached index out so the filter controls can mutate `self`
         // freely while the (borrowed) index is rendered; it is restored after.
-        let Some(index) = self.content.index.take() else {
-            ui.add_space(DETAIL_ROW_GAP);
-            ui.weak(
-                "No content scanned yet. Click Scan / refresh to analyze the profile's enabled mods.",
-            );
+        let Some(index) = self.content.index.take() else
+        {
+            titled_card(ui, Icon::Content, "Not scanned yet", |ui| {
+                told(ui, "A scan reads the files of every enabled mod. It then shows what each mod brings, and which mod wins where two bring the same file.");
+                told(ui, "A mod further down in the list covers the ones above it, unless a winner was chosen for a file on the Play page.");
+            });
             return;
         };
         self.content_body(ui, &index);
@@ -78,60 +76,32 @@ impl ManagerWindow
 
     pub(super) fn content_body(&mut self, ui: &mut egui::Ui, index: &ContentIndex)
     {
-        ui.horizontal_wrapped(|ui| {
-            summary_tile(ui, SummaryTile { label: "Files", value: &index.entries.len().to_string() });
-            summary_tile(ui, SummaryTile { label: "Conflicts", value: &index.conflict_count().to_string() });
-            summary_tile(ui, SummaryTile { label: "Not indexed", value: &index.not_indexed.len().to_string() });
-        });        if !index.not_indexed.is_empty()
+        let warning = colors(ui).warning;
+        figure_tiles(ui, &[
+            Figure::new("Files", index.entries.len()),
+            Figure::new("Brought by several mods", index.conflict_count()).colored_if(index.conflict_count() > 0, warning),
+            Figure::new("Mods not read", index.not_indexed.len()).colored_if(!index.not_indexed.is_empty(), warning),
+        ]);
+        if !index.not_indexed.is_empty()
         {
-            ui.weak(format!(
-                "Not indexed (import to the library to include): {}",
-                index.not_indexed.join(", ")
-            ));
+            told(ui, &format!("Not read, because they are not in the library: {}", index.not_indexed.join(", ")));
         }
-        ui.separator();
-
-        // Category chips (only those with content) plus an "All" reset.
         ui.horizontal_wrapped(|ui| {
-            let all_clicked = ui
-                .selectable_label(
-                    self.content.category.is_none(),
-                    format!("All ({})", index.entries.len()),
-                )
-                .clicked();
-            if all_clicked
-            {
-                self.content.category = None;
-            }
+            choice(ui, &mut self.content.category, None, "All", Some(index.entries.len()));
             for category in index.categories.all()
             {
                 let count = index.category_count(&category);
-                if count == 0
+                if count > 0
                 {
-                    continue;
-                }
-                let selected = self.content.category.as_ref() == Some(&category);
-                let category_clicked = ui
-                    .selectable_label(selected, format!("{} ({count})", category.label()))
-                    .clicked();
-                if category_clicked
-                {
-                    self.content.category = Some(category);
+                    let label = category.label().to_string();
+                    choice(ui, &mut self.content.category, Some(category), &label, Some(count));
                 }
             }
         });
-        ui.horizontal(|ui| {
-            ui.checkbox(&mut self.content.conflicts_only, "Conflicts only")
-                .on_hover_text("Show only files written by more than one enabled mod");
-            ui.separator();
-            ui.label("Filter");
-            ui.add_sized(
-                [WIDE_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.content.search)
-                    .hint_text("target path or mod id"),
-            );
+        ui.horizontal_wrapped(|ui| {
+            search_field(ui, &mut self.content.search, SEARCH_WIDTH, ["Search the files", "File or mod"]);
+            toggle(ui, &mut self.content.conflicts_only, Icon::Warning, "Only shared files").on_hover_text("Show only files written by more than one enabled mod");
         });
-        ui.separator();
 
         let needle = self.content.search.trim().to_ascii_lowercase();
         let selected_category = self.content.category.clone();
@@ -153,17 +123,17 @@ impl ManagerWindow
 
         if rows.is_empty()
         {
-            ui.label("No files match the current filter.");
+            told(ui, "No file matches.");
             return;
         }
-        ui.label(format!("{} files shown", rows.len()));
-        if let Some(category) = selected_category.as_ref()
+        let count = if rows.len() == 1 { "1 file".to_string() } else { format!("{} files", rows.len()) };
+        match selected_category.as_ref()
         {
-            ui.weak(category.description());
+            Some(category) => told(ui, &format!("{count}. {}", category.description())),
+            None => told(ui, &count),
         }
-        ui.add_space(UI_SMALL_GAP);
 
-        let conflict_color = ui.visuals().warn_fg_color;
+        let conflict_color = warning;
         // Cloned out so the tailored viewers can borrow them inside the closure.
         let priorities = self.folder_priorities.to_owned();
         let loader_log = self.loader_log.to_owned();

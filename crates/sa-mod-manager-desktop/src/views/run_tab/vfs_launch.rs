@@ -1,6 +1,9 @@
 //! Launching through the USVFS provider, and the Steam-window guard on launch buttons.
 
 use eframe::egui;
+use crate::views::switch::switch_line;
+use super::super::icons::Icon;
+use super::super::page_parts::{fact_line, fold_card, told};
 use super::super::super::window::ManagerWindow;
 use super::vfs_provider_status;
 
@@ -10,26 +13,28 @@ impl ManagerWindow
     pub(in crate::views) fn run_panel_vfs(&mut self, ui: &mut egui::Ui)
     {
         let provider = vfs_provider_status();
-        ui.collapsing("Virtual filesystem (USVFS provider)", |ui| {
-            ui.weak(format!(
-                "provider: available={} mount={} launch={} write_isolation={}",
-                provider.available,
-                provider.mount_supported,
-                provider.launch_supported,
-                provider.write_isolation_supported
-            ));
+        let state = if provider.available { "Lays the mods over the game without copying them. Experimental" } else { "Its provider is not installed" };
+        fold_card(Icon::Content, "Virtual filesystem", state).show(ui, |ui| {
+            let word = |can: bool| return if can { "Yes" } else { "No" };
+            for (name, can) in [
+                ("Provider found", provider.available),
+                ("Can lay files over", provider.mount_supported),
+                ("Can start the game", provider.launch_supported),
+                ("Protects the game", provider.write_isolation_supported),
+            ]
+            {
+                fact_line(ui, name, word(can));
+            }
             if let Some(reason) = &provider.reason
             {
-                ui.weak(reason);
+                told(ui, reason);
             }
             let isolation = provider.write_isolation_supported;
             if !isolation
             {
-                ui.checkbox(
-                    &mut self.vfs_accept_writes,
-                    "I understand existing base and mod-source files can be written",
-                );
-                ui.weak(
+                switch_line(ui, &mut self.vfs_accept_writes, "I understand existing base and mod-source files can be written");
+                told(
+                    ui,
                     "The provider redirects new files to a manager-owned overwrite \
                      directory, but in-place writes to existing files are not isolated. \
                      Mounted library sources are verified and reported as drift after the \
@@ -57,7 +62,7 @@ impl ManagerWindow
             {
                 self.start_vfs_launch(ui.ctx());
             }
-            ui.weak("Experimental; verify the game and logs before relying on it.");
+            told(ui, "Experimental; verify the game and logs before relying on it.");
         });
     }
 

@@ -112,6 +112,7 @@ impl ManagerWindow
             mod_root_edits: BTreeMap::new(),
             telemetry: TelemetrySummary::default(),
             telemetry_search: String::new(),
+            library: super::LibraryPanelState::default(),
             filters: UiFilters {
                 telemetry_kind: "all".to_string(),
                 mod_text: String::new(),
@@ -203,6 +204,7 @@ impl ManagerWindow
             loader_log: None,
             script_diagnostics: None,
             doctor: None,
+            health_check: super::health_check::HealthCheck::default(),
             doctor_show_suppressed: false,
             pending_fetch: None,
             preflight_blocked: false,

@@ -14,8 +14,6 @@ pub(super) const PREF_SAVE_INTERVAL: Duration = Duration::from_secs(1);
 
 const STATUS_HEIGHT: f32 = 30.0;
 
-const FILTERS_WIDTH: f32 = 200.0;
-
 /// The part of the room beside the mods that the page about them starts with.
 const PAGE_SHARE: f32 = 0.42;
 const NARROWEST_PAGE: f32 = 420.0;
@@ -143,11 +141,6 @@ impl eframe::App for ManagerWindow
         if self.tab.is_beside_mods()
         {
             let room = context.available_rect().width();
-            egui::SidePanel::left("filters")
-                .frame(page)
-                .resizable(true)
-                .default_width(FILTERS_WIDTH)
-                .show(context, |ui| self.filters_panel(ui));
             egui::SidePanel::right("detail")
                 .frame(page)
                 .resizable(true)
