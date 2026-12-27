@@ -55,6 +55,7 @@ mod loader_priority;
 mod tool_package;
 mod online_policy;
 mod option_select;
+mod other_installs;
 mod overwrite;
 mod overwrite_state;
 mod package_repair;
@@ -289,6 +290,7 @@ pub use credentials::{
 pub use deployment::{
     DeploymentMode, effective_deployment_mode, profile_deployment, set_profile_deployment,
 };
+pub use other_installs::other_installs_with;
 pub use overwrite::collect_overwrite_files;
 pub use vfs_engine::{VfsLaunchOptions, launch_profile_via_vfs, probe_vfs_provider};
 pub use vfs_engine::VfsLaunchReport;

@@ -3,6 +3,7 @@
 use crate::capabilities::progress::{ExportFormat, ExportedChecklist, ManualMarks, PlacedItems, ProgressReport};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest};
 use crate::prelude::{AppError, Path};
+use crate::workspace::other_installs_with;
 use super::{OpenedChecklist, Only};
 use super::story::story_of;
 
@@ -54,6 +55,7 @@ fn placed_items(opened: &OpenedChecklist, report: &ProgressReport, install_root:
         progress: &checklist.progress,
         report,
         game_root: install_root,
+        other_installs: &|file| return other_installs_with(install_root, file),
         install_root: codec_root,
     });
     return match places

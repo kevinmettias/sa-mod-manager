@@ -2160,6 +2160,10 @@ outline = [[0.0, 0.0], [100.0, 0.0], [100.0, 80.0]]
 A layer there can have `places` instead of `positions`, a table from item id to place, and `shared`. An
 area needs three corners or more, and no `region`. The longer side of the picture may have 8192 pixels.
 
+Where neither the package nor this file gives a place, the layers and areas come from the map file of
+another install of the same game, such as the other edition of GTA V: one that is registered, lies beside
+this one, or is in a Steam library. The map says so. A picture is not taken over: it may show a changed world.
+
 ### `codecs.toml`
 
 Capability `codecs`. Modules that read the game's own formats. [Part 5](#5-modules) says how to write one.

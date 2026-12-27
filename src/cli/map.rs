@@ -6,6 +6,7 @@ use crate::capabilities::world_map::{
 };
 use crate::capabilities::world_map::route::{StopOrder, Travel};
 use crate::prelude::{AppError, Path, PathBuf, fs};
+use crate::workspace::other_installs_with;
 use super::progress::{default_save, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
 
@@ -79,6 +80,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
         path: &save,
         game_root: &install_root,
+        other_installs: &|file| return other_installs_with(&install_root, file),
         bytes: &bytes,
         install_root: &codec_root,
         marks: &marks,

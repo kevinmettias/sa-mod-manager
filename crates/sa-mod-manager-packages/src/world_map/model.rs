@@ -15,6 +15,7 @@ use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, explored_in};
 use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
+use super::own_files::OtherInstalls;
 use super::places::{ItemPlaces, first_names, place_items};
 use super::regions::{RegionTallies, region_name};
 use super::roads::RoadNetwork;
@@ -309,6 +310,8 @@ pub struct WorldMapLoadRequest<'a>
 {
     pub path: &'a Path,
     pub game_root: &'a Path,
+    /// For a map without places: see [`load_map_layout`].
+    pub other_installs: OtherInstalls<'a>,
     pub bytes: &'a [u8],
     pub install_root: &'a Path,
     pub marks: &'a ManualMarks,
@@ -339,7 +342,7 @@ pub fn load_world_map_model(
     {
         return Ok(None);
     };
-    let mut world_map = load_map_layout(&used.id, request.game_root)?;
+    let mut world_map = load_map_layout(&used.id, request.game_root, request.other_installs)?;
     let report = evaluate_progress(&progress, &annotated, request.marks);
     let context = MarkerContext {
         package_id: &used.id,
@@ -415,11 +418,12 @@ pub fn apply_user_calibration(
 }
 
 /// The map data of the loaded package `package_id`, with the user's own map
-/// file for the game folder on top.
-pub fn load_map_layout(package_id: &str, game_root: &Path) -> Result<WorldMapLayout, AppError>
+/// file for the game folder on top. Where neither has a place, those come from
+/// the user's map file in one of the `other_installs` of the same game.
+pub fn load_map_layout(package_id: &str, game_root: &Path, other_installs: OtherInstalls<'_>) -> Result<WorldMapLayout, AppError>
 {
     let mut layout = package_world_map(package_id)?;
-    super::own_files::apply_own_files(game_root, &mut layout);
+    super::own_files::apply_own_files(game_root, other_installs, &mut layout);
     return Ok(layout);
 }
 
@@ -787,6 +791,8 @@ pub struct ChecklistPlacesRequest<'a>
     pub progress: &'a ProgressLayout,
     pub report: &'a ProgressReport,
     pub game_root: &'a Path,
+    /// For a map without places: see [`load_map_layout`].
+    pub other_installs: OtherInstalls<'a>,
     pub install_root: &'a Path,
 }
 
@@ -794,7 +800,7 @@ impl ChecklistPlaces
 {
     pub fn load(request: &ChecklistPlacesRequest<'_>) -> Result<Self, AppError>
     {
-        let layout = load_map_layout(request.package_id, request.game_root)?;
+        let layout = load_map_layout(request.package_id, request.game_root, request.other_installs)?;
         let ground = read_ground(&MarkerContext {
             package_id: request.package_id,
             layout: &layout,

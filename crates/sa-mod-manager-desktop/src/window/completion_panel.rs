@@ -17,7 +17,7 @@ use crate::capabilities::progress::{
 use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
-use crate::workspace::SaveReading;
+use crate::workspace::{SaveReading, other_installs_with};
 use std::path::Path;
 
 /// One save's checklist, with what is needed to evaluate it again after a mark.
@@ -161,7 +161,7 @@ impl OnMap
 {
     fn of(package_id: &str, install_root: &Path) -> Self
     {
-        let Ok(layout) = load_map_layout(package_id, install_root) else
+        let Ok(layout) = load_map_layout(package_id, install_root, &|file| return other_installs_with(install_root, file)) else
         {
             return Self::default();
         };
@@ -325,6 +325,7 @@ impl CompletionPanelState
                 progress: &progress,
                 report: &report,
                 game_root: &install_root,
+                other_installs: &|file| return other_installs_with(&install_root, file),
                 install_root: &crate::workspace::active_environment_root(&install_root),
             });
             return places.map(|places| return (key, places)).map_err(|err| return err.to_string());

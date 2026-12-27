@@ -29,11 +29,25 @@ fn game_with(name: &str, map_file: &str) -> PathBuf
     return root;
 }
 
+fn no_other_install(_: &Path) -> Vec<PathBuf>
+{
+    return Vec::new();
+}
+
+/// One other install, which has the file it is asked for.
+fn only(install: &Path) -> impl Fn(&Path) -> Vec<PathBuf>
+{
+    return |file| {
+        assert!(install.join(file).is_file(), "{} is asked for", file.display());
+        return vec![install.to_path_buf()];
+    };
+}
+
 fn applied(name: &str, map_file: &str) -> (PathBuf, WorldMapLayout)
 {
     let root = game_with(name, map_file);
     let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
-    apply_own_files(&root, &mut layout);
+    apply_own_files(&root, &no_other_install, &mut layout);
     return (root, layout);
 }
 
@@ -125,7 +139,7 @@ field = "seen"
 grid = [2, 2]
 "#;
     let mut layout = parse_world_map(map).expect("the package map parses");
-    apply_own_files(&root, &mut layout);
+    apply_own_files(&root, &no_other_install, &mut layout);
     assert_eq!(layout.transform.bounds, Some(([-10.0, -20.0], [10.0, 20.0])), "the picture shows more");
     assert_eq!(layout.explored.map(|spec| return spec.world), Some(([-3.0, -4.0], [3.0, 4.0])));
     let _ = fs::remove_dir_all(root);
@@ -136,7 +150,7 @@ fn an_own_picture_replaces_the_games_and_drops_its_pixel_pairs()
 {
     let root = game_with_picture("picture");
     let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
-    apply_own_files(&root, &mut layout);
+    apply_own_files(&root, &no_other_install, &mut layout);
     let ImageSource::OwnerFile(Some(path)) = &layout.image else
     {
         panic!("the picture is the user's: {:?}", layout.image);
@@ -165,7 +179,7 @@ fn an_own_picture_that_does_not_load_leaves_the_games_and_the_places_of_the_file
             fs::write(own_map_path(&root).with_file_name("map.png"), bytes).expect("write a file that is no picture");
         }
         let mut layout = package.clone();
-        apply_own_files(&root, &mut layout);
+        apply_own_files(&root, &no_other_install, &mut layout);
         assert_eq!(layout.image, package.image);
         assert_eq!(layout.transform, package.transform, "the game's picture keeps its own pairs");
         assert_eq!(layout.layers.len(), 1, "the places count");
@@ -198,4 +212,73 @@ fn an_own_map_file_that_cannot_be_used_changes_nothing_and_says_why()
         assert!(note.contains(reason), "{name}: {note}");
         let _ = fs::remove_dir_all(root);
     }
+}
+
+const OTHER_PLACES: &str = "[picture]\nfile = \"map.png\"\n\n[[layer]]\ncategory = \"scraps\"\npositions = [[1.5, 2.0]]\n";
+
+#[test]
+fn a_folder_without_a_file_takes_the_places_of_another_install()
+{
+    let other = game_with("other-install", OTHER_PLACES);
+    let bare = other.join("bare");
+    let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
+    let own_picture = layout.image.clone();
+    apply_own_files(&bare, &only(&other), &mut layout);
+    assert_eq!(layout.layers.iter().map(|layer| return layer.category.as_str()).collect::<Vec<_>>(), ["scraps"]);
+    assert_eq!(layout.image, own_picture, "the picture stays with its folder");
+    let [note] = layout.notes.as_slice() else
+    {
+        panic!("one note says where the places come from: {:?}", layout.notes);
+    };
+    assert!(note.contains("your other install") && note.contains(&other.display().to_string()), "{note}");
+    fs::remove_dir_all(&other).expect("clean up");
+}
+
+#[test]
+fn the_places_of_the_package_and_of_the_own_file_come_first()
+{
+    let other = game_with("other-not-needed", OTHER_PLACES);
+    let own = game_with("own-file", "[[layer]]\ncategory = \"letters\"\npositions = [[3.0, 4.0]]\n");
+    let categories = |root: &Path, layout: &mut WorldMapLayout| {
+        apply_own_files(root, &only(&other), layout);
+        return layout.layers.iter().map(|layer| return layer.category.clone()).collect::<Vec<_>>();
+    };
+    let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
+    assert_eq!(categories(&own, &mut layout), ["letters"]);
+    // Now it stands for a package with places of its own.
+    layout.notes.clear();
+    assert_eq!(categories(&own.join("bare"), &mut layout), ["letters"]);
+    assert!(layout.notes.is_empty(), "{:?}", layout.notes);
+    for root in [other, own]
+    {
+        fs::remove_dir_all(&root).expect("clean up");
+    }
+}
+
+#[test]
+fn a_file_with_only_a_picture_or_with_a_mistake_leaves_the_borrowed_places()
+{
+    let other = game_with("other-beside-own", OTHER_PLACES);
+    for (own_file, reason) in [("[picture]\nfile = \"missing.png\"\n", "the game's own picture"), ("[[layer]]\nno_such_field = 1\n", "was not used")]
+    {
+        let own = game_with("own-without-places", own_file);
+        let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
+        apply_own_files(&own, &only(&other), &mut layout);
+        assert_eq!(layout.layers.len(), 1);
+        assert!(layout.notes.iter().any(|note| return note.contains("your other install")), "{:?}", layout.notes);
+        assert!(layout.notes.iter().any(|note| return note.contains(reason)), "{:?}", layout.notes);
+        fs::remove_dir_all(&own).expect("clean up");
+    }
+    fs::remove_dir_all(&other).expect("clean up");
+}
+
+#[test]
+fn a_broken_file_of_another_install_is_named()
+{
+    let other = game_with("other-broken", "[[layer]]\nno_such_field = 1\n");
+    let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
+    apply_own_files(&other.join("bare"), &only(&other), &mut layout);
+    assert!(layout.layers.is_empty());
+    assert!(layout.notes.iter().any(|note| return note.contains("your other install") && note.contains("was not used")), "{:?}", layout.notes);
+    fs::remove_dir_all(&other).expect("clean up");
 }

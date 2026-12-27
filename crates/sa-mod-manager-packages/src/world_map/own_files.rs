@@ -1,7 +1,8 @@
 //! A user's own map files: `<game>/.sa-mod-manager/map/map.toml`, with the
 //! picture it names beside it. They supply what the installed game cannot, a
 //! sharper picture or the places of items, and stay on the user's PC: they are
-//! never package data.
+//! never package data. A folder without a file takes the places from the one of
+//! another install of the same game, when the package has none.
 
 use std::path::Component;
 
@@ -104,6 +105,10 @@ impl OwnLayer
     }
 }
 
+/// Finds the other folders on this PC with the same game that have a file of the
+/// given path in them.
+pub type OtherInstalls<'a> = &'a dyn Fn(&Path) -> Vec<PathBuf>;
+
 pub fn own_map_path(game_root: &Path) -> PathBuf
 {
     return game_root.join(".sa-mod-manager").join("map").join("map.toml");
@@ -117,25 +122,54 @@ pub(super) fn unknown_category_note(category: &str) -> String
 
 /// Put the user's own picture and places in place of the package's. A file that
 /// cannot be used changes nothing and leaves a note with the reason.
-pub(super) fn apply_own_files(game_root: &Path, layout: &mut WorldMapLayout)
+pub(super) fn apply_own_files(game_root: &Path, other_installs: OtherInstalls<'_>, layout: &mut WorldMapLayout)
 {
     let path = own_map_path(game_root);
-    if !path.is_file()
-    {
-        return;
-    }
-    let read = fs::read_to_string(&path)
-        .map_err(|err| return err.to_string())
-        .and_then(|text| return apply_text(&text, &path, layout));
-    if let Err(reason) = read
+    let said_by_the_package = layout.notes.len();
+    if path.is_file()
+        && let Err(reason) = read_file(&path).and_then(|own| return apply(own, &path, layout))
     {
         layout.notes.push(format!("Your own map file {} was not used: {reason}", path.display()));
     }
+    if layout.layers.is_empty()
+    {
+        let of_the_own_file = layout.notes.split_off(said_by_the_package.min(layout.notes.len()));
+        borrow_places(other_installs, layout);
+        layout.notes.extend(of_the_own_file);
+    }
 }
 
-fn apply_text(text: &str, path: &Path, layout: &mut WorldMapLayout) -> Result<(), String>
+/// Take the places from the map file of another install, where neither the
+/// package nor this folder has any. A picture stays with the folder it was made
+/// for: it may show a changed world.
+fn borrow_places(other_installs: OtherInstalls<'_>, layout: &mut WorldMapLayout)
 {
-    let own: OwnMapFile = toml::from_str(text).map_err(|err| return err.to_string())?;
+    let Some(path) = other_installs(&own_map_path(Path::new(""))).first().map(|root| return own_map_path(root)) else
+    {
+        return;
+    };
+    let borrowed = read_file(&path).and_then(|other| {
+        let has_places = !other.layers.is_empty();
+        let areas = if matches!(layout.areas, Some(AreaSource::Own(_))) { Vec::new() } else { other.areas };
+        return apply(OwnMapFile { picture: None, layers: other.layers, areas }, &path, layout).map(|()| return has_places);
+    });
+    match borrowed
+    {
+        Ok(true) => layout.notes.push(format!("The places come from the map file of your other install, {}.", path.display())),
+        Ok(false) =>
+        {}
+        Err(reason) => layout.notes.push(format!("The map file of your other install, {}, was not used: {reason}", path.display())),
+    }
+}
+
+fn read_file(path: &Path) -> Result<OwnMapFile, String>
+{
+    let text = fs::read_to_string(path).map_err(|err| return err.to_string())?;
+    return toml::from_str(&text).map_err(|err| return err.to_string());
+}
+
+fn apply(own: OwnMapFile, path: &Path, layout: &mut WorldMapLayout) -> Result<(), String>
+{
     let mut layers: Vec<LayerSpec> = Vec::new();
     for layer in own.layers
     {

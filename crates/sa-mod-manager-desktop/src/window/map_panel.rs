@@ -22,6 +22,7 @@ use crate::capabilities::world_map::{
 };
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
+use crate::workspace::other_installs_with;
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -158,6 +159,7 @@ impl ShownMap
         let loaded = load_world_map_model(&WorldMapLoadRequest {
             path: &opened.label.path,
             game_root: &request.install_root,
+            other_installs: &|file| return other_installs_with(&request.install_root, file),
             bytes: &opened.bytes,
             install_root: &files_root,
             marks,
