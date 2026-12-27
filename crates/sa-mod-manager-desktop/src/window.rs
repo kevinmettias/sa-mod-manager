@@ -71,7 +71,7 @@ pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
 pub(super) use self::area_part::AreaPart;
 pub(super) use self::map_closed::ClosedShape;
-pub(super) use self::map_overlays::{TurfShape, UnseenGround, gang_color};
+pub(super) use self::map_overlays::{TurfShape, UnseenGround, turf_color};
 pub(super) use self::map_panel::{DistrictLabel, MapListing, MapPanelState, MapReading, MarkerKey, ShownMap};
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;

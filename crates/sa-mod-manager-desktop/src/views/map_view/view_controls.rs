@@ -12,7 +12,7 @@ use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
 use super::super::cards::overline;
 use super::super::state_marks::{Standing, legend_entry};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, ShownMap, gang_color};
+use super::super::super::window::{MapPanelState, ShownMap, turf_color};
 
 pub(super) const OVERLAY_MARGIN: f32 = 12.0;
 
@@ -141,7 +141,7 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
         for (gang, count) in territories.counts().into_iter().filter(|_| return is_drawn)
         {
             let whose = if gang.is_yours { ", yours" } else { "" };
-            legend_entry(ui, gang_color(gang.color), &format!("{}: {count}{whose}", gang.name));
+            legend_entry(ui, turf_color(territories, gang), &format!("{}: {count}{whose}", gang.name));
         }
         if let Some(reason) = territories.not_counted.as_ref().filter(|_| return is_drawn)
         {

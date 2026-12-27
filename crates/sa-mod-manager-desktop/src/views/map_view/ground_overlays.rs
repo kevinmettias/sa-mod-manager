@@ -4,7 +4,7 @@
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Stroke, pos2, vec2};
 use std::sync::Arc;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, gang_color};
+use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, turf_color};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
 use crate::capabilities::world_map::{Gang, Territories};
 
@@ -13,6 +13,10 @@ const RIVAL_TINT: f32 = 0.30;
 const OWN_TINT: f32 = 0.46;
 const RIVAL_EDGE: Stroke = Stroke { width: 1.0, color: Color32::from_black_alpha(120) };
 const OWN_EDGE_WIDTH: f32 = 2.0;
+/// The same while no territory can change hands: a thin veil, the same for all,
+/// that leaves the map as it is.
+const MUTED_TINT: f32 = 0.24;
+const MUTED_EDGE: Stroke = Stroke { width: 1.0, color: Color32::from_black_alpha(70) };
 
 /// How large a part of the canvas one territory is across, about, where its
 /// colour begins to make room for the streets, and where it has made all of it.
@@ -93,14 +97,26 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
         };
         for part in shape.parts.iter().filter(|part| return on_screen(placed, part).intersects(screen))
         {
-            let tint = if shape.is_yours { OWN_TINT } else { RIVAL_TINT } * egui::lerp(1.0..=LEFT_UP_CLOSE, near);
+            let tint = match (shape.is_muted, shape.is_yours)
+            {
+                (true, _) => MUTED_TINT,
+                (false, true) => OWN_TINT,
+                (false, false) => RIVAL_TINT,
+            };
+            let tint = tint * egui::lerp(1.0..=LEFT_UP_CLOSE, near);
             let corners = clockwise(tint_part(painter, part, placed, color.gamma_multiply(tint)));
             if near > 0.0
             {
-                let band = egui::epaint::PathStroke::new(BAND_WIDTH * near, color.gamma_multiply(BAND_TINT)).inside();
+                let strength = if shape.is_muted { BAND_TINT * 0.6 } else { BAND_TINT };
+                let band = egui::epaint::PathStroke::new(BAND_WIDTH * near, color.gamma_multiply(strength)).inside();
                 painter.add(egui::Shape::closed_line(corners.clone(), band));
             }
-            let edge = if shape.is_yours { Stroke::new(OWN_EDGE_WIDTH, theme::mixed(color, Color32::WHITE, 0.35)) } else { RIVAL_EDGE };
+            let edge = match (shape.is_muted, shape.is_yours)
+            {
+                (true, _) => MUTED_EDGE,
+                (false, true) => Stroke::new(OWN_EDGE_WIDTH, theme::mixed(color, Color32::WHITE, 0.35)),
+                (false, false) => RIVAL_EDGE,
+            };
             painter.add(egui::Shape::closed_line(corners, edge));
         }
     }
@@ -141,28 +157,30 @@ pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed
 }
 
 /// How many territories each gang has, on a plate at the foot of the map.
-pub(super) struct TurfLegend<'m>
+pub(super) struct TurfLegend
 {
     pub(super) plate: Rect,
-    /// Each gang with its number; the last words may be about none.
-    words: Vec<(Option<&'m Gang>, Arc<egui::Galley>)>,
+    /// Each gang's colour with its name and number; the last words may be about none.
+    words: Vec<(Option<Color32>, Arc<egui::Galley>)>,
 }
 
 /// Lay the legend out, standing on `floor`. A narrow map has no room for it;
 /// the list of what is drawn has the same.
-pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territories: &'m Territories, canvas: Rect, floor: f32) -> Option<TurfLegend<'m>>
+pub(super) fn turf_legend(ui: &egui::Ui, painter: &egui::Painter, territories: &Territories, canvas: Rect, floor: f32) -> Option<TurfLegend>
 {
     let style = ui.style();
     let words: Vec<_> = territories
         .counts()
         .into_iter()
         .map(|(gang, count)| {
-            let font = if gang.is_yours { theme::strong_font(style, theme::SMALL_SIZE) } else { FontId::proportional(theme::SMALL_SIZE) };
-            return (Some(gang), painter.layout_no_wrap(format!("{} {count}", gang.name), font, colors(ui).text));
+            let is_open = territories.not_counted.is_none();
+            let font = if gang.is_yours && is_open { theme::strong_font(style, theme::SMALL_SIZE) } else { FontId::proportional(theme::SMALL_SIZE) };
+            let ink = if is_open { colors(ui).text } else { colors(ui).muted };
+            return (Some(turf_color(territories, gang)), painter.layout_no_wrap(format!("{} {count}", gang.name), font, ink));
         })
         .chain(territories.not_counted.iter().map(|_| {
             let font = FontId::proportional(theme::SMALL_SIZE);
-            return (None, painter.layout_no_wrap("none counts yet".to_string(), font, colors(ui).muted));
+            return (None, painter.layout_no_wrap("cannot be won yet".to_string(), font, colors(ui).text));
         }))
         .collect();
     let width: f32 = words.iter().map(|(gang, letters)| return gang.map_or(0.0, |_| return LEGEND_MARK + 6.0) + letters.size().x + LEGEND_GAP).sum::<f32>() + LEGEND_GAP * 0.5;
@@ -175,7 +193,7 @@ pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territorie
     return Some(TurfLegend { plate: Rect::from_center_size(middle, vec2(width, LEGEND_HEIGHT)), words });
 }
 
-pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: TurfLegend<'_>)
+pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: TurfLegend)
 {
     let TurfLegend { plate, words } = legend;
     let middle = plate.center();
@@ -183,10 +201,10 @@ pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: T
     let mut left = plate.left() + LEGEND_GAP * 0.75;
     for (gang, letters) in words
     {
-        if let Some(gang) = gang
+        if let Some(color) = gang
         {
             let mark = Rect::from_min_size(pos2(left, middle.y - LEGEND_MARK / 2.0), vec2(LEGEND_MARK, LEGEND_MARK));
-            painter.rect_filled(mark, CornerRadius::same(2), gang_color(gang.color));
+            painter.rect_filled(mark, CornerRadius::same(2), color);
             left = mark.right() + 6.0;
         }
         let wide = letters.size();
@@ -226,12 +244,36 @@ mod tests
         let corners = square(0.05);
         let bounds = Rect::from_points(&corners);
         let part = AreaPart { corners, triangles: Vec::new(), bounds, name_places: Vec::new() };
-        let shapes = [TurfShape { color: Some(Color32::GREEN), is_yours: true, parts: vec![part] }];
+        let shapes = [TurfShape { color: Some(Color32::GREEN), is_yours: true, is_muted: false, parts: vec![part] }];
         let seen_at = |zoom: f32| return closeness(&shapes, Rect::from_center_size(CANVAS.center(), vec2(800.0, 800.0) * zoom), CANVAS);
         assert_eq!(seen_at(1.0), 0.0, "the whole map");
         assert!(seen_at(4.0) > 0.0 && seen_at(4.0) < 1.0, "{}", seen_at(4.0));
         assert_eq!(seen_at(16.0), 1.0, "a single territory");
         assert_eq!(closeness(&[], CANVAS, CANVAS), 0.0);
+    }
+
+    #[test]
+    fn a_gang_is_shown_in_a_quiet_shade_while_no_territory_can_change_hands()
+    {
+        let gang = |color: [u8; 3]| return Gang { name: "One".to_string(), color, is_yours: false };
+        let territories = |reason: Option<&str>| {
+            return Territories {
+                category: "territories".to_string(),
+                gangs: vec![gang([200, 0, 200]), gang([70, 200, 0])],
+                held: Vec::new(),
+                not_counted: reason.map(str::to_string),
+            };
+        };
+        let shown = |territories: &Territories| return territories.gangs.iter().map(|gang| return turf_color(territories, gang)).collect::<Vec<_>>();
+        let (open, closed) = (shown(&territories(None)), shown(&territories(Some("the war has not begun"))));
+        assert_eq!(open, [Color32::from_rgb(200, 0, 200), Color32::from_rgb(70, 200, 0)]);
+        // What tells a colour from grey is the distance between its strongest and its weakest part.
+        let strength = |color: &Color32| {
+            let parts = [color.r(), color.g(), color.b()];
+            return parts.iter().max().zip(parts.iter().min()).map(|(most, least)| return most.abs_diff(*least));
+        };
+        assert!(open.iter().zip(&closed).all(|(open, closed)| return strength(closed) < strength(open).map(|full| return full / 2)), "{closed:?}");
+        assert_ne!(closed.first(), closed.last(), "the gangs can still be told apart");
     }
 
     #[test]

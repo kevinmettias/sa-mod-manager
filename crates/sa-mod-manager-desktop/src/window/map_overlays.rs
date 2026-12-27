@@ -4,6 +4,13 @@
 use eframe::egui::{Color32, Pos2};
 use super::area_part::AreaPart;
 use super::map_panel::ShownMap;
+use crate::capabilities::world_map::{Gang, Territories};
+use crate::theme;
+
+/// The grey that a gang's colour goes towards while its ground cannot be fought
+/// for, and how far it goes. Each gang can still be told from the others.
+const QUIET: Color32 = Color32::from_rgb(128, 130, 136);
+const QUIETED: f32 = 0.6;
 
 /// One gang territory on the picture.
 pub(crate) struct TurfShape
@@ -11,6 +18,8 @@ pub(crate) struct TurfShape
     /// The colour of the gang that has it; nothing when nobody has.
     pub(crate) color: Option<Color32>,
     pub(crate) is_yours: bool,
+    /// At this point of the story it can be neither won nor lost.
+    pub(crate) is_muted: bool,
     pub(crate) parts: Vec<AreaPart>,
 }
 
@@ -40,8 +49,9 @@ pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
             let corners = outlines.map(|outline| return outline.iter().filter_map(|world| return map.place_of(*world)).collect::<Vec<Pos2>>());
             let holder = territories.holder_of(territory);
             return TurfShape {
-                color: holder.map(|gang| return gang_color(gang.color)),
+                color: holder.map(|gang| return turf_color(territories, gang)),
                 is_yours: holder.is_some_and(|gang| return gang.is_yours),
+                is_muted: territories.not_counted.is_some(),
                 parts: corners.filter_map(AreaPart::new).collect(),
             };
         })
@@ -51,9 +61,13 @@ pub(super) fn turf_shapes(map: &ShownMap) -> Vec<TurfShape>
     return shapes;
 }
 
-pub(crate) fn gang_color([red, green, blue]: [u8; 3]) -> Color32
+/// The colour that stands for a gang on the map and in its legends: its own, or
+/// a quiet shade of it while no territory can change hands.
+pub(crate) fn turf_color(territories: &Territories, gang: &Gang) -> Color32
 {
-    return Color32::from_rgb(red, green, blue);
+    let [red, green, blue] = gang.color;
+    let own = Color32::from_rgb(red, green, blue);
+    return if territories.not_counted.is_some() { theme::mixed(own, QUIET, QUIETED) } else { own };
 }
 
 pub(super) fn unseen_ground(map: &ShownMap) -> UnseenGround
