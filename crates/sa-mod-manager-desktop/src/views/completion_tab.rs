@@ -8,12 +8,12 @@ use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
-use self::sections::{SectionHead, When, sections_of, unsectioned};
+use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
-use super::compact_text::as_sentence;
+use super::compact_text::{as_sentence, distance_in_words};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
@@ -333,7 +333,9 @@ impl ManagerWindow
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
             ui.horizontal(|ui| {
                 ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
-                ui.label(theme::muted(ui, format!("{} listed", group.items.len())));
+                let count = group.items.len();
+                let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
+                ui.label(theme::muted(ui, listed));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icon_button(ui, Icon::Close, "Close this list").clicked()
                     {
@@ -360,9 +362,8 @@ impl ManagerWindow
             ui.add_space(4.0);
             let (columns, width) = columns_in(ui.available_width(), ITEM_COLUMN_WIDTH, ITEM_COLUMN_GAP);
             ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
-            let items: Vec<&ListedItem> = drawn.iter().map(|(item, _)| return *item).collect();
-            // The nearest stand by their distance, which sections would hide.
-            let sections = if group.is_by_distance() { unsectioned(items.len()) } else { sections_of(&items) };
+            // Of all items, so that a heading counts also those that are not drawn.
+            let sections = if group.is_by_distance() { sections_by_distance(&group.items) } else { sections_of(&group.items) };
             for section in &sections
             {
                 if let Some(head) = &section.head
@@ -370,6 +371,10 @@ impl ManagerWindow
                     section_head(ui, head, section.items.len());
                 }
                 let told: Vec<&(&ListedItem, Marking<'_>)> = section.items.iter().filter_map(|index| return drawn.get(*index)).collect();
+                if told.is_empty()
+                {
+                    ui.weak("Not drawn here. A search or a filter brings them up, and the export has them all.");
+                }
                 // Down each column, as a list is read.
                 let rows = told.len().div_ceil(columns);
                 for row in 0..rows
@@ -378,7 +383,15 @@ impl ManagerWindow
                         for (item, marking) in told.iter().skip(row).step_by(rows)
                         {
                             let is_mapped = checklist.mapped.contains(&item.category_id);
-                            let cell = ItemCell { item, width, is_mapped, marking: *marking, is_reason_told: section.is_reason_told };
+                            let distance = item.place.as_ref().and_then(|place| return place.distance).filter(|_| return group.is_by_distance());
+                            let cell = ItemCell {
+                                item,
+                                width,
+                                is_mapped,
+                                marking: *marking,
+                                is_reason_told: section.is_reason_told,
+                                distance: distance.map(|distance| return distance_in_words(distance, checklist.is_in_metres)),
+                            };
                             if let Some(clicked) = cell.show(ui)
                             {
                                 action = Some(clicked);

@@ -30,6 +30,8 @@ pub(crate) struct Checklist
     pub(crate) mapped: BTreeSet<String>,
     /// The sign that the package's map gives a category.
     pub(crate) symbols: BTreeMap<String, String>,
+    /// The package says how fast its world is crossed, so a length is in metres.
+    pub(crate) is_in_metres: bool,
     pub(crate) data: SaveChecklist,
     /// Why an item cannot be marked in the save; one that is missing here can.
     pub(crate) unmarkable: BTreeMap<(String, String), String>,
@@ -54,20 +56,20 @@ impl Checklist
         };
         let report = data.report(marks);
         let has_own_marks = has_own_marks(&data, &report, marks);
-        let mapped = data
+        let on_map = data
             .annotated
             .package
             .as_ref()
-            .map(|package| return mapped_categories(&package.id, &request.install_root))
+            .map(|package| return OnMap::of(&package.id, &request.install_root))
             .unwrap_or_default();
-        let (mapped, symbols) = mapped;
         let unmarkable = unmarkable_items(&data.progress, &data.annotated);
         return Ok(Self {
             save: opened.label,
             report,
             has_own_marks,
-            mapped,
-            symbols,
+            mapped: on_map.categories,
+            symbols: on_map.symbols,
+            is_in_metres: on_map.is_in_metres,
             data,
             unmarkable,
             places: Vec::new(),
@@ -138,15 +140,30 @@ pub(crate) fn no_package_reads(save: &SaveLabel) -> String
     return format!("No loaded game package can read the save {}.", save.path.display());
 }
 
-/// The categories on the map of one loaded package and of the user's own map
-/// file, and the signs the map gives them; none when the package has no map.
-fn mapped_categories(package_id: &str, install_root: &Path) -> (BTreeSet<String>, BTreeMap<String, String>)
+/// What the map of one loaded package and the user's own map file say of the
+/// checklist; nothing when the package has no map.
+#[derive(Debug, Default)]
+struct OnMap
 {
-    let Ok(layout) = load_map_layout(package_id, install_root) else
+    categories: BTreeSet<String>,
+    symbols: BTreeMap<String, String>,
+    is_in_metres: bool,
+}
+
+impl OnMap
+{
+    fn of(package_id: &str, install_root: &Path) -> Self
     {
-        return Default::default();
-    };
-    return (layout.layers.into_iter().map(|layer| return layer.category).collect(), layout.symbols);
+        let Ok(layout) = load_map_layout(package_id, install_root) else
+        {
+            return Self::default();
+        };
+        return Self {
+            is_in_metres: layout.routes.air_speed.is_some() || layout.routes.roads.is_some(),
+            categories: layout.layers.into_iter().map(|layer| return layer.category).collect(),
+            symbols: layout.symbols,
+        };
+    }
 }
 
 /// One data file of a loaded package, when it has it.
@@ -559,9 +576,10 @@ mod tests
         let path = crate::capabilities::world_map::own_files::own_map_path(&game);
         fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
         fs::write(&path, "[[layer]]\ncategory = \"schools\"\npositions = [[1.0, 2.0]]\n").expect("write the map file");
-        let (mapped, symbols) = mapped_categories("gta-sa", &game);
-        assert!(!symbols.is_empty(), "the map gives its categories signs");
-        assert!(mapped.contains("schools") && mapped.contains("tags"), "{mapped:?}");
+        let on_map = OnMap::of("gta-sa", &game);
+        assert!(!on_map.symbols.is_empty(), "the map gives its categories signs");
+        assert!(on_map.categories.contains("schools") && on_map.categories.contains("tags"), "{on_map:?}");
+        assert!(on_map.is_in_metres, "the package says how fast its world is crossed");
         fs::remove_dir_all(&game).expect("clean up");
     }
 

@@ -5,6 +5,7 @@ use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
+use super::super::compact_text::distance_in_words;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
@@ -367,12 +368,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
 pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
 {
     let routes = &map.model.layout.routes;
-    return match length
-    {
-        _ if routes.air_speed.is_none() && routes.roads.is_none() => format!("{length:.0}"),
-        _ if length < 995.0 => format!("{:.0} m", (length / 10.0).round() * 10.0),
-        _ => format!("{:.1} km", length / 1000.0),
-    };
+    return distance_in_words(length, routes.air_speed.is_some() || routes.roads.is_some());
 }
 
 /// `45 s`, `12 min` or `1 h 5 min`.

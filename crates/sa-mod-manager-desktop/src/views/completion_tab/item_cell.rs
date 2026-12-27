@@ -13,6 +13,9 @@ const ITEM_ROW_HEIGHT: f32 = 25.0;
 /// The room the mark buttons need at the end of an item.
 const MARK_BUTTONS_WIDTH: f32 = 130.0;
 
+/// The room for how far an item is, in a column of its own.
+const DISTANCE_WIDTH: f32 = 76.0;
+
 /// How the item can be marked.
 #[derive(Clone, Copy)]
 pub(super) enum Marking<'a>
@@ -55,6 +58,8 @@ pub(super) struct ItemCell<'a>
     pub(super) marking: Marking<'a>,
     /// The heading above says already what the item waits for.
     pub(super) is_reason_told: bool,
+    /// How far it is, in a list that stands by the distance.
+    pub(super) distance: Option<String>,
 }
 
 impl ItemCell<'_>
@@ -71,13 +76,21 @@ impl ItemCell<'_>
                 ui.painter().rect_filled(row.expand2(vec2(4.0, 0.0)), egui::CornerRadius::same(5), colors(ui).hovered);
             }
             action = self.tick_box(ui);
-            let room = match self.marking
+            let taken = match self.marking
             {
-                Marking::ByHand(_) => ui.available_width() - MARK_BUTTONS_WIDTH,
-                Marking::InSave { .. } | Marking::Refused(_) => ui.available_width(),
+                Marking::ByHand(_) => MARK_BUTTONS_WIDTH,
+                Marking::InSave { .. } | Marking::Refused(_) => 0.0,
             };
+            let room = ui.available_width() - taken - if self.distance.is_some() { DISTANCE_WIDTH } else { 0.0 };
             let name = ui
-                .allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui)))
+                .allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| {
+                    // The distances stand below each other whatever the names are.
+                    if self.distance.is_some()
+                    {
+                        ui.set_min_width(room);
+                    }
+                    return ui.add(self.label(ui));
+                })
                 .inner;
             let name = match &self.item.standing
             {
@@ -100,6 +113,14 @@ impl ItemCell<'_>
                     ui.close_menu();
                 }
             });
+            if let Some(distance) = &self.distance
+            {
+                let size = vec2(DISTANCE_WIDTH - ui.spacing().item_spacing.x, ITEM_ROW_HEIGHT);
+                ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    ui.set_min_width(size.x);
+                    ui.label(theme::muted(ui, distance.as_str()));
+                });
+            }
             if let Marking::ByHand(marked) = self.marking
             {
                 for (text, done) in [("done", true), ("missing", false)]

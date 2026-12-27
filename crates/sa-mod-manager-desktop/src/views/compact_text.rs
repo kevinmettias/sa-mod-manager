@@ -24,6 +24,17 @@ pub(super) fn clip_text(text: &str, max: usize) -> String
     };
 }
 
+/// `340 m` or `1.6 km`, and the bare number where nobody says what it counts.
+pub(super) fn distance_in_words(length: f64, is_in_metres: bool) -> String
+{
+    return match length
+    {
+        _ if !is_in_metres => format!("{length:.0}"),
+        _ if length < 995.0 => format!("{:.0} m", (length / 10.0).round() * 10.0),
+        _ => format!("{:.1} km", length / 1000.0),
+    };
+}
+
 #[cfg(test)]
 mod tests
 {

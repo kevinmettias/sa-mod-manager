@@ -3,6 +3,7 @@
 
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
 use super::super::progress_marks::share_of;
+use super::sections::when_of;
 use super::story_card;
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
@@ -532,17 +533,21 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
     let mut placed: Vec<(f64, &Seen<'_>)> =
         wanted.iter().filter_map(|item| return Some((item.place?.distance?, *item))).collect();
     let placeless = wanted.len().saturating_sub(placed.len());
-    placed.sort_by(|(left, _), (right, _)| return left.total_cmp(right));
+    // The way to what cannot be done yet is of no use today.
+    placed.sort_by(|(left, one), (right, other)| {
+        let when = when_of(one.state, one.standing).cmp(&when_of(other.state, other.standing));
+        return when.then(left.total_cmp(right));
+    });
     let total = placed.len();
     let done = placed.iter().filter(|(_, item)| return item.state == MarkerState::Done).count();
     let items: Vec<ListedItem> = placed
         .into_iter()
-        .map(|(distance, item)| {
+        .map(|(_, item)| {
             let area = item.place.and_then(|place| return place.area.as_deref());
             let hint = match area
             {
-                Some(area) if !item.name.contains(area) => format!("{}, {area}, {distance:.0} away", item.category),
-                _ => format!("{}, {distance:.0} away", item.category),
+                Some(area) if !item.name.contains(area) => format!("{}, {area}", item.category),
+                _ => item.category.to_string(),
             };
             return item.listed(hint);
         })
@@ -556,7 +561,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         left: match total
         {
             1 => "1 item".to_string(),
-            total if total > NEAREST_DRAWN => format!("the nearest {NEAREST_DRAWN} of {total}"),
+            total if total > NEAREST_DRAWN => format!("{NEAREST_DRAWN} of {total} listed"),
             total => format!("{total} items"),
         },
         category: None,
@@ -617,7 +622,7 @@ fn enough_in_words(part: &NeededPart) -> String
 mod tests
 {
     use super::*;
-    use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState};
+    use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState, Waiting};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
     {
@@ -760,6 +765,22 @@ mod tests
     }
 
     #[test]
+    fn what_can_be_done_now_stands_before_what_is_nearer_and_waits()
+    {
+        let (far, near) = (known(Some("Airport"), 900.0), known(Some("Harbour"), 20.0));
+        let waiting = Waiting { after: vec!["The Bridge".to_string()], away: 1, missions: 1, ends: None, only_without: false };
+        let (now, later) = (standing(Availability::Now { ends: None }), standing(Availability::Later(waiting)));
+        let items = [
+            Seen { standing: Some(&later), ..seen("Quay", MarkerState::Missing, Some(&near)) },
+            Seen { standing: Some(&now), ..seen("Runway", MarkerState::Missing, Some(&far)) },
+            Seen { standing: Some(&now), ..seen("Pier", MarkerState::Missing, Some(&near)) },
+        ];
+        let groups = nearest(&request(ChecklistGrouping::Nearest, ""), &items, "Nearest");
+        let names: Vec<&str> = groups.iter().flat_map(|group| return &group.items).map(|item| return item.name.as_str()).collect();
+        assert_eq!(names, ["Pier", "Runway", "Quay"]);
+    }
+
+    #[test]
     fn what_a_person_gives_stands_together_and_is_found_by_their_name()
     {
         let given = |name: &'static str, person: Option<&'static str>| {
@@ -843,6 +864,6 @@ mod tests
         let items: Vec<Seen<'_>> = (0..250).map(|_| return seen("CD", MarkerState::Missing, Some(&place))).collect();
         let groups = nearest(&request(ChecklistGrouping::Nearest, ""), &items, "Nearest");
         let group = groups.first().expect("the list");
-        assert_eq!((group.exported().items.len(), group.drawn, group.left.as_str()), (250, 200, "the nearest 200 of 250"));
+        assert_eq!((group.exported().items.len(), group.drawn, group.left.as_str()), (250, 200, "200 of 250 listed"));
     }
 }
