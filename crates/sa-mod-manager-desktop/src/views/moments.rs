@@ -45,6 +45,12 @@ fn between(then: u64, now: u64) -> String
     return "just now".to_string();
 }
 
+/// The day of a moment: `26 Dec 2026`.
+pub(super) fn day_of(unix: u64) -> String
+{
+    return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
+}
+
 /// `42s`, `58 min` or `1 h 5 min`, for a length in seconds.
 pub(crate) fn lasting(seconds: u64) -> String
 {

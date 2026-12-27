@@ -26,6 +26,8 @@ pub(crate) struct TelemetrySummary
     pub(crate) missing_sources: usize,
     pub(crate) pending_cleanup: usize,
     pub(crate) recent_events: Vec<TelemetryEvent>,
+    /// Every run in which the game started, the oldest first.
+    pub(crate) runs: Vec<PlayedRun>,
     pub(crate) mod_history: Vec<ModTelemetry>,
 }
 
@@ -38,6 +40,19 @@ pub(crate) struct TelemetryEvent
     pub(crate) detail: String,
     /// The game did not start, or it ended with an error.
     pub(crate) has_failed: bool,
+}
+
+/// A run of the game that is over.
+#[derive(Clone)]
+pub(crate) struct PlayedRun
+{
+    pub(crate) created_unix: u64,
+    pub(crate) profile: String,
+    /// How long it lasted, in seconds. None where that was not recorded.
+    pub(crate) lasted: Option<u64>,
+    pub(crate) has_failed: bool,
+    /// How it ended, in words.
+    pub(crate) told: String,
 }
 
 #[derive(Clone, Default)]
@@ -74,6 +89,7 @@ pub(super) fn load_telemetry_summary(
             .then_with(|| left.title.cmp(&right.title))
     });
     summary.recent_events.truncate(EVENT_HISTORY_LIMIT);
+    summary.runs.sort_by_key(|run| return run.created_unix);
     summary.mod_history.sort_by(|left, right| {
         right.last_seen_unix
             .cmp(&left.last_seen_unix)

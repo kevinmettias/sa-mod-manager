@@ -8,21 +8,36 @@ use super::local_datetime;
 use super::icons::{Icon, Weight, labeled_button};
 use super::moments::ago;
 use super::page_columns::{PageColumn, page_columns};
-use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, page_head, titled_card, told};
+use super::page_parts::{Figure, ListLine, LongList, figure_tiles, list_lines, page_head, thousands, titled_card, told};
 use super::search_field::search_field;
 use super::super::window::{ModTelemetry, ManagerWindow, TelemetryEvent};
 use crate::theme::{self, colors};
 
+mod run_chart;
+
 const SEARCH_WIDTH: f32 = 280.0;
 
-/// The gaps between the eight columns of the table of mods, and how wide one is.
-const GAPS_BETWEEN: f32 = 7.0;
-const LEAST_BETWEEN: f32 = 22.0;
+/// How wide the gap between two columns of the table of mods is.
+const LEAST_BETWEEN: f32 = 16.0;
 const MOST_BETWEEN: f32 = 110.0;
 
-/// How many lines each list shows before somebody asks for all of them.
+/// How many lines each list shows at the least before somebody asks for all of
+/// them, and how high a line is. A high window shows as many as it has room for.
 const FIRST_EVENTS: usize = 10;
+const EVENT_HEIGHT: f32 = 46.0;
 const FIRST_MODS: usize = 15;
+const MOD_HEIGHT: f32 = 34.0;
+
+/// What stands above the lists, and the head and the end of a list.
+const ABOVE_THE_LISTS: f32 = 650.0;
+
+/// How many lines of `height` fit below what stands above, but not fewer than `least`.
+fn lines_in_view(ui: &egui::Ui, height: f32, least: usize) -> usize
+{
+    // cast: allow the lines of a window are a few dozen, and a negative room gives none
+    let fitting = ((ui.ctx().screen_rect().height() - ABOVE_THE_LISTS) / height).max(0.0) as usize;
+    return fitting.max(least);
+}
 
 /// The kinds of events, each with the words of its filter and its icon.
 const KINDS: [(&str, &str, Icon); 3] = [("run", "Runs", Icon::Play), ("import", "Imports", Icon::Import), ("install", "Installs", Icon::Export)];
@@ -31,6 +46,18 @@ fn kind_icon(kind: &str) -> Icon
 {
     return KINDS.iter().find(|(own, _, _)| return *own == kind).map_or(Icon::Clock, |(_, _, icon)| return *icon);
 }
+
+/// A column of figures in the table of mods: its title, and the figure of a mod.
+type ModColumn = (&'static str, fn(&ModTelemetry) -> usize);
+
+const MOD_COLUMNS: [ModColumn; 6] = [
+    ("Imports", |row| return row.imports),
+    ("Runs", |row| return row.runs),
+    ("Installs", |row| return row.installs),
+    ("Copied", |row| return row.copied_files),
+    ("Overwritten", |row| return row.overwritten_files),
+    ("Issues", |row| return row.missing_sources.saturating_add(row.blocked_bootstrap)),
+];
 
 impl ManagerWindow
 {
@@ -53,6 +80,7 @@ impl ManagerWindow
             }
         });
         self.telemetry_figures(ui);
+        self::run_chart::run_chart(ui, &self.telemetry.runs);
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);
@@ -71,18 +99,25 @@ impl ManagerWindow
     {
         let [warning, danger] = [colors(ui).warning, colors(ui).danger];
         let told = &self.telemetry;
-        figure_tiles(ui, &[
+        let mut figures = vec![
             Figure::new("Runs", told.run_journals),
             Figure::new("Ended badly", told.bad_ends).colored_if(told.bad_ends > 0, danger),
-            Figure::new("Did not start", told.failed_launches).colored_if(told.failed_launches > 0, danger),
             Figure::new("Imports", told.imports),
-            Figure::new("Installs", told.install_journals),
-            Figure::new("Files copied", told.copied_files),
-            Figure::new("Files overwritten", told.overwritten_files),
-            Figure::new("Runs to clean up", told.pending_cleanup).colored_if(told.pending_cleanup > 0, warning),
-            Figure::new("Files held back", told.blocked_bootstrap),
-            Figure::new("Files missing", told.missing_sources).colored_if(told.missing_sources > 0, warning),
-        ]);
+            Figure::new("Files copied", thousands(told.copied_files)),
+            Figure::new("Files overwritten", thousands(told.overwritten_files)),
+            Figure::new("Files held back", thousands(told.blocked_bootstrap)),
+        ];
+        // What did not happen needs no tile.
+        let seldom = [
+            ("Did not start", told.failed_launches, danger),
+            ("Installs", told.install_journals, colors(ui).text),
+            ("Runs to clean up", told.pending_cleanup, warning),
+            ("Files missing", told.missing_sources, warning),
+        ];
+        figures.extend(seldom.into_iter().filter(|(_, count, _)| return *count > 0).map(|(name, count, color)| {
+            return Figure::new(name, count).colored_if(true, color);
+        }));
+        figure_tiles(ui, &figures);
     }
 
     fn recent_activity(&self, ui: &mut egui::Ui)
@@ -98,7 +133,7 @@ impl ManagerWindow
                 told(ui, if self.telemetry.recent_events.is_empty() { "Nothing was run or imported yet." } else { "Nothing matches." });
                 return;
             }
-            let list = LongList::new(ui, "telemetry_events", [events.len(), FIRST_EVENTS]);
+            let list = LongList::new(ui, "telemetry_events", [events.len(), lines_in_view(ui, EVENT_HEIGHT, FIRST_EVENTS)]);
             list_lines(ui, |ui| {
                 for event in events.iter().take(list.shown(ui))
                 {
@@ -140,28 +175,33 @@ impl ManagerWindow
                 told(ui, if self.telemetry.mod_history.is_empty() { "No mod took part in a run yet." } else { "No mod matches." });
                 return;
             }
-            let list = LongList::new(ui, "telemetry_mods", [rows.len(), FIRST_MODS]);
+            let list = LongList::new(ui, "telemetry_mods", [rows.len(), lines_in_view(ui, MOD_HEIGHT, FIRST_MODS)]);
             let shown = list.shown(ui);
+            // A column of nothing but zeros tells nothing.
+            let columns: Vec<ModColumn> =
+                MOD_COLUMNS.into_iter().filter(|(_, figure)| return self.telemetry.mod_history.iter().any(|row| return figure(row) > 0)).collect();
+            // cast: allow the columns are a handful
+            let gaps = columns.len().saturating_add(1) as f32;
             egui::ScrollArea::horizontal().id_salt("telemetry_mods").show(ui, |ui| {
                 // The room that is left goes between the columns, by what they took a frame ago.
                 let kept = ui.id().with("telemetry_mods_width");
                 let taken: Option<f32> = ui.data(|data| return data.get_temp(kept));
                 let spare = taken.map_or(0.0, |taken| return ui.available_width() - taken);
-                let between = (spare / GAPS_BETWEEN).clamp(LEAST_BETWEEN, MOST_BETWEEN);
-                let grid = egui::Grid::new("telemetry_mod_history").num_columns(8).striped(true).spacing([between, 8.0]).show(ui, |ui| {
+                let between = (spare / gaps).clamp(LEAST_BETWEEN, MOST_BETWEEN);
+                let grid = egui::Grid::new("telemetry_mod_history").num_columns(columns.len().saturating_add(2)).striped(true).spacing([between, 8.0]).show(ui, |ui| {
                     ui.label(theme::muted(ui, "Mod"));
-                    for title in ["Imports", "Runs", "Installs", "Copied", "Overwritten", "Issues"]
+                    for (title, _) in &columns
                     {
-                        figure_cell(ui, theme::muted(ui, title));
+                        figure_cell(ui, theme::muted(ui, *title));
                     }
                     ui.label(theme::muted(ui, "Last seen"));
                     ui.end_row();
                     for row in rows.iter().take(shown)
                     {
                         ui.label(self.name_of_mod(&row.id)).on_hover_text(&row.id);
-                        let issues = row.missing_sources.saturating_add(row.blocked_bootstrap);
-                        for count in [row.imports, row.runs, row.installs, row.copied_files, row.overwritten_files, issues]
+                        for (_, figure) in &columns
                         {
+                            let count = figure(row);
                             // A nothing is quiet, so the figures stand out.
                             let color = if count == 0 { colors(ui).faint } else { colors(ui).text };
                             figure_cell(ui, egui::RichText::new(count.to_string()).color(color));
@@ -170,7 +210,7 @@ impl ManagerWindow
                         ui.end_row();
                     }
                 });
-                let taken = grid.response.rect.width() - between * GAPS_BETWEEN;
+                let taken = grid.response.rect.width() - between * gaps;
                 ui.data_mut(|data| data.insert_temp(kept, taken));
             });
             list.more_button(ui);

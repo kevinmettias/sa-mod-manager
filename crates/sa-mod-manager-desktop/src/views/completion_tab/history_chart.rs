@@ -6,6 +6,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos
 use super::super::cards::{card, heading};
 use super::super::local_datetime;
 use super::super::icons::{Icon, icon_button};
+use super::super::moments::day_of;
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
 use crate::workspace::{HistoryProgress, ProgressAtSave, SaveHistory};
 
@@ -554,11 +555,6 @@ fn left_out(ui: &mut egui::Ui, progress: &HistoryProgress)
             }
         }
     });
-}
-
-fn day_of(unix: u64) -> String
-{
-    return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
 }
 
 /// The chart in words, for who does not see it.

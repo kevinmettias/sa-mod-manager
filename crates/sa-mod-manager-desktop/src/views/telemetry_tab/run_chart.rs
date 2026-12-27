@@ -1,0 +1,195 @@
+//! The runs of the game beside each other: how long each lasted and how it
+//! ended, so that a row of crashes is seen at a glance.
+
+use eframe::egui::{self, Color32, CornerRadius, FontId, Rect, Sense, Stroke, pos2, vec2};
+use super::super::icons::Icon;
+use super::super::moments::{day_of, lasting};
+use super::super::page_parts::titled_card;
+use super::super::local_datetime;
+use super::super::super::window::PlayedRun;
+use crate::theme::{self, colors};
+
+const CHART_HEIGHT: f32 = 132.0;
+/// The room for the lengths at the left, and for the days below.
+const AXIS_WIDTH: f32 = 52.0;
+const DAYS_HEIGHT: f32 = 20.0;
+/// The room over the longest bar.
+const HEADROOM: f32 = 8.0;
+
+const MOST_BAR: f32 = 38.0;
+/// From one bar to the next at the least. Runs that do not fit are left out, the oldest first.
+const LEAST_STEP: f32 = 9.0;
+const MOST_STEP: f32 = 80.0;
+/// The part of a step that the bar takes.
+const BAR_SHARE: f32 = 0.7;
+/// A run of a few seconds is still to be seen, and to be pointed at.
+const LEAST_BAR: f32 = 5.0;
+
+/// The room a day keeps from the one before it.
+const DAY_ROOM: f32 = 14.0;
+
+/// The lengths that the lines can be apart, in seconds, and how many lines there are at the most.
+const STEPS: [u32; 9] = [60, 300, 600, 1200, 1800, 3600, 7200, 14400, 28800];
+const MOST_LINES: u32 = 4;
+
+/// How far apart the lines are for a longest run of so many seconds.
+fn step_for(longest: u32) -> u32
+{
+    let fits = |step: &u32| return longest.div_ceil((*step).max(1)) <= MOST_LINES;
+    return STEPS.into_iter().find(fits).unwrap_or(longest.div_ceil(MOST_LINES)).max(1);
+}
+
+fn seconds_of(run: &PlayedRun) -> u32
+{
+    return run.lasted.map_or(0, |lasted| return u32::try_from(lasted).unwrap_or(u32::MAX));
+}
+
+/// `Played 5 h 12 min in all, 58 min at the longest`.
+fn in_all(runs: &[PlayedRun]) -> Option<String>
+{
+    let lengths = || return runs.iter().filter_map(|run| return run.lasted);
+    let longest = lengths().max()?;
+    let whole = lengths().fold(0_u64, u64::saturating_add);
+    return Some(format!("{} in all, {} at the longest", lasting(whole), lasting(longest)));
+}
+
+/// The card with a bar for each run, the last at the right.
+pub(super) fn run_chart(ui: &mut egui::Ui, runs: &[PlayedRun])
+{
+    let Some(in_all) = in_all(runs) else
+    {
+        return;
+    };
+    titled_card(ui, Icon::Telemetry, "How long you played", |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 14.0;
+            ui.label(theme::muted(ui, in_all));
+            let [played, ended_badly] = [colors(ui).accent, colors(ui).danger];
+            legend(ui, played, "ended well");
+            if runs.iter().any(|run| return run.has_failed)
+            {
+                legend(ui, ended_badly, "ended badly");
+            }
+        });
+        let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), CHART_HEIGHT), Sense::hover());
+        bars(ui, area, runs);
+    });
+}
+
+fn legend(ui: &mut egui::Ui, color: Color32, words: &str)
+{
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        let (spot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
+        ui.painter().rect_filled(spot, 2.5, color);
+        ui.label(theme::muted(ui, words));
+    });
+}
+
+fn bars(ui: &mut egui::Ui, area: Rect, runs: &[PlayedRun])
+{
+    let ground = Rect::from_min_max(pos2(area.left() + AXIS_WIDTH, area.top()), pos2(area.right(), area.bottom() - DAYS_HEIGHT));
+    // cast: allow the number of runs is far below what an f32 counts
+    let fitting = (ground.width() / LEAST_STEP).max(1.0) as usize;
+    let shown = runs.get(runs.len().saturating_sub(fitting)..).unwrap_or(runs);
+    let longest = shown.iter().map(seconds_of).max().unwrap_or(0).max(1);
+    let line_step = step_for(longest);
+    // cast: allow a length in seconds needs no more precision than f32
+    let height_of = |seconds: u32| return (ground.height() - HEADROOM) * (seconds as f32 / longest as f32);
+    let colors = colors(ui);
+    let font = FontId::proportional(theme::TINY_SIZE);
+    let painter = ui.painter().clone();
+    for seconds in (0..=longest).step_by(usize::try_from(line_step).unwrap_or(usize::MAX))
+    {
+        let height = ground.bottom() - height_of(seconds);
+        painter.hline(ground.x_range(), height, Stroke::new(1.0_f32, theme::mixed(colors.surface, colors.line, 0.8)));
+        if seconds > 0
+        {
+            let words = lasting(u64::from(seconds));
+            painter.text(pos2(ground.left() - 8.0, height), egui::Align2::RIGHT_CENTER, words, font.clone(), colors.muted);
+        }
+    }
+    // cast: allow as above
+    let step = (ground.width() / shown.len().max(1) as f32).clamp(LEAST_STEP, MOST_STEP);
+    let half = (step * BAR_SHARE).min(MOST_BAR) / 2.0;
+    let mut day_before = String::new();
+    let mut days_end = f32::NEG_INFINITY;
+    let mut left = ground.left() + 4.0;
+    for (index, run) in shown.iter().enumerate()
+    {
+        let middle = left + step / 2.0;
+        left += step;
+        let place = Rect::from_x_y_ranges((middle - step / 2.0)..=(middle + step / 2.0), ground.y_range());
+        let response = ui.interact(place, ui.id().with(("run_bar", run.created_unix, index)), Sense::hover());
+        let near = ui.ctx().animate_bool(response.id, response.hovered());
+        if near > 0.0
+        {
+            painter.rect_filled(place, 4.0, colors.hovered.gamma_multiply(near));
+        }
+        let color = match (run.lasted, run.has_failed)
+        {
+            (_, true) => colors.danger,
+            (Some(_), false) => colors.accent,
+            (None, false) => colors.faint,
+        };
+        let height = height_of(seconds_of(run)).max(LEAST_BAR);
+        let bar = Rect::from_min_max(pos2(middle - half, ground.bottom() - height), pos2(middle + half, ground.bottom()));
+        // Rounded at the top only: a bar stands on the line.
+        let corner = CornerRadius { nw: 3, ne: 3, sw: 0, se: 0 };
+        painter.rect_filled(bar, corner, theme::mixed(color, colors.text, 0.25 * near));
+        response.on_hover_ui(|ui| {
+            ui.strong(&run.told);
+            ui.label(&run.profile);
+            ui.weak(local_datetime(run.created_unix));
+        });
+
+        let day = day_of(run.created_unix);
+        if day != day_before
+        {
+            let words = painter.layout_no_wrap(day.clone(), font.clone(), colors.muted);
+            let start = middle - half;
+            if start > days_end + DAY_ROOM && start + words.size().x <= ground.right()
+            {
+                days_end = start + words.size().x;
+                painter.galley(pos2(start, ground.bottom() + 5.0), words, colors.muted);
+            }
+            day_before = day;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn run(lasted: Option<u64>, has_failed: bool) -> PlayedRun
+    {
+        return PlayedRun { created_unix: 1_790_000_000, profile: "Main".to_string(), lasted, has_failed, told: "Played".to_string() };
+    }
+
+    #[test]
+    fn a_few_lines_reach_over_the_longest_run()
+    {
+        assert_eq!(step_for(7), 60);
+        assert_eq!(step_for(58 * 60), 1200, "20, 40 min");
+        assert_eq!(step_for(5 * 3600), 7200);
+        for longest in [1_u32, 59, 61, 3599, 86_400, 900_000]
+        {
+            assert!(longest.div_ceil(step_for(longest)) <= MOST_LINES, "{longest}");
+        }
+    }
+
+    #[test]
+    fn runs_without_a_length_are_drawn_and_counted_out()
+    {
+        assert_eq!(in_all(&[run(None, false)]), None, "nothing is known of how long");
+        let runs = [run(Some(7), true), run(None, false), run(Some(3480), false)];
+        assert_eq!(in_all(&runs).as_deref(), Some("58 min in all, 58 min at the longest"));
+        let context = egui::Context::default();
+        let drawn = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |ui| run_chart(ui, &runs));
+        });
+        assert!(!drawn.shapes.is_empty());
+    }
+}

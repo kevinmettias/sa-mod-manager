@@ -88,7 +88,7 @@ pub(super) use self::confirmation::{PendingConfirm, ConfirmAction};
 pub(super) use self::background_task::{BackgroundTask, TaskResult};
 pub(super) use self::game_runs::{ActiveRun, PendingRunRecord, PendingRunStatus};
 pub(super) use self::readme_proposal::{ReadmeProposal, ReadmeProposalState};
-pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, export_telemetry_summary};
+pub(super) use self::telemetry::{TelemetrySummary, TelemetryEvent, ModTelemetry, PlayedRun, export_telemetry_summary};
 use self::telemetry::load_telemetry_summary;
 
 /// A window size is a width and a height.

@@ -1,7 +1,7 @@
 //! Scanning library import manifests and install/run journals into the telemetry summary's per-mod rows and recent events.
 
 use crate::views::moments::lasting;
-use super::{Path, TelemetrySummary, AppError, fs, read_import_manifest, TelemetryEvent, read_capped, read_run_outcome_for_journal, RUN_RESULT_LAUNCH_FAILED, file_name, RunOutcome, unescape_value, RUN_RESULT_SUCCESS, ModTelemetry};
+use super::{Path, TelemetrySummary, AppError, fs, read_import_manifest, TelemetryEvent, read_capped, read_run_outcome_for_journal, RUN_RESULT_LAUNCH_FAILED, file_name, RunOutcome, unescape_value, RUN_RESULT_SUCCESS, ModTelemetry, PlayedRun};
 
 /// The UI reads a log file up to 64 MiB and renders milliseconds as seconds.
 pub(in crate::window) const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
@@ -111,6 +111,13 @@ pub(in crate::window) fn load_journal_telemetry(
             accumulate_journal_file_counts(summary, &text);
             let has_failed = outcome.as_ref().is_some_and(|record| return record.result != RUN_RESULT_SUCCESS && record.exit_code.is_some());
             summary.bad_ends = summary.bad_ends.saturating_add(usize::from(has_failed));
+            summary.runs.push(PlayedRun {
+                created_unix,
+                profile: title.clone(),
+                lasted: outcome.as_ref().and_then(|record| return record.duration_ms).map(|length| return length / MILLIS_PER_SECOND),
+                has_failed,
+                told: outcome.as_ref().map_or_else(|| return "It is not known how it ended".to_string(), outcome_status_phrase),
+            });
             summary.recent_events.push(TelemetryEvent {
                 created_unix,
                 kind: "run".to_string(),
