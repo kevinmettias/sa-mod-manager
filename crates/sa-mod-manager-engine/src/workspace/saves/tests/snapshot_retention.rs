@@ -1,6 +1,7 @@
 //! Tests of snapshot retention: pruning order, foreign directories and other profiles' snapshots.
 
 use crate::prelude::FixtureValue;
+use crate::reporting::local_day;
 use crate::workspace::saves_reconstruction::{SnapshotOrigin, list_save_snapshots, restore_save_snapshot};
 use super::super::snapshot::write_snapshot_manifest;
 use super::*;
@@ -171,14 +172,19 @@ fn write_empty_snapshot(backups: &Path, created_unix: u64, sequence: &str)
 #[test]
 fn of_the_days_before_the_retention_the_last_snapshot_stays()
 {
-    const DAY: u64 = 86_400;
-    const FIRST_DAY: u64 = 20_000;
+    const HOUR: u64 = 3_600;
+    const SOME_DAY: u64 = 20_000 * 24 * HOUR;
+    // The days are those of the player, wherever this runs.
+    let midnight = (1..=96u64)
+        .map(|quarter| return SOME_DAY.saturating_add(quarter.saturating_mul(HOUR / 4)))
+        .find(|time| return local_day(*time) != local_day(time.saturating_sub(HOUR / 4)))
+        .fixture("a day begins within a day");
     let root = crate::test_support::test_fixture_root("save-prune-days");
     let backups = root.join("backups");
     // Three on each of forty days.
-    let taken: Vec<(u64, u64)> = (0..40u64).flat_map(|day| return [1u64, 2, 3].map(|hour| return (day, hour))).collect();
+    let taken: Vec<(u64, u64)> = (0..40u64).flat_map(|day| return [2u64, 12, 21].map(|hour| return (day, hour))).collect();
     let at = |(day, hour): (u64, u64)| {
-        return FIRST_DAY.saturating_add(day).saturating_mul(DAY).saturating_add(hour.saturating_mul(3_600));
+        return midnight.saturating_add(day.saturating_mul(24).saturating_add(hour).saturating_mul(HOUR));
     };
     for snapshot in &taken
     {
@@ -193,8 +199,8 @@ fn of_the_days_before_the_retention_the_last_snapshot_stays()
         .collect();
     // The newest four are all of the last day and the last of the day before;
     // thirty days before that have their last one.
-    let mut expected: Vec<(u64, u64)> = (8..38u64).map(|day| return (day, 3)).collect();
-    expected.extend([(38, 3), (39, 1), (39, 2), (39, 3)]);
+    let mut expected: Vec<(u64, u64)> = (8..38u64).map(|day| return (day, 21)).collect();
+    expected.extend([(38, 21), (39, 2), (39, 12), (39, 21)]);
     assert_eq!(kept, expected);
     prune_snapshots(&scope, 4, None).fixture("prune again");
     assert_eq!(fs::read_dir(&backups).fixture("list").count(), expected.len(), "nothing more goes");

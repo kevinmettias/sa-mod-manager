@@ -58,6 +58,11 @@ fn place(name: &str) -> SavePlace
 /// A set that holds each of these saves in a revision of its own.
 fn history_of(saves: &[(&str, u64)], edited: &str) -> SaveHistory
 {
+    return history_with(saves, edited, &[], Vec::new());
+}
+
+fn history_with(saves: &[(&str, u64)], edited: &str, taken_back: &[&str], went_back: Vec<WentBack>) -> SaveHistory
+{
     let revisions = saves.iter().rev().map(|(name, written_unix)| {
         return SetRevisionSaves {
             id: format!("revision of {name}"),
@@ -71,6 +76,8 @@ fn history_of(saves: &[(&str, u64)], edited: &str) -> SaveHistory
         set: "main".to_string(),
         revisions: revisions.collect(),
         edited: BTreeSet::from([PathBuf::from(edited)]),
+        taken_back: taken_back.iter().map(PathBuf::from).collect(),
+        went_back,
     };
     return SaveHistory::of_set(&set, Path::new("X:/no-such-game"));
 }
@@ -264,6 +271,77 @@ fn a_short_new_game_does_not_cut_into_a_playthrough()
     assert_eq!(before("a102").as_deref(), Some("a100"), "not the new game between them");
     assert_eq!(before("b9").as_deref(), Some("b3"));
     assert_eq!(before("b3"), None, "nothing leads up to the new game");
+}
+
+/// The save before `name`, by the history.
+fn before(history: &SaveHistory, name: &str) -> Option<String>
+{
+    let shown = played(name);
+    let read = |place: &SavePlace| return Ok(Arc::new(played(&place.file_name())));
+    let found = save_before(history, ShownSave { place: Some(&place(name)), reading: &shown }, read);
+    return found.map(|(kept, _)| return kept.place.file_name());
+}
+
+#[test]
+fn an_edit_that_was_taken_back_is_no_step_on_the_way()
+{
+    let saves = [("a40", 10), ("a50", 20), ("a42", 30)];
+    let history = history_with(&saves, "a50", &["a50"], Vec::new());
+    assert_eq!(before(&history, "a42").as_deref(), Some("a40"));
+    let shown = played("a42");
+    let (names, progress) = story_of(&history, ShownSave { place: Some(&place("a42")), reading: &shown });
+    assert_eq!(names, ["a40", "a42"]);
+    let left: Vec<&str> = progress.left_out.iter().map(|left| return left.reason.as_str()).collect();
+    assert_eq!(left, [TAKEN_BACK]);
+    // The user can look at it all the same.
+    let shown = played("a50");
+    let (names, _) = story_of(&history, ShownSave { place: Some(&place("a50")), reading: &shown });
+    assert!(names.contains(&"a50".to_string()));
+}
+
+#[test]
+fn saves_from_after_the_one_the_player_went_back_to_are_left_behind()
+{
+    // After the save of second 30 the one of second 10 was put back.
+    let back = WentBack { to_unix: 10, at_unix: 30 };
+    let saves = [("a40", 10), ("a44", 20), ("a48", 30), ("a42", 40)];
+    let history = history_with(&saves, "", &[], vec![back]);
+    assert_eq!(before(&history, "a42").as_deref(), Some("a40"));
+    assert_eq!(before(&history, "a48").as_deref(), Some("a44"), "that way had its own steps");
+    for (name, expected) in [("a42", ["a40", "a42"].as_slice()), ("a40", &["a40", "a42"]), ("a48", &["a40", "a44", "a48"])]
+    {
+        let shown = played(name);
+        let (names, _) = story_of(&history, ShownSave { place: Some(&place(name)), reading: &shown });
+        assert_eq!(names, expected, "from {name}");
+    }
+    // Going back was undone: the saves from before it were put back at 35.
+    let undone = history_with(&saves, "", &[], vec![back, WentBack { to_unix: 30, at_unix: 35 }]);
+    let shown = played("a48");
+    let (names, _) = story_of(&undone, ShownSave { place: Some(&place("a48")), reading: &shown });
+    assert_eq!(names, ["a40", "a44", "a48", "a42"]);
+}
+
+#[test]
+fn another_game_saved_over_an_edited_save_is_another_playthrough()
+{
+    let kept = |content: &str, is_edited: bool| {
+        return KeptSave {
+            place: SavePlace::File(PathBuf::from("X:/saves/slot")),
+            written_unix: 10,
+            content: PathBuf::from(content),
+            identity: content.to_string(),
+            is_edited,
+            is_taken_back: false,
+        };
+    };
+    let history = history_of(&[], "");
+    let (mine, edited, other) = (played("a60"), played("b61"), played("b2"));
+    let (first, second, third) = (kept("first", false), kept("second", true), kept("third", false));
+    let first = Step::new(&mine, Some(&first), &history);
+    let second = Step::new(&edited, Some(&second), &history);
+    let third = Step::new(&other, Some(&third), &history);
+    assert!(first.can_lead_to(&second), "an edit may take anything back");
+    assert!(!second.can_lead_to(&third), "a new game in its slot does not go on from it");
 }
 
 #[test]

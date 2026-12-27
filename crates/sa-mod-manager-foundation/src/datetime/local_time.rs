@@ -44,6 +44,14 @@ pub fn local_datetime(unix_secs: u64) -> String
     });
 }
 
+/// The day of a moment in the time zone of this computer: year, month and day.
+pub fn local_day(unix_secs: u64) -> Option<(i64, u32, u32)>
+{
+    let moment = Moment::in_utc(unix_secs)?;
+    let moment = in_this_time_zone(moment).unwrap_or(moment);
+    return Some((moment.year, moment.month, moment.day));
+}
+
 /// `SYSTEMTIME` of the Windows API.
 #[cfg(windows)]
 #[repr(C)]
@@ -125,6 +133,7 @@ mod tests
         let local = in_this_time_zone(utc).expect("a time zone is set");
         assert_eq!((local.year, local.month), (2023, 11));
         assert!(local.day.abs_diff(utc.day) <= 1, "{local:?}");
+        assert_eq!(local_day(SAMPLE), Some((local.year, local.month, local.day)));
         assert_eq!(local.minute.abs_diff(utc.minute) % 15, 0, "zones differ by quarters of an hour");
     }
 }

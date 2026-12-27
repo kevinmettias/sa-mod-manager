@@ -6,7 +6,7 @@ use crate::capabilities::progress::{
     SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist,
 };
 use crate::prelude::{AppError, BTreeSet, Path};
-use super::save_history::{HistorySource, KeptSave, SaveHistory};
+use super::save_history::{HistorySource, KeptSave, SaveHistory, WentBack, is_left_behind};
 use super::save_place::SavePlace;
 use std::sync::Arc;
 
@@ -89,34 +89,43 @@ struct Step<'a>
     /// What the save set says of it. A shown save can be from elsewhere.
     kept: Option<&'a KeptSave>,
     done: usize,
+    went_back: &'a [WentBack],
 }
 
 impl<'a> Step<'a>
 {
-    fn new(reading: &'a SaveReading, kept: Option<&'a KeptSave>) -> Self
+    fn new(reading: &'a SaveReading, kept: Option<&'a KeptSave>, history: &'a SaveHistory) -> Self
     {
-        return Self { reading, kept, done: done_on_the_way(reading.evaluated()) };
+        return Self { reading, kept, done: done_on_the_way(reading.evaluated()), went_back: history.went_back() };
     }
 
     /// An edit may take anything back, and leaves the file its name.
-    fn is_edit_of(&self, other: &Self) -> bool
+    fn is_edited_to(&self, later: &Self) -> bool
     {
-        return self.kept.zip(other.kept).is_some_and(|(this, other)| {
-            return (this.is_edited || other.is_edited) && this.place.slot() == other.place.slot();
+        return self.kept.zip(later.kept).is_some_and(|(this, later)| {
+            return later.is_edited && this.place.slot() == later.place.slot();
         });
+    }
+
+    /// Whether the player went back to a save from before this one, and only
+    /// then on to `later`.
+    fn is_left_behind(&self, later: &Self) -> bool
+    {
+        return self.kept.zip(later.kept).is_some_and(|(this, later)| return is_left_behind(self.went_back, this, later));
     }
 
     /// Whether the player can have gone on from this save to `later`.
     fn can_lead_to(&self, later: &Self) -> bool
     {
-        return self.is_edit_of(later) || can_lead_to(self.reading.evaluated(), later.reading.evaluated());
+        return !self.is_left_behind(later)
+            && (self.is_edited_to(later) || can_lead_to(self.reading.evaluated(), later.reading.evaluated()));
     }
 
     /// Whether nothing else can lie between this save and `later`.
     fn is_shortly_before(&self, later: &Self) -> bool
     {
         let is_short = later.done.saturating_sub(self.done) <= SHORT_WAY;
-        return self.is_edit_of(later) || (is_short && self.can_lead_to(later));
+        return (is_short || self.is_edited_to(later)) && self.can_lead_to(later);
     }
 
     /// Whether the player went on from this save to `later`. A game that was
@@ -157,7 +166,12 @@ fn in_one_playthrough(steps: &[Step<'_>], shown: usize) -> Vec<bool>
     nearest = shown;
     for later in shown.saturating_add(1)..steps.len()
     {
-        if goes_on(nearest, later)
+        // The player went back to a save from before this one, and on from there.
+        let is_left_behind = steps.get(later).zip(steps.get(nearest)).is_some_and(|(step, nearest)| {
+            let after = steps.get(later..).unwrap_or_default();
+            return after.iter().any(|newer| return step.is_left_behind(newer) && nearest.can_lead_to(newer));
+        });
+        if !is_left_behind && goes_on(nearest, later)
         {
             members.insert(later);
             nearest = later;
@@ -166,9 +180,11 @@ fn in_one_playthrough(steps: &[Step<'_>], shown: usize) -> Vec<bool>
     return (0..steps.len()).map(|index| return members.contains(&index)).collect();
 }
 
-/// How many saves are read to find the one before. A save set of a game with
-/// episodes holds the saves of all of them.
+/// How many saves of the same checklist are held against a save to find the one
+/// before it, and how many are read for that. A save set of a game with episodes
+/// holds the saves of all of them.
 const LOOKED_AT: usize = 16;
+const READ_AT_MOST: usize = 80;
 
 /// The save the player had before the shown one of the history, with its
 /// checklist. Those of another game or playthrough and those that cannot be
@@ -182,10 +198,10 @@ pub fn save_before(
     let content = history.content_of(shown.place?)?;
     let timeline = history.saves();
     let at = timeline.iter().position(|kept| return kept.content == content)?;
-    let own = Step::new(shown.reading, timeline.get(at));
+    let own = Step::new(shown.reading, timeline.get(at), history);
     // The newest first. Once one is surely the save before, none older counts.
     let mut older: Vec<ReadSave> = Vec::new();
-    for kept in timeline.iter().take(at).rev().take(LOOKED_AT)
+    for kept in timeline.iter().take(at).rev().filter(|kept| return !kept.is_taken_back).take(READ_AT_MOST)
     {
         let Ok(reading) = read(&kept.place) else
         {
@@ -195,23 +211,23 @@ pub fn save_before(
         {
             continue;
         }
-        let is_the_one = Step::new(&reading, Some(kept)).is_shortly_before(&own);
+        let is_the_one = Step::new(&reading, Some(kept), history).is_shortly_before(&own);
         older.push(ReadSave { kept: kept.clone(), reading });
-        if is_the_one
+        if is_the_one || older.len() >= LOOKED_AT
         {
             break;
         }
     }
-    let steps: Vec<Step<'_>> = older.iter().map(ReadSave::step).collect();
+    let steps: Vec<Step<'_>> = older.iter().map(|save| return save.step(history)).collect();
     let found = steps.iter().position(|step| return step.goes_on_to(&own, &steps))?;
     return older.into_iter().nth(found).map(|save| return (save.kept, save.reading));
 }
 
 impl ReadSave
 {
-    fn step(&self) -> Step<'_>
+    fn step<'a>(&'a self, history: &'a SaveHistory) -> Step<'a>
     {
-        return Step::new(&self.reading, Some(&self.kept));
+        return Step::new(&self.reading, Some(&self.kept), history);
     }
 }
 
@@ -248,6 +264,7 @@ pub struct HistoryProgress
 /// Why a save is no point of the line.
 const OTHER_GAME: &str = "of another game or episode";
 const OTHER_PLAYTHROUGH: &str = "of another playthrough";
+const TAKEN_BACK: &str = "an edit that was taken back";
 
 /// The save whose story is told.
 #[derive(Clone, Copy, Debug)]
@@ -272,8 +289,14 @@ impl HistoryProgress
     {
         let mut progress = Self::default();
         let mut saves: Vec<ReadSave> = Vec::new();
+        let content = shown.place.and_then(|save| return history.content_of(save));
         for kept in history.saves().iter().cloned()
         {
+            if kept.is_taken_back && Some(kept.content.as_path()) != content
+            {
+                progress.left_out.push(LeftOutSave { kept, reason: TAKEN_BACK.to_string() });
+                continue;
+            }
             match read(&kept)
             {
                 Ok(reading) if reading.kind == shown.reading.kind => saves.push(ReadSave { kept, reading }),
@@ -281,11 +304,10 @@ impl HistoryProgress
                 Err(reason) => progress.left_out.push(LeftOutSave { kept, reason }),
             }
         }
-        let content = shown.place.and_then(|save| return history.content_of(save));
         let at = saves.iter().position(|save| return Some(save.kept.content.as_path()) == content);
-        let steps: Vec<Step<'_>> = saves.iter().map(ReadSave::step).collect();
+        let steps: Vec<Step<'_>> = saves.iter().map(|save| return save.step(history)).collect();
         let at = at.or_else(|| {
-            let own = Step::new(shown.reading, None);
+            let own = Step::new(shown.reading, None, history);
             return steps.iter().rposition(|step| return step.goes_on_to(&own, &steps));
         });
         let belong = at.map_or_else(|| return vec![false; steps.len()], |at| return in_one_playthrough(&steps, at));

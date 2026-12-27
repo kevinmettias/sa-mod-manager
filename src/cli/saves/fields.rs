@@ -181,7 +181,7 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
                 .map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
             (path, bytes, None)
         }
-        None => save_to_play_on(&default_game_root_path())?,
+        None => save_to_play_on(&game.clone().unwrap_or_else(default_game_root_path))?,
     };
     let opened = OpenedSave { path: &path, bytes: &bytes, in_set: in_set.as_ref() };
     match resolve_save_command_route(&path, &bytes, game.as_deref())?

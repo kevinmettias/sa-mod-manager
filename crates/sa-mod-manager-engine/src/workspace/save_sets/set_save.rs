@@ -10,9 +10,18 @@ use super::object_store::ensure_save_object;
 use super::revision_store::unique_suffix;
 use crate::prelude::{state_directory, write_bytes_atomic};
 use crate::workspace::content_identity::sha256_bytes;
+use crate::workspace::save_editing::taking_back::{EditStep, is_taking_back, standing_edit};
 
 /// The source of a revision that an edit in the manager made.
 pub(crate) const EDITED_REVISION: &str = "edited";
+
+/// What an edit makes of a save, and its time when that is not now.
+#[derive(Clone, Copy)]
+struct EditedFile<'b>
+{
+    bytes: &'b [u8],
+    saved_at: Option<u64>,
+}
 
 /// A save file of one revision of a save set.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -94,7 +103,8 @@ impl SetSave
         };
         let edited_save = Self { file, ..self.clone() };
         let work = state_directory(&self.game_root).join("tmp").join(format!("save-edit-{}", unique_suffix()));
-        let stored = self.store_edit(&parent, &edited_save, edited, reason, &work);
+        let saved_at = is_taking_back(reason).then(|| return edited_save.time_of(&index.revisions, edited)).flatten();
+        let stored = self.store_edit(&parent, &edited_save, EditedFile { bytes: edited, saved_at }, reason, &work);
         if work.is_dir()
             && let Err(error) = fs::remove_dir_all(&work)
         {
@@ -112,32 +122,29 @@ impl SetSave
     }
 
     /// The edit that gave this save its content, as its revision, and the save as
-    /// it was before. `None` when the game wrote it. Edits whose reason
-    /// `is_left_out` do not count.
-    pub(crate) fn edit_that_made_it(
-        &self,
-        is_left_out: fn(&str) -> bool,
-    ) -> Result<Option<(SaveSetRevision, Self)>, AppError>
+    /// it was before. `None` when the game wrote it.
+    pub(crate) fn edit_that_made_it(&self) -> Result<Option<(SaveSetRevision, Self)>, AppError>
     {
         let index = read_save_set_index(&self.game_root, &self.set)?;
         let in_revision = |id: &str| return index.revisions.iter().find(|revision| return revision.id == id);
         let own = in_revision(&self.revision).ok_or_else(|| return self.gone())?;
         let content = &self.manifest_in(own).ok_or_else(|| return self.gone())?.sha256;
-        for revision in index.revisions.iter().rev().filter(|revision| return revision.source == EDITED_REVISION)
-        {
-            let has_it = self.manifest_in(revision).is_some_and(|file| return file.sha256 == *content);
-            let Some(parent) = revision.parent.as_deref().and_then(in_revision).filter(|_| return has_it) else
-            {
-                continue;
-            };
-            let before = self.before_edit(parent, revision).filter(|before| return before.sha256 != *content);
-            if let Some(before) = before.filter(|_| return !is_left_out(&revision.reason))
-            {
-                let before = Self { revision: parent.id.clone(), file: before.path.clone(), ..self.clone() };
-                return Ok(Some((revision.clone(), before)));
-            }
-        }
-        return Ok(None);
+        let edits = index.revisions.iter().filter(|revision| return revision.source == EDITED_REVISION);
+        let steps = edits.filter_map(|revision| {
+            let after = self.manifest_in(revision)?;
+            let parent = in_revision(revision.parent.as_deref()?)?;
+            let before = self.before_edit(parent, revision)?;
+            return Some(EditStep {
+                before: before.sha256.clone(),
+                after: after.sha256.clone(),
+                is_taking_back: is_taking_back(&revision.reason),
+                what: (revision, parent, before),
+            });
+        });
+        return Ok(standing_edit(steps, content).map(|(revision, parent, before)| {
+            let before = Self { revision: parent.id.clone(), file: before.path.clone(), ..self.clone() };
+            return (revision.clone(), before);
+        }));
     }
 
     /// This save in the revision an edit started from. The edit may have given it
@@ -160,13 +167,21 @@ impl SetSave
         return files_of(parent)?.iter().find(|file| return !kept.contains(&file.path.as_str()));
     }
 
+    /// The time that a revision has for this save with this content.
+    fn time_of(&self, revisions: &[SaveSetRevision], content: &[u8]) -> Option<u64>
+    {
+        let sha256 = sha256_bytes(content);
+        let with_it = revisions.iter().filter_map(|revision| return self.manifest_in(revision));
+        return with_it.filter(|file| return file.sha256 == sha256).find_map(|file| return file.mtime_unix_nanos);
+    }
+
     /// Store the parent's files with the edited save among them. `work` is a
     /// folder that looks like the save folder with only that save in it.
     fn store_edit(
         &self,
         parent: &SaveSetRevision,
         edited_save: &Self,
-        edited: &[u8],
+        EditedFile { bytes: edited, saved_at }: EditedFile<'_>,
         reason: &str,
         work: &Path,
     ) -> Result<SaveSetRevision, AppError>
@@ -186,6 +201,10 @@ impl SetSave
         let work_file = work.join(&edited_save.file);
         fs::create_dir_all(crate::reporting::containing_directory(&work_file))?;
         write_bytes_atomic(&work_file, edited)?;
+        if let Some(saved_at) = saved_at
+        {
+            super::set_file_mtime_nanos(&work_file, saved_at)?;
+        }
         *file = SaveFileManifest {
             path: edited_save.file.clone(),
             sha256: sha256_bytes(edited),

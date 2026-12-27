@@ -3,11 +3,11 @@
 //! the history of a profile without a save set is told from.
 
 use crate::prelude::BTreeSet;
+use crate::reporting::local_day;
 use super::{log_warn, ResolvedSavePolicy, AppError, SnapshotScope, Path, fs, PathBuf, SaveSnapshot};
 
 /// Of how many days before the retention the last snapshot stays.
 const DAYS_KEPT: usize = 30;
-const SECONDS_PER_DAY: u64 = 86_400;
 
 /// Prune `profile`'s snapshots to the policy's retention.
 pub fn prune_save_snapshots(
@@ -98,7 +98,7 @@ pub(super) fn prune_snapshots(
     let mut days_before = 0usize;
     for (age, (created_unix, _, path)) in snapshots.into_iter().rev().enumerate()
     {
-        let is_last_of_its_day = days.insert(created_unix / SECONDS_PER_DAY);
+        let is_last_of_its_day = days.insert(local_day(created_unix));
         if age < retention
         {
             continue;

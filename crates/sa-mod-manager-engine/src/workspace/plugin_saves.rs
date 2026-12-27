@@ -504,14 +504,14 @@ pub fn edit_save(
     }));
     notes.extend(codec.verify(&edited)?);
     let destination = output.unwrap_or(source);
+    let reason = edit_reason(edits.iter().map(|(address, _)| return address.as_str()));
     let written = if output.is_some()
     {
-        opened.write_derived(destination, &edited)?
+        opened.write_derived(destination, &edited, &reason)?
     }
     else
     {
-        let addresses = edits.iter().map(|(address, _)| return address.as_str());
-        opened.replace(destination, &edited, backup_dir, &edit_reason(addresses))?
+        opened.replace(destination, &edited, backup_dir, &reason)?
     };
     return Ok(EditReport {
         source: opened.place(),

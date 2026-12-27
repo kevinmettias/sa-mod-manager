@@ -3,10 +3,12 @@
 
 use crate::capabilities::SaveMatcher;
 use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf};
+use crate::workspace::save_editing::taking_back::is_taking_back;
 use crate::workspace::save_sets::{
-    DatedSave, EDITED_REVISION, ListedSetSave, SaveRecency, SaveSetRevision, profile_save_set, read_save_set_index,
-    saves_of_revision,
+    DatedSave, EDITED_REVISION, ListedSetSave, SaveRecency, SaveSetIndex, SaveSetRevision, profile_save_set,
+    read_save_set_index, saves_of_revision,
 };
+use super::save_history::WentBack;
 use super::{SavePolicyOverrides, resolve_save_policy};
 
 /// One revision with saves in it.
@@ -31,6 +33,9 @@ pub struct SetHistory
     pub revisions: Vec<SetRevisionSaves>,
     /// The contents that an edit in the manager made, and no game wrote.
     pub(super) edited: BTreeSet<PathBuf>,
+    /// Those of them whose edit was taken back.
+    pub(super) taken_back: BTreeSet<PathBuf>,
+    pub(super) went_back: Vec<WentBack>,
 }
 
 impl SetHistory
@@ -70,7 +75,8 @@ pub fn profile_set_history(game_root: &Path, profile: &str) -> Result<Option<Set
     let recency = SaveRecency::for_game(game_root);
     let index = read_save_set_index(game_root, &set)?;
     let first_captures = first_captures(&index.revisions);
-    let mut edited = BTreeSet::new();
+    let contents_taken_back = contents_taken_back(&index);
+    let (mut edited, mut taken_back) = (BTreeSet::new(), BTreeSet::new());
     let mut revisions: Vec<SetRevisionSaves> = Vec::new();
     for revision in index.revisions.iter().rev()
     {
@@ -90,6 +96,10 @@ pub fn profile_set_history(game_root: &Path, profile: &str) -> Result<Option<Set
             if first.is_some_and(|first| return first.is_edited)
             {
                 edited.insert(save.content.clone());
+            }
+            if save.sha256_in(revision).is_some_and(|sha256| return contents_taken_back.contains(sha256))
+            {
+                taken_back.insert(save.content.clone());
             }
         }
         let is_active = index.active.as_deref() == Some(revision.id.as_str());
@@ -113,7 +123,62 @@ pub fn profile_set_history(game_root: &Path, profile: &str) -> Result<Option<Set
             saves,
         });
     }
-    return Ok(Some(SetHistory { set, revisions, edited }));
+    let went_back = went_back(&index.revisions);
+    return Ok(Some(SetHistory { set, revisions, edited, taken_back, went_back }));
+}
+
+/// The contents that edits made which were taken back. One the set goes on from
+/// is not among them.
+fn contents_taken_back(index: &SaveSetIndex) -> BTreeSet<&str>
+{
+    let mut taken_back = BTreeSet::new();
+    for revision in index.revisions.iter().filter(|revision| return revision.source == EDITED_REVISION)
+    {
+        let Some(parent) = index.revisions.iter().find(|other| return Some(other.id.as_str()) == revision.parent.as_deref()) else
+        {
+            continue;
+        };
+        let (before, after) = (contents_of(parent), contents_of(revision));
+        if is_taking_back(&revision.reason)
+        {
+            taken_back.extend(before.difference(&after).copied());
+            continue;
+        }
+        for made in after.difference(&before)
+        {
+            taken_back.remove(made);
+        }
+    }
+    let active = index.revisions.iter().find(|revision| return index.active.as_deref() == Some(revision.id.as_str()));
+    for kept in active.map(contents_of).unwrap_or_default()
+    {
+        taken_back.remove(kept);
+    }
+    return taken_back;
+}
+
+fn contents_of(revision: &SaveSetRevision) -> BTreeSet<&str>
+{
+    return revision.roots.iter().flat_map(|root| return root.files.iter().map(|file| return file.sha256.as_str())).collect();
+}
+
+/// When the set went on from another revision than the newest one.
+fn went_back(revisions: &[SaveSetRevision]) -> Vec<WentBack>
+{
+    let mut found = Vec::new();
+    for (at, pair) in revisions.windows(2).enumerate()
+    {
+        let [newest, next] = pair else
+        {
+            continue;
+        };
+        let older = revisions.get(..at).unwrap_or_default();
+        if let Some(from) = older.iter().find(|older| return Some(older.id.as_str()) == next.parent.as_deref())
+        {
+            found.push(WentBack { to_unix: from.captured_unix, at_unix: newest.captured_unix });
+        }
+    }
+    return found;
 }
 
 /// How one content came into the set.

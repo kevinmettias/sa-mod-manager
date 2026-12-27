@@ -280,9 +280,9 @@ impl CompletionPanelState
         }
         self.follow_places(context, install_root);
         let request = source.request(install_root);
-        self.since.follow(context, self.checklist.as_ref(), &request, source.revision());
-        // The chart is about the save on screen: a read of it that runs comes first.
+        // Both are about the save as it is now: a read of it that runs comes first.
         let checklist = self.checklist.as_ref().filter(|_| return !self.load.is_running());
+        self.since.follow(context, checklist, &request, source.revision());
         self.history.follow(context, checklist, &request, source.revision());
     }
 
@@ -426,6 +426,45 @@ mod tests
         source.pick(save);
         let request = source.request(Path::new("X:/no-such-game"));
         return Checklist::read(&request, marks).expect("the package fixture has a checklist");
+    }
+
+    #[test]
+    fn a_save_is_compared_only_when_it_was_read()
+    {
+        let root = crate::test_support::test_fixture_root("completion-panel-overwritten");
+        let save = root.join("GTASAsf1.b");
+        let sample = crate::test_support::repository_root().join("packages/gta-sa/fixtures/progress_fixture.b");
+        fs::copy(sample, &save).expect("copy the sample save");
+        let context = egui::Context::default();
+        let (mut panel, mut source) = (CompletionPanelState::default(), SaveSource::default());
+        source.pick(save);
+        let follow = |panel: &mut CompletionPanelState, source: &SaveSource| panel.follow(&context, source, &root);
+        let wait = |panel: &mut CompletionPanelState, source: &SaveSource| {
+            let until = std::time::Instant::now().checked_add(std::time::Duration::from_secs(60)).expect("a time");
+            while panel.load.is_running() || panel.since.is_loading()
+            {
+                assert!(std::time::Instant::now() < until, "the panel does not come to rest");
+                std::thread::sleep(std::time::Duration::from_millis(5)); // flakiness: allow: it waits for a reader's thread, for a minute at most
+                follow(panel, source);
+            }
+        };
+        follow(&mut panel, &source);
+        wait(&mut panel, &source);
+        assert!(panel.checklist.is_some(), "the save was read");
+
+        // The game saves over it: what is on screen is still the save before.
+        source.read_again();
+        follow(&mut panel, &source);
+        assert!(panel.load.is_running());
+        assert!(!panel.since.is_loading(), "nothing is compared with what was read before");
+        while panel.load.is_running()
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5)); // flakiness: allow: it waits for a reader's thread
+            follow(&mut panel, &source);
+        }
+        assert!(panel.since.is_loading(), "the save that was read now is compared");
+        wait(&mut panel, &source);
+        fs::remove_dir_all(&root).expect("remove the fixture");
     }
 
     #[test]

@@ -62,8 +62,9 @@ impl ManagerWindow
         }
     }
 
-    /// Make the open save what it was before its last edit. Staged edits are
-    /// not written by it and would no longer fit, so it waits until there are none.
+    /// Make the open save what it was before its last edit, which is the one the
+    /// window names. Staged edits are not written by it and would no longer fit,
+    /// so it waits until there are none.
     pub(super) fn save_editor_take_back(&mut self)
     {
         let Some(loaded) = self.save_editor.loaded.as_ref().filter(|_| return self.save_editor.edits.is_empty()) else
@@ -71,7 +72,19 @@ impl ManagerWindow
             return;
         };
         let (opened, source) = (loaded.place.clone(), loaded.path.clone());
-        let taken_back = last_edit(&opened).and_then(|(bytes, edit)| {
+        let found = last_edit(&opened);
+        // The marks on the checklist and the command line write to the save too.
+        if found.as_ref().is_ok_and(|(_, edit)| return *edit != self.save_editor.last_edit)
+        {
+            let name = opened.describe();
+            if self.save_editor_load(opened, source)
+            {
+                self.save_editor.error =
+                    Some(format!("{name} changed since it was opened here, so nothing was taken back; this is what it is now"));
+            }
+            return;
+        }
+        let taken_back = found.and_then(|(bytes, edit)| {
             let edit = edit.ok_or_else(|| {
                 return AppError::Usage(format!("{} was saved again since, so there is no edit to take back", opened.describe()));
             })?;
@@ -266,6 +279,26 @@ mod tests
         assert!(ui.save_editor.message.clone().unwrap_or_default().contains("taken back"), "{:?}", ui.save_editor.error);
         assert_eq!(std::fs::read(&save).expect("read the save"), before);
         assert!(ui.save_editor.last_edit.is_none());
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn only_the_edit_the_window_names_is_taken_back()
+    {
+        let root = fixture_root("editor-take-back-other");
+        let (mut ui, save) = editor_on_sample(&root);
+        ui.save_editor_stage_address("player_info.money", "7");
+        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        // The checklist or the command line writes to the save meanwhile.
+        let bytes = std::fs::read(&save).expect("read the save");
+        let (_, own) = last_edit(&SavePlace::File(save.clone())).expect("read the edit");
+        own.expect("the edit").take_back(&SavePlace::File(save.clone()), &bytes, None).expect("written elsewhere");
+        let now = std::fs::read(&save).expect("read the save");
+        ui.save_editor_handle_action(Some(SaveEditorAction::TakeBack));
+        assert_eq!(std::fs::read(&save).expect("read the save"), now, "nothing was written");
+        let told = ui.save_editor.error.clone().unwrap_or_default();
+        assert!(told.contains("changed since it was opened here"), "{told}");
+        assert!(ui.save_editor.last_edit.is_none(), "it shows the save as it is now");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

@@ -229,12 +229,24 @@ mod tests
         let played = saved("played");
         assert!(since.to_compare(&played, 1).is_some());
         let reading = reading(false);
-        let listed = KeptSave { place: saved("before"), written_unix: 10, content: PathBuf::new(), is_edited: false };
+        let listed = kept("before");
         let shown = Some(against(&reading, &reading, listed, false));
         since.take(Ok(Comparison { shown, is_choice_gone: true }));
         assert!(since.chosen().is_none());
         assert_eq!(since.shown.as_ref().map(|shown| return shown.save.file_name()).as_deref(), Some("before"));
         assert_eq!(since.to_compare(&played, 1), None, "it is compared already");
+    }
+
+    fn kept(name: &str) -> KeptSave
+    {
+        return KeptSave {
+            place: saved(name),
+            written_unix: 10,
+            content: PathBuf::new(),
+            identity: name.to_string(),
+            is_edited: false,
+            is_taken_back: false,
+        };
     }
 
     /// The checklist of a package's sample save, with one tag more or not.
@@ -259,7 +271,7 @@ mod tests
     fn changes_lead_from_the_earlier_save_to_the_later_one()
     {
         let (shown, other) = (reading(false), reading(true));
-        let listed = || return KeptSave { place: saved("other"), written_unix: 10, content: PathBuf::new(), is_edited: false };
+        let listed = || return kept("other");
         let until = against(&shown, &other, listed(), true);
         assert!(until.is_later && until.items.iter().all(|item| return item.is_done));
         assert_eq!(until.items.len(), 1);

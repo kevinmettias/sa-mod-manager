@@ -7,6 +7,7 @@ use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
 use crate::workspace::SetSave;
 use crate::workspace::save_write::{OpenedSave, WrittenSave, damaged_save_error, edit_reason};
 use crate::capabilities::save_layout::encode_field_value;
+use super::beside::keep_beside;
 use super::display::display_field;
 use super::route::SaveRoute;
 
@@ -93,12 +94,18 @@ pub fn edit_layout_save(request: &LayoutPatchRequest<'_>) -> Result<LayoutEditRe
     let destination = renamed_destination(&base_destination, &applied.renames)?;
     let written = if request.options.output.is_some()
     {
-        opened.write_derived(&destination, &applied.bytes)?
+        opened.write_derived(&destination, &applied.bytes, &applied.reason)?
     }
     else
     {
         opened.replace(&destination, &applied.bytes, request.options.backup_dir.as_deref(), &applied.reason)?
     };
+    if let (None, Some(backup)) = (&written.in_set, &written.backup)
+    {
+        let progress = request.route.progress_of(&request.route.interpret(opened.bytes)?)?;
+        let names = progress.as_ref().map(|progress| return progress.companion_names()).unwrap_or_default();
+        keep_beside(opened.path, Path::new(&backup.place), &names);
+    }
     verify_written_layout(request.route, &written)?;
     return Ok(LayoutEditReport {
         source: opened.place(),

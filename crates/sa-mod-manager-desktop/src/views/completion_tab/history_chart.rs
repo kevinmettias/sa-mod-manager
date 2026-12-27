@@ -196,7 +196,7 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
             };
             if !is_newest_shown
             {
-                figure.push_str(" in the newest save");
+                figure.push_str(" in the newest of these");
             }
             let color = line.color(ui.visuals().dark_mode);
             legend_entry(ui, line.name(), &figure, |painter, center| {

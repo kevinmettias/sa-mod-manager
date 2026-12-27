@@ -2,7 +2,7 @@
 
 mod local_time;
 
-pub use local_time::local_datetime;
+pub use local_time::{local_datetime, local_day};
 
 const SECONDS_PER_MINUTE: u64 = 60;
 

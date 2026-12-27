@@ -1,7 +1,7 @@
 //! Reading the files a game keeps beside a save from the place the save itself
 //! was read from: its folder, or the save set revision that holds it.
 
-use crate::prelude::{AppError, Path, fs};
+use crate::prelude::{AppError, BTreeSet, Path, fs, log_warn, write_bytes_atomic};
 use crate::workspace::{DefaultSave, DefaultSaveOrigin};
 use std::io::Read;
 
@@ -25,6 +25,22 @@ pub fn read_beside_default_save(save: &DefaultSave, name: &str) -> Result<Option
         DefaultSaveOrigin::Vault(stored) => stored.read_beside(name),
         DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => read_beside_file(&save.path, name),
     };
+}
+
+/// Keep the files of these names, as they are beside `save`, beside the copy of
+/// it too, so that the copy says as much. The edit does not depend on it.
+pub(super) fn keep_beside(save: &Path, copy: &Path, names: &BTreeSet<&str>)
+{
+    for name in names
+    {
+        let kept = read_beside_file(save, name).and_then(|bytes| {
+            return bytes.map_or(Ok(()), |bytes| return write_bytes_atomic(&copy.with_file_name(name), &bytes));
+        });
+        if let Err(error) = kept
+        {
+            log_warn!("`{name}` is not kept with {}: {error}", copy.display());
+        }
+    }
 }
 
 fn read_if_present(path: &Path) -> Result<Option<Vec<u8>>, AppError>
@@ -52,6 +68,19 @@ mod tests
     use super::*;
     use crate::prelude::{FixtureValue, PathBuf};
     use crate::workspace::{NewSaveSetSource, SaveRootSource, SetSave, create_save_set, read_save_set_index};
+
+    #[test]
+    fn the_copy_of_a_save_has_the_files_beside_it_that_are_there()
+    {
+        let root = crate::test_support::test_fixture_root("keep-beside");
+        let (save, copy) = (root.join("one.sav"), root.join("copies").join("one.sav"));
+        fs::create_dir_all(root.join("copies")).fixture("create a folder");
+        fs::write(root.join("profile.dat"), b"levels").fixture("write the companion");
+        keep_beside(&save, &copy, &BTreeSet::from(["profile.dat", "missing.dat"]));
+        assert_eq!(read_beside_file(&copy, "profile.dat").fixture("read"), Some(b"levels".to_vec()));
+        assert_eq!(read_beside_file(&copy, "missing.dat").fixture("read"), None);
+        fs::remove_dir_all(&root).fixture("remove the fixture");
+    }
 
     fn beside(save: &DefaultSave, name: &str) -> Option<String>
     {

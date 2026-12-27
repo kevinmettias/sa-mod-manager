@@ -5,9 +5,10 @@
 
 use crate::capabilities::SaveMatcher;
 use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf, log_warn, sha256_file};
+use crate::workspace::save_editing::taking_back::is_taking_back;
 use crate::workspace::save_sets::{DatedSave, SaveRecency, file_mtime_nanos};
 use crate::workspace::save_write::edit_log::{KeptEdit, edits_in};
-use crate::workspace::saves_reconstruction::snapshots_of_folder;
+use crate::workspace::saves_reconstruction::{restore_history, snapshots_of_folder};
 use super::save_place::SavePlace;
 use super::set_history::{SetHistory, profile_set_history};
 use super::{ResolvedSavePolicy, SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
@@ -24,8 +25,43 @@ pub struct KeptSave
     pub written_unix: u64,
     /// The file that has its content, the same for every place with that content.
     pub content: PathBuf,
+    /// What tells that content from any other. The file can get another one: the
+    /// game writes over its saves.
+    pub identity: String,
     /// An edit in the manager made it, and not the game.
     pub is_edited: bool,
+    /// That edit was taken back, so the player did not go on from it.
+    pub is_taken_back: bool,
+}
+
+/// The player put older saves back and went on from those: what was saved
+/// between the two times leads to nothing that came later.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WentBack
+{
+    pub(super) to_unix: u64,
+    pub(super) at_unix: u64,
+}
+
+/// Whether the player had gone back to before `earlier` when they went on to
+/// `later`. `went_back` is in the order it happened: going back can itself be
+/// undone, by putting the saves from before it back.
+pub(super) fn is_left_behind(went_back: &[WentBack], earlier: &KeptSave, later: &KeptSave) -> bool
+{
+    let mut seen_from = later.written_unix;
+    for WentBack { to_unix, at_unix } in went_back.iter().rev()
+    {
+        if *at_unix >= seen_from
+        {
+            continue;
+        }
+        if earlier.written_unix > *to_unix
+        {
+            return earlier.written_unix <= *at_unix;
+        }
+        seen_from = *to_unix;
+    }
+    return false;
 }
 
 /// Where the saves of a history come from.
@@ -58,6 +94,7 @@ pub struct SaveHistory
     saves: Vec<KeptSave>,
     /// Which content each place has, those told by an older place too.
     contents: Vec<(SavePlace, PathBuf)>,
+    went_back: Vec<WentBack>,
 }
 
 impl SaveHistory
@@ -71,10 +108,13 @@ impl SaveHistory
                 place: SavePlace::InSet(save.save.clone()),
                 written_unix: save.written_unix,
                 content: save.content.clone(),
+                identity: save.content.to_string_lossy().into_owned(),
                 is_edited: history.edited.contains(&save.content),
+                is_taken_back: history.taken_back.contains(&save.content),
             };
         });
-        return Self::new(HistorySource::Set(history.set.clone()), found.collect(), game_root);
+        let source = HistorySource::Set(history.set.clone());
+        return Self { went_back: history.went_back.clone(), ..Self::new(source, found.collect(), game_root) };
     }
 
     /// The saves in the folder the game writes to and in the backups of it;
@@ -93,8 +133,9 @@ impl SaveHistory
         let mut found = Vec::new();
         let mut keep = |path: PathBuf, sha256: String, written_unix: u64| {
             let is_edited = edited.contains(sha256.as_str());
-            let content = first_with.entry(sha256).or_insert_with(|| return path.clone()).clone();
-            found.push(KeptSave { place: SavePlace::File(path), written_unix, content, is_edited });
+            let content = first_with.entry(sha256.clone()).or_insert_with(|| return path.clone()).clone();
+            let place = SavePlace::File(path);
+            found.push(KeptSave { place, written_unix, content, identity: sha256, is_edited, is_taken_back: false });
         };
         for (directory, backup) in backups.iter().rev()
         {
@@ -107,26 +148,43 @@ impl SaveHistory
                 }
             }
         }
-        for edit in &edits
+        let mut copies = 0usize;
+        for (record, before) in edits.iter().filter_map(|edit| return Some((&edit.record, edit.before.as_ref()?)))
         {
-            if matcher.matches_file_name(game_root, &edit.record.name_before)?
+            copies = copies.saturating_add(1);
+            if matcher.matches_file_name(game_root, &record.name_before)?
             {
-                let written_unix = file_mtime_nanos(&edit.before).map_or(edit.record.edited_unix, |nanos| return nanos / NANOS_PER_SECOND);
-                keep(edit.before.clone(), edit.record.before_sha256.clone(), written_unix);
+                let written_unix = file_mtime_nanos(before).map_or(record.edited_unix, |nanos| return nanos / NANOS_PER_SECOND);
+                keep(before.clone(), record.before_sha256.clone(), written_unix);
             }
         }
+        let mut taken_back = taken_back(&edits);
         for file in scan_saves_for_rules(folder, policy.save_rules().as_ref())?
         {
             let path = PathBuf::from(file.path);
             match sha256_file(&path)
             {
-                Ok(sha256) => keep(path, sha256, file.mtime_unix),
+                Ok(sha256) =>
+                {
+                    taken_back.remove(sha256.as_str());
+                    keep(path, sha256, file.mtime_unix);
+                }
                 // The game may be writing it right now.
                 Err(error) => log_warn!("the save {} is left out of the history: {error}", path.display()),
             }
         }
-        let source = HistorySource::Folder { backups: backups.len().saturating_add(edits.len()) };
-        return Ok((!found.is_empty()).then(|| return Self::new(source, found, game_root)));
+        for save in &mut found
+        {
+            save.is_taken_back = taken_back.contains(save.identity.as_str());
+        }
+        let source = HistorySource::Folder { backups: backups.len().saturating_add(copies) };
+        let created = |id: &str| return backups.iter().find(|(_, backup)| return backup.id == id).map(|(_, backup)| return backup.created_unix);
+        let went_back = restore_history(game_root).into_iter().filter_map(|entry| {
+            let to_unix = created(entry.get("snapshot")?.as_str()?)?;
+            return Some(WentBack { to_unix, at_unix: entry.get("restored_unix")?.as_u64()? });
+        });
+        let went_back = went_back.collect();
+        return Ok((!found.is_empty()).then(|| return Self { went_back, ..Self::new(source, found, game_root) }));
     }
 
     /// `found` has the older places first.
@@ -137,7 +195,13 @@ impl SaveHistory
         let mut saves: Vec<KeptSave> = found.into_iter().filter(|save| return seen.insert(save.content.clone())).collect();
         saves.sort_by_key(|save| return save.written_unix);
         order_equal_times(&mut saves, &SaveRecency::for_game(game_root));
-        return Self { source, saves, contents };
+        return Self { source, saves, contents, went_back: Vec::new() };
+    }
+
+    /// The times at which older saves were put back.
+    pub(super) fn went_back(&self) -> &[WentBack]
+    {
+        return &self.went_back;
     }
 
     /// Every save once, the oldest first.
@@ -199,6 +263,24 @@ fn made_by_edits(edits: &[KeptEdit]) -> BTreeSet<&str>
         }
     }
     return edited;
+}
+
+/// The contents of edits that were taken back and not made again since.
+fn taken_back(edits: &[KeptEdit]) -> BTreeSet<&str>
+{
+    let mut taken_back = BTreeSet::new();
+    for KeptEdit { record, .. } in edits
+    {
+        if is_taking_back(&record.reason)
+        {
+            taken_back.insert(record.before_sha256.as_str());
+        }
+        else
+        {
+            taken_back.remove(record.after_sha256.as_str());
+        }
+    }
+    return taken_back;
 }
 
 /// Put saves of the same second in the game's own order, the oldest first. The

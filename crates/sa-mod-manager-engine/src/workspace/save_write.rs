@@ -97,12 +97,13 @@ impl<'a> OpenedSave<'a>
 
     /// Write an edited copy to `output`, which must not exist yet: neither the
     /// opened save nor another slot is ever overwritten.
-    pub fn write_derived(&self, output: &Path, edited: &[u8]) -> Result<WrittenSave, AppError>
+    pub fn write_derived(&self, output: &Path, edited: &[u8], reason: &str) -> Result<WrittenSave, AppError>
     {
         refuse_existing(output)?;
         refuse_save_in_play(output)?;
         self.require_unchanged()?;
         write_bytes_atomic(output, edited)?;
+        edit_log::note_copy(self.path, self.sha256(), output, edited, reason);
         return WrittenSave::file(output, None);
     }
 
@@ -142,8 +143,7 @@ impl<'a> OpenedSave<'a>
         {
             refuse_existing(destination)?;
         }
-        let directory = backup_directory.map_or_else(|| return edit_log::usual_directory(&containing_directory(self.path)), Path::to_path_buf);
-        let backup = edit_log::keep(self, destination, edited, &directory, reason)?;
+        let backup = edit_log::keep(self, destination, edited, backup_directory, reason)?;
         // Checked last, so that a save the game wrote while the edit was
         // prepared is not replaced: the backup would not hold it.
         self.require_unchanged()?;
@@ -221,11 +221,11 @@ mod tests
         fs::write(&source, b"one").expect("write source");
         fs::write(&other, b"two").expect("write other slot");
         let opened = OpenedSave::file(&source, b"one");
-        assert!(opened.write_derived(&source, b"edited").is_err());
-        assert!(opened.write_derived(&root.join(".").join("GTASAsf2.b"), b"edited").is_err());
+        assert!(opened.write_derived(&source, b"edited", "test").is_err());
+        assert!(opened.write_derived(&root.join(".").join("GTASAsf2.b"), b"edited", "test").is_err());
         assert_eq!(fs::read(&source).expect("read source"), b"one");
         assert_eq!(fs::read(&other).expect("read other slot"), b"two");
-        opened.write_derived(&root.join("new.b"), b"edited").expect("write a new file");
+        opened.write_derived(&root.join("new.b"), b"edited", "test").expect("write a new file");
         fs::remove_dir_all(&root).expect("remove test folder");
     }
 

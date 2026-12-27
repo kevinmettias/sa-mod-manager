@@ -6,12 +6,11 @@ use super::BTreeMap;
 use super::completion_panel::Checklist;
 use super::panel_load::PanelLoad;
 use super::save_source::{SavePlace, SaveRequest};
-use crate::prelude::PathBuf;
 use crate::workspace::{SaveReading, HistoryProgress, ShownSave, active_environment_root, play_history};
 use std::sync::Arc;
 
-/// The saves read so far, by the file that holds each one's content.
-type Readings = BTreeMap<PathBuf, Arc<SaveReading>>;
+/// The saves read so far, by their content: a game writes over its files.
+type Readings = BTreeMap<String, Arc<SaveReading>>;
 
 /// What a read answers: the state of the saves, and the save whose story is told.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,13 +99,13 @@ impl HistoryPanelState
             let codec_root = active_environment_root(&request.install_root);
             let shown = ShownSave { place: Some(&place), reading: &reading };
             let progress = HistoryProgress::follow(&history, shown, |kept| {
-                if let Some(known) = readings.get(&kept.content)
+                if let Some(known) = readings.get(&kept.identity)
                 {
                     return Ok(known.clone());
                 }
                 let read = SaveReading::of(&kept.place, &codec_root).map_err(|error| return error.to_string())?;
                 let read = Arc::new(read);
-                readings.insert(kept.content.clone(), read.clone());
+                readings.insert(kept.identity.clone(), read.clone());
                 return Ok(read);
             });
             return Ok((Some(progress), readings));

@@ -151,6 +151,72 @@ fn the_timeline_has_every_save_once_and_marks_the_edited_one()
 }
 
 #[test]
+fn a_set_tells_edits_that_were_taken_back_and_where_it_went_back_to()
+{
+    use crate::workspace::save_editing::taking_back::last_edit;
+    use crate::workspace::save_sets::{SaveRevisionTarget, SetSave, activate_save_revision};
+
+    let root = played_game("set-history-taken-back");
+    let newest = |root: &Path| -> SetSave {
+        let set = history(root);
+        let active = set.active().fixture("the revision to play");
+        return active.saves.iter().find(|save| return save.save.file == THIRD).fixture("the newest save").save.clone();
+    };
+    let written = |root: &Path| {
+        let history = timeline(root);
+        return history.kept_at(&SavePlace::InSet(newest(root))).map(|kept| return kept.written_unix);
+    };
+    // The fixture saved into the folder itself, as a game started without the manager does.
+    crate::workspace::save_session::keep_play_before_moving(&root, "main").fixture("keep what was played");
+    let before = written(&root);
+    for (edited, reason) in [("rich", "edited: cash"), ("healthy", "edited: health"), ("rich", "edited: cash")]
+    {
+        newest(&root).replace(THIRD, edited.as_bytes(), reason).fixture("edit the save");
+    }
+    let mut taken_back = Vec::new();
+    loop
+    {
+        let place = SavePlace::InSet(newest(&root));
+        let (bytes, edit) = last_edit(&place).fixture("read the edit");
+        let Some(edit) = edit else
+        {
+            break;
+        };
+        assert!(taken_back.len() < 9, "it goes round in circles: {taken_back:?}");
+        edit.take_back(&place, &bytes, None).fixture("take it back");
+        taken_back.push(edit.what().to_string());
+    }
+    assert_eq!(taken_back, ["cash", "health", "cash"]);
+    let place = SavePlace::InSet(newest(&root));
+    assert_eq!(place.read().fixture("read the save"), THIRD.as_bytes());
+    assert_eq!(written(&root), before, "it has the time the game saved at");
+    let told = timeline(&root);
+    let kept: Vec<(bool, bool)> = told.saves().iter().map(|kept| return (kept.is_edited, kept.is_taken_back)).collect();
+    assert_eq!(kept.iter().filter(|(is_edited, _)| return *is_edited).count(), 2);
+    assert!(kept.iter().all(|(is_edited, is_taken_back)| return is_edited == is_taken_back), "{kept:?}");
+    assert!(told.went_back().is_empty(), "each step followed the one before");
+
+    let first = read_save_set_index(&root, "main").fixture("index").revisions.first().fixture("a revision").id.clone();
+    let target = SaveRevisionTarget { game_root: &root, set: "main", revision_id: &first };
+    activate_save_revision(&target).fixture("go back to the first revision");
+    let live = root.join("live");
+    fs::write(live.join(SECOND), b"another way").fixture("save");
+    let roots = [SaveRootSource { label: "saves", path: &live }];
+    capture_save_set(CaptureRequest {
+        game_root: &root,
+        name: "main",
+        roots: &roots,
+        reason: "session",
+        source: "session",
+        make_active: true,
+        options: CaptureOptions::default(),
+    })
+    .fixture("capture");
+    assert_eq!(timeline(&root).went_back().len(), 1);
+    fs::remove_dir_all(&root).fixture("remove the fixture");
+}
+
+#[test]
 fn saves_with_one_time_come_in_the_games_own_order()
 {
     let root = played_game("set-history-one-time");

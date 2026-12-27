@@ -33,6 +33,12 @@ impl AppliesWhen
 
 impl ProgressLayout
 {
+    /// The files beside a save that hold a part of the checklist.
+    pub fn companion_names(&self) -> BTreeSet<&str>
+    {
+        return self.categories.iter().filter_map(|category| return category.companion.as_deref()).collect();
+    }
+
     /// The checklist for one save: only the categories that are for it, and
     /// the completion figure its game keeps.
     pub fn for_save(mut self, annotated: &AnnotatedLayout) -> Self

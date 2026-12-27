@@ -3,6 +3,7 @@
 
 use crate::prelude::FixtureValue;
 use crate::workspace::save_sets::set_file_mtime_nanos;
+use crate::workspace::saves_reconstruction::{SnapshotOrigin, restore_save_snapshot};
 use super::super::save_history::{HistorySource, SaveHistory};
 use super::*;
 
@@ -111,7 +112,48 @@ fn an_edited_save_is_marked_and_the_one_before_it_is_told_too()
     let history = folder.history().fixture("there are saves");
     let live = history.kept_at(&SavePlace::File(save)).fixture("the live save");
     assert!(!live.is_edited);
-    assert_eq!(history.saves().len(), 2);
+    let taken_back: Vec<bool> = history.saves().iter().map(|kept| return kept.is_taken_back).collect();
+    assert_eq!(taken_back, [false, true], "the edit is there to look at, and no step on the way");
+    fs::remove_dir_all(&folder.root).fixture("remove the fixture");
+}
+
+#[test]
+fn a_copy_that_an_edit_made_is_no_save_of_the_game()
+{
+    let folder = SaveFolder::new("folder-history-copy");
+    let save = folder.play("GTASAsf1.b", "played", 10);
+    let copy = folder.saves.join("GTASAsf2.b");
+    let elsewhere = folder.root.join("kept");
+    let opened = crate::workspace::save_write::OpenedSave::file(&save, b"played");
+    opened.write_derived(&copy, b"rich", "edited: cash").fixture("write a copy");
+    let history = folder.history().fixture("there are saves");
+    assert_eq!(history.source, HistorySource::Folder { backups: 0 }, "nothing was replaced");
+    assert_eq!(history.kept_at(&SavePlace::File(copy)).map(|kept| return kept.is_edited), Some(true));
+
+    opened.replace(&save, b"healthy", Some(&elsewhere), "edited: health").fixture("keep the save elsewhere");
+    let history = folder.history().fixture("there are saves");
+    let names: Vec<(String, bool)> = history
+        .saves()
+        .iter()
+        .map(|kept| return (fs::read_to_string(&kept.content).fixture("read the content"), kept.is_edited))
+        .collect();
+    assert_eq!(names.first(), Some(&("played".to_string(), false)), "the save the edit replaced is still told");
+    assert_eq!(names.iter().filter(|(_, is_edited)| return *is_edited).count(), 2);
+    fs::remove_dir_all(&folder.root).fixture("remove the fixture");
+}
+
+#[test]
+fn a_restored_backup_leaves_what_came_after_it_behind()
+{
+    let folder = SaveFolder::new("folder-history-restored");
+    folder.play("GTASAsf1.b", "first", 10);
+    let backup = folder.back_up();
+    let id = backup.file_name().map(|name| return name.to_string_lossy().into_owned()).fixture("the backup has a name");
+    folder.play("GTASAsf1.b", "second", 20);
+    restore_save_snapshot(&folder.root, &folder.policy, &id, ForceMode::Forced, SnapshotOrigin::CurrentFolder).fixture("put the backup back");
+    let history = folder.history().fixture("there are saves");
+    let restored = history.went_back();
+    assert_eq!(restored.len(), 1, "{restored:?}");
     fs::remove_dir_all(&folder.root).fixture("remove the fixture");
 }
 
@@ -123,5 +165,11 @@ fn a_folder_without_a_backup_has_the_saves_that_are_there()
     let history = folder.history().fixture("there is a save");
     assert_eq!(history.source, HistorySource::Folder { backups: 0 });
     assert_eq!(history.saves().iter().map(|kept| return kept.place.clone()).collect::<Vec<_>>(), [SavePlace::File(only)]);
+
+    folder.play("GTASAsf3.b", "later", 20);
+    let later = folder.history().fixture("there is a save");
+    let [before, now] = [&history, &later].map(|history| return history.saves().first().fixture("the save"));
+    assert_eq!(before.content, now.content, "the game wrote over the file");
+    assert_ne!(before.identity, now.identity, "what was read of it before is of another save");
     fs::remove_dir_all(&folder.root).fixture("remove the fixture");
 }
