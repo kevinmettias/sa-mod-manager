@@ -226,7 +226,8 @@ impl ShownMap
             let (one, other) = (corner(1.0)?, corner(-1.0)?);
             let size = vec2(one.x - other.x, one.y - other.y);
             let middle = self.place_of(district.middle)?;
-            return Some(DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
+            // A game may have ground far out that its picture does not show.
+            return WHOLE_PICTURE.contains(middle).then(|| return DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
         let districts = self.districts.iter().map(|district| return egui::Rect::from_center_size(district.middle, district.size));

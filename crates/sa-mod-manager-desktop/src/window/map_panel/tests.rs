@@ -601,6 +601,25 @@ fn reload_takes_up_a_changed_map_file_of_the_users()
 }
 
 #[test]
+fn ground_that_the_picture_does_not_show_has_no_name_on_the_map()
+{
+    let root = temp_root("far-ground");
+    let path = crate::capabilities::world_map::own_files::own_map_path(&root);
+    fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+    let square = |name: &str, side: f64, from: f64| {
+        let to = from + side;
+        return format!("[[area]]\nname = \"{name}\"\noutline = [[{from:.1}, {from:.1}], [{to:.1}, {from:.1}], [{to:.1}, {to:.1}], [{from:.1}, {to:.1}]]\n");
+    };
+    fs::write(&path, square("Harbour", 200.0, 0.0) + &square("Far Country", 200.0, 90_000.0)).expect("write the map file");
+    let mut map = read_fixture(&root, None);
+    map.picture = sample_map().picture;
+    map.fit_transform();
+    let names: Vec<&str> = map.districts.iter().map(|district| return district.name.as_str()).collect();
+    assert_eq!(names, ["Harbour"]);
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+#[test]
 fn places_for_a_category_that_the_game_does_not_have_are_told()
 {
     let root = temp_root("unknown-category");
