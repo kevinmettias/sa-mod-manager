@@ -14,6 +14,16 @@ const OWN_TINT: f32 = 0.46;
 const RIVAL_EDGE: Stroke = Stroke { width: 1.0, color: Color32::from_black_alpha(120) };
 const OWN_EDGE_WIDTH: f32 = 2.0;
 
+/// How large a part of the canvas one territory is across, about, where its
+/// colour begins to make room for the streets, and where it has made all of it.
+const FROM_AFAR: f32 = 0.10;
+const UP_CLOSE: f32 = 0.32;
+/// What is left there of the colour over the ground. A band along the inside of
+/// the edge says instead whose it is.
+const LEFT_UP_CLOSE: f32 = 0.35;
+const BAND_WIDTH: f32 = 7.0;
+const BAND_TINT: f32 = 0.75;
+
 /// The blue that San Andreas covers the unknown parts of its own map with.
 pub(super) const UNSEEN: Color32 = Color32::from_rgb(38, 96, 176);
 const UNSEEN_TINT: f32 = 0.55;
@@ -45,9 +55,36 @@ pub(super) fn tint_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, 
     return points;
 }
 
+/// How close the map is seen, by what a territory takes of it: 0 from afar, 1 where
+/// a few of them fill the canvas.
+fn closeness(shapes: &[TurfShape], placed: Rect, canvas: Rect) -> f32
+{
+    let (mut across, mut count) = (0.0_f32, 0.0_f32);
+    for part in shapes.iter().flat_map(|shape| return &shape.parts)
+    {
+        across += on_screen(placed, part).area().max(0.0).sqrt();
+        count += 1.0;
+    }
+    let share = across / count.max(1.0) / canvas.size().min_elem().max(1.0);
+    return egui::remap_clamp(share, FROM_AFAR..=UP_CLOSE, 0.0..=1.0);
+}
+
+/// The corners in the order in which a line can be drawn on their inside.
+fn clockwise(mut corners: Vec<Pos2>) -> Vec<Pos2>
+{
+    let next = corners.iter().cycle().skip(1);
+    let twice_surface: f32 = corners.iter().zip(next).map(|(one, two)| return one.x * two.y - two.x * one.y).sum();
+    if twice_surface < 0.0
+    {
+        corners.reverse();
+    }
+    return corners;
+}
+
 pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: Rect)
 {
     let screen = painter.clip_rect();
+    let near = closeness(shapes, placed, screen);
     for shape in shapes
     {
         let Some(color) = shape.color else
@@ -56,8 +93,13 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
         };
         for part in shape.parts.iter().filter(|part| return on_screen(placed, part).intersects(screen))
         {
-            let tint = if shape.is_yours { OWN_TINT } else { RIVAL_TINT };
-            let corners = tint_part(painter, part, placed, color.gamma_multiply(tint));
+            let tint = if shape.is_yours { OWN_TINT } else { RIVAL_TINT } * egui::lerp(1.0..=LEFT_UP_CLOSE, near);
+            let corners = clockwise(tint_part(painter, part, placed, color.gamma_multiply(tint)));
+            if near > 0.0
+            {
+                let band = egui::epaint::PathStroke::new(BAND_WIDTH * near, color.gamma_multiply(BAND_TINT)).inside();
+                painter.add(egui::Shape::closed_line(corners.clone(), band));
+            }
             let edge = if shape.is_yours { Stroke::new(OWN_EDGE_WIDTH, theme::mixed(color, Color32::WHITE, 0.35)) } else { RIVAL_EDGE };
             painter.add(egui::Shape::closed_line(corners, edge));
         }
@@ -164,4 +206,40 @@ pub(super) fn turf_note(map: &ShownMap, place: [f64; 2]) -> Option<String>
         Some(gang) => format!("{}: held by {}", territory.name, gang.name),
         None => format!("{}: nobody holds it", territory.name),
     });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    const CANVAS: Rect = Rect { min: Pos2::ZERO, max: pos2(1000.0, 800.0) };
+
+    fn square(side: f32) -> Vec<Pos2>
+    {
+        return vec![pos2(0.4, 0.4), pos2(0.4 + side, 0.4), pos2(0.4 + side, 0.4 + side), pos2(0.4, 0.4 + side)];
+    }
+
+    #[test]
+    fn the_colour_makes_room_for_the_streets_up_close()
+    {
+        let corners = square(0.05);
+        let bounds = Rect::from_points(&corners);
+        let part = AreaPart { corners, triangles: Vec::new(), bounds, name_places: Vec::new() };
+        let shapes = [TurfShape { color: Some(Color32::GREEN), is_yours: true, parts: vec![part] }];
+        let seen_at = |zoom: f32| return closeness(&shapes, Rect::from_center_size(CANVAS.center(), vec2(800.0, 800.0) * zoom), CANVAS);
+        assert_eq!(seen_at(1.0), 0.0, "the whole map");
+        assert!(seen_at(4.0) > 0.0 && seen_at(4.0) < 1.0, "{}", seen_at(4.0));
+        assert_eq!(seen_at(16.0), 1.0, "a single territory");
+        assert_eq!(closeness(&[], CANVAS, CANVAS), 0.0);
+    }
+
+    #[test]
+    fn a_band_lies_on_the_inside_whichever_way_the_corners_go_round()
+    {
+        let one_way = square(0.2);
+        let other_way: Vec<Pos2> = one_way.iter().rev().copied().collect();
+        assert_eq!(clockwise(one_way.clone()), one_way);
+        assert_eq!(clockwise(other_way), one_way);
+    }
 }
