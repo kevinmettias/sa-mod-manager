@@ -113,7 +113,8 @@ impl ManagerWindow
     }
 
     /// What is looked at before a launch, and what this launch does otherwise.
-    pub(in crate::views) fn run_panel_checks(&mut self, ui: &mut egui::Ui)
+    /// Only a loader with folder priorities has a profile to put in use.
+    pub(in crate::views) fn run_panel_checks(&mut self, ui: &mut egui::Ui, has_loader: bool)
     {
         let mut check_preflight = false;
         let categories = self.content_categories();
@@ -140,11 +141,14 @@ impl ManagerWindow
             {
                 ui.add(egui::Label::new(egui::RichText::new(summary).monospace()).wrap());
             }
-            switch_line(ui, &mut self.profile_panel.activate, &format!("Activate managed {loader_label} profile for this launch"))
-            .on_hover_text(format!(
-                "Writes Profile = SAMM_<profile> into the journaled {loader_label} config so a launch that \
-                 does not pass the loader profile flag still uses this profile's priorities and IgnoreMods."
-            ));
+            if has_loader
+            {
+                switch_line(ui, &mut self.profile_panel.activate, &format!("Activate managed {loader_label} profile for this launch"))
+                .on_hover_text(format!(
+                    "Writes Profile = SAMM_<profile> into the journaled {loader_label} config so a launch that \
+                     does not pass the loader profile flag still uses this profile's priorities and IgnoreMods."
+                ));
+            }
             switch_line(ui, &mut self.force_preflight, "Play even when a check stands in the way").on_hover_text(
                 "Materialize even when package review, compatibility rules, library drift or \
                  dependency checks block the run. Each override is recorded in the run journal, \

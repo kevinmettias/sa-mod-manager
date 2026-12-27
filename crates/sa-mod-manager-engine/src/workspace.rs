@@ -268,7 +268,7 @@ pub use mod_remove::{LibraryRetention, plan_mod_removal, remove_mod};
 pub use mod_remove::ModRemoval;
 pub use folder_loader_cleanup::{apply_safe_doctor_fixes, offers_safe_fixes, prune_stale_managed_profiles};
 pub use loader_priority::{
-    apply_folder_loader_priorities, read_priority_overrides, write_priority_overrides,
+    apply_folder_loader_priorities, folder_priorities_by_order, read_priority_overrides, write_priority_overrides,
 };
 pub use tool_package::{ToolPackageExportRequest, export_tool_package, inspect_tool_package, tool_package_target_label};
 pub use cow::{

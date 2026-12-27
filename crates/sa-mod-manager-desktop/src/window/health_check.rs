@@ -54,9 +54,28 @@ impl ManagerWindow
         self.health_check.look_again();
     }
 
-    /// Take in a check that has ended, and start one when the report is missing,
-    /// out of date or about another game. Pages that show the health call this.
-    pub(crate) fn watch_health(&mut self, context: &egui::Context)
+    /// Whether the first check of this game is still under way.
+    pub(crate) fn is_first_check_running(&self) -> bool
+    {
+        return self.doctor.is_none() && self.health_check.is_running();
+    }
+
+    /// Know the health of the game on a page that does not show it, because the
+    /// bar below every page tells whether the game is ready. One check does for
+    /// that. It reads for seconds, so it waits until nothing else reads or plays.
+    pub(crate) fn know_health(&mut self, context: &egui::Context)
+    {
+        self.forget_health_of_others();
+        let is_known = self.doctor.is_some() || self.health_check.failure.is_some();
+        let is_quiet = !self.is_busy() && self.game_child.is_none() && !self.content.scan.is_running();
+        if self.health_check.is_running() || (!is_known && is_quiet)
+        {
+            self.watch_health(context);
+        }
+    }
+
+    /// A report is told of its own game and profile only.
+    fn forget_health_of_others(&mut self)
     {
         let subject = [self.inputs.game_root.clone(), self.selected_profile.clone()];
         if self.health_check.subject.as_ref() != Some(&subject)
@@ -64,6 +83,13 @@ impl ManagerWindow
             self.health_check = HealthCheck { subject: Some(subject), ..HealthCheck::default() };
             self.doctor = None;
         }
+    }
+
+    /// Take in a check that has ended, and start one when the report is missing,
+    /// out of date or about another game. Pages that show the health call this.
+    pub(crate) fn watch_health(&mut self, context: &egui::Context)
+    {
+        self.forget_health_of_others();
         match self.health_check.load.take_finished()
         {
             Some(Ok((report, loader_installs))) =>
@@ -130,5 +156,30 @@ mod tests
         window.watch_health(&context);
         assert!(window.doctor.is_none(), "what was found in one game is not told of another");
         watch_to_the_end(&mut window, &context);
+    }
+
+    #[test]
+    fn a_page_without_the_health_checks_a_game_once()
+    {
+        let context = egui::Context::default();
+        let root = test_fixture_root("health-known");
+        std::fs::create_dir_all(&root).fixture("create the game folder");
+        let mut window = ManagerWindow::new(root.clone(), UiPreferences::default());
+        window.know_health(&context);
+        assert!(window.is_first_check_running());
+        watch_to_the_end(&mut window, &context);
+
+        window.refresh_doctor();
+        window.know_health(&context);
+        assert!(!window.health_check.is_running(), "what is out of date is read again only where it is shown");
+        window.inputs.game_root = root.join("another").display().to_string();
+        window.know_health(&context);
+        assert!(window.doctor.is_none(), "and never told of another game");
+        while window.health_check.is_running()
+        {
+            std::thread::sleep(Duration::from_millis(2));
+            window.know_health(&context);
+        }
+        std::fs::remove_dir_all(&root).fixture("remove the game folder");
     }
 }

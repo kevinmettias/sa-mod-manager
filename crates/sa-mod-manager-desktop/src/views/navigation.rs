@@ -4,6 +4,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, pos2, vec2};
 use super::cards::overline;
 use super::game_facts::GameFacts;
+use super::scan_findings::warnings_of_loader;
 use super::icons::Icon;
 use super::super::state::UiTab;
 use super::super::theme::{self, colors};
@@ -181,7 +182,7 @@ impl ManagerWindow
             }
             UiTab::Loader if self.loader_log.as_ref().is_some_and(|log| return !log.is_clean()) =>
             {
-                let count = self.loader_log.as_ref().map_or(0, |log| return log.errors.len());
+                let count = self.loader_log.as_ref().map_or(0, warnings_of_loader);
                 Some(Badge { text: count.to_string(), color: colors.warning })
             }
             _ => None,

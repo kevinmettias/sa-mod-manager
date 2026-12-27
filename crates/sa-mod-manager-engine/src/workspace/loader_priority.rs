@@ -39,6 +39,24 @@ pub(crate) fn profile_folder_loader_priorities(
     profile_name: &str,
 ) -> Option<crate::planning::FolderLoaderPriorities>
 {
+    let overrides = read_priority_overrides(&state_directory(game_root), profile_name);
+    return priorities_of_a_run(game_root, profile_name, &overrides);
+}
+
+/// The loader priorities that the order of a profile's mods alone gives: what
+/// a run of `profile_name` would write if the user had changed none of them.
+/// `None` as for a run that is refused.
+pub fn folder_priorities_by_order(game_root: &Path, profile_name: &str) -> Option<crate::planning::FolderLoaderPriorities>
+{
+    return priorities_of_a_run(game_root, profile_name, &BTreeMap::new());
+}
+
+fn priorities_of_a_run(
+    game_root: &Path,
+    profile_name: &str,
+    overrides: &BTreeMap<String, i32>,
+) -> Option<crate::planning::FolderLoaderPriorities>
+{
     let Some(layout) = crate::workspace::folder_loader_layout(game_root) else
     {
         return None;
@@ -60,11 +78,10 @@ pub(crate) fn profile_folder_loader_priorities(
             return None;
         }
     };
-    let overrides = read_priority_overrides(&state, profile_name);
     let rules = crate::planning::LoaderRules::of_game(game_root);
     let render = crate::planning::FolderLoaderRender {
         entries: &ordered.profile.mods,
-        folder_overrides: &overrides,
+        folder_overrides: overrides,
         ignore_files: &[],
         loader_root_folder: &folder_loader,
         loader_folders: &crate::planning::LoaderFolders::of_game(game_root),

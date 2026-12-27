@@ -176,11 +176,8 @@ fn successful_run_outcome_enriches_event_detail_with_exit_and_duration()
         .iter()
         .find(|event| event.kind == "run")
         .fixture("run event present");
-    assert!(
-        run_event.detail == "Played 42s  ·  1 file copied",
-        "detail was: {}",
-        run_event.detail
-    );
+    assert_eq!(run_event.told(), "Played 42s  ·  1 file copied");
+    assert_eq!(run_event.outcome.as_deref(), Some("Played 42s"), "which the list of the runs shows first");
     assert_eq!(summary.bad_ends, 0);
     remove_directory_if_exists(&game_root).fixture("the test fixture is created before this assertion reads it");
 }

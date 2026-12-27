@@ -12,23 +12,18 @@ use super::LAUNCH_ARGS_FIELD_WIDTH;
 impl ManagerWindow
 {
 
+    /// The files that the profile hides from the loader.
+    pub(in crate::views) fn ignore_patterns(&self) -> Vec<String>
+    {
+        let kept = self.state.selected_profile.as_ref().and_then(|profile| return profile.extra.get("ignore_files"));
+        let patterns = kept.and_then(serde_json::Value::as_array).into_iter().flatten();
+        return patterns.filter_map(serde_json::Value::as_str).map(str::to_string).collect();
+    }
+
     /// Render the ModLoader IgnoreFiles editor.
     pub(in crate::views) fn run_panel_ignore_files(&mut self, ui: &mut egui::Ui)
     {
-        let ignore_patterns: Vec<String> = self
-            .state
-            .selected_profile
-            .as_ref()
-            .and_then(|profile| profile.extra.get("ignore_files"))
-            .and_then(serde_json::Value::as_array)
-            .map(|items| {
-                items
-                    .iter()
-                    .filter_map(serde_json::Value::as_str)
-                    .map(str::to_string)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let ignore_patterns = self.ignore_patterns();
         let categories = self.content_categories();
         let loader_label = categories.loader_folders().label();
         let title = format!("Files hidden from {loader_label}");

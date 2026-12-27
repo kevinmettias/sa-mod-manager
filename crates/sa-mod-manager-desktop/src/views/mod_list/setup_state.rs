@@ -6,6 +6,7 @@ use super::super::super::window::ManagerWindow;
 use super::super::super::state::{InfrastructureItem, UiTab};
 use super::super::cards::overline;
 use super::super::icons::{ICON_SIDE, Icon};
+use super::super::scan_findings::{issues_of_scripts, warnings_in_words};
 use super::{GameInstall, RuntimeCapability};
 use crate::theme::{self, colors};
 
@@ -86,32 +87,29 @@ impl ManagerWindow
             Some(log) if log.is_clean() => Finding::quiet(format!("{loader_name}: its last run was clean")),
             Some(log) => Finding {
                 is_quiet: false,
-                text: format!("{loader_name}: {} errors, {} warnings", log.errors.len(), log.warnings.len()),
+                text: format!("{loader_name}: {}", warnings_in_words(log)),
                 hint: format!("Show what {loader_name} wrote"),
             },
         };
-        if loader.show(ui) && let Some(category) = categories.for_capability(RuntimeCapability::FolderPriorities)
+        if loader.show(ui)
         {
-            self.content.category = Some(category);
-            self.tab = UiTab::Content;
+            self.tab = UiTab::Loader;
         }
 
-        let script_category = categories.for_capability(RuntimeCapability::ScriptInventory);
-        let script_name = script_category.as_ref().map_or_else(|| return "Scripts".to_string(), |category| return category.label());
+        let script_name = categories.for_capability(RuntimeCapability::ScriptInventory).map_or_else(|| return "Scripts".to_string(), |category| return category.label());
         let scripts = match &self.script_diagnostics
         {
             None => Finding::quiet(format!("{script_name}: not read yet")),
             Some(found) if found.is_empty() => Finding::quiet(format!("{script_name}: nothing is wrong")),
             Some(found) =>
             {
-                let count = found.blacklisted_plugins.len().saturating_add(found.fxt_conflicts.len()).saturating_add(found.script_issues.len());
+                let count = issues_of_scripts(found);
                 Finding { is_quiet: false, text: format!("{script_name}: {count} to look at"), hint: format!("Show what is wrong with {script_name}") }
             }
         };
-        if scripts.show(ui) && let Some(category) = script_category
+        if scripts.show(ui)
         {
-            self.content.category = Some(category);
-            self.tab = UiTab::Content;
+            self.show_script_issues();
         }
 
         // Only a scan tells which files of the game's folder belong to nobody.

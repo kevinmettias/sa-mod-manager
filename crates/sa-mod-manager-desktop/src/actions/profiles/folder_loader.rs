@@ -1,5 +1,6 @@
 //! A profile's ModLoader folder priorities and pruning of stale managed ModLoader profiles.
 
+use std::collections::BTreeMap;
 use super::super::super::window::{
     ConfirmAction, PendingConfirm, ManagerWindow,
 };
@@ -9,16 +10,17 @@ impl ManagerWindow
 {
 
     /// Set a ModLoader folder's priority for this profile (0 = disabled in
-    /// ModLoader). Persisted to the profile's sidecar; applied to modloader.ini
-    /// via [`Self::apply_folder_loader_priorities`].
-    pub(crate) fn set_folder_loader_priority(&mut self, folder: &str, priority: i32)
+    /// ModLoader), or let it follow the order of the mods again with none.
+    /// Persisted to the profile's sidecar; applied to modloader.ini via
+    /// [`Self::apply_folder_loader_priorities`].
+    pub(crate) fn set_folder_loader_priority(&mut self, folder: &str, priority: Option<i32>)
     {
         // ModLoader matches folder names without case: the new value
         // replaces the folder's old one however it was spelled.
         self.priority_overrides
             .retain(|existing, _| !existing.eq_ignore_ascii_case(folder));
         self.priority_overrides
-            .insert(folder.to_string(), priority);
+            .extend(priority.map(|priority| return (folder.to_string(), priority)));
         self.persist_priority_overrides();
     }
 }
@@ -41,9 +43,9 @@ impl ManagerWindow
 impl ManagerWindow
 {
 
-    /// Write this profile's ModLoader priority overrides into modloader.ini's
+    /// Write the number of each folder of this profile into modloader.ini's
     /// active-profile Priority section.
-    pub fn apply_folder_loader_priorities(&mut self)
+    pub(crate) fn apply_folder_loader_priorities(&mut self, numbers: &BTreeMap<String, i32>)
     {
         let game_root = self.game_root();
         let run_lock = match acquire_run_lock(&game_root)
@@ -56,7 +58,7 @@ impl ManagerWindow
             }
         };
         let loader_label = crate::workspace::loader_label(&game_root);
-        match apply_folder_loader_priorities(&run_lock, &game_root, &self.priority_overrides)
+        match apply_folder_loader_priorities(&run_lock, &game_root, numbers)
         {
             Ok(()) => {
                 self.last_error = None;
@@ -137,5 +139,31 @@ impl ManagerWindow
             }
             Err(err) => self.record_error(err),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::preferences::UiPreferences;
+    use crate::prelude::{FixtureValue, read_priority_overrides};
+    use crate::test_support::test_fixture_root;
+
+    #[test]
+    fn a_number_that_was_given_can_be_taken_back()
+    {
+        let root = test_fixture_root("priority-taken-back");
+        std::fs::create_dir_all(state_directory(&root)).fixture("create the folder of the manager");
+        let mut window = ManagerWindow::new(root.clone(), UiPreferences::default());
+        let kept = |window: &ManagerWindow| return read_priority_overrides(&state_directory(&root), &window.selected_profile);
+
+        window.set_folder_loader_priority("Some Mod", Some(7));
+        window.set_folder_loader_priority("some mod", Some(9));
+        assert_eq!(kept(&window), BTreeMap::from([("some mod".to_string(), 9)]), "one folder, however it is spelled");
+
+        window.set_folder_loader_priority("SOME MOD", None);
+        assert!(kept(&window).is_empty(), "it follows the order of the mods again");
+        std::fs::remove_dir_all(&root).fixture("remove the game folder");
     }
 }

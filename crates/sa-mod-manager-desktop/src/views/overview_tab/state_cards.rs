@@ -8,6 +8,7 @@ use super::super::super::window::ManagerWindow;
 use super::super::cards::{CARD_GAP, card, heading};
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::fact_line;
+use super::findings_to_mend;
 use super::super::progress_marks::{progress_bar, share_of};
 use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
@@ -42,15 +43,11 @@ impl ManagerWindow
     /// mended here by its name, and how many warnings there are besides.
     fn health_notices(&self) -> Vec<Notice>
     {
-        let of = |severity: Severity| {
-            let findings = self.doctor.iter().flat_map(|report| return report.findings.iter());
-            return findings.filter(move |finding| return finding.severity == severity && !finding.suppressed);
-        };
         let named = |text: String, is_error: bool| return Notice { text, tab: UiTab::Health, is_error };
-        let mut notices: Vec<Notice> = of(Severity::Error).map(|finding| return named(finding.title.clone(), true)).collect();
-        let can_be_mended = |finding: &&Finding| return finding.install_from.is_some();
-        notices.extend(of(Severity::Warning).filter(can_be_mended).map(|finding| return named(finding.title.clone(), false)));
-        let others = of(Severity::Warning).filter(|finding| return !can_be_mended(finding)).count();
+        let to_mend = findings_to_mend(self);
+        let mut notices: Vec<Notice> = to_mend.iter().map(|finding| return named(finding.title.clone(), finding.severity == Severity::Error)).collect();
+        let is_other = |finding: &&Finding| return finding.severity == Severity::Warning && !finding.suppressed && finding.install_from.is_none();
+        let others = self.doctor.iter().flat_map(|report| return report.findings.iter()).filter(is_other).count();
         if others > 0
         {
             notices.push(named(counted(others, "warning about the game", "warnings about the game"), false));
@@ -130,6 +127,16 @@ impl ManagerWindow
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| heading(ui, Icon::Content, "Mods"));
+            if self.state.mods.is_empty()
+            {
+                ui.add(egui::Label::new(theme::muted(ui, "None yet. Drop a package on the window, or choose one. You see where its files go before anything is changed.")).wrap());
+                ui.add_space(4.0);
+                if labeled_button(ui, Icon::Import, "Import a mod", Weight::Plain).clicked()
+                {
+                    self.tab = UiTab::Import;
+                }
+                return;
+            }
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 5.0;
                 ui.label(theme::strong(ui, on.to_string(), theme::DISPLAY_SIZE));

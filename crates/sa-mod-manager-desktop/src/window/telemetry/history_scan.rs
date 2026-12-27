@@ -49,6 +49,7 @@ pub(in crate::window) fn load_import_telemetry(
             kind: "import".to_string(),
             title: id,
             detail: import_in_words(import.operation_count, import.entry_count),
+            outcome: None,
             has_failed: false,
         });
     }
@@ -98,6 +99,7 @@ pub(in crate::window) fn load_journal_telemetry(
                     kind: "launch failed".to_string(),
                     title,
                     detail: launch_failed_detail(outcome.as_ref()),
+                    outcome: None,
                     has_failed: true,
                 });
                 continue;
@@ -118,7 +120,12 @@ pub(in crate::window) fn load_journal_telemetry(
                 created_unix,
                 kind: "run".to_string(),
                 title,
-                detail: run_event_detail(&text, outcome.as_ref()),
+                detail: match outcome.as_ref().filter(|record| return !is_end_known(record))
+                {
+                    Some(record) => format!("{}  ·  {}", outcome_status_phrase(record), journal_event_detail(&text)),
+                    None => journal_event_detail(&text),
+                },
+                outcome: outcome.as_ref().filter(|record| return is_end_known(record)).map(outcome_status_phrase),
                 has_failed,
             });
         }
@@ -132,6 +139,7 @@ pub(in crate::window) fn load_journal_telemetry(
                 kind: "install".to_string(),
                 title,
                 detail: journal_event_detail(&text),
+                outcome: None,
                 has_failed: false,
             });
         }
@@ -224,14 +232,10 @@ pub(in crate::window) fn accumulate_journal_file_counts(summary: &mut TelemetryS
 }
 
 /// How a run ended, where that was recorded, and then what was done with files.
-pub(in crate::window) fn run_event_detail(text: &str, outcome: Option<&RunOutcome>) -> String
+/// Whether the game told how it ended, or was seen to.
+fn is_end_known(outcome: &RunOutcome) -> bool
 {
-    let base = journal_event_detail(text);
-    return match outcome
-    {
-        Some(record) => format!("{}  ·  {base}", outcome_status_phrase(record)),
-        None => base,
-    };
+    return outcome.result == RUN_RESULT_SUCCESS || outcome.exit_code.is_some();
 }
 
 pub(in crate::window) fn add_install_mod_telemetry(summary: &mut TelemetrySummary, text: &str, created_unix: u64)

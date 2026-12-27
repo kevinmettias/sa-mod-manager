@@ -6,6 +6,7 @@ use super::super::window::{ManagerWindow, PendingRunStatus};
 use super::super::widgets::selected_profile_entries;
 use super::cards::CARD_GAP;
 use super::page_columns::{PageColumn, columns_from};
+use crate::prelude::{Finding, Severity};
 use crate::theme;
 
 mod next_step;
@@ -53,37 +54,55 @@ pub(super) fn has_cleanable_pending_run(ui_state: &ManagerWindow) -> bool
     return ui_state.pending_runs.iter().any(|record| return record.status != PendingRunStatus::Running);
 }
 
-#[derive(Clone, Copy)]
+/// What the last health check found that can keep something from working: each
+/// error, and then each warning that can be mended here.
+pub(super) fn findings_to_mend(ui_state: &ManagerWindow) -> Vec<&Finding>
+{
+    let told = ui_state.doctor.iter().flat_map(|report| return report.findings.iter()).filter(|finding| return !finding.suppressed);
+    let is_error = |finding: &&Finding| return finding.severity == Severity::Error;
+    let (mut errors, others): (Vec<&Finding>, Vec<&Finding>) = told.partition(is_error);
+    errors.extend(others.into_iter().filter(|finding| return finding.severity == Severity::Warning && finding.install_from.is_some()));
+    return errors;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WorkflowStatus
 {
+    /// The game can be played, with or without mods.
     Ready,
+    /// It can be played, and something should be looked at before that.
     Review,
+    /// There is no game to play in this folder.
     Waiting,
 }
 
 pub(super) fn readiness_label(ui_state: &ManagerWindow) -> &'static str
 {
+    if ui_state.is_first_check_running()
+    {
+        return "Checking the game";
+    }
     return match run_status(ui_state)
     {
         WorkflowStatus::Ready => "Ready",
-        WorkflowStatus::Review => "Needs review",
-        WorkflowStatus::Waiting => "Setup incomplete",
+        WorkflowStatus::Review => "Needs a look",
+        WorkflowStatus::Waiting => "No game found",
     };
 }
 
 pub(super) fn run_status(ui_state: &ManagerWindow) -> WorkflowStatus
 {
-    return if !ui_state.pending_runs.is_empty()
+    return if !ui_state.state.has_game_program
+    {
+        WorkflowStatus::Waiting
+    }
+    else if has_cleanable_pending_run(ui_state) || !findings_to_mend(ui_state).is_empty()
     {
         WorkflowStatus::Review
     }
-    else if enabled_profile_count(ui_state) > 0
-    {
-        WorkflowStatus::Ready
-    }
     else
     {
-        WorkflowStatus::Waiting
+        WorkflowStatus::Ready
     };
 }
 

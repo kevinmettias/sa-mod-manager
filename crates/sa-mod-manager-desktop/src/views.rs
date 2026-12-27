@@ -38,6 +38,7 @@ mod mod_details;
 mod import_tab;
 mod folder_loader_tab;
 mod run_tab;
+mod scan_findings;
 mod telemetry_tab;
 mod health_tab;
 mod saves_tab;
@@ -62,7 +63,6 @@ use self::layout_metrics::{
     CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
 };
 use self::palette::{MOD_COLORS, meta_color};
-use self::overview_tab::readiness_label;
 use self::compact_text::clip_text;
 
 /// The most a page with columns takes of a very wide window.
@@ -75,9 +75,13 @@ impl ManagerWindow
     /// the whole window otherwise.
     pub(super) fn detail_panel(&mut self, ui: &mut egui::Ui)
     {
-        if matches!(self.tab, UiTab::Home | UiTab::Health)
+        if matches!(self.tab, UiTab::Home | UiTab::Run | UiTab::Health)
         {
             self.watch_health(ui.ctx());
+        }
+        else
+        {
+            self.know_health(ui.ctx());
         }
         if self.tab == UiTab::Health && self.update.status.is_none()
         {

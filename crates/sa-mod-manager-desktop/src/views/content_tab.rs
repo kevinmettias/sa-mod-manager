@@ -150,7 +150,7 @@ impl ManagerWindow
 
         let conflict_color = warning;
         // Cloned out so the tailored viewers can borrow them inside the closure.
-        let priorities = self.folder_priorities.to_owned();
+        let priorities = self.folder_priorities.as_ref().map(|table| return table.with_changes(&self.priority_overrides));
         let loader_log = self.loader_log.to_owned();
         let script_diagnostics = self.script_diagnostics.to_owned();
         let area = egui::ScrollArea::vertical().auto_shrink([false, false]);

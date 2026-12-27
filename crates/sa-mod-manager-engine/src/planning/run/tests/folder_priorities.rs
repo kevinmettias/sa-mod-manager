@@ -95,6 +95,7 @@ fn materialize_writes_modloader_priorities_from_load_order()
             test_profile_entry("early", TestModState::Enabled, FIRST_LOAD_ORDER, &early_config),
         ],
     );
+    let foretold = crate::workspace::folder_priorities_by_order(&game_root, "default").fixture("the order of the mods can be worked out");
 
     let journal = materialize_profile_for_run(&game_root, "default").fixture("the test fixture is created before this assertion reads it");
 
@@ -106,6 +107,10 @@ fn materialize_writes_modloader_priorities_from_load_order()
         priorities.for_folder("late_mod") > priorities.for_folder("early_mod"),
         "later mod must get higher ModLoader priority; ini was:\n{ini}"
     );
+    for folder in ["late_mod", "early_mod"]
+    {
+        assert_eq!(foretold.for_folder(folder), priorities.for_folder(folder), "what is shown before a run is what the run writes");
+    }
     // Written into a manager-owned native profile that inherits Default.
     assert!(
         ini.contains("[Profiles.SAMM_default.Priority]"),

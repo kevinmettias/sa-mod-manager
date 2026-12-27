@@ -2,6 +2,7 @@
 
 use eframe::egui;
 use super::cards::CARD_GAP;
+use super::game_facts::GameFacts;
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{card_group, page_head};
 use super::telemetry_tab::run_chart::run_chart;
@@ -39,6 +40,7 @@ impl ManagerWindow
         let top = ui.cursor().top();
         page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
         self.next_step_card(ui);
+        let has_loader = GameFacts::of(ui.ctx(), &self.inputs.game_root).loader.is_some();
         if !self.pending_runs.is_empty()
         {
             self.run_panel_pending_runs(ui);
@@ -46,13 +48,17 @@ impl ManagerWindow
         page_columns(ui, self, [
             PageColumn::new(1.0, |window, ui| {
                 window.run_panel_launch_options(ui);
-                window.run_panel_checks(ui);
+                window.run_panel_checks(ui, has_loader);
                 window.what_is_in_the_folder(ui);
             }),
             PageColumn::new(1.0, |window, ui| {
                 card_group(ui, "Files and settings of this profile", |ui| {
                     window.run_panel_skipped_files(ui);
-                    window.run_panel_ignore_files(ui);
+                    // Rules that somebody wrote are not lost from sight with the loader.
+                    if has_loader || !window.ignore_patterns().is_empty()
+                    {
+                        window.run_panel_ignore_files(ui);
+                    }
                     window.run_panel_winners(ui);
                     window.run_panel_patches(ui);
                     window.run_panel_preset_remix(ui);
@@ -73,7 +79,10 @@ impl ManagerWindow
     fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)
     {
         card_group(ui, "In the game folder", |ui| {
-            self.run_panel_infrastructure(ui);
+            if !self.state.infrastructure.is_empty()
+            {
+                self.run_panel_infrastructure(ui);
+            }
             self.overwrite_panel(ui);
             if self.pending_runs.is_empty()
             {

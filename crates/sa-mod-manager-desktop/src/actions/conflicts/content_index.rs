@@ -7,7 +7,7 @@ use crate::prelude::{
     ContentIndex, FolderLoaderLogSummary, FolderLoaderPriorities, GameCompatEvaluation, ModConfigJson, ModOverwriteState, ProfileJson,
     ProfileModEntry, ScriptDiagnostics, per_mod_flags,
 };
-use super::{log_warn, badge_revision, load_badge_cache, collect_overwrite_states, read_game_version_info, BTreeMap, evaluate_mod_game_compat, BadgeCacheFile, unix_now, store_badge_cache, effective_install_roots, IndexedMod, build_content_index, BTreeSet, collect_overwrite_files, refresh_game_version, read_folder_loader_priorities, read_folder_loader_log, collect_script_diagnostics};
+use super::{log_warn, badge_revision, load_badge_cache, collect_overwrite_states, read_game_version_info, BTreeMap, evaluate_mod_game_compat, BadgeCacheFile, unix_now, store_badge_cache, effective_install_roots, IndexedMod, build_content_index, BTreeSet, collect_overwrite_files, refresh_game_version, folder_priorities_by_order, read_folder_loader_log, collect_script_diagnostics};
 
 pub(crate) enum ContentFocus
 {
@@ -196,7 +196,7 @@ impl ScanRequest
             overwrite_files: collect_overwrite_files(&self.game_root, &owned),
             overwrite: collect_overwrite_states(&self.game_root, &self.profile_name).ok(),
             game_compat: self.game_compat(),
-            folder_priorities: read_folder_loader_priorities(&self.game_root),
+            folder_priorities: folder_priorities_by_order(&self.game_root, &self.profile_name),
             loader_log: read_folder_loader_log(&self.game_root),
             script_diagnostics: collect_script_diagnostics(&self.game_root),
             index,

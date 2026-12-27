@@ -4,16 +4,15 @@
 
 use eframe::egui;
 use super::super::cards::fold;
+use super::super::scan_findings::loader_warnings;
 use super::{ContentViewContext, FolderLoaderLogSummary, UI_SMALL_GAP, ContentEntry, loader_conflicts, CONTENT_GRID_COLUMNS};
 
-/// A compact "what ModLoader actually did last run" panel from `modloader.log`:
-/// the version banner, and any lines that read as errors/warnings. Best-effort —
-/// the log is free text — so it is framed as a reality check, not authoritative.
+/// What the loader did in the last run, from its own log: its version, and any
+/// line that reads as a warning.
 pub(in crate::views) fn content_folder_loader_log_summary(
     ui: &mut egui::Ui,
     log: &FolderLoaderLogSummary,
     loader_label: &str,
-    conflict_color: egui::Color32,
 )
 {
     let version = log
@@ -24,34 +23,12 @@ pub(in crate::views) fn content_folder_loader_log_summary(
     if log.is_clean()
     {
         ui.weak(format!(
-            "Last run: {version} — loaded cleanly (no warnings or errors)."
+            "In the last run {version} loaded everything without a warning."
         ));
         ui.add_space(UI_SMALL_GAP);
         return;
     }
-    let header = format!(
-        "Last run: {version} — {} errors, {} warnings{}",
-        log.errors.len(),
-        log.warnings.len(),
-        if log.truncated { " (truncated)" } else { "" }
-    );
-    fold(header)
-        .id_salt("loader_log_summary")
-        .default_open(!log.errors.is_empty())
-        .show(ui, |ui| {
-            ui.weak(format!(
-                "Scraped from the package-declared {loader_label} log — what {loader_label} reported on the last \
-                 launch. Free-text, so treat as a hint, not a guarantee."
-            ));
-            for line in &log.errors
-            {
-                ui.colored_label(conflict_color, line);
-            }
-            for line in &log.warnings
-            {
-                ui.label(line);
-            }
-        });
+    loader_warnings(ui, log, loader_label);
     ui.add_space(UI_SMALL_GAP);
 }
 
@@ -69,20 +46,20 @@ pub(in crate::views) fn loader_folder_panels(
     let loader_label = loader_folders.label();
     if let Some(log) = context.loader_log
     {
-        content_folder_loader_log_summary(ui, log, loader_label, context.conflict_color);
+        content_folder_loader_log_summary(ui, log, loader_label);
     }
     match context.priorities
     {
         Some(_) => {
             ui.weak(format!(
-                "{loader_label} applies these folders by its own priority (higher = later = wins), \
-                 from its config — separate from the profile load order."
+                "Where two of these folders bring the same file, the one with the higher number wins. \
+                 The numbers follow the order of the mods, and the {loader_label} page changes them."
             ));
     }
         None => {
             ui.weak(format!(
-                "{loader_label} config not found, so its per-folder priority is unknown — it will \
-                 use its default. Run {loader_label} once to generate it."
+                "The numbers that a run would give these folders could not be worked out, so \
+                 {loader_label} would treat them all alike."
             ));
 }
     }

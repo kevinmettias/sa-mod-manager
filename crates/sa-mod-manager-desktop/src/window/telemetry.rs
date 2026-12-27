@@ -38,8 +38,19 @@ pub(crate) struct TelemetryEvent
     pub(crate) kind: String,
     pub(crate) title: String,
     pub(crate) detail: String,
+    /// How long a run lasted and how it ended, where that is known.
+    pub(crate) outcome: Option<String>,
     /// The game did not start, or it ended with an error.
     pub(crate) has_failed: bool,
+}
+
+impl TelemetryEvent
+{
+    /// All that is known, beside the title.
+    pub(crate) fn told(&self) -> String
+    {
+        return self.outcome.iter().chain([&self.detail]).map(String::as_str).collect::<Vec<_>>().join("  \u{b7}  ");
+    }
 }
 
 /// A run of the game that is over.

@@ -147,12 +147,18 @@ impl ManagerWindow
     fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent)
     {
         let (icon, color) = if event.has_failed { (Icon::Warning, colors(ui).danger) } else { (kind_icon(&event.kind), colors(ui).muted) };
-        let title = if event.kind == "import" { self.name_of_mod(&event.title) } else { self.profile_label(&event.title) };
-        let line = ListLine { icon, color, title: &title, told: &event.detail, is_chosen: false };
+        let name = if event.kind == "import" { self.name_of_mod(&event.title) } else { self.profile_label(&event.title) };
+        // How it went is what differs from run to run; the profile is mostly the same.
+        let (title, told) = match &event.outcome
+        {
+            Some(outcome) => (outcome.clone(), format!("{name}  \u{b7}  {}", event.detail)),
+            None => (name, event.detail.clone()),
+        };
+        let line = ListLine { icon, color, title: &title, told: &told, is_chosen: false };
         let response = line.show(ui, |ui| {
             ui.label(theme::muted(ui, ago(event.created_unix)));
         });
-        response.on_hover_text(format!("{}, {}\n{}", event.kind, local_datetime(event.created_unix), event.detail));
+        response.on_hover_text(format!("{}, {}\n{}", event.kind, local_datetime(event.created_unix), event.told()));
     }
 
     /// The name a mod is shown by. One that is no longer here has only its id.
@@ -249,7 +255,7 @@ pub(super) fn filtered_telemetry_events(filter: TelemetryEventFilter<'_>) -> Vec
         .filter(|event| {
             needle.is_empty()
                 || event.title.to_ascii_lowercase().contains(&needle)
-                || event.detail.to_ascii_lowercase().contains(&needle)
+                || event.told().to_ascii_lowercase().contains(&needle)
                 || event.kind.to_ascii_lowercase().contains(&needle)
         })
         .cloned()

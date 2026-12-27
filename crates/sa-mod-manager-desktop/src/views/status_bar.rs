@@ -1,138 +1,164 @@
 //! The bottom status bar: task progress, readiness and the latest status line.
 
-use eframe::egui;
-use crate::prelude::RuntimeCapability;
+use eframe::egui::{self, Color32, RichText};
+use crate::prelude::{ContentIndex, RuntimeCapability};
+use super::super::state::UiTab;
 use super::super::window::ManagerWindow;
-use super::super::widgets::selected_profile_entries;
 use super::super::theme::colors;
 use super::icons::Icon;
-use super::overview_tab::{WorkflowStatus, run_status};
-use super::readiness_label;
+use super::overview_tab::{WorkflowStatus, enabled_profile_count, readiness_label, run_status};
+use super::scan_findings::{issues_of_scripts, warnings_in_words};
 
 // folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate
 /// The update progress bar reserves 120 px.
 pub(super) const PROGRESS_BAR_WIDTH: f32 = 120.0;
 
+/// Words of the bar that open the page where more of it stands. Tells whether
+/// they were clicked.
+fn leads_on(ui: &mut egui::Ui, text: impl Into<String>, color: Color32, hint: &str) -> bool
+{
+    let link = ui.link(RichText::new(text).color(color)).on_hover_cursor(egui::CursorIcon::PointingHand);
+    return link.on_hover_text(hint).clicked();
+}
+
 impl ManagerWindow
 {
+    fn task_progress(&self, ui: &mut egui::Ui, label: &str)
+    {
+        ui.add(egui::Spinner::new());
+        ui.strong(format!("{label}…"));
+        if let Some(slot) = &self.update.progress
+            && let Ok(guard) = slot.lock()
+            && let Some(progress) = guard.as_ref()
+        {
+            ui.label(&progress.stage);
+            if let Some(total) = progress.total.filter(|total| return *total > 0)
+            {
+                let fraction = (progress.received as f32 / total as f32).clamp(0.0, 1.0);
+                ui.add(egui::ProgressBar::new(fraction).desired_width(PROGRESS_BAR_WIDTH).show_percentage());
+            }
+            if progress.total_items > 0
+            {
+                ui.weak(format!("{}/{}", progress.completed, progress.total_items));
+            }
+        }
+        ui.separator();
+    }
+
+    /// Whether the game can be played, and how many mods it is played with.
+    fn readiness(&mut self, ui: &mut egui::Ui)
+    {
+        let colors = colors(ui);
+        let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+        let spot_color = match run_status(self)
+        {
+            _ if self.is_first_check_running() => colors.faint,
+            WorkflowStatus::Ready => colors.done,
+            WorkflowStatus::Review => colors.warning,
+            WorkflowStatus::Waiting => colors.faint,
+        };
+        ui.painter().circle_filled(spot.center(), 4.0, spot_color);
+        if leads_on(ui, readiness_label(self), colors.text, "The Overview tells what to do next")
+        {
+            self.tab = UiTab::Home;
+        }
+        ui.separator();
+        let words = match enabled_profile_count(self)
+        {
+            0 => "No mod is on".to_string(),
+            1 => "1 mod on".to_string(),
+            on => format!("{on} mods on"),
+        };
+        if leads_on(ui, words, colors.text, "Choose the mods of this profile")
+        {
+            self.tab = UiTab::Mods;
+        }
+    }
+
+    /// Files that several mods bring, once the files of the mods were read.
+    fn shared_files(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(shared) = self.content.index.as_ref().map(ContentIndex::conflict_count) else
+        {
+            return;
+        };
+        ui.separator();
+        let words = match shared
+        {
+            0 =>
+            {
+                ui.weak("No shared files");
+                return;
+            }
+            1 => "1 shared file".to_string(),
+            count => format!("{count} shared files"),
+        };
+        if leads_on(ui, words, colors(ui).warning, "Files that several mods bring. The Content page shows which mod wins")
+        {
+            self.content.category = None;
+            self.content.conflicts_only = true;
+            self.tab = UiTab::Content;
+        }
+    }
+
+    /// What the loader and the scripts reported. Their names come from the
+    /// categories that the package declares.
+    fn reported(&mut self, ui: &mut egui::Ui)
+    {
+        let warning = colors(ui).warning;
+        let categories = self.content_categories();
+        let name_of = |capability: RuntimeCapability, other: &str| {
+            return categories.for_capability(capability).map_or_else(|| return other.to_string(), |category| return category.label());
+        };
+        if let Some(words) = self.loader_log.as_ref().filter(|log| return !log.is_clean()).map(warnings_in_words)
+        {
+            ui.separator();
+            let label = name_of(RuntimeCapability::FolderPriorities, "Loader");
+            if leads_on(ui, format!("{label}: {words}"), warning, &format!("{label} wrote this down when the game last ran. Its page shows it"))
+            {
+                self.tab = UiTab::Loader;
+            }
+        }
+        let issues = self.script_diagnostics.as_ref().map_or(0, issues_of_scripts);
+        if issues > 0
+        {
+            ui.separator();
+            let label = name_of(RuntimeCapability::ScriptInventory, "Scripts");
+            if leads_on(ui, format!("{label}: {issues} to look at"), warning, &format!("Something is wrong with {label}. The Content page shows what"))
+            {
+                self.show_script_issues();
+            }
+        }
+    }
+
     pub(crate) fn status_bar(&mut self, ui: &mut egui::Ui)
     {
         let busy_label = self.task_label().map(str::to_string);
         ui.horizontal(|ui| {
             if let Some(label) = busy_label
             {
-                ui.add(egui::Spinner::new());
-                ui.strong(format!("{label}…"));
-                if let Some(slot) = &self.update.progress
-                    && let Ok(guard) = slot.lock()
-                    && let Some(progress) = guard.as_ref()
-                {
-                    ui.label(&progress.stage);
-                    if let Some(total) = progress.total.filter(|total| *total > 0)
-                    {
-                        let fraction = (progress.received as f32 / total as f32).clamp(0.0, 1.0);
-                        ui.add(
-                            egui::ProgressBar::new(fraction)
-                            .desired_width(PROGRESS_BAR_WIDTH)
-                            .show_percentage(),
-                        );
-                    }
-                    if progress.total_items > 0
-                    {
-                        ui.weak(format!(
-                            "{}/{}",
-                            progress.completed, progress.total_items
-                        ));
-                    }
-                }
-                ui.separator();
+                self.task_progress(ui, &label);
             }
+            self.readiness(ui);
             let colors = colors(ui);
-            let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-            let spot_color = match run_status(self)
-            {
-                WorkflowStatus::Ready => colors.done,
-                WorkflowStatus::Review => colors.warning,
-                WorkflowStatus::Waiting => colors.faint,
-            };
-            ui.painter().circle_filled(spot.center(), 4.0, spot_color);
-            ui.label(readiness_label(self));
-            ui.separator();
-
-            // At-a-glance state chips, so the status bar is more than a log line.
-            let enabled = selected_profile_entries(&self.state, &self.selected_profile)
-                .iter()
-                .filter(|entry| entry.enabled)
-                .count();
-            ui.label(format!("{enabled} enabled"));
-
             if self.game_child.is_some()
             {
                 ui.separator();
                 Icon::Play.show(ui, 12.0, colors.done);
                 ui.colored_label(colors.done, "Game running");
             }
-            if let Some(index) = &self.content.index
-            {
-                ui.separator();
-                let conflicts = index.conflict_count();
-                if conflicts > 0
-                {
-                    let warn = ui.visuals().warn_fg_color;
-                    ui.colored_label(warn, format!("{conflicts} conflicts"));
-                }
-                else
-                {
-                    ui.weak("0 conflicts");
-                }
-            }
+            self.shared_files(ui);
             let pending = self.pending_runs.len();
             if pending > 0
             {
                 ui.separator();
-                let warn = ui.visuals().warn_fg_color;
-                Icon::Warning.show(ui, 14.0, warn);
-                ui.colored_label(warn, format!("{pending} to clean"));
-            }
-            // Post-scan reality checks: what the loader logged last run and
-            // script health. Labels come from the package-declared categories.
-            if let Some(log) = &self.loader_log
-            {
-                if !log.is_clean()
+                Icon::Warning.show(ui, 14.0, colors.warning);
+                if leads_on(ui, format!("{pending} to clean"), colors.warning, "Files of a finished run are still in the game's folder. The Play page takes them out")
                 {
-                    ui.separator();
-                    let warn = ui.visuals().warn_fg_color;
-                    let label = self
-                        .content_categories()
-                        .for_capability(RuntimeCapability::FolderPriorities)
-                        .map(|category| return category.label())
-                        .unwrap_or_else(|| return "Loader".to_string());
-                    let count = log.errors.len();
-                    let errors = if count == 1 { "1 error".to_string() } else { format!("{count} errors") };
-                    ui.colored_label(warn, format!("{label}: {errors}"))
-                        .on_hover_text(format!("{label} wrote this down when the game last ran. The Content page shows it"));
+                    self.tab = UiTab::Run;
                 }
             }
-            if let Some(diag) = &self.script_diagnostics
-            {
-                let issues = diag
-                    .blacklisted_plugins
-                    .len()
-                    .saturating_add(diag.fxt_conflicts.len())
-                    .saturating_add(diag.script_issues.len());
-                if issues > 0
-                {
-                    ui.separator();
-                    let warn = ui.visuals().warn_fg_color;
-                    let category = self.content_categories().for_capability(RuntimeCapability::ScriptInventory);
-                    let viewer = category
-                        .as_ref()
-                        .map(|category| return category.label())
-                        .unwrap_or_else(|| return "Scripts".to_string());
-                    ui.colored_label(warn, format!("{viewer}: {issues} to look at"))
-                        .on_hover_text(format!("Something is wrong with {viewer}. The Content page shows what"));
-                }
-            }
+            self.reported(ui);
 
             // "Ready" stands at the start of the line already.
             if self.status != "ready"

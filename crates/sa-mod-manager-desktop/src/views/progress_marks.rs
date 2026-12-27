@@ -40,7 +40,7 @@ pub(super) fn figure_ring(ui: &mut egui::Ui, side: f32, share: f32, figure: &str
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::ProgressIndicator, true, format!("{word}: {figure}")));
     let colors = colors(ui);
     let width = (side * 0.075).max(3.0);
-    paint_ring(ui.painter(), cell.center(), side / 2.0 - width, width, share, [colors.done, colors.sunken]);
+    paint_ring(ui.painter(), cell.center(), side / 2.0 - width, width, share, [colors.done, colors.line]);
     let figure = ui.painter().layout_no_wrap(figure.to_string(), theme::strong_font(ui.style(), side * 0.2), colors.text);
     let word = ui.painter().layout_no_wrap(word.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), colors.muted);
     let height = figure.size().y + word.size().y;
@@ -77,7 +77,7 @@ pub(super) fn progress_bar(ui: &mut egui::Ui, width: f32, share: f32) -> egui::R
 {
     let (cell, response) = ui.allocate_exact_size(vec2(width, BAR_HEIGHT), egui::Sense::hover());
     let colors = colors(ui);
-    paint_bar(ui.painter(), cell, share, [colors.done, colors.sunken]);
+    paint_bar(ui.painter(), cell, share, [colors.done, colors.line]);
     return response;
 }
 

@@ -100,7 +100,7 @@ pub(in crate::window) fn write_recent_events_json(
         writeln!(file, "      \"created_unix\": {},", event.created_unix)?;
         writeln!(file, "      \"kind\": \"{}\",", json_escape(&event.kind))?;
         writeln!(file, "      \"title\": \"{}\",", json_escape(&event.title))?;
-        writeln!(file, "      \"detail\": \"{}\"", json_escape(&event.detail))?;
+        writeln!(file, "      \"detail\": \"{}\"", json_escape(&event.told()))?;
         write!(file, "    }}")?;
         if idx.saturating_add(1) == events.len()
         {

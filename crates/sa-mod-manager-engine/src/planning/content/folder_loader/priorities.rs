@@ -20,6 +20,15 @@ impl FolderLoaderPriorities
             .copied()
             .unwrap_or(self.default);
     }
+
+    /// The same with the priorities that the user gave some folders.
+    #[must_use]
+    pub fn with_changes(&self, changed: &BTreeMap<String, i32>) -> Self
+    {
+        let mut by_folder = self.by_folder.clone();
+        by_folder.extend(changed.iter().map(|(folder, priority)| return (folder.to_ascii_lowercase(), *priority)));
+        return Self { default: self.default, by_folder };
+    }
 }
 
 impl LoaderRules

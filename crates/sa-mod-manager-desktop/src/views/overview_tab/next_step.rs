@@ -4,21 +4,42 @@
 use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2, vec2};
 use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
+use super::super::game_facts::GameFacts;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
-use super::{enabled_profile_count, has_cleanable_pending_run};
+use super::{enabled_profile_count, findings_to_mend, has_cleanable_pending_run};
+use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
 
 const TILE_SIDE: f32 = 52.0;
 const TITLE_SIZE: f32 = 23.0;
 
-/// What the button of a step does.
-#[derive(Clone, Copy, PartialEq, Eq)]
+/// What a button of a step does.
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum StepAct
 {
     Open(UiTab),
     CleanRuns,
     Play,
+    /// Put the loader files of this mod into the game's folder, once asked.
+    InstallFrom(String),
+}
+
+struct StepButton
+{
+    icon: Icon,
+    text: &'static str,
+    act: StepAct,
+}
+
+const PLAY: StepButton = StepButton { icon: Icon::Play, text: "Play", act: StepAct::Play };
+
+impl StepButton
+{
+    const fn open(icon: Icon, text: &'static str, tab: UiTab) -> Self
+    {
+        return Self { icon, text, act: StepAct::Open(tab) };
+    }
 }
 
 struct NextStep
@@ -26,9 +47,11 @@ struct NextStep
     icon: Icon,
     title: String,
     about: String,
-    button: (&'static str, StepAct),
-    /// Another page that helps here.
-    other: Option<(Icon, &'static str, UiTab)>,
+    /// Something is not as it should be, which the card shows by its colour.
+    is_warning: bool,
+    button: StepButton,
+    /// Something else that helps here.
+    other: Option<StepButton>,
 }
 
 /// When the game ran last, and how that went.
@@ -36,16 +59,44 @@ fn last_run(window: &ManagerWindow) -> String
 {
     let run = window.telemetry.recent_events.iter().find(|event| return event.kind == "run");
     return run.map(|run| {
-        let how = run.detail.split(" \u{b7} ").next().unwrap_or_default().trim();
-        // A run that was not followed to its end says only what was copied.
-        let is_known = how.starts_with(char::is_alphabetic);
-        let how = if is_known { format!(": {}", how.to_lowercase()) } else { String::new() };
+        let how = run.outcome.as_ref().map(|how| return format!(": {}", how.to_lowercase())).unwrap_or_default();
         return format!(" Last run {}{how}.", ago(run.created_unix));
     }).unwrap_or_default();
 }
 
+/// Something that the last health check found and that can keep a mod or the
+/// game from working.
+fn mending_step(finding: &Finding, profile: &str) -> NextStep
+{
+    let look = StepButton::open(Icon::Health, "Look at it", UiTab::Health);
+    let about = finding.title.clone();
+    if finding.severity == Severity::Error
+    {
+        return NextStep {
+            icon: Icon::Warning,
+            title: format!("Something needs a look before you play {profile}"),
+            about,
+            is_warning: true,
+            button: look,
+            other: Some(PLAY),
+        };
+    }
+    let install = finding.install_from.clone().map(|mod_id| {
+        return StepButton { icon: Icon::Import, text: "Install what is missing", act: StepAct::InstallFrom(mod_id) };
+    });
+    return NextStep {
+        icon: Icon::Warning,
+        title: format!("{profile} can be played, but something is missing"),
+        about,
+        is_warning: true,
+        button: PLAY,
+        other: Some(install.unwrap_or(look)),
+    };
+}
+
 /// The first thing that stands between the user and a played game, or playing.
-fn next_step(window: &ManagerWindow) -> NextStep
+/// A game plays without mods too, so having none is no obstacle.
+fn next_step(window: &ManagerWindow, game: &str) -> NextStep
 {
     let profile = window.profile_label(&window.selected_profile);
     if has_cleanable_pending_run(window)
@@ -54,8 +105,9 @@ fn next_step(window: &ManagerWindow) -> NextStep
             icon: Icon::Warning,
             title: "The last run is not cleaned up".to_string(),
             about: "Files of a finished run are still in the game's folder. Take them out before you start another profile.".to_string(),
-            button: ("Clean up", StepAct::CleanRuns),
-            other: Some((Icon::Play, "Look at the runs", UiTab::Run)),
+            is_warning: true,
+            button: StepButton { icon: Icon::Remove, text: "Clean up", act: StepAct::CleanRuns },
+            other: Some(StepButton::open(Icon::Play, "Look at the runs", UiTab::Run)),
         };
     }
     if !window.state.has_game_program
@@ -64,37 +116,31 @@ fn next_step(window: &ManagerWindow) -> NextStep
             icon: Icon::Game,
             title: "The game was not found in this folder".to_string(),
             about: window.inputs.game_root.trim().to_string(),
-            button: ("Look at the game", StepAct::Open(UiTab::Game)),
+            is_warning: true,
+            button: StepButton::open(Icon::Game, "Look at the game", UiTab::Game),
             other: None,
         };
     }
-    if window.state.mods.is_empty()
+    let has_mods = !window.state.mods.is_empty();
+    if let Some(finding) = findings_to_mend(window).first()
     {
-        return NextStep {
-            icon: Icon::Import,
-            title: "Import your first mod".to_string(),
-            about: "Drop a package on the window, or choose one. You see where its files go before anything is changed.".to_string(),
-            button: ("Import a mod", StepAct::Open(UiTab::Import)),
-            other: None,
-        };
+        return mending_step(finding, if has_mods { &profile } else { game });
     }
     let on = enabled_profile_count(window);
-    if on == 0
+    let (name, mods, other) = match on
     {
-        return NextStep {
-            icon: Icon::Library,
-            title: format!("No mod is on in {profile}"),
-            about: "Turn on the mods you want to play with, or add some from the library.".to_string(),
-            button: ("Choose mods", StepAct::Open(UiTab::Mods)),
-            other: None,
-        };
-    }
+        _ if !has_mods => (game, "There are no mods yet, so the game starts as it is.".to_string(), StepButton::open(Icon::Import, "Import a mod", UiTab::Import)),
+        0 => (profile.as_str(), "No mod is on in it, so the game starts as it is.".to_string(), StepButton::open(Icon::Library, "Choose mods", UiTab::Mods)),
+        1 => (profile.as_str(), "One mod is on.".to_string(), StepButton::open(Icon::Sliders, "Launch options", UiTab::Run)),
+        _ => (profile.as_str(), format!("{on} mods are on."), StepButton::open(Icon::Sliders, "Launch options", UiTab::Run)),
+    };
     return NextStep {
         icon: Icon::Play,
-        title: format!("{profile} is ready"),
-        about: format!("{}{}", if on == 1 { "One mod is on.".to_string() } else { format!("{on} mods are on.") }, last_run(window)),
-        button: ("Play", StepAct::Play),
-        other: Some((Icon::Sliders, "Launch options", UiTab::Run)),
+        title: format!("{name} is ready"),
+        about: format!("{mods}{}{}", if window.is_first_check_running() { " The game is still being checked." } else { "" }, last_run(window)),
+        is_warning: false,
+        button: PLAY,
+        other: Some(other),
     };
 }
 
@@ -102,13 +148,14 @@ impl ManagerWindow
 {
     pub(in crate::views) fn next_step_card(&mut self, ui: &mut egui::Ui)
     {
-        let mut step = next_step(self);
+        let mut step = next_step(self, &GameFacts::of(ui.ctx(), &self.inputs.game_root).name);
         // A page does not lead to itself.
-        step.other = step.other.filter(|(_, _, tab)| return *tab != self.tab);
+        step.other = step.other.filter(|button| return button.act != StepAct::Open(self.tab));
         let colors = colors(ui);
+        let ink = if step.is_warning { colors.warning } else { colors.accent };
         let frame = egui::Frame::new()
-            .fill(theme::mixed(colors.surface, colors.accent, 0.09))
-            .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, colors.accent, 0.35)))
+            .fill(theme::mixed(colors.surface, ink, 0.09))
+            .stroke(Stroke::new(1.0_f32, theme::mixed(colors.line, ink, 0.35)))
             .corner_radius(CornerRadius::same(theme::CARD_CORNER))
             .inner_margin(Margin::symmetric(20, 18));
         frame.show(ui, |ui| {
@@ -116,25 +163,24 @@ impl ManagerWindow
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing = vec2(16.0, 4.0);
                 let (tile, _) = ui.allocate_exact_size(Vec2::splat(TILE_SIDE), egui::Sense::hover());
-                ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, colors.accent, 0.24));
-                step.icon.paint(ui.painter(), tile.center(), TILE_SIDE * 0.5, colors.accent);
+                ui.painter().rect_filled(tile, CornerRadius::same(theme::CARD_CORNER), theme::mixed(colors.surface, ink, 0.24));
+                step.icon.paint(ui.painter(), tile.center(), TILE_SIDE * 0.5, ink);
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(theme::strong(ui, step.title, TITLE_SIZE)).wrap());
                     ui.add(egui::Label::new(theme::muted(ui, step.about)).wrap());
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 8.0;
-                        let (text, act) = step.button;
-                        let is_idle = act != StepAct::Play || !self.is_busy();
-                        let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, step.icon, text, Weight::Main)).inner;
-                        if button.on_disabled_hover_text("A background task is running").clicked()
+                        let buttons = std::iter::once((step.button, Weight::Main)).chain(step.other.map(|other| return (other, Weight::Plain)));
+                        for (button, weight) in buttons
                         {
-                            self.take_step(ui.ctx(), act);
-                        }
-                        if let Some((icon, text, tab)) = step.other
-                            && labeled_button(ui, icon, text, Weight::Plain).clicked()
-                        {
-                            self.tab = tab;
+                            // Opening a page is the only thing that a running task does not get in the way of.
+                            let is_idle = matches!(button.act, StepAct::Open(_)) || !self.is_busy();
+                            let response = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, button.icon, button.text, weight)).inner;
+                            if response.on_disabled_hover_text("A background task is running").clicked()
+                            {
+                                self.take_step(ui.ctx(), button.act);
+                            }
                         }
                     });
                 });
@@ -148,6 +194,7 @@ impl ManagerWindow
         {
             StepAct::Open(tab) => self.tab = tab,
             StepAct::CleanRuns => self.cleanup_stale_pending_runs(),
+            StepAct::InstallFrom(mod_id) => self.request_install_loader_files(&mod_id),
             StepAct::Play =>
             {
                 // The card is about the profile, whatever the bar has chosen.
@@ -155,5 +202,80 @@ impl ManagerWindow
                 self.run_selected_target(context);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::{WorkflowStatus, run_status};
+    use crate::preferences::UiPreferences;
+    use crate::prelude::{FixtureValue, collect_doctor_report};
+    use crate::test_support::test_fixture_root;
+
+    const GAME: &str = "Some Game";
+
+    fn window(name: &str) -> ManagerWindow
+    {
+        let root = test_fixture_root(name);
+        std::fs::create_dir_all(&root).fixture("create the game folder");
+        let mut window = ManagerWindow::new(root, UiPreferences::default());
+        window.state.has_game_program = true;
+        return window;
+    }
+
+    fn finding(title: &str, severity: Severity, install_from: Option<&str>) -> Finding
+    {
+        return Finding {
+            id: title.to_string(),
+            severity,
+            category: String::new(),
+            title: title.to_string(),
+            detail: String::new(),
+            evidence: Vec::new(),
+            suppressed: false,
+            suggested_fix: None,
+            install_from: install_from.map(str::to_string),
+        };
+    }
+
+    #[test]
+    fn a_game_without_mods_can_be_played()
+    {
+        let mut window = window("next-step-no-mods");
+        let step = next_step(&window, GAME);
+        assert_eq!((step.title.as_str(), step.button.act), ("Some Game is ready", StepAct::Play));
+        assert_eq!(step.other.map(|other| return other.act), Some(StepAct::Open(UiTab::Import)));
+        assert_eq!(run_status(&window), WorkflowStatus::Ready);
+
+        window.state.has_game_program = false;
+        assert_ne!(next_step(&window, GAME).button.act, StepAct::Play);
+        assert_eq!(run_status(&window), WorkflowStatus::Waiting);
+        std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
+    }
+
+    #[test]
+    fn what_keeps_a_mod_from_working_is_told_before_ready()
+    {
+        let mut window = window("next-step-findings");
+        let mut report = collect_doctor_report(&window.game_root()).fixture("the game is checked");
+        report.findings = vec![finding("a note", Severity::Info, None), finding("cannot be mended here", Severity::Warning, None)];
+        window.doctor = Some(report.clone());
+        assert!(!next_step(&window, GAME).is_warning, "a warning that nobody can mend here would stand there for ever");
+        assert_eq!(run_status(&window), WorkflowStatus::Ready);
+
+        report.findings.push(finding("a library is missing", Severity::Warning, Some("essentials")));
+        window.doctor = Some(report.clone());
+        let step = next_step(&window, GAME);
+        assert_eq!((step.about.as_str(), step.button.act), ("a library is missing", StepAct::Play));
+        assert_eq!(step.other.map(|other| return other.act), Some(StepAct::InstallFrom("essentials".to_string())));
+        assert_eq!(run_status(&window), WorkflowStatus::Review);
+
+        report.findings.push(finding("no program to start", Severity::Error, None));
+        window.doctor = Some(report);
+        let step = next_step(&window, GAME);
+        assert_eq!((step.about.as_str(), step.button.act), ("no program to start", StepAct::Open(UiTab::Health)), "an error comes first");
+        std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
     }
 }

@@ -96,11 +96,16 @@ impl ManagerWindow
         };
         let width = area.right() - room - left;
         let name = cut(ui, title, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, width);
-        let about = cut(ui, &about(entry, item), FontId::proportional(theme::SMALL_SIZE), colors.muted, width);
-        let top = middle - (name.size().y + about.size().y + 1.0) / 2.0;
-        let below = top + name.size().y + 1.0;
+        let about = about(entry, item).map(|text| return cut(ui, &text, FontId::proportional(theme::SMALL_SIZE), colors.muted, width));
+        let below = name.size().y + 1.0;
+        // A name with nothing under it stands in the middle.
+        let height = about.as_ref().map_or(name.size().y, |about| return below + about.size().y);
+        let top = middle - height / 2.0;
         ui.painter().galley(pos2(left, top), name, colors.text);
-        ui.painter().galley(pos2(left, below), about, colors.muted);
+        if let Some(about) = about
+        {
+            ui.painter().galley(pos2(left, top + below), about, colors.muted);
+        }
 
         let place = Rect::from_min_max(pos2(area.right() - room, area.top()), pos2(area.right() - 12.0, area.bottom()));
         let mut side = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(Layout::right_to_left(Align::Center)));
@@ -169,17 +174,19 @@ impl ManagerWindow
 }
 
 /// What the line says under the name: who made it, which version, and what it
-/// is or how many places its files go to.
-fn about(entry: &LibraryEntry, item: &ModConfigItem) -> String
+/// is, or that nobody knows where its files go. That they go somewhere is so for
+/// nearly every mod and tells none from another.
+fn about(entry: &LibraryEntry, item: &ModConfigItem) -> Option<String>
 {
-    return about_mod(&entry.display, Some(places_in_words(item.config.install_roots.len()))).unwrap_or_default();
+    let places = item.config.install_roots.len();
+    return about_mod(&entry.display, (places == 0).then(|| return places_in_words(places)));
 }
 
 #[cfg(test)]
 mod tests
 {
     use super::*;
-    use crate::prelude::{EffectiveDisplay, ModConfigJson};
+    use crate::prelude::{EffectiveDisplay, ModConfigJson, ModInstallRootJson};
     use std::path::PathBuf;
 
     #[test]
@@ -193,10 +200,16 @@ mod tests
             summary: Some("Rain that stays.".to_string()),
             ..EffectiveDisplay::default()
         };
-        assert_eq!(about(&LibraryEntry::new("roads".to_string(), display), &item), "Mara  ·  v1.2  ·  Rain that stays.");
+        assert_eq!(about(&LibraryEntry::new("roads".to_string(), display), &item).as_deref(), Some("Mara  ·  v1.2  ·  Rain that stays."));
         let repeated = EffectiveDisplay { title: "Wet Roads".to_string(), summary: Some("Wet Roads.".to_string()), ..EffectiveDisplay::default() };
-        assert_eq!(about(&LibraryEntry::new("roads".to_string(), repeated), &item), "It is not known where its files go");
+        assert_eq!(about(&LibraryEntry::new("roads".to_string(), repeated), &item).as_deref(), Some("It is not known where its files go"));
         let bare = LibraryEntry::new("roads".to_string(), EffectiveDisplay::default());
-        assert_eq!(about(&bare, &item), "It is not known where its files go");
+        assert_eq!(about(&bare, &item).as_deref(), Some("It is not known where its files go"));
+
+        let [source, target, kind] = [".", ".", "game"].map(str::to_string);
+        let root = ModInstallRootJson { source, target, kind, enabled: true, optional: false };
+        let mut placed = item;
+        placed.config.install_roots.push(root);
+        assert_eq!(about(&bare, &placed), None, "that is so for nearly every mod");
     }
 }
