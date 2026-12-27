@@ -7,14 +7,14 @@ use super::cards::CARD_GAP;
 use super::chips::{badge, choice};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::{ago, when as moment};
-use super::save_picker::readable_name;
+use super::save_picker::{campaign_color, readable_name};
 use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{ListLine, LongList, card_group, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::state::UiTab;
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow, SavePlace, SaveTitle, SaveTitles,
 };
-use crate::theme::colors;
+use crate::theme::{self, colors};
 use crate::workspace::SetRevisionSaves;
 use std::path::{Path, PathBuf};
 use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, local_datetime, human_bytes};
@@ -59,9 +59,13 @@ impl SaveLine<'_>
         let mut action = None;
         let colors = colors(ui);
         let [title, told] = save_words(self.name, self.title, &self.told);
+        // The saves of a game and its episodes lie together, and are told apart by this.
+        let campaign = self.title.and_then(|title| return title.campaign.as_ref());
+        let told = campaign.map_or(told.clone(), |campaign| return format!("{}  ·  {told}", campaign.name));
+        let of_campaign = campaign.map(|campaign| return theme::ink(ui, campaign_color(campaign)));
         let line = ListLine {
             icon: Icon::Saves,
-            color: if self.is_followed { colors.accent } else { colors.muted },
+            color: if self.is_followed { colors.accent } else { of_campaign.unwrap_or(colors.muted) },
             title: &title,
             told: &told,
             is_chosen: self.is_followed,
@@ -507,7 +511,7 @@ mod tests
     fn a_save_goes_by_what_the_game_calls_it()
     {
         let title = |name: Option<&str>, percent: Option<&str>| {
-            return SaveTitle { name: name.map(str::to_string), percent: percent.map(str::to_string), played: None };
+            return SaveTitle { name: name.map(str::to_string), percent: percent.map(str::to_string), ..SaveTitle::default() };
         };
         let played = SaveTitle { played: Some("2 h played".to_string()), ..title(None, Some("50%")) };
         let digits = format!("_{}.bbsave", "0123456789".repeat(3));

@@ -106,7 +106,7 @@ pub fn area_sources<S: FileSource>(source: &S) -> Result<Vec<String>, CodecError
     return Ok(paths);
 }
 
-fn read_text<S: FileSource>(source: &S, path: &str) -> Result<String, CodecError>
+pub(super) fn read_text<S: FileSource>(source: &S, path: &str) -> Result<String, CodecError>
 {
     let length = source.file_len(path)?.and_then(|length| return usize::try_from(length).ok());
     let bytes = source.read_range(path, 0, length.unwrap_or(0))?;

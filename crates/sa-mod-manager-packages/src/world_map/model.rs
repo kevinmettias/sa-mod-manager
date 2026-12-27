@@ -197,6 +197,8 @@ pub struct PlayerPlace
     pub area: Option<String>,
     /// The save names a place the game goes on from, not where the player was.
     pub is_start: bool,
+    /// The save does not say where this character is, and this is their house.
+    pub is_home: bool,
     /// The one the game was saved with. The others are where they were last.
     pub is_played: bool,
 }
@@ -911,13 +913,15 @@ pub fn player_places(
         .into_iter()
         .chain(others)
         .filter_map(|player| {
-            let world = door(player).or_else(|| return place(player))?;
+            let is_told = |world: &[f64; 2]| return world.iter().any(|number| return number.abs() > f64::EPSILON);
+            let known = door(player).or_else(|| return place(player)).filter(is_told);
+            let home = || return player.home.as_ref().and_then(|[across, along]| return Some([number(across)?, number(along)?]));
+            let world = known.or_else(home).filter(is_told)?;
             let area = ground.landmarks.districts.name_at(world).map(str::to_string);
             let is_start = matches!(player.at, PlayerAt::Item { .. });
             let is_played = player.played.is_none() || is_played(player);
-            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start, is_played });
+            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start, is_home: known.is_none(), is_played });
         })
-        .filter(|place| return place.world.iter().any(|number| return number.abs() > f64::EPSILON))
         .collect();
 }
 

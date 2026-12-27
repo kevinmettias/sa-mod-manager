@@ -10,10 +10,12 @@
 //! A caller changes the table, and `DecodedSave` reads it back when the save is
 //! encoded again.
 
-use super::characters::VALUE_COUNT;
+use super::characters::{CHARACTERS, VALUE_COUNT};
+use super::homes::Homes;
 use super::items;
 use super::player_place::Whereabouts;
 use super::results::{ResultRecord, Results};
+use super::weapons::{AMMUNITION_ITEMS, Carried, WEAPON_ITEMS};
 use super::{Completion, CompletionList, LABEL_SIZE, Progress, wide_bit};
 use crate::HEADER_SIZE;
 use crate::pso::Container;
@@ -50,6 +52,11 @@ pub(super) const CHARACTERS_AT: usize = 0x2c80;
 pub(super) const CLOCK_AT: usize = 0x2d04;
 /// The last list section; its count is not with the others, whose room is full.
 pub(super) const OTHER_ACTIVITIES_AT: usize = 0x2d0c;
+/// How much ammunition of each kind each character has, after one word that says
+/// for how many characters it is known.
+pub(super) const AMMUNITION_AT: usize = 0x2d84;
+/// Which weapons each character carries.
+pub(super) const WEAPONS_AT: usize = 0x2e2c;
 pub(super) const WORD: usize = 4;
 
 pub(super) const STUNT_JUMPS: u32 = 50;
@@ -87,12 +94,14 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
 {
     let mut numbers = Vec::new();
     let mut sections = Sections::default();
-    let mut whereabouts = Vec::new();
+    let mut characters = Vec::new();
     if let Some(container) = Container::parse(body)
     {
         let progress = Progress::read(&container);
         write_sections(&mut sections, &progress);
-        write_whereabouts(&mut whereabouts, &progress);
+        write_whereabouts(&mut characters, &progress);
+        write_carried(&mut characters, progress.carried.as_ref());
+        write_homes(&mut characters, &progress.homes);
         put_u32(&mut numbers, STATUS_READ);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, container.checksum.stored);
@@ -102,7 +111,9 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
     else
     {
         write_sections(&mut sections, &Progress::unrecorded());
-        write_whereabouts(&mut whereabouts, &Progress::unrecorded());
+        write_whereabouts(&mut characters, &Progress::unrecorded());
+        write_carried(&mut characters, None);
+        write_homes(&mut characters, &Homes::default());
         put_u32(&mut numbers, STATUS_UNREADABLE);
         put_u32(&mut numbers, 0);
         put_u32(&mut numbers, 0);
@@ -119,7 +130,7 @@ fn build_table(body: &[u8], origin: usize, encrypted: bool) -> Vec<u8>
     let mut table = TABLE_MARKER.to_vec();
     table.extend_from_slice(&numbers);
     table.extend_from_slice(&sections.bytes);
-    table.extend_from_slice(&whereabouts);
+    table.extend_from_slice(&characters);
     let size = u32::try_from(table.len()).unwrap_or(u32::MAX);
     overwrite(&mut table, TABLE_MARKER.len().saturating_add(SIZE_AT), size);
     return table;
@@ -223,6 +234,34 @@ fn write_whereabouts(table: &mut Vec<u8>, progress: &Progress)
     for flag in progress.results.killed
     {
         put_i32(table, flag.unwrap_or(NOT_RECORDED));
+    }
+}
+
+/// After that: for how many characters it is known what they carry, the
+/// ammunition of each, and his weapons, 1 for one he has. Ammunition that none of
+/// his weapons takes is -1, as a number is that the save does not record.
+fn write_carried(table: &mut Vec<u8>, carried: Option<&Carried>)
+{
+    put_u32(table, carried.map_or(0, |_| return count_u32(CHARACTERS)));
+    for item in 0..AMMUNITION_ITEMS
+    {
+        let count = carried.and_then(|carried| return *carried.ammunition.get(item)?);
+        put_i32(table, count.unwrap_or(NOT_RECORDED));
+    }
+    for item in 0..WEAPON_ITEMS
+    {
+        let is_carried = carried.and_then(|carried| return *carried.weapons.get(item)?);
+        put_i32(table, is_carried.map_or(NOT_RECORDED, i32::from));
+    }
+}
+
+/// The last part: how far east and north each character's home is, not a number
+/// when it is not known.
+fn write_homes(table: &mut Vec<u8>, homes: &Homes)
+{
+    for coordinate in homes.iter().flat_map(|home| return home.unwrap_or([f32::NAN; 2]))
+    {
+        put_u32(table, coordinate.to_bits());
     }
 }
 
@@ -354,6 +393,8 @@ impl Progress
             results: Results::default(),
             characters: vec![None; VALUE_COUNT],
             whereabouts: Whereabouts::default(),
+            carried: None,
+            homes: Homes::default(),
             uncovered: None,
         };
     }

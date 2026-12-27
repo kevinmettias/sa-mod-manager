@@ -27,7 +27,8 @@ pub(crate) fn member_hash(name: &str) -> u32
     return jooat_digest(jooat_update(0, name.as_bytes()));
 }
 
-/// The hash of a stat name, which is taken over the lower-case name.
+/// The hash of the name of a stat or a weapon, which is taken over the
+/// lower-case name.
 pub(crate) fn stat_hash(name: &str) -> u32
 {
     return member_hash(&name.to_ascii_lowercase());

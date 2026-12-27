@@ -1285,13 +1285,14 @@ items = ["taxi_jobs/*"]
 after = ["story_missions/mission-6"]
 until = ["story_missions/mission-28"]
 call = "Ring Roman and choose Job"
-place = "Take one of his taxis at the cab depot in Broker"
+place = "Take one of his taxis at the cab depot in Broker, marked on the map"
 reward = "19 to 63 dollars for each fare"
-note = "Too slow a drive fails the fare, though no time is shown. They do not count for 100%."
+note = "Roman says where the passenger waits and where to go. In each playthrough they come in another order. Too slow a drive fails the fare, though no time is shown; it can be tried again. They do not count for 100%."
 
 [[available]]
 items = ["vigilante/*"]
 after = ["story_missions/mission-22"]
+place = "In any police car. The map marks police stations where some are parked"
 needs = ["A police car"]
 note = "Stop in it, open the computer and choose the current crimes."
 
@@ -1299,19 +1300,19 @@ note = "Stop in it, open the computer and choose the current crimes."
 [[available]]
 items = ["most_wanted/most_wanted-0*"]
 after = ["story_missions/mission-22"]
-needs = ["A police car"]
+needs = ["A police car. Some are parked at the police stations"]
 note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 [[available]]
 items = ["most_wanted/most_wanted-1*"]
 after = ["story_missions/mission-33"]
-needs = ["A police car"]
+needs = ["A police car. Some are parked at the police stations"]
 note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 [[available]]
 items = ["most_wanted/most_wanted-2*"]
 after = ["story_missions/mission-60"]
-needs = ["A police car"]
+needs = ["A police car. Some are parked at the police stations"]
 note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 # Pool, bowling, darts and QUB3D need nothing from the story.
@@ -1331,60 +1332,72 @@ note = "Score more than 10,950 points, then end the game."
 # -------------------------
 
 # Each stands in two lists: the ones whose story is finished, and the ones Niko has met. Attacking somebody
-# before or during a meeting only ends the attempt; the character comes back later.
+# before or during a meeting only ends the attempt; the character comes back later. How many meetings there
+# are, how long the next one waits and what each pays is in their scripts.
 
 [[available]]
 items = ["random_characters/character-brian", "random_characters_met/character_met-brian"]
 after = ["story_missions/mission-2"]
-note = "Three meetings, some time apart."
+reward = "100, 200 and 500 dollars"
+note = "Three meetings: the second 2 days after the first, the third a week after the second."
 
 [[available]]
 items = ["random_characters/character-badman", "random_characters_met/character_met-badman"]
 after = ["story_missions/mission-20"]
+reward = "500 dollars"
+note = "One meeting."
 
 [[available]]
 items = ["random_characters/character-mel", "random_characters_met/character_met-mel"]
 after = ["story_missions/mission-29"]
+reward = "500 dollars"
+note = "One meeting."
 
 [[available]]
-items = [
-    "random_characters/character-hossan", "random_characters_met/character_met-hossan",
-    "random_characters/character-ilyena", "random_characters_met/character_met-ilyena",
-]
+items = ["random_characters/character-hossan", "random_characters_met/character_met-hossan"]
 after = ["story_missions/mission-31"]
+reward = "500 dollars"
+note = "One meeting."
+
+[[available]]
+items = ["random_characters/character-ilyena", "random_characters_met/character_met-ilyena"]
+after = ["story_missions/mission-31"]
+note = "One meeting."
 
 [[available]]
 items = ["random_characters/character-pathos", "random_characters_met/character_met-pathos"]
 after = ["story_missions/mission-31"]
-note = "Two meetings, some time apart."
+note = "Two meetings, the second a day after the first."
 
 [[available]]
 items = ["random_characters/character-sara", "random_characters_met/character_met-sara"]
 after = ["story_missions/mission-31"]
 needs = ["500 dollars for the second meeting"]
-note = "Two meetings, some time apart. One of them is only at night."
+reward = "1,000 dollars for the second meeting"
+note = "Two meetings, the second a day after the first."
 
 [[available]]
 items = ["random_characters_met/character_met-jeff"]
 after = ["story_missions/mission-31", "story_missions/mission-44"]
-note = "Do not hurt the woman in the first meeting if you want to see how it goes on. He does not count for 100%."
+reward = "1,000 dollars, then 5,000 dollars"
+note = "Three meetings: he rings for the second, and the third comes 4 days after it. Do not hurt the woman in the first if you want to see how it goes on. He does not count for 100%."
 
 [[available]]
 items = ["random_characters/character-marnie", "random_characters_met/character_met-marnie"]
 after = ["story_missions/mission-60"]
-needs = ["500 dollars"]
-note = "Two meetings, some time apart."
+needs = ["500 dollars for each meeting"]
+note = "Two meetings, the second 2 days after the first."
 
 [[available]]
 items = ["random_characters/character-eddie", "random_characters_met/character_met-eddie"]
 after = ["story_missions/mission-60"]
 when = "From 20:00 to 4:00"
-note = "Two meetings."
+note = "Two meetings, the second a day after the first."
 
 [[available]]
 items = ["random_characters/character-gracie", "random_characters_met/character_met-gracie"]
 after = ["story_missions/mission-72"]
-note = "She turns up some time after the mission."
+note = "One meeting, some time after the mission."
 
 # These three only turn up when Niko let them live. They do not count for 100%.
 [[available]]
@@ -1392,18 +1405,22 @@ items = ["random_characters_met/character_met-ivan"]
 after = ["story_missions/mission-60"]
 until = ["event/ivan-gone"]
 needs = ["Ivan helped up in Ivan the Not So Terrible"]
+reward = "1,000 dollars"
+note = "One meeting."
 
 [[available]]
 items = ["random_characters_met/character_met-cherise"]
 after = ["story_missions/mission-46"]
 until = ["event/cherise-gone"]
 needs = ["Cherise let go in Ruff Rider"]
+note = "One meeting."
 
 [[available]]
 items = ["random_characters_met/character_met-clarence"]
 after = ["story_missions/mission-52"]
 until = ["event/clarence-gone"]
 needs = ["Clarence let go in Holland Nights"]
+note = "One meeting."
 
 # -------------------------------
 # GTA IV: pigeons and stunt jumps
@@ -1636,12 +1653,15 @@ call = "Ring Stubbs and choose Job"
 [[available]]
 items = ["tlad_random_characters/tlad-character-dave"]
 after = ["tlad_story_missions/tlad-mission-102"]
+reward = "500 dollars"
+note = "One meeting."
 
 [[available]]
 items = ["tlad_random_characters/tlad-character-malc"]
 after = ["tlad_story_missions/tlad-mission-117"]
 needs = ["Some cash"]
-note = "He comes back a second time with a race."
+reward = "500 dollars for the first meeting"
+note = "Two meetings: the second, a race, comes 2 days after the first."
 
 [[available]]
 items = ["tlad_minigames/*", "tlad_unique_stunt_jumps/*"]
@@ -1649,6 +1669,33 @@ items = ["tlad_minigames/*", "tlad_unique_stunt_jumps/*"]
 [[available]]
 items = ["tlad_seagulls/*"]
 reward = "An Innovation bike at your safehouse for all 50"
+
+# The wars bring these weapons, but the game keeps most of them back until a mission is done too.
+[[available]]
+items = ["tlad_war_weapons/tlad_war_weapon-10"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
+place = "At your safehouses"
+
+[[available]]
+items = ["tlad_war_weapons/tlad_war_weapon-20"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
+place = "At your safehouses"
+
+[[available]]
+items = ["tlad_war_weapons/tlad_war_weapon-30"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
+place = "At your safehouses"
+note = "It also waits for the story to get far enough."
+
+[[available]]
+items = ["tlad_war_weapons/tlad_war_weapon-40"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109", "tlad_story_missions/tlad-mission-115"]
+place = "At your safehouses"
+
+[[available]]
+items = ["tlad_war_weapons/tlad_war_weapon-50"]
+after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109", "tlad_story_missions/tlad-mission-112"]
+place = "At your safehouses"
 
 # ----------------------
 # The Ballad of Gay Tony
@@ -1847,17 +1894,21 @@ call = "Ring Armando or Henrique and choose Activity"
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-arnaud"]
 after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
+reward = "500 dollars for the second meeting"
+note = "Two meetings, the second 2 days after the first."
 
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-margot"]
 after = ["tbogt_story_missions/tbogt-mission-127"]
+note = "Two meetings, the second a day after the first."
 
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-daisie"]
 after = ["tbogt_story_missions/tbogt-mission-142"]
 when = "At night"
 place = "Maisonette 9, by the bar"
-note = "She does not turn up every night."
+reward = "500 dollars"
+note = "One meeting. She does not turn up every night."
 
 [[available]]
 items = ["tbogt_drug_wars/*"]
@@ -1865,6 +1916,32 @@ after = ["tbogt_story_missions/tbogt-mission-141"]
 place = "At a pill mark on the map"
 reward = "A new weapon in your flat after 10, 20, 30, 40 and 50 wins"
 note = "25 wins are enough for 100%."
+
+# The wars bring these weapons, but the game keeps most of them back until a mission is done too.
+[[available]]
+items = ["tbogt_war_weapons/tbogt_war_weapon-10"]
+after = ["tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-125"]
+place = "In Luis's flat"
+
+[[available]]
+items = ["tbogt_war_weapons/tbogt_war_weapon-20"]
+after = ["tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-144"]
+place = "In Luis's flat"
+
+[[available]]
+items = ["tbogt_war_weapons/tbogt_war_weapon-30"]
+after = ["tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-138"]
+place = "In Luis's flat"
+
+[[available]]
+items = ["tbogt_war_weapons/tbogt_war_weapon-40"]
+after = ["tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-127"]
+place = "In Luis's flat"
+
+[[available]]
+items = ["tbogt_war_weapons/tbogt_war_weapon-50"]
+after = ["tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-132"]
+place = "In Luis's flat"
 
 [[available]]
 items = ["tbogt_base_jumps/*"]

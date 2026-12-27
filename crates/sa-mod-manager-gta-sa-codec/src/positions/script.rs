@@ -72,7 +72,7 @@ pub(super) const CREATE_LOCKED_PROPERTY: Command =
 /// The same with the price before the text key.
 pub(super) const CREATE_PROPERTY_FOR_SALE: Command =
     command(0x0518, &[Number, Number, Number, Global, Label, Global]);
-/// Centre and half size of the start box and of the end box, the camera
+/// Centre and half size of the start box and of the landing box, the camera
 /// position, then the reward.
 pub(super) const ADD_STUNT_JUMP: Command = command(
     0x0814,
@@ -90,6 +90,28 @@ pub(super) const SWITCH: Command = command(
         Integer, Integer, Integer, Integer, Integer, Integer, Integer, Integer,
     ],
 );
+/// Place and heading of a parked car, its model, two colours, whether it comes
+/// back at once, the chances of an alarm and of locked doors, two delays, and the
+/// global that keeps the generator.
+pub(super) const CREATE_CAR_GENERATOR: Command = command(
+    0x014B,
+    &[
+        Number, Number, Number, Number, Integer, Integer, Integer, Integer, Integer, Integer,
+        Integer, Integer, Global,
+    ],
+);
+/// The same with the text of the number plate before the global.
+pub(super) const CREATE_CAR_GENERATOR_WITH_PLATE: Command = command(
+    0x09E2,
+    &[
+        Number, Number, Number, Number, Integer, Integer, Integer, Integer, Integer, Integer,
+        Integer, Integer, Label, Global,
+    ],
+);
+/// The generator, or an array of them, and how many cars it still makes.
+pub(super) const SWITCH_CAR_GENERATOR: Command = command(0x014C, &[Number, Integer]);
+/// The zone, and the row of `popcycle.dat` that its people and cars follow.
+pub(super) const SET_ZONE_POPULATION_TYPE: Command = command(0x0767, &[Label, Integer]);
 const COLLECTIBLE: &[Kind] = &[Float, Float, Float, Global];
 pub(super) const CREATE_SNAPSHOT: Command = command(0x0958, COLLECTIBLE);
 pub(super) const CREATE_HORSESHOE: Command = command(0x0959, COLLECTIBLE);
@@ -135,30 +157,23 @@ impl Script
     {
         let mut names = Vec::new();
         let mut numbers: BTreeMap<u16, Option<f64>> = BTreeMap::new();
-        for (at, opcode) in bytes.array_windows::<2>().enumerate()
+        let is_wanted = |opcode| return opcode == SCRIPT_NAME.opcode || opcode == SET_GLOBAL_FLOAT.opcode;
+        for at in opcode_places(&bytes, is_wanted)
         {
-            let opcode = u16::from_le_bytes(*opcode);
-            if opcode == SCRIPT_NAME.opcode
+            if let Some(call) = call_at(&bytes, at, &SCRIPT_NAME)
+                && let [Argument::Label(name)] = call.arguments.as_slice()
             {
-                if let Some(call) = call_at(&bytes, at, &SCRIPT_NAME)
-                    && let [Argument::Label(name)] = call.arguments.as_slice()
-                {
-                    names.push((at, name.clone()));
-                }
+                names.push((at, name.clone()));
             }
-            if opcode == SET_GLOBAL_FLOAT.opcode
+            if let Some(call) = call_at(&bytes, at, &SET_GLOBAL_FLOAT)
+                && let [Argument::Global(global), Argument::Float(value)] = call.arguments.as_slice()
             {
-                if let Some(call) = call_at(&bytes, at, &SET_GLOBAL_FLOAT)
-                    && let [Argument::Global(global), Argument::Float(value)] =
-                        call.arguments.as_slice()
-                {
-                    numbers
-                        .entry(*global)
-                        .and_modify(|known| {
-                            *known = known.filter(|known| return known.to_bits() == value.to_bits());
-                        })
-                        .or_insert(Some(*value));
-                }
+                numbers
+                    .entry(*global)
+                    .and_modify(|known| {
+                        *known = known.filter(|known| return known.to_bits() == value.to_bits());
+                    })
+                    .or_insert(Some(*value));
             }
         }
         return Self {
@@ -190,11 +205,13 @@ impl Script
 
     fn calls_in(&self, range: Range<usize>, wanted: &[&Command]) -> Vec<Call>
     {
-        return range
-            .filter_map(|at| {
-                let opcode = opcode_at(&self.bytes, at)?;
-                let command = wanted.iter().find(|command| return command.opcode == opcode)?;
-                return call_at(&self.bytes, at, command);
+        let bytes = self.bytes.get(range.clone()).unwrap_or_default();
+        let is_wanted = |opcode| return wanted.iter().any(|command| return command.opcode == opcode & !NEGATED);
+        return opcode_places(bytes, is_wanted)
+            .into_iter()
+            .filter_map(|place| {
+                let at = range.start.checked_add(place)?;
+                return wanted.iter().find_map(|command| return call_at(&self.bytes, at, command));
             })
             .collect();
     }
@@ -245,6 +262,20 @@ impl Script
             self.number(z, element)?,
         ]);
     }
+}
+
+/// Every place where the bytes of a wanted opcode stand. The script is megabytes
+/// long and a module may do only so much work, for which the code in a loop counts
+/// each time round, whether it runs or not. So the loop over the whole script
+/// does nothing but this, and what is found is looked at afterwards.
+fn opcode_places(bytes: &[u8], is_wanted: impl Fn(u16) -> bool) -> Vec<usize>
+{
+    return bytes
+        .array_windows::<2>()
+        .enumerate()
+        .filter(|(_, opcode)| return is_wanted(u16::from_le_bytes(**opcode)))
+        .map(|(at, _)| return at)
+        .collect();
 }
 
 fn opcode_at(bytes: &[u8], at: usize) -> Option<u16>

@@ -12,6 +12,22 @@ unit = "ms"
 [save_name]
 field = "header.last_mission"
 
+# The three stories keep their saves in one folder, under the same names.
+[[campaign]]
+name = "Grand Theft Auto IV"
+color = "#c9a227"
+when = { field = "header.globals_size", equals = 65055 }
+
+[[campaign]]
+name = "The Lost and Damned"
+color = "#c8463c"
+when = { field = "header.globals_size", equals = 39279 }
+
+[[campaign]]
+name = "The Ballad of Gay Tony"
+color = "#e052a0"
+when = { field = "header.globals_size", equals = 43847 }
+
 [[game_percent]]
 field = "stats.game_progress"
 when = { field = "header.globals_size", equals = 65055 }
@@ -587,7 +603,8 @@ item = [
 ]
 
 # Roman gives them by phone. The game counts them only in its statistics, which
-# has all ten in SGTA412, and offers no more after the tenth.
+# has all ten in SGTA412, and offers no more after the tenth. Each playthrough has
+# its own order: fare n is place n of `completion.taxi_customers` and `taxi_ends`.
 [[category]]
 id = "taxi_jobs"
 name = "Roman's taxi jobs"
@@ -595,7 +612,7 @@ weight = 0
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 10, id_format = "taxi-{:02}", name_format = "Taxi fare {n}" }
 state = { count_field = "stats.taxi_fares_completed", in_order = true }
-mark = { never = "which passengers were driven is kept in a place of the save that the editor does not know" }
+mark = { never = "Roman draws the passengers with the first job, and marking them has not been tried" }
 
 # How much a friend likes Niko. At 75 he offers his special help: the friend's record
 # holds that number. The 100% asks for the help of three of them, not for the number.
@@ -859,6 +876,21 @@ item = [
     { id = "tlad_bike_races-09", name = "Bike race 10", state = { field = "completion.tlad.bike_races_done", bit = 9 } },
     { id = "tlad_bike_races-10", name = "Bike race 11", state = { field = "completion.tlad.bike_races_done", bit = 10 } },
     { id = "tlad_bike_races-11", name = "Bike race 12", state = { field = "completion.tlad.bike_races_done", bit = 11 } },
+]
+
+[[category]]
+id = "tlad_war_weapons"
+name = "Weapons for gang wars"
+weight = 0
+when = { field = "header.globals_size", equals = 39279 }
+# They lie at the safehouse once enough wars are won. The checklist above ends at 25.
+mark = { never = "the weapons come from the number of wars won" }
+item = [
+    { id = "tlad_war_weapon-10", name = "Sawn-off shotgun for 10 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 10 } },
+    { id = "tlad_war_weapon-20", name = "Automatic 9mm for 20 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 20 } },
+    { id = "tlad_war_weapon-30", name = "Carbine rifle for 30 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 30 } },
+    { id = "tlad_war_weapon-40", name = "Assault shotgun for 40 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 40 } },
+    { id = "tlad_war_weapon-50", name = "Grenade launcher for 50 gang wars", state = { field = "completion.tlad.gang_wars_won", at_least = 50 } },
 ]
 
 [[category]]
@@ -1191,6 +1223,21 @@ item = [
         { field = "completion.tbogt.category[7].done", add = 1, all = true },
         { field = "stats.tbogt.game_progress", add = 2.5, all = true },
     ] } },
+]
+
+[[category]]
+id = "tbogt_war_weapons"
+name = "Weapons for drug wars"
+weight = 0
+when = { field = "header.globals_size", equals = 43847 }
+# They lie at the safehouse once enough wars are won. The checklist above ends at 25.
+mark = { never = "the weapons come from the number of wars won" }
+item = [
+    { id = "tbogt_war_weapon-10", name = ".44 pistol for 10 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 10 } },
+    { id = "tbogt_war_weapon-20", name = "Advanced machine gun for 20 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 20 } },
+    { id = "tbogt_war_weapon-30", name = "Shotgun with explosive shells for 30 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 30 } },
+    { id = "tbogt_war_weapon-40", name = "Sticky bombs for 40 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 40 } },
+    { id = "tbogt_war_weapon-50", name = "Gold SMG for 50 drug wars", state = { field = "completion.tbogt.drug_wars_won", at_least = 50 } },
 ]
 
 [[category]]

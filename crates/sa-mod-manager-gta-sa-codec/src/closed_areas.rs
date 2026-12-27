@@ -14,6 +14,7 @@ const EDGE: f32 = 3000.0;
 
 /// A corner of an outline in the program: three numbers, the last one unused.
 const CORNER_BYTES: usize = 12;
+const WORD_BYTES: usize = 4;
 
 /// An outline crosses the land from one edge of the map to another, by at least
 /// so many corners. Other tables of the program hold the map's corners too.
@@ -40,12 +41,26 @@ pub fn closed_area_sources(read: ReadFile<'_>) -> Result<Vec<String>, CodecError
     return Ok(sources);
 }
 
+/// The program that [`unopened_parts`] reads, if the install has one.
+pub(crate) fn program_file(read: ReadFile<'_>) -> Option<&'static str>
+{
+    return program(read).ok().map(|(name, _)| return name);
+}
+
 /// The two parts of the map that open with the story, and every military zone.
 ///
 /// # Errors
 ///
 /// When a file is missing, or the program has no such outline.
 pub fn closed_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
+{
+    let mut areas = unopened_parts(read)?;
+    areas.extend(military_zones(read)?);
+    return Ok(areas);
+}
+
+/// The two parts of the map that open with the story, in the order they open.
+pub(crate) fn unopened_parts(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
 {
     let (name, bytes) = program(read)?;
     let mut areas = Vec::new();
@@ -55,9 +70,14 @@ pub fn closed_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
             .ok_or_else(|| return CodecError::new(format!("`{name}` has no outline of the closed part `{area}`")))?;
         areas.push(MapArea { name: area.to_string(), region: None, outline });
     }
-    let zones = placement_rows(read, "cull")?;
-    areas.extend(zones.iter().filter_map(|row| return military_zone(row)));
     return Ok(areas);
+}
+
+/// The bases that stay guarded to the end.
+pub(crate) fn military_zones(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
+{
+    let zones = placement_rows(read, "cull")?;
+    return Ok(zones.iter().filter_map(|row| return military_zone(row)).collect());
 }
 
 fn program(read: ReadFile<'_>) -> Result<(&'static str, Vec<u8>), CodecError>
@@ -69,29 +89,19 @@ fn program(read: ReadFile<'_>) -> Result<(&'static str, Vec<u8>), CodecError>
 /// The outline whose last corner is this corner of the map. It is read
 /// backwards: the corners on the edge of the map, those across the land, and the
 /// first one, which is on the edge again.
-fn outline_ending_in(program: &[u8], corner: [f32; 2]) -> Option<Vec<[f64; 2]>>
+fn outline_ending_in(program: &[u8], [x, y]: [f32; 2]) -> Option<Vec<[f64; 2]>>
 {
-    let [x, y] = corner;
-    let stored: Vec<u8> = [x, y, 0.0].iter().flat_map(|number| return number.to_le_bytes()).collect();
-    let mut from = 0usize;
-    while let Some(found) = find(program.get(from..)?, &stored)
-    {
-        let end = from.checked_add(found)?;
-        if let Some(outline) = outline_before(program, end)
-        {
-            return Some(outline);
-        }
-        from = end.checked_add(1)?;
-    }
-    return None;
-}
-
-fn find(bytes: &[u8], wanted: &[u8]) -> Option<usize>
-{
-    let first = wanted.first()?;
-    // Looking for one byte first is far quicker than comparing at every place.
-    let mut starts = bytes.iter().enumerate().filter(|(_, byte)| return *byte == first);
-    return starts.find(|(start, _)| return bytes.get(*start..).is_some_and(|rest| return rest.starts_with(wanted))).map(|(start, _)| return start);
+    // A program keeps its numbers at whole words. A module may do only so much
+    // work, so the loop over the whole program looks for one word and no more.
+    let words = program.as_chunks::<WORD_BYTES>().0;
+    let first = x.to_le_bytes();
+    let starts: Vec<usize> =
+        words.iter().enumerate().filter(|(_, word)| return **word == first).map(|(index, _)| return index).collect();
+    let is_at = |index: usize, number: f32| return words.get(index) == Some(&number.to_le_bytes());
+    let mut ends = starts.into_iter().filter(|index| {
+        return is_at(index.saturating_add(1), y) && is_at(index.saturating_add(2), 0.0);
+    });
+    return ends.find_map(|index| return outline_before(program, index.checked_mul(WORD_BYTES)?));
 }
 
 fn outline_before(program: &[u8], last: usize) -> Option<Vec<[f64; 2]>>

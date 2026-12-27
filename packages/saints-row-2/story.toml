@@ -1086,48 +1086,56 @@ note = "It brings cash only."
 [[available]]
 items = ["diversion_levels/ambulance-1"]
 after = ["missions/tss02"]
+place = "Anywhere: dial 911 on your phone and take the ambulance that comes"
 needs = ["Any ambulance"]
 reward = "All 10 levels: an ambulance of the Saints, and the shock paddles"
 
 [[available]]
 items = ["diversion_levels/fire-truck-1"]
 after = ["missions/tss02"]
+place = "The places on the map have one parked. Or dial 555-3473 on your phone and take the truck that comes"
 needs = ["Any fire truck"]
 reward = "All 10 levels: a fire truck for your garage, and a fireman's outfit"
 
 [[available]]
 items = ["diversion_levels/drive-by-1"]
 after = ["missions/tss02"]
+place = "Anywhere with gang members or pimps on the street"
 needs = ["A gun and a car"]
 note = "Shoot two or three gang members or pimps from the car to start it. It brings cash only."
 
 [[available]]
 items = ["diversion_levels/taxi-1"]
 after = ["missions/tss02"]
+place = "The places on the map have taxis parked. One from the street does as well"
 needs = ["Any taxi"]
 reward = "All 10 levels: the Super Taxi"
 
 [[available]]
 items = ["diversion_levels/tow-truck-1"]
 after = ["missions/tss02"]
+place = "None is parked anywhere. They drive about by day, most in the Barrio, the Projects, the Trailer Park and the University"
 needs = ["Any tow truck"]
 reward = "All 10 levels: a tow truck of the Saints"
 
 [[available]]
 items = ["diversion_levels/ho-ing-1"]
 after = ["missions/tss02"]
-place = "Inside Technically Legal in the Suburbs, among others"
+place = "The places on the map, such as Technically Legal in the Suburbs"
 reward = "All 10 levels: the pimp outfit"
-note = "A blue light marks such a place; the map does not show it."
+note = "A blue light marks such a place in the game, but its own map does not show it."
 
 [[available]]
 items = ["diversion_levels/flashing-1"]
 after = ["missions/tss02"]
+place = "The shop on the map, Let's Pretend, sells the coat. Then anywhere with people about"
+needs = ["The Flasher Coat"]
 note = "Wear nothing but the Flasher Coat to start it. It brings nothing to keep."
 
 [[available]]
 items = ["diversion_levels/streaking-1"]
 after = ["missions/tss02"]
+place = "Anywhere with people about, after a stop at a clothing shop or the wardrobe of a crib"
 note = "Take off all your clothes to start it. It brings nothing to keep."
 
 [[available]]
@@ -1144,6 +1152,7 @@ items = [
 ]
 after = ["diversion_levels/ambulance-1"]
 in_order = true
+place = "Anywhere: dial 911 on your phone and take the ambulance that comes"
 needs = ["Any ambulance"]
 reward = "All 10 levels: an ambulance of the Saints, and the shock paddles"
 
@@ -1161,6 +1170,7 @@ items = [
 ]
 after = ["diversion_levels/fire-truck-1"]
 in_order = true
+place = "The places on the map have one parked. Or dial 555-3473 on your phone and take the truck that comes"
 needs = ["Any fire truck"]
 reward = "All 10 levels: a fire truck for your garage, and a fireman's outfit"
 
@@ -1178,6 +1188,7 @@ items = [
 ]
 after = ["diversion_levels/drive-by-1"]
 in_order = true
+place = "Anywhere with gang members or pimps on the street"
 needs = ["A gun and a car"]
 
 [[available]]
@@ -1194,6 +1205,7 @@ items = [
 ]
 after = ["diversion_levels/taxi-1"]
 in_order = true
+place = "The places on the map have taxis parked. One from the street does as well"
 needs = ["Any taxi"]
 reward = "All 10 levels: the Super Taxi"
 
@@ -1211,6 +1223,7 @@ items = [
 ]
 after = ["diversion_levels/tow-truck-1"]
 in_order = true
+place = "None is parked anywhere. They drive about by day, most in the Barrio, the Projects, the Trailer Park and the University"
 needs = ["Any tow truck"]
 reward = "All 10 levels: a tow truck of the Saints"
 
@@ -1226,6 +1239,8 @@ items = [
 ]
 after = ["diversion_levels/flashing-1"]
 in_order = true
+place = "The shop on the map, Let's Pretend, sells the coat. Then anywhere with people about"
+needs = ["The Flasher Coat"]
 
 [[available]]
 items = [
@@ -1239,6 +1254,7 @@ items = [
 ]
 after = ["diversion_levels/streaking-1"]
 in_order = true
+place = "Anywhere with people about, after a stop at a clothing shop or the wardrobe of a crib"
 
 [[available]]
 items = [
@@ -1254,6 +1270,7 @@ items = [
 ]
 after = ["diversion_levels/ho-ing-1"]
 in_order = true
+place = "The places on the map, such as Technically Legal in the Suburbs"
 reward = "All 10 levels: the pimp outfit"
 
 # --- Races ---

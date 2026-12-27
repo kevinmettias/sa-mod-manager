@@ -143,7 +143,7 @@ mod tests
     fn map_with_a_player() -> ShownMap
     {
         let mut map = sample_map();
-        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_played: true });
+        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true });
         for marker in &mut map.model.markers
         {
             marker.state = MarkerState::Missing;

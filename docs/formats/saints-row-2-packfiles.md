@@ -177,6 +177,40 @@ entry, which is a `$Navpoint` in a `.cts` file. All of it is in `common.vpp_pc`.
 | Races | `saints-row-2.race-positions` | `racing_sr2_city.xtbl`: `Racing`, `Start_Location` | `diversion_start_sr2_city.cts` |
 | Cribs | `saints-row-2.crib-positions` | `cribs.xtbl`: `Cribs`, `CribIcon` | `cribs_sr2_city.cts` |
 
+A stunt jump has no landing in the files: its trigger is a box around the ramp, and
+`stunt_jumping_diversion.xtbl` holds only what distance, height and turns pay.
+
+**Diversions** (`saints-row-2.diversion-positions`) can be begun anywhere, so they are
+marked where the game itself puts what they need. An id comes once for each place, the
+best first.
+
+| Diversion | Places | Files | Stock | With GOTR |
+|---|---|---|---|---|
+| `ambulance`, `fire-truck`, `taxi`, `tow-truck` | parked vehicles of that kind | `parking_spots.cts` | 0, 2, 2, 0 | 1, 5, 2, 0 |
+| `ho-ing` | every `Start_Navpoint` of a `Location` | `whoring.xtbl`, `hoing.cts` | 11 | 4 |
+| `flashing` | `Front_Door_Trigger` of the shops whose `Chain` is a `Store` that sells `flasher coat` | `customization_stores.xtbl`, `shops_sr2_city.xtbl`, `shops_sr2_city.cts` | 1 | 1 |
+| `drive-by`, `streaking` | none: they need nothing that has a place | | 0 | 0 |
+
+A parking spot looks like this, and a `$Navpoint` of the same name has its `$Pos`:
+
+```
+$Parking:       "parking_spots_$parking_1"
+$Dimensions:    6.00 2.50
+$Spawn Chance:  78
++Force vehicle: "truck_2dr_fire01"
+```
+
+- 297 of the 1,479 spots have `+Force vehicle`; the others get any car. *Observed.*
+- The game parks a car when a random number modulo 100 is below `$Spawn Chance`. It does
+  that near the player only, and parks about six cars at a time. *Read in the program.*
+- Spots of one vehicle up to 50 m apart count as one place. A place is kept when the
+  chance that at least one car is there is 90% or more, and is marked at the spot nearest
+  to its middle. In the stock game this leaves out the only two spots for an ambulance (8%
+  each) and three single ones for a fire truck (51, 73 and 84%). *The limits are ours.*
+- GOTR sets every chance to 100. Because of the six cars, one of its places with many
+  other spots around may still be empty now and then.
+- No spot has a tow truck: it only comes by in the traffic (`spawn_info_categories.xtbl`).
+
 What Gentlemen of the Row adds (`dlc04`, `dlc05`, `atv_mall`, three cribs) has a
 place only while the mod's files are in the game folder.
 

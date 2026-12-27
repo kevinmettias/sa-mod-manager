@@ -368,7 +368,12 @@ flying, shooting, stealth and armour.
 | 0x2d54 | x, y and z (floats) of Michael, Franklin and Trevor, not a number when not known |
 | 0x2d78, 0x2d7c | 1 when the ending took Michael, and when it took Trevor, -1 when not known |
 
-The table ends at 0x2d78.
+| 0x2d80 | 3 when the save has a record of the weapons, else 0 |
+| 0x2d84 | ammunition: 14 numbers (i32) for each of the three, in the order of `AMMUNITION` in `progress/weapons.rs`, -1 when no weapon takes it |
+| 0x2e2c | weapons: 34 numbers (i32) for each of the three, in the order of `WEAPONS` there, 1 or 0, -1 when not recorded |
+| 0x2fc4 | how far east and north (floats) the home of Michael, Franklin and Trevor is, not a number when not known; see "The characters' places" |
+
+The table ends at 0x2fdc.
 
 **Unrecorded is never "not done".** A section the save does not hold has the item
 count 0, and a number it does not hold is -1 (or not a number).
@@ -553,14 +558,104 @@ game has given one, and a place in a race between 1 and 3 once it was finished.
 of 100 in the owner's save.* Whether a changed count of golds lets the game give the
 achievement for them was not tried.
 
+### Weapons and ammunition
+
+What each of the three carries is in the script save block, not in the native part of the
+file: `PP_INFO_STRUCT` > `WEAPONS` > `SP0_WEAPONS` (Michael), `SP1_WEAPONS` (Franklin) and
+`SP2_WEAPONS` (Trevor). Each has two records with one group of five numbers a slot:
+
+- `WEAPON_INFO`, slots 0 to 43, for the weapons the game came with. A slot belongs to one
+  weapon, and most slots are never used.
+- `DLC_INFO`, slots 0 to 50, for weapons that updates added, in the order of the game's own
+  list of extra content. That order depends on the version, so a weapon is found there by
+  its hash and never by its slot.
+
+| Member | Content |
+| --- | --- |
+| `WEAPON_IN_SLOT_n` | joaat hash of the weapon's name, 0 for none |
+| `AMMO_IN_SLOT_n` | rounds, of the whole kind and not of this weapon |
+| `MOD_IN_SLOT_n` | attachments, one bit each, in the game's order for that weapon |
+| `TINT_IN_SLOT_n` | colour, 0 for the standard one |
+| `CAMO_IN_SLOT_n` | livery, -1 for none; not in every version |
+
+**Weapons.** These 34 can be given and taken away, by slot of `WEAPON_INFO`:
+
+| Slots | Weapons |
+| --- | --- |
+| 1-6 | knife, nightstick, hammer, baseball bat, crowbar, golf club |
+| 7 | stun gun |
+| 8-10, 38 | pistol, combat pistol, AP pistol, pistol .50 |
+| 11, 12, 36 | micro SMG, SMG, assault SMG |
+| 13-15 | assault rifle, carbine rifle, advanced rifle |
+| 16, 17 | MG, combat MG |
+| 18-20, 37 | pump, sawed-off, assault and bullpup shotgun |
+| 21, 22 | sniper rifle, heavy sniper |
+| 23-25 | grenade launcher, RPG, minigun |
+| 26-29 | grenades, sticky bombs, tear gas, molotovs |
+| 31 | jerry can |
+| 33 | parachute |
+
+- A weapon that is given gets its hash, the ammunition its kind has already, the standard
+  colour, no livery and its *standard* attachments. Those are not 0: the magazine a weapon
+  is sold with has a bit too, and the game takes off every part whose bit is 0.
+- Without another weapon of the kind it comes with 100 rounds, 5 of what is thrown or
+  launched, or a full jerry can.
+- A weapon that is taken away leaves five zeros. Its attachments, colour and livery are
+  gone with it; giving it back does not bring them back.
+- The game empties the slot of the assault SMG by itself when the save does not have the
+  offer that came with a Social Club account.
+- The gun shops ask the character what he has. `SPn_WEAP_PURCH_n` only logs what was bought,
+  and is left alone, like the weapon in hand and the record of the weapons a mission takes
+  away for a time (`SNAP_WEAP`).
+
+**Ammunition.** All weapons of a kind share one count, and each slot repeats it. On load the
+game sets every count to 0 and raises it to the number of each slot, so the highest one
+counts. The table shows that one, and a change is written to every slot of the kind, in
+`DLC_INFO` those of the later weapons that the story allows:
+
+| Kind | Most | Later weapons that share it |
+| --- | --- | --- |
+| pistols | 9,999 | SNS, heavy, vintage and marksman pistol |
+| submachine guns | 9,999 | combat PDW, machine pistol |
+| rifles | 9,999 | special carbine, bullpup rifle |
+| machine guns | 9,999 | Gusenberg sweeper |
+| shotguns | 9,999 | musket, heavy shotgun |
+| sniper rifles | 9,999 | marksman rifle |
+| minigun | 9,999 | |
+| grenade launcher, RPG | 20 each | |
+| grenades, sticky bombs, tear gas, molotovs | 25 each | |
+| jerry can | 4,500 | |
+
+- For bullets the most depends on the shooting skill: 250 (500 for machine guns), 1,000 above
+  a skill of 50, and 9,999 at 100. The save may name more; the game then holds what the
+  skill allows.
+- A kind for which the character has no weapon is shown as -1, and ammunition for it is
+  refused: the game keeps none without a weapon. For the same reason the last weapon of a
+  kind takes its ammunition along.
+- Weapons are changed before ammunition, so a weapon and its ammunition can go into one edit.
+- Any other weapon in `DLC_INFO` stays as it is, its ammunition too. The Mk II weapons are
+  among them: their special magazines take another kind of ammunition. Later weapons cannot
+  be given here, because their slot depends on the version.
+
+The game writes the record of the character who is played when it saves, and gives it back to
+him on load; the other two get theirs when the game makes them, before a switch or for a
+mission.
+
+*Confidence: documented, not tried in the game. The members, slots and rules come from the
+decompiled scripts (root-cause/v-decompiled-scripts: `standard_global_reg.c`,
+`startup_positioning.c`, `controller_towing.c`, `selector.c`, `player_controller.c`; the list of
+weapons the story allows: `animal_controller.c`), the kinds and the highest counts from the
+public dump of the game's weapon data (DurtyFree/gta-v-data-dumps, `weapons.json`). In two
+saves of the owner every slot in use held the hash that belongs there.*
+
 ### What cannot be changed, and why
 
 - **Properties:** a purchase also sets a stat and property bits, starts the income, calls
   and jobs, and takes the money.
 - **Health** is saved but not put back on load.
-- **Ammunition and weapons:** one count is shared by all weapons of a kind, and owning a
-  weapon is spread over bit fields, slots and attachments. A single value would leave the
-  rest behind.
+- **Weapons that updates added, attachments, colours and liveries:** the slot of such a
+  weapon and the order of its attachments depend on the version of the game. What is in the
+  save stays as it is.
 - **The counters behind a skill**, such as the distance run: the game's own statistics
   page shows them, and the points do the same job without a false record.
 - **Weather:** the numbers of the weather types are not proven.
@@ -633,8 +728,11 @@ None of it is needed for the game's own 100% if that is reached with the third. 
 menu offers all three endings afterwards and marks them done too, so the missions themselves do not tell.
 *Confidence: documented; 0 in the owner's saves. Source: `initial.c`, `standard_global_reg.c`.*
 
-Not proven: which script belongs to two of the random events (`re16`, `re20`), and when the peyote plants
-first appear. No save with an ending was at hand.
+Not proven: when the peyote plants first appear. No save with an ending was at hand. The two random events that
+were open here are settled: RE16 is `re_prisonvanbreak` and RE20 is `re_cultshootout`, by the function in the
+`re_*.c` files that gives each script its number and the one that gives each number its entry of the completion
+list. In spite of its name `re_cultshootout` is the drug shootout: its people stand at the farm north of Grapeseed
+and it uses the leaf icon. The Altruist camp has a script of its own, `altruist_cult.c`.
 
 ### Who gives a mission
 
@@ -647,12 +745,28 @@ icon it has, although another man asks there. Hao sends the message for each str
 Maude the ones for the bail bonds (`bailbond_launcher.c`), and Oscar Guzman directs the arms runs (gta.wiki,
 "Oscar Guzman"). A gold medal goes with its mission. Nobody gives the Prologue, the rampages and the random events.
 
+### Who can do what
+
+The `[[character]]` tables in `story.toml` say who of Michael, Franklin and Trevor can start an item or do it. What
+is in none of them is open to all three. *Confidence: documented where a script is named, else inferred.*
+
+| Items | Source |
+|---|---|
+| Story missions and their medals | the bits in the mission table of `standard_global_init.c`, one for each character. gta.wiki agrees for the 25 or so missions whose page says who can start them. The Prologue has bits for Michael and Trevor, but the game itself starts it, as Michael. The Bureau Raid has two entries: by the front door only Michael, by the roof Franklin too |
+| Strangers, rampages | the table of `randomchar_controller.c` has one owner for each |
+| Hobbies | the bits of the icons in `standard_global_init.c`: tennis Michael and Trevor, yoga Michael, hunting and arms runs Trevor, Chop and the street races (`launcher_racing.c`) Franklin, the others all three |
+| Bail bonds, wildlife photographs, murder mystery | `bailbond_launcher.c` Trevor, `photographywildlife.c` Franklin, `murdermystery.c` Michael |
+| Random events | the test of the character in the event's own script; gta.wiki, "Random Events in GTA V", agrees |
+| Properties | the owner in `main.c`. Hookies takes everyone but Trevor |
+| Collections | no script of a collection tests who picks a thing up, except the two named above. The Epsilon tracts, the mosaics and the for-sale signs only start with a mission or a message of one of the three |
+
 ### Where the details of a card come from
 
 | Detail | Source |
 |---|---|
-| Who can start it | the two tables above, for story missions and strangers. A story mission says it only where the name of its giver does not |
+| Who can start it | the two tables above, for story missions and strangers. They fill the `[[character]]` tables, so a card's `needs` does not repeat it |
 | Hours of the strangers | the same table of `randomchar_controller.c`: Mary-Ann, Tyler, Kerry and Mark 7:00 to 20:00, Barry's last mission 8:00 to 20:00, Hao 20:00 to 5:00. The hours of a story mission only make the clock jump, so they are not on the card |
+| Hours of hunting and the bus tour | `launcher_hunting_ambient.c`, 5:00 to 19:00; gta.wiki, "Tour Bus", 7:00 to 19:00 |
 | Hours of the hobbies | `launcher_golf.c`, `launcher_tennis.c`, `launcher_offroadracing.c` (only the third race), `launcher_racing.c`; Solomon's office in `murdermystery.c` |
 | Fees and vehicles of the races | `launcher_racing.c`, `launcher_offroadracing.c` |
 | Incomes of the properties | `main.c` and its texts; free rides, car work and golf: gta.wiki, "Properties in GTA V" |
@@ -662,6 +776,7 @@ Maude the ones for the bail bonds (`bailbond_launcher.c`), and Oscar Guzman dire
 | Whole collections, outfits, vehicles won | texts of the scripts, and the page of each on gta.wiki |
 | Plans and crews of the heists | gta.wiki, "Heist Crew Members in GTA V" and the page of each heist |
 | Shares and Lester's targets | gta.wiki, "Lester's Assassinations"; that the BAWSAQ needs an account: a text of `main.c` |
+| Where to look (`place`) | words, not positions, from the page of each activity on gta.wiki: "Random Events in GTA V", "Sea Races", "Offroad Races", "Shift Work", "Triathlon", "Bail Bond", "Arms Trafficking", "Rampages in GTA V", "Hunting" and the pages of the places. The save keeps where a finished event took place, which agrees for 16 of them |
 | Film studio | `restrictedareas.c`: open to Michael and Trevor after Mr. Richards, to Franklin after The Ballad of Rocco |
 
 gta.wiki and the older GTA Wiki on Fandom agree on each point taken from them, but one began as a copy of the
@@ -766,6 +881,47 @@ verified for Franklin, who is played in all three saves: his place is within hal
 in two of them, inside the map's bounds; Michael's in none, so for these two the meaning
 rests on the script that writes all three the same way. Source: `standard_global_reg.c`,
 `animal_controller.c`; owner saves.* The map shows every place that is recorded.
+
+**Why one can be missing.** A place is noted when the player switches away from somebody, and for the one who is
+played when the game saves. `flow_controller.c` clears the places of all three after every story mission and then
+gives a new one only to those for whom that mission has a scene of its own afterwards. So 0, 0, 0 with the time -15
+(`LAST_TIME_ACTIVE`) and the scene 318 (`g_ePlayerLastScene`) means: not played since the last story mission. He
+is not away; `SPn_AVAILABLE` says whether he can be played. *Confidence: verified for one mission: the last one of
+the owner's saves is Eye in the Sky, which has such a scene only for Trevor, and there the places of Michael and
+Trevor are as the rule says.*
+
+**What the game does then** (`player_controller_b.c`): it uses the scene of the last mission, else the noted place if
+that is less than three hours of the game's time old, else it draws one of many scenes by the hour and by where his
+family is in the story. So there is no place to show, only a likely one. *Confidence: documented.*
+
+**His home, out of the save itself.** Each scene has a weight, and for Michael his house comes up most: about 76 %
+of the weight from midnight to 9:00 and 38 % later, once his family is back. For Franklin it is about 70 % from 3:00
+to 9:00 and 38 % or less later. Trevor's scenes were not counted. So a home is a likely place, not the place.
+
+`RESPAWN_LOCATION_DATA.SAVEHOUSE.SAVEHOUSEn` has two bits for every house one can save in: bit 0, it is open, and
+bit 1, the map shows its icon. The story sets both for the house somebody moves into (`initial.c`, the calls that
+end in `func_870` of `flow_controller.c`), so the codec takes a house with both bits as the home. A new game starts
+with bit 1 alone, which is a house not opened yet.
+
+| `n` | House | Open with both bits | Front door |
+| --- | --- | --- | --- |
+| 0 | Michael's | from Complications, but not while he is out of the city | `doorhash_m_mansion_f_l` |
+| 1 | Trevor's trailer, for Michael | while he is out of the city | `doorhash_t_trailer_cs` |
+| 2 | Trevor's trailer | from Mr. Philips; without the icon from Friends Reunited to Caida Libre | `doorhash_t_trailer_cs` |
+| 3 | the flat in Vespucci | from Friends Reunited to Caida Libre | `doorhash_t_apartment_vb` |
+| 4 | the strip club | from Hang Ten | `doorhash_stripclub_f` |
+| 5, 6 | Franklin's first and second house | one after the other | `doorhash_f_house_sc_f`, `doorhash_f_house_vh_f` |
+
+After Hang Ten the trailer and the strip club both have both bits; the codec then takes the club, which came later
+(*inferred*: the scripts ask only for the nearest open house, never for the one home). The numbers and owners are in
+the calls of `REGISTER_SAVE_HOUSE` in `standard_global_reg.c`.
+
+The save has no place for a house, but its native block `CSaveDoors__DoorState` holds each of the 322 doors with its
+place (`postion`, spelled so) under `doorEnumHash`, the JOOAT of the door's name in small letters. So the home is
+read from the player's own file, and nothing has to be written down here. `progress/homes.rs` in the codec has the
+table above, because a layout cannot look a record up by a hash. *Confidence: verified in both owner saves for the
+houses 0, 3 and 6, and all six doors are in both; each stands within 4 units of where the scripts have its house, and
+the front of the club 35 from the office. The states of the other houses are documented, not seen.*
 
 ### Uncovered map
 

@@ -52,8 +52,45 @@ pub(super) struct SavedResults
     pub(super) kept: Vec<(&'static str, i32)>,
     /// Where each character was last seen.
     pub(super) places: [[f32; 3]; 3],
+    /// What the characters carry; `None` for a save without the record.
+    pub(super) carried: Option<Carried>,
+    /// The states of the first houses the player can save in.
+    pub(super) houses: Vec<i32>,
     /// A top-level member this save does not hold.
     pub(super) without: Option<&'static str>,
+}
+
+/// The filled slots of the characters' weapons; every other slot is empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Carried
+{
+    /// Character, slot, and its weapon, ammunition, parts, tint and livery.
+    pub(super) slots: Vec<(usize, usize, [i32; 5])>,
+    /// The same of the list of later weapons.
+    pub(super) later: Vec<(usize, usize, [i32; 5])>,
+    /// The slots of an older version of the game keep no livery.
+    pub(super) without_livery: bool,
+}
+
+const SLOT_NUMBERS: [&str; 5] = ["WEAPON", "AMMO", "MOD", "TINT", "CAMO"];
+
+impl Carried
+{
+    /// The slots of one character, by the names of the script.
+    fn of(&self, character: usize) -> Saved
+    {
+        let names = if self.without_livery { &SLOT_NUMBERS[..4] } else { &SLOT_NUMBERS[..] };
+        let list = |filled: &[(usize, usize, [i32; 5])], count: usize| {
+            return group((0..count).flat_map(|slot| {
+                let held = filled.iter().find(|(who, place, _)| return (*who, *place) == (character, slot));
+                let numbers = held.map_or([0; 5], |(.., numbers)| return *numbers);
+                return names.iter().zip(numbers).map(move |(name, number)| {
+                    return (format!("{name}_IN_SLOT_{slot}"), Saved::Int(number));
+                });
+            }));
+        };
+        return group([("WEAPON_INFO", list(&self.slots, 44)), ("DLC_INFO", list(&self.later, 51))]);
+    }
 }
 
 fn group<Name: Into<String>>(values: impl IntoIterator<Item = (Name, Saved)>) -> Saved
@@ -137,6 +174,7 @@ impl SavedResults
             ("MURDER_MYSTERY_PROGRESS", Saved::Int(self.murder_mystery)),
             ("FOR_SALE_SIGN_DESTROYED_FLAGS", Saved::Int(self.sale_signs)),
             ("PP_INFO_STRUCT", self.players()),
+            ("RESPAWN_LOCATION_DATA", group([("SAVEHOUSE", numbered("SAVEHOUSE", 0, &self.houses))])),
         ];
     }
 
@@ -178,6 +216,13 @@ impl SavedResults
                 },
             ))),
         ];
+        if let Some(carried) = &self.carried
+        {
+            groups.push(("WEAPONS".to_owned(), own("WEAPONS", &|character| return carried.of(character))));
+            // What a mission keeps for a while: no change may touch it.
+            let kept = Carried { slots: vec![(0, 8, [1, 55, 2, 0, -1])], ..carried.clone() };
+            groups.push(("SNAP_WEAP".to_owned(), kept.of(0)));
+        }
         for number in 1..=7
         {
             let name = format!("STAT_OFFSET_{number}");

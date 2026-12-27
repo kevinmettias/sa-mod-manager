@@ -230,7 +230,7 @@ mod tests
     fn the_nearest_marker_comes_first_and_one_without_a_place_last()
     {
         let mut map = sample_map();
-        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_played: true });
+        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false, is_home: false, is_played: true });
         let mut panel = MapPanelState::default();
         assert_eq!(listed_markers(&panel, &map), [0, 1, 2, 3]);
         panel.nearest_first = true;

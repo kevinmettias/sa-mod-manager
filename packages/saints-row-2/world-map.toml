@@ -117,6 +117,13 @@ position = { codec = "saints-row-2.activity-positions" }
 category = "cribs"
 position = { codec = "saints-row-2.crib-positions" }
 
+# A diversion can be begun anywhere. It is marked where the game itself puts the
+# vehicle or the thing it needs, and has no mark when that is nowhere for sure.
+[[layer]]
+category = "diversion_levels"
+shared = true
+position = { codec = "saints-row-2.diversion-positions" }
+
 # A territory is marked in the middle of its border.
 [[layer]]
 category = "territories"

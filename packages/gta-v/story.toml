@@ -353,7 +353,6 @@ after = ["missions/m_arm1"]
 [[available]]
 items = ["strangers/sc_rc_ton1", "gold-strangers/gold-rc_tonya_1"]
 after = ["missions/m_arm2"]
-needs = ["Franklin"]
 note = "The story waits for this favour: Chop and Marriage Counseling need it."
 
 [[available]]
@@ -375,7 +374,6 @@ after = ["missions/m_fam1", "strangers/sc_rc_ton1"]
 [[available]]
 items = ["missions/m_ls1", "gold-missions/gold-ls1"]
 after = ["missions/m_fam3"]
-needs = ["Michael"]
 reward = "Clothes shops and the stock market open, and Rickie Lukens offers himself as a cheap hacker"
 
 [[available]]
@@ -401,13 +399,11 @@ after = ["missions/m_fam1", "missions/m_fra0"]
 [[available]]
 items = ["missions/m_jh1", "gold-missions/gold-jh1"]
 after = ["missions/m_ls1"]
-needs = ["Michael"]
 note = "You choose the plan and the crew at its end. The smart plan with Karim, Packie and Rickie pays the most."
 
 [[available]]
 items = ["missions/sc_jwl_p_choice", "gold-missions/gold-jhp1a", "gold-missions/gold-jhp2a"]
 after = ["missions/m_jh1", "missions/m_fam2"]
-needs = ["Michael"]
 note = "Only the approach you choose counts here; the other one can be played in a replay of the heist."
 
 [[available]]
@@ -441,12 +437,10 @@ reward = "You can switch between all three, and Trevor gets a flat at Vespucci B
 [[available]]
 items = ["missions/m_fam4", "gold-missions/gold-fam4"]
 after = ["missions/m_trv3"]
-needs = ["Michael or Trevor"]
 
 [[available]]
 items = ["missions/m_fib1", "gold-missions/gold-fib1"]
 after = ["missions/m_fam4"]
-needs = ["Michael"]
 
 [[available]]
 items = ["missions/m_dh1", "gold-missions/gold-dh1"]
@@ -456,7 +450,6 @@ note = "You choose the plan at its end. The offshore plan needs one preparation 
 [[available]]
 items = ["missions/ass1", "gold-missions/gold-ass1"]
 after = ["missions/m_fam4"]
-needs = ["Franklin"]
 reward = "A house in Vinewood Hills for Franklin"
 note = "The story needs this target. Buy Betta (BAWSAQ) or Dollar Pills (LCN) before it, and Bilkinton (LCN) when it has fallen."
 
@@ -467,18 +460,15 @@ after = ["missions/m_fib1"]
 [[available]]
 items = ["missions/m_fib2", "gold-missions/gold-fib2"]
 after = ["missions/m_fib1"]
-needs = ["Michael"]
 reward = "A Frogger helicopter at Trevor's airfield"
 
 [[available]]
 items = ["missions/m_fib3", "gold-missions/gold-fib3"]
 after = ["missions/m_fib2"]
-needs = ["Michael or Trevor"]
 
 [[available]]
 items = ["missions/m_fra1", "gold-missions/gold-fra1"]
 after = ["missions/m_lm1", "missions/m_fib2"]
-needs = ["Franklin or Trevor"]
 
 [[available]]
 items = ["missions/dhp1", "gold-missions/gold-dhp1"]
@@ -524,40 +514,33 @@ reward = "Los Santos Customs offers its best upgrades"
 [[available]]
 items = ["missions/m_sol1", "gold-missions/gold-sol1"]
 after = ["missions/m_fib4"]
-needs = ["Michael"]
 reward = "Michael and Trevor may walk into the film studio"
 
 [[available]]
 items = ["missions/m_car2", "gold-missions/gold-car2"]
 after = ["missions/m_car1"]
-needs = ["Franklin or Trevor"]
 
 [[available]]
 items = ["missions/m_mar1", "gold-missions/gold-mar1"]
 after = ["missions/m_car2", "missions/m_sol1"]
-needs = ["Michael or Trevor"]
 risk = "Michael and Trevor may not enter the city until Monkey Business is done; gunmen hunt them there"
 
 [[available]]
 items = ["missions/m_exl1", "gold-missions/gold-exl1"]
 after = ["missions/m_mar1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["missions/m_rh1", "gold-missions/gold-rh1"]
 after = ["missions/m_exl1"]
-needs = ["Michael or Trevor"]
 note = "You choose the gunman at its end. A cheap one dies, and still costs less than a good one."
 
 [[available]]
 items = ["missions/m_exl2", "gold-missions/gold-exl2"]
 after = ["missions/m_rh1"]
-needs = ["Michael or Trevor"]
 
 [[available]]
 items = ["missions/m_rhp1", "gold-missions/gold-rhp1"]
 after = ["missions/m_rh1"]
-needs = ["Michael or Trevor"]
 
 [[available]]
 items = ["missions/m_rh2", "gold-missions/gold-rh2"]
@@ -567,7 +550,6 @@ risk = "A cheap gunman dies. Pick up his bag, or a quarter of the loot is gone."
 [[available]]
 items = ["missions/m_exl3", "gold-missions/gold-exl3"]
 after = ["missions/m_rh2"]
-needs = ["Michael"]
 
 [[available]]
 items = ["missions/m_fib5", "gold-missions/gold-fib5"]
@@ -586,34 +568,28 @@ after = ["missions/m_trv4"]
 [[available]]
 items = ["missions/m_car3", "gold-missions/gold-car3"]
 after = ["missions/m_fib5"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["missions/m_mic1", "gold-missions/gold-mic1"]
 after = ["missions/m_fh1", "missions/m_car3"]
-needs = ["Michael or Trevor"]
 risk = "Michael is out of reach until Fresh Meat is done"
 
 [[available]]
 items = ["missions/m_car4", "gold-missions/gold-car4"]
 after = ["missions/m_mic1"]
-needs = ["Franklin or Trevor"]
 
 [[available]]
 items = ["missions/m_mic2", "gold-missions/gold-mic2"]
 after = ["missions/m_car4"]
-needs = ["Franklin or Trevor"]
 
 [[available]]
 items = ["missions/m_sol2", "gold-missions/gold-sol2"]
 after = ["missions/m_mic2"]
-needs = ["Michael"]
 reward = "Franklin may walk into the film studio too"
 
 [[available]]
 items = ["missions/m_ah1", "gold-missions/gold-ah1"]
 after = ["missions/m_mic2"]
-needs = ["Michael"]
 
 [[available]]
 items = ["missions/m_fam6", "gold-missions/gold-fam6"]
@@ -622,7 +598,6 @@ after = ["missions/m_ah1"]
 [[available]]
 items = ["missions/m_ah2", "gold-missions/gold-ah2"]
 after = ["missions/m_ah1"]
-needs = ["Franklin"]
 note = "You choose the plan and the crew at its end. The loot is the same with both plans."
 
 [[available]]
@@ -633,12 +608,10 @@ needs = ["Michael, or Franklin if the crew goes in by the roof"]
 [[available]]
 items = ["missions/m_sol3", "gold-missions/gold-sol3"]
 after = ["missions/m_sol2", "missions/m_ah2", "missions/m_fam6"]
-needs = ["Michael"]
 
 [[available]]
 items = ["missions/m_mic3", "gold-missions/gold-mic3"]
 after = ["missions/m_ah3a"]
-needs = ["Michael"]
 
 [[available]]
 items = ["missions/m_fra2", "gold-missions/gold-fra2"]
@@ -678,7 +651,6 @@ risk = "Two of the three answers take Michael or Trevor away for good; the third
 [[available]]
 items = ["missions/ass2", "gold-missions/gold-ass2"]
 after = ["missions/ass1"]
-needs = ["Franklin"]
 reward = "Redwood shares bring about 300 % after it"
 risk = { text = "Before the ending there is little money to invest, so most of the profit is lost", until = "missions/sc_fin_k_choice" }
 note = "With all three, buy Debonaire (LCN) before it, and Redwood (LCN) when Redwood has fallen."
@@ -686,14 +658,14 @@ note = "With all three, buy Debonaire (LCN) before it, and Redwood (LCN) when Re
 [[available]]
 items = ["missions/ass3", "gold-missions/gold-ass3"]
 after = ["missions/ass2", "missions/m_car1"]
-needs = ["Franklin", "A Rockstar account online, for the BAWSAQ shares"]
+needs = ["A Rockstar account online, for the BAWSAQ shares"]
 risk = { text = "Before the ending there is little money to invest, so most of the profit is lost", until = "missions/sc_fin_k_choice" }
 note = "With all three, buy Fruit (BAWSAQ) before it, and Facade (BAWSAQ) when Facade has fallen."
 
 [[available]]
 items = ["missions/ass4", "gold-missions/gold-ass4"]
 after = ["missions/ass3"]
-needs = ["Franklin", "A Rockstar account online, for the BAWSAQ shares"]
+needs = ["A Rockstar account online, for the BAWSAQ shares"]
 reward = "Vapid shares about double after it"
 risk = { text = "Before the ending there is little money to invest, so most of the profit is lost", until = "missions/sc_fin_k_choice" }
 note = "Buy nothing before it, and Vapid (BAWSAQ) with all three right after it."
@@ -701,7 +673,6 @@ note = "Buy nothing before it, and Vapid (BAWSAQ) with all three right after it.
 [[available]]
 items = ["missions/ass5", "gold-missions/gold-ass5"]
 after = ["missions/ass4", "missions/m_exl1"]
-needs = ["Franklin"]
 risk = { text = "Before the ending there is little money to invest, so most of the profit is lost", until = "missions/sc_fin_k_choice" }
 note = "With all three, buy GoldCoast (LCN) before it, and nothing after it."
 
@@ -948,12 +919,10 @@ after = ["strangers/sc_rc_ext4"]
 items = ["strangers/sc_rc_ton2", "gold-strangers/gold-rc_tonya_2"]
 after = ["strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ton2", "gold-strangers/gold-rc_tonya_2"]
 after = ["missions/m_trv3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_tonya_2"]
@@ -963,12 +932,10 @@ after = ["strangers/sc_rc_ton2"]
 items = ["strangers/sc_rc_ton3", "gold-strangers/gold-rc_tonya_3"]
 after = ["strangers/sc_rc_ton2"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ton3", "gold-strangers/gold-rc_tonya_3"]
 after = ["strangers/sc_rc_ton2", "missions/m_trv3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_tonya_3"]
@@ -978,12 +945,10 @@ after = ["strangers/sc_rc_ton3"]
 items = ["strangers/sc_rc_ton4", "gold-strangers/gold-rc_tonya_4"]
 after = ["strangers/sc_rc_ton3"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ton4", "gold-strangers/gold-rc_tonya_4"]
 after = ["strangers/sc_rc_ton3", "missions/m_trv3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_tonya_4"]
@@ -993,12 +958,10 @@ after = ["strangers/sc_rc_ton4"]
 items = ["strangers/sc_rc_ton5", "gold-strangers/gold-rc_tonya_5"]
 after = ["strangers/sc_rc_ton4"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ton5", "gold-strangers/gold-rc_tonya_5"]
 after = ["strangers/sc_rc_ton4", "missions/m_trv3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_tonya_5"]
@@ -1009,13 +972,11 @@ items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
 after = ["strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_hao1", "gold-strangers/gold-rc_hao_1"]
 after = ["missions/m_trv3"]
 when = "20:00 to 5:00"
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_hao_1"]
@@ -1025,13 +986,11 @@ after = ["strangers/sc_rc_hao1"]
 items = ["strangers/sc_rc_pa1", "gold-strangers/gold-rc_paparazzo_1"]
 after = ["strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 reward = "A PCJ 600 motorcycle"
 
 [[available]]
 items = ["strangers/sc_rc_pa1", "gold-strangers/gold-rc_paparazzo_1"]
 after = ["missions/m_trv3"]
-needs = ["Franklin"]
 reward = "A PCJ 600 motorcycle"
 
 [[available]]
@@ -1042,12 +1001,10 @@ after = ["strangers/sc_rc_pa1"]
 items = ["strangers/sc_rc_pa2", "gold-strangers/gold-rc_paparazzo_2"]
 after = ["strangers/sc_rc_pa1"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_pa2", "gold-strangers/gold-rc_paparazzo_2"]
 after = ["strangers/sc_rc_pa1", "missions/m_trv3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_paparazzo_2"]
@@ -1056,7 +1013,6 @@ after = ["strangers/sc_rc_pa2"]
 [[available]]
 items = ["strangers/sc_rc_pa3"]
 after = ["strangers/sc_rc_pa2", "missions/m_fib2"]
-needs = ["Franklin"]
 
 [[available]]
 items = [
@@ -1064,18 +1020,15 @@ items = [
     "optional-strangers/rc_paparazzo_3b", "gold-strangers/gold-rc_paparazzo_3b",
 ]
 after = ["strangers/sc_rc_pa3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_pa4", "gold-strangers/gold-rc_paparazzo_4"]
 after = ["optional-strangers/rc_paparazzo_3a", "optional-strangers/rc_paparazzo_3b"]
-needs = ["Franklin"]
 note = "Kill him or let him go; only the gold medal asks for his death."
 
 [[available]]
 items = ["strangers/sc_rc_ba3"]
 after = ["missions/m_fib2"]
-needs = ["Franklin"]
 
 [[available]]
 items = [
@@ -1083,37 +1036,31 @@ items = [
     "gold-strangers/gold-rc_barry_3c",
 ]
 after = ["strangers/sc_rc_ba3"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ba4"]
 after = ["optional-strangers/rc_barry_3a", "optional-strangers/rc_barry_3c"]
 call = "Barry, about half an hour of playing later"
 when = "8:00 to 20:00"
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ome1"]
 after = ["missions/m_fam4"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ome2"]
 after = ["strangers/sc_rc_ome1", "spaceship-parts/*"]
-needs = ["Franklin"]
 reward = "The Space Docker, a car that looks like a spaceship"
 
 [[available]]
 items = ["strangers/sc_rc_dre1", "gold-strangers/gold-rc_dreyfuss_1"]
 after = ["letter-scraps/*"]
 until = ["missions/m_trv1"]
-needs = ["Franklin"]
 note = "Kill him or let him go; only the gold medal asks for his death."
 
 [[available]]
 items = ["strangers/sc_rc_dre1", "gold-strangers/gold-rc_dreyfuss_1"]
 after = ["letter-scraps/*", "missions/m_trv3"]
-needs = ["Franklin"]
 note = "Kill him or let him go; only the gold medal asks for his death."
 
 [[available]]
@@ -1124,37 +1071,32 @@ note = "Only his death brings the medal."
 [[available]]
 items = ["strangers/sc_rc_ext1", "gold-strangers/gold-rc_extreme_1"]
 after = ["missions/m_exl1"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_ext2", "gold-strangers/gold-rc_extreme_2"]
 after = ["strangers/sc_rc_ext1"]
-needs = ["Franklin"]
 reward = "A skydiving outfit for Franklin"
 
 [[available]]
 items = ["strangers/sc_rc_ext3", "gold-strangers/gold-rc_extreme_3"]
 after = ["strangers/sc_rc_ext2"]
 place = "On the roof of the Maze Bank Tower"
-needs = ["Franklin", "A helicopter, or a plane and a parachute"]
+needs = ["A helicopter, or a plane and a parachute"]
 
 [[available]]
 items = ["strangers/sc_rc_ext4", "gold-strangers/gold-rc_extreme_4"]
 after = ["strangers/sc_rc_ext3", "hobbies/sc_mg_bjum", "hobbies/sc_mg_skyd"]
-needs = ["Franklin"]
 
 [[available]]
 items = ["strangers/sc_rc_fan3", "gold-strangers/gold-rc_fanatic_3"]
 after = ["missions/m_exl2"]
 when = "7:00 to 20:00"
-needs = ["Franklin"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_sas1", "gold-strangers/gold-rc_thelastone"]
 after = [
     "missions/*", "hobbies/*", "strangers/*", "miscellaneous/*", "friends/*", { of = ["random-events/*"], done = 14 },
 ]
-needs = ["Franklin"]
 reward = "If all 27 peyote plants are eaten, golden ones appear that make you a Sasquatch"
 note = "The reward for 100 %."
 
@@ -1168,25 +1110,21 @@ note = "The reward for 100 %."
 items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
 after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_barry_1"]
@@ -1197,28 +1135,24 @@ items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_arm3", "strangers/sc_rc_ton1"]
 until = ["missions/m_trv1"]
 when = "7:00 to 20:00"
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 when = "7:00 to 20:00"
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 when = "7:00 to 20:00"
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 when = "7:00 to 20:00"
-needs = ["Michael"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_fanatic_1"]
@@ -1246,76 +1180,70 @@ note = "Take the test on the Epsilon website as Michael; the marker comes afterw
 items = ["optional-strangers/sc_rc_eps2"]
 after = ["optional-strangers/sc_rc_eps1"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "$500 for a gift on the Epsilon website"]
+needs = ["$500 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps2"]
 after = ["optional-strangers/sc_rc_eps1", "missions/m_trv3"]
 until = ["missions/m_mar1"]
-needs = ["Michael", "$500 for a gift on the Epsilon website"]
+needs = ["$500 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps2"]
 after = ["optional-strangers/sc_rc_eps1", "missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "$500 for a gift on the Epsilon website"]
+needs = ["$500 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps2"]
 after = ["optional-strangers/sc_rc_eps1", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "$500 for a gift on the Epsilon website"]
+needs = ["$500 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps3"]
 after = ["optional-strangers/sc_rc_eps2"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "$5,000 for a gift on the Epsilon website"]
+needs = ["$5,000 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps3"]
 after = ["optional-strangers/sc_rc_eps2", "missions/m_trv3"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "$5,000 for a gift on the Epsilon website"]
+needs = ["$5,000 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps3"]
 after = ["optional-strangers/sc_rc_eps2", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "$5,000 for a gift on the Epsilon website"]
+needs = ["$5,000 for a gift on the Epsilon website"]
 note = "The mission opens some hours after the gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
 after = ["optional-strangers/sc_rc_eps3"]
 until = ["missions/m_trv1"]
-needs = [
-    "Michael", "Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T",
-]
+needs = ["Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T"]
 note = "Bring the five vehicles first. Any colour will do, but a wreck is refused."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
 after = ["optional-strangers/sc_rc_eps3", "missions/m_trv3"]
 until = ["missions/m_mic1"]
-needs = [
-    "Michael", "Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T",
-]
+needs = ["Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T"]
 note = "Bring the five vehicles first. Any colour will do, but a wreck is refused."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
 after = ["optional-strangers/sc_rc_eps3", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = [
-    "Michael", "Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T",
-]
+needs = ["Pegassi Vacca", "Benefactor Surano", "Declasse Tornado", "Enus Super Diamond", "Dinka Double-T"]
 note = "Bring the five vehicles first. Any colour will do, but a wreck is refused."
 
 [[available]]
@@ -1326,47 +1254,47 @@ after = ["optional-strangers/sc_rc_eps4"]
 items = ["optional-strangers/sc_rc_eps5"]
 after = ["optional-strangers/sc_rc_eps4"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "$10,000 for gifts, at most $5,000 at a time"]
+needs = ["$10,000 for gifts, at most $5,000 at a time"]
 note = "The mission opens some hours after the last gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps5"]
 after = ["optional-strangers/sc_rc_eps4", "missions/m_trv3"]
 until = ["missions/m_mar1"]
-needs = ["Michael", "$10,000 for gifts, at most $5,000 at a time"]
+needs = ["$10,000 for gifts, at most $5,000 at a time"]
 note = "The mission opens some hours after the last gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps5"]
 after = ["optional-strangers/sc_rc_eps4", "missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "$10,000 for gifts, at most $5,000 at a time"]
+needs = ["$10,000 for gifts, at most $5,000 at a time"]
 note = "The mission opens some hours after the last gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps5"]
 after = ["optional-strangers/sc_rc_eps4", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "$10,000 for gifts, at most $5,000 at a time"]
+needs = ["$10,000 for gifts, at most $5,000 at a time"]
 note = "The mission opens some hours after the last gift."
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
 after = ["optional-strangers/sc_rc_eps5"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "Epsilon robes for $25,000, worn for ten days of the game"]
+needs = ["Epsilon robes for $25,000, worn for ten days of the game"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
 after = ["optional-strangers/sc_rc_eps5", "missions/m_trv3"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "Epsilon robes for $25,000, worn for ten days of the game"]
+needs = ["Epsilon robes for $25,000, worn for ten days of the game"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
 after = ["optional-strangers/sc_rc_eps5", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "Epsilon robes for $25,000, worn for ten days of the game"]
+needs = ["Epsilon robes for $25,000, worn for ten days of the game"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_epsilon_6"]
@@ -1376,25 +1304,25 @@ after = ["optional-strangers/sc_rc_eps6"]
 items = ["optional-strangers/sc_rc_eps7"]
 after = ["optional-strangers/sc_rc_eps6"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "The Epsilon robes"]
+needs = ["The Epsilon robes"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps7"]
 after = ["optional-strangers/sc_rc_eps6", "missions/m_trv3"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "The Epsilon robes"]
+needs = ["The Epsilon robes"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps7"]
 after = ["optional-strangers/sc_rc_eps6", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "The Epsilon robes"]
+needs = ["The Epsilon robes"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps7"]
 until = ["missions/m_trv1"]
-needs = ["Michael", "The Epsilon robes", "$50,000"]
+needs = ["The Epsilon robes", "$50,000"]
 reward = "An old tractor if you stay loyal, or $2,100,000 if you drive off with the money"
 risk = "Stay in the desert while you walk; after a long time outside it the miles start again"
 note = "Walk five miles in the desert first."
@@ -1403,7 +1331,7 @@ note = "Walk five miles in the desert first."
 items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps7", "missions/m_trv3"]
 until = ["missions/m_mar1"]
-needs = ["Michael", "The Epsilon robes", "$50,000"]
+needs = ["The Epsilon robes", "$50,000"]
 reward = "An old tractor if you stay loyal, or $2,100,000 if you drive off with the money"
 risk = "Stay in the desert while you walk; after a long time outside it the miles start again"
 note = "Walk five miles in the desert first."
@@ -1412,7 +1340,7 @@ note = "Walk five miles in the desert first."
 items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps7", "missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael", "The Epsilon robes", "$50,000"]
+needs = ["The Epsilon robes", "$50,000"]
 reward = "An old tractor if you stay loyal, or $2,100,000 if you drive off with the money"
 risk = "Stay in the desert while you walk; after a long time outside it the miles start again"
 note = "Walk five miles in the desert first."
@@ -1421,7 +1349,7 @@ note = "Walk five miles in the desert first."
 items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps7", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael", "The Epsilon robes", "$50,000"]
+needs = ["The Epsilon robes", "$50,000"]
 reward = "An old tractor if you stay loyal, or $2,100,000 if you drive off with the money"
 risk = "Stay in the desert while you walk; after a long time outside it the miles start again"
 note = "Walk five miles in the desert first."
@@ -1436,39 +1364,33 @@ after = ["optional-strangers/sc_rc_eps8"]
 items = ["optional-strangers/sc_rc_abi1"]
 after = ["missions/m_fib4", "properties/property-sonar-collections"]
 until = ["missions/m_mar1"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_abi1"]
 after = ["properties/property-sonar-collections", "missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_abi1"]
 after = ["properties/property-sonar-collections", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael"]
 
 [[available]]
 items = ["optional-strangers/rc_abigail_2"]
 after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*"]
 until = ["missions/m_mar1"]
-needs = ["Michael"]
 reward = "Only $10 and a photo, whether you kill her or let her go"
 
 [[available]]
 items = ["optional-strangers/rc_abigail_2"]
 after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*", "missions/m_fib5"]
 until = ["missions/m_mic1"]
-needs = ["Michael"]
 reward = "Only $10 and a photo, whether you kill her or let her go"
 
 [[available]]
 items = ["optional-strangers/rc_abigail_2"]
 after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*", "missions/m_mic2"]
 until = ["event/michael-gone"]
-needs = ["Michael"]
 reward = "Only $10 and a photo, whether you kill her or let her go"
 
 # ----------------------------
@@ -1481,14 +1403,12 @@ reward = "Only $10 and a photo, whether you kill her or let her go"
 items = ["optional-strangers/sc_rc_mau1"]
 after = ["missions/m_trv1"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_ojbb3"]
 after = ["optional-strangers/sc_rc_mau1"]
 until = ["event/trevor-gone"]
 place = "Davis Quartz, the quarry; only Maude's e-mail shows it"
-needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
 [[available]]
@@ -1496,7 +1416,6 @@ items = ["optional-jobs/sc_ojbb5"]
 after = ["optional-jobs/sc_ojbb3"]
 until = ["event/trevor-gone"]
 place = "The old farm south-west of Sandy Shores, west of the Redwood Lights track; only Maude's e-mail shows it"
-needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
 [[available]]
@@ -1504,7 +1423,6 @@ items = ["optional-jobs/sc_ojbb6"]
 after = ["optional-jobs/sc_ojbb5"]
 until = ["event/trevor-gone"]
 place = "Dignity Village, in the far north by the Great Ocean Highway; only Maude's e-mail shows it"
-needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
 [[available]]
@@ -1512,14 +1430,12 @@ items = ["optional-jobs/sc_ojbb7"]
 after = ["optional-jobs/sc_ojbb6"]
 until = ["event/trevor-gone"]
 place = "The top of Mount Chiliad; only Maude's e-mail shows it"
-needs = ["Trevor"]
 reward = "More money if you bring the suspect in alive"
 
 [[available]]
 items = ["optional-strangers/sc_rc_hun1", "gold-strangers/gold-rc_hunting_1"]
 after = ["missions/m_trv2"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_hunting_1"]
@@ -1530,7 +1446,6 @@ items = ["optional-strangers/sc_rc_hun2", "gold-strangers/gold-rc_hunting_2"]
 after = ["optional-strangers/sc_rc_hun1"]
 until = ["event/trevor-gone"]
 call = "A message, about half an hour of playing after Target Practice"
-needs = ["Trevor"]
 reward = "A hunting outfit for Trevor"
 
 [[available]]
@@ -1541,26 +1456,23 @@ after = ["optional-strangers/sc_rc_hun2"]
 items = ["optional-jobs/ojhu"]
 after = ["optional-strangers/sc_rc_hun2"]
 until = ["event/trevor-gone"]
+when = "5:00 to 19:00"
 place = "The trailer in the Chiliad Mountain State Wilderness"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni1"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni1"]
 after = ["missions/m_fib5"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni1a", "gold-strangers/gold-rc_nigel_1a"]
 after = ["optional-strangers/sc_rc_ni1"]
 until = ["missions/m_mar1"]
-needs = ["Trevor"]
 
 [[available]]
 items = [
@@ -1570,13 +1482,11 @@ items = [
 after = ["optional-strangers/sc_rc_ni1"]
 until = ["missions/m_mar1"]
 when = "7:00 to 20:00"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni1a", "gold-strangers/gold-rc_nigel_1a"]
 after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = [
@@ -1586,7 +1496,6 @@ items = [
 after = ["optional-strangers/sc_rc_ni1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 when = "7:00 to 20:00"
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_nigel_1a"]
@@ -1611,7 +1520,6 @@ after = [
     "optional-strangers/sc_rc_ni1d",
 ]
 until = ["missions/m_mar1"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni2", "gold-strangers/gold-rc_nigel_2"]
@@ -1620,7 +1528,6 @@ after = [
     "optional-strangers/sc_rc_ni1d", "missions/m_fib5",
 ]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_nigel_2"]
@@ -1630,14 +1537,12 @@ after = ["optional-strangers/sc_rc_ni2"]
 items = ["optional-strangers/sc_rc_ni3", "gold-strangers/gold-rc_nigel_3"]
 after = ["optional-strangers/sc_rc_ni2"]
 until = ["missions/m_mar1"]
-needs = ["Trevor"]
 reward = "$3,000 if you let the actor go at once, $10,000 if you wait until the railway"
 
 [[available]]
 items = ["optional-strangers/sc_rc_ni3", "gold-strangers/gold-rc_nigel_3"]
 after = ["optional-strangers/sc_rc_ni2", "missions/m_fib5"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 reward = "$3,000 if you let the actor go at once, $10,000 if you wait until the railway"
 
 [[available]]
@@ -1648,13 +1553,11 @@ after = ["optional-strangers/sc_rc_ni3"]
 items = ["optional-strangers/sc_rc_ba2", "gold-strangers/gold-rc_barry_2"]
 after = ["missions/m_fib2"]
 until = ["missions/m_mar1"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_ba2", "gold-strangers/gold-rc_barry_2"]
 after = ["missions/m_fib5"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_barry_2"]
@@ -1664,7 +1567,6 @@ after = ["optional-strangers/sc_rc_ba2"]
 items = ["optional-strangers/sc_rc_min1", "gold-strangers/gold-rc_minute_1"]
 after = ["missions/m_mar1"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 reward = "A stun gun"
 
 [[available]]
@@ -1675,7 +1577,6 @@ after = ["optional-strangers/sc_rc_min1"]
 items = ["optional-strangers/sc_rc_min2", "gold-strangers/gold-rc_minute_2"]
 after = ["optional-strangers/sc_rc_min1"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_minute_2"]
@@ -1685,7 +1586,6 @@ after = ["optional-strangers/sc_rc_min2"]
 items = ["optional-strangers/sc_rc_min3", "gold-strangers/gold-rc_minute_3"]
 after = ["optional-strangers/sc_rc_min2"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_minute_3"]
@@ -1695,13 +1595,11 @@ after = ["optional-strangers/sc_rc_min3"]
 items = ["optional-strangers/sc_rc_jos1"]
 after = ["missions/m_trv4"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-strangers/sc_rc_jos2", "gold-strangers/gold-rc_josh_2"]
 after = ["optional-strangers/sc_rc_jos1", "sale-signs/*"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_josh_2"]
@@ -1711,7 +1609,6 @@ after = ["optional-strangers/sc_rc_jos2"]
 items = ["optional-strangers/sc_rc_jos3", "gold-strangers/gold-rc_josh_3"]
 after = ["optional-strangers/sc_rc_jos2"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_josh_3"]
@@ -1721,7 +1618,6 @@ after = ["optional-strangers/sc_rc_jos3"]
 items = ["optional-strangers/sc_rc_jos4", "gold-strangers/gold-rc_josh_4"]
 after = ["optional-strangers/sc_rc_jos3"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 note = "Kill him or let him go; only the gold medal asks for his death."
 
 [[available]]
@@ -1734,7 +1630,6 @@ items = ["optional-strangers/sc_rc_fan2", "gold-strangers/gold-rc_fanatic_2"]
 after = ["missions/m_fam6"]
 until = ["event/trevor-gone"]
 when = "7:00 to 20:00"
-needs = ["Trevor"]
 
 [[available]]
 items = ["gold-strangers/gold-rc_fanatic_2"]
@@ -1744,7 +1639,6 @@ after = ["optional-strangers/sc_rc_fan2"]
 items = ["optional-strangers/sc_rc_mrs1"]
 after = ["missions/sc_fin_k_choice"]
 until = ["event/trevor-gone"]
-needs = ["Trevor"]
 risk = "Trevor cannot use his trailer until Damaged Goods is done"
 
 [[available]]
@@ -1752,7 +1646,6 @@ items = ["optional-strangers/sc_rc_mrs2"]
 after = ["optional-strangers/sc_rc_mrs1"]
 until = ["event/trevor-gone"]
 place = "At any hospital, where a Deludamol van stands"
-needs = ["Trevor"]
 
 # The medals are numbered like the scripts of the rampages, whose order is 1, 3, 4, 5, 2; the checklist of the
 # game counts them in the order they come. A gold medal can be tried again when all five are done.
@@ -1762,56 +1655,48 @@ items = ["optional-jobs/sc_rc_ram1", "gold-rampages/gold-rampage-1"]
 after = ["missions/m_chn1"]
 until = ["event/trevor-gone"]
 place = "The liquor store on Marina Drive, Sandy Shores"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_trv3"]
 until = ["missions/m_mar1"]
 place = "East Los Santos"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 place = "East Los Santos"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
 after = ["optional-jobs/sc_rc_ram2"]
 until = ["missions/m_mar1"]
 place = "An alley in Davis"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
 after = ["optional-jobs/sc_rc_ram2", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 place = "An alley in Davis"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-5"]
 after = ["optional-jobs/sc_rc_ram3"]
 until = ["event/trevor-gone"]
 place = "In front of Fort Zancudo"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
 after = ["optional-jobs/sc_rc_ram4"]
 until = ["missions/m_mar1"]
 place = "Mirror Park Boulevard, near Cool Beans"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
 after = ["optional-jobs/sc_rc_ram4", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 place = "Mirror Park Boulevard, near Cool Beans"
-needs = ["Trevor"]
 
 # --------------------
 # Hobbies and pastimes
@@ -1848,14 +1733,12 @@ after = ["missions/m_arm3"]
 until = ["missions/m_mar1"]
 when = "6:00 to 19:00 on public courts, at any time on Michael's own"
 place = "A court such as the ones at Vespucci Beach, or Michael's own garden"
-note = "Only Michael and Trevor play tennis."
 
 [[available]]
 items = ["hobbies/sc_mg_tenn"]
 after = ["missions/m_fib5"]
 when = "6:00 to 19:00 on public courts, at any time on Michael's own"
 place = "A court such as the ones at Vespucci Beach, or Michael's own garden"
-note = "Only Michael and Trevor play tennis."
 
 [[available]]
 items = ["hobbies/sc_mg_dart"]
@@ -1949,7 +1832,7 @@ after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
 place = "Clinton Avenue, Downtown Vinewood"
-needs = ["Franklin", "$500 to enter"]
+needs = ["$500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srls"]
@@ -1957,21 +1840,21 @@ after = ["strangers/sc_rc_hao1"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
 place = "Forum Drive, Chamberlain Hills"
-needs = ["Franklin", "$100 to enter"]
+needs = ["$100 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srcc"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
 when = "20:00 to 5:00"
 place = "Clinton Avenue, Downtown Vinewood"
-needs = ["Franklin", "$500 to enter"]
+needs = ["$500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srls"]
 after = ["strangers/sc_rc_hao1", "missions/m_trv3"]
 when = "20:00 to 5:00"
 place = "Forum Drive, Chamberlain Hills"
-needs = ["Franklin", "$100 to enter"]
+needs = ["$100 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srap"]
@@ -1979,14 +1862,14 @@ after = ["hobbies/sc_mg_srcc"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
 place = "By the terminal of Los Santos International Airport"
-needs = ["Franklin", "$1,000 to enter"]
+needs = ["$1,000 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srap"]
 after = ["hobbies/sc_mg_srcc", "missions/m_trv3"]
 when = "20:00 to 5:00"
 place = "By the terminal of Los Santos International Airport"
-needs = ["Franklin", "$1,000 to enter"]
+needs = ["$1,000 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srfw"]
@@ -1994,14 +1877,14 @@ after = ["hobbies/sc_mg_srap"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
 place = "La Mesa"
-needs = ["Franklin", "$1,250 to enter"]
+needs = ["$1,250 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srfw"]
 after = ["hobbies/sc_mg_srap", "missions/m_trv3"]
 when = "20:00 to 5:00"
 place = "La Mesa"
-needs = ["Franklin", "$1,250 to enter"]
+needs = ["$1,250 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srvc"]
@@ -2009,14 +1892,14 @@ after = ["hobbies/sc_mg_srfw"]
 until = ["missions/m_trv1"]
 when = "20:00 to 5:00"
 place = "Invention Court, Vespucci Canals"
-needs = ["Franklin", "A motorcycle", "$1,500 to enter"]
+needs = ["A motorcycle", "$1,500 to enter"]
 
 [[available]]
 items = ["hobbies/sc_mg_srvc"]
 after = ["hobbies/sc_mg_srfw", "missions/m_trv3"]
 when = "20:00 to 5:00"
 place = "Invention Court, Vespucci Canals"
-needs = ["Franklin", "A motorcycle", "$1,500 to enter"]
+needs = ["A motorcycle", "$1,500 to enter"]
 
 # Some of the thirteen jumps open only with the next missions of Dom.
 
@@ -2081,13 +1964,11 @@ items = ["miscellaneous/sc_msc_chp"]
 after = ["missions/m_fra0"]
 until = ["missions/m_trv1"]
 place = "Chop waits at Franklin's home"
-needs = ["Franklin"]
 
 [[available]]
 items = ["miscellaneous/sc_msc_chp"]
 after = ["missions/m_trv3"]
 place = "Chop waits at Franklin's home"
-needs = ["Franklin"]
 
 [[available]]
 items = ["miscellaneous/sc_msc_ppy"]
@@ -2107,14 +1988,12 @@ items = ["optional-activities/sc_msc_yog"]
 after = ["missions/m_fam5"]
 until = ["missions/m_mic1"]
 place = "Michael's house, or the top of Mount Gordo"
-note = "Only Michael does yoga."
 
 [[available]]
 items = ["optional-activities/sc_msc_yog"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 place = "Michael's house, or the top of Mount Gordo"
-note = "Only Michael does yoga."
 
 # ------------------------------
 # Properties and what they bring
@@ -2129,7 +2008,6 @@ reward = "$920 a week"
 items = ["properties/property-bar-hookies"]
 after = ["missions/m_trv3"]
 reward = "$4,700 a week"
-note = "Only Michael and Franklin can buy it."
 
 [[available]]
 items = ["properties/property-bar-pitchers"]
@@ -2150,25 +2028,21 @@ reward = "$150 for each car you wreck, at most $5,000 a week"
 items = ["properties/property-taxi-lot"]
 after = ["missions/m_trv3"]
 reward = "$2,000 a week, and free taxi rides for Franklin"
-note = "Only Franklin can buy it."
 
 [[available]]
 items = ["properties/property-weed-shop"]
 after = ["missions/m_trv3"]
 reward = "$9,300 a week"
-note = "Only Franklin can buy it."
 
 [[available]]
 items = ["properties/property-car-mod-shop"]
 after = ["missions/m_trv3"]
 reward = "$1,600 a week, and free work on cars there for Franklin"
-note = "Only Franklin can buy it."
 
 [[available]]
 items = ["properties/property-towing-impound"]
 after = ["missions/m_trv3", "strangers/sc_rc_ton5"]
 reward = "$500 for each car you tow"
-note = "Only Franklin can buy it."
 
 [[available]]
 items = ["properties/property-bar-tequilala"]
@@ -2181,63 +2055,54 @@ items = ["properties/property-cinema-vinewood"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 reward = "$132,200 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-downtown"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 reward = "$264,000 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-morningwood"]
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 reward = "$142,300 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-vinewood"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 reward = "$132,200 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-downtown"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 reward = "$264,000 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-morningwood"]
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 reward = "$142,300 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-vinewood"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 reward = "$132,200 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-downtown"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 reward = "$264,000 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-cinema-morningwood"]
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 reward = "$142,300 a week"
-note = "Only Michael can buy it."
 
 [[available]]
 items = ["properties/property-bar-strip-club"]
@@ -2255,77 +2120,66 @@ items = ["properties/property-arms-trafficking"]
 after = ["missions/m_trv2"]
 until = ["event/trevor-gone"]
 reward = "$7,000 for each load by air and $5,000 for each by land"
-note = "Only Trevor can buy it."
 
 [[available]]
 items = ["optional-jobs/ojda1"]
 after = ["properties/property-arms-trafficking"]
 until = ["event/trevor-gone"]
 place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda2"]
 after = ["optional-jobs/ojda1"]
 until = ["event/trevor-gone"]
 place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda3"]
 after = ["optional-jobs/ojda2"]
 until = ["event/trevor-gone"]
 place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda4"]
 after = ["optional-jobs/ojda3"]
 until = ["event/trevor-gone"]
 place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojda5"]
 after = ["optional-jobs/ojda4"]
 until = ["event/trevor-gone"]
 place = "Get into the Cuban 800 in the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg1"]
 after = ["properties/property-arms-trafficking"]
 until = ["event/trevor-gone"]
 place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg2"]
 after = ["optional-jobs/ojdg1"]
 until = ["event/trevor-gone"]
 place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg3"]
 after = ["optional-jobs/ojdg2"]
 until = ["event/trevor-gone"]
 place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg4"]
 after = ["optional-jobs/ojdg3"]
 until = ["event/trevor-gone"]
 place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 [[available]]
 items = ["optional-jobs/ojdg5"]
 after = ["optional-jobs/ojdg4"]
 until = ["event/trevor-gone"]
 place = "Get into the Dune Buggy at the McKenzie Field Hangar, Grapeseed"
-needs = ["Trevor"]
 
 # ------
 # Skills
@@ -2430,14 +2284,14 @@ after = ["strangers/sc_rc_pa1"]
 until = ["missions/m_trv1"]
 reward = "A Kraken submarine for Franklin"
 risk = "Photos with a filter or a border do not count"
-note = "Only Franklin gets the task; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["wildlife-photos/*"]
 after = ["strangers/sc_rc_pa1", "missions/m_trv3"]
 reward = "A Kraken submarine for Franklin"
 risk = "Photos with a filter or a border do not count"
-note = "Only Franklin gets the task; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 # The murder mystery is only for Michael.
 
@@ -2449,7 +2303,7 @@ items = [
 after = ["missions/m_arm3"]
 until = ["missions/m_trv1"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["murder-mystery/murder-mystery-drowned"]
@@ -2457,7 +2311,7 @@ after = ["missions/m_arm3"]
 until = ["missions/m_trv1"]
 needs = ["A submarine or a diving suit"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = [
@@ -2467,7 +2321,7 @@ items = [
 after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["murder-mystery/murder-mystery-drowned"]
@@ -2475,7 +2329,7 @@ after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 needs = ["A submarine or a diving suit"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = [
@@ -2485,7 +2339,7 @@ items = [
 after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["murder-mystery/murder-mystery-drowned"]
@@ -2493,7 +2347,7 @@ after = ["missions/m_fib5"]
 until = ["missions/m_mic1"]
 needs = ["A submarine or a diving suit"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = [
@@ -2503,7 +2357,7 @@ items = [
 after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["murder-mystery/murder-mystery-drowned"]
@@ -2511,7 +2365,7 @@ after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 needs = ["A submarine or a diving suit"]
 reward = "The solved case brings two filters that make the game look like an old film"
-note = "Only Michael finds it; it began as an extra for players of the older consoles."
+note = "It began as an extra for players of the older consoles."
 
 [[available]]
 items = ["murder-mystery/murder-mystery-letter"]
@@ -2522,13 +2376,12 @@ after = [
 ]
 until = ["event/michael-gone"]
 when = "21:00 to 6:00"
-needs = ["Michael"]
 
 [[available]]
 items = ["murder-mystery/murder-mystery-mine"]
 after = ["murder-mystery/murder-mystery-letter"]
 until = ["event/michael-gone"]
-needs = ["Michael", "Explosives for the boarded door"]
+needs = ["Explosives for the boarded door"]
 reward = "Two filters that make the game look like an old film"
 
 # -------------
@@ -2555,6 +2408,7 @@ place = "Bridge Street, Hawick"
 [[available]]
 items = ["random-events/re7"]
 after = ["strangers/sc_rc_ton1"]
+when = "7:00 to 19:00"
 place = "The tour bus stands by the Oriental Theater, Vinewood Boulevard"
 
 [[available]]
@@ -2658,7 +2512,6 @@ reward = "Keep the Bati 801, or bring it back for driving skill"
 items = ["random-events/re28"]
 after = ["strangers/sc_rc_ton1"]
 place = "El Rancho Boulevard and Fudge Lane, El Burro Heights"
-note = "Only Michael and Trevor meet it."
 
 [[available]]
 items = ["random-events/re29"]
@@ -2813,13 +2666,11 @@ note = "Do it before a crew is chosen."
 items = ["random-events/re66"]
 after = ["missions/m_trv3"]
 place = "Marina Drive, by the Alamo Sea"
-note = "Only Michael and Franklin meet it."
 
 [[available]]
 items = ["random-events/re32a"]
 after = ["missions/m_trv3"]
 place = "Baytree Canyon Road, Grand Senora Desert"
-note = "Only Michael and Franklin meet it."
 
 [[available]]
 items = ["random-events/re31a"]
@@ -2831,7 +2682,6 @@ reward = "A tip: Tinkle shares (BAWSAQ) rise by 30 %, so buy them before you sto
 items = ["random-events/re31b"]
 after = ["missions/m_trv3"]
 place = "North Calafia Way, Mount Chiliad"
-needs = ["Franklin or Trevor"]
 reward = "Ursula's number, for a date"
 
 [[available]]

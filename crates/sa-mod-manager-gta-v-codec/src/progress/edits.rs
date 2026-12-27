@@ -74,6 +74,8 @@ impl SaveEdit<'_, '_>
             Section::Medals => self.medals(changes),
             Section::Places => self.places(changes),
             Section::Clock => self.clock(changes),
+            Section::Weapons => self.weapons(changes),
+            Section::Ammunition => self.ammunition(changes),
         };
     }
 

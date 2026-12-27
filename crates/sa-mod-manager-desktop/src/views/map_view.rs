@@ -16,6 +16,7 @@ mod category_list;
 mod category_spotlight;
 mod closed_areas;
 mod floating_windows;
+mod further_places;
 mod ground_overlays;
 mod hidden_list;
 mod hover_card;
@@ -64,8 +65,9 @@ enum MapAction
     Select(usize),
     /// The same for one item of several at a place.
     SelectAlone(usize),
-    /// Let this place stand for what can be begun there, and go to it.
-    BeginAt([f64; 2]),
+    /// Let this place stand for what can be begun there, and select this marker of
+    /// it. The map goes there when it was picked from a list.
+    BeginAt { place: [f64; 2], marker: MarkerKey, goes_there: bool },
     Deselect,
     /// Show the boundary of the city or district with this name, or take it away.
     Outline(String),
@@ -243,10 +245,17 @@ impl ManagerWindow
                     self.map_panel.select_alone(marker);
                 }
             }
-            MapAction::BeginAt(place) =>
+            MapAction::BeginAt { place, marker, goes_there } =>
             {
                 self.map_panel.begin_at(place);
-                self.map_panel.look_at_place(map, place);
+                if let Some(marker) = map.marker(&marker)
+                {
+                    self.map_panel.select(marker);
+                }
+                if goes_there
+                {
+                    self.map_panel.look_at_place(map, place);
+                }
             }
             MapAction::Deselect =>
             {

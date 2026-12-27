@@ -27,6 +27,9 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("assassinations", 9, odd_jobs::assassinations),
             ("friends", 19, activities::friend_activities),
             ("characters", 14, characters::random_characters_met),
+            ("meetings", 22, characters::random_character_met_meetings),
+            ("cab jobs", 1, cab_jobs::cab_jobs),
+            ("cab customers", 10, cab_jobs::cab_customers),
             ("drug deliveries", 10, odd_jobs::drug_deliveries),
             ("car thefts", 30, odd_jobs::car_thefts),
             ("stunt jumps", 50, script_positions::stunt_jumps),
@@ -43,6 +46,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("minigames", 4, activities::lost_and_damned_minigames),
             ("friends", 7, activities::lost_and_damned_friend_activities),
             ("characters", 2, characters::lost_and_damned_characters),
+            ("meetings", 3, characters::lost_and_damned_meetings),
             ("seagulls", 50, script_positions::seagulls),
             ("gang wars", 25, odd_jobs::gang_wars),
             ("bike races", 12, odd_jobs::bike_races),
@@ -58,6 +62,7 @@ const EDITIONS: [(Edition, &[(&str, usize, Reader)]); 3] = [
             ("minigames", 7, activities::gay_tony_minigames),
             ("friends", 7, activities::gay_tony_friend_activities),
             ("characters", 3, characters::gay_tony_characters),
+            ("meetings", 5, characters::gay_tony_meetings),
             ("seagulls", 50, script_positions::seagulls),
             ("drug wars", 25, odd_jobs::drug_wars),
             ("triathlons", 3, activities::triathlons),
@@ -170,6 +175,7 @@ fn a_real_install_gives_the_map_and_every_marker()
             {
                 ItemPlaces::Listed(positions) => positions.clone(),
                 ItemPlaces::Named(items) => items.iter().map(|(_, position)| *position).collect(),
+                ItemPlaces::Chosen(choices) => choices.iter().map(|choice| choice.place).collect(),
             };
             let on_land = positions.iter().filter(|position| on_land(position)).count();
             eprintln!("{edition:?} {name}: {} found, {on_land} on drawn land", positions.len());
@@ -192,6 +198,25 @@ fn a_real_install_gives_the_map_and_every_marker()
     let in_an_area = pigeons.iter().filter(|place| return areas.iter().any(|area| return holds(area, place))).count();
     eprintln!("areas: {in_an_area} of {} pigeons inside one", pigeons.len());
     assert!(in_an_area * 100 >= pigeons.len() * 95, "{in_an_area} pigeons");
+
+    let ItemPlaces::Named(police) = police_cars::police_cars(&files).expect("find the police cars") else
+    {
+        panic!("the police cars have the id of the work");
+    };
+    let region_of = |place: &[f64; 2]| {
+        return areas.iter().find(|area| return holds(area, place)).and_then(|area| return area.region);
+    };
+    let regions: Vec<Option<&str>> = police.iter().map(|(_, place)| return region_of(place)).collect();
+    eprintln!("police stations: {} in {regions:?}", police.len());
+    assert_eq!(police.len(), 12);
+    assert!(police.iter().all(|(_, place)| return on_land(place)));
+    let ItemPlaces::Named(depot) = cab_jobs::cab_jobs(&scripts).expect("find the depot") else
+    {
+        panic!("the depot has the id of the jobs");
+    };
+    assert_eq!(depot.iter().map(|(_, place)| return region_of(place)).collect::<Vec<_>>(), [Some("Broker")]);
+    // The islands that are open from the start come first.
+    assert!(regions[..5].iter().all(|region| return matches!(region, Some("Broker" | "Dukes" | "Bohan"))));
 
     let roads = roads::roads(&files).expect("read the roads");
     let corners: Vec<[f64; 2]> = roads.iter().flat_map(|road| return road.line.clone()).collect();

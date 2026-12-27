@@ -111,7 +111,7 @@ fn with_more_than_one_person_the_route_button_asks_who_sets_out()
 {
     let mut map = sample_map();
     let person = |name: &str, x: f64| {
-        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_played: false };
+        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_home: false, is_played: false };
     };
     map.model.players = vec![person("Ann", 1.0), person("Ben", 2.0)];
     let context = egui::Context::default();

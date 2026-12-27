@@ -182,7 +182,7 @@ items only when the counts are equal. Checked against the installed files:
 | Category | Source | Check |
 |---|---|---|
 | Snapshots, horseshoes, oysters | the 0958, 0959 and 095A calls in `main.scm`, in script order | 50 each; equal to the saved pickup positions of the same handles |
-| Unique stunt jumps | the 70 `ADD_STUNT_JUMP` (0814) calls; the first two arguments are the centre of the start box | equal to the centre of the start box in all 70 records of both saves |
+| Unique stunt jumps | the 70 `ADD_STUNT_JUMP` (0814) calls: the middle of the start box, and of the landing box as the end | equal to the two boxes in all 70 records of both saves, see "Stunt jumps" |
 | Gang tags | objects whose model has flag 0x100000 in the `.ide` files, in the order of the `IPL` lines of `data/gta.dat` and of the instances in each file | exactly 100. The game numbers tags as it creates the objects (reversed, `CEntity::SetModelIndexNoCreate` calls `CTagManager::AddTag`). The saves hold no tag position, so the order is **reversed** and not measured |
 
 ### Everything else
@@ -227,9 +227,8 @@ Details:
   the interior. Those the codecs use stand over their own building, within 90 units
   of its door. Interiors that stand elsewhere (gyms, Ammu-Nations) are placed by
   their door.
-- **Vehicle jobs have no place.** The script (`R3`) starts them when the player is in
-  a vehicle of the right model, wherever that is. The **collection awards** have none
-  either.
+- **Vehicle jobs** have places where their vehicle is found, see "Vehicle jobs". The
+  **collection awards** have no place.
 
 **Another script.** The rewritten `main.scm` of the mod "Storyline Improvement"
 (3,220,376 bytes) has other offsets and was compiled with rounded numbers. The
@@ -237,6 +236,74 @@ script codecs find the same items in it, each within 0.01 units.
 
 A script or level without any of a category's items is an error that names the
 file.
+
+### Stunt jumps
+
+`ADD_STUNT_JUMP` has 16 arguments: the middle of the start box (3), half its size (3), the middle of the
+landing box (3), half its size (3), the place of the camera (3) and the reward. The Sanny Builder library names
+them so. The game keeps the two boxes by their lowest and highest corner (reversed, `CStuntJump`), and in all 70
+records of both saves these are the middle less and plus the half size, the camera and the reward are the
+same (measured, largest difference 0.0002). So the start shown is the middle of its box.
+
+The jump begins when a vehicle, not a boat or an aircraft, passes the start box at 20 units a second or more
+(72 km/h). It counts when the vehicle is in the landing box before it touches anything again (reversed,
+`CStuntJumpManager::Update`): the box is where it has to come down. Between the two middles lie 11 to 143 units.
+One jump, the 49th, has its landing box around its start, so it has no end of its own.
+
+### Vehicle jobs
+
+The script `R3` starts a job when the player is in a vehicle of the right model, wherever that is (script):
+
+| Job | Vehicles |
+|---|---|
+| Taxi driver | taxi 420, cabbie 438 (`IS_CHAR_IN_TAXI`) |
+| Paramedic | ambulance 416 |
+| Firefighter | fire truck 407; not the one with the ladder, 544 |
+| Vigilante | `IS_CHAR_IN_ANY_POLICE_VEHICLE`: police cars 596 to 599, HPV1000 523, enforcer 427, S.W.A.T. 601, FBI rancher 490, FBI truck 528, rhino 432, barracks 433 (reversed, `CVehicle::IsLawEnforcementVehicle`), and the hunter 425 |
+| Freight train | freight 537, brown streak 538 |
+| Pimping | Broadway 575 |
+
+`gta-sa.vehicle-job-positions` gives each job up to twelve places at which such a vehicle is found, under the id of
+the same item. Those in the part of the map that is open from the start come first, then San Fierro, then Las
+Venturas and the desert (the outlines of "Closed areas"). Within a part the surest come first. Places in a
+military zone are left out, and vehicles within 100 units of each other are one place.
+
+**Parked cars** are the game's car generators. There are two kinds:
+
+- The main script makes 211 (`CREATE_CAR_GENERATOR`, 014B, and 09E2 with a number plate) and switches them
+  (`SWITCH_CAR_GENERATOR`, 014C): 0 is off, more than 100 is without end. Only those count that no command ever
+  switches to less, neither by their global nor by an array that holds it. That leaves out the ranger in El Quebrados, which
+  Barbara lends, and the rhinos and hunters, which are rewards. The game parks these whatever else is parked
+  (reversed, `bIgnorePopulationLimit`; the flag is set in both saves). In both saves the ten that the codec uses are
+  on, at the places the script gives.
+- The binary placement files in `models/gta3.img` hold 1,043, always on: the count is at byte 20, the offset at byte
+  60 and an entry has 48 bytes (reversed, `tBinaryIplFile`, `CFileCarGenerator`): `x`, `y`, `z`, heading, model, two
+  colours, flags, chance of an alarm, chance of locked doors, two delays. The game parks no more than five cars at
+  a time by day and ten by night unless flag 2 is set, so these are a little less sure. The text files have a
+  section `cars` with the same columns; in the installed game it is empty. Files that are not called `_stream` come
+  and go with the story and are not read.
+
+**Trains** stop at the points of `data/paths/tracks.dat` whose fourth number is not 0. There are six, and each lies in
+the zone that the game names after a station: Unity, Market, Cranberry, Yellow Bell and Linden, and the Sobell Rail
+Yards. Five of them are within 20 units of the stations in the game program (reversed, `CTrain::aStationCoors`).
+
+**Taxis** are parked nowhere. They are part of the traffic, and the game loads one before any other car wherever the
+traffic of a zone has them (reversed, `CStreaming::StreamOneNewCar`). `popcycle.dat` and `cargrp.dat` say how
+often: at noon on a weekday one car in seven in a business district, which also has the most cars of all kinds of
+zones, one in nine or fewer elsewhere, and none in gang land and the country (computed from the two files). So the job is at the districts whose zones the
+script makes business districts (`SET_ZONE_POPULATION_TYPE`, 0767, type 0), in the middle of the largest zone of each.
+This is a likely place and not a sure one.
+
+What the codec finds in the installed game, against the lists of public wikis (gta.wiki, grandtheftwiki.com):
+
+| Job | Places | Known as |
+|---|---|---|
+| Paramedic | 8 | the eight hospitals: two in Los Santos, one in San Fierro and Las Venturas, and Montgomery, Angel Pine, Fort Carson and El Quebrados |
+| Firefighter | 3 | the fire stations of the three cities |
+| Vigilante | 1 | the police station of Las Venturas, 13 cars, each locked one time in four. The game parks no police car in the other cities |
+| Freight train | 6 | the stations above |
+| Pimping | 1 | the gas station in Idlewood |
+| Taxi driver | 10 | the business districts |
 
 ## Girlfriends
 

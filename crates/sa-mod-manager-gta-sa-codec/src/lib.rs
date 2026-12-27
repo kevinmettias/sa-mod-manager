@@ -21,7 +21,10 @@ pub use archive::MAIN_ARCHIVE;
 pub use areas::{MapArea, area_sources, map_areas, territory_areas, territory_sources};
 pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
 pub use closed_areas::{closed_area_sources, closed_areas};
-pub use positions::{MarkerPositions, marker_positions, position_sources};
+pub use positions::{
+    MarkerPositions, VEHICLE_JOB_CODEC, VehicleJobSources, marker_positions, position_sources, vehicle_job_positions,
+    vehicle_job_sources,
+};
 pub use radar::RadarMap;
 pub use roads::{road_sources, roads};
 
@@ -66,4 +69,16 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let slice = bytes.get(offset..offset.checked_add(4)?)?;
     return Some(u32::from_le_bytes(slice.try_into().ok()?));
+}
+
+fn read_i32(bytes: &[u8], offset: usize) -> Option<i32>
+{
+    return read_u32(bytes, offset).map(u32::cast_signed);
+}
+
+/// A coordinate; `None` for the bits of no number.
+fn read_f32(bytes: &[u8], offset: usize) -> Option<f64>
+{
+    let number = f32::from_bits(read_u32(bytes, offset)?);
+    return number.is_finite().then(|| return f64::from(number));
 }

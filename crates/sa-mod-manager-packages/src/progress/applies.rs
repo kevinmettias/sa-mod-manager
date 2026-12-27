@@ -21,7 +21,7 @@ pub struct AppliesWhen
 
 impl AppliesWhen
 {
-    fn holds(&self, annotated: &AnnotatedLayout) -> bool
+    pub(super) fn holds(&self, annotated: &AnnotatedLayout) -> bool
     {
         return annotated
             .fields

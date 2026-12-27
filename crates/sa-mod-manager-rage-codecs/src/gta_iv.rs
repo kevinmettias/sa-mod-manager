@@ -6,11 +6,16 @@ pub mod activities;
 #[allow(clippy::arithmetic_side_effects)]
 mod area_tests;
 pub mod areas;
+pub mod cab_jobs;
 pub mod characters;
 mod game_text;
 mod item_places;
 pub mod odd_jobs;
 mod pause_map;
+#[cfg(test)]
+#[allow(clippy::arithmetic_side_effects)]
+mod police_car_tests;
+pub mod police_cars;
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 mod real_data;
@@ -33,7 +38,7 @@ mod world_tables;
 use crate::archive_cipher::ArchiveCipher;
 use crate::{CodecError, FileSource};
 
-pub use item_places::ItemPlaces;
+pub use item_places::{Choice, ItemPlaces};
 pub use pause_map::PauseMap;
 pub use scripts::{Edition, Scripts, position_source};
 

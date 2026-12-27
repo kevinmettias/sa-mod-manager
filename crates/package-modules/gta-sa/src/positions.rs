@@ -4,6 +4,7 @@
 //! A codec that finds nothing refuses with the reason. An empty answer would
 //! leave a checklist without places on the map and nobody would know why.
 
+use sa_mod_manager_gta_sa_codec::MarkerPositions;
 use sa_mod_manager_wasm_codec_guest::answers::files_identity;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::read_relative_file;
@@ -20,9 +21,20 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
     let positions = sa_mod_manager_gta_sa_codec::marker_positions(codec_id, &read_relative_file)
         .unwrap_or_else(|reason| refuse(reason));
-    if positions.ids.is_empty()
+    return listed(positions);
+}
+
+/// The answer of a position codec. What the items do not have is left out.
+pub(crate) fn listed(found: MarkerPositions) -> Value
+{
+    let mut answer = json!({ "positions": found.positions });
+    if !found.ids.is_empty()
     {
-        return json!({ "positions": positions.positions });
+        answer["ids"] = json!(found.ids);
     }
-    return json!({ "positions": positions.positions, "ids": positions.ids });
+    if !found.ends.is_empty()
+    {
+        answer["ends"] = json!(found.ends);
+    }
+    return answer;
 }

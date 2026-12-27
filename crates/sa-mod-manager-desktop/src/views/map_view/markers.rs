@@ -601,7 +601,7 @@ pub(super) fn name_places(point: Pos2, radius: f32, size: Vec2) -> [Rect; 4]
 }
 
 /// How much a marker wants to be seen: what can be done now the most.
-fn urgency_of(marker: &MapMarker) -> u8
+pub(super) fn urgency_of(marker: &MapMarker) -> u8
 {
     return match Standing::of(marker)
     {

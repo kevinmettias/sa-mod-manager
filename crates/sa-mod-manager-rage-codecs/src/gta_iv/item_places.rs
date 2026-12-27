@@ -9,7 +9,36 @@ use super::script_places::Point;
 pub enum ItemPlaces
 {
     Listed(Vec<Point>),
+    /// An id that comes again has further places for the same item.
     Named(Vec<(String, Point)>),
+    Chosen(Vec<Choice>),
+}
+
+/// One of several places for an item. The save has the number of the one that
+/// counts, such as which meeting is next.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice
+{
+    pub id: String,
+    pub number: i32,
+    pub place: Point,
+    /// Where it ends.
+    pub end: Option<Point>,
+}
+
+/// The places the save chooses from, or why there is none.
+pub(super) fn chosen(
+    category: &str,
+    choices: impl IntoIterator<Item = Choice>,
+) -> Result<ItemPlaces, CodecError>
+{
+    let choices: Vec<Choice> = choices.into_iter().collect();
+    return if choices.is_empty() { Err(no_place(category)) } else { Ok(ItemPlaces::Chosen(choices)) };
+}
+
+fn no_place(category: &str) -> CodecError
+{
+    return CodecError::new(format!("the game's files name no place for {category}"));
 }
 
 /// The items whose place was found, or why there is none.
@@ -24,7 +53,7 @@ pub(super) fn named(
         .collect();
     if found.is_empty()
     {
-        return Err(CodecError::new(format!("the scripts name no place for {category}")));
+        return Err(no_place(category));
     }
     return Ok(ItemPlaces::Named(found));
 }

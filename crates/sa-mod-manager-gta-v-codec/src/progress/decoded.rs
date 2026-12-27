@@ -7,9 +7,10 @@
 
 use super::items;
 use super::table::{
-    CHARACTERS_AT, CHECKSUMS_AT, CLOCK_AT, COUNTERS_END, ENCRYPTED_AT, MEDALS, NUMBERS_AT,
-    OTHER_ACTIVITIES_AT, PLACES, RECORD_SIZE, SIZE_AT, STATUS_READ, TABLE_MARKER, WORD,
+    AMMUNITION_AT, CHARACTERS_AT, CHECKSUMS_AT, CLOCK_AT, COUNTERS_END, ENCRYPTED_AT, MEDALS, NUMBERS_AT,
+    OTHER_ACTIVITIES_AT, PLACES, RECORD_SIZE, SIZE_AT, STATUS_READ, TABLE_MARKER, WEAPONS_AT, WORD,
 };
+use super::weapons::{AMMUNITION_ITEMS, WEAPON_ITEMS};
 use super::characters::VALUE_COUNT;
 use crate::read_u32_be;
 
@@ -29,7 +30,8 @@ pub(crate) struct DecodedSave<'a>
 }
 
 /// The parts of the table whose items can be changed, in the order the changes
-/// are carried out: a race has to be done before its best place can change.
+/// are carried out: a race has to be done before its best place can change, and
+/// a weapon has to be there before its ammunition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section
 {
@@ -57,6 +59,8 @@ pub(crate) enum Section
     Medals,
     Places,
     Clock,
+    Weapons,
+    Ammunition,
 }
 
 /// Where the items of a section are, counted from the end of the marker.
@@ -84,7 +88,7 @@ pub(crate) struct Change
 
 impl Section
 {
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 26] = [
         Self::LetterScraps,
         Self::SpaceshipParts,
         Self::EpsilonTracts,
@@ -109,6 +113,8 @@ impl Section
         Self::Medals,
         Self::Places,
         Self::Clock,
+        Self::Weapons,
+        Self::Ammunition,
     ];
 
     pub(crate) fn layout(self) -> Layout
@@ -138,16 +144,19 @@ impl Section
             Self::StrangerResults => results(0x21d0, items::STRANGER_RESULTS.len()),
             Self::Medals => results(0x27b8, MEDALS),
             Self::Places => results(0x2b60, PLACES),
-            Self::Clock => Layout { at: CLOCK_AT, items: 2, stride: WORD, value_at: 0, width: WORD },
+            Self::Clock => numbers(CLOCK_AT, 2),
+            Self::Weapons => numbers(WEAPONS_AT, WEAPON_ITEMS),
+            Self::Ammunition => numbers(AMMUNITION_AT, AMMUNITION_ITEMS),
         };
     }
 
     /// Whether the game keeps values of this section in step with another one,
     /// so that they move although the caller did not touch them: entries that
-    /// follow a collection, the result of a rampage, the place in a race.
+    /// follow a collection, the result of a rampage, the place in a race, the
+    /// ammunition that comes or goes with a weapon.
     fn follows_others(self) -> bool
     {
-        return matches!(self, Self::Miscellaneous | Self::StrangerResults | Self::Places);
+        return matches!(self, Self::Miscellaneous | Self::StrangerResults | Self::Places | Self::Ammunition);
     }
 }
 
@@ -159,6 +168,11 @@ fn completions(at: usize, items: usize) -> Layout
 fn results(at: usize, items: usize) -> Layout
 {
     return Layout { at, items, stride: RECORD_SIZE, value_at: RESULT_AT, width: WORD };
+}
+
+fn numbers(at: usize, items: usize) -> Layout
+{
+    return Layout { at, items, stride: WORD, value_at: 0, width: WORD };
 }
 
 fn flags(at: usize, items: usize) -> Layout

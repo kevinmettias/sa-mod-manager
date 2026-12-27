@@ -2,6 +2,7 @@
 //! one annotated save into per-category counts and true completion figures.
 
 mod applies;
+mod campaign;
 mod changes;
 mod companions;
 mod counts_while;
@@ -34,6 +35,7 @@ use crate::package_store::{PackageOutcome, PackageRecord, platform_packages};
 use crate::save_layout::{UsedPackage, unique_package_layout};
 use crate::prelude::{AppError, Path, fs};
 
+pub use self::campaign::Campaign;
 pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};

@@ -19,6 +19,8 @@ use super::scripts::Script;
 const BLIP_NATIVES: [u32; 2] = [0x3E7D_3074, 0x7C67_1162];
 /// `CREATE_CHAR`: a kind and a model, then a position.
 const CREATE_CHARACTER: u32 = 0x4A67_3763;
+/// `CREATE_CAR`: a model, then a position.
+const CREATE_CAR: u32 = 0x2F1D_6843;
 /// The map is a square of this half side around the origin.
 const HALF_WORLD: f32 = 3000.0;
 /// Points closer than this are the same spot: a door and the pavement in front
@@ -171,6 +173,19 @@ pub(super) fn first_character(script: &Script) -> Option<Point>
     });
 }
 
+/// The constant places where a script creates a car, in the order of the code.
+pub(super) fn created_cars(script: &Script) -> Vec<Point>
+{
+    let settled = SettledPoints::of(script);
+    return script
+        .native_calls(CREATE_CAR)
+        .filter_map(|(_, arguments)| {
+            let position = arguments.get(1..)?;
+            return constant_point(position).or_else(|| return settled.at(read_place(position)?));
+        })
+        .collect();
+}
+
 /// The variables a script reads the position of a blip from.
 fn blip_variables(script: &Script) -> BTreeSet<Place>
 {
@@ -299,6 +314,26 @@ pub(super) fn blip_points_by_case(script: &Script, count: usize) -> Option<Vec<P
         .into_iter()
         .filter(|place| return place.element == Element::None)
         .find_map(|blip| return points_by_case(script, count, |place| return *place == blip));
+}
+
+/// The same for every such variable, in the order in which the script marks them.
+pub(super) fn blip_choices(script: &Script, count: usize) -> Vec<Vec<Point>>
+{
+    let mut marked: Vec<Place> = Vec::new();
+    for event in &script.events
+    {
+        if let Action::Native { hash, arguments } = &event.action
+            && BLIP_NATIVES.contains(hash)
+            && let Some(blip) = read_place(arguments)
+            && !marked.contains(&blip)
+        {
+            marked.push(blip);
+        }
+    }
+    return marked
+        .into_iter()
+        .filter_map(|blip| return points_by_case(script, count, |place| return *place == blip))
+        .collect();
 }
 
 /// The points by case of a switch that fill the first words of a record handed

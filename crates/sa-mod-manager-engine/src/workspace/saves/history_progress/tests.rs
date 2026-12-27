@@ -219,6 +219,7 @@ fn evaluated(checklist: &str, points: &Range<usize>, turf: usize) -> SaveReading
         package: None,
         save_doubt: None,
         game_percent: None,
+        campaign: None,
         save_name: None,
         played_seconds: None,
         true_percent_by_item: 0.0,

@@ -216,7 +216,12 @@ saves 2026-12-26.*
   *Source: the scripts named; the values in SGTA400, 404 and 412 agree.*
 - **Roman's taxi jobs** count for nothing but statistic 258, "Number of Taxi Fares completed". There are ten, from
   "Jamaican Heat" to "Russian Revolution", and Roman offers none after the tenth. *Verified:* 10 in SGTA412, 8 in
-  SGTA404, and 0 in SGTA400, the save with 100%.
+  SGTA404, and 0 in SGTA400, the save with 100%. The first job draws an order for the ten passengers and
+  another for the ten destinations. Three arrays of ten words keep them, from the block 3 anchor: at 84048
+  whether the fare at each place is driven (1) or was tried in vain (2), at 84116 its passenger and at 84180
+  its destination, both 0 to 9 and -1 before the first job. The next fare is the first place without a 1, so
+  one that failed comes again. *Source: `roman8p.sco`, `roman8m.sco`; both orders are permutations in the three
+  saves, with 0, 8 and 10 places driven.*
 - **Series in a drawn order.** Four series are drawn anew for each playthrough. Each
   keeps two arrays by place in that order: whether the place is done, and which job
   has that place. So job *k* is done when the place that holds *k* is done. In each
@@ -342,6 +347,30 @@ the word at 0x1c is the next meeting (99 when none is left), and the word at 0x2
 once the character was met. The met ones equal statistic 286 in all three saves.
 *Confidence: verified.* *Source: `main.sco`; SGTA400, 404 and 412 saves 2026-12-26.*
 
+Meetings count from 1, so the word at 0x1c less one is how many are done, and it is 0
+before the story brings the character up. After a meeting the script sets how much later
+the next one can be, in hours of the game, and pays:
+
+| Character | Meetings | Until the next | Dollars |
+|---|---|---|---|
+| Brian | 3 | 48, then 168 | 100, 200, 500 |
+| Jeff | 3 | none, he rings; then 96 | 1000, 5000, 0 |
+| Marnie | 2 | 48 | Niko gives 500 each time, or all he has |
+| Sara | 2 | 24 | 0, 1000 |
+| Eddie, Pathos | 2 | 24 | 0 |
+| Ivan | 1 | | 1000 |
+| Badman, Hossan, Mel | 1 | | 500 |
+| Cherise, Clarence, Gracie, Ilyena | 1 | | 0 |
+| Malc (The Lost and Damned) | 2 | 48 | 500, 0 |
+| Dave (The Lost and Damned) | 1 | | 500 |
+| Arnaud (The Ballad of Gay Tony) | 2 | 48 | 0, 500 |
+| Margot (The Ballad of Gay Tony) | 2 | 24 | 0 |
+| Daisie (The Ballad of Gay Tony) | 1 | | 500 |
+
+*Verified:* Brian's record holds 3 in SGTA404 and SGTA412, so two of his three meetings
+are done; the third waits for day 11, 14:03, in the first and is due in the second.
+*Source: the scripts of the meetings, which all carry this table with the names.*
+
 The other words are the next meeting: 1 while it waits (0x4), its day, month, hour and
 minute (0x8 to 0x14, -1 without one), and 1 once it is due (0x18). The script of a last
 meeting writes 0, four times -1, 0 and 99 there, and the thirteen finished characters of
@@ -417,8 +446,8 @@ written down only where two sources agree, or one of them with the scripts or a 
 | Special help needs a friend's liking at 75% | guides give 60 for Roman, Little Jacob and Dwayne, 70 or 75 for Brucie and 75 for Packie. The friend's record in the save holds 75 for all five, see below |
 | Packie goes out from 15:00 | gta.wiki has 16:00, Grand Theft Wiki and gamepressure 15:00 |
 | Eddie Low between 20:00 and 4:00 | from his script; the wikis have 22:00 |
-| Sara's second meeting costs 500 dollars, and one of the two is only at night | the sources do not agree on which one |
-| Prizes after 10 to 50 gang wars and drug wars | the 100% needs 25 of them |
+| Sara's second meeting costs 500 dollars | from her script. Guides have one of the two only at night, but do not agree on which, and neither script looks at the hour |
+| Prizes after 10 to 50 gang wars and drug wars | the 100% needs 25 of them. `gangwarc.sco` and `drugwarscontrol.sco` compare the count with 10, 20, 30, 40 and 50, and all but the first of The Lost and Damned also wait for a flag of the story; gta.wiki names the missions, but none for the 30 gang wars |
 | A bird on the airfield, six on Happiness Island, two jumps on the water, one jump at the Civilization Committee | read from the places on the map |
 
 *Confidence: community sources, checked against each other.* The prizes and hours were not tried in the game. All
@@ -750,7 +779,9 @@ its own `script.img`; the cipher and its key are the base game's.
 | Assassinations | `bell3m.sco` | the place of each target |
 | Drug deliveries | `jacob3m.sco` | the place of each job |
 | Car thefts | `main.sco` | Stevie's garage, for all 30 |
-| Random characters | the script of the first meeting | where the script creates the character |
+| Random characters | the script of the first meeting | where the script creates the character. The places of the later meetings can be read too, each with its number: the word at 0x1c of the character's record |
+| Roman's fares | `roman8m.sco` | the cab depot, where the cab waits for all ten. The places of the ten passengers and the ten destinations can be read too, by the numbers the save keeps |
+| Vigilante | the placements of the map | police stations where cars are parked, see below |
 | 50 unique stunt jumps | `stunt.sco` | the middle of the take-off zone, whose two corners are the first two of the five points the script registers for each jump |
 | 200 pigeons | `initial.sco` | the pickups created with model hash `0x98952AEB` (`cj_pigeon_1`), in creation order |
 | 30 most wanted | `main.sco` | the address given with police records 1 to 30, the record's number being the first argument |
@@ -775,7 +806,8 @@ The 25 gang wars and the 25 drug wars are only counted: the save does not say wh
 was won. Their items stand at the ten places in turn.
 
 No place at all: the special abilities of friends (a phone call, wherever the player
-is) and Vigilante (any police car).
+is), the friendships (the friend says on the phone where he waits) and the weapons for
+wars won.
 
 *Observed on the Complete Edition install, 2026-12-26.* What holds it up:
 
@@ -788,6 +820,25 @@ is) and Vigilante (any police car).
   seagull of The Ballad of Gay Tony, although three quarters of the image is open sea.
 - A test reads all of this from an install when `SA_MOD_MANAGER_REAL_GTA_IV_ROOT` names
   one, and expects the counts above.
+
+### Parked police cars
+
+Vigilante work begins in any police car, so the map shows where one is easy to find.
+`common/data/images.txt` names the archives of the map in `pc/data/maps`; each keeps its
+placements in `<name>_stream0.wpl` and the numbers after it. These are binary: a header of
+17 `u32` with the version (3) first, the count of the objects at 0x4, two counts that are
+0 in every file at 0x8 and 0xC, and the count of the parking places at 0x10. The objects
+follow with 48 bytes each, then the parking places with 56 bytes each: `f32` x, y and z
+first, and flags at 0x2C. Bit 2 of the flags marks the places for the police; the ones for
+fire engines and ambulances have bits of their own.
+
+73 places have the police bit. The game does not fill each of them every time, so places
+closer than 60 units are taken as one station, and only stations with three or more are
+shown: 12 of them, 5 in Broker, Dukes and Bohan, 6 in Algonquin and 1 in Alderney. The parts of
+the city that are open from the start come first, and in each part the most central station.
+*Observed on the Complete Edition install, 2026-12-27.* gta.wiki has police cars at the
+stations of all boroughs and the most at the one of the airport, where the files have the
+largest group too.
 
 Sources: [galaxygas/Eyefinder PR #13](https://github.com/galaxygas/Eyefinder/pull/13),
 [GTAmodding/GTAIV-Issues-List #218](https://github.com/GTAmodding/GTAIV-Issues-List/issues/218),

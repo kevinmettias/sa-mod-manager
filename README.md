@@ -77,7 +77,8 @@ line: an item or a place on the map, a mod with its details. `Shift+Enter` shows
 checklist instead. Without a word typed, the search offers what you opened with it last.
 
 - **Saves:** the save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
-  ammunition, friends, the clock. "All fields" has every known field of the save. An
+  ammunition, friends, the clock. In GTA V each of the three characters has weapons and ammunition of his own,
+  34 weapons to give or take away and 14 kinds of ammunition. "All fields" has every known field of the save. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are saved and taken back after it, and "Compare" says by name what differs in another save, and takes single values over from it.
@@ -93,14 +94,16 @@ checklist instead. Without a word typed, the search offers what you opened with 
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
-  In San Andreas and GTA V "Skills to train" says which skill to train next, the best way at this point of
+  In every game "Skills to train" says which skill to train next, the best way at this point of
   the story, and about how long it takes to the maximum.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
   shows what each part of the story adds. The card of the story names what to do before it moves on, the most
   urgent first, and below that what can still be lost later. What is for sale says what it costs and how
   much you are short of it.
-  "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
+  "Given by" puts the missions of each person together. Where only some of the characters can do something, as in
+  GTA V, each item says who, and one list leaves only what Michael, Franklin or Trevor can do.
+  How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
   mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; what needs more money or
@@ -131,9 +134,13 @@ checklist instead. Without a word typed, the search offers what you opened with 
   card also takes a note. The button in the corner of the map folds the list away. Closer than the game's own
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
-  The other shows one city or region alone, and how much of it is done.
+  The other shows one city or region alone, and how much of it is done. In GTA V a third one leaves only what one
+  of the characters can do.
   Where several items share a place, rest the pointer on their mark: they open in a ring around it, each with
   its name, to point at and click one by one. A click on the mark itself shows all of them on one card.
+  What can be begun at several places, such as a taxi fare or an ambulance run, has its mark at the nearest one
+  and smaller marks at the others: a click there takes that place instead. A jump shows where it lands. A character
+  whose place the save does not know stands at their home.
   A click on the name of a city or a neighborhood draws its boundary and says how much of it is done; a
   second click, or `Esc`, takes it away. `Ctrl` with a click anywhere on the map adds the neighborhood under the
   pointer to those that are outlined, or takes it out, and `Ctrl+Shift` does so for the whole city. A

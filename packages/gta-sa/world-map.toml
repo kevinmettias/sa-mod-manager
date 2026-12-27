@@ -1,9 +1,9 @@
 # GTA SA world-map data (G9): radar tiles from the install's archive and
 # marker layers bound to the progress categories.
 #
-# Two categories have no layer, because their items have no place:
-# `vehicle_jobs` start in any vehicle of the right kind, wherever it is, and
-# `collection_awards` are won with the last item of a collection.
+# One category has no layer, because its items have no place: `collection_awards`
+# are won with the last item of a collection. `vehicle_jobs` start in any vehicle of
+# the right kind, wherever it is; their layer shows where such a vehicle is found.
 
 [image]
 source = { codec = "gta-sa.radar-tiles", grid = [12, 12] }
@@ -107,6 +107,13 @@ position = { codec = "gta-sa.race-positions" }
 [[layer]]
 category = "schools"
 position = { codec = "gta-sa.school-positions" }
+
+# Each job stands at several places, and any of them will do. The vehicle is parked
+# there, or its trains stop there. No taxi is parked anywhere, so that job is at the
+# business districts, where by day the most taxis drive.
+[[layer]]
+category = "vehicle_jobs"
+position = { codec = "gta-sa.vehicle-job-positions" }
 
 [[layer]]
 category = "assets"

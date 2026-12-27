@@ -1,7 +1,8 @@
 //! Places of missions, activities and side jobs, from made-up scripts.
 
 use super::activities::{friend_activities, minigames, triathlons};
-use super::characters::gay_tony_characters;
+use super::cab_jobs::{cab_customers, cab_jobs};
+use super::characters::{gay_tony_characters, gay_tony_meetings, random_character_meetings, random_characters};
 use super::odd_jobs::{assassinations, base_jumps, bike_thefts, exotic_exports, gang_wars, races};
 use super::story_missions::{gay_tony_missions, story_missions};
 use super::*;
@@ -416,20 +417,95 @@ fn an_episode_lists_its_characters_with_their_scripts()
             .small(word * 4)
             .op(1, &[]);
     };
-    let main = [("Arnaud1", 1.5), ("Arnaud2", 2.5), ("Margot1", 3.5)].iter().fold(
-        script(),
-        |code, (name, x)| {
-            let code = code.point([*x, 2.0]).store_point(|code| return record(code, 10));
-            return record(code.text(name), 15).op(69, &[16]);
-        },
-    );
+    let main = || {
+        return [("Arnaud1", 1.5), ("Arnaud2", 2.5), ("Margot1", 3.5)].iter().fold(
+            script(),
+            |code, (name, x)| {
+                let code = code.point([*x, 2.0]).store_point(|code| return record(code, 10));
+                return record(code.text(name), 15).op(69, &[16]);
+            },
+        );
+    };
 
-    let places = read(Edition::BalladOfGayTony, vec![("main.sco", main)], gay_tony_characters);
+    let places = read(Edition::BalladOfGayTony, vec![("main.sco", main())], gay_tony_characters);
+    let meetings = read(Edition::BalladOfGayTony, vec![("main.sco", main())], gay_tony_meetings);
 
     assert_eq!(
         places,
         named(&[("tbogt-character-arnaud", [1.5, 2.0]), ("tbogt-character-margot", [3.5, 2.0])])
     );
+    let Ok(ItemPlaces::Chosen(meetings)) = meetings else
+    {
+        panic!("{meetings:?}");
+    };
+    let told: Vec<_> = meetings.iter().map(|one| return (one.id.as_str(), one.number, one.place)).collect();
+    assert_eq!(
+        told,
+        [
+            ("tbogt-character-arnaud", 1, [1.5, 2.0]),
+            ("tbogt-character-arnaud", 2, [2.5, 2.0]),
+            ("tbogt-character-margot", 1, [3.5, 2.0]),
+        ]
+    );
+}
+
+/// The script of Roman's jobs: a cab at two places, then a choice of where the
+/// customer waits and one of where to take them.
+fn cab_job(fares: i32) -> TestScript
+{
+    const CREATE_CAR: u32 = 0x2F1D_6843;
+    let cab_at = |code: TestScript, index: i16, place: [f32; 2]| {
+        let code = point_in_local(code, index, place).small(1);
+        let code = (0..3).fold(code, |code, word| return code.local_word(index, word));
+        return code.local(910).small(1).native_named(CREATE_CAR, 6);
+    };
+    let places = |index: i16, y: f32| {
+        return (0..fares).map(move |fare| return (fare, point_in_local(script(), index, [fare as f32 + 0.5, y])));
+    };
+    let code = cab_at(cab_at(script(), 40, [-300.0, 1400.0]), 44, [810.0, -270.0]);
+    let code = code.local(861).op(49, &[]).switch(places(70, 20.0));
+    let code = code.local(862).op(49, &[]).switch(places(60, 30.0));
+    return blip_at_local(blip_at_local(code, 70), 60);
+}
+
+#[test]
+fn a_cab_job_begins_at_the_depot_and_the_save_chooses_the_customer()
+{
+    let job = || return vec![("roman8m.sco", cab_job(10))];
+
+    let begin = read(Edition::Base, job(), cab_jobs);
+    let customers = read(Edition::Base, job(), cab_customers);
+
+    assert_eq!(begin, named(&[("taxi", [810.0, -270.0])]));
+    let Ok(ItemPlaces::Chosen(customers)) = customers else
+    {
+        panic!("{customers:?}");
+    };
+    assert_eq!(customers.len(), 10);
+    let last = Choice { id: "taxi".to_string(), number: 9, place: [9.5, 20.0], end: Some([9.5, 30.0]) };
+    assert_eq!(customers.last(), Some(&last));
+    let fewer = read(Edition::Base, vec![("roman8m.sco", cab_job(9))], cab_customers);
+    assert!(fewer.is_err(), "ten of both, or the numbers in the save mean something else: {fewer:?}");
+}
+
+#[test]
+fn every_meeting_with_a_character_has_its_place()
+{
+    const CREATE_CHARACTER: u32 = 0x4A67_3763;
+    let meeting = |x: f32| {
+        let code = script().small(1).small(5).point([x, 2.0]).local(900).small(1);
+        return code.native_named(CREATE_CHARACTER, 7);
+    };
+
+    let scripts = || return vec![("brian_1.sco", meeting(1.5)), ("brian_3.sco", meeting(3.5)), ("mel.sco", meeting(9.0))];
+    let first = read(Edition::Base, scripts(), random_characters);
+    let all = read(Edition::Base, scripts(), random_character_meetings);
+
+    assert_eq!(first, named(&[("character-brian", [1.5, 2.0]), ("character-mel", [9.0, 2.0])]));
+    let choice = |id: &str, number, x| return Choice { id: id.to_string(), number, place: [x, 2.0], end: None };
+    // The second meeting has no script here; the third keeps its number.
+    let expected = [choice("character-brian", 1, 1.5), choice("character-brian", 3, 3.5), choice("character-mel", 1, 9.0)];
+    assert_eq!(all, Ok(ItemPlaces::Chosen(expected.to_vec())));
 }
 
 #[test]
@@ -440,7 +516,7 @@ fn a_category_without_any_place_is_refused_with_the_reason()
     let missing = read(Edition::Base, vec![("main.sco", script())], exotic_exports)
         .expect_err("the script is not in the archive");
 
-    assert_eq!(error.to_string(), "the scripts name no place for minigames");
+    assert_eq!(error.to_string(), "the game's files name no place for minigames");
     assert_eq!(
         missing.to_string(),
         "`common/data/cdimages/script.img` has no `roman10m.sco`"

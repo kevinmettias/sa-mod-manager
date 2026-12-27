@@ -722,35 +722,41 @@ note = "Every test can be repeated at any time."
 [[available]]
 items = ["vehicle_jobs/taxi-driver"]
 needs = ["Any taxi"]
+place = "In traffic, by day most often in the business districts; none is parked"
 reward = "Nitro in every taxi"
 note = "The 50 fares need not come in one go."
 
 [[available]]
 items = ["vehicle_jobs/paramedic"]
 needs = ["Any ambulance"]
+place = "Outside every hospital, in the towns too"
 reward = "More health for the rest of the game"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/firefighter"]
-needs = ["Any fire truck"]
+needs = ["A fire truck without a ladder"]
+place = "Outside the fire station of each city"
 reward = "Fire can no longer hurt you"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/vigilante"]
 needs = ["Any police car"]
+place = "Parked at the police station of Las Venturas; elsewhere on patrol"
 reward = "More armor"
 note = "Do it early."
 
 [[available]]
 items = ["vehicle_jobs/pimping"]
 needs = ["A Broadway"]
+place = "Beside the gas station in Idlewood; in traffic in El Corona and Little Mexico"
 
 [[available]]
 items = ["vehicle_jobs/freight-train"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
 needs = ["The engine of any long-distance train, freight or passenger"]
+place = "The railway stations, where the trains stop"
 
 # Six of the eight deliveries are open after Tanker Commander; the last two wait until Las Venturas is open.
 [[available]]

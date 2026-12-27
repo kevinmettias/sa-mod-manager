@@ -128,6 +128,10 @@ pub(in super::super) fn player_text(player: &PlayerPlace) -> String
         return format!("The game goes on from here{area}");
     }
     let who = player.name.as_deref().unwrap_or("You");
+    if player.is_home
+    {
+        return format!("{who} lives here{area}. The save does not say where {who} is now");
+    }
     if !player.is_played
     {
         return format!("{who} was last here{area}");

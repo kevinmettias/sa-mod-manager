@@ -4,9 +4,11 @@
 
 mod landmarks;
 mod level;
+mod parked_cars;
 mod races;
 mod script;
 mod starts;
+mod vehicle_jobs;
 
 use crate::CodecError;
 use level::{LEVEL_FILE, LevelFile};
@@ -15,6 +17,7 @@ use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };
 use starts::Strand;
+pub use vehicle_jobs::{VEHICLE_JOB_CODEC, VehicleJobSources, vehicle_job_positions, vehicle_job_sources};
 
 const SCRIPT_FILE: &str = "data/script/main.scm";
 /// The scripts the game loads when they are needed. The archive keeps them
@@ -33,6 +36,9 @@ pub struct MarkerPositions
     /// The checklist item at each position. Empty when the positions are in
     /// checklist order, because the game numbers the items and names none.
     pub ids: Vec<String>,
+    /// Where the item at each position ends: the landing of a stunt jump. `None`
+    /// for an item that ends where it begins. Empty when the items have no end.
+    pub ends: Vec<Option<[f64; 2]>>,
 }
 
 /// One checklist item and its place.
@@ -60,6 +66,8 @@ enum Source
     /// Every call of a script command that creates one item, with the name of
     /// the items. The game numbers them in this order.
     Created(&'static Command, &'static str),
+    /// The same for the stunt jumps, which have a landing as well.
+    StuntJumps,
     GangTags,
     Starts(&'static [Strand]),
     /// The same with the scripts the game loads when they are needed.
@@ -81,7 +89,7 @@ const CODECS: [(&str, Source); 24] = [
     ("gta-sa.snapshot-positions", Source::Created(&CREATE_SNAPSHOT, "snapshots")),
     ("gta-sa.horseshoe-positions", Source::Created(&CREATE_HORSESHOE, "horseshoes")),
     ("gta-sa.oyster-positions", Source::Created(&CREATE_OYSTER, "oysters")),
-    ("gta-sa.stunt-jump-positions", Source::Created(&ADD_STUNT_JUMP, "stunt jumps")),
+    ("gta-sa.stunt-jump-positions", Source::StuntJumps),
     ("gta-sa.los-santos-mission-positions", Source::Starts(starts::LOS_SANTOS)),
     ("gta-sa.badlands-mission-positions", Source::Starts(starts::BADLANDS)),
     ("gta-sa.san-fierro-mission-positions", Source::Starts(starts::SAN_FIERRO)),
@@ -127,10 +135,11 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
             let positions = created_positions(&script()?, command);
             if positions.is_empty()
             {
-                return Err(CodecError::new(format!("`{SCRIPT_FILE}` creates no {items}")));
+                return Err(creates_none(items));
             }
             return Ok(in_checklist_order(positions));
         }
+        Source::StuntJumps => return stunt_jumps(&script()?),
         Source::GangTags => return level::tag_positions(read).map(in_checklist_order),
         Source::Doors => return level::door_positions(read).map(in_checklist_order),
         Source::Starts(strands) => starts::markers(&[script()?], strands),
@@ -154,8 +163,17 @@ pub fn marker_positions(codec_id: &str, read: ReadFile<'_>) -> Result<MarkerPosi
             quoted(&position_sources(codec_id, read)?)
         )));
     }
+    return Ok(named(markers));
+}
+
+fn named(markers: Vec<Marker>) -> MarkerPositions
+{
     let (ids, positions) = markers.into_iter().map(|marker| return (marker.id, marker.place)).unzip();
-    return Ok(MarkerPositions { positions, ids });
+    return MarkerPositions {
+        positions,
+        ids,
+        ends: Vec::new(),
+    };
 }
 
 fn in_checklist_order(positions: Vec<[f64; 2]>) -> MarkerPositions
@@ -163,7 +181,13 @@ fn in_checklist_order(positions: Vec<[f64; 2]>) -> MarkerPositions
     return MarkerPositions {
         positions,
         ids: Vec::new(),
+        ends: Vec::new(),
     };
+}
+
+fn creates_none(items: &str) -> CodecError
+{
+    return CodecError::new(format!("`{SCRIPT_FILE}` creates no {items}"));
 }
 
 /// The first few files, by name.
@@ -218,6 +242,43 @@ fn created_positions(script: &Script, command: &Command) -> Vec<[f64; 2]>
         .filter_map(|call| return script.point(call, 0))
         .map(|[x, y, _]| return [x, y])
         .collect();
+}
+
+/// The arguments of a stunt jump: the middle of the start box, half its size, and
+/// the same of the landing box.
+const JUMP_START: usize = 0;
+const JUMP_LANDING: usize = 6;
+const JUMP_LANDING_REACH: usize = 9;
+
+/// Every stunt jump in script order, from the middle of the box it starts in to
+/// the middle of the box the vehicle has to come down in.
+fn stunt_jumps(script: &Script) -> Result<MarkerPositions, CodecError>
+{
+    let mut jumps = in_checklist_order(Vec::new());
+    for call in script.calls(&[&ADD_STUNT_JUMP])
+    {
+        let (Some(start), Some(landing), Some(reach)) =
+            (script.point(&call, JUMP_START), script.point(&call, JUMP_LANDING), script.point(&call, JUMP_LANDING_REACH))
+        else
+        {
+            continue;
+        };
+        // One jump counts anywhere around its own start, so it leads nowhere.
+        let ends_at_start = start
+            .iter()
+            .zip(landing)
+            .zip(reach)
+            .all(|((start, landing), reach)| return (start - landing).abs() <= reach);
+        let [x, y, _] = start;
+        let [end_x, end_y, _] = landing;
+        jumps.positions.push([x, y]);
+        jumps.ends.push((!ends_at_start).then_some([end_x, end_y]));
+    }
+    if jumps.positions.is_empty()
+    {
+        return Err(creates_none("stunt jumps"));
+    }
+    return Ok(jumps);
 }
 
 #[cfg(test)]

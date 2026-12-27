@@ -3,6 +3,7 @@
 
 use crate::save_layout::annotated::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
+use super::campaign::Campaign;
 use super::companions::Companions;
 use super::marks::ManualMarks;
 use super::prices::Prices;
@@ -54,6 +55,9 @@ pub struct ProgressReport
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_doubt: Option<&'static str>,
     pub game_percent: Option<serde_json::Value>,
+    /// Which story the save belongs to, in a game that has several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub campaign: Option<Campaign>,
     /// What the game calls the save, when the package says where it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_name: Option<String>,
@@ -200,6 +204,7 @@ pub(super) fn evaluate_with_companions(
         package: annotated.package.clone(),
         save_doubt: annotated.doubt(),
         game_percent,
+        campaign: progress.campaign_of(annotated),
         save_name: save_name(progress, &fields),
         played_seconds: played_seconds(progress, &fields),
         true_percent_by_item,

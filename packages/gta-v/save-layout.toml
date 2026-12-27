@@ -12,6 +12,7 @@
 #
 # What can be edited here is written back into the body by name, together with
 # everything else the game keeps about it: the points it adds up for a skill,
+# the ammunition every weapon of a kind shares,
 # the other copies of a collectible's flag, the counters, the game's own list
 # and its percentage. The codec then computes the checksums again and encrypts
 # the body. It refuses a change the game would not take, and says why.
@@ -359,6 +360,1459 @@ description = "Body armour, 0 to 100."
 confidence = "documented"
 source = "docs/formats/gta-v-save.md"
 edit = { min = 0, max = 100 }
+
+# The weapons of the three, and their ammunition. Weapons of one kind share one count,
+# and the codec writes it to each of them; -1 is a kind none of his weapons takes. A
+# weapon that is given gets its usual parts and the ammunition he has for it, or a
+# little when he has none. Most ammunition: docs/formats/gta-v-save.md, Weapons.
+[[format.field]]
+path = "table.known_weapons_count"
+at = { anchor = "table", plus = 0x2d80 }
+type = "u32"
+category = "table"
+description = "Characters whose weapons the save keeps: 3, or 0 without the record."
+confidence = "documented"
+source = "script save members PP_INFO_STRUCT.WEAPONS.SPn_WEAPONS; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "michael.ammo.pistol"
+at = { anchor = "table", plus = 0x2d84 }
+type = "i32"
+category = "michael"
+description = "Rounds for the pistols, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.smg"
+at = { anchor = "table", plus = 0x2d88 }
+type = "i32"
+category = "michael"
+description = "Rounds for the submachine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.rifle"
+at = { anchor = "table", plus = 0x2d8c }
+type = "i32"
+category = "michael"
+description = "Rounds for the assault rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.mg"
+at = { anchor = "table", plus = 0x2d90 }
+type = "i32"
+category = "michael"
+description = "Rounds for the machine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 500."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.shotgun"
+at = { anchor = "table", plus = 0x2d94 }
+type = "i32"
+category = "michael"
+description = "Shells for the shotguns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.sniper"
+at = { anchor = "table", plus = 0x2d98 }
+type = "i32"
+category = "michael"
+description = "Rounds for the sniper rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.minigun"
+at = { anchor = "table", plus = 0x2d9c }
+type = "i32"
+category = "michael"
+description = "Rounds for the minigun, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "michael.ammo.grenade_launcher"
+at = { anchor = "table", plus = 0x2da0 }
+type = "i32"
+category = "michael"
+description = "Grenades for the grenade launcher, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "michael.ammo.rpg"
+at = { anchor = "table", plus = 0x2da4 }
+type = "i32"
+category = "michael"
+description = "Rockets for the RPG, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "michael.ammo.grenade"
+at = { anchor = "table", plus = 0x2da8 }
+type = "i32"
+category = "michael"
+description = "Hand grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "michael.ammo.sticky_bomb"
+at = { anchor = "table", plus = 0x2dac }
+type = "i32"
+category = "michael"
+description = "Sticky bombs, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "michael.ammo.tear_gas"
+at = { anchor = "table", plus = 0x2db0 }
+type = "i32"
+category = "michael"
+description = "Tear gas grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "michael.ammo.molotov"
+at = { anchor = "table", plus = 0x2db4 }
+type = "i32"
+category = "michael"
+description = "Molotov cocktails, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "michael.ammo.petrol_can"
+at = { anchor = "table", plus = 0x2db8 }
+type = "i32"
+category = "michael"
+description = "What is in the jerry can, 4,500 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP0_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 4500 }
+
+[[format.field]]
+path = "michael.weapon.knife"
+at = { anchor = "table", plus = 0x2e2c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the knife."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_1; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.nightstick"
+at = { anchor = "table", plus = 0x2e30 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the nightstick."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_2; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.hammer"
+at = { anchor = "table", plus = 0x2e34 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the hammer."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_3; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.baseball_bat"
+at = { anchor = "table", plus = 0x2e38 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the baseball bat."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_4; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.crowbar"
+at = { anchor = "table", plus = 0x2e3c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the crowbar."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_5; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.golf_club"
+at = { anchor = "table", plus = 0x2e40 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the golf club."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_6; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.stun_gun"
+at = { anchor = "table", plus = 0x2e44 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the stun gun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_7; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.pistol"
+at = { anchor = "table", plus = 0x2e48 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the pistol."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_8; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.combat_pistol"
+at = { anchor = "table", plus = 0x2e4c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the combat pistol."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_9; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.ap_pistol"
+at = { anchor = "table", plus = 0x2e50 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the AP pistol."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_10; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.micro_smg"
+at = { anchor = "table", plus = 0x2e54 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the micro SMG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_11; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.smg"
+at = { anchor = "table", plus = 0x2e58 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the SMG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_12; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.assault_rifle"
+at = { anchor = "table", plus = 0x2e5c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the assault rifle."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_13; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.carbine_rifle"
+at = { anchor = "table", plus = 0x2e60 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the carbine rifle."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_14; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.advanced_rifle"
+at = { anchor = "table", plus = 0x2e64 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the advanced rifle."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_15; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.mg"
+at = { anchor = "table", plus = 0x2e68 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the MG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_16; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.combat_mg"
+at = { anchor = "table", plus = 0x2e6c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the combat MG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_17; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.pump_shotgun"
+at = { anchor = "table", plus = 0x2e70 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the pump shotgun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_18; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.sawed_off_shotgun"
+at = { anchor = "table", plus = 0x2e74 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the sawed-off shotgun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_19; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.assault_shotgun"
+at = { anchor = "table", plus = 0x2e78 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the assault shotgun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_20; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.sniper_rifle"
+at = { anchor = "table", plus = 0x2e7c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the sniper rifle."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_21; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.heavy_sniper"
+at = { anchor = "table", plus = 0x2e80 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the heavy sniper."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_22; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.grenade_launcher"
+at = { anchor = "table", plus = 0x2e84 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the grenade launcher."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_23; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.rpg"
+at = { anchor = "table", plus = 0x2e88 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the RPG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_24; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.minigun"
+at = { anchor = "table", plus = 0x2e8c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the minigun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_25; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.grenade"
+at = { anchor = "table", plus = 0x2e90 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has grenades."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_26; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.sticky_bomb"
+at = { anchor = "table", plus = 0x2e94 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has sticky bombs."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_27; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.tear_gas"
+at = { anchor = "table", plus = 0x2e98 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has tear gas."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_28; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.molotov"
+at = { anchor = "table", plus = 0x2e9c }
+type = "i32"
+category = "michael"
+description = "1 when Michael has molotovs."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_29; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.petrol_can"
+at = { anchor = "table", plus = 0x2ea0 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the jerry can."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_31; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.parachute"
+at = { anchor = "table", plus = 0x2ea4 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has a parachute."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_33; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.assault_smg"
+at = { anchor = "table", plus = 0x2ea8 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the assault SMG."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_36; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.bullpup_shotgun"
+at = { anchor = "table", plus = 0x2eac }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the bullpup shotgun."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_37; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "michael.weapon.pistol_50"
+at = { anchor = "table", plus = 0x2eb0 }
+type = "i32"
+category = "michael"
+description = "1 when Michael has the pistol .50."
+confidence = "documented"
+source = "script save member SP0_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_38; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.ammo.pistol"
+at = { anchor = "table", plus = 0x2dbc }
+type = "i32"
+category = "franklin"
+description = "Rounds for the pistols, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.smg"
+at = { anchor = "table", plus = 0x2dc0 }
+type = "i32"
+category = "franklin"
+description = "Rounds for the submachine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.rifle"
+at = { anchor = "table", plus = 0x2dc4 }
+type = "i32"
+category = "franklin"
+description = "Rounds for the assault rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.mg"
+at = { anchor = "table", plus = 0x2dc8 }
+type = "i32"
+category = "franklin"
+description = "Rounds for the machine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 500."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.shotgun"
+at = { anchor = "table", plus = 0x2dcc }
+type = "i32"
+category = "franklin"
+description = "Shells for the shotguns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.sniper"
+at = { anchor = "table", plus = 0x2dd0 }
+type = "i32"
+category = "franklin"
+description = "Rounds for the sniper rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.minigun"
+at = { anchor = "table", plus = 0x2dd4 }
+type = "i32"
+category = "franklin"
+description = "Rounds for the minigun, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "franklin.ammo.grenade_launcher"
+at = { anchor = "table", plus = 0x2dd8 }
+type = "i32"
+category = "franklin"
+description = "Grenades for the grenade launcher, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "franklin.ammo.rpg"
+at = { anchor = "table", plus = 0x2ddc }
+type = "i32"
+category = "franklin"
+description = "Rockets for the RPG, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "franklin.ammo.grenade"
+at = { anchor = "table", plus = 0x2de0 }
+type = "i32"
+category = "franklin"
+description = "Hand grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "franklin.ammo.sticky_bomb"
+at = { anchor = "table", plus = 0x2de4 }
+type = "i32"
+category = "franklin"
+description = "Sticky bombs, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "franklin.ammo.tear_gas"
+at = { anchor = "table", plus = 0x2de8 }
+type = "i32"
+category = "franklin"
+description = "Tear gas grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "franklin.ammo.molotov"
+at = { anchor = "table", plus = 0x2dec }
+type = "i32"
+category = "franklin"
+description = "Molotov cocktails, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "franklin.ammo.petrol_can"
+at = { anchor = "table", plus = 0x2df0 }
+type = "i32"
+category = "franklin"
+description = "What is in the jerry can, 4,500 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP1_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 4500 }
+
+[[format.field]]
+path = "franklin.weapon.knife"
+at = { anchor = "table", plus = 0x2eb4 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the knife."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_1; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.nightstick"
+at = { anchor = "table", plus = 0x2eb8 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the nightstick."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_2; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.hammer"
+at = { anchor = "table", plus = 0x2ebc }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the hammer."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_3; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.baseball_bat"
+at = { anchor = "table", plus = 0x2ec0 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the baseball bat."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_4; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.crowbar"
+at = { anchor = "table", plus = 0x2ec4 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the crowbar."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_5; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.golf_club"
+at = { anchor = "table", plus = 0x2ec8 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the golf club."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_6; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.stun_gun"
+at = { anchor = "table", plus = 0x2ecc }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the stun gun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_7; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.pistol"
+at = { anchor = "table", plus = 0x2ed0 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the pistol."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_8; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.combat_pistol"
+at = { anchor = "table", plus = 0x2ed4 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the combat pistol."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_9; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.ap_pistol"
+at = { anchor = "table", plus = 0x2ed8 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the AP pistol."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_10; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.micro_smg"
+at = { anchor = "table", plus = 0x2edc }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the micro SMG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_11; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.smg"
+at = { anchor = "table", plus = 0x2ee0 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the SMG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_12; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.assault_rifle"
+at = { anchor = "table", plus = 0x2ee4 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the assault rifle."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_13; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.carbine_rifle"
+at = { anchor = "table", plus = 0x2ee8 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the carbine rifle."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_14; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.advanced_rifle"
+at = { anchor = "table", plus = 0x2eec }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the advanced rifle."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_15; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.mg"
+at = { anchor = "table", plus = 0x2ef0 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the MG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_16; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.combat_mg"
+at = { anchor = "table", plus = 0x2ef4 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the combat MG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_17; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.pump_shotgun"
+at = { anchor = "table", plus = 0x2ef8 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the pump shotgun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_18; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.sawed_off_shotgun"
+at = { anchor = "table", plus = 0x2efc }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the sawed-off shotgun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_19; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.assault_shotgun"
+at = { anchor = "table", plus = 0x2f00 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the assault shotgun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_20; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.sniper_rifle"
+at = { anchor = "table", plus = 0x2f04 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the sniper rifle."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_21; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.heavy_sniper"
+at = { anchor = "table", plus = 0x2f08 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the heavy sniper."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_22; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.grenade_launcher"
+at = { anchor = "table", plus = 0x2f0c }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the grenade launcher."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_23; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.rpg"
+at = { anchor = "table", plus = 0x2f10 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the RPG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_24; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.minigun"
+at = { anchor = "table", plus = 0x2f14 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the minigun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_25; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.grenade"
+at = { anchor = "table", plus = 0x2f18 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has grenades."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_26; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.sticky_bomb"
+at = { anchor = "table", plus = 0x2f1c }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has sticky bombs."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_27; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.tear_gas"
+at = { anchor = "table", plus = 0x2f20 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has tear gas."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_28; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.molotov"
+at = { anchor = "table", plus = 0x2f24 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has molotovs."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_29; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.petrol_can"
+at = { anchor = "table", plus = 0x2f28 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the jerry can."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_31; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.parachute"
+at = { anchor = "table", plus = 0x2f2c }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has a parachute."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_33; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.assault_smg"
+at = { anchor = "table", plus = 0x2f30 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the assault SMG."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_36; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.bullpup_shotgun"
+at = { anchor = "table", plus = 0x2f34 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the bullpup shotgun."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_37; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "franklin.weapon.pistol_50"
+at = { anchor = "table", plus = 0x2f38 }
+type = "i32"
+category = "franklin"
+description = "1 when Franklin has the pistol .50."
+confidence = "documented"
+source = "script save member SP1_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_38; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.ammo.pistol"
+at = { anchor = "table", plus = 0x2df4 }
+type = "i32"
+category = "trevor"
+description = "Rounds for the pistols, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.smg"
+at = { anchor = "table", plus = 0x2df8 }
+type = "i32"
+category = "trevor"
+description = "Rounds for the submachine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.rifle"
+at = { anchor = "table", plus = 0x2dfc }
+type = "i32"
+category = "trevor"
+description = "Rounds for the assault rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.mg"
+at = { anchor = "table", plus = 0x2e00 }
+type = "i32"
+category = "trevor"
+description = "Rounds for the machine guns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 500."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.shotgun"
+at = { anchor = "table", plus = 0x2e04 }
+type = "i32"
+category = "trevor"
+description = "Shells for the shotguns, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.sniper"
+at = { anchor = "table", plus = 0x2e08 }
+type = "i32"
+category = "trevor"
+description = "Rounds for the sniper rifles, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.minigun"
+at = { anchor = "table", plus = 0x2e0c }
+type = "i32"
+category = "trevor"
+description = "Rounds for the minigun, 9,999 at most; -1 when he has no weapon for it. A shooting skill of 100 is needed for that many: above 50 it is 1,000, else 250."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 9999 }
+
+[[format.field]]
+path = "trevor.ammo.grenade_launcher"
+at = { anchor = "table", plus = 0x2e10 }
+type = "i32"
+category = "trevor"
+description = "Grenades for the grenade launcher, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "trevor.ammo.rpg"
+at = { anchor = "table", plus = 0x2e14 }
+type = "i32"
+category = "trevor"
+description = "Rockets for the RPG, 20 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 20 }
+
+[[format.field]]
+path = "trevor.ammo.grenade"
+at = { anchor = "table", plus = 0x2e18 }
+type = "i32"
+category = "trevor"
+description = "Hand grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "trevor.ammo.sticky_bomb"
+at = { anchor = "table", plus = 0x2e1c }
+type = "i32"
+category = "trevor"
+description = "Sticky bombs, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "trevor.ammo.tear_gas"
+at = { anchor = "table", plus = 0x2e20 }
+type = "i32"
+category = "trevor"
+description = "Tear gas grenades, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "trevor.ammo.molotov"
+at = { anchor = "table", plus = 0x2e24 }
+type = "i32"
+category = "trevor"
+description = "Molotov cocktails, 25 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 25 }
+
+[[format.field]]
+path = "trevor.ammo.petrol_can"
+at = { anchor = "table", plus = 0x2e28 }
+type = "i32"
+category = "trevor"
+description = "What is in the jerry can, 4,500 at most; -1 when he has no weapon for it."
+confidence = "documented"
+source = "script save members SP2_WEAPONS.WEAPON_INFO.AMMO_IN_SLOT_n; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 4500 }
+
+[[format.field]]
+path = "trevor.weapon.knife"
+at = { anchor = "table", plus = 0x2f3c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the knife."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_1; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.nightstick"
+at = { anchor = "table", plus = 0x2f40 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the nightstick."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_2; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.hammer"
+at = { anchor = "table", plus = 0x2f44 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the hammer."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_3; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.baseball_bat"
+at = { anchor = "table", plus = 0x2f48 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the baseball bat."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_4; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.crowbar"
+at = { anchor = "table", plus = 0x2f4c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the crowbar."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_5; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.golf_club"
+at = { anchor = "table", plus = 0x2f50 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the golf club."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_6; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.stun_gun"
+at = { anchor = "table", plus = 0x2f54 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the stun gun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_7; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.pistol"
+at = { anchor = "table", plus = 0x2f58 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the pistol."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_8; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.combat_pistol"
+at = { anchor = "table", plus = 0x2f5c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the combat pistol."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_9; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.ap_pistol"
+at = { anchor = "table", plus = 0x2f60 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the AP pistol."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_10; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.micro_smg"
+at = { anchor = "table", plus = 0x2f64 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the micro SMG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_11; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.smg"
+at = { anchor = "table", plus = 0x2f68 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the SMG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_12; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.assault_rifle"
+at = { anchor = "table", plus = 0x2f6c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the assault rifle."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_13; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.carbine_rifle"
+at = { anchor = "table", plus = 0x2f70 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the carbine rifle."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_14; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.advanced_rifle"
+at = { anchor = "table", plus = 0x2f74 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the advanced rifle."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_15; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.mg"
+at = { anchor = "table", plus = 0x2f78 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the MG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_16; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.combat_mg"
+at = { anchor = "table", plus = 0x2f7c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the combat MG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_17; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.pump_shotgun"
+at = { anchor = "table", plus = 0x2f80 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the pump shotgun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_18; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.sawed_off_shotgun"
+at = { anchor = "table", plus = 0x2f84 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the sawed-off shotgun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_19; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.assault_shotgun"
+at = { anchor = "table", plus = 0x2f88 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the assault shotgun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_20; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.sniper_rifle"
+at = { anchor = "table", plus = 0x2f8c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the sniper rifle."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_21; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.heavy_sniper"
+at = { anchor = "table", plus = 0x2f90 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the heavy sniper."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_22; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.grenade_launcher"
+at = { anchor = "table", plus = 0x2f94 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the grenade launcher."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_23; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.rpg"
+at = { anchor = "table", plus = 0x2f98 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the RPG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_24; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.minigun"
+at = { anchor = "table", plus = 0x2f9c }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the minigun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_25; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.grenade"
+at = { anchor = "table", plus = 0x2fa0 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has grenades."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_26; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.sticky_bomb"
+at = { anchor = "table", plus = 0x2fa4 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has sticky bombs."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_27; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.tear_gas"
+at = { anchor = "table", plus = 0x2fa8 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has tear gas."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_28; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.molotov"
+at = { anchor = "table", plus = 0x2fac }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has molotovs."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_29; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.petrol_can"
+at = { anchor = "table", plus = 0x2fb0 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the jerry can."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_31; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.parachute"
+at = { anchor = "table", plus = 0x2fb4 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has a parachute."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_33; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.assault_smg"
+at = { anchor = "table", plus = 0x2fb8 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the assault SMG."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_36; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.bullpup_shotgun"
+at = { anchor = "table", plus = 0x2fbc }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the bullpup shotgun."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_37; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
+
+[[format.field]]
+path = "trevor.weapon.pistol_50"
+at = { anchor = "table", plus = 0x2fc0 }
+type = "i32"
+category = "trevor"
+description = "1 when Trevor has the pistol .50."
+confidence = "documented"
+source = "script save member SP2_WEAPONS.WEAPON_INFO.WEAPON_IN_SLOT_38; docs/formats/gta-v-save.md"
+edit = { min = 0, max = 1 }
 
 [[format.field]]
 path = "psint.magic"
@@ -1089,6 +2543,60 @@ description = "World Z of the place the game last noted for Trevor; no number wh
 confidence = "documented"
 source = "script save member SP2_LAST_KNOWN_ZCOORD; docs/formats/gta-v-save.md"
 
+[[format.field]]
+path = "michael.home.x"
+at = { anchor = "table", plus = 0x2fc4 }
+type = "f32"
+category = "player"
+description = "World X of the front door of the house Michael lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "michael.home.y"
+at = { anchor = "table", plus = 0x2fc8 }
+type = "f32"
+category = "player"
+description = "World Y of the front door of the house Michael lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "franklin.home.x"
+at = { anchor = "table", plus = 0x2fcc }
+type = "f32"
+category = "player"
+description = "World X of the front door of the house Franklin lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "franklin.home.y"
+at = { anchor = "table", plus = 0x2fd0 }
+type = "f32"
+category = "player"
+description = "World Y of the front door of the house Franklin lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "trevor.home.x"
+at = { anchor = "table", plus = 0x2fd4 }
+type = "f32"
+category = "player"
+description = "World X of the front door of the house Trevor lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "trevor.home.y"
+at = { anchor = "table", plus = 0x2fd8 }
+type = "f32"
+category = "player"
+description = "World Y of the front door of the house Trevor lives in now; no number when the save does not tell."
+confidence = "documented"
+source = "script save member SAVEHOUSE and the native list of doors; docs/formats/gta-v-save.md"
+
 [[format.array]]
 path = "completion.list"
 at = { anchor = "table", add = [{ field = "table.list_at" }] }
@@ -1488,6 +2996,12 @@ id = "armour"
 name = "Full body armour"
 description = "All three characters wear full body armour when the save is loaded. The game does not restore health from a save, so there is no preset for it."
 set = [{ field = "*.armour", to = "max" }]
+
+[[format.preset]]
+id = "ammunition"
+name = "Full ammunition"
+description = "The most ammunition for every weapon that Michael, Franklin and Trevor have now. It gives no weapons. With a shooting skill below 100 the game lets a character keep fewer bullets: 1,000 above 50, else 250, or 500 for machine guns."
+set = [{ field = "*.ammo.*", to = "max" }]
 
 [[format.preset]]
 id = "special-ability"

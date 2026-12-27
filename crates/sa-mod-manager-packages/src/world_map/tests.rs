@@ -875,7 +875,8 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
     let layout = with_table(
         "[[player]]\nname = \"Ann\"\nposition = [\"ann.x\", \"ann.y\"]\nplayed = { field = \"who\", equals = 1 }\n\
          [[player]]\nname = \"Ben\"\nposition = [\"ben.x\", \"ben.y\"]\n\
-         [[player]]\nname = \"Cat\"\nposition = [\"cat.x\", \"cat.y\"]",
+         [[player]]\nname = \"Cat\"\nposition = [\"cat.x\", \"cat.y\"]\n\
+         [[player]]\nname = \"Dan\"\nposition = [\"ben.x\", \"ben.y\"]\nhome = [\"ann.x\", \"ann.y\"]\nplayed = { field = \"who\", equals = 2 }",
     )
     .expect("players parse");
     let fields: String = ["ann.x", "ann.y", "ben.x", "ben.y"]
@@ -909,17 +910,17 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
     .expect("the checklist parses");
     let places = player_places(&layout.players, &annotated, &progress, &ground);
     // Ben is at the origin, where the game puts whoever is not there yet, and
-    // the save has nothing about Cat.
-    assert_eq!(
-        places,
-        vec![PlayerPlace {
-            name: Some("Ann".to_string()),
-            world: [12.5, -3.0],
-            area: Some("Harbour".to_string()),
-            is_start: false,
-            is_played: false,
-        }]
-    );
+    // the save has nothing about Cat. Dan is not there either, but has a house.
+    let ann = PlayerPlace {
+        name: Some("Ann".to_string()),
+        world: [12.5, -3.0],
+        area: Some("Harbour".to_string()),
+        is_start: false,
+        is_home: false,
+        is_played: false,
+    };
+    let dan = PlayerPlace { name: Some("Dan".to_string()), is_home: true, ..ann.clone() };
+    assert_eq!(places, vec![ann, dan]);
 }
 
 #[test]

@@ -4,6 +4,7 @@
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use super::applies::AppliesWhen;
+use super::campaign::{CampaignSchema, Campaigns};
 use super::counts_while::CountsWhile;
 use super::mark_schema::{MarkRule, MarkSchema};
 use super::game_gain::{Adds, AddsSchema, check_points};
@@ -98,6 +99,8 @@ pub struct ProgressLayout
     pub game_percent_total_field: Option<String>,
     pub game_percent_extract: Option<GamePercentExtract>,
     pub categories: Vec<ProgressCategory>,
+    /// The stories of a game that has several.
+    pub(super) campaigns: Campaigns,
     /// Where the save has the name its game shows for it.
     pub(super) save_name: Option<SaveNameSchema>,
     /// Where the save has how long it was played.
@@ -127,6 +130,8 @@ struct ProgressFile
 {
     /// One table, or an array of tables whose `when` tells them apart.
     game_percent: Option<toml::Value>,
+    #[serde(default, rename = "campaign")]
+    campaigns: Vec<CampaignSchema>,
     save_name: Option<SaveNameSchema>,
     play_time: Option<PlayTimeSchema>,
     mark_note: Option<String>,
@@ -278,6 +283,7 @@ pub fn parse_progress_with_codecs(
         game_percent_total_field: None,
         game_percent_extract: None,
         categories,
+        campaigns: Campaigns::parse(parsed.campaigns)?,
         save_name: parsed.save_name,
         play_time: parsed.play_time,
         mark_note: parsed.mark_note,

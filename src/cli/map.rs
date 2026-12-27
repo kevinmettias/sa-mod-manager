@@ -202,11 +202,12 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         println!(
             "{} {} [{x:.1}, {y:.1}]{}",
             player.name.as_deref().unwrap_or("player:"),
-            match (player.is_start, player.is_played)
+            match (player.is_start, player.is_home, player.is_played)
             {
-                (true, _) => "goes on from",
-                (false, true) => "saved at",
-                (false, false) => "was last at",
+                (true, ..) => "goes on from",
+                (false, true, _) => "lives at",
+                (false, false, true) => "saved at",
+                (false, false, false) => "was last at",
             },
             in_area(player.area.as_deref())
         );
@@ -662,6 +663,7 @@ position = { codec = "demo.positions" }
                 package: None,
                 save_doubt: None,
                 game_percent: None,
+                campaign: None,
                 save_name: None,
                 played_seconds: None,
                 true_percent_by_item: 0.0,

@@ -100,6 +100,9 @@ pub struct PlayerSpec
     /// The character, in a game with more than one.
     pub name: Option<String>,
     pub at: PlayerAt,
+    /// The save fields with the place of the house this character lives in, which
+    /// stands for them while the save does not say where they are.
+    pub home: Option<[String; 2]>,
     pub inside: Option<DoorSpec>,
     /// The save field that says who is played, and its value for this character.
     pub played: Option<(String, i64)>,
@@ -300,6 +303,7 @@ struct PlayerSchema
 {
     name: Option<String>,
     position: Option<[String; 2]>,
+    home: Option<[String; 2]>,
     item: Option<PlayerItemSchema>,
     inside: Option<PlayerDoorSchema>,
     played: Option<PlayedSchema>,
@@ -620,7 +624,7 @@ fn parse_players(schemas: Vec<PlayerSchema>) -> Result<Vec<PlayerSpec>, AppError
         {
             return Err(AppError::Usage("world-map.toml player `played` needs a `field` and what it `equals`".to_string()));
         }
-        players.push(PlayerSpec { name, at, inside, played });
+        players.push(PlayerSpec { name, at, home: schema.home, inside, played });
     }
     return Ok(players);
 }

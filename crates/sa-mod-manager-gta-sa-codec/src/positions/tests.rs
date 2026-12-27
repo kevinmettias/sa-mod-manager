@@ -1,6 +1,8 @@
 use super::*;
 
+mod real_data;
 mod script_places;
+mod vehicle_jobs;
 
 const OYSTER: &str = "gta-sa.oyster-positions";
 const SNAPSHOT: &str = "gta-sa.snapshot-positions";
@@ -45,6 +47,7 @@ fn in_order(codec_id: &str, read: ReadFile<'_>) -> Vec<[f64; 2]>
 {
     let found = marker_positions(codec_id, read).expect("positions");
     assert_eq!(found.ids, Vec::<String>::new(), "the game names none of these");
+    assert_eq!(found.ends, Vec::<Option<[f64; 2]>>::new(), "these end nowhere else");
     return found.positions;
 }
 
@@ -77,7 +80,6 @@ fn collectibles_keep_the_script_order_and_other_calls_are_skipped()
         // The same opcode with an integer after the floats: not a pickup.
         call(0x095A, &[floats(&[1.0, 1.0, 1.0]), byte(0)]),
         call(0x095A, &[floats(&[-5.25, 6.0, 0.0]), handle(10)]),
-        call(0x0814, &[floats(&[4.0; 15]), short(500)]),
         // Cut short at the end of the file.
         call(0x095A, &[floats(&[1.0, 1.0])]),
     ]
@@ -85,10 +87,29 @@ fn collectibles_keep_the_script_order_and_other_calls_are_skipped()
     let read = |path: &str| return (path == SCRIPT_FILE).then(|| return script.clone());
     assert_eq!(in_order(OYSTER, &read), vec![[10.0, -20.5], [-5.25, 6.0]]);
     assert_eq!(in_order(SNAPSHOT, &read), vec![[7.0, 8.0]]);
-    assert_eq!(in_order(STUNT_JUMP, &read), vec![[4.0, 4.0]]);
     assert_eq!(position_sources(OYSTER, &read).expect("sources"), vec![SCRIPT_FILE]);
     let error = refusal("gta-sa.horseshoe-positions", &read);
     assert_eq!(error, "`data/script/main.scm` creates no horseshoes");
+}
+
+#[test]
+fn a_stunt_jump_leads_from_the_middle_of_its_start_box_to_that_of_its_landing_box()
+{
+    let jump = |numbers: &[f32; 15]| return call(0x0814, &[floats(numbers), short(500)]);
+    let script = [
+        jump(&[10.0, 20.0, 5.0, 2.0, 3.0, 4.0, 60.0, -20.0, 9.0, 8.0, 7.0, 6.0, 0.5, 0.5, 0.5]),
+        // Its landing box reaches over the start.
+        jump(&[-10.0, 20.0, 5.0, 2.0, 2.0, 2.0, -12.0, 21.0, 5.0, 20.0, 2.0, 4.0, 0.5, 0.5, 0.5]),
+        // This one only seen from above: the landing is on a roof.
+        jump(&[-10.0, 20.0, 5.0, 2.0, 2.0, 2.0, -12.0, 21.0, 30.0, 20.0, 2.0, 4.0, 0.5, 0.5, 0.5]),
+    ]
+    .concat();
+    let read = |path: &str| return (path == SCRIPT_FILE).then(|| return script.clone());
+    let found = marker_positions(STUNT_JUMP, &read).expect("three jumps");
+    assert_eq!(found.positions, [[10.0, 20.0], [-10.0, 20.0], [-10.0, 20.0]]);
+    assert_eq!(found.ends, [Some([60.0, -20.0]), None, Some([-12.0, 21.0])]);
+    let empty = |_: &str| return Some(Vec::new());
+    assert_eq!(refusal(STUNT_JUMP, &empty), "`data/script/main.scm` creates no stunt jumps");
 }
 
 /// A level with one definition file, two placement files and a zone file.

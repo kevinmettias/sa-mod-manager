@@ -4,7 +4,7 @@
 //!
 //! - the script save block, which holds the game's own 100% list with one done
 //!   flag per entry, the bridge, wildlife and mosaic flag words, and the best
-//!   result of everything that has a medal;
+//!   result of everything that has a medal, and what each character carries;
 //! - the 64-bit stats, which hold the stunt jump masks and the packed
 //!   collectible flags;
 //! - the integer stats, which hold the game's own counters and the values of
@@ -21,12 +21,14 @@ mod collection_edits;
 mod decoded;
 mod edits;
 mod explored;
+mod homes;
 mod items;
 mod list_edit;
 mod player_place;
 mod result_edits;
 mod results;
 mod table;
+mod weapons;
 
 pub use self::table::TABLE_MARKER;
 pub(crate) use self::body_edit::Write;
@@ -36,8 +38,10 @@ pub(crate) use self::edits::writes_for;
 pub(crate) use self::table::append_progress_table;
 
 use self::explored::UncoveredSquares;
+use self::homes::Homes;
 use self::player_place::Whereabouts;
 use self::results::Results;
+use self::weapons::Carried;
 use crate::jooat::{member_hash, stat_hash};
 use crate::pso::{
     Block, Container, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, Member,
@@ -101,6 +105,9 @@ pub(crate) struct Progress
     /// The values of [`Characters::values`].
     pub(crate) characters: Vec<Option<i32>>,
     pub(crate) whereabouts: Whereabouts,
+    /// `None` for a save without the record of the weapons.
+    pub(crate) carried: Option<Carried>,
+    pub(crate) homes: Homes,
     pub(crate) uncovered: Option<UncoveredSquares>,
 }
 
@@ -147,6 +154,8 @@ impl Progress
                 |characters| return characters.values(),
             ),
             whereabouts: Whereabouts::read(container, script.as_ref()),
+            carried: script.as_ref().and_then(Carried::read),
+            homes: homes::read(container, script.as_ref()),
             uncovered: UncoveredSquares::find(container),
         };
     }

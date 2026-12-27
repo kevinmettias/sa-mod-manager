@@ -7,8 +7,8 @@
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
 use sa_mod_manager_volition_codecs::saints_row_2::{
-    CITY_FILE, HOOD_TABLE, Navpoint, PLACEMENT_FILES, PlacementFile, START_PLACES, StartPlaces, TERRITORY_CODEC,
-    territory_places,
+    CITY_FILE, DIVERSION_CODEC, DIVERSION_FILES, HOOD_TABLE, Navpoint, PLACEMENT_FILES, PlacementFile, START_PLACES,
+    StartPlaces, TERRITORY_CODEC, diversion_places, territory_places,
 };
 use serde_json::{Value, json};
 
@@ -21,6 +21,8 @@ pub(crate) enum Places
     /// Things to do, by where they start.
     Started(&'static StartPlaces),
     Territories,
+    /// Diversions, by where the game puts what they need. One has several places.
+    Diversions,
 }
 
 impl Places
@@ -45,11 +47,15 @@ impl Places
         {
             return Self::Territories;
         }
+        if codec_id == DIVERSION_CODEC
+        {
+            return Self::Diversions;
+        }
         let known: Vec<&str> = PLACEMENT_FILES
             .iter()
             .map(|source| return source.codec_id)
             .chain(START_PLACES.iter().map(|source| return source.codec_id))
-            .chain([TERRITORY_CODEC])
+            .chain([TERRITORY_CODEC, DIVERSION_CODEC])
             .collect();
         refuse(format!("codec `{codec_id}` knows no places; the known ones are {}", known.join(", ")));
     }
@@ -64,6 +70,7 @@ impl Places
                 source.navpoints.iter().copied().chain(source.table.map(|table| return table.file)).collect()
             }
             Self::Territories => vec![CITY_FILE, HOOD_TABLE],
+            Self::Diversions => DIVERSION_FILES.to_vec(),
         };
     }
 
@@ -83,6 +90,7 @@ impl Places
             {
                 territory_places(&read_effective_file(CITY_FILE), &read_effective_file(HOOD_TABLE))
             }
+            Self::Diversions => diversion_places(read_effective_file),
         };
     }
 }
@@ -98,7 +106,8 @@ pub(crate) fn source_identity(codec_id: &str) -> Value
 }
 
 /// The places with their names, which are the checklist's item ids. A mod can
-/// then add or leave out an entry without moving the others.
+/// then add or leave out an entry without moving the others. A name that comes
+/// again has further places for the same item, the best first.
 pub(crate) fn marker_positions(codec_id: &str) -> Value
 {
     let source = Places::of(codec_id);

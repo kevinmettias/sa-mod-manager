@@ -16,6 +16,21 @@ pub struct MapArea
     pub outline: Vec<[f64; 2]>,
 }
 
+impl MapArea
+{
+    /// Whether a place is inside the outline: a line from it to the east then
+    /// crosses the outline an odd number of times.
+    pub(crate) fn is_around(&self, [x, y]: [f64; 2]) -> bool
+    {
+        let next_corners = self.outline.iter().cycle().skip(1);
+        let crossings = self.outline.iter().zip(next_corners).filter(|([from_x, from_y], [to_x, to_y])| {
+            let is_level_with = (*from_y > y) != (*to_y > y);
+            return is_level_with && x < from_x + (y - from_y) / (to_y - from_y) * (to_x - from_x);
+        });
+        return !crossings.count().is_multiple_of(2);
+    }
+}
+
 /// The install files the districts come from.
 pub fn area_sources() -> Vec<String>
 {

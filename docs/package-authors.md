@@ -1746,6 +1746,9 @@ An unknown field is an error in this file.
 | `[game_percent] field` | field path | **required** in the table | The game's own percentage in the save. Write `[[game_percent]]` for several, each with a `when`. |
 | `[game_percent] total_field` | field path | – | `field` holds points, and this field how many are 100%. |
 | `[game_percent] extract` | `"percent"` | – | Take the number out of a text. Not together with `total_field`. |
+| `[[campaign]] name` | string | **required** in the table | One of the stories of a game that has several, such as an episode. The three tables of a game and two episodes tell their saves apart in every list, and the newest save of each is one click away. |
+| `[[campaign]] color` | `#rrggbb` | **required** in the table | What its saves are marked with. |
+| `[[campaign]] when` | `{ field = "…", equals = … }` | **required** in the table | The saves that belong to it. |
 | `[save_name] field` | field path | **required** in the table | The text by which the game's own load menu tells its saves apart. Lists of saves show it. |
 | `[save_name] before` | text | – | The name ends before the last place of this text, where the field goes on with something else. |
 | `[play_time] field` | field path | **required** in the table | How long the game was played up to the save. |
@@ -1876,6 +1879,8 @@ any characters: `missions/*` is the whole category.
 | `[[available]] note` | string | – | What fits none of these. The user sees all of them as a table, so keep each short. |
 | `[[person]] name` | string | **required** | Somebody who gives the player missions. The map and the checklist show, find and group them by this name. |
 | `[[person]] items` | list of items | **required** | What this person gives. An item has one giver at most. |
+| `[[character]] name` | string | **required** | One of several the player can be. The map and the checklist show what each of them can do. |
+| `[[character]] items` | list of items | **required** | What this character can do. An item may stand with several characters. One that stands with none can be done by anyone. |
 
 An entry of `after` and `after_any` is an item, an event, or a number of several:
 `{ of = ["relics/*"], done = 10 }`.
@@ -2051,6 +2056,7 @@ An unknown field is an error in this file.
 | `[[region]] name` | string | **required** in the table | A city, a county or a borough, as the user reads it. |
 | `[[region]] districts` | list of strings | **required** in the table | The names of its districts. A name the map does not have is passed over. |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
+| `[[player]] home` | two field paths | – | Where the save says this character lives. It stands for a character whose `position` is missing or the origin, and the map says that it is only the home. |
 | `[[player]] name` | string | – | Needed, and different, for more than one. |
 | `[routes] unit` | `"metre"` | – | A unit of the game's world is a metre, so lengths and distances can be shown. Without it, and without a speed, they only order the lists. |
 | `[routes] air_speed` | km/h | – | How fast an aircraft flies. With it, routes in straight lines have a time. A unit of the game's world has to be a metre; `unit` need not say so again. |
@@ -2349,7 +2355,7 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `map_image` | the picture in `world-map.toml` | `grid?`, `name?` | `{"image": {"width", "height", "rgba_ptr", "rgba_len"}}` or `{"image": null}`. The two last fields say where in the module's memory the pixels are, 4 bytes each: red, green, blue, alpha. For a small picture `rgba_hex`, the pixels in hexadecimal, can stand in their place. |
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |
-| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …]}` or `{"positions": null}` |
+| `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …], "ends"?: [[x, y] or null, …]}` or `{"positions": null}`. An id that comes again is a further place where the same item can be begun; the map puts its mark at the one nearest to the player. `ends` says where each of them ends, such as the landing of a jump. |
 | `roads` | the roads that routes go over | – | `{"roads": [{"ends": [a, b], "kind": "highway", "street" or "lane", "one_way": bool, "line": [[x, y], …]}, …]}` or `{"roads": null}`. `ends` are the numbers of the crossings at the first and the last place of `line`; roads that meet share one. One with `one_way` is driven from the first to the last place only. |
 | `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "region"?: string or null, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
 

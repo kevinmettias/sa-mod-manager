@@ -108,20 +108,24 @@ world_min = [-3447.0, -3646.0]
 world_max = [4200.0, 7722.0]
 
 # The place the game last noted for each of the three. The one who is played
-# goes on there after loading.
+# goes on there after loading. After a mission the game may note none for the
+# others; then the front door of the house he lives in is the likeliest place.
 [[player]]
 name = "Michael"
 position = ["michael.position.x", "michael.position.y"]
+home = ["michael.home.x", "michael.home.y"]
 played = { field = "player.character", equals = 0 }
 
 [[player]]
 name = "Franklin"
 position = ["franklin.position.x", "franklin.position.y"]
+home = ["franklin.home.x", "franklin.home.y"]
 played = { field = "player.character", equals = 1 }
 
 [[player]]
 name = "Trevor"
 position = ["trevor.position.x", "trevor.position.y"]
+home = ["trevor.home.x", "trevor.home.y"]
 played = { field = "player.character", equals = 2 }
 
 # The character that stands for each category on a marker that is large enough.

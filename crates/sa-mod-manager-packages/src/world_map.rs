@@ -65,6 +65,7 @@ pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
     load_world_map_model, player_places,
 };
+pub(crate) use self::territories::parse_color;
 pub use self::territories::{Gang, Territories, Territory};
 #[cfg(test)]
 pub(crate) use self::model::Landmarks;

@@ -2,10 +2,12 @@
 //! lets the user read another one without typing a path. A game that names its
 //! saves by number is no help there, so such a save goes by its time.
 
-use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Sense, pos2, vec2};
+use eframe::egui::{self, Align, Color32, CornerRadius, FontId, Layout, Sense, pos2, vec2};
 use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle};
 use super::cards::overline;
+use super::chips::badge;
 use super::fact_table::warning_ink;
+use crate::capabilities::progress::Campaign;
 use crate::prelude::local_datetime;
 use super::icons::{ICON_SIDE, Icon, icon_button};
 use super::compact_text::as_sentence;
@@ -13,11 +15,15 @@ use super::mod_tile::cut;
 use super::moments::ago;
 use super::toolbar::bar_title;
 use crate::theme::{self, colors};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 const MENU_WIDTH: f32 = 400.0;
 const MENU_HEIGHT: f32 = 420.0;
 const LINE_HEIGHT: f32 = 30.0;
+
+/// The names of the stories stand beside the save where this much room is left.
+const CAMPAIGNS_ROOM: f32 = 620.0;
 
 /// The room of the time at the right end of a line.
 const TIME_ROOM: f32 = 150.0;
@@ -49,6 +55,7 @@ struct OfferedSave
     name: String,
     /// What the game calls it and how far it is, once that was read.
     title: Option<String>,
+    campaign: Option<Campaign>,
     /// When it was written, in seconds since 1970; 0 when nobody knows.
     unix: u64,
     place: SavePlace,
@@ -86,8 +93,8 @@ impl ManagerWindow
     /// it takes reading the save.
     fn titled(&self, save: OfferedSave) -> OfferedSave
     {
-        let title = self.save_titles.of(&save.place, save.unix).and_then(SaveTitle::line);
-        return OfferedSave { title, ..save };
+        let title = self.save_titles.of(&save.place, save.unix);
+        return OfferedSave { title: title.and_then(SaveTitle::line), campaign: title.and_then(|title| return title.campaign.clone()), ..save };
     }
 
     /// What the game calls the save that a page shows and when it was written,
@@ -100,8 +107,10 @@ impl ManagerWindow
         {
             return known;
         };
-        let title = self.save_titles.of(&save.place, save.unix).and_then(|title| return title.name.clone());
-        let name = title.unwrap_or(known);
+        let title = self.save_titles.of(&save.place, save.unix);
+        let name = title.and_then(|title| return title.name.clone()).unwrap_or(known);
+        let campaign = title.and_then(|title| return title.campaign.as_ref());
+        let name = campaign.map_or(name.clone(), |campaign| return format!("{} \u{b7} {name}", campaign.name));
         return if save.unix == 0 { name } else { format!("{name} \u{b7} {}", ago(save.unix)) };
     }
 
@@ -118,7 +127,7 @@ impl ManagerWindow
         let files = self.save_panel.files.iter();
         let offered = files.map(|save| {
             let place = SavePlace::File(PathBuf::from(&save.path));
-            return OfferedSave { name: save.name.clone(), title: None, unix: save.mtime_unix, place };
+            return OfferedSave { name: save.name.clone(), title: None, campaign: None, unix: save.mtime_unix, place };
         });
         return offered.collect();
     }
@@ -135,7 +144,7 @@ impl ManagerWindow
         let offered = saves.take(LISTED_SET_SAVES).map(|(revision, save)| {
             let unix = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
             let place = SavePlace::InSet(save.save.clone());
-            return OfferedSave { name: save.save.file_name().to_string(), title: None, unix, place };
+            return OfferedSave { name: save.save.file_name().to_string(), title: None, campaign: None, unix, place };
         });
         return Some((history.set.clone(), offered.collect()));
     }
@@ -154,6 +163,10 @@ impl ManagerWindow
             let title = bar_title(ui, "Save", &name);
             let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
             menu.response.on_hover_text("Choose which save is shown");
+            if let Some(campaign) = offered.as_ref().and_then(|save| return save.campaign.as_ref())
+            {
+                choice = self.campaign_choice(ui, campaign).or(choice.take());
+            }
             if icon_button(ui, Icon::Reload, "Read the save and the game's files again").clicked()
             {
                 choice = Some(SaveChoice::Reload);
@@ -197,17 +210,67 @@ impl ManagerWindow
         }
     }
 
+    /// The newest save of each story that has any, in the order of the package.
+    fn newest_of_campaigns(&self) -> Vec<(Campaign, OfferedSave)>
+    {
+        let mut newest: Vec<(Campaign, OfferedSave)> = Vec::new();
+        for save in self.folder_saves().into_iter().map(|save| return self.titled(save))
+        {
+            let Some(campaign) = save.campaign.clone() else
+            {
+                continue;
+            };
+            match newest.iter_mut().find(|(known, _)| return *known == campaign)
+            {
+                Some((_, known)) if known.unix < save.unix => *known = save,
+                Some(_) => {}
+                None => newest.push((campaign, save)),
+            }
+        }
+        newest.sort_by_key(|(campaign, _)| return campaign.order);
+        return newest;
+    }
+
+    /// Which of the game's stories the save belongs to, and a click to each of the
+    /// others: it shows their newest save.
+    fn campaign_choice(&self, ui: &mut egui::Ui, shown: &Campaign) -> Option<SaveChoice>
+    {
+        let newest = self.newest_of_campaigns();
+        if newest.len() < 2 || ui.available_width() < CAMPAIGNS_ROOM
+        {
+            badge(ui, &shown.name, campaign_color(shown));
+            return None;
+        }
+        let mut choice = None;
+        for (campaign, save) in newest
+        {
+            if campaign == *shown
+            {
+                badge(ui, &campaign.name, campaign_color(&campaign)).on_hover_text("The save that is shown belongs to this story");
+                continue;
+            }
+            let name = egui::RichText::new(&campaign.name).size(theme::SMALL_SIZE).color(colors(ui).muted);
+            let [title, when] = save.line();
+            if ui.add(egui::Button::new(name).frame(false)).on_hover_text(format!("Show its newest save: {title}, {when}")).clicked()
+            {
+                choice = Some(SaveChoice::Save(save.place));
+            }
+        }
+        return choice;
+    }
+
     fn save_menu(&self, ui: &mut egui::Ui) -> Option<SaveChoice>
     {
         let mut choice = None;
         let picked = self.save_source.picked();
         ui.set_width(MENU_WIDTH);
         ui.spacing_mut().item_spacing.y = 1.0;
-        if save_line(ui, "The newest save", "follows the game", picked.is_none()).clicked()
+        if save_line(ui, None, ["The newest save", "follows the game"], picked.is_none()).clicked()
         {
             choice = Some(SaveChoice::Newest);
         }
-        let mut groups = vec![("In the game's folder".to_string(), self.folder_saves())];
+        let folder: Vec<OfferedSave> = self.folder_saves().into_iter().map(|save| return self.titled(save)).collect();
+        let mut groups = by_campaign(folder);
         groups.extend(self.set_saves().map(|(set, saves)| return (format!("In the save set {set}"), saves)));
         egui::ScrollArea::vertical().max_height(MENU_HEIGHT).show(ui, |ui| {
             for (name, saves) in groups.into_iter().filter(|(_, saves)| return !saves.is_empty())
@@ -218,7 +281,8 @@ impl ManagerWindow
                 {
                     let save = self.titled(save);
                     let [name, when] = save.line();
-                    if save_line(ui, &name, &when, picked == Some(&save.place)).on_hover_text(&save.name).clicked()
+                    let mark = save.campaign.as_ref().map(campaign_color);
+                    if save_line(ui, mark, [&name, &when], picked == Some(&save.place)).on_hover_text(&save.name).clicked()
                     {
                         choice = Some(SaveChoice::Save(save.place));
                     }
@@ -226,7 +290,7 @@ impl ManagerWindow
             }
         });
         ui.separator();
-        if save_line(ui, "Another file\u{2026}", "", false).clicked()
+        if save_line(ui, None, ["Another file\u{2026}", ""], false).clicked()
         {
             choice = Some(SaveChoice::Browse);
         }
@@ -238,8 +302,27 @@ impl ManagerWindow
     }
 }
 
-/// One save in the menu, with its time at the right.
-fn save_line(ui: &mut egui::Ui, name: &str, when: &str, is_picked: bool) -> egui::Response
+/// The saves of the game's folder, those of each story by themselves.
+fn by_campaign(saves: Vec<OfferedSave>) -> Vec<(String, Vec<OfferedSave>)>
+{
+    let mut groups: BTreeMap<Option<Campaign>, Vec<OfferedSave>> = BTreeMap::new();
+    for save in saves
+    {
+        groups.entry(save.campaign.clone()).or_default().push(save);
+    }
+    let name = |campaign: Option<Campaign>| return campaign.map_or_else(|| return "In the game's folder".to_string(), |campaign| return campaign.name);
+    return groups.into_iter().map(|(campaign, saves)| return (name(campaign), saves)).collect();
+}
+
+/// What the saves of a story are marked with.
+pub(super) fn campaign_color(campaign: &Campaign) -> Color32
+{
+    let [red, green, blue] = campaign.color;
+    return Color32::from_rgb(red, green, blue);
+}
+
+/// One save in the menu, with the mark of its story and its time at the right.
+fn save_line(ui: &mut egui::Ui, mark: Option<Color32>, [name, when]: [&str; 2], is_picked: bool) -> egui::Response
 {
     let (line, response) = ui.allocate_exact_size(vec2(ui.available_width(), LINE_HEIGHT), Sense::click());
     response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_picked, name));
@@ -254,6 +337,11 @@ fn save_line(ui: &mut egui::Ui, name: &str, when: &str, is_picked: bool) -> egui
     if is_picked
     {
         Icon::Check.paint(ui.painter(), pos2(line.left() + 8.0 + ICON_SIDE / 2.0, middle), ICON_SIDE, colors.accent);
+    }
+    if let Some(mark) = mark
+    {
+        let stripe = egui::Rect::from_min_max(pos2(line.left() + 1.0, line.top() + 6.0), pos2(line.left() + 4.0, line.bottom() - 6.0));
+        ui.painter().rect_filled(stripe, CornerRadius::same(1), mark);
     }
     let left = line.left() + 14.0 + ICON_SIDE;
     let font = if is_picked { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { FontId::proportional(theme::BODY_SIZE) };
@@ -287,7 +375,7 @@ mod tests
 
     fn line(name: &str, unix: u64) -> [String; 2]
     {
-        return OfferedSave { name: name.to_string(), title: None, unix, place: SavePlace::File(PathBuf::from(name)) }.line();
+        return OfferedSave { name: name.to_string(), title: None, campaign: None, unix, place: SavePlace::File(PathBuf::from(name)) }.line();
     }
 
     #[test]
@@ -301,7 +389,7 @@ mod tests
         assert_eq!(line(&digits, 0), [digits.clone(), String::new()], "until nothing else is known");
         assert_eq!(line("GTASAsf1.b", 0), ["GTASAsf1.b".to_string(), String::new()]);
         let place = SavePlace::File(PathBuf::from(&digits));
-        let known = OfferedSave { name: digits, title: Some("50%".to_string()), unix: 1_800_000_000, place };
+        let known = OfferedSave { name: digits, title: Some("50%".to_string()), campaign: None, unix: 1_800_000_000, place };
         assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
     }
 }

@@ -2,8 +2,9 @@
 #
 # These are all the values that can be written and are not on the checklist.
 # Limits and names: `save-layout.toml` and docs/formats/gta-v-save.md, which also
-# says why health, weapons, ammunition, the weather and the places of the three
-# cannot be changed. The points behind a skill are written with it by the codec.
+# says why health, the weather and the places of the three cannot be changed. The
+# codec writes the points behind a skill with it, and one count of ammunition to
+# every weapon that shares it.
 
 [[group]]
 name = "Michael, Franklin and Trevor"
@@ -73,6 +74,879 @@ note = "100 is a full vest."
 fields = ["michael.armour", "franklin.armour", "trevor.armour"]
 min = 0
 max = 100
+
+[[group]]
+name = "Weapons of Michael"
+note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+
+[[group.value]]
+name = "Pistol ammo"
+also_called = ["bullets"]
+note = "For the pistol, combat pistol, AP pistol and pistol .50."
+field = "michael.ammo.pistol"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "SMG ammo"
+also_called = ["bullets", "submachine gun"]
+note = "For the micro SMG, SMG and assault SMG."
+field = "michael.ammo.smg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Rifle ammo"
+also_called = ["bullets"]
+note = "For the assault, carbine and advanced rifle."
+field = "michael.ammo.rifle"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "MG ammo"
+also_called = ["bullets", "machine gun"]
+note = "For the MG and combat MG."
+field = "michael.ammo.mg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Shotgun ammo"
+also_called = ["shells"]
+note = "For the pump, sawed-off, assault and bullpup shotgun."
+field = "michael.ammo.shotgun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Sniper ammo"
+also_called = ["bullets"]
+note = "For the sniper rifle and heavy sniper."
+field = "michael.ammo.sniper"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Minigun ammo"
+also_called = ["bullets"]
+field = "michael.ammo.minigun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Grenade launcher ammo"
+field = "michael.ammo.grenade_launcher"
+min = 0
+max = 20
+
+[[group.value]]
+name = "RPG ammo"
+also_called = ["rockets"]
+field = "michael.ammo.rpg"
+min = 0
+max = 20
+
+[[group.value]]
+name = "Grenades carried"
+field = "michael.ammo.grenade"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Sticky bombs carried"
+field = "michael.ammo.sticky_bomb"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Tear gas carried"
+also_called = ["smoke grenade"]
+field = "michael.ammo.tear_gas"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Molotovs carried"
+field = "michael.ammo.molotov"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Jerry can fuel"
+also_called = ["petrol", "gasoline"]
+note = "4,500 is a full can."
+field = "michael.ammo.petrol_can"
+min = 0
+max = 4500
+
+[[group.value]]
+name = "Knife"
+also_called = ["melee"]
+field = "michael.weapon.knife"
+names = "yes-no"
+
+[[group.value]]
+name = "Nightstick"
+also_called = ["melee"]
+field = "michael.weapon.nightstick"
+names = "yes-no"
+
+[[group.value]]
+name = "Hammer"
+also_called = ["melee"]
+field = "michael.weapon.hammer"
+names = "yes-no"
+
+[[group.value]]
+name = "Baseball bat"
+also_called = ["melee"]
+field = "michael.weapon.baseball_bat"
+names = "yes-no"
+
+[[group.value]]
+name = "Crowbar"
+also_called = ["melee"]
+field = "michael.weapon.crowbar"
+names = "yes-no"
+
+[[group.value]]
+name = "Golf club"
+also_called = ["melee"]
+field = "michael.weapon.golf_club"
+names = "yes-no"
+
+[[group.value]]
+name = "Stun gun"
+also_called = ["taser"]
+field = "michael.weapon.stun_gun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol"
+field = "michael.weapon.pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat pistol"
+field = "michael.weapon.combat_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "AP pistol"
+field = "michael.weapon.ap_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Micro SMG"
+also_called = ["submachine gun"]
+field = "michael.weapon.micro_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "SMG"
+also_called = ["submachine gun"]
+field = "michael.weapon.smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault rifle"
+field = "michael.weapon.assault_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Carbine rifle"
+field = "michael.weapon.carbine_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Advanced rifle"
+field = "michael.weapon.advanced_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "MG"
+also_called = ["machine gun"]
+field = "michael.weapon.mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat MG"
+also_called = ["machine gun"]
+field = "michael.weapon.combat_mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Pump shotgun"
+field = "michael.weapon.pump_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sawed-off shotgun"
+also_called = ["sawn-off shotgun"]
+field = "michael.weapon.sawed_off_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault shotgun"
+field = "michael.weapon.assault_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sniper rifle"
+field = "michael.weapon.sniper_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Heavy sniper"
+field = "michael.weapon.heavy_sniper"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenade launcher"
+field = "michael.weapon.grenade_launcher"
+names = "yes-no"
+
+[[group.value]]
+name = "RPG"
+also_called = ["rocket launcher"]
+field = "michael.weapon.rpg"
+names = "yes-no"
+
+[[group.value]]
+name = "Minigun"
+field = "michael.weapon.minigun"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenades"
+field = "michael.weapon.grenade"
+names = "yes-no"
+
+[[group.value]]
+name = "Sticky bombs"
+field = "michael.weapon.sticky_bomb"
+names = "yes-no"
+
+[[group.value]]
+name = "Tear gas"
+also_called = ["smoke grenade"]
+field = "michael.weapon.tear_gas"
+names = "yes-no"
+
+[[group.value]]
+name = "Molotovs"
+field = "michael.weapon.molotov"
+names = "yes-no"
+
+[[group.value]]
+name = "Jerry can"
+also_called = ["petrol can", "gasoline"]
+field = "michael.weapon.petrol_can"
+names = "yes-no"
+
+[[group.value]]
+name = "Parachute"
+field = "michael.weapon.parachute"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault SMG"
+also_called = ["submachine gun"]
+field = "michael.weapon.assault_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Bullpup shotgun"
+field = "michael.weapon.bullpup_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol .50"
+field = "michael.weapon.pistol_50"
+names = "yes-no"
+
+[[group]]
+name = "Weapons of Franklin"
+note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+
+[[group.value]]
+name = "Pistol ammo"
+also_called = ["bullets"]
+note = "For the pistol, combat pistol, AP pistol and pistol .50."
+field = "franklin.ammo.pistol"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "SMG ammo"
+also_called = ["bullets", "submachine gun"]
+note = "For the micro SMG, SMG and assault SMG."
+field = "franklin.ammo.smg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Rifle ammo"
+also_called = ["bullets"]
+note = "For the assault, carbine and advanced rifle."
+field = "franklin.ammo.rifle"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "MG ammo"
+also_called = ["bullets", "machine gun"]
+note = "For the MG and combat MG."
+field = "franklin.ammo.mg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Shotgun ammo"
+also_called = ["shells"]
+note = "For the pump, sawed-off, assault and bullpup shotgun."
+field = "franklin.ammo.shotgun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Sniper ammo"
+also_called = ["bullets"]
+note = "For the sniper rifle and heavy sniper."
+field = "franklin.ammo.sniper"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Minigun ammo"
+also_called = ["bullets"]
+field = "franklin.ammo.minigun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Grenade launcher ammo"
+field = "franklin.ammo.grenade_launcher"
+min = 0
+max = 20
+
+[[group.value]]
+name = "RPG ammo"
+also_called = ["rockets"]
+field = "franklin.ammo.rpg"
+min = 0
+max = 20
+
+[[group.value]]
+name = "Grenades carried"
+field = "franklin.ammo.grenade"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Sticky bombs carried"
+field = "franklin.ammo.sticky_bomb"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Tear gas carried"
+also_called = ["smoke grenade"]
+field = "franklin.ammo.tear_gas"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Molotovs carried"
+field = "franklin.ammo.molotov"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Jerry can fuel"
+also_called = ["petrol", "gasoline"]
+note = "4,500 is a full can."
+field = "franklin.ammo.petrol_can"
+min = 0
+max = 4500
+
+[[group.value]]
+name = "Knife"
+also_called = ["melee"]
+field = "franklin.weapon.knife"
+names = "yes-no"
+
+[[group.value]]
+name = "Nightstick"
+also_called = ["melee"]
+field = "franklin.weapon.nightstick"
+names = "yes-no"
+
+[[group.value]]
+name = "Hammer"
+also_called = ["melee"]
+field = "franklin.weapon.hammer"
+names = "yes-no"
+
+[[group.value]]
+name = "Baseball bat"
+also_called = ["melee"]
+field = "franklin.weapon.baseball_bat"
+names = "yes-no"
+
+[[group.value]]
+name = "Crowbar"
+also_called = ["melee"]
+field = "franklin.weapon.crowbar"
+names = "yes-no"
+
+[[group.value]]
+name = "Golf club"
+also_called = ["melee"]
+field = "franklin.weapon.golf_club"
+names = "yes-no"
+
+[[group.value]]
+name = "Stun gun"
+also_called = ["taser"]
+field = "franklin.weapon.stun_gun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol"
+field = "franklin.weapon.pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat pistol"
+field = "franklin.weapon.combat_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "AP pistol"
+field = "franklin.weapon.ap_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Micro SMG"
+also_called = ["submachine gun"]
+field = "franklin.weapon.micro_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "SMG"
+also_called = ["submachine gun"]
+field = "franklin.weapon.smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault rifle"
+field = "franklin.weapon.assault_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Carbine rifle"
+field = "franklin.weapon.carbine_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Advanced rifle"
+field = "franklin.weapon.advanced_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "MG"
+also_called = ["machine gun"]
+field = "franklin.weapon.mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat MG"
+also_called = ["machine gun"]
+field = "franklin.weapon.combat_mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Pump shotgun"
+field = "franklin.weapon.pump_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sawed-off shotgun"
+also_called = ["sawn-off shotgun"]
+field = "franklin.weapon.sawed_off_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault shotgun"
+field = "franklin.weapon.assault_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sniper rifle"
+field = "franklin.weapon.sniper_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Heavy sniper"
+field = "franklin.weapon.heavy_sniper"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenade launcher"
+field = "franklin.weapon.grenade_launcher"
+names = "yes-no"
+
+[[group.value]]
+name = "RPG"
+also_called = ["rocket launcher"]
+field = "franklin.weapon.rpg"
+names = "yes-no"
+
+[[group.value]]
+name = "Minigun"
+field = "franklin.weapon.minigun"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenades"
+field = "franklin.weapon.grenade"
+names = "yes-no"
+
+[[group.value]]
+name = "Sticky bombs"
+field = "franklin.weapon.sticky_bomb"
+names = "yes-no"
+
+[[group.value]]
+name = "Tear gas"
+also_called = ["smoke grenade"]
+field = "franklin.weapon.tear_gas"
+names = "yes-no"
+
+[[group.value]]
+name = "Molotovs"
+field = "franklin.weapon.molotov"
+names = "yes-no"
+
+[[group.value]]
+name = "Jerry can"
+also_called = ["petrol can", "gasoline"]
+field = "franklin.weapon.petrol_can"
+names = "yes-no"
+
+[[group.value]]
+name = "Parachute"
+field = "franklin.weapon.parachute"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault SMG"
+also_called = ["submachine gun"]
+field = "franklin.weapon.assault_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Bullpup shotgun"
+field = "franklin.weapon.bullpup_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol .50"
+field = "franklin.weapon.pistol_50"
+names = "yes-no"
+
+[[group]]
+name = "Weapons of Trevor"
+note = "Weapons of a kind share their ammo; -1 means no weapon for it. More than 1,000 bullets need a shooting skill of 100. A weapon you take away loses its attachments, and the last one of a kind takes the ammo along."
+
+[[group.value]]
+name = "Pistol ammo"
+also_called = ["bullets"]
+note = "For the pistol, combat pistol, AP pistol and pistol .50."
+field = "trevor.ammo.pistol"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "SMG ammo"
+also_called = ["bullets", "submachine gun"]
+note = "For the micro SMG, SMG and assault SMG."
+field = "trevor.ammo.smg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Rifle ammo"
+also_called = ["bullets"]
+note = "For the assault, carbine and advanced rifle."
+field = "trevor.ammo.rifle"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "MG ammo"
+also_called = ["bullets", "machine gun"]
+note = "For the MG and combat MG."
+field = "trevor.ammo.mg"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Shotgun ammo"
+also_called = ["shells"]
+note = "For the pump, sawed-off, assault and bullpup shotgun."
+field = "trevor.ammo.shotgun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Sniper ammo"
+also_called = ["bullets"]
+note = "For the sniper rifle and heavy sniper."
+field = "trevor.ammo.sniper"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Minigun ammo"
+also_called = ["bullets"]
+field = "trevor.ammo.minigun"
+min = 0
+max = 9999
+
+[[group.value]]
+name = "Grenade launcher ammo"
+field = "trevor.ammo.grenade_launcher"
+min = 0
+max = 20
+
+[[group.value]]
+name = "RPG ammo"
+also_called = ["rockets"]
+field = "trevor.ammo.rpg"
+min = 0
+max = 20
+
+[[group.value]]
+name = "Grenades carried"
+field = "trevor.ammo.grenade"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Sticky bombs carried"
+field = "trevor.ammo.sticky_bomb"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Tear gas carried"
+also_called = ["smoke grenade"]
+field = "trevor.ammo.tear_gas"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Molotovs carried"
+field = "trevor.ammo.molotov"
+min = 0
+max = 25
+
+[[group.value]]
+name = "Jerry can fuel"
+also_called = ["petrol", "gasoline"]
+note = "4,500 is a full can."
+field = "trevor.ammo.petrol_can"
+min = 0
+max = 4500
+
+[[group.value]]
+name = "Knife"
+also_called = ["melee"]
+field = "trevor.weapon.knife"
+names = "yes-no"
+
+[[group.value]]
+name = "Nightstick"
+also_called = ["melee"]
+field = "trevor.weapon.nightstick"
+names = "yes-no"
+
+[[group.value]]
+name = "Hammer"
+also_called = ["melee"]
+field = "trevor.weapon.hammer"
+names = "yes-no"
+
+[[group.value]]
+name = "Baseball bat"
+also_called = ["melee"]
+field = "trevor.weapon.baseball_bat"
+names = "yes-no"
+
+[[group.value]]
+name = "Crowbar"
+also_called = ["melee"]
+field = "trevor.weapon.crowbar"
+names = "yes-no"
+
+[[group.value]]
+name = "Golf club"
+also_called = ["melee"]
+field = "trevor.weapon.golf_club"
+names = "yes-no"
+
+[[group.value]]
+name = "Stun gun"
+also_called = ["taser"]
+field = "trevor.weapon.stun_gun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol"
+field = "trevor.weapon.pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat pistol"
+field = "trevor.weapon.combat_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "AP pistol"
+field = "trevor.weapon.ap_pistol"
+names = "yes-no"
+
+[[group.value]]
+name = "Micro SMG"
+also_called = ["submachine gun"]
+field = "trevor.weapon.micro_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "SMG"
+also_called = ["submachine gun"]
+field = "trevor.weapon.smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault rifle"
+field = "trevor.weapon.assault_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Carbine rifle"
+field = "trevor.weapon.carbine_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Advanced rifle"
+field = "trevor.weapon.advanced_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "MG"
+also_called = ["machine gun"]
+field = "trevor.weapon.mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Combat MG"
+also_called = ["machine gun"]
+field = "trevor.weapon.combat_mg"
+names = "yes-no"
+
+[[group.value]]
+name = "Pump shotgun"
+field = "trevor.weapon.pump_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sawed-off shotgun"
+also_called = ["sawn-off shotgun"]
+field = "trevor.weapon.sawed_off_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault shotgun"
+field = "trevor.weapon.assault_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Sniper rifle"
+field = "trevor.weapon.sniper_rifle"
+names = "yes-no"
+
+[[group.value]]
+name = "Heavy sniper"
+field = "trevor.weapon.heavy_sniper"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenade launcher"
+field = "trevor.weapon.grenade_launcher"
+names = "yes-no"
+
+[[group.value]]
+name = "RPG"
+also_called = ["rocket launcher"]
+field = "trevor.weapon.rpg"
+names = "yes-no"
+
+[[group.value]]
+name = "Minigun"
+field = "trevor.weapon.minigun"
+names = "yes-no"
+
+[[group.value]]
+name = "Grenades"
+field = "trevor.weapon.grenade"
+names = "yes-no"
+
+[[group.value]]
+name = "Sticky bombs"
+field = "trevor.weapon.sticky_bomb"
+names = "yes-no"
+
+[[group.value]]
+name = "Tear gas"
+also_called = ["smoke grenade"]
+field = "trevor.weapon.tear_gas"
+names = "yes-no"
+
+[[group.value]]
+name = "Molotovs"
+field = "trevor.weapon.molotov"
+names = "yes-no"
+
+[[group.value]]
+name = "Jerry can"
+also_called = ["petrol can", "gasoline"]
+field = "trevor.weapon.petrol_can"
+names = "yes-no"
+
+[[group.value]]
+name = "Parachute"
+field = "trevor.weapon.parachute"
+names = "yes-no"
+
+[[group.value]]
+name = "Assault SMG"
+also_called = ["submachine gun"]
+field = "trevor.weapon.assault_smg"
+names = "yes-no"
+
+[[group.value]]
+name = "Bullpup shotgun"
+field = "trevor.weapon.bullpup_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pistol .50"
+field = "trevor.weapon.pistol_50"
+names = "yes-no"
 
 [[group]]
 name = "Time of day"

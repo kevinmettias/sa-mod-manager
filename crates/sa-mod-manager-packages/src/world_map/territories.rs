@@ -229,7 +229,7 @@ pub(super) fn parse_territories(schema: TerritoriesSchema) -> Result<TerritorySp
 }
 
 /// The three numbers of `#46C800`.
-fn parse_color(text: &str) -> Option<[u8; 3]>
+pub(crate) fn parse_color(text: &str) -> Option<[u8; 3]>
 {
     let digits = text.strip_prefix('#').filter(|digits| return digits.len() == 6)?;
     let part = |from: usize| return u8::from_str_radix(digits.get(from..from.checked_add(2)?)?, 16).ok();

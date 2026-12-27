@@ -6,6 +6,7 @@ use super::MapAction;
 use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
+use super::further_places::{FurtherPlace, FurtherPlaces, further_text};
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
 use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
 use super::item_ring::{Held, ItemRing, Pointing};
@@ -40,6 +41,8 @@ enum Under
     Mark(Hit),
     /// Something of the ring that is open around a mark.
     Ring(Held),
+    /// Another place where the same can be begun.
+    Further(FurtherPlace),
     /// The name of a city or a district.
     Name(String),
     /// The ground of one, which a click adds to those that are picked.
@@ -108,11 +111,12 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let is_shown = panel.boundaries_shown;
     let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
     draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground });
+    let further = FurtherPlaces::lay_out(panel, map, placed, shown.zoom, marks.radius());
     let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
         {
             Some(pin) => Some(Under::Pin(pin.id, pin_text(pin))),
-            None => marks.at(pointer).map(Under::Mark),
+            None => marks.at(pointer).map(Under::Mark).or_else(|| return further.at(pointer).map(Under::Further)),
         };
     });
     let on = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
@@ -148,6 +152,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
     let asked = if let Some(Hit::Marker(index)) = hovered { Some(index) } else { None };
     draw_landings(&painter, panel, map, placed, asked, marks.radius());
+    further.draw(&painter, map);
     marks.draw(&painter, panel, map, hovered);
     players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());
@@ -209,6 +214,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
                 Some(Under::Pin(id, _)) => Some(MapAction::SelectPin(*id)),
                 Some(Under::Mark(Hit::Marker(marker)) | Under::Ring(Held::Mark(Hit::Marker(marker)))) => Some(MapAction::Select(*marker)),
                 Some(Under::Ring(Held::Item(item))) => Some(MapAction::SelectAlone(*item)),
+                Some(Under::Further(place)) => map.model.markers.get(place.marker).map(|marker| {
+                    return MapAction::BeginAt { place: place.world, marker: MarkerKey::of(marker), goes_there: false };
+                }),
                 Some(Under::Name(name)) => Some(MapAction::Outline(name.clone())),
                 Some(Under::Ground(name)) => Some(MapAction::OutlineToo(name.clone())),
                 // Beside an icon of the ring, or on the sea with Ctrl held, is no wish.
@@ -305,6 +313,10 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         Under::Pin(_, text) =>
         {
             response.on_hover_text_at_pointer(text);
+        }
+        Under::Further(place) =>
+        {
+            response.on_hover_text_at_pointer(further_text(map, &place));
         }
         Under::Mark(Hit::Marker(index)) =>
         {

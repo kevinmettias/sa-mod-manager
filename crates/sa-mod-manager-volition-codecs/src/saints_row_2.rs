@@ -4,6 +4,7 @@
 
 mod areas;
 mod cts;
+mod diversion_places;
 mod hood_parts;
 mod peg;
 pub mod save_name;
@@ -14,6 +15,7 @@ pub mod vpp;
 
 pub use areas::{AREA_CODEC, HoodFiles, NamedOutline, map_areas};
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
+pub use diversion_places::{DIVERSION_CODEC, DIVERSION_FILES, diversion_places};
 pub use hood_parts::{CITY_FILE, DISTRICT_TABLE, HOOD_TABLE};
 pub use start_places::{START_PLACES, StartPlaces, StartTable};
 pub use string_table::ENGLISH_TEXT;

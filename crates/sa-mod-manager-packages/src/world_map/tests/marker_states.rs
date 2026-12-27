@@ -300,7 +300,7 @@ fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
     let first = model.markers.first_mut().expect("there is a marker");
     first.area = Some("Harbour".to_string());
     first.others = vec![StartPlace { world: [50.0, 0.0], area: Some("Airport".to_string()), region: None }];
-    let player = |world: [f64; 2]| return PlayerPlace { name: None, world, area: None, is_start: false, is_played: true };
+    let player = |world: [f64; 2]| return PlayerPlace { name: None, world, area: None, is_start: false, is_home: false, is_played: true };
     model.begin_near_the_players();
     assert_eq!(model.markers[0].world, Some([0.0, 0.0]), "without a player nothing is nearer");
     model.players = vec![player([60.0, 0.0])];

@@ -62,6 +62,7 @@ pub(crate) fn sample_map() -> ShownMap
             package: None,
             save_doubt: None,
             game_percent: None,
+            campaign: None,
             save_name: None,
             played_seconds: None,
             true_percent_by_item: 0.0,
@@ -286,6 +287,7 @@ state = { count_field = "tags" }
             package: None,
             save_doubt: None,
             game_percent: None,
+            campaign: None,
             save_name: None,
             played_seconds: None,
             true_percent_by_item: 0.0,
@@ -503,7 +505,7 @@ fn a_route_asked_for_while_a_save_is_read_starts_from_that_save()
     let (before, now) = ([1.0, 1.0], [30.0, 40.0]);
     let map_from = |place: [f64; 2]| {
         let mut map = sample_map();
-        map.model.players = vec![PlayerPlace { name: None, world: place, area: None, is_start: false, is_played: true }];
+        map.model.players = vec![PlayerPlace { name: None, world: place, area: None, is_start: false, is_home: false, is_played: true }];
         return map;
     };
     panel.show(Ok(map_from(before)));

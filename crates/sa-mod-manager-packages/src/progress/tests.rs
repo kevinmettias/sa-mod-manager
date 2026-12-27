@@ -531,3 +531,25 @@ fn the_games_percentage_reads_with_two_decimals_at_most()
         assert_eq!(report.game_percent_text().as_deref(), Some(text));
     }
 }
+
+#[test]
+fn a_save_belongs_to_one_of_the_stories_of_a_game_with_episodes()
+{
+    let layout = parse_save_layout("[[format]]\nid = \"demo\"\nmatch = { size = 1 }\nendian = \"little\"\n[[format.field]]\npath = \"story\"\nat = 0\ntype = \"u8\"")
+        .expect("layout parses");
+    let campaigns = "[[campaign]]\nname = \"The Game\"\ncolor = \"#102030\"\nwhen = { field = \"story\", equals = 1 }\n\
+                     [[campaign]]\nname = \"The Episode\"\ncolor = \"#FF8000\"\nwhen = { field = \"story\", equals = 2 }\n\
+                     [game_percent]\nfield = \"story\"";
+    let progress = parse_progress(campaigns).expect("campaigns parse");
+    let campaign_of = |story: u8| {
+        let annotated = layout.match_file("save", 1).expect("format matches").interpret(&[story]).expect("interpret");
+        return evaluate_progress(&progress, &annotated, &ManualMarks::default()).campaign;
+    };
+    let episode = campaign_of(2).expect("a save of the episode");
+    assert_eq!((episode.name.as_str(), episode.color, episode.order), ("The Episode", [255, 128, 0], 1));
+    assert_eq!(campaign_of(3), None, "a save of neither");
+    for (from, to) in [("The Episode", "The Game"), ("#FF8000", "orange")]
+    {
+        assert!(parse_progress(&campaigns.replace(from, to)).is_err(), "{to}");
+    }
+}

@@ -7,6 +7,7 @@ use crate::{HEADER_SIZE, TITLE_END, title_checksum};
 use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
 use crate::pso::{
     CHECKSUM_SEED, KIND_ARRAY, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, KIND_UNSIGNED,
+    KIND_VECTOR,
 };
 
 const SCRIPT_BLOCK: u32 = 0xb000_0001;
@@ -18,6 +19,7 @@ const MAP_VARIABLES: u32 = 0xb000_0006;
 /// What of the block of squares stands before the first.
 const UNCOVERED_BEFORE: usize = 3;
 const ENTRY_SIZE: usize = 96;
+const DOOR_SIZE: usize = 32;
 /// Space before the list, so its members need the 18-bit member offset.
 const SCRIPT_PADDING: usize = 0x1_2340;
 
@@ -39,6 +41,8 @@ pub(super) struct Fixture
     /// How much of each square of the map is uncovered. The pointer to them and
     /// their number stand in a block of their own.
     pub(super) uncovered: Vec<u8>,
+    /// The name and the place of each door.
+    pub(super) doors: Vec<(&'static str, [f32; 3])>,
 }
 
 impl Default for Fixture
@@ -61,6 +65,7 @@ impl Default for Fixture
             results: None,
             clock: None,
             uncovered: Vec::new(),
+            doors: Vec::new(),
         };
     }
 }
@@ -126,6 +131,20 @@ impl Fixture
             let bytes = [&[0; 4], &pointer.to_be_bytes()[..], &[0x7f; 4], &count.to_be_bytes(), &count.to_be_bytes()].concat();
             blocks.push(Block { name: MAP_VARIABLES, bytes });
             structures.push(Structure { name: MAP_VARIABLES, size: 16, members: vec![(member_hash("fogOfWar"), KIND_ARRAY, 4, 31)] });
+        }
+        if !self.doors.is_empty()
+        {
+            let name = member_hash("CSaveDoors__DoorState");
+            blocks.push(Block { name, bytes: self.door_block() });
+            structures.push(Structure {
+                name,
+                size: DOOR_SIZE,
+                members: vec![
+                    (member_hash("postion"), KIND_VECTOR, 0, 0),
+                    (member_hash("doorEnumHash"), KIND_INT, 16, 0),
+                    (member_hash("doorState"), KIND_INT, 24, 0),
+                ],
+            });
         }
         let mut body = b"PSIN\0\0\0\0\x70\x70\x70\x70\x70\x70\x70\x70".to_vec();
         let mut entries = Vec::new();
@@ -217,6 +236,20 @@ impl Fixture
         {
             bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
             bytes.extend_from_slice(&value.to_be_bytes());
+        }
+        return bytes;
+    }
+
+    fn door_block(&self) -> Vec<u8>
+    {
+        let mut bytes = Vec::new();
+        for (name, place) in &self.doors
+        {
+            let start = bytes.len();
+            bytes.extend(place.iter().flat_map(|coordinate| return coordinate.to_be_bytes()));
+            bytes.extend_from_slice(&[0; 4]);
+            bytes.extend_from_slice(&stat_hash(name).to_be_bytes());
+            bytes.resize(start + DOOR_SIZE, 0);
         }
         return bytes;
     }

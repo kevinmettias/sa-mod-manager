@@ -25,6 +25,8 @@ pub(crate) const KIND_INT: u8 = 0x05;
 /// The game's own blocks store some counts without a sign.
 pub(crate) const KIND_UNSIGNED: u8 = 0x06;
 pub(crate) const KIND_FLOAT: u8 = 0x07;
+/// Three floats and an unused word.
+pub(crate) const KIND_VECTOR: u8 = 0x09;
 pub(crate) const KIND_STRING: u8 = 0x0b;
 pub(crate) const KIND_STRUCTURE: u8 = 0x0c;
 pub(crate) const KIND_ARRAY: u8 = 0x0d;
@@ -142,6 +144,13 @@ impl<'a> Container<'a>
             .members(type_hash)?
             .into_iter()
             .find(|member| return member.name_hash == name_hash);
+    }
+
+    /// How many bytes one structure named by `type_hash` takes.
+    pub(crate) fn size(&self, type_hash: u32) -> Option<usize>
+    {
+        let at = self.structure_offset(type_hash)?.checked_add(4)?;
+        return usize::try_from(read_u32_be(self.body, at)?).ok();
     }
 
     /// The first block of structures named by `type_hash`.

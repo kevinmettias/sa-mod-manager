@@ -5,6 +5,7 @@ use eframe::egui;
 use super::BTreeMap;
 use super::panel_load::PanelLoad;
 use super::save_source::SavePlace;
+use crate::capabilities::progress::Campaign;
 use crate::workspace::{SaveReading, active_environment_root};
 use std::cell::RefCell;
 use std::path::Path;
@@ -15,6 +16,8 @@ const READ_AT_ONCE: usize = 4;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct SaveTitle
 {
+    /// Which story it belongs to, in a game that has several.
+    pub(crate) campaign: Option<Campaign>,
     /// What the game's own load menu shows, such as the last mission.
     pub(crate) name: Option<String>,
     /// The game's own percentage, with its sign.
@@ -91,6 +94,7 @@ impl SaveTitles
         self.load.start_if_behind(context, 0, move || {
             let titles = wanted.into_iter().map(|(key, place)| {
                 let title = SaveReading::of(&place, &codec_root).map_or_else(|_| return SaveTitle::default(), |reading| return SaveTitle {
+                    campaign: reading.campaign().cloned(),
                     name: reading.save_name().map(str::to_string),
                     percent: reading.game_percent_text().map(|percent| return format!("{percent}%")),
                     played: reading.played_text().map(|played| return format!("{played} played")),
@@ -111,7 +115,7 @@ mod tests
 
     fn title(name: Option<&str>, percent: Option<&str>) -> SaveTitle
     {
-        return SaveTitle { name: name.map(str::to_string), percent: percent.map(str::to_string), played: None };
+        return SaveTitle { name: name.map(str::to_string), percent: percent.map(str::to_string), ..SaveTitle::default() };
     }
 
     #[test]

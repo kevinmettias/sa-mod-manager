@@ -120,7 +120,7 @@ fn other_starts(ui: &mut egui::Ui, marker: &MapMarker) -> Option<MapAction>
                 let name = other.area.clone().unwrap_or_else(|| return format!("{x:.0}, {y:.0}"));
                 if ui.link(name).on_hover_text("Begin there instead, and go to that place").clicked()
                 {
-                    action = Some(MapAction::BeginAt(other.world));
+                    action = Some(MapAction::BeginAt { place: other.world, marker: MarkerKey::of(marker), goes_there: true });
                 }
             }
             if let Some(more) = marker.others.len().checked_sub(STARTS_NAMED).filter(|more| return *more > 0)

@@ -71,8 +71,9 @@ position = ["player.coords.x", "player.coords.y"]
 
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
-# the player is, `vigilante` starts in any police car, Roman gives `taxi_jobs` by
-# phone, and `friendships` grow wherever the player takes a friend.
+# the player is; an evening that raises `friendships` begins with a call too, and
+# only then does the friend say where he waits; and the weapons of
+# `tlad_war_weapons` and `tbogt_war_weapons` come by themselves.
 # Where one thing can be done at several places, its marker is at the first;
 # the section named above says which place each layer shows.
 
@@ -127,6 +128,18 @@ position = { codec = "gta-iv.pigeon-positions" }
 [[layer]]
 category = "most_wanted"
 position = { codec = "gta-iv.most-wanted-positions" }
+
+# All fares begin at the cab depot, where Roman's cab waits.
+[[layer]]
+category = "taxi_jobs"
+position = { codec = "gta-iv.taxi-job-positions" }
+shared = true
+
+# Any police car will do. These are the police stations where the game parks some.
+[[layer]]
+category = "vigilante"
+position = { codec = "gta-iv.vigilante-positions" }
+shared = true
 
 # The Lost and Damned
 

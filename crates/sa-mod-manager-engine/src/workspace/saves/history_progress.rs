@@ -2,6 +2,7 @@
 //! the checklist, save by save, with what was done between two of them.
 
 use crate::capabilities::progress::{
+    Campaign,
     ChangedItem, ChecklistKind, Evaluated, ManualMarks, NeededPart, ProgressLayout, ProgressReport, SaveChecklist,
     SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist,
 };
@@ -75,6 +76,12 @@ impl SaveReading
     pub fn played_text(&self) -> Option<String>
     {
         return self.report.played_text();
+    }
+
+    /// Which story the save belongs to, in a game that has several.
+    pub fn campaign(&self) -> Option<&Campaign>
+    {
+        return self.report.campaign.as_ref();
     }
 
     /// What the game calls the save, when its package says.
