@@ -5,7 +5,7 @@ use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{ListLine, list_lines, titled_card, told};
-use super::{human_bytes, human_datetime};
+use super::{human_bytes, local_datetime};
 use crate::theme::colors;
 
 impl ManagerWindow
@@ -41,7 +41,7 @@ impl ManagerWindow
                             wanted = Some(version.key.clone());
                         }
                     });
-                    response.on_hover_text(format!("{}\n{}", human_datetime(version.captured_unix), version.key));
+                    response.on_hover_text(format!("{}\n{}", local_datetime(version.captured_unix), version.key));
                 }
             });
         });

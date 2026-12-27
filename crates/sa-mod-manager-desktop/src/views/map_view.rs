@@ -13,6 +13,7 @@ use super::save_picker::PickerStatus;
 mod canvas;
 mod category_list;
 mod closed_areas;
+mod floating_windows;
 mod ground_overlays;
 mod hidden_list;
 mod hover_card;

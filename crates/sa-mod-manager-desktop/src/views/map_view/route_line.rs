@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
+use super::floating_windows::ROUTE_BAR;
 use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
@@ -188,7 +189,7 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
     let middle = pos2(canvas.center().x, canvas.bottom() - BAR_MARGIN);
     // The zoom buttons stand in the corner; as much stays free on the left.
     let width = canvas.width() - 2.0 * BAR_SIDE_ROOM;
-    egui::Area::new(egui::Id::new("map_route_bar")).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
+    egui::Area::new(egui::Id::new(ROUTE_BAR)).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
         ui.set_max_width(width);
         floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
             // What does not fit beside the rest gets a line of its own, so that no

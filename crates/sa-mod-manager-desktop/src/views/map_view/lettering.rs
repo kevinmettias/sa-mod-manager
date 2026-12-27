@@ -77,10 +77,12 @@ pub(super) fn covered_share(area: Rect, covered: &[Rect]) -> f32
 }
 
 /// Where a name of `letters` size stands best in a district of `size`: in the
-/// middle, or as near to it as marks leave room. A district whose middle is under
+/// middle, or as near to it as marks leave room, and whole on the canvas. A district whose middle is under
 /// another name has none: it is a part of the place that is named there.
-fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], obstacles: &Obstacles, most: f32) -> Option<Rect>
+fn free_place(canvas: Rect, middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], obstacles: &Obstacles, most: f32) -> Option<Rect>
 {
+    // A little less than what it slides along with, which is not exact.
+    let whole = canvas.shrink(PLATE_ROOM - 1.0);
     let is_under_plate = |area: Rect| return obstacles.plates.iter().any(|plate| return plate.intersects(area.expand(PLATE_ROOM)));
     let is_free = |area: Rect| return !taken.iter().any(|other| return other.intersects(area.expand(NAME_ROOM)));
     if !is_free(Align2::CENTER_CENTER.anchor_size(middle, letters))
@@ -94,7 +96,7 @@ fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect
         {
             let is_inside = aside.abs() <= size.x * NAME_REACH && down.abs() <= size.y * NAME_REACH;
             let area = Align2::CENTER_CENTER.anchor_size(pos2(middle.x + aside, middle.y + down), letters);
-            if !is_inside || !is_free(area) || is_under_plate(area)
+            if !is_inside || !whole.contains_rect(area) || !is_free(area) || is_under_plate(area)
             {
                 continue;
             }
@@ -117,7 +119,7 @@ fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect
 fn whole_on(canvas: Rect, middle: Pos2, letters: egui::Vec2) -> Pos2
 {
     let room = canvas.shrink(PLATE_ROOM).shrink2(vec2(letters.x / 2.0, letters.y / 2.0));
-    // A canvas narrower than the name has no such place.
+    // A canvas narrower than the name has no such place, and gets no name.
     let along = |middle: f32, room: egui::Rangef| return if room.min <= room.max { room.clamp(middle) } else { middle };
     return pos2(along(middle.x, room.x_range()), along(middle.y, room.y_range()));
 }
@@ -160,7 +162,7 @@ pub(super) fn draw_district_names(
         }
         let most = if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
         let middle = whole_on(canvas, middle, galley.size());
-        let Some(area) = free_place(middle, size, galley.size(), &taken, obstacles, most) else
+        let Some(area) = free_place(canvas, middle, size, galley.size(), &taken, obstacles, most) else
         {
             continue;
         };
@@ -251,6 +253,10 @@ mod tests
         let beside = written_around(&at_the_edge, SCREEN, &Obstacles { marks: Vec::new(), plates: vec![button] });
         assert!(beside.iter().all(|(_, area)| return !area.intersects(button)), "{beside:?} is under {button:?}");
         assert_eq!(beside.len(), 1, "there is room beside the button");
+        // A high bar leaves room only beyond the edge.
+        let bar = Rect::from_min_size(pos2(area.center().x, 0.0), vec2(300.0, SCREEN.height()));
+        let pressed = written_around(&at_the_edge, SCREEN, &Obstacles { marks: Vec::new(), plates: vec![bar] });
+        assert!(pressed.iter().all(|(_, area)| return SCREEN.contains_rect(*area)), "{pressed:?} is cut off");
     }
 
     #[test]

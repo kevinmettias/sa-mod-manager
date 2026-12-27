@@ -4,7 +4,7 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::chips::choice;
-use super::human_datetime;
+use super::local_datetime;
 use super::icons::{Icon, Weight, labeled_button};
 use super::moments::ago;
 use super::page_columns::{PageColumn, page_columns};
@@ -117,7 +117,7 @@ impl ManagerWindow
         let response = line.show(ui, |ui| {
             ui.label(theme::muted(ui, ago(event.created_unix)));
         });
-        response.on_hover_text(format!("{}, {}\n{}", event.kind, human_datetime(event.created_unix), event.detail));
+        response.on_hover_text(format!("{}, {}\n{}", event.kind, local_datetime(event.created_unix), event.detail));
     }
 
     /// The name a mod is shown by. One that is no longer here has only its id.
@@ -166,7 +166,7 @@ impl ManagerWindow
                             let color = if count == 0 { colors(ui).faint } else { colors(ui).text };
                             figure_cell(ui, egui::RichText::new(count.to_string()).color(color));
                         }
-                        ui.label(theme::muted(ui, ago(row.last_seen_unix))).on_hover_text(human_datetime(row.last_seen_unix));
+                        ui.label(theme::muted(ui, ago(row.last_seen_unix))).on_hover_text(local_datetime(row.last_seen_unix));
                         ui.end_row();
                     }
                 });

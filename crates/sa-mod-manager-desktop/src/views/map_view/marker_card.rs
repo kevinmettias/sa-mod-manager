@@ -5,6 +5,7 @@ use eframe::egui::{self, CornerRadius, pos2, vec2};
 use super::MapAction;
 use super::category_list::shortened_line;
 use super::closed_areas::closed_strip;
+use super::floating_windows::MARKER_CARD;
 use super::hover_card::{closed_unsaid, own_part};
 use super::markers::look_of;
 use super::place::Place;
@@ -61,7 +62,7 @@ pub(super) fn marker_card(
     let right = canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE;
     let corner = pos2(right, canvas.top() + CARD_MARGIN);
     let height = (canvas.height() - 2.0 * CARD_MARGIN - FRAME_ROOM).max(LEAST_HEIGHT);
-    let area = egui::Area::new(egui::Id::new("map_marker_card")).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner);
+    let area = egui::Area::new(egui::Id::new(MARKER_CARD)).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner);
     let shown = area.show(ui.ctx(), |ui| {
         let frame = floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);

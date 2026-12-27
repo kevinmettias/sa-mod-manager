@@ -106,9 +106,9 @@ pub(super) struct TurfLegend<'m>
     words: Vec<(Option<&'m Gang>, Arc<egui::Galley>)>,
 }
 
-/// Lay the legend out. A narrow map has no room for it; the list of what is
-/// drawn has the same.
-pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territories: &'m Territories, canvas: Rect) -> Option<TurfLegend<'m>>
+/// Lay the legend out, standing on `floor`. A narrow map has no room for it;
+/// the list of what is drawn has the same.
+pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territories: &'m Territories, canvas: Rect, floor: f32) -> Option<TurfLegend<'m>>
 {
     let style = ui.style();
     let words: Vec<_> = territories
@@ -129,7 +129,7 @@ pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territorie
     {
         return None;
     }
-    let middle = pos2(canvas.center().x, canvas.bottom() - OVERLAY_MARGIN - LEGEND_HEIGHT / 2.0);
+    let middle = pos2(canvas.center().x, floor - OVERLAY_MARGIN - LEGEND_HEIGHT / 2.0);
     return Some(TurfLegend { plate: Rect::from_center_size(middle, vec2(width, LEGEND_HEIGHT)), words });
 }
 

@@ -10,7 +10,7 @@ use super::icons::{Icon, Weight, labeled_button};
 use super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
 use super::{
     ANALYSIS_NOTES_MAX_HEIGHT, BTreeSet, ContentEntry, EffectiveDisplay, MOD_COLORS, ManualStepTarget, ProviderDifference,
-    ReadmeOrderEntry, compose_command_line, human_bytes, human_datetime, is_documentation_target, key_value_of_line, log_warn,
+    ReadmeOrderEntry, compose_command_line, human_bytes, local_datetime, is_documentation_target, key_value_of_line, log_warn,
     option_tree_lines, pair_lines_by_key, protected_target_kind_for_context,
 };
 

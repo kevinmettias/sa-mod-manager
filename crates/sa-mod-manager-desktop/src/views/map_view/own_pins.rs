@@ -5,6 +5,7 @@ use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::shortened_line;
+use super::floating_windows::PIN_CARD;
 use super::marker_card::{CARD_MARGIN, CARD_WIDTH, card_head};
 use super::marker_list::ROW_HEIGHT;
 use super::super::cards::floating_frame;
@@ -129,7 +130,7 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
 {
     let mut action = None;
     let corner = pos2(canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE, canvas.top() + CARD_MARGIN);
-    egui::Area::new(egui::Id::new("map_pin_card")).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner).show(ui.ctx(), |ui| {
+    egui::Area::new(egui::Id::new(PIN_CARD)).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner).show(ui.ctx(), |ui| {
         floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);
             let mut changed = pin.clone();

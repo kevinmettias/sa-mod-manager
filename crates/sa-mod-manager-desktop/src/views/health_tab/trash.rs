@@ -6,7 +6,7 @@ use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
 use super::super::page_parts::{ListLine, told};
-use super::{human_bytes, human_datetime};
+use super::{human_bytes, local_datetime};
 use crate::theme::colors;
 
 /// Trash batches listed in the Health tab before the list is truncated.
@@ -55,7 +55,7 @@ impl ManagerWindow
                     restore = Some(batch.name.clone());
                 }
             });
-            response.on_hover_text(human_datetime(batch.created_unix));
+            response.on_hover_text(local_datetime(batch.created_unix));
         }
         let hidden_batches = self.trash_batches.len().saturating_sub(TRASH_VISIBLE_BATCHES);
         if hidden_batches > 0
