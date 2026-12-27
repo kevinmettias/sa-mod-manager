@@ -7,6 +7,7 @@ use super::super::preferences::UiPreferences;
 use super::super::state::UiTab;
 use egui::Key;
 use super::ManagerWindow;
+use super::graphics_memory::{give_back_unshown, give_focus_back, is_out_of_sight, keep_focus};
 
 /// Throttle preference writes so dragging the window edge cannot flood the disk;
 /// discrete changes (tab, profile, folder) still persist within this window.
@@ -128,8 +129,9 @@ impl eframe::App for ManagerWindow
         }
     }
 
-    fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame)
+    fn update(&mut self, context: &egui::Context, frame: &mut eframe::Frame)
     {
+        give_back_unshown(frame);
         crate::theme::apply(context, self.dark_mode);
         self.handle_shortcuts(context);
         self.poll_task();
@@ -147,6 +149,13 @@ impl eframe::App for ManagerWindow
         self.watch_content(context);
         context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
+        // A window that is drawn for a picture of it goes on in any case.
+        if self.capture.is_none() && is_out_of_sight(context)
+        {
+            keep_focus(context);
+            return;
+        }
+        give_focus_back(context);
         let colors = crate::theme::Colors::of(&context.style().visuals);
         self.toolbar(context);
         self.error_banner(context);
@@ -181,6 +190,7 @@ impl eframe::App for ManagerWindow
         self.managed_launch_modal(context);
         self.vault_choice_modal(context);
         self.persist_preferences_if_changed(context);
+        self.map_panel.textures.let_go_unused();
         self.tick_capture(context);
     }
 

@@ -83,6 +83,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
             .with_active(false)
             .with_taskbar(false),
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: super::graphics_memory::sparing_graphics(),
         ..Default::default()
     };
     let outcome = CaptureOutcome::default();

@@ -21,6 +21,7 @@ mod panel_load;
 mod health_check;
 mod completion_panel;
 mod area_part;
+mod graphics_memory;
 mod map_closed;
 mod map_overlays;
 mod map_panel;
@@ -167,10 +168,11 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
     let window_size = preferences.window_size();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_inner_size(window_size),
-        // Use the wgpu backend (DirectX 12 on Windows) instead of glow/OpenGL:
+        // Use the wgpu backend (Vulkan on Windows) instead of glow/OpenGL:
         // OpenGL context creation aborts the process on some Windows driver
         // setups, whereas wgpu is far more broadly compatible.
         renderer: eframe::Renderer::Wgpu,
+        wgpu_options: self::graphics_memory::sparing_graphics(),
         ..Default::default()
     };
     let handoff = match opener
