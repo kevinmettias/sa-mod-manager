@@ -10,6 +10,7 @@ use super::game_gain::{Adds, AddsSchema, check_points};
 use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
+use super::prices::Prices;
 use super::skills::Skills;
 use super::story::Story;
 
@@ -110,6 +111,8 @@ pub struct ProgressLayout
     pub(super) story: Option<Story>,
     /// How to train the skills, in a package that has a `skills.toml`.
     pub(super) skills: Option<Skills>,
+    /// What the items cost, in a package that has a `prices.toml`.
+    pub(super) prices: Option<Prices>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -281,6 +284,7 @@ pub fn parse_progress_with_codecs(
         game_percents,
         story: None,
         skills: None,
+        prices: None,
     };
     layout.use_game_percent(first);
     return Ok(layout);

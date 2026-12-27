@@ -198,6 +198,10 @@ fn print_for_people(
         {
             println!("  {note}");
         }
+        if let Some(list) = report.story.as_ref().and_then(|story| return story.shopping_list(&category.id))
+        {
+            println!("  {}", list.in_words());
+        }
         for item in &category.missing_items
         {
             println!("  missing {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id));

@@ -657,6 +657,10 @@ fn category_head(
             ui.label(theme::muted(ui, as_sentence(reason)));
         });
     }
+    if let Some(list) = checklist.report.story.as_ref().and_then(|story| return story.shopping_list(&report.id))
+    {
+        ui.label(theme::muted(ui, as_sentence(&list.in_words())));
+    }
     if listed.is_empty()
     {
         return None;

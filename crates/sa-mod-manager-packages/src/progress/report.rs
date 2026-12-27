@@ -5,6 +5,7 @@ use crate::save_layout::annotated::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::companions::Companions;
 use super::marks::ManualMarks;
+use super::prices::Prices;
 use super::save_fields::{ElementIndexKey, SaveFields};
 use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
 use super::schema::{GamePercentExtract, PlayTimeUnit, ProgressCategory, ProgressItem, ProgressLayout};
@@ -193,6 +194,7 @@ pub(super) fn evaluate_with_companions(
     if let Some(story) = &mut story
     {
         story.ask_for_training(&skills);
+        story.ask_for_money(progress.prices.as_ref().map(|prices| return prices.in_save(&fields)).unwrap_or_default());
     }
     return ProgressReport {
         package: annotated.package.clone(),
@@ -214,8 +216,9 @@ fn searched_arrays<'a>(
     companion: Option<&str>,
 ) -> BTreeSet<ElementIndexKey<'a>>
 {
-    // The events of the story are read from the save itself.
+    // The events of the story and what a price asks for are read from the save itself.
     let events = progress.story.iter().filter(|_| return companion.is_none()).flat_map(Story::states);
+    let prices = progress.prices.iter().filter(|_| return companion.is_none()).flat_map(Prices::states);
     return progress
         .categories
         .iter()
@@ -227,6 +230,7 @@ fn searched_arrays<'a>(
         })
         .flatten()
         .chain(events)
+        .chain(prices)
         .filter_map(ItemState::searched_array)
         .collect();
 }

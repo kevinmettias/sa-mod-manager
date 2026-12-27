@@ -100,6 +100,7 @@ impl WindowSchema
             call: self.call.clone(),
             place: self.place.clone(),
             needs: self.needs.clone(),
+            price: None,
             training: Vec::new(),
             reward: self.reward.clone(),
             risk: None,

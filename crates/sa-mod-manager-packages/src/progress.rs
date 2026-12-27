@@ -16,6 +16,7 @@ mod mark_schema;
 mod marking;
 mod marks;
 mod needed;
+mod prices;
 mod report;
 mod save_fields;
 mod save_states;
@@ -45,12 +46,13 @@ pub use self::marking::{
 };
 pub use self::marks::ManualMarks;
 pub use self::needed::NeededPart;
+pub use self::prices::{Price, ShoppingList};
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;
 pub use self::skills::{SkillGoal, SkillStanding, Training, time_in_words, train_next};
 pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
-pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, Waiting, WhenRow, item_key};
+pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, LowSkill, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, Waiting, WhenRow, item_key};
 
 /// One save to check, with the place its companion files are read from.
 pub struct SaveToCheck<'a>
@@ -202,6 +204,11 @@ fn read_progress(
     {
         progress.skills = Some(self::skills::parse_skills(&read(&skills)?, &progress).map_err(in_package)?);
     }
+    let prices = record.directory.join("prices.toml");
+    if prices.is_file()
+    {
+        progress.prices = Some(self::prices::parse_prices(&read(&prices)?, &progress).map_err(in_package)?);
+    }
     return Ok(Some(progress));
 }
 
@@ -230,6 +237,16 @@ pub(crate) fn check_skills(skills: &str, checklist: &str) -> Result<(), AppError
     return match parse_progress_with_codecs(checklist, None, None)
     {
         Ok(progress) => self::skills::parse_skills(skills, &progress).map(drop),
+        Err(_) => Ok(()),
+    };
+}
+
+/// Whether a `prices.toml` fits its `progress.toml`, as [`check_story`] does.
+pub(crate) fn check_prices(prices: &str, checklist: &str) -> Result<(), AppError>
+{
+    return match parse_progress_with_codecs(checklist, None, None)
+    {
+        Ok(progress) => self::prices::parse_prices(prices, &progress).map(drop),
         Err(_) => Ok(()),
     };
 }

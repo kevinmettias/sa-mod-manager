@@ -1,0 +1,59 @@
+# What the properties cost, from the for-sale signs that the game's script puts
+# up. A save has the price of each sign that is up, and they agree.
+
+sign = "$"
+
+[[purse]]
+field = "player_info.money"
+
+[[price]]
+items = [
+    "properties/pirates-in-mens-pants", "properties/the-camels-toe", "properties/old-venturas-strip",
+    "properties/the-clowns-pocket",
+]
+costs = 6000
+
+[[price]]
+items = [
+    "properties/verdant-bluffs", "properties/verona-beach", "properties/jefferson", "properties/willowfield",
+    "properties/blueberry", "properties/creek",
+]
+costs = 10000
+
+[[price]]
+items = [
+    "properties/angel-pine", "properties/paradiso", "properties/chinatown", "properties/doherty",
+    "properties/el-quebrados", "properties/tierra-robada", "properties/rockshore-west",
+]
+costs = 20000
+
+[[price]]
+items = [
+    "properties/santa-maria-beach", "properties/fort-carson", "properties/whitewood-estates",
+    "properties/redsands-west", "properties/zeros-rc-shop",
+]
+costs = 30000
+
+[[price]]
+items = ["properties/palomino-creek"]
+costs = 35000
+
+[[price]]
+items = ["properties/dillimore", "properties/hashbury"]
+costs = 40000
+
+[[price]]
+items = ["properties/queens", "properties/prickle-pine", "properties/wang-cars-showroom"]
+costs = 50000
+
+[[price]]
+items = ["properties/verdant-meadows-airfield"]
+costs = 80000
+
+[[price]]
+items = ["properties/whetstone", "properties/calton-heights"]
+costs = 100000
+
+[[price]]
+items = ["properties/mulholland"]
+costs = 120000

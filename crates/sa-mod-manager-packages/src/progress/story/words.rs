@@ -1,6 +1,7 @@
 //! The standing of an item in words, as the checklist, the map and the command
 //! line show it.
 
+use super::super::prices::Price;
 use super::standing::{Availability, Ending, ItemStanding, MissedBy, Waiting};
 
 /// One row of a table that says when something can be done.
@@ -116,7 +117,7 @@ impl ItemStanding
         {
             Availability::Now { ends: None } => match self.facts.training.as_slice()
             {
-                [] => None,
+                [] => self.facts.price.as_ref().and_then(Price::missing_in_words),
                 [one] => Some(format!("train {} first", one.name)),
                 [first, rest @ ..] => Some(format!("train {} and {} more first", first.name, rest.len())),
             },
@@ -132,6 +133,12 @@ impl ItemStanding
             }),
             Availability::Missed { .. } => Some("missed".to_string()),
         };
+    }
+
+    /// Whether nothing has to be earned for it first: neither money nor a skill.
+    pub fn is_within_reach(&self) -> bool
+    {
+        return self.facts.training.is_empty() && self.facts.price.as_ref().is_none_or(|price| return price.missing().is_none());
     }
 
     /// Whether there is more to tell than that it can be done now.

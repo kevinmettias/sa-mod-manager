@@ -960,7 +960,6 @@ reward = "The car thefts, and later the export board"
 [[available]]
 items = ["properties/verdant-meadows-airfield"]
 after = ["missions_desert/verdant-meadows"]
-needs = ["$80,000"]
 note = "The story goes on only when you have bought it."
 
 # ------------

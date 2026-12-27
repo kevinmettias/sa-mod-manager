@@ -25,12 +25,13 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
             _ => path = Some(PathBuf::from(argument)),
         }
     }
-    let (path, bytes) = match path
+    let (path, bytes, place) = match path
     {
         Some(path) =>
         {
             let bytes = fs::read(&path).map_err(|err| AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-            (path, bytes)
+            let place = path.display().to_string();
+            (path, bytes, place)
         }
         None =>
         {
@@ -38,7 +39,9 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
             let save = resolve_default_save(&root)?
                 .ok_or_else(|| return AppError::Usage("no save of the active profile was found; name the save file to read".to_string()))?;
             game = Some(root);
-            (save.path, save.bytes)
+            // A save set keeps its saves apart from the game's folder.
+            let place = save.place();
+            (save.path, save.bytes, place)
         }
     };
     let (route, held) = match resolve_save_command_route(&path, &bytes, game.as_deref())?
@@ -66,7 +69,7 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
         }
     };
     // Asked of the layout in both cases: only it knows the checksum of every game.
-    let place = route.interpret(&bytes)?.place_in_words(path.display().to_string());
+    let place = route.interpret(&bytes)?.place_in_words(place);
     let package = route.package.id;
     let sheet = sheet_of_package(&package)?
         .ok_or_else(|| return AppError::Usage(format!("the package `{package}` names no values; `saves layout` lists every field")))?

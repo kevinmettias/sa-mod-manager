@@ -37,7 +37,7 @@ full path of the program if it is not on your `PATH`.
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
-   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`save-editor.toml`](#save-editortoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`world-map.toml`](#world-maptoml)
+   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`save-editor.toml`](#save-editortoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`prices.toml`](#pricestoml), [`world-map.toml`](#world-maptoml)
    - Modules: [`codecs.toml`](#codecstoml), [`plugins.toml`](#pluginstoml)
 5. [Modules](#5-modules)
    - [What a module exports](#what-a-module-exports)
@@ -558,7 +558,7 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml`, `prices.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -1984,6 +1984,44 @@ until = ["schools/diving"]
 
 Take the gains from the game's own files or scripts and say in a comment where they are from. How many hits or
 laps a minute brings is an estimate: put the time to get there and to begin again into it.
+
+### `prices.toml`
+
+Capability `prices`. What the things of the checklist cost, and which money in the save pays for them. It needs
+a `progress.toml`, and a `story.toml`, which says when each thing is for sale. With it an item says what it
+costs and what the player has, "Costs: $30,000, and you have $5,860", has "$24,140 short" beside its name while
+that is too little, and its category says what the rest of it costs in all.
+
+An unknown field is an error in this file, and so is an item that the checklist does not have.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `sign` | string | **required** | What stands before an amount, such as `$`. |
+| `[[purse]] field` | field path | **required** | The save field that holds the money. At least one purse. Where the save counts cents, the field needs its `scale` in `save-layout.toml`. |
+| `[[purse]] name` | string | – | Whose money it is. Needed, and different, for more than one purse. |
+| `[[price]] items` | list of `category/item` | **required** | What has this price. |
+| `[[price]] costs` | number | **required** | The price, above 0. |
+| `[[price]] buyers` | list of purse names | all of them | Who can buy it. The user reads of the one who has the most. |
+| `[[price]] only_if` | state, as in `progress.toml` | – | This price counts only in a save that shows this, such as the records of a mod. It has to stand after the usual price of the item, which it replaces. |
+
+```toml
+# prices.toml
+sign = "$"
+
+[[purse]]
+field = "player.cash"
+
+[[price]]
+items = ["cribs/harbour-loft", "cribs/lighthouse"]
+costs = 25000
+
+[[price]]
+items = ["cribs/lighthouse"]
+costs = 30000
+only_if = { array = "mods", where = { field = "id", equals = 7 }, field = "id", equals = 7 }
+```
+
+Take the prices from the game's own files or scripts and say in a comment where they are from.
 
 ### `world-map.toml`
 

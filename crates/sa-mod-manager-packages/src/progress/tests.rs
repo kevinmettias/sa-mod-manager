@@ -7,6 +7,7 @@ mod game_gain;
 mod item_names;
 mod marking;
 mod needed;
+mod prices;
 mod searched_elements;
 mod skills;
 

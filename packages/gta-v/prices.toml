@@ -1,0 +1,85 @@
+# What the properties cost, and who can buy them, from the game's scripts. The
+# Vanilla Unicorn is not for sale.
+
+sign = "$"
+
+[[purse]]
+name = "Michael"
+field = "michael.cash"
+
+[[purse]]
+name = "Franklin"
+field = "franklin.cash"
+
+[[purse]]
+name = "Trevor"
+field = "trevor.cash"
+
+[[price]]
+items = ["properties/property-bar-hen-house"]
+costs = 80000
+
+[[price]]
+items = ["properties/property-arms-trafficking"]
+costs = 150000
+buyers = ["Trevor"]
+
+[[price]]
+items = ["properties/property-towing-impound"]
+costs = 150000
+buyers = ["Franklin"]
+
+[[price]]
+items = ["properties/property-taxi-lot"]
+costs = 200000
+buyers = ["Franklin"]
+
+[[price]]
+items = ["properties/property-weed-shop"]
+costs = 204000
+buyers = ["Franklin"]
+
+[[price]]
+items = ["properties/property-sonar-collections"]
+costs = 250000
+
+[[price]]
+items = ["properties/property-car-scrap-yard"]
+costs = 275000
+
+[[price]]
+items = ["properties/property-car-mod-shop"]
+costs = 349000
+buyers = ["Franklin"]
+
+[[price]]
+items = ["properties/property-bar-hookies"]
+costs = 600000
+buyers = ["Michael", "Franklin"]
+
+[[price]]
+items = ["properties/property-bar-pitchers"]
+costs = 750000
+
+[[price]]
+items = ["properties/property-bar-tequilala"]
+costs = 2000000
+
+[[price]]
+items = ["properties/property-cinema-vinewood"]
+costs = 10000000
+buyers = ["Michael"]
+
+[[price]]
+items = ["properties/property-cinema-downtown"]
+costs = 20000000
+buyers = ["Michael"]
+
+[[price]]
+items = ["properties/property-cinema-morningwood"]
+costs = 30000000
+buyers = ["Michael"]
+
+[[price]]
+items = ["properties/property-golf-club"]
+costs = 150000000

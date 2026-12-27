@@ -4,6 +4,7 @@
 use crate::prelude::*;
 use super::{EventStates, Facts, People, Story, StoryPart, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
+use super::super::prices::{Price, ShoppingList};
 use super::super::report::CategoryProgress;
 use super::super::schema::ProgressLayout;
 use super::super::skills::SkillStanding;
@@ -312,6 +313,31 @@ impl StoryStanding
                 }
             }
         }
+    }
+
+    /// Tell at each item what it costs.
+    pub(in crate::progress) fn ask_for_money(&mut self, prices: BTreeMap<String, Price>)
+    {
+        for (key, price) in prices
+        {
+            if let Some(item) = self.items.get_mut(&key)
+            {
+                item.facts.price = Some(price);
+            }
+        }
+    }
+
+    /// What everything of a category that can still be bought costs; nothing
+    /// when nothing of it is for sale.
+    pub fn shopping_list(&self, category: &str) -> Option<ShoppingList>
+    {
+        let is_of_category = |key: &str| return key.split_once('/').is_some_and(|(of, _)| return of == category);
+        let prices = self
+            .items
+            .iter()
+            .filter(|(key, item)| return is_of_category(key) && !matches!(item.availability, Availability::Missed { .. }))
+            .filter_map(|(_, item)| return item.facts.price.as_ref());
+        return ShoppingList::of(prices);
     }
 
     /// Who gives the player an item, done or not.

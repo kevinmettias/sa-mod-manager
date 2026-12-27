@@ -96,7 +96,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   the story, and about how long it takes to the maximum.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
-  shows what each part of the story adds; "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
+  shows what each part of the story adds. What is for sale says what it costs and how much you are short of it.
+  "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
   mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; a click shows it on the map,

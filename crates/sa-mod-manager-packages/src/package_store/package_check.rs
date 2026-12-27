@@ -320,6 +320,7 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "progress" => super::parse_toml_table(path).map(drop),
         "story" => read_beside_checklist(directory, path, "story.toml", crate::progress::check_story),
         "skills" => read_beside_checklist(directory, path, "skills.toml", crate::progress::check_skills),
+        "prices" => read_beside_checklist(directory, path, "prices.toml", crate::progress::check_prices),
         _ => Ok(()),
     };
 }

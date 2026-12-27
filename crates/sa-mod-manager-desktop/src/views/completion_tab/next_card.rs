@@ -11,6 +11,7 @@ use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
 use super::super::super::theme::{self, colors};
+use crate::capabilities::progress::ItemStanding;
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 
 const ROW_HEIGHT: f32 = 44.0;
@@ -28,23 +29,39 @@ pub(super) struct Narrowed<'a>
 struct NextItem<'a>
 {
     item: &'a ListedItem,
+    /// Its place in the list.
+    at: usize,
     /// How many others of its category can be done now.
     others: usize,
 }
 
-/// The first item of each category, in the order of the list.
+/// The first item of each category, in the order of the list. One that needs more
+/// money or skill than the save has gives way to one that does not, and a category
+/// without any such item stands at the end.
 fn first_of_each_kind(items: &[ListedItem]) -> Vec<NextItem<'_>>
 {
     let mut firsts: Vec<NextItem<'_>> = Vec::new();
-    for item in items
+    for (at, item) in items.iter().enumerate()
     {
-        match firsts.iter_mut().find(|first| return first.item.category_id == item.category_id)
+        let Some(first) = firsts.iter_mut().find(|first| return first.item.category_id == item.category_id)
+        else
         {
-            Some(first) => first.others = first.others.saturating_add(1),
-            None => firsts.push(NextItem { item, others: 0 }),
+            firsts.push(NextItem { item, at, others: 0 });
+            continue;
+        };
+        first.others = first.others.saturating_add(1);
+        if !is_within_reach(first.item) && is_within_reach(item)
+        {
+            (first.item, first.at) = (item, at);
         }
     }
+    firsts.sort_by_key(|first| return (!is_within_reach(first.item), first.at));
     return firsts;
+}
+
+fn is_within_reach(item: &ListedItem) -> bool
+{
+    return item.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
 }
 
 /// Everything that can be done now, the nearest first.
@@ -197,6 +214,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::{Availability, Facts, LowSkill};
     use crate::capabilities::world_map::MarkerState;
 
     fn item(category: &str, name: &str) -> ListedItem
@@ -221,5 +239,19 @@ mod tests
         let items = [item("jumps", "Quay"), item("races", "Harbour"), item("jumps", "Hill"), item("jumps", "Bridge")];
         let firsts: Vec<(&str, usize)> = first_of_each_kind(&items).iter().map(|next| return (next.item.name.as_str(), next.others)).collect();
         assert_eq!(firsts, [("Quay", 2), ("Harbour", 0)]);
+    }
+
+    #[test]
+    fn what_needs_more_skill_gives_way_to_what_does_not()
+    {
+        let too_hard = |category: &str, name: &str| {
+            let training = vec![LowSkill { name: "Driving".to_string(), from: 100, to: 200, seconds: None }];
+            let facts = Facts { training, ..Facts::default() };
+            let standing = ItemStanding { availability: Availability::Now { ends: None }, facts, name: name.to_string(), category: category.to_string() };
+            return ListedItem { standing: Some(standing), ..item(category, name) };
+        };
+        let items = [too_hard("races", "8-Track"), too_hard("schools", "Slalom"), item("jumps", "Quay"), item("races", "Harbour")];
+        let firsts: Vec<(&str, usize)> = first_of_each_kind(&items).iter().map(|next| return (next.item.name.as_str(), next.others)).collect();
+        assert_eq!(firsts, [("Quay", 0), ("Harbour", 1), ("Slalom", 0)]);
     }
 }

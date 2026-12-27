@@ -500,6 +500,16 @@ field. From it, the save and the story the engine works out for each skill
 done now. The gains are the games' own; how many hits or laps a minute brings is an estimate, so every time is
 told as "about". Saints Row 2 and GTA IV have nothing to train this way.
 
+### Prices (`prices.toml`)
+
+A house that is for sale can be bought now, but only with the money for it. `prices.toml` has what the 32
+properties of San Andreas, 15 of the 16 in GTA V and 11 cribs of Saints Row 2 cost, who can buy them, and the
+field with the money. So each says "Costs: $30,000, and you have $5,860", and "$24,140 short" stands beside its
+name; the category says what the rest costs in all. Gentlemen of the Row sells four cribs at another price,
+which counts in a save that has its records. The figures are from the games' own files and scripts; those of the
+six San Andreas houses that are for sale at the start were also compared with the signs in a save. GTA IV sells
+nothing that is on its checklist. [Writing a package](../package-authors.md#pricestoml) has every field.
+
 ### Maps (`world-map.toml`)
 
 ```toml

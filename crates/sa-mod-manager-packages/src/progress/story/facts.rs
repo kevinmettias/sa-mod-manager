@@ -2,6 +2,7 @@
 //! at what hour, who calls, what it needs. What fits none of these is its note.
 
 use crate::prelude::*;
+use super::super::prices::Price;
 use super::super::skills::time_in_words;
 
 /// What a fact is about, in the order in which facts are told.
@@ -12,6 +13,7 @@ pub enum FactKind
     Call,
     Place,
     Needs,
+    Price,
     Training,
     Reward,
     Risk,
@@ -28,6 +30,7 @@ impl FactKind
             Self::Call => "Call",
             Self::Place => "Where",
             Self::Needs => "Needs",
+            Self::Price => "Costs",
             Self::Training => "Train first",
             Self::Reward => "Reward",
             Self::Risk => "Careful",
@@ -50,6 +53,9 @@ pub struct Facts
     /// What the player must have or bring, besides what the story asks for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub needs: Vec<String>,
+    /// What it costs, and how much of that this save holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price: Option<Price>,
     /// The skills that are too low for it in this save.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub training: Vec<LowSkill>,
@@ -101,6 +107,7 @@ impl Facts
             (FactKind::Call, self.call.clone()),
             (FactKind::Place, self.place.clone()),
             (FactKind::Needs, needs),
+            (FactKind::Price, self.price.as_ref().map(Price::in_words)),
             (FactKind::Training, (!training.is_empty()).then(|| return training.join("; "))),
             (FactKind::Reward, self.reward.clone()),
             (FactKind::Risk, self.risk.clone()),

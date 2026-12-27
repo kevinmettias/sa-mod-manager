@@ -1,0 +1,52 @@
+# What the cribs cost, from cribs.xtbl. The other cribs come with a mission.
+
+sign = "$"
+
+[[purse]]
+field = "player.cash"
+
+[[price]]
+items = ["cribs/SU_Dock", "cribs/SB_Dock"]
+costs = 5000
+
+[[price]]
+items = ["cribs/SU_University_Crib"]
+costs = 15000
+
+[[price]]
+items = ["cribs/PI_Lighthouse_Crib"]
+costs = 25000
+
+[[price]]
+items = ["cribs/HE_Loft_Crib", "cribs/AI_Hotel_Crib"]
+costs = 40000
+
+[[price]]
+items = ["cribs/DT_Loft_Crib", "cribs/SR_Mega_Crib", "cribs/AI_Hangar"]
+costs = 50000
+
+[[price]]
+items = ["cribs/Ultor_Yacht"]
+costs = 500000
+
+[[price]]
+items = ["cribs/Ultor_Phillips"]
+costs = 1000000
+
+# Gentlemen of the Row sells four cribs at another price. A save has a record of
+# its yacht once the game has run with it.
+
+[[price]]
+items = ["cribs/SU_Dock", "cribs/SB_Dock"]
+costs = 20000
+only_if = { array = "cribs.records", where = { field = "name_hash", equals = 0xA180728A }, field = "name_hash", equals = 0xA180728A }
+
+[[price]]
+items = ["cribs/PI_Lighthouse_Crib"]
+costs = 30000
+only_if = { array = "cribs.records", where = { field = "name_hash", equals = 0xA180728A }, field = "name_hash", equals = 0xA180728A }
+
+[[price]]
+items = ["cribs/AI_Hangar"]
+costs = 70000
+only_if = { array = "cribs.records", where = { field = "name_hash", equals = 0xA180728A }, field = "name_hash", equals = 0xA180728A }
