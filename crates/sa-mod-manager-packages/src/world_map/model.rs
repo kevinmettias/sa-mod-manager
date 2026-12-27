@@ -3,8 +3,8 @@
 use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
-    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save,
-    parse_progress_with_codecs, unmarkable_items,
+    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, SaveToCheck, load_checklist, parse_progress_with_codecs,
+    unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
@@ -408,11 +408,11 @@ impl WorldMapModel
 /// One world-map load request.
 pub struct WorldMapLoadRequest<'a>
 {
-    pub path: &'a Path,
+    /// The save, and the files beside it that hold a part of its checklist.
+    pub save: SaveToCheck<'a>,
     pub game_root: &'a Path,
     /// For a map without places: see [`load_map_layout`].
     pub other_installs: OtherInstalls<'a>,
-    pub bytes: &'a [u8],
     pub install_root: &'a Path,
     pub marks: &'a ManualMarks,
     /// The size of the picture the caller already holds from an earlier load of
@@ -433,17 +433,17 @@ pub fn load_world_map_model(
 ) -> Result<Option<WorldMapModel>, AppError>
 {
     let install_root = request.install_root;
-    let loaded = load_progress_for_save(request.path, request.bytes, install_root)?;
-    let Some((annotated, progress)) = loaded else
+    let Some(checklist) = load_checklist(&request.save, install_root)? else
     {
         return Ok(None);
     };
+    let report = checklist.report(request.marks);
+    let (annotated, progress) = (checklist.annotated, checklist.progress);
     let Some(used) = annotated.package.clone() else
     {
         return Ok(None);
     };
     let mut world_map = load_map_layout(&used.id, request.game_root, request.other_installs)?;
-    let report = evaluate_progress(&progress, &annotated, request.marks);
     let context = MarkerContext {
         package_id: &used.id,
         layout: &world_map,

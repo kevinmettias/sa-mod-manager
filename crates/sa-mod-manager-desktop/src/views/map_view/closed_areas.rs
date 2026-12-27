@@ -85,6 +85,10 @@ fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Colo
     painter.add(egui::Shape::closed_line(points, Stroke::new(2.0_f32, color.gamma_multiply(EDGE))));
 }
 
+/// How far a word steps aside from marks that would cover it, in quarters of
+/// its length and in three quarters of its height.
+const SIDESTEPS: [f32; 5] = [0.0, -1.0, 1.0, -2.0, 2.0];
+
 /// The word on a closed part, and the plate it stands on.
 pub(super) struct ClosedLabel
 {
@@ -119,18 +123,25 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
 /// other one, under few marks, and near to the middle of the part.
 fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<Rect>
 {
-    let best = part.name_places.first()?;
+    let middle = placed.lerp_inside(part.name_places.first()?.to_vec2());
     let across = on_screen(placed, part.bounds).size().length().max(1.0);
-    let weighed = part.name_places.iter().filter_map(|place| {
-        let plate = Rect::from_center_size(placed.lerp_inside(place.to_vec2()), size);
+    let weigh = |plate: Rect| {
         if !canvas.contains_rect(plate) || taken.iter().any(|other| return other.intersects(plate))
         {
             return None;
         }
-        let away = plate.center().distance(placed.lerp_inside(best.to_vec2())) / across;
-        return Some((covered_share(plate, covered) * COVERED_WEIGHT + away, plate));
-    });
-    return weighed.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, plate)| return plate);
+        return Some((covered_share(plate, covered) * COVERED_WEIGHT + plate.center().distance(middle) / across, plate));
+    };
+    let lightest = |one: &(f32, Rect), other: &(f32, Rect)| return one.0.total_cmp(&other.0);
+    let places = part.name_places.iter().map(|place| return Rect::from_center_size(placed.lerp_inside(place.to_vec2()), size));
+    let (weight, plate) = places.filter_map(weigh).min_by(lightest)?;
+    if covered_share(plate, covered) <= 0.0
+    {
+        return Some(plate);
+    }
+    let aside = SIDESTEPS.iter().flat_map(|down| return SIDESTEPS.iter().map(move |right| return vec2(right * size.x * 0.25, down * size.y * 0.75)));
+    let moved = aside.filter_map(|step| return weigh(plate.translate(step))).min_by(lightest);
+    return Some(moved.filter(|(lighter, _)| return *lighter < weight).map_or(plate, |(_, plate)| return plate));
 }
 
 /// The room the barriers' marks take.
@@ -262,5 +273,9 @@ mod tests
         assert_eq!(place(&[], &[mark]), Some(pos2(400.0, 240.0)), "beside a mark");
         assert_eq!(place(&[Rect::from_center_size(pos2(400.0, 270.0), vec2(80.0, 80.0))], &[]), Some(pos2(160.0, 300.0)), "beside another word");
         assert_eq!(place(&[screen], &[]), None);
+
+        let narrow = AreaPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places: vec![pos2(0.5, 0.5)] };
+        let aside = label_place(&narrow, screen, screen, vec2(200.0, 30.0), &[], &[mark]).expect("a place");
+        assert!(!aside.intersects(mark) && aside.center().distance(mark.center()) < 80.0, "a little aside where no other place is: {aside:?}");
     }
 }

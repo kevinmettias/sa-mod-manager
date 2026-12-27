@@ -13,11 +13,9 @@ pub(super) use self::story::story_of;
 
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
-use crate::prelude::{AppError, Path, PathBuf, SaveRootLookup, fs};
-use crate::workspace::{
-    DefaultSave, DefaultSaveOrigin, SavePlace, SavePolicyOverrides, read_active_profile, resolve_save_policy,
-};
-use crate::workspace::save_editing::beside::{read_beside_default_save, read_beside_file};
+use crate::prelude::{AppError, Path, PathBuf};
+use crate::workspace::SavePlace;
+use super::asked_save::AskedSave;
 use super::{default_game_root_path, usage_error};
 
 /// What the command line asks for.
@@ -180,56 +178,14 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
 
 fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -> Result<OpenedChecklist, AppError>
 {
-    let (path, bytes, origin) = match save
+    let save = AskedSave::read(save, install_root)?;
+    let beside = |name: &str| return save.beside(name);
+    let Some(checklist) = load_checklist(&SaveToCheck { path: &save.path, bytes: &save.bytes, beside: &beside }, codec_root)? else
     {
-        Some(path) =>
-        {
-            let bytes = fs::read(path)
-                .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-            (path.to_path_buf(), bytes, None)
-        }
-        None =>
-        {
-            let save = default_save(install_root)?;
-            (save.path.clone(), save.bytes.clone(), Some(save))
-        }
+        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len()));
     };
-    let beside = |name: &str| {
-        return match &origin
-        {
-            Some(save) => read_beside_default_save(save, name),
-            None => read_beside_file(&path, name),
-        };
-    };
-    let save = SaveToCheck { path: &path, bytes: &bytes, beside: &beside };
-    let Some(checklist) = load_checklist(&save, codec_root)? else
-    {
-        return Err(crate::workspace::save_editing::route::unread_save_error(&path, bytes.len()));
-    };
-    let place = origin.as_ref().map_or_else(|| return path.display().to_string(), DefaultSave::place);
-    let origin = match origin.map(|save| return save.origin)
-    {
-        Some(DefaultSaveOrigin::Vault(save)) => SavePlace::InSet(save),
-        Some(DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot) | None => SavePlace::File(path.clone()),
-    };
-    return Ok(OpenedChecklist { path, place: checklist.annotated.place_in_words(place), checklist, origin });
-}
-
-/// The save that the active profile goes on from.
-pub(super) fn default_save(game_root: &Path) -> Result<DefaultSave, AppError>
-{
-    return crate::workspace::resolve_default_save(game_root)?.ok_or_else(|| {
-        let policy = resolve_save_policy(game_root, &read_active_profile(game_root), &SavePolicyOverrides::default());
-        return AppError::Usage(match policy.save_root
-        {
-            SaveRootLookup::Failed(reason) => reason,
-            SaveRootLookup::Found(root) => format!(
-                "no save of this game was found in {}; save in the game first, or name a save file",
-                root.display()
-            ),
-            SaveRootLookup::Missing => "this game's save folder was not found; name a save file".to_string(),
-        });
-    });
+    let place = checklist.annotated.place_in_words(save.place_in_words());
+    return Ok(OpenedChecklist { path: save.path.clone(), place, checklist, origin: save.into_place() });
 }
 
 fn codec_game_root(install_root: &Path) -> PathBuf

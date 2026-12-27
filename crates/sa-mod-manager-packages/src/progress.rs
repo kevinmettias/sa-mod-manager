@@ -88,23 +88,6 @@ impl SaveChecklist
     }
 }
 
-/// Load the package layouts and progress data matching one save file, without
-/// the files beside it: the items those hold stay unknown.
-pub(crate) fn load_progress_for_save(
-    path: &Path,
-    bytes: &[u8],
-    install_root: &Path,
-) -> Result<Option<(AnnotatedLayout, ProgressLayout)>, AppError>
-{
-    let save = SaveToCheck {
-        path,
-        bytes,
-        beside: &|_| return Ok(None),
-    };
-    let checklist = load_checklist(&save, install_root)?;
-    return Ok(checklist.map(|checklist| return (checklist.annotated, checklist.progress)));
-}
-
 /// Load the checklist of one save: the save and the files beside it, read with
 /// the layouts and progress data of the package that knows the save.
 // multi-match-resolution: package save layout routing

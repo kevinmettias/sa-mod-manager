@@ -13,7 +13,7 @@ use super::map_route::MapRoute;
 use super::outlined_area::{Approach, OutlinedArea};
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
-use crate::capabilities::progress::{ManualMarks, ProgressLayout};
+use crate::capabilities::progress::{ManualMarks, ProgressLayout, SaveToCheck};
 use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_calibration};
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
@@ -159,11 +159,11 @@ impl ShownMap
             }
         }
         let opened = request.read()?;
+        let beside = |name: &str| return opened.read_beside(name);
         let loaded = load_world_map_model(&WorldMapLoadRequest {
-            path: &opened.label.path,
+            save: SaveToCheck { path: &opened.label.path, bytes: &opened.bytes, beside: &beside },
             game_root: &request.install_root,
             other_installs: &|file| return other_installs_with(&request.install_root, file),
-            bytes: &opened.bytes,
             install_root: &files_root,
             marks,
             held_picture: held_picture.as_ref().map(|picture| return picture_size(picture)),

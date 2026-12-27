@@ -19,15 +19,13 @@ pub(super) fn each_of<T: Sync, R: Send>(items: &[T], read: impl Fn(&T) -> R + Sy
     let next = AtomicUsize::new(0);
     let work = || {
         let mut answers = Vec::new();
-        loop
+        let mut index = next.fetch_add(1, Ordering::Relaxed);
+        while let Some(item) = items.get(index)
         {
-            let index = next.fetch_add(1, Ordering::Relaxed);
-            let Some(item) = items.get(index) else
-            {
-                return answers;
-            };
             answers.push((index, read(item)));
+            index = next.fetch_add(1, Ordering::Relaxed);
         }
+        return answers;
     };
     let mut answers: Vec<(usize, R)> = scope(|scope| {
         let workers: Vec<_> = (0..workers).map(|_| return scope.spawn(work)).collect();

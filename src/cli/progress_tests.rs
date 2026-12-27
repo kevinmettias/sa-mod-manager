@@ -3,6 +3,8 @@ use crate::capabilities::progress::{
     CategoryProgress, ManualMarks, ProgressReport, SaveToCheck, evaluate_progress, load_checklist,
     parse_progress,
 };
+use crate::capabilities::world_map::load_world_map_model;
+use crate::capabilities::world_map::model::WorldMapLoadRequest;
 use crate::prelude::*;
 use crate::workspace::save_editing::beside::read_beside_file;
 
@@ -268,14 +270,16 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
         ("races", (2, 25, 0, 27)),
         ("cribs", (2, 9, 0, 11)),
         ("territories", (6, 39, 0, 45)),
+        ("explored_hoods", (52, 0, 0, 52)),
         ("diversion_levels", (0, 0, 76, 76)),
         ("race_golds", (1, 26, 0, 27)),
         ("optional_activities", (0, 2, 0, 2)),
+        ("levels", (0, 2, 0, 2)),
     ]
     {
         assert_eq!(figures(category(&alone, id)), expected, "{id}");
     }
-    assert_eq!(alone.categories.len(), 16);
+    assert_eq!(alone.categories.len(), 18);
     let left_out: Vec<&str> = alone
         .categories
         .iter()
@@ -308,6 +312,16 @@ fn sr2_progress_fixture_reports_every_category_with_the_profile_beside_the_save(
     assert!(!missing("flashing-8"));
     assert!(missing("ho-ing-3"));
     assert_eq!(figures(category(&with_profile, "cds")), (3, 47, 0, 50));
+    let map = load_world_map_model(&WorldMapLoadRequest {
+        save: SaveToCheck { path: &save, bytes: &bytes, beside: &|name| return read_beside_file(&save, name) },
+        game_root: &root,
+        other_installs: &|_| return Vec::new(),
+        install_root: &root,
+        marks: &ManualMarks::default(),
+        held_picture: None,
+    });
+    let map = map.expect("load the map").expect("a package knows the save");
+    assert_eq!(figures(category(&map.progress, "diversion_levels")), (24, 52, 0, 76), "the map reads the profile too");
 
     let profile = root.join("profile.dat");
     let companion = SaveToCheck {

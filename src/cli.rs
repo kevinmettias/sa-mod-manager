@@ -3,6 +3,7 @@ mod dispatch;
 mod usage_text;
 mod unknown_subcommand;
 mod arguments;
+mod asked_save;
 mod game_root;
 mod output_mode;
 mod toggle;

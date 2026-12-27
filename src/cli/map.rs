@@ -1,13 +1,14 @@
 //! `map`: the world map model, category counts and the `--marker` deep link.
 
-use crate::capabilities::progress::{ItemStanding, ManualMarks};
+use crate::capabilities::progress::{ItemStanding, ManualMarks, SaveToCheck};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
 use crate::capabilities::world_map::route::{StopOrder, Travel};
-use crate::prelude::{AppError, Path, PathBuf, fs};
+use crate::prelude::{AppError, Path, PathBuf};
 use crate::workspace::other_installs_with;
-use super::progress::{default_save, story_of};
+use super::asked_save::AskedSave;
+use super::progress::story_of;
 use super::{default_game_root_path, print_json_report, usage_error};
 
 mod picture;
@@ -62,29 +63,14 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let arguments = parse_map_arguments(arguments)?;
     let opening = arguments.window();
     let install_root = default_game_root_path();
-    let (save, bytes, place) = match arguments.save.clone()
-    {
-        Some(save) =>
-        {
-            let bytes = fs::read(&save)
-                .map_err(|err| AppError::Usage(format!("read save file {}: {err}", save.display())))?;
-            let place = save.display().to_string();
-            (save, bytes, place)
-        }
-        None =>
-        {
-            let save = default_save(&install_root)?;
-            let place = save.place();
-            (save.path, save.bytes, place)
-        }
-    };
+    let save = AskedSave::read(arguments.save.as_deref(), &install_root)?;
+    let beside = |name: &str| return save.beside(name);
     let codec_root = codec_game_root(&install_root);
     let marks = ManualMarks::default();
     let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
-        path: &save,
+        save: SaveToCheck { path: &save.path, bytes: &save.bytes, beside: &beside },
         game_root: &install_root,
         other_installs: &|file| return other_installs_with(&install_root, file),
-        bytes: &bytes,
         install_root: &codec_root,
         marks: &marks,
         held_picture: None,
@@ -92,9 +78,10 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let Some(model) = load_world_map_model(&request)?
     else
     {
-        return Err(crate::workspace::save_editing::route::unread_save_error(&save, bytes.len()));
+        return Err(crate::workspace::save_editing::route::unread_save_error(&save.path, save.bytes.len()));
     };
-    let place = model.progress.save_doubt.map_or_else(|| return place.clone(), |doubt| return format!("{place} ({doubt})"));
+    let doubt = model.progress.save_doubt.map(|doubt| return format!(" ({doubt})")).unwrap_or_default();
+    let place = format!("{}{doubt}", save.place_in_words());
     if let Some(spec) = &arguments.marker
     {
         marker_for_link(&model, spec)?;

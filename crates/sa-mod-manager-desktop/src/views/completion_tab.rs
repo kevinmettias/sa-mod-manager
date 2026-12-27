@@ -1069,6 +1069,7 @@ mod tests
                 hint: String::new(),
                 standing: None,
                 person: None,
+                characters: Vec::new(),
             };
         };
         let group = |key: &str, items: Vec<ListedItem>| {
