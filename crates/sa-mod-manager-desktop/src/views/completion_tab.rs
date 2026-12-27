@@ -99,6 +99,7 @@ impl ManagerWindow
             ChecklistGrouping::Nearest => offered.has_player,
             ChecklistGrouping::Category | ChecklistGrouping::Area => offered.has_places,
             ChecklistGrouping::Story => offered.has_story,
+            ChecklistGrouping::Person => offered.has_people,
         };
         let grouping = grouping_to_show(self.completion.grouping, is_known, offered.is_placing);
         let search = self.completion.search.trim().to_lowercase();
@@ -377,6 +378,7 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
     {
         "area" => Icon::Pin,
         "story" => Icon::Flag,
+        "person" => Icon::Person,
         _ => Icon::Locate,
     });
 }

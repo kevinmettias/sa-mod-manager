@@ -42,6 +42,7 @@ mod save_marks_bar;
 mod save_picker;
 mod package_notice;
 mod state_marks;
+mod fact_table;
 mod map_view;
 mod game_tab;
 

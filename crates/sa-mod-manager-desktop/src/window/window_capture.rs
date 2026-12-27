@@ -9,6 +9,8 @@ use super::{
     UiPreferences, UiTab, Wish,
 };
 use super::resolve_initial_game_root;
+use crate::capabilities::world_map::pins::Hiding;
+use crate::capabilities::world_map::route::Travel;
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// Far outside every monitor, so nothing on the screen is covered.
@@ -144,6 +146,31 @@ fn apply_view(
         "fit" => ui.map_panel.fit_wanted = value == "true",
         "list" => ui.map_panel.list_folded = value != "true",
         "markers" => ui.map_panel.listing = if value == "true" { MapListing::Markers } else { MapListing::Categories },
+        "listing" =>
+        {
+            ui.map_panel.listing = match value
+            {
+                "markers" => MapListing::Markers,
+                "pins" => MapListing::Pins,
+                "hidden" => MapListing::Hidden,
+                _ => MapListing::Categories,
+            };
+        }
+        "person" => ui.map_panel.person = Some(value.to_string()),
+        "travel" =>
+        {
+            let travel = Travel::from_id(value);
+            ui.map_panel.travel = travel.ok_or_else(|| return AppError::Usage(format!("there is no way to travel called `{value}`")))?;
+        }
+        "closed" => ui.map_panel.closed_hidden = value != "true",
+        // Shown and not kept, as with `pin`.
+        "fade" | "conceal" =>
+        {
+            let (category, item) = category_and_item(key, value)?;
+            let hiding = if key == "fade" { Hiding::Faded } else { Hiding::Invisible };
+            let game_root = ui.game_root();
+            ui.map_panel.pins.hide_unkept(&game_root, category, item, hiding);
+        }
         "names" => ui.map_panel.names_hidden = value != "true",
         "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",
@@ -176,6 +203,7 @@ fn apply_view(
                 "district" => (ChecklistGrouping::Area, false),
                 "nearest" => (ChecklistGrouping::Nearest, true),
                 "story" => (ChecklistGrouping::Story, false),
+                "person" => (ChecklistGrouping::Person, false),
                 _ => (ChecklistGrouping::Category, false),
             };
         }

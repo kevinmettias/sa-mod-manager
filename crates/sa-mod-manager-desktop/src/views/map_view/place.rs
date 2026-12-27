@@ -28,11 +28,20 @@ impl<'a> Place<'a>
         return Self { items };
     }
 
-    /// What the items' names have in common, or the name of `marker`.
+    /// What the items' names have in common, or who gives all of them, or the
+    /// name of `marker`.
     pub(super) fn name(&self, marker: &'a MapMarker) -> &'a str
     {
         let names: Vec<&str> = self.items.iter().map(|(_, item)| return item.item_name.as_str()).collect();
-        return common_name(&names).unwrap_or(&marker.item_name);
+        return common_name(&names).or_else(|| return self.giver()).unwrap_or(&marker.item_name);
+    }
+
+    /// The one person who gives everything here.
+    fn giver(&self) -> Option<&'a str>
+    {
+        let mut people = self.items.iter().map(|(_, item)| return item.person.as_deref());
+        let first = people.next().flatten()?;
+        return people.all(|person| return person == Some(first)).then_some(first).filter(|_| return self.is_shared());
     }
 
     pub(super) fn is_shared(&self) -> bool

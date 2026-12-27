@@ -206,6 +206,8 @@ pub(crate) enum ChecklistGrouping
     Nearest,
     /// By the part of the story in which they can first be done.
     Story,
+    /// By who gives them.
+    Person,
 }
 
 #[derive(Default)]

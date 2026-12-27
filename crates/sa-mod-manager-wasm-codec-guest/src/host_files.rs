@@ -94,6 +94,8 @@ pub fn read_relative_file(relative: &str) -> Option<Vec<u8>>
                 return None;
             }
             buffer.truncate(length);
+            // A codec may hold many small files at once.
+            buffer.shrink_to_fit();
             return Some(buffer);
         }
         if result == BUFFER_TOO_SMALL

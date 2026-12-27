@@ -69,3 +69,26 @@ fn areas_are_named_polygons_and_an_empty_answer_is_refused()
         assert!(error.contains(reason), "{text}: {error}");
     }
 }
+
+#[test]
+fn roads_are_lines_between_numbered_crossings()
+{
+    let parse = |text: &str| return codec("1.0").roads_in(text);
+    assert_eq!(
+        parse(r#"{"roads":[{"ends":[0,1],"kind":"highway","one_way":true,"line":[[0,0],[4,0.5]]},{"ends":[1,0],"kind":"lane","line":[[4,0.5],[0,0]]}]}"#),
+        Ok(Some(vec![
+            Road { ends: [0, 1], kind: RoadKind::Highway, one_way: true, line: vec![[0.0, 0.0], [4.0, 0.5]] },
+            Road { ends: [1, 0], kind: RoadKind::Lane, one_way: false, line: vec![[4.0, 0.5], [0.0, 0.0]] },
+        ]))
+    );
+    assert_eq!(parse(r#"{"roads":null}"#), Ok(None));
+    for (text, reason) in [
+        (r#"{"roads":[]}"#, "found no roads"),
+        (r#"{"roads":[{"ends":[3,4],"kind":"street","line":[[0,0]]}]}"#, "from 3 to 4 is no line"),
+        (r#"{"roads":[{"ends":[3,4],"kind":"river","line":[[0,0],[1,1]]}]}"#, "river"),
+    ]
+    {
+        let error = parse(text).expect_err("refused").to_string();
+        assert!(error.contains(reason), "{text}: {error}");
+    }
+}

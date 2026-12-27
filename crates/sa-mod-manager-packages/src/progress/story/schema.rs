@@ -2,7 +2,8 @@
 //! of the checklist or an event of the same file.
 
 use crate::prelude::*;
-use super::{Need, Story, StoryEvent, StoryPart, Window, item_key};
+use super::facts::{Facts, Risk};
+use super::{Need, People, Story, StoryEvent, StoryPart, Window, item_key};
 use super::super::schema::ProgressLayout;
 use super::super::state_schema::{StateSchema, resolve_event_state};
 
@@ -16,6 +17,17 @@ struct StoryFile
     events: Vec<EventSchema>,
     #[serde(default, rename = "available")]
     windows: Vec<WindowSchema>,
+    #[serde(default, rename = "person")]
+    people: Vec<PersonSchema>,
+}
+
+/// Who gives the player these items.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PersonSchema
+{
+    name: String,
+    items: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -52,7 +64,47 @@ struct WindowSchema
     /// Each of the items opens after the one before it.
     #[serde(default)]
     in_order: bool,
+    when: Option<String>,
+    call: Option<String>,
+    place: Option<String>,
+    #[serde(default)]
+    needs: Vec<String>,
+    reward: Option<String>,
+    risk: Option<RiskSchema>,
     note: Option<String>,
+}
+
+/// A risk that is always there, or one that something puts an end to.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum RiskSchema
+{
+    Always(String),
+    Until(PassingRiskSchema),
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PassingRiskSchema
+{
+    text: String,
+    until: String,
+}
+
+impl WindowSchema
+{
+    fn facts(&self) -> Facts
+    {
+        return Facts {
+            when: self.when.clone(),
+            call: self.call.clone(),
+            place: self.place.clone(),
+            needs: self.needs.clone(),
+            reward: self.reward.clone(),
+            risk: None,
+            note: self.note.clone(),
+        };
+    }
 }
 
 /// A reference, all of which has to be done, or a number of several.
@@ -111,7 +163,8 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
             after: references.needs(&window.after)?,
             after_any: references.needs(&window.after_any)?,
             until: references.all(&window.until)?,
-            note: window.note.clone(),
+            facts: checked_facts(window)?,
+            risk: window.risk.as_ref().map(|risk| return references.risk(risk)).transpose()?,
         };
         if window.in_order
         {
@@ -130,7 +183,42 @@ pub fn parse_story(text: &str, progress: &ProgressLayout) -> Result<Story, AppEr
         }
     }
     story.opens_in = opening_parts(&story);
+    story.people = people(&file.people, &references)?;
     return Ok(story);
+}
+
+fn people(schemas: &[PersonSchema], references: &References) -> Result<People, AppError>
+{
+    let mut people = People::default();
+    for schema in schemas
+    {
+        if schema.name.trim().is_empty() || people.names.contains(&schema.name)
+        {
+            return Err(invalid(&format!("person `{}` needs a name of their own", schema.name)));
+        }
+        for key in references.items(&schema.items)?
+        {
+            if let Some(other) = people.giver_of.insert(key.clone(), people.names.len())
+            {
+                let other = people.names.get(other).map_or("", String::as_str);
+                return Err(invalid(&format!("`{key}` is given by `{other}` and by `{}`", schema.name)));
+            }
+        }
+        people.names.push(schema.name.clone());
+    }
+    return Ok(people);
+}
+
+/// The facts of a window, none of which may be empty.
+fn checked_facts(window: &WindowSchema) -> Result<Facts, AppError>
+{
+    let facts = window.facts();
+    let lone = [&facts.when, &facts.call, &facts.place, &facts.reward, &facts.note];
+    if lone.into_iter().flatten().chain(&facts.needs).any(|text| return text.trim().is_empty())
+    {
+        return Err(invalid(&format!("a fact about `{}` is empty; leave it out", window.items.join("`, `"))));
+    }
+    return Ok(facts);
 }
 
 fn event_key(id: &str) -> String
@@ -181,6 +269,26 @@ impl References
     fn items(&self, patterns: &[String]) -> Result<Vec<String>, AppError>
     {
         return named_by(patterns, self.items.iter());
+    }
+
+    fn risk(&self, risk: &RiskSchema) -> Result<Risk, AppError>
+    {
+        let (text, until) = match risk
+        {
+            RiskSchema::Always(text) => (text, None),
+            RiskSchema::Until(passing) => (&passing.text, Some(&passing.until)),
+        };
+        if text.trim().is_empty()
+        {
+            return Err(invalid("a risk has no text"));
+        }
+        let ends = until.map(|until| return self.all(std::slice::from_ref(until))).transpose()?;
+        return match ends.as_deref()
+        {
+            None => Ok(Risk { text: text.clone(), until: None }),
+            Some([end]) => Ok(Risk { text: text.clone(), until: Some(end.clone()) }),
+            Some(_) => Err(invalid(&format!("the risk `{text}` ends with more than one thing"))),
+        };
     }
 
     fn needs(&self, needs: &[NeedSchema]) -> Result<Vec<Need>, AppError>

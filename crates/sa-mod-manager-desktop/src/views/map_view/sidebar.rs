@@ -6,14 +6,17 @@ use std::path::Path;
 use super::MapAction;
 use super::canvas::player_text;
 use super::category_list::category_list;
+use super::hidden_list::{hidden_list, hidden_markers};
 use super::keys::search_id;
 use super::marker_list::marker_list;
 use super::own_map::{calibration_controls, map_notes, own_map_hint};
 use super::own_pins::pin_list;
+use super::route_line::travel_choice;
 use super::super::chips::{choice, toggle};
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, ShownMap};
+use crate::capabilities::world_map::Danger;
 
 /// One line of the controls at the bottom.
 const LINE_HEIGHT: f32 = 22.0;
@@ -26,6 +29,10 @@ const CONTROLS_PANEL: &str = "map_calibration";
 
 /// The part the controls at the bottom may take before they scroll.
 const CONTROLS_SHARE: f32 = 0.5;
+
+/// The box that picks a person, and the list that opens from it.
+const PERSON_WIDTH: f32 = 128.0;
+const PEOPLE_HEIGHT: f32 = 460.0;
 
 /// The room of the icons in the search field.
 const FIELD_ICON: f32 = 28.0;
@@ -95,6 +102,7 @@ pub(super) fn map_sidebar(
         _ if is_picking => marker_list(ui, panel, map),
         MapListing::Markers => marker_list(ui, panel, map),
         MapListing::Pins => pin_list(ui, &panel.pins),
+        MapListing::Hidden => hidden_list(ui, panel, map),
         MapListing::Categories =>
         {
             category_list(ui, panel, map);
@@ -110,7 +118,7 @@ fn search_field(ui: &mut egui::Ui, panel: &mut MapPanelState)
         .id(search_id())
         .desired_width(f32::INFINITY)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
-        .hint_text("Search names, districts and notes");
+        .hint_text("Search names, people, districts and notes");
     let search = ui.add(field);
     let ink = colors(ui).muted;
     Icon::Search.paint(ui.painter(), egui::pos2(search.rect.left() - 15.0, search.rect.center().y), 15.0, ink);
@@ -149,16 +157,44 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             // Remembered from a package that told a story; nothing here could take it back.
             panel.only_now = false;
         }
+        person_choice(ui, panel, map);
     });
 }
 
-/// Going to where the player saved, and planning a route from there.
-fn travel_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
+/// Whose missions are shown.
+fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
-    if map.model.players.is_empty()
+    let people = map.model.people();
+    if people.is_empty()
     {
-        return None;
+        panel.person = None;
+        return;
     }
+    let chosen = panel.person.clone();
+    let text = chosen.as_deref().map_or_else(|| return "From anyone".to_string(), |person| return format!("From {person}"));
+    let list = egui::ComboBox::from_id_salt("map_person").selected_text(text).width(PERSON_WIDTH).truncate().height(PEOPLE_HEIGHT);
+    let shown = list.show_ui(ui, |ui| {
+        ui.selectable_value(&mut panel.person, None, "From anyone");
+        for person in people
+        {
+            let given = map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person));
+            let (all, left) = given.fold((0usize, 0usize), |(all, left), marker| {
+                return (all.saturating_add(1), left.saturating_add(usize::from(marker.is_open())));
+            });
+            let count = if left == 0 { "all done".to_string() } else { format!("{left} of {all} left") };
+            ui.selectable_value(&mut panel.person, Some(person.to_string()), format!("{person}   {count}"));
+        }
+    });
+    shown.response.on_hover_text("Only the missions that one person gives");
+    if panel.person != chosen
+    {
+        panel.fit_wanted = panel.person.is_some();
+    }
+}
+
+/// Going to where the player saved, and planning a route from there.
+fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
         for (index, player) in map.model.players.iter().enumerate()
@@ -174,9 +210,48 @@ fn travel_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
                 action = Some(MapAction::GoToPlayer(index));
             }
         }
-        if panel.route.is_none() && map.can_place_markers()
+        if panel.route.is_some()
+        {
+            if labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map").clicked()
+            {
+                action = Some(MapAction::EndRoute);
+            }
+        }
+        else if map.can_place_markers()
         {
             action = route_button(ui, map).or(action.take());
+        }
+    });
+    if map.can_place_markers()
+    {
+        action = route_settings(ui, panel, map).or(action);
+    }
+    return action;
+}
+
+/// How routes are travelled, and whether they lead where the police waits.
+fn route_settings(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let mut action = None;
+    let has_closed = map.model.closed.iter().any(|area| return area.danger >= Danger::Police);
+    ui.horizontal_wrapped(|ui| {
+        if let Some(travel) = travel_choice(ui, map, panel.travel)
+        {
+            action = Some(MapAction::TravelBy(travel));
+        }
+        if has_closed
+        {
+            let was = panel.through_closed;
+            let hint = "Routes leave out what lies where the police hunts you now. Turn this on to go there all the same.";
+            if icon_toggle(ui, Icon::Warning, "Into closed areas", was).on_hover_text(hint).clicked()
+            {
+                panel.through_closed = !was;
+            }
+            if panel.through_closed != was
+                && let Some(route) = &panel.route
+            {
+                action = Some(MapAction::PlanRoute(route.here()));
+            }
         }
     });
     return action;
@@ -186,7 +261,7 @@ fn travel_line(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Opti
 fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 {
     let mut action = None;
-    let hint = "The shortest way found through every marker that is shown, missing and can be done now. \
+    let hint = "A way through every marker that is shown, missing and can be done now. \
                 Hide categories or search first to leave the others out. \
                 Right-click the map to start from another place.";
     match map.model.players.as_slice()
@@ -223,12 +298,15 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
     let pins = panel.pins.pins().len();
+    let hidden = hidden_markers(panel, map).len();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(map.model.layout.layers.len()));
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown));
-        choice(ui, &mut panel.listing, MapListing::Pins, "Your pins", Some(pins))
+        choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))
             .on_hover_text("Places you marked yourself. They are kept for this game, whatever the save.");
+        choice(ui, &mut panel.listing, MapListing::Hidden, "Hidden", Some(hidden))
+            .on_hover_text("What you hid from the map. It is kept for this game, whatever the save.");
     });
 }
 

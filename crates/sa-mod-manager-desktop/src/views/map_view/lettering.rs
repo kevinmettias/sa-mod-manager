@@ -37,7 +37,7 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
     let mut taken: Vec<Rect> = Vec::new();
     for district in districts
     {
-        let size = district.size * placed.size();
+        let size = vec2(district.size.x * placed.width(), district.size.y * placed.height());
         let middle = placed.lerp_inside(district.middle.to_vec2());
         if size.x > canvas.width() * MOST_OF_CANVAS || size.y > canvas.height() * MOST_OF_CANVAS || !canvas.contains(middle)
         {
@@ -53,9 +53,9 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
             continue;
         }
         taken.push(area);
-        for step in [vec2(-1.3, 0.0), vec2(1.3, 0.0), vec2(0.0, -1.3), vec2(0.0, 1.3), vec2(1.0, 1.0), vec2(-1.0, 1.0)]
+        for (right, down) in [(-1.3, 0.0), (1.3, 0.0), (0.0, -1.3), (0.0, 1.3), (1.0, 1.0), (-1.0, 1.0)]
         {
-            painter.galley(area.min + step, galley.clone(), HALO);
+            painter.galley(pos2(area.left() + right, area.top() + down), galley.clone(), HALO);
         }
         painter.galley(area.min, galley, NAME_COLOR);
     }
@@ -65,7 +65,7 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
 pub(super) fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str) -> Rect
 {
     let galley = painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, painter.clip_rect().width() * 0.6);
-    let area = anchor.anchor_size(position, galley.size() + vec2(20.0, 11.0));
+    let area = anchor.anchor_size(position, vec2(galley.size().x + 20.0, galley.size().y + 11.0));
     painter.rect(area, 7.0, PLATE, Stroke::new(1.0_f32, PLATE_EDGE), egui::StrokeKind::Inside);
     painter.galley(pos2(area.left() + 10.0, area.top() + 5.5), galley, PLATE_TEXT);
     return area;

@@ -14,9 +14,9 @@ const CHIP_GAP: f32 = 6.0;
 pub(super) struct Chip<'a>
 {
     text: &'a str,
+    /// How many things the choice stands for, behind its name.
     count: Option<usize>,
     icon: Option<Icon>,
-    dot: Option<Color32>,
     is_on: bool,
 }
 
@@ -24,26 +24,12 @@ impl<'a> Chip<'a>
 {
     pub(super) fn new(text: &'a str, is_on: bool) -> Self
     {
-        return Self { text, count: None, icon: None, dot: None, is_on };
-    }
-
-    /// How many things the choice stands for, behind its name.
-    pub(super) fn count(mut self, count: usize) -> Self
-    {
-        self.count = Some(count);
-        return self;
+        return Self { text, count: None, icon: None, is_on };
     }
 
     pub(super) fn icon(mut self, icon: Icon) -> Self
     {
         self.icon = Some(icon);
-        return self;
-    }
-
-    /// A spot of the colour that the choice has elsewhere.
-    pub(super) fn dot(mut self, color: Color32) -> Self
-    {
-        self.dot = Some(color);
         return self;
     }
 
@@ -56,7 +42,7 @@ impl<'a> Chip<'a>
             let font = egui::FontId::proportional(theme::TINY_SIZE);
             return ui.painter().layout_no_wrap(count.to_string(), font, Color32::PLACEHOLDER);
         });
-        let icon_room = if self.icon.is_some() || self.dot.is_some() { CHIP_ICON + CHIP_GAP } else { 0.0 };
+        let icon_room = if self.icon.is_some() { CHIP_ICON + CHIP_GAP } else { 0.0 };
         let count_room = count.as_ref().map_or(0.0, |count| return count.size().x + CHIP_GAP);
         let width = CHIP_PADDING * 2.0 + icon_room + text.size().x + count_room;
         let (cell, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), egui::Sense::click());
@@ -80,10 +66,6 @@ impl<'a> Chip<'a>
         if let Some(icon) = self.icon
         {
             icon.paint(painter, icon_at, CHIP_ICON, if self.is_on { colors.accent } else { ink });
-        }
-        else if let Some(color) = self.dot
-        {
-            painter.circle_filled(icon_at, CHIP_ICON * 0.3, color);
         }
         left += icon_room;
         let text_width = text.size().x;
@@ -127,10 +109,11 @@ pub(super) fn badge(ui: &mut egui::Ui, text: &str, color: Color32) -> egui::Resp
     let font = theme::strong_font(ui.style(), theme::TINY_SIZE);
     let ink = if ui.visuals().dark_mode { theme::mixed(color, Color32::WHITE, 0.25) } else { theme::mixed(color, Color32::BLACK, 0.35) };
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, ink);
-    let (cell, response) = ui.allocate_exact_size(galley.size() + vec2(12.0, 5.0), egui::Sense::hover());
+    let (cell, response) = ui.allocate_exact_size(vec2(galley.size().x + 12.0, galley.size().y + 5.0), egui::Sense::hover());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text));
     ui.painter().rect_filled(cell, CornerRadius::same(5), ground);
-    ui.painter().galley(cell.center() - galley.size() / 2.0, galley, ink);
+    let middle = egui::Align2::CENTER_CENTER.anchor_size(cell.center(), galley.size());
+    ui.painter().galley(middle.min, galley, ink);
     return response;
 }
 

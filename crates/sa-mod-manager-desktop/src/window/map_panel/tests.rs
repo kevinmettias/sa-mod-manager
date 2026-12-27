@@ -34,6 +34,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         world,
         area: None,
         standing: None,
+        person: None,
         is_left_out: false,
         is_perhaps_missing: false,
     };
@@ -70,6 +71,7 @@ pub(crate) fn sample_map() -> ShownMap
         players: Vec::new(),
         unmarkable: Default::default(),
         landmarks: Default::default(),
+        closed: Default::default(),
         image: None,
         image_source_identity: Some("picture".to_string()),
     };

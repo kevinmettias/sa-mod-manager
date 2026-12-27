@@ -1714,7 +1714,15 @@ any characters: `missions/*` is the whole category.
 | `[[available]] after_any` | list | – | One of these is enough. |
 | `[[available]] until` | list of items and events | – | The first of these that is done closes it. |
 | `[[available]] in_order` | true/false | false | Each item of the list opens after the one before it. |
-| `[[available]] note` | string | – | A sentence for the user on what the file cannot say: an hour of the day, a skill. |
+| `[[available]] when` | string | – | The hours or days in which it can be done: "From 20:00 to 6:00". |
+| `[[available]] call` | string | – | What the phone has to do with it: "The phone rings before it opens". |
+| `[[available]] place` | string | – | Where it starts, in words. |
+| `[[available]] needs` | list of strings | – | What the player has to have, each by itself: "20% driving skill". |
+| `[[available]] reward` | string | – | What it brings. |
+| `[[available]] risk` | string, or `{ text = "…", until = "category/item" }` | – | What to beware of. With `until` it is no longer shown once that item is done. |
+| `[[available]] note` | string | – | What fits none of these. The user sees all of them as a table, so keep each short. |
+| `[[person]] name` | string | **required** | Somebody who gives the player missions. The map and the checklist show, find and group them by this name. |
+| `[[person]] items` | list of items | **required** | What this person gives. An item has one giver at most. |
 
 An entry of `after` and `after_any` is an item, an event, or a number of several:
 `{ of = ["relics/*"], done = 10 }`.
@@ -1751,7 +1759,12 @@ after = ["missions/first-flight"]
 items = ["relics/*"]
 after = ["missions/first-flight"]
 until = ["event/pilot-gone"]
-note = "Only the pilot flies to the islands."
+place = "The islands, which only the pilot flies to"
+needs = ["A pilot's licence"]
+
+[[person]]
+name = "Ann"
+items = ["missions/*"]
 ```
 
 `after` is when a player can sensibly do something. An area the game guards until a mission is over opens
@@ -1785,6 +1798,15 @@ An unknown field is an error in this file.
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
 | `[[player]] name` | string | – | Needed, and different, for more than one. |
+| `[routes] air_speed` | km/h | – | How fast an aircraft flies. With it, routes in straight lines have a time, and lengths are shown in metres: a unit of the game's world has to be one. |
+| `[routes] roads` | `{ codec = "…" }` | – | The codec that gives the [`roads`](#codec-operations). With them a route can go over land, by the fastest or by the shortest way. |
+| `[routes] speeds` | `{ highway, street, lane, off_road }`, km/h | **required** with `roads` | How fast each kind of road is driven, and the ground beside them. |
+| `[[closed]] name` | string | **required** in the table | A part of the world to keep out of, as the user reads it. |
+| `[[closed]] area` | `{ codec = "…", name = "…" }` | **required** in the table | Its outline: every area of this name that the codec gives with [`areas`](#codec-operations). |
+| `[[closed]] until` | `category/item` | – | The item that opens it. Without it, it is always guarded. |
+| `[[closed]] stars` | 0 to 6 | 0 | The wanted stars the player has there at once. |
+| `[[closed]] barriers` | `{ codec = "…" }` | – | The codec that gives the places where roads are barred, with [`marker_positions`](#codec-operations). |
+| `[[closed]] note` | string | – | What else to know about it. |
 | `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
 
 ```toml
@@ -1806,7 +1828,22 @@ relics = "R"
 
 [areas]
 source = { codec = "skylark.areas" }
+
+[routes]
+air_speed = 200
+roads = { codec = "skylark.roads" }
+speeds = { highway = 120, street = 60, lane = 40, off_road = 30 }
+
+[[closed]]
+name = "The islands"
+area = { codec = "skylark.areas", name = "Islands" }
+until = "missions/storm"
+stars = 3
 ```
+
+An area with barriers is drawn red, one with three stars or more orange, and one with fewer yellow. It needs
+stars or barriers. Routes go around the red and the orange ones where a road does, and leave out what lies in
+them, unless the user wants to go there.
 
 A program that does not know `[symbols]` yet refuses this file because of it, as it does any unknown field.
 
@@ -2009,16 +2046,18 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `decrypt_save`, `encrypt_save` | `decode` and `encode` in `save-layout.toml` | `bytes_hex` | `{"bytes_hex": string or null}` |
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |
 | `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …]}` or `{"positions": null}` |
-| `areas` | the districts of the map | – | `{"areas": [{"name": string, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
+| `roads` | the roads that routes go over | – | `{"roads": [{"ends": [a, b], "kind": "highway", "street" or "lane", "one_way": bool, "line": [[x, y], …]}, …]}` or `{"roads": null}`. `ends` are the numbers of the crossings at the first and the last place of `line`; roads that meet share one. One with `one_way` is driven from the first to the last place only. |
+| `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
 
 `null` means that this codec has nothing to give, for example because the user's game does not have the
 file. An answer is refused when
 
 - the pixels are not exactly width × height × 4 bytes, or more than 256 MiB;
 - a hexadecimal text has an odd length or other characters;
-- `positions` or `areas` is an empty list (say `null`), or holds a number that is not finite;
+- `positions`, `areas` or `roads` is an empty list (say `null`), or holds a number that is not finite;
 - `ids` has another length than `positions`;
-- an area has no name or fewer than three corners.
+- an area has no name or fewer than three corners;
+- a road has an unknown kind or fewer than two places.
 
 ### A minimal module in Rust
 

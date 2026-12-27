@@ -1,0 +1,122 @@
+//! What a package says about an item besides when it opens, one thing at a time:
+//! at what hour, who calls, what it needs. What fits none of these is its note.
+
+use crate::prelude::*;
+
+/// What a fact is about, in the order in which facts are told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FactKind
+{
+    When,
+    Call,
+    Place,
+    Needs,
+    Reward,
+    Risk,
+}
+
+impl FactKind
+{
+    /// The word that stands before the fact.
+    pub fn label(self) -> &'static str
+    {
+        return match self
+        {
+            Self::When => "Time",
+            Self::Call => "Call",
+            Self::Place => "Where",
+            Self::Needs => "Needs",
+            Self::Reward => "Reward",
+            Self::Risk => "Careful",
+        };
+    }
+}
+
+/// The facts of one item, as `story.toml` has them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Facts
+{
+    /// The hours or days at which it can be started.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub when: Option<String>,
+    /// Who calls before it opens.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub call: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
+    /// What the player must have or bring, besides what the story asks for.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub needs: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reward: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub risk: Option<String>,
+    /// Anything else, in sentences.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+impl Facts
+{
+    pub fn is_empty(&self) -> bool
+    {
+        return self.note.is_none() && self.rows().is_empty();
+    }
+
+    /// Every fact but the note, in the order to tell them.
+    pub fn rows(&self) -> Vec<(FactKind, String)>
+    {
+        let needs = (!self.needs.is_empty()).then(|| return self.needs.join(", "));
+        let rows = [
+            (FactKind::When, self.when.clone()),
+            (FactKind::Call, self.call.clone()),
+            (FactKind::Place, self.place.clone()),
+            (FactKind::Needs, needs),
+            (FactKind::Reward, self.reward.clone()),
+            (FactKind::Risk, self.risk.clone()),
+        ];
+        return rows.into_iter().filter_map(|(kind, text)| return Some((kind, text?))).collect();
+    }
+
+    /// All of it on one line: `Time: 9:00 to 17:00. Needs: a car.`
+    pub fn in_words(&self) -> Option<String>
+    {
+        let rows = self.rows().into_iter().map(|(kind, text)| return format!("{}: {text}.", kind.label()));
+        let words: Vec<String> = rows.chain(self.note.clone()).collect();
+        return (!words.is_empty()).then(|| return words.join(" "));
+    }
+}
+
+/// What to be careful of, and what puts an end to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Risk
+{
+    pub(super) text: String,
+    /// Once this item or event is done, the risk is gone.
+    pub(super) until: Option<String>,
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn facts_are_told_in_one_order_and_on_one_line()
+    {
+        assert!(Facts::default().is_empty());
+        assert_eq!(Facts::default().in_words(), None);
+        let facts = Facts {
+            note: Some("It has two parts.".to_string()),
+            needs: vec!["a car".to_string(), "some luck".to_string()],
+            when: Some("9:00 to 17:00".to_string()),
+            ..Facts::default()
+        };
+        assert!(!facts.is_empty());
+        assert_eq!(
+            facts.rows(),
+            [(FactKind::When, "9:00 to 17:00".to_string()), (FactKind::Needs, "a car, some luck".to_string())]
+        );
+        assert_eq!(facts.in_words().as_deref(), Some("Time: 9:00 to 17:00. Needs: a car, some luck. It has two parts."));
+    }
+}

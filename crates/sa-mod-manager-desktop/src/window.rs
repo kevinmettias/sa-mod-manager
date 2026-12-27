@@ -17,6 +17,7 @@ mod save_since;
 mod save_source;
 mod panel_load;
 mod completion_panel;
+mod map_closed;
 mod map_panel;
 mod map_camera;
 mod map_picture;
@@ -55,7 +56,8 @@ pub(super) use self::save_marks::Wish;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
 pub(super) use self::frame_update::TAB_KEYS;
-pub(super) use self::map_panel::{DistrictLabel, MapListing, MapPanelState, MapReading, ShownMap};
+pub(super) use self::map_closed::{ClosedPart, ClosedShape};
+pub(super) use self::map_panel::{DistrictLabel, MapListing, MapPanelState, MapReading, MarkerKey, ShownMap};
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;
 pub(super) use self::map_camera::MapCamera;

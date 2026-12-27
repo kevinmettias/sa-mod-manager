@@ -1,6 +1,7 @@
 //! The `world-map.toml` schema (G9), strictly parsed with no game knowledge.
 
 use crate::prelude::*;
+use super::roads::Speeds;
 use super::{MarkerPosition, NamedArea};
 
 /// Where the map image comes from.
@@ -116,6 +117,38 @@ pub enum PlayerAt
     Item { category: String, array: String, index: String },
 }
 
+/// A part of the world that is closed to the player, always or up to an item.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClosedSpec
+{
+    pub name: String,
+    /// The codec whose areas of the name `area` are its outlines.
+    pub codec: String,
+    pub area: String,
+    /// The checklist item, by category and id, that opens it.
+    pub until: Option<(String, String)>,
+    pub stars: u8,
+    /// The codec whose positions are the barriers on the roads.
+    pub barriers: Option<String>,
+    pub note: Option<String>,
+}
+
+/// How the ways between places are found and how long they take.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RoutesSpec
+{
+    /// What an aircraft flies in a second.
+    pub air_speed: Option<f64>,
+    pub roads: Option<RoadsSpec>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoadsSpec
+{
+    pub codec: String,
+    pub speeds: Speeds,
+}
+
 /// Validated world-map data for one package.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorldMapLayout
@@ -127,6 +160,8 @@ pub struct WorldMapLayout
     pub symbols: BTreeMap<String, String>,
     pub areas: Option<AreaSource>,
     pub players: Vec<PlayerSpec>,
+    pub closed: Vec<ClosedSpec>,
+    pub routes: RoutesSpec,
     /// What this map lacks and why, in sentences for the user: the package's
     /// own `no_markers`, and what loading the map on this install found.
     pub notes: Vec<String>,
@@ -147,6 +182,49 @@ struct WorldMapFile
     areas: Option<AreasSchema>,
     #[serde(default, rename = "player")]
     players: Vec<PlayerSchema>,
+    #[serde(default)]
+    closed: Vec<ClosedSchema>,
+    #[serde(default)]
+    routes: RoutesSchema,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClosedSchema
+{
+    name: String,
+    area: ClosedAreaSchema,
+    until: Option<String>,
+    stars: u8,
+    barriers: Option<CodecSchema>,
+    note: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ClosedAreaSchema
+{
+    codec: String,
+    name: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoutesSchema
+{
+    air_speed: Option<f64>,
+    roads: Option<CodecSchema>,
+    speeds: Option<SpeedsSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpeedsSchema
+{
+    highway: f64,
+    street: f64,
+    lane: f64,
+    off_road: f64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -303,8 +381,79 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         symbols: parse_symbols(parsed.symbols)?,
         areas: parsed.areas.map(parse_areas).transpose()?,
         players: parse_players(parsed.players)?,
+        closed: parsed.closed.into_iter().map(parse_closed).collect::<Result<_, _>>()?,
+        routes: parse_routes(parsed.routes)?,
         notes,
     });
+}
+
+/// The most wanted stars a game gives.
+const MOST_STARS: u8 = 6;
+
+fn parse_closed(schema: ClosedSchema) -> Result<ClosedSpec, AppError>
+{
+    let wrong = |reason: &str| return AppError::Usage(format!("world-map.toml closed area `{}` {reason}", schema.name));
+    if schema.name.trim().is_empty() || schema.area.codec.is_empty() || schema.area.name.is_empty()
+    {
+        return Err(wrong("needs a `name`, and an `area` with a `codec` and the `name` it gives"));
+    }
+    let barriers = schema.barriers.as_ref().map(|barriers| return barriers.codec.clone());
+    if schema.stars > MOST_STARS || (schema.stars == 0 && barriers.is_none())
+    {
+        return Err(wrong(&format!("needs 1 to {MOST_STARS} `stars`, or `barriers`")));
+    }
+    let until = match schema.until.as_deref().map(|until| return until.split_once('/'))
+    {
+        None => None,
+        Some(Some((category, item))) if !category.is_empty() && !item.is_empty() => Some((category.to_string(), item.to_string())),
+        Some(_) => return Err(wrong("needs an `until` such as `category/item`")),
+    };
+    return Ok(ClosedSpec {
+        name: schema.name,
+        codec: schema.area.codec,
+        area: schema.area.name,
+        until,
+        stars: schema.stars,
+        barriers,
+        note: schema.note,
+    });
+}
+
+/// Metres in a second for one kilometre in an hour.
+const METRES_A_SECOND: f64 = 1.0 / 3.6;
+
+fn parse_routes(schema: RoutesSchema) -> Result<RoutesSpec, AppError>
+{
+    let speed = |name: &str, speed: f64| {
+        return if speed.is_finite() && speed > 0.0
+        {
+            Ok(speed * METRES_A_SECOND)
+        }
+        else
+        {
+            Err(AppError::Usage(format!("world-map.toml routes: the speed `{name}` must be above 0 kilometres an hour")))
+        };
+    };
+    let roads = match (schema.roads, schema.speeds)
+    {
+        (None, None) => None,
+        (Some(roads), Some(speeds)) if !roads.codec.is_empty() => Some(RoadsSpec {
+            codec: roads.codec,
+            speeds: Speeds {
+                highway: speed("highway", speeds.highway)?,
+                street: speed("street", speeds.street)?,
+                lane: speed("lane", speeds.lane)?,
+                off_road: speed("off_road", speeds.off_road)?,
+            },
+        }),
+        _ =>
+        {
+            return Err(AppError::Usage(
+                "world-map.toml routes: `roads` with a `codec` and `speeds` belong together".to_string(),
+            ));
+        }
+    };
+    return Ok(RoutesSpec { air_speed: schema.air_speed.map(|air| return speed("air_speed", air)).transpose()?, roads });
 }
 
 /// A symbol is drawn inside a small badge, so it is one character.

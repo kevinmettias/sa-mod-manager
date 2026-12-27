@@ -16,6 +16,8 @@ const NO_PLACE: &str = "Place not known";
 const NO_AREA: &str = "Outside every district";
 /// The group of items that the package ties to no part of the story.
 const NO_PART: &str = "In no part of the story";
+/// The group of items that nobody in particular gives.
+const NO_PERSON: &str = "Not given by anyone";
 
 /// One item as the checklist lists it.
 pub(super) struct ListedItem
@@ -32,6 +34,8 @@ pub(super) struct ListedItem
     pub(super) hint: String,
     /// When it can be done; `None` when it is done or the package does not say.
     pub(super) standing: Option<ItemStanding>,
+    /// Who gives it.
+    pub(super) person: Option<String>,
 }
 
 /// Items under one heading.
@@ -118,6 +122,7 @@ impl ListingRequest<'_>
         return self.search.is_empty()
             || is_in(item.name)
             || is_in(item.category)
+            || item.person.is_some_and(is_in)
             || item.place.and_then(|place| return place.area.as_deref()).is_some_and(is_in);
     }
 }
@@ -136,6 +141,7 @@ struct Seen<'a>
     standing: Option<&'a ItemStanding>,
     /// The place of the part of the story in which it opens, among all parts.
     part: Option<usize>,
+    person: Option<&'a str>,
 }
 
 impl Seen<'_>
@@ -152,6 +158,7 @@ impl Seen<'_>
             is_needed: self.is_needed,
             hint,
             standing: self.standing.cloned(),
+            person: self.person.map(str::to_string),
         };
     }
 }
@@ -166,8 +173,12 @@ pub(super) fn grouping_to_show(wanted: ChecklistGrouping, is_known: bool, is_pla
         {
             (!is_placing).then_some(ChecklistGrouping::Category)
         }
-        ChecklistGrouping::Story if !is_known => Some(ChecklistGrouping::Category),
-        ChecklistGrouping::Category | ChecklistGrouping::Area | ChecklistGrouping::Nearest | ChecklistGrouping::Story => Some(wanted),
+        ChecklistGrouping::Story | ChecklistGrouping::Person if !is_known => Some(ChecklistGrouping::Category),
+        ChecklistGrouping::Category
+        | ChecklistGrouping::Area
+        | ChecklistGrouping::Nearest
+        | ChecklistGrouping::Story
+        | ChecklistGrouping::Person => Some(wanted),
     };
 }
 
@@ -245,6 +256,11 @@ pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>)
             Some(story) => by_story(&story.parts, request, &seen),
             None => by_category(checklist, request, &seen),
         },
+        ChecklistGrouping::Person => match &checklist.report.story
+        {
+            Some(story) => by_person(story.people(), request, &seen),
+            None => by_category(checklist, request, &seen),
+        },
         ChecklistGrouping::Nearest =>
         {
             let is_start = checklist.players.iter().all(|player| return player.is_start);
@@ -284,6 +300,7 @@ fn every_item(checklist: &Checklist) -> Vec<Seen<'_>>
                 place: checklist.place(category_index, index),
                 standing: story.and_then(|story| return story.of(&category.id, &item.id)),
                 part: story.and_then(|story| return story.opens_in(&category.id, &item.id)),
+                person: story.and_then(|story| return story.giver_of(&category.id, &item.id)),
             });
         }
     }
@@ -384,6 +401,18 @@ fn by_story(parts: &[PartStanding], request: &ListingRequest<'_>, seen: &[Seen<'
     {
         groups.push(mixed_group("story:".to_string(), NO_PART.to_string(), request, &elsewhere));
     }
+    return groups;
+}
+
+/// The items by who gives them, in the order in which the package names them.
+fn by_person(people: &[String], request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Vec<ItemGroup>
+{
+    let given = |person: Option<&str>| return seen.iter().filter(|item| return item.person == person).collect::<Vec<_>>();
+    let mut groups: Vec<ItemGroup> = people
+        .iter()
+        .map(|person| return mixed_group(format!("person:{person}"), person.clone(), request, &given(Some(person))))
+        .collect();
+    groups.push(mixed_group("person:".to_string(), NO_PERSON.to_string(), request, &given(None)));
     return groups;
 }
 
@@ -536,7 +565,7 @@ fn enough_in_words(part: &NeededPart) -> String
 mod tests
 {
     use super::*;
-    use crate::capabilities::progress::{Ending, MissedBy, PartState};
+    use crate::capabilities::progress::{Ending, Facts, MissedBy, PartState};
 
     fn seen<'a>(name: &'a str, state: MarkerState, place: Option<&'a KnownPlace>) -> Seen<'a>
     {
@@ -551,6 +580,7 @@ mod tests
             is_needed: None,
             standing: None,
             part: None,
+            person: None,
         };
     }
 
@@ -653,9 +683,27 @@ mod tests
         assert!(notes("airport").is_empty());
     }
 
+    #[test]
+    fn what_a_person_gives_stands_together_and_is_found_by_their_name()
+    {
+        let given = |name: &'static str, person: Option<&'static str>| {
+            return Seen { person, ..seen(name, MarkerState::Missing, None) };
+        };
+        let items = [given("Bridge", Some("Ann")), given("Harbour", None), given("Tower", Some("Bea")), given("Quay", Some("Ann"))];
+        let people = ["Bea".to_string(), "Ann".to_string()];
+        let grouped = |search: &str| {
+            let groups = by_person(&people, &request(ChecklistGrouping::Person, search), &items);
+            let named = |group: ItemGroup| return (group.name, group.items.into_iter().map(|item| return item.name).collect::<Vec<_>>());
+            return groups.into_iter().map(named).filter(|(_, items)| return !items.is_empty()).collect::<Vec<_>>();
+        };
+        let owned = |name: &str, items: &[&str]| return (name.to_string(), items.iter().map(|item| return (*item).to_string()).collect());
+        assert_eq!(grouped(""), [owned("Bea", &["Tower"]), owned("Ann", &["Bridge", "Quay"]), owned(NO_PERSON, &["Harbour"])]);
+        assert_eq!(grouped("ann"), [owned("Ann", &["Bridge", "Quay"])]);
+    }
+
     fn standing(availability: Availability) -> ItemStanding
     {
-        return ItemStanding { availability, note: None, name: String::new(), category: String::new() };
+        return ItemStanding { availability, facts: Facts::default(), name: String::new(), category: String::new() };
     }
 
     fn ending() -> Ending

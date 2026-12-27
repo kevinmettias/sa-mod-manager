@@ -1,21 +1,29 @@
 //! GTA San Andreas codecs: the radar map in `models/gta3.img`, the places of the
-//! checklist's items and the names of the districts, all read from the install's
-//! own files.
+//! checklist's items, the names of the districts, the roads and the closed parts
+//! of the map, all read from the install's own files.
 //!
 //! The readers take their file access as a function, so the sandboxed guest and
 //! the tests share them. The format facts are in `docs/formats/`:
 //! `gta-sa-radar-map.md` and `gta-sa-progress.md`.
 
+mod archive;
 mod areas;
+mod barriers;
+mod closed_areas;
 mod positions;
 mod radar;
+mod roads;
 mod text_file;
 
 use std::fmt;
 
+pub use archive::MAIN_ARCHIVE;
 pub use areas::{MapArea, area_sources, map_areas};
+pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
+pub use closed_areas::{closed_area_sources, closed_areas};
 pub use positions::{MarkerPositions, marker_positions, position_sources};
-pub use radar::{RADAR_ARCHIVE, RadarMap};
+pub use radar::RadarMap;
+pub use roads::{Road, RoadKind, road_sources, roads};
 
 /// A decoded, fully opaque RGBA image.
 #[derive(Clone, Debug, PartialEq, Eq)]

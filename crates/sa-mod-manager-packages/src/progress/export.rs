@@ -77,7 +77,7 @@ impl ExportedItem
     }
 
     /// The package's advice on an item that is left.
-    fn advice(&self) -> Option<&str>
+    fn advice(&self) -> Option<String>
     {
         return self.standing.as_ref().and_then(ItemStanding::advice);
     }

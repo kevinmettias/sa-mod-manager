@@ -3,6 +3,7 @@
 //! way it was left.
 
 use super::{ChecklistFilter, ChecklistGrouping, ManagerWindow};
+use crate::capabilities::world_map::route::Travel;
 use eframe::egui::pos2;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,6 +32,15 @@ pub(crate) struct GameView
     ungrouped: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     names_hidden: bool,
+    /// The closed areas are not drawn.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    closed_hidden: bool,
+    /// Routes lead into closed areas as well.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    through_closed: bool,
+    /// How routes are travelled, unless it is the usual way.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    travel: String,
     /// The zoom and the middle of the map, unless all of it was shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     looked_at: Option<(f32, [f32; 2])>,
@@ -126,6 +136,7 @@ fn grouping_name(grouping: ChecklistGrouping) -> &'static str
         ChecklistGrouping::Area => "district",
         ChecklistGrouping::Nearest => "nearest",
         ChecklistGrouping::Story => "story",
+        ChecklistGrouping::Person => "person",
     };
 }
 
@@ -136,6 +147,7 @@ fn grouping_named(name: &str) -> ChecklistGrouping
         "district" => ChecklistGrouping::Area,
         "nearest" => ChecklistGrouping::Nearest,
         "story" => ChecklistGrouping::Story,
+        "person" => ChecklistGrouping::Person,
         _ => ChecklistGrouping::Category,
     };
 }
@@ -170,6 +182,9 @@ impl ManagerWindow
             list_folded: map.list_folded,
             ungrouped: map.ungrouped,
             names_hidden: map.names_hidden,
+            closed_hidden: map.closed_hidden,
+            through_closed: map.through_closed,
+            travel: if map.travel == Travel::default() { String::new() } else { map.travel.id().to_string() },
             looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
@@ -187,6 +202,9 @@ impl ManagerWindow
         self.map_panel.list_folded = view.list_folded;
         self.map_panel.ungrouped = view.ungrouped;
         self.map_panel.names_hidden = view.names_hidden;
+        self.map_panel.closed_hidden = view.closed_hidden;
+        self.map_panel.through_closed = view.through_closed;
+        self.map_panel.travel = Travel::from_id(&view.travel).unwrap_or_default();
         self.map_panel.camera = Default::default();
         if let Some((zoom, [x, y])) = view.looked_at
         {

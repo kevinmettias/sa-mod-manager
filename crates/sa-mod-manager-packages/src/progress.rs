@@ -43,7 +43,7 @@ pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;
 pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
-pub use self::story::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency};
+pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, WhenRow, item_key};
 
 /// One save to check, with the place its companion files are read from.
 pub struct SaveToCheck<'a>

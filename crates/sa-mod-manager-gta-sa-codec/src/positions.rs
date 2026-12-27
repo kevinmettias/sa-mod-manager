@@ -10,7 +10,7 @@ mod starts;
 
 use crate::CodecError;
 use level::{LEVEL_FILE, LevelFile};
-pub(crate) use level::{ZONE_FILE, Zone, zones};
+pub(crate) use level::{ZONE_FILE, Zone, placement_rows, placement_sources, zones};
 use script::{
     ADD_STUNT_JUMP, CREATE_HORSESHOE, CREATE_OYSTER, CREATE_SNAPSHOT, Command, Script,
 };

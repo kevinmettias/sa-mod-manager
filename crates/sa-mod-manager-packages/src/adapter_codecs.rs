@@ -9,6 +9,7 @@
 mod sandbox;
 
 use crate::package_store::{CodecSpec, ExternalPluginSpec, LoadedPackage, PackageSet};
+use crate::world_map::roads::Road;
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
 use crate::prelude::{AppError, CodecId, Path};
 use sa_mod_manager_plugin_contract::{CodecOperation, decode_hex, encode_hex};
@@ -130,6 +131,14 @@ impl CodecSet
         let codec = self.require(codec_id, CodecOperation::Areas, install_root)?;
         let areas = codec.areas().map_err(sandbox::failure)?;
         return Ok(areas.map(sandbox::districts));
+    }
+
+    /// The roads of the game's world.
+    pub fn roads(&self, codec_id: &str, install_root: &Path) -> Result<Option<Vec<Road>>, AppError>
+    {
+        let codec = self.require(codec_id, CodecOperation::Roads, install_root)?;
+        let roads = codec.roads().map_err(sandbox::failure)?;
+        return Ok(roads.map(sandbox::roads));
     }
 
     /// Where the items of one checklist category are.

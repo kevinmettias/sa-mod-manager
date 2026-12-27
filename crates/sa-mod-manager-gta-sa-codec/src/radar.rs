@@ -4,16 +4,9 @@
 
 use sa_mod_manager_volition_codecs::volition_texture::decode_dxt1;
 
+use crate::archive::{Entry, MAIN_ARCHIVE, ReadArchive, entries};
 use crate::{CodecError, MapImage, read_u16, read_u32};
 
-/// The archive that holds the radar tiles, from the game's folder.
-pub const RADAR_ARCHIVE: &str = "models/gta3.img";
-
-const HEADER_BYTES: usize = 8;
-const ENTRY_BYTES: usize = 32;
-const NAME_OFFSET: usize = 8;
-const SECTOR_BYTES: usize = 2048;
-const MAX_DIRECTORY_BYTES: usize = 64 * 1024 * 1024;
 /// Largest tile file read; the game's own tiles are 10 KB.
 const MAX_TILE_BYTES: usize = 32 * 1024 * 1024;
 
@@ -30,25 +23,13 @@ const DATA_OFFSET: usize = 92;
 const PLATFORM_D3D9: u32 = 9;
 const RGBA_BYTES: usize = 4;
 
-/// Reads exactly the asked bytes of [`RADAR_ARCHIVE`]; `None` when they are not
-/// there.
-type ReadArchive<'a> = &'a dyn Fn(u64, usize) -> Option<Vec<u8>>;
-
-/// Where one radar tile lies in the archive.
-struct RadarTile
-{
-    name: String,
-    offset: u64,
-    length: usize,
-}
-
 /// The radar tiles of one install, in tile order.
 pub struct RadarMap<'a>
 {
     read: ReadArchive<'a>,
     columns: usize,
     rows: usize,
-    tiles: Vec<RadarTile>,
+    tiles: Vec<Entry>,
 }
 
 impl<'a> RadarMap<'a>
@@ -118,7 +99,7 @@ impl<'a> RadarMap<'a>
         });
     }
 
-    fn read_tile(&self, tile: &RadarTile) -> Result<Vec<u8>, CodecError>
+    fn read_tile(&self, tile: &Entry) -> Result<Vec<u8>, CodecError>
     {
         if tile.length > MAX_TILE_BYTES
         {
@@ -129,13 +110,13 @@ impl<'a> RadarMap<'a>
         }
         return (self.read)(tile.offset, tile.length).ok_or_else(|| {
             return CodecError::new(format!(
-                "radar tile `{}` lies past the end of `{RADAR_ARCHIVE}`",
+                "radar tile `{}` lies past the end of `{MAIN_ARCHIVE}`",
                 tile.name
             ));
         });
     }
 
-    fn decode_tile(&self, tile: &RadarTile) -> Result<(u32, u32, Vec<u8>), CodecError>
+    fn decode_tile(&self, tile: &Entry) -> Result<(u32, u32, Vec<u8>), CodecError>
     {
         let bytes = self.read_tile(tile)?;
         let (width, height, pixels) = first_texture(&bytes).ok_or_else(|| {
@@ -166,46 +147,17 @@ fn tile_number(name: &str) -> Option<usize>
 
 /// The tiles `0..count` in tile order, or `None` when the archive has no radar
 /// tiles at all.
-fn find_tiles(read: ReadArchive<'_>, count: usize) -> Result<Option<Vec<RadarTile>>, CodecError>
+fn find_tiles(read: ReadArchive<'_>, count: usize) -> Result<Option<Vec<Entry>>, CodecError>
 {
-    let header = read(0, HEADER_BYTES)
-        .ok_or_else(|| return CodecError::new(format!("`{RADAR_ARCHIVE}` has no header")))?;
-    if header.get(..4) != Some(b"VER2".as_slice())
-    {
-        return Err(CodecError::new(format!("`{RADAR_ARCHIVE}` is not a VER2 archive")));
-    }
-    let directory_bytes = read_u32(&header, 4)
-        .and_then(|entries| return usize::try_from(entries).ok())
-        .and_then(|entries| return entries.checked_mul(ENTRY_BYTES))
-        .filter(|bytes| return *bytes <= MAX_DIRECTORY_BYTES)
-        .ok_or_else(|| {
-            return CodecError::new(format!("`{RADAR_ARCHIVE}` has an oversized directory"));
-        })?;
-    let directory = read(HEADER_BYTES as u64, directory_bytes).ok_or_else(|| {
-        return CodecError::new(format!("the directory of `{RADAR_ARCHIVE}` is cut short"));
-    })?;
-    let mut tiles: Vec<Option<RadarTile>> = Vec::new();
+    let files = entries(read, |name| return tile_number(name).is_some())?;
+    let found = !files.is_empty();
+    let mut tiles: Vec<Option<Entry>> = Vec::new();
     tiles.resize_with(count, || return None);
-    let mut found = false;
-    for record in directory.as_chunks::<ENTRY_BYTES>().0
+    for file in files
     {
-        let name_bytes = record.get(NAME_OFFSET..).unwrap_or(&[]);
-        let name = name_bytes.split(|byte| return *byte == 0).next().unwrap_or(&[]);
-        let name = String::from_utf8_lossy(name);
-        let Some(number) = tile_number(&name) else
+        if let Some(slot) = tile_number(&file.name).and_then(|number| return tiles.get_mut(number))
         {
-            continue;
-        };
-        found = true;
-        if let Some(slot) = tiles.get_mut(number)
-        {
-            *slot = Some(RadarTile {
-                name: name.into_owned(),
-                offset: u64::from(read_u32(record, 0).unwrap_or(0))
-                    .saturating_mul(SECTOR_BYTES as u64),
-                length: usize::from(read_u16(record, 4).unwrap_or(0))
-                    .saturating_mul(SECTOR_BYTES),
-            });
+            *slot = Some(file);
         }
     }
     if !found
@@ -218,7 +170,7 @@ fn find_tiles(read: ReadArchive<'_>, count: usize) -> Result<Option<Vec<RadarTil
         .map(|(number, tile)| {
             return tile.ok_or_else(|| {
                 return CodecError::new(format!(
-                    "`{RADAR_ARCHIVE}` has no radar tile `radar{number:02}.txd`"
+                    "`{MAIN_ARCHIVE}` has no radar tile `radar{number:02}.txd`"
                 ));
             });
         })

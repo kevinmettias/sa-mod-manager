@@ -1,13 +1,16 @@
 #![cfg_attr(not(test), allow(dead_code))]
 //! The generic world-map engine (G9): world-to-image transforms,
-//! marker models, a user's own map files and the debounced save watcher.
+//! marker models, the ways between them, a user's own map files and the
+//! debounced save watcher.
 
 pub mod calibration;
 mod areas;
+mod closed;
 pub mod model;
 pub mod own_files;
 pub mod pins;
 mod places;
+pub mod roads;
 pub mod route;
 pub mod schema;
 pub mod transform;
@@ -44,6 +47,7 @@ pub struct NamedArea
 }
 
 pub use self::areas::DistrictPlace;
+pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
     load_world_map_model, player_places,

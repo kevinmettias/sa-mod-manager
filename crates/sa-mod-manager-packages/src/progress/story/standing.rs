@@ -2,7 +2,7 @@
 //! comes later, and what is missed.
 
 use crate::prelude::*;
-use super::{EventStates, Story, StoryPart, item_key};
+use super::{EventStates, Facts, People, Story, StoryPart, item_key};
 use super::reading::{CountedCategory, KnownItem, StoryReading};
 use super::super::report::CategoryProgress;
 use super::super::schema::ProgressLayout;
@@ -102,8 +102,8 @@ pub struct ItemStanding
     #[serde(flatten)]
     pub availability: Availability,
     /// What the package says about it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub note: Option<String>,
+    #[serde(flatten)]
+    pub facts: Facts,
     pub name: String,
     /// The name of its category.
     pub category: String,
@@ -198,6 +198,7 @@ pub struct StoryStanding
     /// The items that are not done, by their key.
     items: BTreeMap<String, ItemStanding>,
     opens_in: BTreeMap<String, usize>,
+    people: People,
 }
 
 /// As the commands print it: the parts, what ends next, and every open item.
@@ -261,10 +262,10 @@ impl StoryStanding
             .iter()
             .filter(|(_, item)| return item.done != Some(true))
             .map(|(key, item)| {
-                let (availability, note) = reading.availability(key);
+                let (availability, facts) = reading.availability(key);
                 let standing = ItemStanding {
                     availability,
-                    note: note.map(str::to_string),
+                    facts,
                     name: item.name.to_string(),
                     category: item.category.to_string(),
                 };
@@ -294,7 +295,20 @@ impl StoryStanding
             .map(|(key, item)| return StoryItem::new(key, item.name, item.category))
             .collect();
         let next_mission = if parts.iter().any(|part| return part.state == PartState::Current) { None } else { next_mission(story, &standings) };
-        return Self { parts, done_too_early, next_mission, items: standings, opens_in };
+        return Self { parts, done_too_early, next_mission, items: standings, opens_in, people: story.people.clone() };
+    }
+
+    /// Who gives the player an item, done or not.
+    pub fn giver_of(&self, category: &str, item: &str) -> Option<&str>
+    {
+        let place = self.people.giver_of.get(&item_key(category, item))?;
+        return self.people.names.get(*place).map(String::as_str);
+    }
+
+    /// Everyone who gives something, in the order in which the package names them.
+    pub fn people(&self) -> &[String]
+    {
+        return &self.people.names;
     }
 
     /// When an item can be done; nothing when it is done already.

@@ -86,7 +86,12 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, re
     let has_positions = map.model.markers.iter().any(|marker| return marker.category == *category && marker.world.is_some());
     let only = Rect::from_center_size(pos2(inner.right() - EYE_ROOM - ONLY_ROOM / 2.0, row.center().y), vec2(ONLY_ROOM, 24.0));
     let left = tile.right() + 10.0;
-    let right = if is_near { only.left() - 6.0 } else { inner.right() - EYE_ROOM };
+    let right = match (is_near, is_shown)
+    {
+        (true, _) => only.left() - 6.0,
+        (false, true) => inner.right(),
+        (false, false) => inner.right() - EYE_ROOM,
+    };
 
     let is_done = report.total > 0 && report.done >= report.total;
     let ink = if is_done { colors.done } else { colors.muted };

@@ -3,8 +3,11 @@
 use crate::progress::{ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
-use crate::world_map::route::stops_through;
+use crate::world_map::route::{Ways, stops_through};
+use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
+use crate::world_map::{ClosedArea, Danger, Opening};
+use std::sync::Arc;
 
 /// A save that counts delivered cars and names the homes that are owned.
 const SAVE: &str = r#"
@@ -80,6 +83,7 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 world: Some([f64::from(u32::try_from(markers.len()).expect("a few")), 0.0]),
                 area: None,
                 standing: None,
+                person: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
             };
@@ -100,6 +104,7 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         players: Vec::new(),
         unmarkable: Default::default(),
         landmarks: Default::default(),
+        closed: Vec::new(),
         image: None,
         image_source_identity: None,
     };
@@ -117,7 +122,7 @@ fn what_a_save_only_counts_stays_open_until_all_of_it_is_done()
     let some = markers(&progress, &report);
     assert_eq!(open_ids(&some), ["car-0", "car-1", "car-2", "home-1", "home-2"], "which car is delivered is not told");
     assert!(some.iter().take(3).all(|marker| return marker.state == MarkerState::Unknown && marker.is_perhaps_missing));
-    assert_eq!(stops_through([0.0, 0.0], some.iter()).len(), 5, "a route leads there");
+    assert_eq!(stops_through(&Ways::Air { speed: None }, [0.0, 0.0], some.iter()).len(), 5, "a route leads there");
     let map = model(report, some);
     assert_eq!(map.category_counts(), [("cars", 3, 1, 2), ("homes", 3, 1, 2)], "the save's own count is told");
 
@@ -182,4 +187,32 @@ fn the_character_that_is_played_comes_first()
     assert_eq!(first(2).as_deref(), Some("Bea"));
     assert_eq!(first(0).as_deref(), Some("Ann"), "a save that does not say keeps the package's order");
     assert!(players("played = { field = \"\", equals = 1 }").is_err());
+}
+
+#[test]
+fn an_area_is_closed_until_the_save_has_done_what_opens_it()
+{
+    let area = |name: &str, danger: Danger, until: Option<(&str, &str)>| {
+        return Arc::new(ClosedArea {
+            name: name.to_string(),
+            danger,
+            stars: 3,
+            until: until.map(|(category, item)| {
+                return Opening { category: category.to_string(), item: item.to_string(), name: item.to_string() };
+            }),
+            note: None,
+            outlines: Vec::new(),
+            barriers: Vec::new(),
+        });
+    };
+    let areas = [
+        area("opened", Danger::Barred, Some(("homes", "home-0"))),
+        area("shut", Danger::Barred, Some(("homes", "home-1"))),
+        area("guarded", Danger::Police, None),
+        area("unknown", Danger::Caution, Some(("homes", "home-9"))),
+    ];
+    let (_, progress, report) = read(&[0, 1, 0, 0]);
+    let closed: Vec<String> = closed_in(&areas, &progress, &report).iter().map(|area| return area.name.clone()).collect();
+    // The worst comes last and so is drawn on top.
+    assert_eq!(closed, ["unknown", "guarded", "shut"]);
 }

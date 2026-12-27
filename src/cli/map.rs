@@ -4,10 +4,12 @@ use crate::capabilities::progress::{ItemStanding, ManualMarks};
 use crate::capabilities::world_map::{
     MapMarker, MarkerState, WorldMapModel, load_world_map_model,
 };
-use crate::capabilities::world_map::route::{distance, stops_through, way_length};
+use crate::capabilities::world_map::route::Travel;
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use super::progress::{default_save, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
+
+mod route;
 
 #[derive(Debug)]
 struct MapArguments
@@ -26,6 +28,10 @@ struct MapArguments
     route: bool,
     /// Where the way starts instead of where the player saved.
     from: Option<[f64; 2]>,
+    /// By land or by air; the fastest way over the roads when it is not said.
+    travel: Option<Travel>,
+    /// Go through the closed areas as well.
+    through_closed: bool,
 }
 
 impl MapArguments
@@ -45,7 +51,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let arguments = parse_map_arguments(arguments)?;
     let opening = arguments.window();
     let install_root = default_game_root_path();
-    let (save, bytes, place) = match arguments.save
+    let (save, bytes, place) = match arguments.save.clone()
     {
         Some(save) =>
         {
@@ -111,7 +117,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if arguments.route
     {
-        return print_route(&model, &place, &filtered, arguments.from, arguments.json);
+        return self::route::print_route(&model, &place, &filtered, &arguments);
     }
     if arguments.json
     {
@@ -210,74 +216,6 @@ fn when_in_words(marker: &MapMarker) -> String
     return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
 }
 
-/// The way through the missing markers among `shown`, stop by stop.
-fn print_route(
-    model: &WorldMapModel,
-    save: &str,
-    shown: &[&MapMarker],
-    from: Option<[f64; 2]>,
-    json: bool,
-) -> Result<(), AppError>
-{
-    let saved_at = model.players.first().map(|player| return player.world);
-    let start = from.or(saved_at).ok_or_else(|| {
-        return usage_error("this save does not say where the player is; name the start with --from X,Y");
-    })?;
-    let stops = stops_through(start, shown.iter().copied());
-    let length = way_length(start, stops.iter().map(|stop| return stop.world));
-    if json
-    {
-        let mut here = start;
-        let rows: Vec<serde_json::Value> = stops
-            .iter()
-            .map(|stop| {
-                let leg = distance(here, stop.world);
-                here = stop.world;
-                return serde_json::json!({ "world": stop.world, "distance": leg, "markers": stop.markers });
-            })
-            .collect();
-        return print_json_report(&serde_json::json!({
-            "package": model.package,
-            "save": save,
-            "start": start,
-            "length": length,
-            "stops": rows,
-        }));
-    }
-    println!("save: {save}");
-    let without = shown.iter().filter(|marker| return marker.is_open() && !marker.is_shut() && marker.world.is_none()).count();
-    if without > 0
-    {
-        println!("{without} more can be done now and have no place on the map");
-    }
-    if stops.is_empty()
-    {
-        println!("nothing with a position is missing and can be done now");
-        return Ok(());
-    }
-    println!("{} stop(s), {length:.0} from one to the next in straight lines", stops.len());
-    let mut here = start;
-    for (index, stop) in stops.iter().enumerate()
-    {
-        let [x, y] = stop.world;
-        let names: Vec<String> = stop
-            .markers
-            .iter()
-            .map(|marker| return format!("{} ({}:{})", marker.item_name, marker.category, marker.item_id))
-            .collect();
-        let area = stop.markers.first().and_then(|marker| return marker.area.as_deref());
-        println!(
-            "{:>4}. {:>6.0}  [{x:.1}, {y:.1}]{}  {}",
-            index.saturating_add(1),
-            distance(here, stop.world),
-            in_area(area),
-            names.join(", ")
-        );
-        here = stop.world;
-    }
-    return Ok(());
-}
-
 /// A place as `X,Y`.
 fn place_from(text: &str) -> Result<[f64; 2], AppError>
 {
@@ -310,6 +248,8 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut categories: Vec<String> = Vec::new();
     let mut route = false;
     let mut from: Option<[f64; 2]> = None;
+    let mut travel = None;
+    let mut through_closed = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -329,6 +269,15 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                 marker = Some(value);
             }
             "--route" => route = true,
+            "--through-closed" => through_closed = true,
+            "--by" =>
+            {
+                let Some(value) = iter.next() else
+                {
+                    return Err(usage_error("--by requires fastest, shortest or air"));
+                };
+                travel = Some(self::route::travel_from(&value)?);
+            }
             "--from" =>
             {
                 let Some(value) = iter.next() else
@@ -381,9 +330,9 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
         }
     }
-    if from.is_some() && !route
+    if (from.is_some() || travel.is_some() || through_closed) && !route
     {
-        return Err(usage_error("--from belongs to --route"));
+        return Err(usage_error("--from, --by and --through-closed belong to --route"));
     }
     if open && (only_missing || now || search.is_some() || !categories.is_empty())
     {
@@ -404,6 +353,8 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         categories,
         route,
         from,
+        travel,
+        through_closed,
     });
 }
 
@@ -531,16 +482,20 @@ mod tests
     fn a_route_takes_its_start_and_its_categories()
     {
         let parsed = parse_map_arguments(args(&[
-            "--route", "--from", "-10.5, 20", "--category", "tags", "--category", "oysters", "save.b",
+            "--route", "--from", "-10.5, 20", "--category", "tags", "--category", "oysters", "--by", "air", "save.b",
         ]))
         .expect("map arguments parse");
         assert!(parsed.route);
         assert_eq!(parsed.from, Some([-10.5, 20.0]));
         assert_eq!(parsed.categories, ["tags", "oysters"]);
+        assert_eq!(parsed.travel, Some(Travel::Air));
         for wrong in [
             &["--route", "--from", "12"][..],
             &["--route", "--from", "a,b"],
             &["--from", "1,2"],
+            &["--by", "air"],
+            &["--route", "--by", "boat"],
+            &["--through-closed"],
             &["--route", "--open"],
             &["--open", "--category", "tags"],
         ]
@@ -605,12 +560,14 @@ position = { codec = "demo.positions" }
                 world: Some([10.0, 20.0]),
                 area: Some("Harbour".to_string()),
                 standing: None,
+                person: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
             }],
             players: Vec::new(),
             unmarkable: Default::default(),
             landmarks: Default::default(),
+            closed: Vec::new(),
             image: None,
             image_source_identity: None,
         };

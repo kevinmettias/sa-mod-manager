@@ -85,7 +85,7 @@ On the command line:
 | `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
 | `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
 | `map [<save>] [--category <id>]… [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
-| `map [<save>] --route [--from X,Y] [--category <id>]… [--json]` | a short way through the missing markers, stop by stop |
+| `map [<save>] --route [--by fastest\|shortest\|air] [--through-closed] [--from X,Y] [--category <id>]… [--json]` | a way through the missing markers, stop by stop |
 | `ui [game-root] --screenshot <file.png> --tab <name> [--view <key>=<value>]…` | draws a tab off the screen, to check the interface; `--view route=true` plans a route on the map first |
 
 ## How it is built
@@ -569,27 +569,54 @@ characters it asks from which one. "Route from here" starts at a marker, at a pi
 the menu of a right-click, at any place on the map, which also serves a save that does not
 say where the player is. The route goes through every marker that is shown, missing and has
 a place, so hide categories or search first to leave others out. Items at one place are one
-stop. The nearest stop comes next, and then the order is improved until turning no part of
-the way around makes it shorter. Distances are straight lines in the game's own units.
+stop.
 
-The bar at the lower edge of the map names the next stop and how far it is. Its arrows go
-one stop on or back, "Skip" leaves the stop out and "End route" ends the route. When a save
+A route goes "By land" or "By air", for the package that names a codec for the roads. By air
+and without roads it is made of straight lines. By land each stop is joined to the nearest
+roads, and the way runs over them: "Fastest" weighs each road by the speed the package
+assumes for its kind, "Shortest" by its length alone. One-way roads are driven one way. The
+ways keep out of closed areas where a road goes around them. What lies in one is left out,
+which the sidebar says, unless "Into closed areas" is on. Changing any of this orders the
+stops that are left anew.
+
+The bar at the lower edge of the map names the next stop, how far it is and how long it
+takes. Its arrows go one stop on or back, "Skip" leaves the stop out and "Remove route",
+which the sidebar has too, takes the route off the map. When a save
 is read in which nothing is missing at a stop any more, the stop is passed over; the others
 keep their numbers, and a save in which something is still missing there opens it again. If
 that stop's card was open, the map goes on to the next one. A route is not stored: it ends
 with the window, or when another game or profile is opened.
 
-The way always goes to the nearest place next. Then parts of it are turned around and up to
-three stops at a time are moved, as long as that makes it shorter. A stop that the story
+The way always goes to the place that is reached next soonest. Then parts of it are turned around and up to
+three stops at a time are moved, as long as that makes it better. A stop that the story
 shuts is passed over too, and not told as done. A save of another episode, whose map lacks
 the route's items, leaves the route as it is.
 
 On the command line `map --route` starts where the player saved, with several characters
 at the one that is played, or at `--from X,Y`. `--category` can be repeated, and `--search`
-works too. It also says how many missing items have no place on the map. `--json` prints
-`package`, `save`, `start`, `length` and `stops`. A stop has its place in
+works too. `--by` says how to travel, and `--through-closed` goes into closed areas as well.
+It also says how many missing items have no place on the map or lie in a closed area. `--json` prints
+`package`, `save`, `start`, `by`, `length`, `seconds`, `in_closed_areas` and `stops`. A stop has its place in
 `world`, the `distance` from the stop before it, and its missing items in `markers`,
 written as `map --json` writes them.
+
+**Closed areas.** The package names parts of the world that the player had better keep out of,
+with the mission that opens each. As long as the save has not done that mission the map
+draws the area over the picture: red where the roads are barred, orange where three wanted
+stars or more wait, yellow for fewer. The places where roads are barred have a sign. The
+pointer's note, an item's card and the options of the map say what happens there and until
+when, and the options take the overlay off.
+
+**Who gives a mission.** The package's story names the givers. A mission's marker has the name
+under it once the map is close enough, the card and the lists show it, the search finds it,
+and the box beside "Can do now" shows the missions of one person alone. The checklist can be
+grouped by them.
+
+**Hidden items.** The card of an item and the menu of a right-click on its marker fade it or
+make it invisible, alone or with everything at the same place; `H` and `Shift+H` do so for the
+item whose card is open. A faded marker can be seen through and clicked, but is not counted in
+bubbles and not on routes. "Hidden" in the sidebar lists all of these and brings them back.
+They are kept in `pins.json` like the pins.
 
 **Pins and notes.** "Set a pin here" in the menu of a right-click marks a place. The pin's
 card takes its name, a note and whether it is done, and removes it; the sidebar lists all
@@ -608,7 +635,7 @@ while a text field has the keyboard or another window of the app lies over the m
 `Ctrl+F` goes to the search.
 
 **The view of each game.** A game opens the way it was left: the hidden categories, "Only
-missing", "Nearest first", whether the list is folded away, the zoom and place of the map, and the filters, the grouping and
+missing", "Nearest first", how routes are travelled, whether the list is folded away, the zoom and place of the map, and the filters, the grouping and
 the opened categories of the checklist. The window keeps this for each game folder in
 `ui-state.json`, beside its `config.json`.
 

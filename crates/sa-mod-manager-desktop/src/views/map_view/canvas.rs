@@ -3,15 +3,16 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
+use super::closed_areas::{draw_closed_areas, draw_closed_labels};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{draw_district_names, note};
 use super::markers::{Hit, Marks};
-use super::own_pins::{draw_pins, pin_at, pin_text, place_menu};
+use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
-use super::super::super::window::{MapCamera, MapPanelState, MapPicture, ShownMap, TILE_SIDE};
+use super::super::super::window::{MapCamera, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::PlayerPlace;
 
@@ -55,9 +56,17 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let shown = glided_camera(ui, panel);
     let placed = shown.placed(canvas, picture_size);
     draw_tiles(ui.ctx(), &painter, panel, &picture, placed);
+    if !panel.closed_hidden
+    {
+        draw_closed_areas(&painter, &map.closed, placed);
+    }
     if !panel.names_hidden
     {
         draw_district_names(&painter, &map.districts, placed);
+    }
+    if !panel.closed_hidden
+    {
+        draw_closed_labels(&painter, &map.closed, placed);
     }
 
     let marks = Marks::lay_out(panel, map, placed, shown.zoom);
@@ -86,10 +95,20 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         let pointer = response.interact_pointer_pos();
         panel.menu_place = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)));
+        let hit = if let Some(Under::Mark(Hit::Marker(index))) = &under { map.model.markers.get(*index) } else { None };
+        panel.menu_marker = hit.map(MarkerKey::of);
     }
     if let Some(place) = panel.menu_place
     {
-        response.context_menu(|ui| action = place_menu(ui, place).or(action.take()));
+        let marker = panel.menu_marker.as_ref().and_then(|key| return map.model.markers.iter().find(|marker| return key.is(marker)));
+        response.context_menu(|ui| {
+            if let Some(marker) = marker
+            {
+                action = marker_menu(ui, map, marker, panel.pins.hiding(marker)).or(action.take());
+                ui.separator();
+            }
+            action = place_menu(ui, place).or(action.take());
+        });
     }
     if response.clicked()
         && !panel.calibrating
@@ -209,7 +228,12 @@ fn place_note(painter: &egui::Painter, map: &ShownMap, canvas: Rect, place: [f64
         Some(district) => format!("{district}   {x:.0}, {y:.0}"),
         None => format!("{x:.0}, {y:.0}"),
     };
-    note(painter, corner, Align2::LEFT_BOTTOM, &text);
+    let plate = note(painter, corner, Align2::LEFT_BOTTOM, &text);
+    if let Some(area) = map.model.closed_at(place)
+    {
+        let text = format!("{} {}: {}", area.name, area.end_in_words(), area.effect_in_words());
+        note(painter, pos2(plate.left(), plate.top() - 6.0), Align2::LEFT_BOTTOM, &text);
+    }
 }
 
 fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Response, canvas: Rect, picture: Vec2)

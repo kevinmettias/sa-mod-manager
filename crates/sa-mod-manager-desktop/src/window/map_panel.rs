@@ -1,10 +1,11 @@
 //! The Map view's state: the loaded map, which markers are in sight, the
 //! selected one, where the camera looks, and the user's calibration.
 
-use eframe::egui;
+use eframe::egui::{self, vec2};
 use super::{BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
 use super::map_camera::{Glide, MapCamera};
+use super::map_closed::{ClosedShape, closed_shapes};
 use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
@@ -15,8 +16,10 @@ use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_cali
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
+    Danger, Grounded, MapMarker, WorldMapModel, calibration, closed_in, load_world_map_model, player_places,
 };
+use crate::capabilities::world_map::pins::Hiding;
+use crate::capabilities::world_map::route::Travel;
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -67,6 +70,8 @@ pub(crate) enum MapListing
     Markers,
     /// The places the user marked.
     Pins,
+    /// What the user hid.
+    Hidden,
 }
 
 /// One loaded map. The model's image is taken out: the picture holds it.
@@ -78,6 +83,8 @@ pub(crate) struct ShownMap
     transform: Option<MapTransform>,
     /// Where the names of the districts go, the largest district first.
     pub(crate) districts: Arc<Vec<DistrictLabel>>,
+    /// What is closed in this save, as it lies on the picture.
+    pub(crate) closed: Arc<Vec<ClosedShape>>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
 }
@@ -136,6 +143,7 @@ impl ShownMap
             picture,
             transform: None,
             districts: Arc::default(),
+            closed: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -151,10 +159,12 @@ impl ShownMap
         let labels = self.model.districts().into_iter().filter_map(|district| {
             let ([x, y], [wide, high]) = (district.middle, district.sides);
             let corner = |sign: f64| return self.place_of([x + sign * wide / 2.0, y + sign * high / 2.0]);
-            let size = corner(1.0)? - corner(-1.0)?;
+            let (one, other) = (corner(1.0)?, corner(-1.0)?);
+            let size = vec2(one.x - other.x, one.y - other.y);
             return Some(DistrictLabel { name: district.name, middle: self.place_of(district.middle)?, size: size.abs() });
         });
         self.districts = Arc::new(labels.collect());
+        self.closed = Arc::new(closed_shapes(self));
     }
 
     /// Whether the markers are those of this checklist. Games that share a
@@ -188,16 +198,20 @@ impl ShownMap
         let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
         model.players =
             player_places(&model.layout.players, &checklist.data.annotated, &checklist.data.progress, &ground);
+        model.closed = closed_in(&model.landmarks.closed, &checklist.data.progress, &checklist.report);
         model.unmarkable = checklist.unmarkable;
         model.progress = checklist.report;
-        return Self {
+        let mut map = Self {
             save: checklist.save,
             model,
             picture: self.picture.clone(),
             transform: self.transform,
             districts: self.districts.clone(),
+            closed: Arc::default(),
             files_root: self.files_root.clone(),
         };
+        map.closed = Arc::new(closed_shapes(&map));
+        return map;
     }
 
     /// Whether markers can be placed on the picture.
@@ -332,6 +346,8 @@ pub(crate) struct MapPanelState
     /// List the markers from where the player saved outwards.
     pub(crate) nearest_first: bool,
     pub(crate) hidden_categories: BTreeSet<String>,
+    /// Only what this person gives.
+    pub(crate) person: Option<String>,
     /// The list is folded away, so the map has the whole width.
     pub(crate) list_folded: bool,
     pub(crate) selected: Option<MarkerKey>,
@@ -348,14 +364,22 @@ pub(crate) struct MapPanelState
     pub(crate) pins: PinBoard,
     /// The way through what is still missing, while the user follows one.
     pub(crate) route: Option<MapRoute>,
+    /// How routes are travelled.
+    pub(crate) travel: Travel,
+    /// Routes lead to what lies in closed areas too.
+    pub(crate) through_closed: bool,
+    /// The closed areas are not drawn over the map.
+    pub(crate) closed_hidden: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
     /// Another window of the program lies over the map and gets the keys.
     pub(crate) is_covered: bool,
-    /// The place of the world that the open context menu is about.
+    /// The place of the world that the open context menu is about, and the
+    /// marker there.
     pub(crate) menu_place: Option<[f64; 2]>,
+    pub(crate) menu_marker: Option<MarkerKey>,
     pub(crate) textures: super::map_textures::MapTextures,
     /// A marker to open once the map is there: `package:category:item`.
     link: Option<String>,
@@ -456,10 +480,38 @@ impl MapPanelState
     /// missing, and go to its first stop.
     pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
     {
-        let shown = map.model.markers.iter().filter(|marker| return self.shows(map, marker));
-        self.route = MapRoute::plan(start, shown);
-        self.notice = self.route.is_none().then(|| return "None of the shown markers is missing and can be done now.".to_string());
+        let is_closed = |marker: &&MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
+        let shown = map.model.markers.iter().filter(|marker| {
+            return self.shows(map, marker) && self.pins.hiding(marker).is_none() && marker.is_open() && !marker.is_shut();
+        });
+        let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = shown.partition(is_closed);
+        let route = MapRoute::plan(&map.model, self.travel, start, open.into_iter());
+        self.route = route;
         self.look_at_stop(map);
+        self.notice = match (&self.route, closed.len())
+        {
+            (Some(_), 0) => None,
+            (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
+            (Some(_), left) => Some(format!("Planned without {left} where the police hunts you now.")),
+            (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now.")),
+        };
+    }
+
+    /// Whether the player is hunted where a marker is, or cannot even get there.
+    pub(crate) fn is_in_closed_area(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    {
+        let area = marker.world.and_then(|world| return map.model.closed_at(world));
+        return area.is_some_and(|area| return area.danger >= Danger::Police);
+    }
+
+    /// Travel routes this way from now on, the one that is planned as well.
+    pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel)
+    {
+        self.travel = travel;
+        if let Some(route) = &mut self.route
+        {
+            route.travel_by(&map.model, travel);
+        }
     }
 
     /// Show the next stop of the route and select what is missing there.
@@ -488,9 +540,11 @@ impl MapPanelState
         self.notice = None;
         self.search.clear();
         self.hidden_categories.clear();
+        self.person = None;
         self.selected = None;
         self.route = None;
         self.menu_place = None;
+        self.menu_marker = None;
         self.link = None;
         self.fit_wanted = false;
         self.route_wanted = false;
@@ -513,6 +567,44 @@ impl MapPanelState
         self.load.forget();
     }
 
+    /// Whether anything keeps markers from being seen, besides those the user hid.
+    pub(crate) fn is_filtered(&self) -> bool
+    {
+        return !self.search.is_empty()
+            || self.only_missing
+            || self.only_now
+            || self.person.is_some()
+            || !self.hidden_categories.is_empty();
+    }
+
+    pub(crate) fn clear_filters(&mut self)
+    {
+        self.search.clear();
+        (self.only_missing, self.only_now) = (false, false);
+        self.person = None;
+        self.hidden_categories.clear();
+    }
+
+    /// Hide items, or show them again.
+    pub(crate) fn hide(&mut self, map: &ShownMap, keys: &[MarkerKey], hiding: Option<Hiding>) -> Result<(), String>
+    {
+        self.pins.set_hiding(keys, hiding)?;
+        let is_gone = hiding == Some(Hiding::Invisible) && self.selected.as_ref().is_some_and(|key| return keys.contains(key));
+        if is_gone
+        {
+            self.selected = None;
+        }
+        let name = keys.first().and_then(|key| return map.model.markers.iter().find(|marker| return key.is(marker)));
+        let name = name.map_or("The item", |marker| return marker.item_name.as_str());
+        let what = if keys.len() > 1 { format!("{} items are", keys.len()) } else { format!("{name} is") };
+        self.notice = match hiding
+        {
+            Some(Hiding::Invisible) => Some(format!("{what} hidden. The list Hidden brings it back.")),
+            Some(Hiding::Faded) | None => None,
+        };
+        return Ok(());
+    }
+
     /// Whether the filters let a marker be seen.
     pub(crate) fn shows(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
@@ -520,6 +612,8 @@ impl MapPanelState
             || self.hidden_categories.contains(&marker.category)
             || (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
+            || (self.person.is_some() && self.person != marker.person)
+            || self.pins.hiding(marker) == Some(Hiding::Invisible)
         {
             return false;
         }
@@ -535,6 +629,11 @@ impl MapPanelState
     {
         let key = self.selected.as_ref()?;
         return map.model.markers.iter().find(|marker| return key.is(marker));
+    }
+
+    pub(crate) fn hiding_of(&self, key: &MarkerKey) -> Option<Hiding>
+    {
+        return self.pins.hidden().find(|(hidden, _)| return hidden == key).map(|(_, hiding)| return hiding);
     }
 
     pub(crate) fn select(&mut self, marker: &MapMarker)
@@ -634,8 +733,9 @@ impl MapPanelState
         // The filters stay when they let the marker through.
         if !self.shows(&map, marker)
         {
-            self.search.clear();
-            (self.only_missing, self.only_now) = (false, false);
+            let hidden = std::mem::take(&mut self.hidden_categories);
+            self.clear_filters();
+            self.hidden_categories = hidden;
             self.hidden_categories.remove(&marker.category);
         }
         self.look_at(&map, marker);

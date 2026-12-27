@@ -178,7 +178,13 @@ impl Checked<'_>
         }
         assert!(story["done_too_early"].is_null(), "{}: {}", self.save.display(), story["done_too_early"]);
         let items = story["items"].as_object().expect("the items of the story");
-        let unsaid: Vec<&String> = items.iter().filter(|(_, item)| return item["state"] == "unsaid").map(|(key, _)| return key).collect();
+        // What follows an item of which the save says nothing cannot be told either.
+        let is_told = |key: &str| {
+            let category = key.split_once('/').map_or(key, |(category, _)| return category);
+            return self.count(category, "unknown") == 0;
+        };
+        let unsaid = items.iter().filter(|(key, item)| return item["state"] == "unsaid" && is_told(key));
+        let unsaid: Vec<&String> = unsaid.map(|(key, _)| return key).collect();
         assert!(unsaid.is_empty(), "{}: {unsaid:?}", self.save.display());
     }
 

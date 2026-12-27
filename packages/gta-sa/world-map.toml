@@ -18,6 +18,39 @@ calibration = []
 [areas]
 source = { codec = "gta-sa.areas" }
 
+# How long a way takes: the roads come from the game's own paths for cars, the
+# speeds (in km/h) are assumed. They are what a quick driver holds on such a road
+# with its bends and its traffic, not what a car can reach.
+[routes]
+air_speed = 200
+roads = { codec = "gta-sa.roads" }
+speeds = { highway = 126, street = 72, lane = 43, off_road = 29 }
+
+# Before the story opens a city, being there brings four stars at once, and the
+# bridges and roads to it are barred. The outlines are those of the game program.
+[[closed]]
+name = "San Fierro"
+area = { codec = "gta-sa.closed-areas", name = "San Fierro" }
+until = "missions_los_santos/the-green-sabre"
+stars = 4
+barriers = { codec = "gta-sa.san-fierro-barrier-positions" }
+note = "Swimming and flying above 950 metres go unnoticed."
+
+[[closed]]
+name = "Las Venturas"
+area = { codec = "gta-sa.closed-areas", name = "Las Venturas" }
+until = "missions_san_fierro/yay-ka-boom-boom"
+stars = 4
+barriers = { codec = "gta-sa.las-venturas-barrier-positions" }
+note = "Swimming and flying above 950 metres go unnoticed."
+
+# The desert's secret base and the naval base. They stay guarded to the end. The
+# number of stars is what players report; the game program was not read for it.
+[[closed]]
+name = "Military zone"
+area = { codec = "gta-sa.closed-areas", name = "Military zone" }
+stars = 5
+
 # Where CJ is. An interior stands somewhere else than its building, so in one he
 # is at the door he came in by, which the save names by its number.
 [[player]]

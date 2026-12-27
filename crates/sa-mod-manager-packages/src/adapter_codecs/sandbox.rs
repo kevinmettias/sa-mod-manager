@@ -1,6 +1,7 @@
 //! Running a package's module, with its answers in the engines' own types.
 
 use crate::package_store::ExternalPluginSpec;
+use crate::world_map::roads::{Road, RoadKind};
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
 use crate::prelude::{AppError, Path};
 use sa_mod_manager_plugin_host as host;
@@ -28,6 +29,22 @@ pub(super) fn districts(areas: Vec<host::NamedArea>) -> Vec<NamedArea>
     return areas
         .into_iter()
         .map(|area| return NamedArea { name: area.name, outline: area.outline })
+        .collect();
+}
+
+pub(super) fn roads(roads: Vec<host::Road>) -> Vec<Road>
+{
+    let kind = |kind: host::RoadKind| {
+        return match kind
+        {
+            host::RoadKind::Highway => RoadKind::Highway,
+            host::RoadKind::Street => RoadKind::Street,
+            host::RoadKind::Lane => RoadKind::Lane,
+        };
+    };
+    return roads
+        .into_iter()
+        .map(|road| return Road { ends: road.ends, kind: kind(road.kind), is_one_way: road.one_way, line: road.line })
         .collect();
 }
 

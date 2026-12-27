@@ -4,9 +4,13 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
 use super::super::cards::floating_frame;
-use super::super::icons::{Icon, icon_button};
+use super::super::chips::{Chip, choice};
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme;
-use super::super::super::window::{MapRoute, RouteStop, ShownMap};
+use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
+use crate::capabilities::world_map::roads::{Aim, Leg};
+use crate::capabilities::world_map::route::Travel;
+use crate::capabilities::world_map::schema::RoadsSpec;
 
 const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
 const LINE_WIDTH: f32 = 2.5;
@@ -26,31 +30,84 @@ const BAR_SIDE_ROOM: f32 = 56.0;
 /// Letters of a name the bar shows.
 const LONGEST_NAME: usize = 36;
 
+/// Dashes beside the roads, and the gaps between them.
+const DASH: f32 = 6.0;
+const DASH_GAP: f32 = 5.0;
+
+/// How far apart the arrows on the way to the next stop are.
+const ARROW_EVERY: f32 = 90.0;
+const ARROW_SIDE: f32 = 5.0;
+
 /// Draw the way that is left; the part behind the user is only hinted at.
 pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRoute, placed: Rect)
 {
-    let on_screen = |world: [f64; 2]| -> Option<Pos2> {
-        return map.place_of(world).map(|point| return placed.lerp_inside(point.to_vec2()));
-    };
-    let line = |from: [f64; 2], to: [f64; 2], width: f32, color: Color32| {
-        if let (Some(from), Some(to)) = (on_screen(from), on_screen(to))
-        {
-            painter.line_segment([from, to], Stroke::new(width + 2.0, Color32::from_black_alpha(130)));
-            painter.line_segment([from, to], Stroke::new(width, color));
-        }
-    };
-    let mut before = route.start;
-    for stop in route.stops().iter().take(route.next_index())
+    for leg in route.behind()
     {
-        line(before, stop.world, LINE_WIDTH, LINE_COLOR.gamma_multiply(0.25));
-        before = stop.world;
+        draw_leg(painter, &points_of(map, leg, placed), leg, LINE_WIDTH, LINE_COLOR.gamma_multiply(0.25));
     }
-    let mut before = route.here();
-    for (index, stop) in route.way_ahead()
+    // The next leg lies over the later ones where they share a road.
+    for (index, leg) in route.ahead().iter().enumerate().rev()
     {
-        let width = if index == route.next_index() { LINE_WIDTH * 1.8 } else { LINE_WIDTH };
-        line(before, stop.world, width, LINE_COLOR);
-        before = stop.world;
+        let points = points_of(map, leg, placed);
+        let width = if index == 0 { LINE_WIDTH * 1.8 } else { LINE_WIDTH };
+        let color = if index == 0 { LINE_COLOR } else { LINE_COLOR.gamma_multiply(0.75) };
+        draw_leg(painter, &points, leg, width, color);
+        if index == 0
+        {
+            draw_arrows(painter, &points);
+        }
+    }
+}
+
+fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
+{
+    let places = leg.line.iter().filter_map(|world| return map.place_of(*world));
+    return places.map(|point| return placed.lerp_inside(point.to_vec2())).collect();
+}
+
+/// The part on roads is a solid line, and the way to them is dashed. A way that
+/// uses no road is solid as well: that is how an aircraft goes.
+fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, width: f32, color: Color32)
+{
+    let shade = Stroke::new(width + 2.0, Color32::from_black_alpha(130));
+    let [from, to] = leg.on_road;
+    if from >= to
+    {
+        painter.add(egui::Shape::line(points.to_vec(), shade));
+        painter.add(egui::Shape::line(points.to_vec(), Stroke::new(width, color)));
+        return;
+    }
+    let road = points.get(from..to).unwrap_or_default().to_vec();
+    painter.add(egui::Shape::line(road.clone(), shade));
+    painter.add(egui::Shape::line(road, Stroke::new(width, color)));
+    let ends = [points.get(..=from), points.get(to.saturating_sub(1)..)];
+    for beside in ends.into_iter().flatten()
+    {
+        painter.extend(egui::Shape::dashed_line(beside, Stroke::new(width, color), DASH, DASH_GAP));
+    }
+}
+
+/// Small arrows that say which way to go.
+fn draw_arrows(painter: &egui::Painter, points: &[Pos2])
+{
+    let mut walked = ARROW_EVERY / 2.0;
+    for (from, to) in points.iter().zip(points.iter().skip(1))
+    {
+        let length = from.distance(*to);
+        while walked < length
+        {
+            let share = walked / length;
+            let ahead = pos2((to.x - from.x) / length * ARROW_SIDE, (to.y - from.y) / length * ARROW_SIDE);
+            let middle = from.lerp(*to, share);
+            let tip = pos2(middle.x + ahead.x, middle.y + ahead.y);
+            let wing = |side: f32| return pos2(middle.x - ahead.x - ahead.y * side, middle.y - ahead.y + ahead.x * side);
+            if painter.clip_rect().contains(middle)
+            {
+                painter.add(egui::Shape::line(vec![wing(0.9), tip, wing(-0.9)], Stroke::new(2.0_f32, NUMBER_COLOR)));
+            }
+            walked += ARROW_EVERY;
+        }
+        walked -= length;
     }
 }
 
@@ -68,20 +125,24 @@ pub(super) fn draw_stop_numbers(painter: &egui::Painter, map: &ShownMap, route: 
         let galley = painter.layout_no_wrap(number, font, NUMBER_COLOR);
         let plate = Rect::from_center_size(pos2(point.x - radius * 0.9, point.y + radius * 0.9), vec2(18.0, 18.0));
         painter.rect(plate, 9.0, LINE_COLOR, Stroke::new(1.5_f32, NUMBER_COLOR), egui::StrokeKind::Outside);
-        painter.galley(plate.center() - galley.size() / 2.0, galley, NUMBER_COLOR);
+        let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
+        painter.galley(middle.min, galley, NUMBER_COLOR);
     }
 }
 
-/// Where the user is on the route, over the lower edge of the map.
-pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
+/// Where the user is on the route, over the lower edge of the map: the next
+/// stop, how far it is, how the route is travelled, and the button that takes
+/// the route off the map.
+pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
+    let route = panel.route.as_ref()?;
     let mut action = None;
     let middle = pos2(canvas.center().x, canvas.bottom() - BAR_MARGIN);
     // The zoom buttons stand in the corner; as much stays free on the left.
     let width = canvas.width() - 2.0 * BAR_SIDE_ROOM;
     egui::Area::new(egui::Id::new("map_route_bar")).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
         ui.set_max_width(width);
-        floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+        floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 match route.next_stop()
                 {
@@ -91,7 +152,22 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, map: &ShownMap, route: &Map
                         ui.label("Nothing on this route is missing in this save.");
                     }
                 }
-                if icon_button(ui, Icon::Close, "End the route").clicked()
+            });
+            ui.horizontal_wrapped(|ui| {
+                let (length, seconds) = route.left();
+                Icon::Route.show(ui, 15.0, LINE_COLOR);
+                let all = match seconds
+                {
+                    Some(seconds) => format!("{} in all, about {}", length_in_words(map, length), time_in_words(seconds)),
+                    None => format!("{} in all", length_in_words(map, length)),
+                };
+                ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
+                ui.separator();
+                if let Some(travel) = travel_choice(ui, map, route.travel())
+                {
+                    action = Some(MapAction::TravelBy(travel));
+                }
+                if labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map").clicked()
                 {
                     action = Some(MapAction::EndRoute);
                 }
@@ -99,6 +175,58 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, map: &ShownMap, route: &Map
         });
     });
     return action;
+}
+
+/// What the time of a way is reckoned from.
+fn how_long(map: &ShownMap, travel: Travel) -> String
+{
+    let routes = &map.model.layout.routes;
+    let kilometres = |speed: f64| return format!("{:.0} km/h", speed * 3.6);
+    return match (travel, &routes.roads)
+    {
+        (Travel::Road(_), Some(RoadsSpec { speeds, .. })) => format!(
+            "Reckoned with {} on highways, {} on streets, {} on narrow roads and {} beside them.",
+            kilometres(speeds.highway),
+            kilometres(speeds.street),
+            kilometres(speeds.lane),
+            kilometres(speeds.off_road),
+        ),
+        _ => routes.air_speed.map_or_else(
+            || return "In straight lines from stop to stop.".to_string(),
+            |speed| return format!("In straight lines from stop to stop, at {}.", kilometres(speed)),
+        ),
+    };
+}
+
+/// By land or by air, and by land the fastest or the shortest way. Returns what
+/// was chosen anew.
+pub(super) fn travel_choice(ui: &mut egui::Ui, map: &ShownMap, travel: Travel) -> Option<Travel>
+{
+    if !map.model.has_roads()
+    {
+        return None;
+    }
+    let mut chosen = travel;
+    ui.spacing_mut().item_spacing.x = 4.0;
+    let aim = if let Travel::Road(aim) = travel { aim } else { Aim::default() };
+    let is_by_road = matches!(travel, Travel::Road(_));
+    if Chip::new("By land", is_by_road).show(ui).on_hover_text("Over the roads, in a car or on a bike").clicked()
+    {
+        chosen = Travel::Road(aim);
+    }
+    if Chip::new("By air", !is_by_road).show(ui).on_hover_text("In straight lines, in a plane or a helicopter").clicked()
+    {
+        chosen = Travel::Air;
+    }
+    if is_by_road
+    {
+        ui.separator();
+        choice(ui, &mut chosen, Travel::Road(Aim::Fastest), "Fastest", None)
+            .on_hover_text("The least time: it takes the highways even when they are a detour");
+        choice(ui, &mut chosen, Travel::Road(Aim::Shortest), "Shortest", None)
+            .on_hover_text("The fewest metres: it takes the small roads through towns");
+    }
+    return (chosen != travel).then_some(chosen);
 }
 
 fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
@@ -133,14 +261,46 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
             ui.weak(shortened(area));
         }
     }
-    ui.separator();
-    let left = format!("{:.0} to the end of the route, in a straight line from stop to stop", route.length_left());
-    ui.label(format!("{:.0} away", route.next_leg())).on_hover_text(left);
+    if let Some(leg) = route.next_leg()
+    {
+        ui.separator();
+        ui.label(length_in_words(map, leg.length));
+        if let Some(seconds) = leg.seconds
+        {
+            ui.label(theme::muted(ui, time_in_words(seconds)));
+        }
+    }
     if ui.button("Skip").on_hover_text("Leave this stop out").clicked()
     {
         action = Some(MapAction::SkipStop);
     }
     return action;
+}
+
+/// A length as people say it, where the package says how fast its world is
+/// travelled and so that its units are metres. Else it is only a number.
+pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
+{
+    let routes = &map.model.layout.routes;
+    return match length
+    {
+        _ if routes.air_speed.is_none() && routes.roads.is_none() => format!("{length:.0}"),
+        _ if length < 995.0 => format!("{:.0} m", (length / 10.0).round() * 10.0),
+        _ => format!("{:.1} km", length / 1000.0),
+    };
+}
+
+/// `45 s`, `12 min` or `1 h 5 min`.
+fn time_in_words(seconds: f64) -> String
+{
+    if seconds < 59.5
+    {
+        return format!("{seconds:.0} s");
+    }
+    let minutes = (seconds / 60.0).round();
+    let hours = (minutes / 60.0).floor();
+    let rest = minutes - hours * 60.0;
+    return if hours < 1.0 { format!("{minutes:.0} min") } else { format!("{hours:.0} h {rest:.0} min") };
 }
 
 fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, hint: &str) -> bool
@@ -157,4 +317,26 @@ fn shortened(name: &str) -> String
     }
     let start: String = name.chars().take(LONGEST_NAME).collect();
     return format!("{}\u{2026}", start.trim_end());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn times_are_told_as_people_say_them()
+    {
+        assert_eq!([12.0, 59.6, 754.0, 3900.0].map(time_in_words), ["12 s", "1 min", "13 min", "1 h 5 min"]);
+    }
+
+    #[test]
+    fn lengths_are_metres_only_where_the_package_says_how_fast_one_travels()
+    {
+        let mut map = sample_map();
+        assert_eq!(length_in_words(&map, 1234.0), "1234");
+        map.model.layout.routes.air_speed = Some(60.0);
+        assert_eq!([4.0, 432.0, 1234.0].map(|length| return length_in_words(&map, length)), ["0 m", "430 m", "1.2 km"]);
+    }
 }

@@ -39,6 +39,30 @@ pub struct NamedArea
     pub outline: Vec<[f64; 2]>,
 }
 
+/// How fast a road can be driven.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum RoadKind
+{
+    Highway,
+    Street,
+    /// A narrow or unpaved way: an alley, a drive, a track.
+    Lane,
+}
+
+/// A piece of road from one crossing to the next.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Road
+{
+    /// The numbers of the crossings at its ends. Roads that meet share one.
+    pub ends: [usize; 2],
+    pub kind: RoadKind,
+    /// It leads from its first end to its second only.
+    #[serde(default)]
+    pub one_way: bool,
+    pub line: Vec<[f64; 2]>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MapImage
 {
@@ -109,6 +133,16 @@ struct AreasResponse
     #[serde(default)]
     areas: Option<Vec<NamedArea>>,
 }
+
+#[derive(Deserialize)]
+struct RoadsResponse
+{
+    #[serde(default)]
+    roads: Option<Vec<Road>>,
+}
+
+/// The places a road has at least: where it starts and where it ends.
+const LEAST_PLACES: usize = 2;
 
 /// The corners a polygon has at least.
 const LEAST_CORNERS: usize = 3;
@@ -195,6 +229,17 @@ impl Codec<'_>
     {
         let run = self.ask(CodecOperation::Areas, Fields::default())?;
         return self.areas_in(&run.text);
+    }
+
+    /// The roads of the game's world.
+    ///
+    /// # Errors
+    ///
+    /// See [`Self::item_names`].
+    pub fn roads(&self) -> Result<Option<Vec<Road>>, PluginError>
+    {
+        let run = self.ask(CodecOperation::Roads, Fields::default())?;
+        return self.roads_in(&run.text);
     }
 
     fn convert_save(&self, operation: CodecOperation, bytes: &[u8]) -> Result<Option<Vec<u8>>, PluginError>
@@ -311,6 +356,29 @@ impl Codec<'_>
             }
         }
         return Ok(Some(areas));
+    }
+
+    fn roads_in(&self, text: &str) -> Result<Option<Vec<Road>>, PluginError>
+    {
+        let refuse = |reason: &str| return self.invalid(CodecOperation::Roads, reason);
+        let response: RoadsResponse = self.read(CodecOperation::Roads, text)?;
+        let Some(roads) = response.roads else
+        {
+            return Ok(None);
+        };
+        if roads.is_empty()
+        {
+            return Err(refuse("the codec found no roads and gave no reason"));
+        }
+        for road in &roads
+        {
+            if road.line.len() < LEAST_PLACES || road.line.iter().flatten().any(|value| return !value.is_finite())
+            {
+                let [from, to] = road.ends;
+                return Err(refuse(&format!("the road from {from} to {to} is no line")));
+            }
+        }
+        return Ok(Some(roads));
     }
 }
 

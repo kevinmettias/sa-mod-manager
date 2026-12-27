@@ -4,10 +4,12 @@ use eframe::egui;
 use super::markers::{Bubble, look_of, shares_of};
 use super::place::Place;
 use super::super::chips::badge;
-use super::super::state_marks::{Standing};
+use super::closed_areas::closed_strip;
+use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
-use crate::capabilities::world_map::{MapMarker, MarkerState};
+use crate::capabilities::world_map::{ClosedArea, MapMarker, MarkerState};
 
 /// How many missing items a place names.
 const NAMED_MISSING: usize = 8;
@@ -36,11 +38,9 @@ pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
             badge(ui, Standing::of(marker).word(), Standing::of(marker).color());
         }
         let category = map.category_name(&marker.category);
-        ui.label(theme::muted(ui, match &marker.area
-        {
-            Some(area) => format!("{category} \u{b7} {area}"),
-            None => category.to_string(),
-        }));
+        let given = marker.person.as_deref().filter(|person| return *person != name);
+        let words = [given, Some(category), marker.area.as_deref()];
+        ui.label(theme::muted(ui, words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")));
     });
     if place.is_shared()
     {
@@ -57,13 +57,32 @@ pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
     }
     else if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.says_more())
     {
-        ui.label(standing.in_words());
+        ui.set_width(HINT_WIDTH);
+        ui.separator();
+        fact_table(ui, standing, |_| return false);
+    }
+    if let Some(area) = closed_unsaid(map, marker)
+    {
+        ui.set_width(HINT_WIDTH);
+        closed_strip(ui, area);
     }
     if let Some(note) = note
     {
         ui.separator();
         ui.label(note);
     }
+}
+
+/// The closed area a marker is in, unless what the package says about the item
+/// warns of it already, or nothing is left to do there.
+pub(super) fn closed_unsaid<'m>(map: &'m ShownMap, marker: &MapMarker) -> Option<&'m ClosedArea>
+{
+    let is_said = marker.standing.as_ref().is_some_and(|standing| return standing.facts.risk.is_some());
+    if is_said || marker.state == MarkerState::Done
+    {
+        return None;
+    }
+    return map.model.closed_at(marker.world?).map(AsRef::as_ref);
 }
 
 /// What the places under a bubble hold.
@@ -94,6 +113,8 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
 /// What an item's name says beyond the name of its place.
 pub(super) fn own_part<'a>(item: &'a str, place: &str) -> &'a str
 {
-    let own = item.strip_prefix(place).unwrap_or(item).trim_start_matches([',', ':', ' ']);
+    let is_break = |letter: char| return [',', ':', ' '].contains(&letter);
+    let rest = item.strip_prefix(place).filter(|rest| return rest.starts_with(is_break));
+    let own = rest.unwrap_or(item).trim_start_matches(is_break);
     return if own.is_empty() { item } else { own };
 }

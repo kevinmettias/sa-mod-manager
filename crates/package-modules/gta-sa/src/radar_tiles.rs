@@ -3,19 +3,19 @@
 use sa_mod_manager_wasm_codec_guest::answers::image_response;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::{contained_file_size, read_range_exact};
-use sa_mod_manager_gta_sa_codec::{RADAR_ARCHIVE, RadarMap};
+use sa_mod_manager_gta_sa_codec::{MAIN_ARCHIVE, RadarMap};
 use serde_json::{Value, json};
 
 fn with_map<Output>(grid: [usize; 2], answer: impl FnOnce(&RadarMap<'_>) -> Output) -> Output
 {
-    if contained_file_size(RADAR_ARCHIVE).is_none()
+    if contained_file_size(MAIN_ARCHIVE).is_none()
     {
-        refuse(format!("the game folder has no `{RADAR_ARCHIVE}`"));
+        refuse(format!("the game folder has no `{MAIN_ARCHIVE}`"));
     }
-    let read = |offset, length| return read_range_exact(RADAR_ARCHIVE, offset, length);
+    let read = |offset, length| return read_range_exact(MAIN_ARCHIVE, offset, length);
     let map = RadarMap::open(&read, grid)
         .unwrap_or_else(|reason| refuse(reason))
-        .unwrap_or_else(|| refuse(format!("`{RADAR_ARCHIVE}` holds no radar tiles")));
+        .unwrap_or_else(|| refuse(format!("`{MAIN_ARCHIVE}` holds no radar tiles")));
     return answer(&map);
 }
 

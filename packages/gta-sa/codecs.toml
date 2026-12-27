@@ -18,3 +18,16 @@ id = "gta-sa.areas"
 module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "areas"]
+
+# Where the police is sent: the parts the story has not opened, and military zones.
+[[codec]]
+id = "gta-sa.closed-areas"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "areas"]
+
+[[codec]]
+id = "gta-sa.roads"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "roads"]

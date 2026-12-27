@@ -68,13 +68,13 @@ pub(super) enum Icon
     Grip,
     Check,
     Locate,
+    Person,
     Export,
     Sidebar,
     Remove,
     Edit,
     Warning,
     Copy,
-    Sort,
     OpenAll,
     CloseAll,
 }
@@ -217,6 +217,10 @@ impl Icon
                 Dot(15.0, 18.5, 1.6),
             ],
             Icon::Check => &[Path(&[[4.5, 12.5], [9.7, 17.7], [19.8, 6.8]])],
+            Icon::Person => &[
+                Ring(12.0, 8.0, 4.2),
+                Path(&[[4.4, 20.6], [5.2, 17.6], [7.6, 15.6], [12.0, 14.8], [16.4, 15.6], [18.8, 17.6], [19.6, 20.6]]),
+            ],
             Icon::Locate => &[
                 Ring(12.0, 12.0, 6.5),
                 Dot(12.0, 12.0, 2.2),
@@ -245,11 +249,6 @@ impl Icon
             Icon::Copy => &[
                 Loop(&[[8.5, 8.5], [20.0, 8.5], [20.0, 20.0], [8.5, 20.0]]),
                 Path(&[[4.5, 15.5], [4.5, 4.0], [15.5, 4.0]]),
-            ],
-            Icon::Sort => &[
-                Path(&[[4.0, 6.5], [20.0, 6.5]]),
-                Path(&[[4.0, 12.0], [15.0, 12.0]]),
-                Path(&[[4.0, 17.5], [10.0, 17.5]]),
             ],
             Icon::OpenAll => &[
                 Path(&[[6.0, 9.0], [12.0, 3.5], [18.0, 9.0]]),
@@ -390,8 +389,8 @@ mod tests
         Icon::Overview, Icon::Content, Icon::Loader, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
-        Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate,
-        Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::Sort, Icon::OpenAll,
+        Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,
+        Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::OpenAll,
         Icon::CloseAll,
     ];
 

@@ -4,6 +4,7 @@ use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
 use super::MapAction;
 use super::category_list::shortened_line;
 use super::markers::look_of;
+use super::route_line::length_in_words;
 use super::super::icons::Icon;
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
@@ -34,12 +35,9 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         ui.add_space(theme::BODY_SIZE);
         ui.vertical_centered(|ui| {
             ui.label("No marker fits the search and the filters.");
-            let is_filtered = !panel.search.is_empty() || panel.only_missing || panel.only_now || !panel.hidden_categories.is_empty();
-            if is_filtered && ui.button("Show every marker").clicked()
+            if panel.is_filtered() && ui.button("Show every marker").clicked()
             {
-                panel.search.clear();
-                (panel.only_missing, panel.only_now) = (false, false);
-                panel.hidden_categories.clear();
+                panel.clear_filters();
             }
         });
         return None;
@@ -55,7 +53,8 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
                 continue;
             };
             let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
-            if marker_row(ui, map, marker, is_selected).clicked()
+            let is_faded = panel.pins.hiding(marker).is_some();
+            if marker_row(ui, map, marker, RowLook { is_selected, is_faded }).clicked()
             {
                 action = Some(MapAction::GoTo(*index));
             }
@@ -80,8 +79,17 @@ fn listed_markers(panel: &MapPanelState, map: &ShownMap) -> Vec<usize>
     return listed;
 }
 
-fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, is_selected: bool) -> egui::Response
+#[derive(Clone, Copy)]
+struct RowLook
 {
+    is_selected: bool,
+    /// The user hid it, and it is still there.
+    is_faded: bool,
+}
+
+fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook) -> egui::Response
+{
+    let RowLook { is_selected, is_faded } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -115,14 +123,16 @@ fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, is_selected
         ui.painter().galley(pos2(right, row.center().y - quiet.size().y / 2.0), quiet, colors.faint);
         right -= 8.0;
     }
-    let ink = if standing == Standing::Done { colors.muted } else { colors.text };
+    if is_faded
+    {
+        Icon::EyeOff.paint(ui.painter(), pos2(right - 7.0, row.center().y), 15.0, colors.faint);
+        right -= 22.0;
+    }
+    let ink = if is_faded { colors.faint } else if standing == Standing::Done { colors.muted } else { colors.text };
     let name = shortened_line(ui, &marker.item_name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
-    let place = match &marker.area
-    {
-        Some(area) => format!("{area} \u{b7} {}", map.category_name(&marker.category)),
-        None => map.category_name(&marker.category).to_string(),
-    };
+    let words = [marker.person.as_deref(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
+    let place = words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
     let below = Rect::from_min_max(pos2(left, row.center().y + 2.0), pos2(right, row.bottom()));
     let place = ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).layout_no_wrap(
         place,
@@ -138,7 +148,7 @@ fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
     super::hover_card::marker_hint(ui, map, marker, None);
     if let Some(distance) = map.distance(marker)
     {
-        ui.label(theme::muted(ui, format!("{distance:.0} away from where you saved")));
+        ui.label(theme::muted(ui, format!("{} away from where you saved", length_in_words(map, distance))));
     }
 }
 

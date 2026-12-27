@@ -2,22 +2,27 @@
 
 mod archives;
 mod areas;
+mod barriers;
 mod cleo;
 mod game_version;
 mod positions;
 mod radar_tiles;
 mod readme;
+mod roads;
 mod save_codec;
 mod save_metadata;
 mod special_k;
 
 use sa_mod_manager_game_doctors::games;
+use sa_mod_manager_gta_sa_codec::is_barrier_codec;
 use sa_mod_manager_wasm_codec_guest::request::{grid, operation, refuse_operation, text};
 use sa_mod_manager_wasm_codec_guest::{export_plugin, failure::refuse};
 use serde_json::Value;
 
 const RADAR_CODEC: &str = "gta-sa.radar-tiles";
 const AREA_CODEC: &str = "gta-sa.areas";
+const CLOSED_AREA_CODEC: &str = "gta-sa.closed-areas";
+const ROAD_CODEC: &str = "gta-sa.roads";
 
 export_plugin!(answer);
 
@@ -35,12 +40,24 @@ fn answer(request: &Value) -> Value
         "diagnose" => games::grand_theft_auto_san_andreas(request),
         "map_image" if text(request, "codec_id") == RADAR_CODEC => radar_tiles::map_image(radar_grid(request)),
         "areas" if text(request, "codec_id") == AREA_CODEC => areas::areas(),
+        "areas" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_areas(),
+        "roads" if text(request, "codec_id") == ROAD_CODEC => roads::roads(),
+        "marker_positions" if is_barrier_codec(text(request, "codec_id")) =>
+        {
+            barriers::marker_positions(text(request, "codec_id"))
+        }
         "marker_positions" => positions::marker_positions(text(request, "codec_id")),
         "source_identity" if text(request, "codec_id") == RADAR_CODEC =>
         {
             radar_tiles::source_identity(radar_grid(request))
         }
         "source_identity" if text(request, "codec_id") == AREA_CODEC => areas::source_identity(),
+        "source_identity" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_source_identity(),
+        "source_identity" if text(request, "codec_id") == ROAD_CODEC => roads::source_identity(),
+        "source_identity" if is_barrier_codec(text(request, "codec_id")) =>
+        {
+            barriers::source_identity(text(request, "codec_id"))
+        }
         "source_identity" => positions::source_identity(text(request, "codec_id")),
         _ => refuse_operation(request),
     };

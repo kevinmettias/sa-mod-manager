@@ -4,6 +4,7 @@
 use eframe::egui::{self, RichText};
 use super::ChecklistAction;
 use super::super::cards::{card, heading};
+use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::Icon;
 use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::{availability_color, missed_color, urgency_color};
@@ -139,6 +140,11 @@ fn current_part(ui: &mut egui::Ui, checklist: &Checklist, part: &PartStanding) -
         ui.horizontal(|ui| {
             Icon::ChevronRight.show(ui, 12.0, colors(ui).accent);
             action = item_link(ui, checklist, item, None).or(action.take());
+            let story = checklist.report.story.as_ref();
+            if let Some(person) = story.and_then(|story| return story.giver_of(&item.category_id, &item.id))
+            {
+                ui.label(theme::muted(ui, person));
+            }
         });
     }
     if let Some(more) = part.next.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
@@ -276,7 +282,11 @@ pub(super) fn item_link(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryIt
     let name = ui.add(egui::Label::new(text).selectable(false).sense(egui::Sense::click()));
     let name = match standing
     {
-        Some(standing) => name.on_hover_text(standing.in_words()),
+        Some(standing) => name.on_hover_ui(|ui| {
+            ui.set_width(HINT_WIDTH);
+            ui.label(theme::strong(ui, &item.name, theme::BODY_SIZE));
+            fact_table(ui, standing, |_| return false);
+        }),
         None => name,
     };
     if !checklist.mapped.contains(&item.category_id)

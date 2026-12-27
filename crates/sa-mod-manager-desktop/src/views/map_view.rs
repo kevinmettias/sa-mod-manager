@@ -2,14 +2,17 @@
 //! markers, the selected marker's card, and the user's own calibration.
 
 use eframe::egui;
-use super::super::window::{MapReading, ManagerWindow, ShownMap, Wish};
+use super::super::window::{MapReading, ManagerWindow, MarkerKey, ShownMap, Wish};
 use crate::capabilities::world_map::MarkerState;
-use crate::capabilities::world_map::pins::MapPin;
+use crate::capabilities::world_map::pins::{Hiding, MapPin};
+use crate::capabilities::world_map::route::Travel;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
 mod canvas;
 mod category_list;
+mod closed_areas;
+mod hidden_list;
 mod hover_card;
 mod keys;
 mod lettering;
@@ -66,6 +69,12 @@ enum MapAction
     ShowStop,
     SkipStop,
     EndRoute,
+    /// Travel routes by land or by air from now on.
+    TravelBy(Travel),
+    /// Hide these items in this way, or show them again.
+    Hide(Vec<MarkerKey>, Option<Hiding>),
+    /// Go to the item with this name.
+    GoToName(String),
     CopyText(String),
 }
 
@@ -131,13 +140,11 @@ impl ManagerWindow
                 let wanted = self.completion.save_marks.wanted(&marker.category, &marker.item_id);
                 let note = self.map_panel.pins.note(&marker.category, &marker.item_id).unwrap_or_default();
                 let edition = self.map_panel.pins.edition();
-                let facts = CardFacts { game_root: &install_root, wanted, note, edition };
+                let hiding = self.map_panel.pins.hiding(marker);
+                let facts = CardFacts { game_root: &install_root, wanted, note, edition, hiding };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
-            if let Some(route) = &self.map_panel.route
-            {
-                action = route_bar(ui, canvas, &map, route).or(action.take());
-            }
+            action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
         });
         if let Some(action) = action
         {
@@ -199,7 +206,7 @@ impl ManagerWindow
             {
                 if let Some(route) = &mut self.map_panel.route
                 {
-                    route.step(forward);
+                    route.step(&map.model, forward);
                 }
                 self.map_panel.look_at_stop(map);
             }
@@ -208,7 +215,7 @@ impl ManagerWindow
             {
                 if let Some(route) = &mut self.map_panel.route
                 {
-                    route.skip();
+                    route.skip(&map.model);
                 }
                 self.map_panel.route = self.map_panel.route.take().filter(|route| return !route.stops().is_empty());
                 self.map_panel.look_at_stop(map);
@@ -217,6 +224,23 @@ impl ManagerWindow
             {
                 self.map_panel.route = None;
                 self.map_panel.notice = None;
+            }
+            MapAction::TravelBy(travel) =>
+            {
+                self.map_panel.travel_by(map, travel);
+                self.map_panel.look_at_stop(map);
+            }
+            MapAction::Hide(keys, hiding) =>
+            {
+                let kept = self.map_panel.hide(map, &keys, hiding);
+                self.report_unkept(kept);
+            }
+            MapAction::GoToName(name) =>
+            {
+                if let Some(marker) = map.model.markers.iter().find(|marker| return marker.item_name == name)
+                {
+                    self.map_panel.look_at(map, marker);
+                }
             }
             MapAction::CopyText(text) => context.copy_text(text),
             MapAction::GoToPlayer(player) => self.map_panel.look_at_player(map, player),

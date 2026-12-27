@@ -83,14 +83,22 @@ Third has a small checklist and a picture of its map.
   writes the list to a page you can tick on your phone, a table or Markdown.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "By story part"
-  shows what each part of the story adds. How far you are stands at the left; at the right every category
+  shows what each part of the story adds; "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it. Each filter says how many items it would list.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
-  has it done. Right-click the map to set a pin of your own or to start a route there; a marker's
+  has it done; "Remove route" takes its lines off the map. In San Andreas it goes by land over the
+  roads or by air in straight lines. By land there is the fastest way, which takes the highways, and the
+  shortest, which has the fewest metres; the times come from a speed the package assumes for
+  each kind of road. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away.
+  Missions carry the name of who gives them, and the list beside "Can do now" shows one person's alone.
+  An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
+  it invisible, and the list "Hidden" keeps all of those and brings them back.
+  Where the story has barred the roads the map is red, where many wanted stars wait orange, and where a
+  few do yellow, until the mission that opens it. Routes keep out of the red and the orange parts.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest.
   Markers that crowd each other are one bubble with their number, and a click on it goes closer. The eye at
   the right edge of the map turns the bubbles and the names of the districts off, and explains the signs.
@@ -107,6 +115,7 @@ cargo run -- progress --install <game> --history          # how it grew over the
 cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app
 cargo run -- map --install <game> --route                 # a way through what is missing, from where you saved
+cargo run -- map --install <game> --route --by air        # in straight lines; also by fastest or shortest over the roads
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
 cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
 cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"

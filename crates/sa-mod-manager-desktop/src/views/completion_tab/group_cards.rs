@@ -66,7 +66,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let painter = ui.painter().clone();
     painter.rect(card, CornerRadius::same(theme::CARD_CORNER), fill, edge, egui::StrokeKind::Inside);
 
-    let tile = Rect::from_min_size(card.min + Vec2::splat(PADDING), Vec2::splat(TILE_SIDE));
+    let tile = Rect::from_min_size(pos2(card.left() + PADDING, card.top() + PADDING), Vec2::splat(TILE_SIDE));
     match sign
     {
         GroupSign::Category(look) => look.paint_tile(&painter, tile),

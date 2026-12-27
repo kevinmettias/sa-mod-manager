@@ -320,6 +320,49 @@ Not proven: guides disagree whether tags count before Tagging Up Turf (nothing i
 locks them, so they are open from the start), and some calls come an hour of game time after the mission
 that is named here.
 
+## Who gives the missions
+
+`[[person]]` in `story.toml`. The mission script (`main.scm`) keeps the missions of each giver in one strand
+with a counter and a start marker of its own; the strand and the place where it starts say whose missions they
+are.
+
+## Roads
+
+`gta-sa.roads` reads `data/Paths/NODES0.DAT` to `NODES63.DAT`, which the game's traffic drives by. The map is
+cut into 8 by 8 squares with a file for each. A file has
+
+| Part | Size | What is read |
+|---|---|---|
+| header | 20 bytes | the numbers of all nodes, of those for vehicles (they come first), of those for people, of lanes and of links |
+| nodes | 28 bytes each | at 8 and 10 the place in eighths of a metre, at 16 the first link, at 18 and 20 the file and the number of the node, at 24 flags |
+| lanes | 14 bytes each | at 4 and 6 the node they lead to, at 10 the numbers of lanes towards it (bits 8 to 10) and away from it (11 to 13) |
+| links | 4 bytes each | the file and the number of the node a link leads to |
+| filler | 768 bytes | nothing |
+| lanes of the links | 2 bytes each | the number of the lanes in the low 10 bits, their file in the others |
+
+The flags of a node: the number of its links in the low 4 bits; 128, for boats, which is left out; 256, a way
+without traffic; 8192, a highway. A link between two highway nodes is a highway, one with a node without
+traffic a lane, and any other a street. A link whose lanes lead one way only is a one-way road. Links are
+joined into roads that run from crossing to crossing.
+
+The files say nothing about speed. `[routes] speeds` in `world-map.toml` holds what a quick driver keeps up on
+such a road: an assumption, and only its proportions decide whether a detour over a highway is faster.
+
+## Closed areas
+
+`gta-sa.closed-areas` gives the outlines of what the story has not opened, and of the military zones. No
+coordinate of them is in the package; they are read from the user's own game.
+
+- **San Fierro and Las Venturas** are two outlines in the game program itself, which counts how many of them
+  are open. Until "The Green Sabre" and "Yay Ka-Boom-Boom" the player has four stars there at once. Swimming, and
+  flying above 950 metres, go unnoticed. The outlines are found by the corners of the map that they end in, so
+  other editions of the program are read as well; a program without them gives an error and a map without this
+  overlay.
+- **Barriers:** `barriers1.ipl` and `barriers2.ipl` in `models/gta3.img`, which the same two missions take away.
+- **Military zones** are the zones with the flag 4096 in the `cull` sections of the placement files: the base in
+  the desert and the naval base in San Fierro. They stay guarded. Their five stars are what players report; the
+  program was not read for that number.
+
 ## Where the player saved
 
 `player[0].x` and `player[0].y` (block 2). Outside, that is where CJ stands: the

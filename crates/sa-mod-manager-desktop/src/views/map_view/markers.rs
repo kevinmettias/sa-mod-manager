@@ -1,7 +1,7 @@
 //! The markers on the map: one badge for each place, and one bubble for places
 //! that would lie on top of each other.
 
-use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::HashMap;
 use super::super::icons::{Icon, arc};
 use super::super::progress_marks::share_of;
@@ -45,6 +45,8 @@ pub(super) struct Spot
     pub(super) items: Vec<usize>,
     /// How many of them are missing.
     missing: usize,
+    /// The user hid everything here, and it still shows through.
+    is_faded: bool,
 }
 
 /// Places that would cover each other, drawn as one.
@@ -61,7 +63,7 @@ impl Bubble
     {
         // cast: allow a map has far fewer places than an f32 counts exactly
         let count = self.spots.len() as f32;
-        self.middle = ((self.middle.to_vec2() * count + spot.at.to_vec2()) / (count + 1.0)).to_pos2();
+        self.middle = self.middle.lerp(spot.at, 1.0 / (count + 1.0));
         self.spots.push(spot);
     }
 
@@ -125,6 +127,8 @@ pub(super) struct Marks
     pub(super) bubbles: Vec<Bubble>,
     placed: Rect,
     radius: f32,
+    /// The map is close enough for a name under each marker.
+    is_named: bool,
 }
 
 /// What of the marks is at one point of the screen.
@@ -147,7 +151,7 @@ impl Marks
         let least = if panel.ungrouped { CROWDED_MARKER } else { SMALLEST_MARKER };
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
         let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom)) } else { (spots, Vec::new()) };
-        return Self { spots, bubbles, placed, radius };
+        return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM };
     }
 
     pub(super) fn radius(&self) -> f32
@@ -198,7 +202,7 @@ impl Marks
             .filter(|spot| return area.contains(self.on_screen(spot.at)))
             .filter_map(|spot| {
                 let marker = map.model.markers.get(spot.front)?;
-                return Some((std::cmp::Reverse(urgency_of(marker)).0, spot, marker));
+                return Some((if spot.is_faded { 0 } else { urgency_of(marker).saturating_add(1) }, spot, marker));
             })
             .collect();
         layered.sort_by_key(|(urgency, _, _)| return *urgency);
@@ -207,6 +211,13 @@ impl Marks
             let is_hovered = hovered == Some(Hit::Marker(spot.front));
             let radius = if is_hovered { self.radius + 2.0 } else { self.radius };
             let point = self.on_screen(spot.at);
+            if spot.is_faded
+            {
+                let mut faint = painter.clone();
+                faint.multiply_opacity(if is_hovered { 0.7 } else { FADED });
+                draw_marker(&faint, map, marker, point, radius);
+                continue;
+            }
             draw_marker(painter, map, marker, point, radius);
             if is_hovered
             {
@@ -214,13 +225,14 @@ impl Marks
             }
             if panel.pins.note(&marker.category, &marker.item_id).is_some()
             {
-                painter.circle(point - Vec2::splat(radius * 0.8), 3.0, PLATE_TEXT, Stroke::new(1.0_f32, PLATE));
+                painter.circle(pos2(point.x - radius * 0.8, point.y - radius * 0.8), 3.0, PLATE_TEXT, Stroke::new(1.0_f32, PLATE));
             }
             if spot.missing > 1
             {
-                draw_count(painter, point + vec2(radius * 0.8, -radius * 0.8), spot.missing);
+                draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), spot.missing);
             }
         }
+        self.draw_people(painter, map);
         if let Some(marker) = panel.selected_marker(map)
             && let Some(at) = map.place(marker)
         {
@@ -228,6 +240,48 @@ impl Marks
             painter.circle_filled(point, radius + 7.0, Color32::from_black_alpha(90));
             painter.circle_stroke(point, radius + 6.0, Stroke::new(3.0_f32, Color32::WHITE));
             draw_marker(painter, map, marker, point, radius);
+        }
+    }
+}
+
+/// How much of a marker that the user hid is left to be seen.
+const FADED: f32 = 0.28;
+
+/// From this zoom on, the missions say who gives them.
+const NAMED_ZOOM: f32 = 1.9;
+
+impl Marks
+{
+    /// Who gives what is left to do, under each marker that has the room.
+    fn draw_people(&self, painter: &egui::Painter, map: &ShownMap)
+    {
+        if !self.is_named
+        {
+            return;
+        }
+        let mut taken: Vec<Rect> = Vec::new();
+        let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE + 0.5);
+        for spot in self.spots.iter().filter(|spot| return !spot.is_faded)
+        {
+            let Some(marker) = map.model.markers.get(spot.front).filter(|marker| return marker.state != MarkerState::Done) else
+            {
+                continue;
+            };
+            let point = self.on_screen(spot.at);
+            let Some(person) = marker.person.as_ref().filter(|_| return painter.clip_rect().contains(point)) else
+            {
+                continue;
+            };
+            let galley = painter.layout_no_wrap(person.clone(), font.clone(), PLATE_TEXT);
+            let size = vec2(galley.size().x + 10.0, galley.size().y + 3.0);
+            let plate = Rect::from_center_size(pos2(point.x, point.y + self.radius + 4.0 + size.y / 2.0), size);
+            if taken.iter().any(|other| return other.intersects(plate))
+            {
+                continue;
+            }
+            painter.rect_filled(plate, 5.0, PLATE.gamma_multiply(0.88));
+            painter.galley(pos2(plate.left() + 5.0, plate.top() + 1.5), galley, PLATE_TEXT);
+            taken.push(plate);
         }
     }
 }
@@ -255,15 +309,26 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         {
             continue;
         };
-        let missing = usize::from(marker.state == MarkerState::Missing);
+        let is_faded = panel.pins.hiding(marker).is_some();
+        let missing = usize::from(marker.state == MarkerState::Missing && !is_faded);
         let place = *places.entry(world.map(f64::to_bits)).or_insert(spots.len());
         let Some(spot) = spots.get_mut(place) else
         {
-            spots.push(Spot { at, front: index, items: vec![index], missing });
+            spots.push(Spot { at, front: index, items: vec![index], missing, is_faded });
             continue;
         };
-        spot.items.push(index);
         spot.missing = spot.missing.saturating_add(missing);
+        if is_faded && !spot.is_faded
+        {
+            continue;
+        }
+        if spot.is_faded && !is_faded
+        {
+            // What is still to be seen here stands for the place.
+            (spot.items, spot.front, spot.is_faded) = (vec![index], index, false);
+            continue;
+        }
+        spot.items.push(index);
         let front = map.model.markers.get(spot.front).map_or(0, urgency_of);
         if urgency_of(marker) > front
         {
@@ -278,16 +343,17 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
 fn steady_size(placed: Rect, zoom: f32) -> Vec2
 {
     let step = ((zoom.log2() * 2.0).floor() / 2.0).exp2();
-    return placed.size() * (step / zoom);
+    return vec2(placed.width() * step / zoom, placed.height() * step / zoom);
 }
 
 /// Put places that are close to each other on a picture of `size` together.
 fn grouped(spots: Vec<Spot>, size: Vec2) -> (Vec<Spot>, Vec<Bubble>)
 {
+    let (faded, spots): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded);
     let mut bubbles: Vec<Bubble> = Vec::new();
     for spot in spots
     {
-        let distance = |bubble: &Bubble| return ((bubble.middle - spot.at) * size).length();
+        let distance = |bubble: &Bubble| return vec2((bubble.middle.x - spot.at.x) * size.x, (bubble.middle.y - spot.at.y) * size.y).length();
         let near = bubbles.iter_mut().map(|bubble| return (distance(bubble), bubble));
         let nearest = near.filter(|(distance, _)| return *distance <= GROUP_REACH).min_by(|left, right| return left.0.total_cmp(&right.0));
         match nearest
@@ -297,7 +363,7 @@ fn grouped(spots: Vec<Spot>, size: Vec2) -> (Vec<Spot>, Vec<Bubble>)
         }
     }
     let (bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
-    return (few.into_iter().flat_map(|bubble| return bubble.spots).collect(), bubbles);
+    return (few.into_iter().flat_map(|bubble| return bubble.spots).chain(faded).collect(), bubbles);
 }
 
 fn bubble_radius(bubble: &Bubble) -> f32
@@ -368,7 +434,8 @@ fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
     let galley = painter.layout_no_wrap(count.to_string(), font, PLATE_TEXT);
     let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(15.0), 15.0));
     painter.rect(plate, 7.5, PLATE, Stroke::new(1.0_f32, PLATE_TEXT), egui::StrokeKind::Inside);
-    painter.galley(plate.center() - galley.size() / 2.0, galley, PLATE_TEXT);
+    let middle = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
+    painter.galley(middle.min, galley, PLATE_TEXT);
 }
 
 #[cfg(test)]
@@ -381,7 +448,7 @@ mod tests
 
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
-        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1 };
+        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false };
     }
 
     #[test]

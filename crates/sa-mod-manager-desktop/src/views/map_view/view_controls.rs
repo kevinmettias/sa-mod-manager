@@ -3,11 +3,13 @@
 
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use super::MapAction;
+use super::closed_areas::{danger_color, danger_word};
 use super::keys::KEYS_HINT;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
 use super::super::state_marks::{Standing, legend_entry};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
+use crate::capabilities::world_map::Danger;
 
 pub(super) const OVERLAY_MARGIN: f32 = 12.0;
 
@@ -45,7 +47,7 @@ fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
 /// Folds the list away and brings it back.
 pub(super) fn fold_button(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect)
 {
-    let area = Rect::from_min_size(canvas.min + Vec2::splat(OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
+    let area = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
     let hint = if panel.list_folded { "Show the list (L)" } else { "Give the map the whole width (L)" };
     let is_open = !panel.list_folded;
     let mut is_clicked = false;
@@ -124,12 +126,26 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
                 ui.checkbox(&mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
             });
             panel.names_hidden = !is_named;
+            if !map.closed.is_empty()
+            {
+                let mut is_drawn = !panel.closed_hidden;
+                ui.checkbox(&mut is_drawn, "Closed and guarded areas")
+                    .on_hover_text("Where the police hunts you at this point of the story, or roads are barred");
+                panel.closed_hidden = !is_drawn;
+            }
             ui.separator();
             for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
             {
                 legend_entry(ui, standing.color(), standing.word());
             }
             ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
+            for danger in [Danger::Barred, Danger::Police, Danger::Caution]
+            {
+                if map.closed.iter().any(|shape| return shape.area.danger == danger)
+                {
+                    legend_entry(ui, danger_color(danger), danger_word(danger));
+                }
+            }
         });
     });
     let is_outside = shown.response.clicked_elsewhere() && !button.clicked();

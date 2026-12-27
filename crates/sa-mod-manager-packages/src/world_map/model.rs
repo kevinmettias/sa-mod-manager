@@ -8,12 +8,15 @@ use crate::progress::{
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
+use super::closed::{ClosedArea, Opening, closed_in};
 use super::places::{ItemPlaces, first_names, place_items};
+use super::roads::RoadNetwork;
+use super::route::{Travel, Ways};
 use super::schema::{
-    AreaSource, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
+    AreaSource, ClosedSpec, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
 };
 use super::transform::MapTransform;
-use super::{MapImage, MarkerPosition};
+use super::{MapImage, MarkerPosition, NamedArea};
 use std::sync::Arc;
 
 /// The marker's state from the progress engine.
@@ -43,6 +46,9 @@ pub struct MapMarker
     /// When it can be done, unless it is done or the package does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<ItemStanding>,
+    /// Who gives it to the player.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person: Option<String>,
     /// The checklist of this save leaves the item out: only some installs have
     /// it, and the save has no record of it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -72,7 +78,9 @@ impl MapMarker
         self.is_left_out =
             definition.zip(category).is_some_and(|(definition, category)| return !definition.is_listed(category, &self.item_id));
         self.is_perhaps_missing = self.state == MarkerState::Unknown && !self.is_left_out && category.is_some_and(leaves_some_open);
-        self.standing = report.story.as_ref().and_then(|story| return story.of(&self.category, &self.item_id)).cloned();
+        let story = report.story.as_ref();
+        self.standing = story.and_then(|story| return story.of(&self.category, &self.item_id)).cloned();
+        self.person = story.and_then(|story| return story.giver_of(&self.category, &self.item_id)).map(str::to_string);
     }
 
     /// Whether it is left to do, as far as the save tells.
@@ -128,6 +136,8 @@ pub struct WorldMapModel
     /// that is not here can be.
     pub unmarkable: BTreeMap<(String, String), String>,
     pub landmarks: Arc<Landmarks>,
+    /// Where the player had better not go in this save, the worst last.
+    pub closed: Vec<Arc<ClosedArea>>,
     pub image: Option<MapImage>,
     pub image_source_identity: Option<String>,
 }
@@ -154,6 +164,40 @@ impl WorldMapModel
         return self.landmarks.districts.places();
     }
 
+    /// The worst of the closed areas that a place lies in.
+    pub fn closed_at(&self, world: [f64; 2]) -> Option<&Arc<ClosedArea>>
+    {
+        return self.closed.iter().rev().find(|area| return area.contains(world));
+    }
+
+    /// Whether ways over the roads can be found, and not only through the air.
+    pub fn has_roads(&self) -> bool
+    {
+        return self.landmarks.roads.is_some();
+    }
+
+    /// What finds the ways for one kind of travel. Without roads it is always the air.
+    pub fn ways(&self, travel: Travel) -> Ways<'_>
+    {
+        return match (travel, &self.landmarks.roads)
+        {
+            (Travel::Road(aim), Some(roads)) =>
+            {
+                let outlines = self.closed.iter().flat_map(|area| return &area.outlines);
+                Ways::Road(roads.ways(aim, &outlines.map(Vec::as_slice).collect::<Vec<_>>()))
+            }
+            _ => Ways::Air { speed: self.layout.routes.air_speed },
+        };
+    }
+
+    /// Everyone who gives something that is on the map, as the package orders them.
+    pub fn people(&self) -> Vec<&str>
+    {
+        let people = self.progress.story.iter().flat_map(|story| return story.people());
+        let has_marker = |name: &&str| return self.markers.iter().any(|marker| return marker.person.as_deref() == Some(*name));
+        return people.map(String::as_str).filter(has_marker).collect();
+    }
+
     /// What the map lacks and why, in sentences for the user.
     pub fn notes(&self) -> &[String]
     {
@@ -166,8 +210,8 @@ impl WorldMapModel
         return self.progress.categories.iter().find(|category| return category.id == id).map_or(id, |category| return category.name.as_str());
     }
 
-    /// Whether the words are in the marker's own name, or that of its category
-    /// or district. Without words every marker fits.
+    /// Whether the words are in the marker's own name, or that of its category,
+    /// its district or who gives it. Without words every marker fits.
     pub fn fits_search(&self, marker: &MapMarker, words: &str) -> bool
     {
         let wanted = words.trim().to_lowercase();
@@ -177,7 +221,8 @@ impl WorldMapModel
             || has_words(&marker.item_id)
             || has_words(self.category_name(&marker.category))
             || has_words(&marker.category)
-            || marker.area.as_deref().is_some_and(has_words);
+            || marker.area.as_deref().is_some_and(has_words)
+            || marker.person.as_deref().is_some_and(has_words);
     }
 
     /// Marker counts (total, done and missing) of every category on the map.
@@ -265,10 +310,15 @@ pub fn load_world_map_model(
         codecs: &codecs_of_package(&used.id)?,
         install_root,
     };
-    let Ground { markers, landmarks, mut notes } = read_ground(&context);
+    let Ground { markers, mut landmarks, mut notes } = read_ground(&context);
+    landmarks.roads = read_roads(&context).unwrap_or_else(|reason| {
+        notes.push(format!("No ways over the roads: {reason}"));
+        return None;
+    });
     let ground = Grounded { markers: &markers, landmarks: &landmarks };
     let players = player_places(&world_map.players, &annotated, &progress, &ground);
     let unmarkable = unmarkable_items(&progress, &annotated);
+    let closed = closed_in(&landmarks.closed, &progress, &report);
     let (image, image_source_identity) = if request.held_picture.is_some()
     {
         (None, None)
@@ -296,6 +346,7 @@ pub fn load_world_map_model(
         players,
         unmarkable,
         landmarks: Arc::new(landmarks),
+        closed,
         image,
         image_source_identity,
     }));
@@ -424,6 +475,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 world: places.worlds.get(index).copied().flatten(),
                 area: None,
                 standing: None,
+                person: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
             };
@@ -447,10 +499,7 @@ fn read_districts(context: &MarkerContext<'_>) -> Result<Districts, AppError>
     {
         None => return Ok(Districts::default()),
         Some(AreaSource::Own(areas)) => areas.clone(),
-        Some(AreaSource::Codec(codec)) => context
-            .codecs
-            .areas(codec, context.install_root)?
-            .ok_or_else(|| return AppError::Usage(format!("codec `{codec}` gives none")))?,
+        Some(AreaSource::Codec(codec)) => read_areas(context, codec)?,
     };
     return Ok(Districts::new(areas));
 }
@@ -470,6 +519,9 @@ pub struct Landmarks
     pub(super) districts: Districts,
     /// The doors by the codec that gives them, in the order of their numbers.
     pub(super) doors: BTreeMap<String, Vec<MarkerPosition>>,
+    /// Every area that is closed at some point, or always.
+    pub closed: Vec<Arc<ClosedArea>>,
+    pub(super) roads: Option<RoadNetwork>,
 }
 
 fn read_ground(context: &MarkerContext<'_>) -> Ground
@@ -496,7 +548,82 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
             Err(reason) => notes.push(format!("A save made indoors shows no door: {reason}")),
         }
     }
-    return Ground { markers, landmarks: Landmarks { districts, doors }, notes };
+    let closed = read_closed(context, &mut notes);
+    return Ground { markers, landmarks: Landmarks { districts, doors, closed, roads: None }, notes };
+}
+
+/// The closed areas of the map. One that cannot be read is left out with a note.
+fn read_closed(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Arc<ClosedArea>>
+{
+    let mut areas_of: BTreeMap<&str, Vec<NamedArea>> = BTreeMap::new();
+    let mut closed = Vec::new();
+    for spec in &context.layout.closed
+    {
+        let known = areas_of.get(spec.codec.as_str()).cloned();
+        let areas = known.map_or_else(|| return read_areas(context, &spec.codec), Ok);
+        match areas.and_then(|areas| {
+            let area = closed_area(context, spec, &areas)?;
+            areas_of.insert(&spec.codec, areas);
+            return Ok(area);
+        })
+        {
+            Ok(area) => closed.push(Arc::new(area)),
+            Err(reason) => notes.push(format!("Not marked as closed: {}: {reason}", spec.name)),
+        }
+    }
+    return closed;
+}
+
+fn closed_area(context: &MarkerContext<'_>, spec: &ClosedSpec, areas: &[NamedArea]) -> Result<ClosedArea, AppError>
+{
+    let outlines: Vec<Vec<[f64; 2]>> =
+        areas.iter().filter(|area| return area.name == spec.area).map(|area| return area.outline.clone()).collect();
+    if outlines.is_empty()
+    {
+        return Err(AppError::Usage(format!("codec `{}` gives no area `{}`", spec.codec, spec.area)));
+    }
+    let until = spec.until.as_ref().map(|(category, item)| {
+        let items = context.progress.categories.iter().filter(|known| return known.id == *category).flat_map(|known| return &known.items);
+        let known = items.into_iter().find(|known| return known.id == *item);
+        let known = known.ok_or_else(|| return AppError::Usage(format!("the checklist has no item `{category}/{item}` that opens it")))?;
+        return Ok::<_, AppError>(Opening { category: category.clone(), item: item.clone(), name: known.name.clone() });
+    });
+    let barriers = match &spec.barriers
+    {
+        None => Vec::new(),
+        Some(codec) => read_positions(context, &PositionSource::Codec(codec.clone()))?,
+    };
+    return Ok(ClosedArea {
+        name: spec.name.clone(),
+        danger: ClosedArea::danger_of(spec.stars, spec.barriers.is_some()),
+        stars: spec.stars,
+        until: until.transpose()?,
+        note: spec.note.clone(),
+        outlines,
+        barriers: barriers.into_iter().map(|barrier| return barrier.world).collect(),
+    });
+}
+
+/// The roads, when the map has any. Only the map itself plans ways over them.
+fn read_roads(context: &MarkerContext<'_>) -> Result<Option<RoadNetwork>, AppError>
+{
+    let Some(spec) = &context.layout.routes.roads else
+    {
+        return Ok(None);
+    };
+    let roads = context
+        .codecs
+        .roads(&spec.codec, context.install_root)?
+        .ok_or_else(|| return AppError::Usage(format!("codec `{}` gives none", spec.codec)))?;
+    return Ok(Some(RoadNetwork::new(roads, spec.speeds)));
+}
+
+fn read_areas(context: &MarkerContext<'_>, codec: &str) -> Result<Vec<NamedArea>, AppError>
+{
+    return context
+        .codecs
+        .areas(codec, context.install_root)?
+        .ok_or_else(|| return AppError::Usage(format!("codec `{codec}` gives none")));
 }
 
 /// The places of a map that a save's own places are looked up in.

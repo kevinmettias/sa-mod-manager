@@ -2,6 +2,7 @@
 //! parts of its story, what each item opens after and what closes it for good;
 //! [`standing`] says what that means for one save.
 
+mod facts;
 mod reading;
 mod schema;
 mod standing;
@@ -12,10 +13,12 @@ mod words;
 use crate::prelude::*;
 use super::save_fields::SaveFields;
 use super::state::ItemState;
+use self::facts::Risk;
 
+pub use self::facts::{FactKind, Facts};
 pub use self::schema::parse_story;
 pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding};
-pub use self::words::Urgency;
+pub use self::words::{Urgency, WhenRow};
 
 /// The story of one package, with every reference resolved.
 #[derive(Clone, Debug, Default)]
@@ -28,6 +31,17 @@ pub struct Story
     windows_of: BTreeMap<String, Vec<usize>>,
     /// The part in which each item opens, by its key.
     opens_in: BTreeMap<String, usize>,
+    people: People,
+}
+
+/// Who gives the player which items.
+#[derive(Clone, Debug, Default)]
+struct People
+{
+    /// In the order in which the package names them.
+    names: Vec<String>,
+    /// The place among the names of the one who gives an item, by its key.
+    giver_of: BTreeMap<String, usize>,
 }
 
 /// One part of the story with its missions, in playing order.
@@ -59,7 +73,9 @@ struct Window
     after_any: Vec<Need>,
     /// It closes with the first of these.
     until: Vec<String>,
-    note: Option<String>,
+    /// What to know about the items; its risk is only here while it lasts.
+    facts: Facts,
+    risk: Option<Risk>,
 }
 
 /// So many of these items have to be done.

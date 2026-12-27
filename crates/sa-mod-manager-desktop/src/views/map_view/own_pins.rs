@@ -9,8 +9,10 @@ use super::marker_list::ROW_HEIGHT;
 use super::super::cards::floating_frame;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{PinBoard, ShownMap};
-use crate::capabilities::world_map::pins::MapPin;
+use super::place::Place;
+use super::super::super::window::{MarkerKey, PinBoard, ShownMap};
+use crate::capabilities::world_map::MapMarker;
+use crate::capabilities::world_map::pins::{Hiding, MapPin};
 
 const PIN_COLOR: Color32 = Color32::from_rgb(190, 140, 250);
 const PIN_OUTLINE: Color32 = Color32::from_rgb(20, 22, 28);
@@ -183,6 +185,30 @@ pub(super) fn pin_text(pin: &MapPin) -> String
 }
 
 /// The menu of a right click on the map.
+/// What can be done with the marker under a right click.
+pub(super) fn marker_menu(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, hiding: Option<Hiding>) -> Option<MapAction>
+{
+    let place = Place::of(map, marker);
+    let keys: Vec<MarkerKey> = place.items.iter().map(|(_, item)| return MarkerKey::of(item)).collect();
+    ui.label(theme::strong(ui, place.name(marker), theme::BODY_SIZE));
+    let one = if place.is_shared() { format!("all {} here", keys.len()) } else { "it".to_string() };
+    let choices = [
+        (format!("Fade {one}"), Some(Hiding::Faded)),
+        (format!("Hide {one}"), Some(Hiding::Invisible)),
+        (format!("Show {one} again"), None),
+    ];
+    let mut action = None;
+    for (text, chosen) in choices
+    {
+        if chosen != hiding && ui.button(text).clicked()
+        {
+            action = Some(MapAction::Hide(keys.clone(), chosen));
+            ui.close_menu();
+        }
+    }
+    return action;
+}
+
 pub(super) fn place_menu(ui: &mut egui::Ui, place: [f64; 2]) -> Option<MapAction>
 {
     let mut action = None;

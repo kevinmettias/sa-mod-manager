@@ -24,7 +24,7 @@ pub(super) fn render(checklist: &ExportedChecklist) -> String
             }
             if let Some(advice) = item.advice()
             {
-                let _ = write!(out, " — {}", escape(advice));
+                let _ = write!(out, " — {}", escape(&advice));
             }
             out.push('\n');
         }

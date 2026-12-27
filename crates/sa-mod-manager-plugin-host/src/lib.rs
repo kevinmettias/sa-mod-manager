@@ -22,7 +22,7 @@ mod limits;
 mod map_image;
 mod module_check;
 
-pub use codec::{Codec, MapImage, MarkerPosition, NamedArea};
+pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
 pub use module_check::check_module;
 
 use limits::{MAX_MEMORY_BYTES, OperationLimits, SandboxLimiter, megabytes};

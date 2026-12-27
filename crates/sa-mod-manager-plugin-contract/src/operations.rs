@@ -33,12 +33,18 @@ pub enum CodecOperation
     /// the districts of the game's world as polygons of three corners or more,
     /// in the coordinates of the positions. An empty list is refused here too.
     Areas,
+    /// `{"roads": [{"ends": [number, number], "kind": "highway" | "street" |
+    /// "lane", "one_way": bool?, "line": [[x, y], ...]}, ...] | null}`: the
+    /// roads of the game's world, each from one crossing to the next. Roads
+    /// that meet have the crossing's number in common. A road that is one way
+    /// leads from its first end to its second. An empty list is refused.
+    Roads,
 }
 
 impl CodecOperation
 {
     /// Every operation.
-    pub const ALL: [CodecOperation; 7] = [
+    pub const ALL: [CodecOperation; 8] = [
         CodecOperation::ItemNames,
         CodecOperation::SourceIdentity,
         CodecOperation::MapImage,
@@ -46,6 +52,7 @@ impl CodecOperation
         CodecOperation::EncryptSave,
         CodecOperation::MarkerPositions,
         CodecOperation::Areas,
+        CodecOperation::Roads,
     ];
 
     /// The name in a package's `operations` and in a request.
@@ -61,6 +68,7 @@ impl CodecOperation
             CodecOperation::EncryptSave => "encrypt_save",
             CodecOperation::MarkerPositions => "marker_positions",
             CodecOperation::Areas => "areas",
+            CodecOperation::Roads => "roads",
         };
     }
 

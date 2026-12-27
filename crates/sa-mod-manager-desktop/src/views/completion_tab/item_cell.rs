@@ -3,6 +3,7 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
+use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::state_marks::{availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::world_map::MarkerState;
@@ -78,7 +79,11 @@ impl ItemCell<'_>
                 .inner;
             let name = match &self.item.standing
             {
-                Some(standing) if standing.says_more() => name.on_hover_text(standing.in_words()),
+                Some(standing) if standing.says_more() => name.on_hover_ui(|ui| {
+                    ui.set_width(HINT_WIDTH);
+                    ui.label(theme::strong(ui, &self.item.name, theme::BODY_SIZE));
+                    fact_table(ui, standing, |_| return false);
+                }),
                 _ => name,
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
@@ -157,6 +162,10 @@ impl ItemCell<'_>
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
         let is_done = self.item.state == MarkerState::Done;
         text.append(&self.item.name, 0.0, format(if is_done { colors.muted } else { colors.text }));
+        if let Some(person) = &self.item.person
+        {
+            text.append(person, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(colors.muted) });
+        }
         // Until when it can be done comes first: the end of a long line is cut off.
         if let Some(standing) = &self.item.standing
             && let Some(when) = standing.hint()
@@ -241,6 +250,7 @@ mod tests
             is_needed: None,
             hint: String::new(),
             standing: None,
+            person: None,
         };
     }
 

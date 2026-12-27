@@ -2,7 +2,7 @@
 //! still to come and by which way, and which have closed.
 
 use crate::prelude::*;
-use super::{EventStates, Need, Story, StoryEvent, Window};
+use super::{EventStates, Facts, Need, Story, StoryEvent, Window};
 use super::standing::{Availability, Ending, MissedBy, Waiting};
 use super::words::{quote, quoted};
 use std::cell::{Cell, RefCell};
@@ -190,7 +190,7 @@ impl<'a> StoryReading<'a>
     }
 
     /// When an item that is not done can be done.
-    pub(super) fn availability(&self, key: &'a str) -> (Availability, Option<&'a str>)
+    pub(super) fn availability(&self, key: &'a str) -> (Availability, Facts)
     {
         let mut open: Vec<(Option<Closing<'a>>, &'a Window)> = Vec::new();
         let mut later: Vec<(Way<'a>, &'a Window)> = Vec::new();
@@ -223,21 +223,38 @@ impl<'a> StoryReading<'a>
         if let Some((closing, window)) = lasting
         {
             let ends = closing.map(|closing| return self.with_what_follows(closing, &later, key));
-            return (Availability::Now { ends }, window.note.as_deref());
+            return (Availability::Now { ends }, self.facts(window));
         }
         if let Some(window) = unsaid
         {
-            return (Availability::Unsaid, window.note.as_deref());
+            return (Availability::Unsaid, self.facts(window));
         }
         if let Some(((way, window), after_that)) = later.split_first()
         {
-            return (Availability::Later(self.waiting(window, way, after_that, key)), window.note.as_deref());
+            return (Availability::Later(self.waiting(window, way, after_that, key)), self.facts(window));
         }
         return match missed
         {
-            Some((by, window)) => (Availability::Missed { by }, window.note.as_deref()),
-            None => (Availability::Unsaid, None),
+            Some((by, window)) => (Availability::Missed { by }, self.facts(window)),
+            None => (Availability::Unsaid, Facts::default()),
         };
+    }
+
+    /// What the package says about the items of a window at this point: a risk
+    /// that has passed is not told any more.
+    fn facts(&self, window: &'a Window) -> Facts
+    {
+        let risk = window.risk.as_ref().filter(|risk| {
+            return risk.until.as_deref().is_none_or(|end| return self.is_listed(end) && self.is_done(end) != Some(true));
+        });
+        let risk = risk.map(|risk| {
+            return match &risk.until
+            {
+                None => risk.text.clone(),
+                Some(end) => format!("{}, until {}", risk.text, quote(&self.name(end))),
+            };
+        });
+        return Facts { risk, ..window.facts.clone() };
     }
 
     /// What closes a window, and when the item can be done again after it:

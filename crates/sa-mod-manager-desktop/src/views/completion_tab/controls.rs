@@ -40,6 +40,8 @@ pub(super) struct Offered
     pub(super) tells_needed: bool,
     /// The package says when the items can be done.
     pub(super) has_story: bool,
+    /// Whether the package says who gives something.
+    pub(super) has_people: bool,
 }
 
 impl Offered
@@ -52,6 +54,7 @@ impl Offered
             is_placing,
             tells_needed: checklist.data.progress.tells_needed(),
             has_story: checklist.report.story.is_some(),
+            has_people: checklist.report.story.as_ref().is_some_and(|story| return !story.people().is_empty()),
         };
     }
 }
@@ -154,6 +157,10 @@ fn grouping_choice(ui: &mut egui::Ui, choice_of: &mut ChecklistGrouping, offered
     {
         offer(ui, true, ChecklistGrouping::Story, "Part of the story")
             .on_hover_text("Each item under the part of the story in which it can first be done");
+    }
+    if offered.has_people
+    {
+        offer(ui, true, ChecklistGrouping::Person, "Given by").on_hover_text("The missions of each person together");
     }
     offer(ui, offered.has_places, ChecklistGrouping::Area, "District")
         .on_disabled_hover_text("The game's files give no places for this checklist");

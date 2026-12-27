@@ -2,7 +2,9 @@
 //! before every change is written, so a second window's pins stay in it.
 
 use super::{BTreeMap, Duration, Instant, Path, PathBuf};
-use crate::capabilities::world_map::pins::{MapPin, OwnPins};
+use super::map_panel::MarkerKey;
+use crate::capabilities::world_map::MapMarker;
+use crate::capabilities::world_map::pins::{Hiding, MapPin, OwnPins};
 use crate::prelude::log_warn;
 
 /// How long typing rests before it is written.
@@ -120,6 +122,31 @@ impl PinBoard
         return self.own.note(category, item);
     }
 
+    /// How the user hid a marker, if they did.
+    pub(crate) fn hiding(&self, marker: &MapMarker) -> Option<Hiding>
+    {
+        return self.own.hiding(&marker.category, &marker.item_id);
+    }
+
+    /// Everything the user hid.
+    pub(crate) fn hidden(&self) -> impl Iterator<Item = (MarkerKey, Hiding)>
+    {
+        return self.own.hidden().map(|(category, item, hiding)| {
+            return (MarkerKey { category: category.to_string(), item: item.to_string() }, hiding);
+        });
+    }
+
+    /// Hide these items, or show them again.
+    pub(crate) fn set_hiding(&mut self, keys: &[MarkerKey], hiding: Option<Hiding>) -> Result<(), String>
+    {
+        return self.write(|own| {
+            for key in keys
+            {
+                own.set_hiding(&key.category, &key.item, hiding);
+            }
+        });
+    }
+
     /// Set a pin and open its card.
     pub(crate) fn add(&mut self, world: [f64; 2]) -> Result<(), String>
     {
@@ -135,6 +162,13 @@ impl PinBoard
     {
         self.follow(game_root);
         self.selected = Some(self.own.add(world));
+    }
+
+    /// Hide an item without keeping that, for a picture of the map.
+    pub(super) fn hide_unkept(&mut self, game_root: &Path, category: &str, item: &str, hiding: Hiding)
+    {
+        self.follow(game_root);
+        self.own.set_hiding(category, item, Some(hiding));
     }
 
     pub(crate) fn remove(&mut self, id: u32) -> Result<(), String>

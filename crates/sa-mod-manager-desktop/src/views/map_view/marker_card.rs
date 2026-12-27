@@ -1,22 +1,25 @@
 //! The card of the selected marker, over the top right corner of the map.
 
 use std::path::Path;
-use eframe::egui::{self, Color32, CornerRadius, Vec2, pos2, vec2};
+use eframe::egui::{self, CornerRadius, pos2, vec2};
 use super::MapAction;
 use super::category_list::shortened_line;
-use super::hover_card::own_part;
+use super::closed_areas::closed_strip;
+use super::hover_card::{closed_unsaid, own_part};
 use super::markers::look_of;
 use super::place::Place;
 use super::super::cards::floating_frame;
-use super::super::chips::badge;
+use super::super::chips::{badge, choice};
+use super::super::fact_table::{fact_table, row, value};
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::progress_marks::{progress_bar, share_of};
-use super::super::state_marks::{Standing, availability_color};
+use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::ShownMap;
+use super::super::super::window::{MarkerKey, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
+use crate::capabilities::world_map::pins::Hiding;
 
-pub(super) const CARD_WIDTH: f32 = 320.0;
+pub(super) const CARD_WIDTH: f32 = 340.0;
 pub(super) const CARD_MARGIN: f32 = 12.0;
 
 /// What the frame of a card takes of its height.
@@ -40,6 +43,8 @@ pub(super) struct CardFacts<'a>
     pub(super) note: &'a str,
     /// Keeps the note of one item out of the undo of another.
     pub(super) edition: u32,
+    /// How the user hid the item.
+    pub(super) hiding: Option<Hiding>,
 }
 
 pub(super) fn marker_card(
@@ -58,6 +63,8 @@ pub(super) fn marker_card(
     let shown = area.show(ui.ctx(), |ui| {
         let frame = floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);
+            // Else the card keeps the height of the first one that was opened.
+            ui.set_max_height(height);
             let rows = egui::ScrollArea::vertical().id_salt("map_card_rows").max_height(height);
             return rows.show(ui, |ui| return card_rows(ui, canvas, map, marker, card)).inner;
         });
@@ -93,7 +100,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, note, edition } = *card;
+    let CardFacts { game_root, wanted, note, edition, hiding } = *card;
     let mut action = None;
     let place = Place::of(map, marker);
     let look = look_of(map, &marker.category);
@@ -119,22 +126,32 @@ fn card_rows(
     let standing = Standing::of(marker);
     ui.horizontal(|ui| {
         badge(ui, standing.word(), standing.color());
-        if let Some(area) = &marker.area
+        if let Some(person) = &marker.person
         {
-            ui.label(area);
+            ui.label(theme::muted(ui, "from"));
+            ui.label(theme::strong(ui, person, theme::BODY_SIZE));
         }
     });
-    if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.says_more())
+    if let Some(area) = closed_unsaid(map, marker)
     {
-        let color = availability_color(&standing.availability).unwrap_or(colors(ui).muted);
-        fact_line(ui, Icon::Clock, color, &standing.in_words());
+        closed_strip(ui, area);
     }
-    match marker.world
+    ui.add_space(2.0);
+    if let Some(standing) = &marker.standing
     {
-        Some([x, y]) => fact_line(ui, Icon::Pin, colors(ui).muted, &format!("{x:.1}, {y:.1}")),
-        None => fact_line(ui, Icon::EyeOff, colors(ui).muted, "The game's files give no position for it."),
+        let known = |name: &str| return map.model.markers.iter().filter(|marker| return marker.item_name == name).count() == 1;
+        if let Some(name) = fact_table(ui, standing, known)
+        {
+            action = Some(MapAction::GoToName(name));
+        }
     }
-    ui.add_space(4.0);
+    let quiet = colors(ui).muted;
+    match (marker.world, &marker.area)
+    {
+        (Some([x, y]), Some(area)) => row(ui, "District", |ui| value(ui, &format!("{area}   ({x:.0}, {y:.0})"), quiet)),
+        (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
+        (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
+    }
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
@@ -175,6 +192,10 @@ fn card_rows(
             ui.ctx().copy_text(marker_command(game_root, map, marker));
         }
     });
+    if marker.world.is_some()
+    {
+        action = hiding_choice(ui, marker, &place, hiding).or(action);
+    }
     if let Some(written) = note_field(ui, marker, note, edition)
     {
         action = Some(MapAction::NoteSelected(written));
@@ -182,13 +203,35 @@ fn card_rows(
     return action;
 }
 
-/// One fact with its icon.
-fn fact_line(ui: &mut egui::Ui, icon: Icon, color: Color32, text: &str)
+/// How the item is drawn on the map: as it is, faded, or not at all. At a place
+/// with several items all of them can be hidden at once.
+fn hiding_choice(ui: &mut egui::Ui, marker: &MapMarker, place: &Place<'_>, hiding: Option<Hiding>) -> Option<MapAction>
 {
-    ui.horizontal_top(|ui| {
-        icon.show(ui, 15.0, color);
-        ui.add(egui::Label::new(egui::RichText::new(text).size(theme::SMALL_SIZE + 0.5)).wrap());
+    let id = egui::Id::new("map_hide_whole_place");
+    let mut is_whole = place.is_shared() && ui.data(|data| return data.get_temp::<bool>(id)).unwrap_or(false);
+    let mut chosen = hiding;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        ui.label(theme::muted(ui, "On the map"));
+        choice(ui, &mut chosen, None, "Shown", None);
+        choice(ui, &mut chosen, Some(Hiding::Faded), "Faded", None).on_hover_text("It can be seen through, and still be clicked (H)");
+        choice(ui, &mut chosen, Some(Hiding::Invisible), "Invisible", None)
+            .on_hover_text("It is not drawn. The list Hidden brings it back (Shift+H)");
     });
+    if place.is_shared()
+    {
+        let text = format!("All {} items at this place", place.items.len());
+        if ui.checkbox(&mut is_whole, text).on_hover_text("Hide or show everything here together").changed()
+        {
+            ui.data_mut(|data| data.insert_temp(id, is_whole));
+        }
+    }
+    if chosen == hiding
+    {
+        return None;
+    }
+    let keys = if is_whole { place.items.iter().map(|(_, item)| return MarkerKey::of(item)).collect() } else { vec![MarkerKey::of(marker)] };
+    return Some(MapAction::Hide(keys, chosen));
 }
 
 /// The user's note on the item, or the button that starts one. Returns the
@@ -222,7 +265,10 @@ fn mark_in_save(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, wanted: O
 {
     if let Some(reason) = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()))
     {
-        ui.weak(format!("It cannot be marked in the save: {reason}."));
+        row(ui, "Save", |ui| {
+            let text = egui::RichText::new("Cannot be marked in it").size(theme::SMALL_SIZE + 0.5).color(colors(ui).muted);
+            ui.label(text).on_hover_text(format!("It cannot be marked in the save: {reason}."));
+        });
         return None;
     }
     if let Some(done) = wanted
@@ -260,13 +306,18 @@ fn place_items(
     let mut action = None;
     let name = place.name(selected);
     let is_of_one_category = place.is_of_one_category();
+    let mut headed: Option<&str> = None;
     egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
         for (index, item) in &place.items
         {
-            let text = own_part(&item.item_name, name);
-            let text = if is_of_one_category { text.to_string() } else { format!("{text} ({})", map.category_name(&item.category)) };
-            if item_row(ui, map, item, &text, std::ptr::eq(*item, selected)).clicked()
+            if !is_of_one_category && headed != Some(item.category.as_str())
+            {
+                headed = Some(&item.category);
+                ui.add_space(3.0);
+                ui.label(egui::RichText::new(map.category_name(&item.category)).size(theme::TINY_SIZE).color(colors(ui).faint));
+            }
+            if item_row(ui, map, item, own_part(&item.item_name, name), std::ptr::eq(*item, selected)).clicked()
             {
                 action = Some(MapAction::Select(*index));
             }
@@ -289,7 +340,7 @@ fn item_row(ui: &mut egui::Ui, map: &ShownMap, item: &MapMarker, text: &str, is_
     look_of(map, &item.category).paint_marker(ui.painter(), pos2(row.left() + 15.0, middle), 8.0, Standing::of(item));
     let ink = if item.state == MarkerState::Done { colors.muted } else { colors.text };
     let galley = shortened_line(ui, text, row.width() - 40.0, ink);
-    ui.painter().galley(row.left_center() + Vec2::new(32.0, -galley.size().y / 2.0), galley, ink);
+    ui.painter().galley(pos2(row.left() + 32.0, middle - galley.size().y / 2.0), galley, ink);
     return response;
 }
 

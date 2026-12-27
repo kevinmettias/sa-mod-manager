@@ -100,7 +100,7 @@ fn double_surface(corners: &[[f64; 2]]) -> f64
 
 /// Whether a line from the place to the right leaves the polygon: it then
 /// crosses an odd number of sides.
-fn is_inside(corners: &[[f64; 2]], [x, y]: [f64; 2]) -> bool
+pub(super) fn is_inside(corners: &[[f64; 2]], [x, y]: [f64; 2]) -> bool
 {
     let crossed = sides(corners)
         .filter(|([from_x, from_y], [to_x, to_y])| {

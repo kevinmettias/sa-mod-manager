@@ -39,6 +39,7 @@ fn what_is_listed(panel: &CompletionPanelState, grouping: ChecklistGrouping, tel
             ChecklistGrouping::Area => "by district",
             ChecklistGrouping::Nearest => "the nearest first",
             ChecklistGrouping::Story => "by the part of the story it opens in",
+            ChecklistGrouping::Person => "by who gives it",
         }
     );
     if panel.counted_only && tells_needed

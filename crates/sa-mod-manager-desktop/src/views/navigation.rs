@@ -1,7 +1,7 @@
 //! The bar at the left that leads to every page. It never moves, whatever page
 //! is open.
 
-use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Margin, Pos2, Rect, pos2, vec2};
 use super::cards::overline;
 use super::game_facts::GameFacts;
 use super::icons::Icon;
@@ -128,7 +128,7 @@ impl ManagerWindow
             }
             (Some(badge), false) =>
             {
-                let dot: Pos2 = icon_at + Vec2::new(ICON_SIDE * 0.55, -ICON_SIDE * 0.5);
+                let dot: Pos2 = pos2(icon_at.x + ICON_SIDE * 0.55, icon_at.y - ICON_SIDE * 0.5);
                 painter.circle_filled(dot, 3.5, badge.color);
             }
             (None, _) =>

@@ -536,3 +536,51 @@ fn check_shipped_story(set: &crate::package_store::PackageSet, record: &crate::p
     assert_eq!(left_after_playing(progress, story), Vec::<String>::new(), "{}: these can never be done", record.id);
     return true;
 }
+
+/// The sample story with facts on a date, and the people who give the missions.
+fn told_story() -> String
+{
+    let facts = "when = \"20:00 to 6:00\"\nneeds = [\"a car\"]\nrisk = { text = \"Police\", until = \"missions/second\" }\nnote = \"She moves away.\"";
+    let people = "\n[[person]]\nname = \"Ann\"\nitems = [\"missions/first\", \"dates/ann\"]\n\n[[person]]\nname = \"Tom\"\nitems = [\"missions/last\"]\n";
+    return format!("{}{people}", STORY.replace("note = \"She moves away.\"", facts));
+}
+
+#[test]
+fn facts_are_told_apart_and_a_risk_only_while_it_lasts()
+{
+    let story = told_story();
+    let early = standing_of(&story, &["missions/first"], Some(false));
+    let ann = early.of("dates", "ann").expect("she is not met yet");
+    assert_eq!(ann.facts.when.as_deref(), Some("20:00 to 6:00"));
+    assert_eq!(ann.facts.risk.as_deref(), Some("Police, until “Second”"));
+    assert_eq!(ann.advice().as_deref(), Some("Time: 20:00 to 6:00. Needs: a car. Careful: Police, until “Second”. She moves away."));
+    let rows = ann.when_rows();
+    assert_eq!(rows.iter().map(|row| return (row.label, row.names.join(", "))).collect::<Vec<_>>(), [("Ends with", "The Bridge".to_string())]);
+
+    let later = standing_of(&story, &["missions/first", "missions/second"], Some(false));
+    assert_eq!(later.of("dates", "ann").expect("she is not met yet").facts.risk, None, "the police is gone");
+
+    let first = standing_of(&story, &[], Some(false));
+    let rows = first.of("missions", "bridge").expect("not done").when_rows();
+    assert_eq!(rows, [WhenRow { label: "Opens after", names: vec!["Second".to_string()], more: Some("2 missions away".to_string()) }]);
+}
+
+#[test]
+fn it_is_known_who_gives_an_item_even_when_it_is_done()
+{
+    let standing = standing_of(&told_story(), &["missions/first"], Some(false));
+    assert_eq!(standing.people(), ["Ann", "Tom"]);
+    assert_eq!(standing.giver_of("missions", "first"), Some("Ann"));
+    assert_eq!(standing.giver_of("missions", "second"), None);
+}
+
+#[test]
+fn facts_and_people_that_cannot_be_right_are_refused()
+{
+    let with = |from: &str, to: &str| return refused(&told_story().replace(from, to));
+    assert!(with("items = [\"missions/last\"]\n", "items = [\"dates/ann\"]\n").contains("given by `Ann` and by `Tom`"));
+    assert!(with("name = \"Tom\"", "name = \"Ann\"").contains("a name of their own"));
+    assert!(with("until = \"missions/second\" }", "until = \"missions/none\" }").contains("missions/none"));
+    assert!(with("until = \"missions/second\" }", "until = \"missions/*\" }").contains("more than one thing"));
+    assert!(with("when = \"20:00 to 6:00\"", "when = \" \"").contains("is empty"));
+}

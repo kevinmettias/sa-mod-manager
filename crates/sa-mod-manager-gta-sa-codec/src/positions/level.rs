@@ -122,6 +122,25 @@ fn section_rows(text: &[u8], section: &str) -> Vec<Vec<String>>
     return rows;
 }
 
+/// The rows of one section in every placement file the game loads, in load order.
+pub(crate) fn placement_rows(read: ReadFile<'_>, section: &str) -> Result<Vec<Vec<String>>, CodecError>
+{
+    let mut rows = Vec::new();
+    for path in &LevelFile::read(read)?.placements
+    {
+        rows.extend(section_rows(&required(read, path)?, section));
+    }
+    return Ok(rows);
+}
+
+/// The files [`placement_rows`] reads.
+pub(crate) fn placement_sources(read: ReadFile<'_>) -> Result<Vec<String>, CodecError>
+{
+    let mut sources = vec![LEVEL_FILE.to_string()];
+    sources.extend(LevelFile::read(read)?.placements);
+    return Ok(sources);
+}
+
 /// An `enex` row: a door of a building, or the door inside its interior.
 struct Door
 {
@@ -160,14 +179,8 @@ impl Door
 /// Every door, in the order the game loads them.
 fn doors(read: ReadFile<'_>) -> Result<Vec<Door>, CodecError>
 {
-    let mut doors = Vec::new();
-    for path in &LevelFile::read(read)?.placements
-    {
-        let text = required(read, path)?;
-        let rows = section_rows(&text, "enex");
-        doors.extend(rows.iter().filter_map(|row| return Door::read(row)));
-    }
-    return Ok(doors);
+    let rows = placement_rows(read, "enex")?;
+    return Ok(rows.iter().filter_map(|row| return Door::read(row)).collect());
 }
 
 /// The place of every door, in the order the game loads them. A save names a

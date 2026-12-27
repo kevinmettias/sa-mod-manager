@@ -3,6 +3,17 @@
 
 use super::standing::{Availability, Ending, ItemStanding, MissedBy, Waiting};
 
+/// One row of a table that says when something can be done.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WhenRow
+{
+    pub label: &'static str,
+    /// What it is about, such as the missions that open an item.
+    pub names: Vec<String>,
+    /// How far off that is, or what else there is to say.
+    pub more: Option<String>,
+}
+
 /// How soon an ending comes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Urgency
@@ -57,6 +68,27 @@ impl Ending
         return format!("“{}”, {away}", self.name);
     }
 
+    /// What ends it, how far off that is, and when it can be done again, as rows.
+    fn rows(&self) -> Vec<WhenRow>
+    {
+        let more = match (&self.decided_in, self.away)
+        {
+            (Some(mission), 0) => Some(format!("decided in “{mission}”, which can be played now")),
+            (Some(mission), _) => Some(format!("decided in “{mission}”, {}", distance(self.away, self.missions))),
+            (None, _) if self.at_any_time => Some("can happen at any time".to_string()),
+            (None, 0) => Some("can be done now".to_string()),
+            (None, _) => Some(distance(self.away, self.missions)),
+        };
+        let label = if self.is_pause() { "Pauses with" } else { "Ends with" };
+        let mut rows = vec![WhenRow { label, names: vec![self.name.clone()], more }];
+        if self.is_pause()
+        {
+            rows.push(WhenRow { label: "Again after", names: self.again_after.clone(), more: None });
+            rows.extend(self.for_good().map(|last| return WhenRow { label: "Ends with", names: vec![last.name.clone()], more: None }));
+        }
+        return rows;
+    }
+
     /// The same for a pause, with what ends it again:
     /// `“The Green Sabre”, 3 missions away, until “Home Coming”`.
     pub fn pause_in_words(&self) -> String
@@ -100,13 +132,13 @@ impl ItemStanding
     /// Whether there is more to tell than that it can be done now.
     pub fn says_more(&self) -> bool
     {
-        return self.note.is_some() || self.hint().is_some();
+        return !self.facts.is_empty() || self.hint().is_some();
     }
 
-    /// The package's advice on an item that can be done, now or later.
-    pub fn advice(&self) -> Option<&str>
+    /// The package's advice on an item that can be done, now or later, on one line.
+    pub fn advice(&self) -> Option<String>
     {
-        return self.note.as_deref().filter(|_| return !matches!(self.availability, Availability::Missed { .. }));
+        return self.facts.in_words().filter(|_| return !matches!(self.availability, Availability::Missed { .. }));
     }
 
     /// The hint with the advice behind it, for a list that nobody can point at.
@@ -115,14 +147,49 @@ impl ItemStanding
         return match (self.hint(), self.advice())
         {
             (Some(hint), Some(advice)) => Some(format!("{hint}. {advice}")),
-            (hint, advice) => hint.or_else(|| return advice.map(str::to_string)),
+            (hint, advice) => hint.or(advice),
         };
     }
 
     /// The whole of it, in sentences.
     pub fn in_words(&self) -> String
     {
-        let mut text = match &self.availability
+        let when = self.when_in_words();
+        return self.facts.in_words().map_or_else(|| return when.clone(), |facts| return format!("{when} {facts}"));
+    }
+
+    /// When it can be done, as the rows of a table; none for what is always open.
+    pub fn when_rows(&self) -> Vec<WhenRow>
+    {
+        return match &self.availability
+        {
+            Availability::Now { ends } => ends.as_ref().map(Ending::rows).unwrap_or_default(),
+            Availability::Later(waiting) =>
+            {
+                let away = (waiting.away > waiting.after.len()).then(|| return distance(waiting.away, waiting.missions));
+                let mut rows = vec![WhenRow { label: "Opens after", names: waiting.after.clone(), more: away }];
+                if waiting.after.is_empty()
+                {
+                    rows = vec![WhenRow { label: "Opens", names: Vec::new(), more: Some("later".to_string()) }];
+                }
+                match &waiting.ends
+                {
+                    Some(ending) if waiting.only_without => rows.push(WhenRow { label: "Never if", names: vec![ending.name.clone()], more: None }),
+                    ends => rows.extend(ends.as_ref().map(|ending| return ending.rows()).unwrap_or_default()),
+                }
+                rows
+            }
+            Availability::Missed { by: MissedBy::Ended(name) } => vec![WhenRow { label: "Ended with", names: vec![name.clone()], more: None }],
+            Availability::Missed { by: MissedBy::Lost(name) } if name.is_empty() => Vec::new(),
+            Availability::Missed { by: MissedBy::Lost(name) } => vec![WhenRow { label: "Needs", names: vec![name.clone()], more: Some("which is missed".to_string()) }],
+            Availability::Unsaid => vec![WhenRow { label: "Open now", names: Vec::new(), more: Some("the save does not say".to_string()) }],
+        };
+    }
+
+    /// When it can be done, in a sentence, without the facts.
+    pub fn when_in_words(&self) -> String
+    {
+        return match &self.availability
         {
             Availability::Now { ends: None } => "Can be done now.".to_string(),
             Availability::Now { ends: Some(ending) } if ending.is_pause() =>
@@ -151,12 +218,6 @@ impl ItemStanding
             Availability::Missed { by: MissedBy::Lost(name) } => format!("Can no longer be done: it needs “{name}”, which is missed."),
             Availability::Unsaid => "The save does not say whether it can be done now.".to_string(),
         };
-        if let Some(note) = &self.note
-        {
-            text.push(' ');
-            text.push_str(note);
-        }
-        return text;
     }
 }
 

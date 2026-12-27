@@ -675,6 +675,45 @@ fn with_table(table: &str) -> Result<super::schema::WorldMapLayout, AppError>
 }
 
 #[test]
+fn routes_take_their_speeds_in_kilometres_an_hour()
+{
+    let routes = with_table(
+        "[routes]\nair_speed = 180\nroads = { codec = \"demo.roads\" }\n\
+         speeds = { highway = 90, street = 54, lane = 36, off_road = 18 }",
+    );
+    let routes = routes.expect("the routes parse").routes;
+    let speeds = routes.roads.expect("roads").speeds;
+    let expected = [(routes.air_speed, 50.0), (Some(speeds.highway), 25.0), (Some(speeds.lane), 10.0), (Some(speeds.off_road), 5.0)];
+    for (speed, metres) in expected
+    {
+        assert!(speed.is_some_and(|speed| return (speed - metres).abs() < 1e-9), "{speed:?} is not {metres}");
+    }
+}
+
+#[test]
+fn routes_refuse_roads_without_speeds_and_a_speed_of_nothing()
+{
+    let without = with_table("[routes]\nroads = { codec = \"demo.roads\" }").expect_err("refused").to_string();
+    assert!(without.contains("belong together"), "{without}");
+    let standing = with_table("[routes]\nair_speed = 0").expect_err("refused").to_string();
+    assert!(standing.contains("air_speed"), "{standing}");
+}
+
+#[test]
+fn a_closed_area_says_what_is_bad_about_it_and_what_opens_it()
+{
+    let closed = |rest: &str| return with_table(&format!("[[closed]]\nname = \"North\"\narea = {{ codec = \"demo.areas\", name = \"N\" }}\n{rest}"));
+    let spec = closed("stars = 4\nuntil = \"missions/bridge\"").expect("it parses").closed.remove(0);
+    assert_eq!((spec.area.as_str(), spec.stars), ("N", 4));
+    assert_eq!(spec.until, Some(("missions".to_string(), "bridge".to_string())));
+    for (rest, reason) in [("", "`stars`"), ("stars = 7", "`stars`"), ("stars = 1\nuntil = \"bridge\"", "category/item")]
+    {
+        let error = closed(rest).expect_err(rest).to_string();
+        assert!(error.contains(reason), "{error}");
+    }
+}
+
+#[test]
 fn world_map_players_are_told_apart_by_name()
 {
     let lone = with_table("[[player]]\nposition = [\"player.x\", \"player.y\"]").expect("one needs no name");
@@ -778,6 +817,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             world: Some(world),
             area: None,
             standing: None,
+            person: None,
             is_left_out: false,
             is_perhaps_missing: false,
         };
@@ -815,6 +855,7 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             world,
             area: None,
             standing: None,
+            person: None,
             is_left_out: false,
             is_perhaps_missing: false,
         };

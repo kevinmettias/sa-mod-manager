@@ -2,6 +2,7 @@
 //! checklist's items. Both are kept in the manager's folder of the game.
 
 use crate::prelude::*;
+use crate::progress::item_key;
 use sa_mod_manager_foundation::state::{MAX_CONTROL_FILE_BYTES, read_capped};
 
 const PINS_FILE: &str = "pins.json";
@@ -20,7 +21,18 @@ pub struct MapPin
     pub is_done: bool,
 }
 
-/// The user's pins and notes for one game.
+/// How a checklist item is drawn that the user hid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Hiding
+{
+    /// It can be seen through, and still be clicked.
+    Faded,
+    /// Not at all.
+    Invisible,
+}
+
+/// The user's pins and notes for one game, and what they hid.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OwnPins
 {
@@ -29,6 +41,9 @@ pub struct OwnPins
     /// Notes on checklist items, by `category/item`.
     #[serde(default)]
     notes: BTreeMap<String, String>,
+    /// Hidden checklist items, by `category/item`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    hidden: BTreeMap<String, Hiding>,
 }
 
 impl OwnPins
@@ -92,13 +107,13 @@ impl OwnPins
 
     pub fn note(&self, category: &str, item: &str) -> Option<&str>
     {
-        return self.notes.get(&note_key(category, item)).map(String::as_str);
+        return self.notes.get(&item_key(category, item)).map(String::as_str);
     }
 
     /// Keep a note on an item; an empty one takes it away.
     pub fn set_note(&mut self, category: &str, item: &str, note: &str)
     {
-        let key = note_key(category, item);
+        let key = item_key(category, item);
         if note.trim().is_empty()
         {
             self.notes.remove(&key);
@@ -106,11 +121,32 @@ impl OwnPins
         }
         self.notes.insert(key, note.to_string());
     }
-}
 
-fn note_key(category: &str, item: &str) -> String
-{
-    return format!("{category}/{item}");
+    /// How an item is hidden, if it is.
+    pub fn hiding(&self, category: &str, item: &str) -> Option<Hiding>
+    {
+        return self.hidden.get(&item_key(category, item)).copied();
+    }
+
+    /// Hide an item, or show it again.
+    pub fn set_hiding(&mut self, category: &str, item: &str, hiding: Option<Hiding>)
+    {
+        let key = item_key(category, item);
+        match hiding
+        {
+            Some(hiding) => drop(self.hidden.insert(key, hiding)),
+            None => drop(self.hidden.remove(&key)),
+        }
+    }
+
+    /// Every hidden item: its category, its id, and how it is hidden.
+    pub fn hidden(&self) -> impl Iterator<Item = (&str, &str, Hiding)>
+    {
+        return self.hidden.iter().filter_map(|(key, hiding)| {
+            let (category, item) = key.split_once('/')?;
+            return Some((category, item, *hiding));
+        });
+    }
 }
 
 fn pins_path(game_root: &Path) -> PathBuf
@@ -139,11 +175,17 @@ mod tests
         own.change(changed);
         own.set_note("cds", "cd-01", "needs the boat");
         own.set_note("cds", "cd-02", "  ");
+        own.set_hiding("cds", "cd-03", Some(Hiding::Faded));
+        own.set_hiding("cds", "cd-04", Some(Hiding::Invisible));
         own.store(&root).expect("store them");
         let read = OwnPins::load(&root).expect("read them again");
         assert_eq!(read, own);
         assert_eq!(read.note("cds", "cd-01"), Some("needs the boat"));
         assert_eq!(read.note("cds", "cd-02"), None, "an empty note is none");
+        assert_eq!(read.hiding("cds", "cd-03"), Some(Hiding::Faded));
+        assert_eq!(read.hidden().collect::<Vec<_>>(), [("cds", "cd-03", Hiding::Faded), ("cds", "cd-04", Hiding::Invisible)]);
+        own.set_hiding("cds", "cd-03", None);
+        assert_eq!(own.hiding("cds", "cd-03"), None);
 
         own.remove(first);
         assert_eq!(own.add([0.0, 0.0]), 3, "a number in use is not given twice");

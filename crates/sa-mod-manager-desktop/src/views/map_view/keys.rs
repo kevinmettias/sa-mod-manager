@@ -3,6 +3,7 @@
 use eframe::egui::{self, Key, Rect, Vec2, vec2};
 use super::MapAction;
 use super::super::super::window::MapPanelState;
+use crate::capabilities::world_map::pins::Hiding;
 
 /// How far one press of an arrow key moves the map, in screen points.
 const ARROW_STEP: f32 = 80.0;
@@ -11,7 +12,8 @@ const KEY_ZOOM: f32 = 1.35;
 
 /// What the keys do, for the hint of the button that shows the whole map.
 pub(super) const KEYS_HINT: &str = "Keys: arrows move, + and - zoom, 0 shows the whole map, \
-N and P go along the route, L folds the list, Ctrl+F searches, Escape closes the card.\nRight-click the map to set a pin or start a route.";
+N and P go along the route, L folds the list, Ctrl+F searches, \
+H fades what is selected and Shift+H hides it, Escape closes the card.\nRight-click the map to set a pin or start a route.";
 
 /// The place on the search field that Ctrl+F gives the keyboard to.
 pub(super) fn search_id() -> egui::Id
@@ -73,6 +75,13 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     if pressed(Key::L)
     {
         panel.list_folded = !panel.list_folded;
+    }
+    if let Some(key) = panel.selected.clone()
+        && context.input(|input| return input.key_pressed(Key::H) && !input.modifiers.command && !input.modifiers.alt)
+    {
+        let wanted = if context.input(|input| return input.modifiers.shift) { Hiding::Invisible } else { Hiding::Faded };
+        let is_so = panel.hiding_of(&key) == Some(wanted);
+        return Some(MapAction::Hide(vec![key], (!is_so).then_some(wanted)));
     }
     let has_route = panel.route.is_some();
     return if pressed(Key::Escape) { Some(MapAction::Deselect) }
