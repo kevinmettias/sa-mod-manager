@@ -152,6 +152,73 @@ fn shim_dry_run_plans_the_steam_command()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// The game is a small program of Windows that ends by itself.
+#[cfg(windows)]
+#[test]
+fn a_launch_without_mods_backs_the_saves_up_when_there_are_new_ones()
+{
+    let root = temp_root("steam-shim-backup");
+    let (game, saves, logs) = (root.join("game"), root.join("saves"), root.join("logs"));
+    let state = game.join(".sa-mod-manager");
+    for folder in [&saves, &logs, &state.join("profiles")]
+    {
+        fs::create_dir_all(folder).expect("create a folder");
+    }
+    let exe = game.join("SR2_pc.exe");
+    let system = std::env::var_os("SystemRoot").expect("Windows has a folder");
+    fs::copy(std::path::Path::new(&system).join("System32").join("hostname.exe"), &exe).expect("copy a program");
+    let save = saves.join("_1080805429091221013502121726164822.bbsave");
+    fs::write(&save, b"first").expect("write the save");
+    let profile = serde_json::json!({
+        "version": 1, "name": "played", "game_root": game.display().to_string(), "mods": [],
+        "save_policy": { "save_root": saves.display().to_string() },
+    });
+    fs::write(state.join("profiles").join("played.json"), profile.to_string()).expect("write the profile");
+    fs::write(state.join("active-profile"), "played").expect("choose the profile");
+    let packages = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("packages");
+    let started = |program: &str, arguments: &[&str]| {
+        let mut child = std::process::Command::new(program)
+            .args(arguments)
+            .env("SA_MOD_MANAGER_PACKAGE_ROOTS", &packages)
+            .env("SA_MOD_MANAGER_CONFIG", root.join("config.json"))
+            .env("SA_MOD_MANAGER_LOG_DIR", &logs)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("start the program");
+        let until = std::time::Instant::now().checked_add(std::time::Duration::from_secs(60)).expect("a time");
+        while std::time::Instant::now() < until
+        {
+            if let Some(status) = child.try_wait().expect("look at the program")
+            {
+                return status.success();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50)); // flakiness: allow: it waits for a program to end, for a minute at most
+        }
+        child.kill().expect("end the program");
+        return false;
+    };
+    let (game_path, exe_path) = (game.display().to_string(), exe.display().to_string());
+    // The shim opens a window when the check refuses, so that is asked first.
+    assert!(started(harness::binary(), &["launch-check", "--game", &game_path, "--executable", &exe_path, "--"]));
+    let backups = || return fs::read_dir(state.join("save-backups")).map_or(0, Iterator::count);
+    let play = || {
+        let shim = env!("CARGO_BIN_EXE_sa-mod-manager-shim");
+        let arguments =
+            ["--game", &game_path, "--manager", harness::binary(), "--name", "Game", "--choice", "no-mods", "--", &exe_path];
+        assert!(started(shim, &arguments), "{}", fs::read_to_string(logs.join("shim.log")).unwrap_or_default());
+    };
+    play();
+    assert_eq!(backups(), 1, "{}", fs::read_to_string(logs.join("shim.log")).unwrap_or_default());
+    play();
+    assert_eq!(backups(), 1, "nothing was saved since");
+    fs::write(&save, b"second").expect("the game saves");
+    play();
+    assert_eq!(backups(), 2);
+    let told = fs::read_to_string(logs.join("shim.log")).expect("read the log");
+    assert_eq!(told.matches("the saves are backed up").count(), 3, "{told}");
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 #[test]
 fn launch_active_dispatches_on_the_profile_deployment_mode()
 {

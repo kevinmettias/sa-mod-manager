@@ -127,6 +127,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
     let mut positional = Vec::new();
     let mut force = false;
     let mut from_other_folder = false;
+    let mut reason = "manual";
     let mut yes = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -135,6 +136,8 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         {
             "--force" => force = true,
             "--from-other-folder" => from_other_folder = true,
+            // The one before it serves too when nothing was saved since.
+            "--before-launch" => reason = "launch",
             "--yes" => yes = true,
             GAME_FLAG => {
                 let Some(value) = iter.next() else {
@@ -193,7 +196,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
     {
         "discover" => return print_saves_discovery(&policy),
         "snapshot" => {
-            let snapshot = snapshot_saves(&game_root, &profile, &policy, "manual")?;
+            let snapshot = snapshot_saves(&game_root, &profile, &policy, reason)?;
             match snapshot
             {
                 Some(snapshot) => println!("snapshot: {}", snapshot.directory),

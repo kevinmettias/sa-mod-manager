@@ -118,7 +118,9 @@ it from a clean state.
 - The no-mods choice uses Steam's original command, so it follows whatever Steam
   would have launched (for example `GTAIV/PlayGTAIV.exe` for GTA IV). If a
   previous native run is still applied, the prompt says so, and the no-mods
-  choice runs RECOVER [drive:][path]filename to take it out first; if that fails (the game is
+  choice runs `recover` to take it out first; if that fails (the game is
   running, a rollback fails) it reports why and starts nothing.
+- The no-mods choice backs the saves up first, as a launch with mods does, unless nothing was
+  saved since the last backup. The game starts without one too; `shim.log` then says why.
 - This does not modify game executables, DLLs, or base files. Steam
   verification and game updates cannot remove the hook.

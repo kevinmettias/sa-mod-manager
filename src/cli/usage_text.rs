@@ -126,7 +126,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  last-run [--json] [--game]       Show the latest run outcome and log tails",
     "  crash-dumps [status|enable|disable] [--json] [--game]   Whether Windows saves the whole memory of the game's programs when one crashes, into the manager's crash-dump folder; enable and disable ask for administrator rights once",
     "  crash-report [--within MINUTES] [--profile NAME] [--game]   Write the report of the latest crash of the game's programs (default: the last 60 minutes): the exception, module and offset from its dump or Windows' Application log, who had the screen, and the game's logs",
-    "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--game]   Save policy, provenance and explicit restore",
+    "  saves [discover|snapshot|history|record|restore|prune|policy] [--save-root] [--save-backup off|snapshot|prompt] [--before-launch] [--game]   Save policy, provenance and explicit restore; snapshot --before-launch makes none when nothing was saved since the last one",
     "  saves restore <snapshot-id> --yes [--force] [--from-other-folder] [--game]   Put a snapshot back after copying the current saves; --force overwrites saves newer than it, --from-other-folder accepts a snapshot of another save folder (this game's folder moved)",
     "  saves inspect <save-file> [--game FOLDER] [--json]   Read-only save metadata (size, checksum, and what the package of the game reads)",
     "  saves layout <save-file> [--game FOLDER] [--json]   Interpret a save with the loaded package save-layout data and print the annotated layout",

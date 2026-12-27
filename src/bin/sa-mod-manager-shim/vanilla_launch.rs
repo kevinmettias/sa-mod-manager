@@ -18,6 +18,7 @@ pub(super) fn run_vanilla(configuration: &Configuration, resolved: &ResolvedComm
     {
         return fail(Some(configuration), &message);
     }
+    back_up_saves(configuration);
     let _job = JobGuard::new().ok();
     let mut command = Command::new(&resolved.executable);
     command
@@ -90,6 +91,27 @@ fn validate_launch_policy(
         "the launch was refused by a package launch policy\n\n{}",
         launch_error_text(&String::from_utf8_lossy(&output.stderr))
     ));
+}
+
+/// Keep the saves as they are before the game starts, as a launch with mods
+/// does: the game saves over them all the same. It starts without a backup too;
+/// the log then says why there is none.
+fn back_up_saves(configuration: &Configuration)
+{
+    let output = Command::new(&configuration.manager)
+        .args(["saves", "snapshot", "--before-launch", "--game"])
+        .arg(&configuration.game_root)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    append_log(&match output
+    {
+        Ok(output) if output.status.success() => "the saves are backed up".to_string(),
+        Ok(output) => format!("the saves are not backed up: {}", launch_error_text(&String::from_utf8_lossy(&output.stderr)).trim()),
+        Err(error) => format!("the saves are not backed up: the manager could not be started: {error}"),
+    });
 }
 
 /// Run the manager's `recover` for the game: it rolls back the runs left
