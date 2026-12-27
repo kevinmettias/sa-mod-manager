@@ -5,6 +5,7 @@ use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use super::canvas::PLAYER_MARK;
+use super::category_spotlight::Spotlight;
 use super::lettering::covered_share;
 use super::mark_motion::{Travel, beat};
 use super::super::icons::arc;
@@ -68,6 +69,59 @@ pub(super) struct Spot
     is_faded: bool,
     /// Nothing is left to do here.
     is_done: bool,
+}
+
+impl Spot
+{
+    /// The item here whose category is brought out the furthest, and how far.
+    fn brought_out<'m>(&self, spotlight: &Spotlight, map: &'m ShownMap) -> Option<(&'m MapMarker, f32)>
+    {
+        let mut furthest: Option<(&MapMarker, f32)> = None;
+        let items = std::iter::once(&self.front).chain(&self.items);
+        for marker in items.filter_map(|item| return map.model.markers.get(*item))
+        {
+            let out = spotlight.on(&marker.category);
+            if out > furthest.map_or(0.0, |(_, most)| return most)
+            {
+                furthest = Some((marker, out));
+            }
+        }
+        return furthest;
+    }
+
+    /// How many items of one category are missing here.
+    fn missing_of(&self, category: &str, map: &ShownMap) -> usize
+    {
+        let markers = self.items.iter().filter_map(|item| return map.model.markers.get(*item));
+        return markers.filter(|marker| return marker.category == category && marker.state == MarkerState::Missing).count();
+    }
+}
+
+/// One place as it is drawn in this frame.
+struct DrawnSpot<'m>
+{
+    spot: &'m Spot,
+    /// The item that stands for the place now.
+    marker: &'m MapMarker,
+    point: Pos2,
+    grown: f32,
+    opacity: f32,
+    /// How far its category is brought out.
+    out: f32,
+}
+
+impl DrawnSpot<'_>
+{
+    /// What is drawn later lies above.
+    fn layer(&self) -> u8
+    {
+        return match (self.spot.is_faded, self.out > HALF_OUT)
+        {
+            (true, _) => 0,
+            (false, false) => urgency_of(self.marker).saturating_add(1),
+            (false, true) => urgency_of(self.marker).saturating_add(BROUGHT_OUT),
+        };
+    }
 }
 
 /// Places that would cover each other, drawn as one.
@@ -239,6 +293,7 @@ impl Marks
     pub(super) fn draw(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>)
     {
         let area = painter.clip_rect().expand(LARGEST_BUBBLE);
+        let spotlight = self.spotlight(painter.ctx(), panel, map);
         let near = |mark: (&str, usize), is_hovered: bool| return painter.ctx().animate_bool(egui::Id::new(("map_mark", mark)), is_hovered);
         for (index, bubble) in self.bubbles.iter().enumerate()
         {
@@ -248,44 +303,41 @@ impl Marks
             if area.contains(point)
             {
                 let near = near(("bubble", first), hovered == Some(Hit::Bubble(index)));
-                draw_bubble(&at_opacity(painter, grown), map, bubble, point, [near, grown]);
+                draw_bubble(&at_opacity(painter, grown * spotlight.opacity(0.0)), map, bubble, point, [near, grown]);
             }
         }
-        let mut layered: Vec<(u8, &Spot, &MapMarker)> = self
-            .spots
-            .iter()
-            .filter(|spot| return area.contains(self.on_screen(spot.at)))
-            .filter_map(|spot| {
-                let marker = map.model.markers.get(spot.front)?;
-                return Some((if spot.is_faded { 0 } else { urgency_of(marker).saturating_add(1) }, spot, marker));
-            })
-            .collect();
-        layered.sort_by_key(|(urgency, _, _)| return *urgency);
-        for (_, spot, marker) in layered
+        let single = self.spots.iter().filter_map(|spot| return self.drawn_alone(spot, map, &spotlight));
+        let mut drawn: Vec<DrawnSpot<'_>> = single.chain(self.out_of_bubbles(map, &spotlight)).collect();
+        drawn.retain(|drawn| return area.contains(drawn.point));
+        drawn.sort_by_key(DrawnSpot::layer);
+        for DrawnSpot { spot, marker, point, grown, opacity, out } in drawn
         {
             let near = near(("place", spot.front), hovered == Some(Hit::Marker(spot.front)));
-            let (point, grown) = self.drawn(spot);
-            let radius = self.radius * grown + HOVER_GROWTH * near;
+            let painter = &at_opacity(painter, opacity);
+            let radius = self.radius * grown + HOVER_GROWTH * near.max(out);
             if spot.is_faded
             {
                 draw_marker(&at_opacity(painter, egui::lerp(FADED..=0.7, near)), map, marker, point, radius);
                 continue;
             }
             draw_marker(&at_opacity(painter, grown), map, marker, point, radius);
-            if near > 0.0
+            // What has to wait is dark, and is found by its ring when it is brought out.
+            let ringed = if marker.state == MarkerState::Done { near } else { near.max(out) };
+            if ringed > 0.0
             {
-                painter.circle_stroke(point, radius + 3.0, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(near)));
+                painter.circle_stroke(point, radius + 3.0, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(ringed)));
             }
             if panel.pins.note(&marker.category, &marker.item_id).is_some()
             {
                 painter.circle(pos2(point.x - radius * 0.8, point.y - radius * 0.8), 3.0, PLATE_TEXT, Stroke::new(1.0_f32, PLATE));
             }
-            if spot.missing > 1
+            let missing = if out > HALF_OUT { spot.missing_of(&marker.category, map) } else { spot.missing };
+            if missing > 1
             {
-                draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), spot.missing);
+                draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), missing);
             }
         }
-        self.draw_people(painter, map);
+        self.draw_people(painter, map, &spotlight);
         if let Some(marker) = panel.selected_marker(map)
             && let Some(at) = map.place(marker)
         {
@@ -301,6 +353,12 @@ impl Marks
         }
     }
 }
+
+/// From here on a category is the one to look at.
+const HALF_OUT: f32 = 0.5;
+
+/// Marks of the category that is brought out lie this many layers above the others.
+const BROUGHT_OUT: u8 = 10;
 
 /// How much of a marker that the user hid is left to be seen.
 const FADED: f32 = 0.28;
@@ -333,8 +391,45 @@ const NAMED_ZOOM: f32 = 1.9;
 
 impl Marks
 {
+    /// Which of the categories that are drawn the pointer brings out.
+    fn spotlight(&self, context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Spotlight
+    {
+        let single = self.spots.iter().flat_map(|spot| return spot.items.iter().copied());
+        let items = single.chain(self.bubbles.iter().flat_map(Bubble::items));
+        let drawn: BTreeSet<&str> = items.filter_map(|item| return map.model.markers.get(item)).map(|marker| return marker.category.as_str()).collect();
+        return Spotlight::follow(context, panel.pointed_category.as_deref(), drawn.into_iter());
+    }
+
+    /// A place that is in no bubble.
+    fn drawn_alone<'m>(&'m self, spot: &'m Spot, map: &'m ShownMap, spotlight: &Spotlight) -> Option<DrawnSpot<'m>>
+    {
+        let (point, grown) = self.drawn(spot);
+        let (marker, out) = match spot.brought_out(spotlight, map).filter(|(_, out)| return *out > HALF_OUT)
+        {
+            Some(brought_out) => brought_out,
+            None =>
+            {
+                let marker = map.model.markers.get(spot.front)?;
+                (marker, spotlight.on(&marker.category))
+            }
+        };
+        return Some(DrawnSpot { spot, marker, point, grown, opacity: spotlight.opacity(out), out });
+    }
+
+    /// The places in bubbles that are brought out, on the way to where they are.
+    fn out_of_bubbles<'m>(&'m self, map: &'m ShownMap, spotlight: &'m Spotlight) -> impl Iterator<Item = DrawnSpot<'m>>
+    {
+        return self.bubbles.iter().flat_map(move |bubble| {
+            let from = self.on_screen(bubble.middle);
+            return bubble.spots.iter().filter_map(move |spot| {
+                let (marker, out) = spot.brought_out(spotlight, map)?;
+                return Some(DrawnSpot { spot, marker, point: from.lerp(self.on_screen(spot.at), out), grown: 1.0, opacity: out, out });
+            });
+        });
+    }
+
     /// Who gives what is left to do, at each marker that has the room.
-    fn draw_people(&self, painter: &egui::Painter, map: &ShownMap)
+    fn draw_people(&self, painter: &egui::Painter, map: &ShownMap, spotlight: &Spotlight)
     {
         if !self.is_named
         {
@@ -378,6 +473,7 @@ impl Marks
             {
                 continue;
             };
+            let painter = at_opacity(painter, spotlight.opacity(spotlight.on(&marker.category)));
             painter.rect_filled(plate, 5.0, PLATE.gamma_multiply(0.88));
             painter.galley(pos2(plate.left() + 5.0, plate.top() + 1.5), galley, PLATE_TEXT);
             taken.push(plate);
@@ -629,6 +725,30 @@ mod tests
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
         return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false };
+    }
+
+    #[test]
+    fn a_shared_place_stands_for_the_category_that_is_brought_out()
+    {
+        let map = sample_map();
+        let category = |index: usize| return map.model.markers.get(index).expect("a marker").category.as_str();
+        let other = (1..map.model.markers.len()).find(|index| return category(*index) != category(0)).expect("a second category");
+        let shared = Spot { items: vec![0, other], ..spot(0, 0.5, 0.5) };
+        let context = egui::Context::default();
+        let brought_out = |pointed: Option<&str>| {
+            let spotlight = Spotlight::follow(&context, pointed, [category(0), category(other)].into_iter());
+            return shared.brought_out(&spotlight, &map).map(|(marker, out)| return (marker.category.clone(), out));
+        };
+        assert_eq!(brought_out(None), None);
+        // The way there is drawn in the frames that follow.
+        let _ = brought_out(Some(category(other)));
+        for frame in 1..=4
+        {
+            let time = Some(f64::from(frame));
+            let _ = context.run(egui::RawInput { time, ..Default::default() }, |_| return);
+        }
+        let (now, out) = brought_out(Some(category(other))).expect("one category is out");
+        assert_eq!((now.as_str(), out > 0.0), (category(other), true));
     }
 
     #[test]

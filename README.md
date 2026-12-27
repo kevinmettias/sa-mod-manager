@@ -138,7 +138,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
   Markers that crowd each other are one bubble with the number of what is left there, dull where all of it
-  has to wait, and a click on it goes closer. What is done is a small green dot. The eye at
+  has to wait, and a click on it goes closer. Point at a category in the list, and its places come out on
+  the map while the rest steps back. What is done is a small green dot. The eye at
   the right edge of the map also turns the bubbles and the names of the districts off, dims the picture, and
   explains the signs.
 

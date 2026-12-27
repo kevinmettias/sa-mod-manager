@@ -23,7 +23,10 @@ const TILE_SIDE: f32 = 24.0;
 /// The room of the eye at the right of a row.
 const EYE_ROOM: f32 = 26.0;
 /// The room of the word that shows one category alone.
-const ONLY_ROOM: f32 = 40.0;
+const ONLY_ROOM: f32 = 46.0;
+
+/// About the room that the figures of a category take beside its name.
+const FIGURES_ROOM: f32 = 116.0;
 
 /// One category in the list.
 pub(super) struct ListedCategory<'m>
@@ -168,6 +171,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     if is_near
     {
         ui.painter().rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), colors.hovered);
+        panel.pointed_category = Some(category.clone());
     }
     let inner = row.shrink2(vec2(8.0, 5.0));
     let mut painter = ui.painter().clone();
@@ -199,16 +203,34 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     let room = Rect::from_x_y_ranges(left..=right, row.y_range());
     tally_line(ui, &painter, room, &report.name, &tally, counted, if is_near { colors.pressed } else { colors.line });
 
-    if is_near && ui.put(only, egui::Button::new(theme::muted(ui, "Only")).small()).on_hover_text("Show this category alone").clicked()
+    if is_near && only_button(ui, only).clicked()
     {
         panel.hidden_categories = all_but(map, category);
         return;
     }
-    hint_beside(&response, |ui| row_hint(ui, report, is_shown, has_positions));
+    // The card would lie over the map, where the places of this category are to be
+    // seen, so it comes only with something to say.
+    let is_on_eye = ui.rect_contains_pointer(Rect::from_x_y_ranges(only.right()..=row.right(), row.y_range()));
+    let whole_name = shortened_line(ui, &report.name, f32::INFINITY, colors.text).size().x;
+    let is_name_cut = whole_name > inner.right() - left - FIGURES_ROOM;
+    if is_on_eye || is_name_cut || !has_positions || report.unknown_reason.is_some() || report.not_counted.is_some()
+    {
+        hint_beside(&response, |ui| row_hint(ui, report, is_shown, has_positions));
+    }
     if response.clicked() && !panel.hidden_categories.remove(category)
     {
         panel.hidden_categories.insert(category.to_string());
     }
+}
+
+/// The button over a row that shows its category alone. It takes no room of its
+/// own, so that the rows below stay where they are.
+fn only_button(ui: &mut egui::Ui, room: Rect) -> egui::Response
+{
+    let button = egui::Button::new(theme::muted(ui, "Only")).small().wrap_mode(egui::TextWrapMode::Extend);
+    let layout = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
+    let mut over = ui.new_child(egui::UiBuilder::new().id_salt("map_category_only").max_rect(room).layout(layout));
+    return over.add(button).on_hover_text("Show this category alone");
 }
 
 /// Whether the game's package says of anything when it can be done.

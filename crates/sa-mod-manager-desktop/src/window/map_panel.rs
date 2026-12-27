@@ -446,6 +446,8 @@ pub(crate) struct MapPanelState
     card_opened: bool,
     /// What the pointer is on in the list beside the map.
     pub(crate) pointed: Option<MarkerKey>,
+    /// The category that the pointer is on there.
+    pub(crate) pointed_category: Option<String>,
     /// Where the map was sent, and what is seen on the way there.
     pub(crate) camera: MapCamera,
     /// The view the map opens with, in a window of this size.

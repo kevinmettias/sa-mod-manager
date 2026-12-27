@@ -12,6 +12,7 @@ use super::save_picker::PickerStatus;
 
 mod canvas;
 mod category_list;
+mod category_spotlight;
 mod closed_areas;
 mod floating_windows;
 mod ground_overlays;
@@ -154,6 +155,7 @@ impl ManagerWindow
         }
         let mut action = None;
         // Without a picture the list is all there is, and it says why.
+        self.map_panel.pointed_category = None;
         if !self.map_panel.list_folded || map.picture.is_none()
         {
             let width = (ui.available_width() * SIDEBAR_SHARE).clamp(SIDEBAR_WIDTH, WIDEST_SIDEBAR);
