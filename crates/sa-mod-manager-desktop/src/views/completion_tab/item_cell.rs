@@ -3,13 +3,17 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
+use super::sections::{When, when_of};
 use super::super::compact_text::{Piece, line_of_pieces};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
-use super::super::state_marks::{availability_color, checklist_box};
+use super::super::state_marks::{CategoryLook, availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
 use crate::capabilities::world_map::MarkerState;
 
 const ITEM_ROW_HEIGHT: f32 = 25.0;
+
+/// The mark of the category, in a list that has several of them.
+const TILE_SIDE: f32 = 18.0;
 
 /// The room the mark buttons need at the end of an item.
 const MARK_BUTTONS_WIDTH: f32 = 130.0;
@@ -57,6 +61,8 @@ pub(super) struct ItemCell<'a>
     pub(super) item: &'a ListedItem,
     pub(super) width: f32,
     pub(super) is_mapped: bool,
+    /// What its category looks like, in a list that has items of several.
+    pub(super) look: Option<CategoryLook<'a>>,
     pub(super) marking: Marking<'a>,
     /// The heading above says already what the item waits for.
     pub(super) is_reason_told: bool,
@@ -91,6 +97,10 @@ impl ItemCell<'_>
                     ui.set_min_width(size.x);
                     ui.label(theme::muted(ui, distance.as_str()));
                 });
+            }
+            if let Some(look) = self.look
+            {
+                self.tile(ui, look);
             }
             let room = ui.available_width() - taken;
             let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
@@ -140,6 +150,20 @@ impl ItemCell<'_>
         return action;
     }
 
+    /// The mark of its category: hollow when it comes later and green when it is done, as
+    /// on the cards.
+    fn tile(&self, ui: &mut egui::Ui, look: CategoryLook<'_>)
+    {
+        let (area, response) = ui.allocate_exact_size(egui::Vec2::splat(TILE_SIDE), egui::Sense::hover());
+        match when_of(self.item.state, self.item.standing.as_ref())
+        {
+            When::Now | When::Unsaid => look.paint_tile(ui.painter(), area),
+            When::Later | When::Missed => look.paint_later_tile(ui, area),
+            When::Done => look.paint_done_tile(ui, area),
+        }
+        response.on_hover_text(&self.item.category);
+    }
+
     /// The box in front of the name. Clicking it asks for the other state.
     fn tick_box(&self, ui: &mut egui::Ui) -> Option<ChecklistAction>
     {
@@ -181,13 +205,6 @@ impl ItemCell<'_>
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
         let is_done = self.item.state == MarkerState::Done;
         let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
-        pieces.extend(self.item.person.as_ref().map(|person| return Piece::new(person, &quiet, colors.muted)));
-        // Who has to be played, unless the one who gives it says that already.
-        let players = self.item.characters.join(", ");
-        if !players.is_empty() && self.item.person.as_ref() != Some(&players)
-        {
-            pieces.push(Piece::new(&players, &quiet, colors.muted));
-        }
         // Until when it can be done comes first; what does not fit after it is left out.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
             && let (Some(whole), Some(when)) = (standing.hint_to_the_end(), standing.hint())
@@ -195,16 +212,22 @@ impl ItemCell<'_>
             let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
             pieces.push(Piece::new(whole, &quiet, color).or_shorter(when));
         }
+        if self.look.is_some() && !says_its_category(self.item)
+        {
+            let category = &self.item.category;
+            let kind = category.split_once(": ").map_or(category.as_str(), |(kind, _)| return kind);
+            pieces.push(Piece::new(category, &quiet, colors.faint).or_shorter(kind));
+        }
+        // Who gives it, unless that is one of those who can be played: then they say it.
+        let giver = self.item.person.as_ref().filter(|person| return !self.item.characters.contains(person));
+        pieces.extend(giver.map(|person| return Piece::new(person, &quiet, colors.muted)));
+        if !self.item.characters.is_empty()
+        {
+            pieces.push(Piece::new(self.item.characters.join(", "), &quiet, colors.muted));
+        }
         if !self.item.hint.is_empty()
         {
-            // Without the room for all of it, its first part has to do.
-            let whole = Piece::new(&self.item.hint, &quiet, colors.faint);
-            let first = self.item.hint.split_once(", ").map(|(first, _)| return first);
-            pieces.push(match first
-            {
-                Some(first) => whole.or_shorter(first),
-                None => whole,
-            });
+            pieces.push(Piece::new(&self.item.hint, &quiet, colors.faint));
         }
         let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, 8.0, &pieces));
         return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
@@ -263,6 +286,17 @@ impl ItemCell<'_>
     }
 }
 
+/// Whether the name of an item has more than half of the words of its category in it, as
+/// "Stunt jump 16" has. A mission and its medal have one name, and only their categories
+/// tell them apart.
+fn says_its_category(item: &ListedItem) -> bool
+{
+    let (name, category) = (item.name.to_lowercase(), item.category.to_lowercase());
+    let words: Vec<&str> = category.split_whitespace().map(|word| return word.trim_end_matches('s')).collect();
+    let said = words.iter().filter(|word| return name.contains(**word)).count();
+    return said > words.len() / 2;
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -283,6 +317,17 @@ mod tests
             person: None,
             characters: Vec::new(),
         };
+    }
+
+    #[test]
+    fn a_name_that_says_its_category_does_not_say_it_twice()
+    {
+        let of = |name: &str, category: &str| return ListedItem { category: category.to_string(), ..item(name, MarkerState::Missing) };
+        assert!(says_its_category(&of("Stunt jump 16", "Stunt jumps")));
+        assert!(says_its_category(&of("CD 40", "CDs")));
+        assert!(says_its_category(&of("Flight under a bridge 7", "Under the bridge")));
+        assert!(!says_its_category(&of("Marriage Counseling", "Gold medals: missions")));
+        assert!(!says_its_category(&of("Fire truck, level 1", "Diversion levels")));
     }
 
     #[test]

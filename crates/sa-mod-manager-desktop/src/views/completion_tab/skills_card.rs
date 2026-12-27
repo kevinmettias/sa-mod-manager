@@ -40,11 +40,17 @@ pub(super) fn skills_card(ui: &mut egui::Ui, checklist: &Checklist)
             // The first is the task: how to do it is seen at once.
             skill_row(ui, skill, ("next", place), place == 0);
         }
+        if next.len() == skills.len()
+        {
+            // Nothing is left for the groups to add.
+            return;
+        }
         ui.separator();
         for group in groups_of(skills)
         {
             let members = || return skills.iter().filter(|skill| return skill.group == group);
-            fold(format!("{group}: {}", done_in_words(members())))
+            let name = if group.is_empty() { "All skills" } else { group };
+            fold(format!("{name}: {}", done_in_words(members())))
                 .id_salt(("skill_group", group))
                 .show(ui, |ui| {
                     for (place, skill) in members().enumerate()

@@ -7,7 +7,7 @@ use self::card_sections::card_sections;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card, list_tile};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
-use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
+use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, MapPart, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
@@ -206,6 +206,8 @@ enum ChecklistAction
     ShowRegionOnMap,
     /// Open the map on this category alone, with the filter and the region of the list.
     ShowCategoryOnMap(String),
+    /// Open the map on this part of the game, with the filter of the list.
+    ShowPartOnMap(MapPart),
     /// The pointer is on this item: a map on the page shows where it is.
     Point(MarkerKey),
     /// List what can be done now by its distance.
@@ -499,6 +501,21 @@ impl ManagerWindow
                 self.map_panel.character.clone_from(&self.completion.character);
                 self.tab = UiTab::Map;
             }
+            Some(ChecklistAction::ShowPartOnMap(part)) =>
+            {
+                self.map_panel.clear_filters();
+                let filter = self.completion.filter.where_told(checklist.report.story.is_some());
+                (self.map_panel.only_missing, self.map_panel.only_now) = on_the_map(filter);
+                self.map_panel.region.clone_from(&self.completion.region);
+                self.map_panel.character.clone_from(&self.completion.character);
+                self.map_panel.fit_wanted = matches!(part, MapPart::Person(_));
+                match part
+                {
+                    MapPart::District(name) => self.map_panel.go_to_district(name),
+                    MapPart::Person(name) => self.map_panel.person = Some(name),
+                }
+                self.tab = UiTab::Map;
+            }
             Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
             Some(ChecklistAction::PlanRoute) =>
@@ -665,6 +682,19 @@ impl ManagerWindow
                             action = Some(ChecklistAction::ShowCategoryOnMap(category.id.clone()));
                         }
                     }
+                    let is_there = |item: &ListedItem| return checklist.mapped.contains(&item.category_id) && item.place.is_some();
+                    if let Some(part) = group.on_the_map().filter(|_| return group.items.iter().any(is_there))
+                    {
+                        let hint = match &part
+                        {
+                            MapPart::District(_) => "Open the map at this district",
+                            MapPart::Person(_) => "Open the map with only what this person gives",
+                        };
+                        if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text(hint).clicked()
+                        {
+                            action = Some(ChecklistAction::ShowPartOnMap(part));
+                        }
+                    }
                 });
             });
             if let Some(category) = group.category
@@ -708,10 +738,12 @@ impl ManagerWindow
                         {
                             let is_mapped = checklist.mapped.contains(&item.category_id);
                             let distance = item.place.as_ref().and_then(|place| return place.distance).filter(|_| return group.is_by_distance());
+                            let category = checklist.report.categories.iter().position(|category| return category.id == item.category_id);
                             let cell = ItemCell {
                                 item,
                                 width,
                                 is_mapped,
+                                look: category.filter(|_| return group.category.is_none()).map(|index| return look_of(checklist, index, &item.category_id)),
                                 marking: *marking,
                                 is_reason_told: section.is_reason_told,
                                 distance: distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)),

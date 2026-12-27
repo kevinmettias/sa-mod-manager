@@ -36,11 +36,11 @@ pub(super) struct ListedItem
     pub(super) place: Option<KnownPlace>,
     /// Whether the game's own 100% needs it; `None` when the package does not say.
     pub(super) is_needed: Option<bool>,
-    /// What stands behind the name: the district, or the category.
+    /// The district, unless the name or the heading of the list says it.
     pub(super) hint: String,
     /// When it can be done; `None` when it is done or the package does not say.
     pub(super) standing: Option<ItemStanding>,
-    /// Who gives it.
+    /// Who gives it, unless the heading of the list says it.
     pub(super) person: Option<String>,
     /// Who of the characters can do it, when not all of them can.
     pub(super) characters: Vec<String>,
@@ -127,8 +127,28 @@ pub(super) struct ItemGroup
     pub(super) note: Option<String>,
 }
 
+/// What of the game a group is, where the map can show just that.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum MapPart
+{
+    District(String),
+    /// What this person gives.
+    Person(String),
+}
+
 impl ItemGroup
 {
+    /// The part of the map that has its items; none for the rest that belongs nowhere.
+    pub(super) fn on_the_map(&self) -> Option<MapPart>
+    {
+        return match self.key.split_once(':')?
+        {
+            ("area", name) if name != NO_AREA && name != NO_PLACE => Some(MapPart::District(name.to_string())),
+            ("person", name) if !name.is_empty() => Some(MapPart::Person(name.to_string())),
+            _ => None,
+        };
+    }
+
     /// Whether its items stand by how far they are from the player.
     pub(super) fn is_by_distance(&self) -> bool
     {
@@ -591,6 +611,17 @@ fn listed_with_its_area(item: &Seen<'_>) -> ListedItem
     return item.listed(if item.name.contains(&area) { String::new() } else { area });
 }
 
+/// An item without what the heading of its list says of all of them.
+fn without_the_heading(item: ListedItem, grouping: ChecklistGrouping) -> ListedItem
+{
+    return match grouping
+    {
+        ChecklistGrouping::Area => ListedItem { hint: String::new(), ..item },
+        ChecklistGrouping::Person => ListedItem { person: None, ..item },
+        _ => item,
+    };
+}
+
 /// A category with only the items that lie in the region of the request;
 /// nothing when none of them does.
 fn part_of_category(index: usize, category: &CategoryProgress, request: &ListingRequest<'_>, seen: &[Seen<'_>]) -> Option<ItemGroup>
@@ -678,7 +709,7 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
         category: None,
         kinds: kinds_left(items),
         listed_kinds: kinds_left(&listed),
-        items: listed.iter().map(|item| return item.listed(item.category.to_string())).collect(),
+        items: listed.iter().map(|item| return without_the_heading(listed_with_its_area(item), request.grouping)).collect(),
         drawn: usize::MAX,
         note: None,
         name,
@@ -759,15 +790,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
     let done = placed.iter().filter(|(_, item)| return item.state == MarkerState::Done).count();
     let items: Vec<ListedItem> = placed
         .into_iter()
-        .map(|(_, item)| {
-            let area = item.place.and_then(|place| return place.area.as_deref());
-            let hint = match area
-            {
-                Some(area) if !item.name.contains(area) => format!("{}, {area}", item.category),
-                _ => item.category.to_string(),
-            };
-            return item.listed(hint);
-        })
+        .map(|(_, item)| return listed_with_its_area(item))
         .collect();
     return vec![ItemGroup {
         key: NEAREST.to_string(),
@@ -869,6 +892,18 @@ mod tests
     fn request(grouping: ChecklistGrouping, search: &str) -> ListingRequest<'_>
     {
         return ListingRequest { grouping, filter: ChecklistFilter::ToDo, counted_only: false, region: None, character: None, search };
+    }
+
+    #[test]
+    fn the_map_opens_on_a_district_or_a_person_and_not_on_what_belongs_nowhere()
+    {
+        let part = |key: &str| {
+            return mixed_group(key.to_string(), String::new(), &request(ChecklistGrouping::Area, ""), &[]).on_the_map();
+        };
+        assert_eq!(part("area:Docks"), Some(MapPart::District("Docks".to_string())));
+        assert_eq!(part("person:Sweet"), Some(MapPart::Person("Sweet".to_string())));
+        let nowhere = [format!("area:{NO_PLACE}"), format!("area:{NO_AREA}"), "person:".to_string(), "story:first".to_string(), "tags".to_string()];
+        assert!(nowhere.iter().all(|key| return part(key).is_none()));
     }
 
     #[test]

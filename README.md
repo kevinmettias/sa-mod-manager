@@ -105,7 +105,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   GTA V, each item says who, and one list leaves only what Michael, Franklin or Trevor can do.
   How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
-  mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
+  mission it waits for. A list of several categories, as by district or by distance, marks each item with the sign of its
+  own; "Show on the map" opens the map on the category, the district or the person that is listed. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; what needs more money or
   training than you have comes after that, and what the game's own 100% does not need stands last, both under
   words that say so. A click shows an item on the map,
