@@ -198,7 +198,7 @@ fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -
     let save = SaveToCheck { path: &path, bytes: &bytes, beside: &beside };
     let Some(checklist) = load_checklist(&save, codec_root)? else
     {
-        return Err(AppError::Usage(format!("no loaded package save layout matches {}", path.display())));
+        return Err(crate::workspace::save_editing::route::unread_save_error(&path, bytes.len()));
     };
     let place = origin.as_ref().map_or_else(|| return path.display().to_string(), DefaultSave::place);
     let in_set = origin.and_then(|save| match save.origin

@@ -2,7 +2,7 @@
 
 use crate::capabilities::raw_view::RawView;
 use crate::prelude::{AppError, Path, PathBuf, fs, write_bytes_atomic};
-use crate::workspace::save_editing::route::load_route;
+use crate::workspace::save_editing::route::{load_route, unread_save_error};
 use crate::workspace::save_editing::display::display_value;
 use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
@@ -22,10 +22,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
         .map_err(|err| AppError::Usage(format!("read save file {}: {err}", arguments.path.display())))?;
     let Some(route) = load_route(&arguments.path, &bytes, arguments.game.as_deref())? else
     {
-        return Err(AppError::Usage(format!(
-            "no loaded package save layout matches {}",
-            arguments.path.display()
-        )));
+        return Err(unread_save_error(&arguments.path, bytes.len()));
     };
     let annotated = route.interpret(&bytes)?;
     let view_bytes = route.decode_bytes(&bytes)?;
@@ -40,10 +37,7 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
                 load_route(diff_path, &right_bytes, arguments.game.as_deref())?
             else
             {
-                return Err(AppError::Usage(format!(
-                    "no loaded package save layout matches {}",
-                    diff_path.display()
-                )));
+                return Err(unread_save_error(diff_path, right_bytes.len()));
             };
             let right_annotated = right_route.interpret(&right_bytes)?;
             let right_view_bytes = right_route.decode_bytes(&right_bytes)?;

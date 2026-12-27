@@ -1,6 +1,6 @@
 //! `saves layout` and the package save-layout routing shared by the saves commands.
 use crate::workspace::save_editing::display::display_field;
-use crate::workspace::save_editing::route::{SaveRoute, load_route, unmatched_game_save_error};
+use crate::workspace::save_editing::route::{SaveRoute, load_route, unmatched_game_save_error, unread_save_error};
 use crate::capabilities::progress::{ItemFields, items_label};
 use crate::capabilities::save_layout::annotated::Endian;
 use crate::capabilities::AnnotatedLayout;
@@ -53,12 +53,7 @@ fn interpret_save(path: &Path, game: Option<&Path>) -> Result<(AnnotatedLayout, 
     let Some(route) = load_route(path, &bytes, game)? else
     {
         return Err(game.map_or_else(
-            || {
-                return AppError::Usage(format!(
-                    "no loaded package save layout matches {}",
-                    path.display()
-                ));
-            },
+            || return unread_save_error(path, bytes.len()),
             |root| return unmatched_game_save_error(path, root),
         ));
     };

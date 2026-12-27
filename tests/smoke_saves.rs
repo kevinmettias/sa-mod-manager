@@ -457,6 +457,29 @@ fn what_the_story_offers_now_is_told_apart_from_what_comes_later()
     fs::remove_dir_all(&set.root).expect("remove the fixture");
 }
 
+/// A save that was cut off while it was written, and one with nothing in it.
+#[test]
+fn a_save_that_was_cut_off_is_told_as_such()
+{
+    let root = temp_root("cut-off-save");
+    let whole = fs::read(repo_fixture(&["packages", "saints-row-2", "fixtures", "progress_fixture.bbsave"])).expect("read the sample save");
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let save = root.join(PLAYED_SAVE).display().to_string();
+    for bytes in [whole.get(..1000).expect("a part of the save"), &[]]
+    {
+        fs::write(&save, bytes).expect("write the save");
+        for command in [vec!["progress", &save], vec!["saves", "inspect", &save], vec!["saves", "layout", &save], vec!["saves", "raw", &save]]
+        {
+            let refused = run_failing_with_env(&root, &command, &env);
+            let told = String::from_utf8_lossy(&refused.stderr).into_owned();
+            let sizes = format!("it has {} bytes and those have {}", bytes.len(), whole.len());
+            assert!(told.contains("a save of `saints-row-2`") && told.contains(&sizes), "{command:?}: {told}");
+        }
+    }
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
 #[test]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn skills_are_set_as_tasks_with_a_way_to_train_and_a_time()

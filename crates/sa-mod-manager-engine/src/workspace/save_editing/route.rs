@@ -2,7 +2,7 @@
 
 use crate::adapter_codecs::CodecSet;
 use crate::capabilities::progress::{ItemFields, ProgressLayout, load_progress_of};
-use crate::capabilities::save_layout::{FittedPreset, SaveFormat, SaveLayout, Transfer, parse_save_layout, unique_package_layout};
+use crate::capabilities::save_layout::{FittedPreset, SaveFormat, SaveLayout, Transfer, parse_save_layout, unique_package_layout, wrong_size_for_name};
 use crate::capabilities::package_store::{PackageSet, platform_packages};
 use crate::capabilities::{
     AnnotatedLayout, PackageOutcome, PackageRoots, UsedPackage, platform_package_roots,
@@ -267,6 +267,10 @@ pub fn resolve_save_command_route(
     }
     let Some((_, layout)) = unique_package_layout(&packages, &file_name, size)? else
     {
+        if let Some(cut_off) = cut_off_error(path, size)
+        {
+            return Err(cut_off);
+        }
         return Err(match game
         {
             Some(root) => unmatched_game_save_error(path, root),
@@ -280,6 +284,25 @@ pub fn resolve_save_command_route(
         )));
     }
     return Ok(SaveCommandRoute::PackageReader);
+}
+
+/// What to say when no loaded package reads a save of so many bytes.
+pub fn unread_save_error(path: &Path, size: usize) -> AppError
+{
+    let size = u64::try_from(size).unwrap_or(u64::MAX);
+    return cut_off_error(path, size)
+        .unwrap_or_else(|| return AppError::Usage(format!("no loaded package save layout matches {}", path.display())));
+}
+
+/// The error for a file with the name of a save but not its size.
+fn cut_off_error(path: &Path, size: u64) -> Option<AppError>
+{
+    let name = path.file_name()?.to_string_lossy();
+    let (package, expected) = wrong_size_for_name(&platform_packages()?, &name, size)?;
+    return Some(AppError::Usage(format!(
+        "{} is named like a save of `{package}`, but it has {size} bytes and those have {expected}: it was cut off, or it is no save of that game; restore an earlier copy from the save history, or open another file",
+        path.display()
+    )));
 }
 
 pub fn unmatched_game_save_error(path: &Path, game: &Path) -> AppError

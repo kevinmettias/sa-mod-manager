@@ -71,6 +71,15 @@ impl SaveLayout
         }
         return None;
     }
+
+    /// The size that a save of this name has, when a format knows the name but
+    /// asks for another size than the file's.
+    fn size_by_name(&self, file_name: &str, size: u64) -> Option<u64>
+    {
+        let rules = self.formats.iter().map(|format| return &format.schema.match_rule);
+        let named = rules.filter(|rule| return rule.name_glob.as_ref().is_some_and(|glob| return glob_matches(glob, file_name)));
+        return named.filter_map(|rule| return rule.size).find(|expected| return *expected != size);
+    }
 }
 
 impl SaveFormat
@@ -225,7 +234,38 @@ pub fn unique_package_layout<'a>(
     size: u64,
 ) -> Result<Option<(&'a PackageRecord, SaveLayout)>, AppError>
 {
-    let mut matches: Vec<(&PackageRecord, SaveLayout)> = Vec::new();
+    let (layouts, unreadable) = loaded_layouts(packages);
+    let matches: Vec<(&PackageRecord, SaveLayout)> =
+        layouts.into_iter().filter(|(_, layout)| return layout.match_file(file_name, size).is_some()).collect();
+    if matches.len() > 1
+    {
+        let ids: Vec<&str> = matches.iter().map(|(record, _)| return record.id.as_str()).collect();
+        return Err(AppError::Usage(format!(
+            "save file `{file_name}` matches more than one package layout ({}); it is ambiguous, so name the game it belongs to (`--game <game folder>` on the saves commands)",
+            ids.join(", ")
+        )));
+    }
+    return match (matches.into_iter().next(), unreadable)
+    {
+        (None, Some(err)) => Err(err),
+        (found, _) => Ok(found),
+    };
+}
+
+/// Why a file that is named like a save is none that can be read: the package
+/// that knows the name, and the size its saves have. A save that was cut off
+/// while it was written is such a file.
+pub fn wrong_size_for_name(packages: &PackageSet, file_name: &str, size: u64) -> Option<(String, u64)>
+{
+    let (layouts, _) = loaded_layouts(packages);
+    return layouts.into_iter().find_map(|(record, layout)| return Some((record.id.clone(), layout.size_by_name(file_name, size)?)));
+}
+
+/// The save layout of every loaded package that has one, and the first error of
+/// one that cannot be read.
+fn loaded_layouts(packages: &PackageSet) -> (Vec<(&PackageRecord, SaveLayout)>, Option<AppError>)
+{
+    let mut layouts: Vec<(&PackageRecord, SaveLayout)> = Vec::new();
     let mut unreadable: Option<AppError> = None;
     for record in packages.records()
     {
@@ -244,34 +284,17 @@ pub fn unique_package_layout<'a>(
                 return parse_save_layout(&text)
                     .map_err(|err| return AppError::Usage(format!("package `{}`: {err}", record.id)));
             });
-        let layout = match parsed
+        match parsed
         {
-            Ok(layout) => layout,
+            Ok(layout) => layouts.push((record, layout)),
             Err(err) =>
             {
                 crate::warnings::log_warn!("skipping an unreadable save layout: {err}");
                 unreadable.get_or_insert(err);
-                continue;
             }
-        };
-        if layout.match_file(file_name, size).is_some()
-        {
-            matches.push((record, layout));
         }
     }
-    if matches.len() > 1
-    {
-        let ids: Vec<&str> = matches.iter().map(|(record, _)| return record.id.as_str()).collect();
-        return Err(AppError::Usage(format!(
-            "save file `{file_name}` matches more than one package layout ({}); it is ambiguous, so name the game it belongs to (`--game <game folder>` on the saves commands)",
-            ids.join(", ")
-        )));
-    }
-    return match (matches.into_iter().next(), unreadable)
-    {
-        (None, Some(err)) => Err(err),
-        (found, _) => Ok(found),
-    };
+    return (layouts, unreadable);
 }
 
 fn glob_matches(pattern: &str, name: &str) -> bool
