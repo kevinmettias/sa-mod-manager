@@ -2006,7 +2006,8 @@ An unknown field is an error in this file.
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
 | `[[player]] name` | string | – | Needed, and different, for more than one. |
-| `[routes] air_speed` | km/h | – | How fast an aircraft flies. With it, routes in straight lines have a time, and lengths are shown in metres: a unit of the game's world has to be one. |
+| `[routes] unit` | `"metre"` | – | A unit of the game's world is a metre, so lengths and distances can be shown. Without it, and without a speed, they only order the lists. |
+| `[routes] air_speed` | km/h | – | How fast an aircraft flies. With it, routes in straight lines have a time. A unit of the game's world has to be a metre; `unit` need not say so again. |
 | `[routes] roads` | `{ codec = "…" }` | – | The codec that gives the [`roads`](#codec-operations). With them a route can go over land, by the fastest or by the shortest way. |
 | `[routes] speeds` | `{ highway, street, lane, off_road }`, km/h | **required** with `roads` | How fast each kind of road is driven, and the ground beside them. |
 | `[[closed]] name` | string | **required** in the table | A part of the world to keep out of, as the user reads it. |

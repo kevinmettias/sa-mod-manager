@@ -39,10 +39,15 @@ use self::canvas::map_canvas;
 use self::marker_card::{CardFacts, marker_card};
 use self::no_map::{has_no_map, no_map_card};
 use self::own_pins::pin_card;
+use self::floating_windows::card_over_map;
 use self::route_line::route_bar;
 use self::sidebar::map_sidebar;
 
-const SIDEBAR_WIDTH: f32 = 330.0;
+/// The list opens as wide as its buttons need, and in a wide window with room
+/// for whole names.
+const SIDEBAR_WIDTH: f32 = 352.0;
+const WIDEST_SIDEBAR: f32 = 490.0;
+const SIDEBAR_SHARE: f32 = 0.21;
 const NARROWEST_SIDEBAR: f32 = 250.0;
 
 /// What the user did on the map, applied after it is drawn.
@@ -142,9 +147,10 @@ impl ManagerWindow
         // Without a picture the list is all there is, and it says why.
         if !self.map_panel.list_folded || map.picture.is_none()
         {
+            let width = (ui.available_width() * SIDEBAR_SHARE).clamp(SIDEBAR_WIDTH, WIDEST_SIDEBAR);
             egui::SidePanel::left("map_sidebar")
                 .resizable(true)
-                .default_width(SIDEBAR_WIDTH)
+                .default_width(width)
                 .min_width(NARROWEST_SIDEBAR)
                 .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 10, top: 2, bottom: 0 }))
                 .show_inside(ui, |ui| {
@@ -173,6 +179,10 @@ impl ManagerWindow
                 let by_hand = self.completion.marks.get(category, item).filter(|_| return is_open);
                 let facts = CardFacts { game_root: &install_root, wanted, by_hand, note, edition, hiding };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
+            }
+            if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)
+            {
+                self.map_panel.uncover(&map, canvas, card);
             }
             action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());
         });
@@ -208,8 +218,7 @@ impl ManagerWindow
             }
             MapAction::SelectPin(id) =>
             {
-                self.map_panel.selected = None;
-                self.map_panel.pins.selected = Some(id);
+                self.map_panel.select_pin(id);
             }
             MapAction::GoToPin(id) => self.map_panel.look_at_pin(map, id),
             MapAction::AddPin(place) =>

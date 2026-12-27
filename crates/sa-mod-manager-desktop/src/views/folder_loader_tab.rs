@@ -133,7 +133,7 @@ impl ManagerWindow
         {
             told(ui, &format!("{overrides} changed for this profile; the others follow the order of the list."));
         }
-        titled_card(ui, Icon::Loader, "Mods by priority", |ui| {
+        titled_card(ui, Icon::Sliders, "Mods by priority", |ui| {
             list_lines(ui, |ui| {
                 for (folder, priority) in &rows
                 {

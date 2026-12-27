@@ -139,6 +139,9 @@ pub struct ClosedSpec
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RoutesSpec
 {
+    /// A unit of the game's world is a metre. A package that tells a speed says
+    /// so with it.
+    pub is_in_metres: bool,
     /// What an aircraft flies in a second.
     pub air_speed: Option<f64>,
     pub roads: Option<RoadsSpec>,
@@ -218,6 +221,7 @@ struct ClosedAreaSchema
 #[serde(deny_unknown_fields)]
 struct RoutesSchema
 {
+    unit: Option<String>,
     air_speed: Option<f64>,
     roads: Option<CodecSchema>,
     speeds: Option<SpeedsSchema>,
@@ -429,6 +433,9 @@ fn parse_closed(schema: ClosedSchema) -> Result<ClosedSpec, AppError>
     });
 }
 
+/// The unit lengths can be told in.
+const METRE: &str = "metre";
+
 /// Metres in a second for one kilometre in an hour.
 const METRES_A_SECOND: f64 = 1.0 / 3.6;
 
@@ -463,7 +470,13 @@ fn parse_routes(schema: RoutesSchema) -> Result<RoutesSpec, AppError>
             ));
         }
     };
-    return Ok(RoutesSpec { air_speed: schema.air_speed.map(|air| return speed("air_speed", air)).transpose()?, roads });
+    if let Some(unit) = schema.unit.as_deref().filter(|unit| return *unit != METRE)
+    {
+        return Err(AppError::Usage(format!("world-map.toml routes: the `unit` of the world can be `{METRE}`, not `{unit}`")));
+    }
+    let air_speed = schema.air_speed.map(|air| return speed("air_speed", air)).transpose()?;
+    let is_in_metres = schema.unit.is_some() || air_speed.is_some() || roads.is_some();
+    return Ok(RoutesSpec { is_in_metres, air_speed, roads });
 }
 
 /// A symbol is drawn inside a small badge, so it is one character.

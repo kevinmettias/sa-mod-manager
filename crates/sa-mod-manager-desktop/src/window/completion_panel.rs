@@ -159,7 +159,7 @@ impl OnMap
             return Self::default();
         };
         return Self {
-            is_in_metres: layout.routes.air_speed.is_some() || layout.routes.roads.is_some(),
+            is_in_metres: layout.routes.is_in_metres,
             categories: layout.layers.into_iter().map(|layer| return layer.category).collect(),
             symbols: layout.symbols,
         };

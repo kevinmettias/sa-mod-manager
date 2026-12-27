@@ -34,6 +34,9 @@ const CONTROLS_SHARE: f32 = 0.5;
 /// The boxes that pick a person and a region.
 const PICKER_WIDTH: f32 = 128.0;
 
+/// The room that both of them need beside the filters.
+const ONE_LINE: f32 = 476.0;
+
 /// The room of the icons in the search field.
 const FIELD_ICON: f32 = 28.0;
 
@@ -146,6 +149,9 @@ fn search_field(ui: &mut egui::Ui, panel: &mut MapPanelState)
 /// Which markers are drawn, whatever their category.
 fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
+    // A box does not go to the next line by itself; it would widen the list.
+    let has_people = !map.model.people().is_empty();
+    let is_one_line = !has_people || ui.available_width() >= ONE_LINE;
     ui.horizontal_wrapped(|ui| {
         toggle(ui, &mut panel.only_missing, Icon::Flag, "Missing").on_hover_text("Leave out what is done");
         if map.model.progress.story.is_some()
@@ -159,13 +165,24 @@ fn filter_chips(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
             // Remembered from a package that told a story; nothing here could take it back.
             panel.only_now = false;
         }
-        region_choice(ui, panel, map);
-        person_choice(ui, panel, map);
+        if is_one_line
+        {
+            region_choice(ui, panel, map, PICKER_WIDTH);
+            person_choice(ui, panel, map, PICKER_WIDTH);
+        }
     });
+    if !is_one_line
+    {
+        ui.horizontal(|ui| {
+            let width = (ui.available_width() - ui.spacing().item_spacing.x) / 2.0;
+            region_choice(ui, panel, map, width);
+            person_choice(ui, panel, map, width);
+        });
+    }
 }
 
 /// Which city or county is shown.
-fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, width: f32)
 {
     let tallies = map.model.regions();
     let regions: Vec<(&str, Tally)> = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
@@ -176,7 +193,7 @@ fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
         return;
     }
     let before = panel.region.clone();
-    let picker = NamePicker { id: "map_region", width: PICKER_WIDTH, any: "Everywhere", before: "" };
+    let picker = NamePicker { id: "map_region", width, any: "Everywhere", before: "" };
     picker.show(ui, &mut panel.region, &regions).on_hover_text("Only what lies in one city or region, and how much of it is done");
     if panel.region != before
     {
@@ -185,7 +202,7 @@ fn region_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 }
 
 /// Whose missions are shown.
-fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, width: f32)
 {
     let people = map.model.people();
     if people.is_empty()
@@ -198,7 +215,7 @@ fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
         return map.model.tally(map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person)));
     };
     let people: Vec<(&str, Tally)> = people.into_iter().map(|person| return (person, done_for(person))).collect();
-    let picker = NamePicker { id: "map_person", width: PICKER_WIDTH, any: "From anyone", before: "From " };
+    let picker = NamePicker { id: "map_person", width, any: "From anyone", before: "From " };
     picker.show(ui, &mut panel.person, &people).on_hover_text("Only the missions that one person gives");
     if panel.person != chosen
     {
@@ -316,8 +333,12 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, 
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown));
         choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))
             .on_hover_text("Places you marked yourself. They are kept for this game, whatever the save.");
-        choice(ui, &mut panel.listing, MapListing::Hidden, "Hidden", Some(hidden))
-            .on_hover_text("What you hid from the map. It is kept for this game, whatever the save.");
+        // Things are hidden on their cards; until then there is nothing to list.
+        if hidden > 0 || panel.listing == MapListing::Hidden
+        {
+            choice(ui, &mut panel.listing, MapListing::Hidden, "Hidden", Some(hidden))
+                .on_hover_text("What you hid from the map. It is kept for this game, whatever the save.");
+        }
     });
 }
 

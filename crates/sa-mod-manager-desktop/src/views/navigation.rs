@@ -32,7 +32,7 @@ pub(super) fn page_look(tab: UiTab) -> (Icon, &'static str)
         UiTab::Home | UiTab::Profiles => (Icon::Overview, "Overview"),
         UiTab::Mods => (Icon::Library, "Library"),
         UiTab::Content => (Icon::Content, "Content"),
-        UiTab::Loader => (Icon::Loader, "Loader"),
+        UiTab::Loader => (Icon::Sliders, "Loader"),
         UiTab::Import => (Icon::Import, "Import"),
         UiTab::Run => (Icon::Play, "Play"),
         UiTab::Telemetry => (Icon::Telemetry, "Telemetry"),

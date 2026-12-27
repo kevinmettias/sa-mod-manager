@@ -35,7 +35,7 @@ pub(super) enum Icon
 {
     Overview,
     Content,
-    Loader,
+    Sliders,
     Import,
     Play,
     Library,
@@ -102,7 +102,7 @@ impl Icon
                 Path(&[[3.0, 12.2], [12.0, 16.9], [21.0, 12.2]]),
                 Path(&[[3.0, 16.5], [12.0, 21.2], [21.0, 16.5]]),
             ],
-            Icon::Loader => &[
+            Icon::Sliders => &[
                 Path(&[[4.0, 6.0], [20.0, 6.0]]),
                 Path(&[[4.0, 12.0], [20.0, 12.0]]),
                 Path(&[[4.0, 18.0], [20.0, 18.0]]),
@@ -414,7 +414,7 @@ mod tests
     use super::*;
 
     const ALL: [Icon; 48] = [
-        Icon::Overview, Icon::Content, Icon::Loader, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
+        Icon::Overview, Icon::Content, Icon::Sliders, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
         Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
         Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
         Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate, Icon::Person,

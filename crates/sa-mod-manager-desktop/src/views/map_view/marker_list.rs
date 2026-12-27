@@ -1,12 +1,12 @@
 //! The markers beside the map, as a list: clicking one goes to it.
 
-use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
+use eframe::egui::{self, CornerRadius, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
-use super::category_list::shortened_line;
+use super::category_list::{shortened_line, shortened_small};
 use super::hover_card::hint_beside;
 use super::markers::look_of;
-use super::route_line::{length_in_words, way_to};
+use super::route_line::way_to;
 use super::super::icons::Icon;
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
@@ -160,13 +160,8 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let words = [marker.person.as_deref(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
     let place = words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
-    let below = Rect::from_min_max(pos2(left, row.center().y + 2.0), pos2(right, row.bottom()));
-    let place = ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).layout_no_wrap(
-        place,
-        egui::FontId::proportional(theme::TINY_SIZE + 0.5),
-        colors.faint,
-    );
-    ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).galley(below.min, place, colors.faint);
+    let place = shortened_small(ui, &place, right - left, colors.faint);
+    ui.painter().galley(pos2(left, row.center().y + 2.0), place, colors.faint);
     hint_beside(&response, |ui| row_hint(ui, map, marker));
     return response;
 }
@@ -174,9 +169,9 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
 fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
 {
     super::hover_card::marker_hint(ui, map, marker, None);
-    if let Some(distance) = map.distance(marker)
+    if let Some(distance) = way_to(map, marker)
     {
-        ui.label(theme::muted(ui, format!("{} away from where you saved", length_in_words(map, distance))));
+        ui.label(theme::muted(ui, format!("{distance} away from where you saved")));
     }
 }
 

@@ -219,7 +219,18 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
 /// One line of text that ends in a dot when it is wider than `width`.
 pub(super) fn shortened_line(ui: &egui::Ui, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), egui::TextStyle::Body.resolve(ui.style()), color);
+    return shortened_in(ui, text, egui::TextStyle::Body.resolve(ui.style()), width, color);
+}
+
+/// The same in small letters: the line under a name in a list.
+pub(super) fn shortened_small(ui: &egui::Ui, text: &str, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+{
+    return shortened_in(ui, text, egui::FontId::proportional(theme::TINY_SIZE + 0.5), width, color);
+}
+
+fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+{
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
     job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
     return ui.fonts(|fonts| return fonts.layout_job(job));
 }

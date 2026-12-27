@@ -179,7 +179,7 @@ impl ManagerWindow
     fn more_about_saves(&mut self, ui: &mut egui::Ui)
     {
         card_group(ui, "More about saves", |ui| {
-            fold_card(Icon::Loader, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
+            fold_card(Icon::Sliders, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
             fold_card(Icon::Search, "Which mods was a save made with?", "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
             let count = format!("{} kept", self.save_panel.provenance.len());
             fold_card(Icon::Clock, "History of saves", &count).show(ui, |ui| self.save_provenance(ui));

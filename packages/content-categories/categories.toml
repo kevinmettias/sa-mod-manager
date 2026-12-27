@@ -61,7 +61,7 @@ title = "other files"
 [[category]]
 id = "modloader"
 label = "ModLoader"
-short_label = "ML"
+short_label = "Loader"
 viewer = "loader-folders"
 capabilities = ["folder-priorities"]
 description = "The game's loader reads each mod from a folder of its own, so these rarely collide — grouped by mod folder below."
@@ -70,7 +70,7 @@ match_kinds = ["modloader"]
 [[category]]
 id = "cleo"
 label = "CLEO"
-short_label = "CS"
+short_label = "CLEO"
 viewer = "script-companions"
 capabilities = ["script-inventory"]
 description = "CLEO scripts (.cs CLEO5, .cs4/.cs3 compat), plugins (.cleo → cleo_plugins), modules (→ cleo_modules), text (.fxt → cleo_text). Two scripts with the same file name are the usual conflict."
@@ -104,7 +104,7 @@ match_folders = ["text"]
 [[category]]
 id = "anim"
 label = "Animation"
-short_label = "ANM"
+short_label = "Anim"
 description = "Animation files (.ifp). Same-named packs overwrite."
 match_extensions = ["ifp"]
 match_folders = ["anim"]
@@ -112,7 +112,7 @@ match_folders = ["anim"]
 [[category]]
 id = "audio"
 label = "Audio"
-short_label = "AUD"
+short_label = "Audio"
 description = "Audio streams and SFX packs."
 match_folders = ["audio"]
 match_extensions = ["ogg"]
@@ -120,21 +120,21 @@ match_extensions = ["ogg"]
 [[category]]
 id = "models"
 label = "Models"
-short_label = "MDL"
+short_label = "Models"
 description = "Model files. Later mods overwrite same-named models."
 match_folders = ["models"]
 
 [[category]]
 id = "script"
 label = "Scripts"
-short_label = "SCM"
+short_label = "Script"
 description = "Mission/script files."
 match_extensions = ["scm", "cm"]
 
 [[category]]
 id = "data"
 label = "Data"
-short_label = "DAT"
+short_label = "Data"
 description = "Direct data files (config tables, IDE/IPL definitions). The most conflict-prone category — merges are often needed here."
 match_folders = ["data"]
 match_extensions = ["dat", "ide", "ipl", "cfg"]
@@ -142,6 +142,6 @@ match_extensions = ["dat", "ide", "ipl", "cfg"]
 [[category]]
 id = "other"
 label = "Other"
-short_label = "*"
+short_label = "Other"
 description = "Files that did not match a known content category."
 fallback = true

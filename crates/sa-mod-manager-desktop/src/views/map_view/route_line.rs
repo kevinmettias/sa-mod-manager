@@ -8,7 +8,7 @@ use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
 use super::super::compact_text::distance_in_words;
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
 use crate::capabilities::world_map::MapMarker;
@@ -192,13 +192,15 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
     egui::Area::new(egui::Id::new(ROUTE_BAR)).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
         ui.set_max_width(width);
         floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
-            // What does not fit beside the rest gets a line of its own, so that no
-            // choice is torn in two.
+            // A narrow map gets the stop alone, and how to travel on demand: the
+            // bar would lie on the way it shows.
             let is_wide = width >= WIDE_BAR;
+            let open_id = egui::Id::new(ROUTE_BAR).with("choices");
+            let mut is_open = ui.data(|data| return data.get_temp::<bool>(open_id)).unwrap_or_default();
             ui.horizontal_wrapped(|ui| {
                 match route.next_stop()
                 {
-                    Some(stop) => action = stop_controls(ui, map, route, stop),
+                    Some(stop) => action = stop_controls(ui, map, route, stop, is_wide),
                     None =>
                     {
                         ui.label(match route.closed_off()
@@ -211,12 +213,22 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                 if is_wide
                 {
                     action = remove_button(ui).or(action.take());
+                    return;
+                }
+                if icon_toggle(ui, Icon::Sliders, "How the route is travelled", is_open).clicked()
+                {
+                    is_open = !is_open;
+                    ui.data_mut(|data| data.insert_temp(open_id, is_open));
+                }
+                if icon_button(ui, Icon::Remove, "Remove route").clicked()
+                {
+                    action = Some(MapAction::EndRoute);
                 }
             });
-            ui.horizontal_wrapped(|ui| {
-                whole_way(ui, map, route);
-                if is_wide
-                {
+            if is_wide
+            {
+                ui.horizontal_wrapped(|ui| {
+                    whole_way(ui, map, route);
                     ui.separator();
                     action = travel_buttons(ui, map, route).or(action.take());
                     if !route.orders().is_empty()
@@ -224,14 +236,12 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                         ui.separator();
                         action = order_buttons(ui, map, route).or(action.take());
                     }
-                }
-                else
-                {
-                    action = remove_button(ui).or(action.take());
-                }
-            });
-            if !is_wide
+                });
+            }
+            else if is_open
             {
+                // Each choice on a line of its own, so that none is torn in two.
+                ui.horizontal_wrapped(|ui| whole_way(ui, map, route));
                 ui.horizontal_wrapped(|ui| action = travel_buttons(ui, map, route).or(action.take()));
                 ui.horizontal_wrapped(|ui| action = order_buttons(ui, map, route).or(action.take()));
             }
@@ -250,15 +260,16 @@ fn remove_button(ui: &mut egui::Ui) -> Option<MapAction>
 fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
 {
     Icon::Route.show(ui, 15.0, LINE_COLOR);
-    let all = format!("{} in all", way_in_words(map, route.left()));
+    let left = route.stops().len().saturating_sub(route.next_index());
+    let all = way_in_words(map, route.left()).map_or_else(|| return format!("{left} left"), |way| return format!("{way} in all"));
     ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
 }
 
 /// `46.4 km, about 42 min`.
-pub(super) fn way_in_words(map: &ShownMap, (length, seconds): (f64, Option<f64>)) -> String
+pub(super) fn way_in_words(map: &ShownMap, (length, seconds): (f64, Option<f64>)) -> Option<String>
 {
     let time = seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
-    return format!("{}{time}", length_in_words(map, length));
+    return length_in_words(map, length).map(|length| return format!("{length}{time}"));
 }
 
 fn travel_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
@@ -342,7 +353,8 @@ pub(super) fn order_choice(ui: &mut egui::Ui, map: &ShownMap, order: StopOrder, 
         let mut chip = Chip::new(name, order == own);
         if let Some(OrderFigures { length, seconds, .. }) = figures
         {
-            chip = chip.count(seconds.map_or_else(|| return length_in_words(map, *length), time_in_words));
+            let count = seconds.map(time_in_words).or_else(|| return length_in_words(map, *length));
+            chip = if let Some(count) = count { chip.count(count) } else { chip };
         }
         let response = chip.show(ui).on_hover_ui(|ui| {
             ui.label(hint);
@@ -362,10 +374,12 @@ pub(super) fn order_choice(ui: &mut egui::Ui, map: &ShownMap, order: StopOrder, 
 /// `47.7 km, about 1 h 11 min, 38 changes of activity`.
 fn order_in_words(map: &ShownMap, figures: &OrderFigures) -> String
 {
-    return format!("{}, {}", way_in_words(map, (figures.length, figures.seconds)), figures.changes_in_words());
+    let way = way_in_words(map, (figures.length, figures.seconds)).map_or_else(String::new, |way| return format!("{way}, "));
+    return format!("{way}{}", figures.changes_in_words());
 }
 
-fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
+/// The next stop, and the ways on from it. The district only where there is room.
+fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop, is_wide: bool) -> Option<MapAction>
 {
     let mut action = None;
     let number = route.next_index().saturating_add(1);
@@ -374,7 +388,8 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
         action = Some(MapAction::StepRoute(false));
     }
     let text = format!("Stop {number} of {}", route.stops().len());
-    if ui.button(text).on_hover_text("Show this stop").clicked()
+    let all = way_in_words(map, route.left()).map_or_else(String::new, |way| return format!(". {way} in all"));
+    if ui.button(text).on_hover_text(format!("Show this stop{all}")).clicked()
     {
         action = Some(MapAction::ShowStop);
     }
@@ -390,15 +405,15 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
         {
             ui.label(format!("and {} more", stop.missing.len().saturating_sub(1)));
         }
-        if let Some(area) = &marker.area
+        if let Some(area) = marker.area.as_ref().filter(|_| return is_wide)
         {
             ui.weak(shortened(area));
         }
     }
-    if let Some(leg) = route.next_leg()
+    if let Some((leg, length)) = route.next_leg().and_then(|leg| return Some((leg, length_in_words(map, leg.length)?)))
     {
         ui.separator();
-        ui.label(length_in_words(map, leg.length));
+        ui.label(length);
         if let Some(seconds) = leg.seconds
         {
             ui.label(theme::muted(ui, time_in_words(seconds)));
@@ -411,25 +426,16 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     return action;
 }
 
-/// Whether the package says how fast its world is travelled, and so that its
-/// units are metres.
-fn is_in_metres(map: &ShownMap) -> bool
+/// A length as people say it, where the package knows that it is in metres.
+pub(super) fn length_in_words(map: &ShownMap, length: f64) -> Option<String>
 {
-    let routes = &map.model.layout.routes;
-    return routes.air_speed.is_some() || routes.roads.is_some();
+    return distance_in_words(length, map.model.layout.routes.is_in_metres);
 }
 
-/// A length as people say it where it is in metres. Else it is only a number.
-pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
-{
-    return distance_in_words(length, is_in_metres(map));
-}
-
-/// How far a marker is from where the player saved, for a list of them. A
-/// number without a unit says nothing there.
+/// How far a marker is from where the player saved.
 pub(super) fn way_to(map: &ShownMap, marker: &MapMarker) -> Option<String>
 {
-    return map.distance(marker).filter(|_| return is_in_metres(map)).map(|distance| return length_in_words(map, distance));
+    return map.distance(marker).and_then(|distance| return length_in_words(map, distance));
 }
 
 /// `45 s`, `12 min` or `1 h 5 min`.
@@ -485,11 +491,13 @@ mod tests
     }
 
     #[test]
-    fn lengths_are_metres_only_where_the_package_says_how_fast_one_travels()
+    fn lengths_are_told_only_where_the_package_knows_their_unit()
     {
         let mut map = sample_map();
-        assert_eq!(length_in_words(&map, 1234.0), "1234");
-        map.model.layout.routes.air_speed = Some(60.0);
-        assert_eq!([4.0, 432.0, 1234.0].map(|length| return length_in_words(&map, length)), ["0 m", "430 m", "1.2 km"]);
+        assert_eq!(length_in_words(&map, 1234.0), None);
+        assert_eq!(way_in_words(&map, (1234.0, None)), None);
+        map.model.layout.routes.is_in_metres = true;
+        let words = [4.0, 432.0, 1234.0].map(|length| return length_in_words(&map, length).unwrap_or_default());
+        assert_eq!(words, ["0 m", "430 m", "1.2 km"]);
     }
 }

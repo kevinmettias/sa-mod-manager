@@ -103,8 +103,9 @@ impl FlagSources<'_>
         return flags;
     }
 
-    /// The kinds of content the mod brings, as words.
-    pub(super) fn show_kinds(&self, ui: &mut egui::Ui, mod_id: &str)
+    /// The kinds of content the mod brings: by their names where there is room,
+    /// else by short signs.
+    pub(super) fn show_kinds(&self, ui: &mut egui::Ui, mod_id: &str, has_room: bool)
     {
         let Some(flags) = self.content.and_then(|map| return map.get(mod_id)) else
         {
@@ -121,7 +122,8 @@ impl FlagSources<'_>
         let named: Vec<_> = flags.categories.iter().take(MOST_KINDS).collect();
         for category in named.into_iter().rev()
         {
-            badge(ui, &category.short_label(), quiet).on_hover_text(category.label());
+            let name = if has_room { category.label() } else { category.short_label() };
+            badge(ui, &name, quiet).on_hover_text(category.label());
         }
     }
 }

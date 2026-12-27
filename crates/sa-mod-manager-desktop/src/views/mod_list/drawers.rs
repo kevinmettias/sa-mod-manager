@@ -55,7 +55,7 @@ impl ManagerWindow
                     (Drawer::Setup, setup_icon, setup.as_str(), "What the game needs to load mods, and what its loaders last said"),
                     (Drawer::Pairs, Icon::Content, "Shared files", "The pairs of mods that bring the same files, and which one wins"),
                     (Drawer::Folders, Icon::Folder, "Folders", "Leave out or redirect single folders of a mod, for this profile only"),
-                    (Drawer::Profile, Icon::Loader, "Profile", "Copy, rename, compare or delete the profile, and how it starts the game"),
+                    (Drawer::Profile, Icon::Sliders, "Profile", "Copy, rename, compare or delete the profile, and how it starts the game"),
                 ]
                 {
                     let chip = Chip::new(text, open == Some(drawer)).icon(icon).show(ui).on_hover_text(hint);

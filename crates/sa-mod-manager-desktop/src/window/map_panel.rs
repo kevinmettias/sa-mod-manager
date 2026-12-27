@@ -113,6 +113,13 @@ pub(crate) struct ShownMap
 
 impl ShownMap
 {
+    pub(crate) fn picture_size(&self) -> Option<egui::Vec2>
+    {
+        let [width, height] = self.picture.as_ref()?.size();
+        // cast: allow a picture side is far below what an f32 holds exactly
+        return Some(egui::vec2(width as f32, height as f32));
+    }
+
     /// Read the save, and of the map what `kept` does not already hold: the
     /// picture and the positions come from the game's files, not from the save,
     /// and reading them takes far longer.
@@ -390,6 +397,12 @@ fn narrow(value: f64) -> f32
     return value as f32;
 }
 
+/// How far a place is from the card about it, at least.
+const CARD_DISTANCE: f32 = 28.0;
+
+/// The room beside a card that a place is moved into, at least.
+const ROOM_BESIDE_CARD: f32 = 90.0;
+
 #[derive(Default)]
 pub(crate) struct MapPanelState
 {
@@ -414,6 +427,8 @@ pub(crate) struct MapPanelState
     /// The list is folded away, so the map has the whole width.
     pub(crate) list_folded: bool,
     pub(crate) selected: Option<MarkerKey>,
+    /// A card has opened since the map was last moved out from under one.
+    card_opened: bool,
     /// What the pointer is on in the list beside the map.
     pub(crate) pointed: Option<MarkerKey>,
     /// Where the map was sent, and what is seen on the way there.
@@ -656,6 +671,7 @@ impl MapPanelState
         };
         self.selected = stop.missing.first().cloned();
         self.pins.selected = None;
+        self.card_opened = true;
         self.notice = None;
         if let Some(point) = map.place_of(stop.world)
         {
@@ -839,7 +855,54 @@ impl MapPanelState
     {
         self.selected = Some(MarkerKey::of(marker));
         self.pins.selected = None;
+        self.card_opened = true;
         self.notice = None;
+    }
+
+    pub(crate) fn select_pin(&mut self, id: u32)
+    {
+        self.selected = None;
+        self.pins.selected = Some(id);
+        self.card_opened = true;
+    }
+
+    /// Move the map when the card that has just opened lies on the place it is
+    /// about: beside the card, or below it where there is no room at its side.
+    pub(crate) fn uncover(&mut self, map: &ShownMap, canvas: egui::Rect, card: egui::Rect)
+    {
+        if !std::mem::take(&mut self.card_opened)
+        {
+            return;
+        }
+        let place = match self.pins.selected_pin()
+        {
+            Some(pin) => map.place_of(pin.world),
+            None => self.selected_marker(map).and_then(|marker| return map.place(marker)),
+        };
+        let (Some(place), Some(picture)) = (place, map.picture_size()) else
+        {
+            return;
+        };
+        let covered = card.expand(CARD_DISTANCE);
+        let now = self.camera.placed(canvas, picture).lerp_inside(place.to_vec2());
+        if !covered.contains(now)
+        {
+            return;
+        }
+        let [beside, below] = [covered.left() - canvas.left(), canvas.bottom() - covered.bottom()];
+        let clear = if beside >= ROOM_BESIDE_CARD
+        {
+            egui::pos2(covered.left() - beside.min(ROOM_BESIDE_CARD * 2.0) / 2.0, now.y)
+        }
+        else if below > 0.0
+        {
+            egui::pos2(now.x, covered.bottom() + below / 2.0)
+        }
+        else
+        {
+            return;
+        };
+        self.camera.drag(canvas, picture, egui::vec2(clear.x - now.x, clear.y - now.y));
     }
 
     /// Select a marker and bring it to the middle of the map.
@@ -919,8 +982,7 @@ impl MapPanelState
     /// Show one of the user's pins, and open its card.
     pub(crate) fn look_at_pin(&mut self, map: &ShownMap, id: u32)
     {
-        self.selected = None;
-        self.pins.selected = Some(id);
+        self.select_pin(id);
         let place = self.pins.selected_pin().and_then(|pin| return map.place_of(pin.world));
         if let Some(point) = place
         {

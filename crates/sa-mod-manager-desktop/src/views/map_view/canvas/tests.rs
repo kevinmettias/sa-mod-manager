@@ -217,3 +217,33 @@ fn a_right_click_opens_the_menu_of_that_place_and_selects_nothing()
     let [x, y] = panel.menu_place.expect("the menu knows the place");
     assert!((x - world_x).abs() < 0.01 && (y - world_y).abs() < 0.01, "{x}, {y}");
 }
+
+/// Where the second marker is on the screen once its card has opened there.
+fn beside_card(card: Rect) -> Pos2
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    panel.look_at(&map, map.model.markers.get(1).expect("the sample has markers"));
+    panel.uncover(&map, SCREEN, card);
+    return panel.camera.placed(SCREEN, PICTURE).lerp_inside(SECOND_MARKER.to_vec2());
+}
+
+#[test]
+fn a_place_moves_out_from_under_its_card()
+{
+    let at_the_right = Rect::from_min_max(pos2(180.0, 10.0), pos2(390.0, 300.0));
+    let place = beside_card(at_the_right);
+    assert!(place.x > SCREEN.left() && place.x < at_the_right.left(), "{place:?} is not beside the card");
+    let nearly_all = Rect::from_min_max(pos2(40.0, 10.0), pos2(390.0, 280.0));
+    let place = beside_card(nearly_all);
+    assert!(place.y > nearly_all.bottom() && place.y < SCREEN.bottom(), "{place:?} is not below the card");
+}
+
+#[test]
+fn a_card_that_covers_nothing_leaves_the_map_where_it_is()
+{
+    let aside = Rect::from_min_max(pos2(300.0, 10.0), pos2(390.0, 100.0));
+    assert!(beside_card(aside).distance(SCREEN.center()) < 0.5);
+}

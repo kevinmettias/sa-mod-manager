@@ -341,7 +341,7 @@ fn end_of(is_done: bool, when: Option<&Availability>, distance: Option<f64>) -> 
         Some(Availability::Later(_)) => "later".to_string(),
         Some(Availability::Now { .. } | Availability::Unsaid) | None =>
         {
-            distance.map(|distance| return distance_in_words(distance, true)).unwrap_or_default()
+            distance.and_then(|distance| return distance_in_words(distance, true)).unwrap_or_default()
         }
     };
 }

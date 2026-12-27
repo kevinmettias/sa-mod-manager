@@ -118,12 +118,13 @@ checklist instead. Without a word typed, the search offers what you opened with 
   shortest, which has the fewest metres; the times come from a speed the package assumes for
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
   stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows
-  how long what is left takes in both orders. Right-click the map to set a pin of your own or to start a route there; a marker's
+  how long what is left takes in both orders; on a narrow map the sliders in the bar open it. A place that
+  its card would cover moves aside. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
-  it invisible, and the list "Hidden" keeps all of those and brings them back.
+  it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
   territory has the color of the gang that holds it, with the number each one has at the foot of the map while
   any of it is in view (San Andreas and Saints Row 2). Unexplored parts are covered in blue, as on the game's own map (San Andreas).

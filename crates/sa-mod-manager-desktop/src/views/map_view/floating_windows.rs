@@ -8,6 +8,25 @@ pub(super) const ROUTE_BAR: &str = "map_route_bar";
 pub(super) const MARKER_CARD: &str = "map_marker_card";
 pub(super) const PIN_CARD: &str = "map_pin_card";
 
+/// Where a window of that name was drawn last. One that is closed since has a
+/// place too.
+fn place_of(context: &egui::Context, name: &str) -> Option<Rect>
+{
+    return context.memory(|memory| return memory.area_rect(egui::Id::new(name)));
+}
+
+/// Where the card of the selected place or pin lies.
+pub(super) fn card_over_map(context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Option<Rect>
+{
+    let name = match (panel.pins.selected_pin(), panel.selected_marker(map))
+    {
+        (Some(_), _) => PIN_CARD,
+        (None, Some(_)) => MARKER_CARD,
+        (None, None) => return None,
+    };
+    return place_of(context, name);
+}
+
 /// The most of the map's height the bar may take for more to stand on it. On a
 /// narrow map it has several lines.
 const MOST_OF_HEIGHT: f32 = 0.12;
@@ -24,15 +43,8 @@ impl WindowsOverMap
 {
     pub(super) fn of(context: &egui::Context, panel: &MapPanelState, map: &ShownMap) -> Self
     {
-        // The window remembers the place of one that is closed as well.
-        let card = match (panel.pins.selected_pin(), panel.selected_marker(map))
-        {
-            (Some(_), _) => Some(PIN_CARD),
-            (None, Some(_)) => Some(MARKER_CARD),
-            (None, None) => None,
-        };
-        let place = |name: &str| return context.memory(|memory| return memory.area_rect(egui::Id::new(name)));
-        return Self { route_bar: panel.route.as_ref().and_then(|_| return place(ROUTE_BAR)), card: card.and_then(place) };
+        let route_bar = panel.route.as_ref().and_then(|_| return place_of(context, ROUTE_BAR));
+        return Self { route_bar, card: card_over_map(context, panel, map) };
     }
 
     pub(super) fn all(&self) -> impl Iterator<Item = Rect>

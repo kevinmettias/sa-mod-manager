@@ -94,7 +94,7 @@ fn next_step(window: &ManagerWindow) -> NextStep
         title: format!("{profile} is ready"),
         about: format!("{}{}", if on == 1 { "One mod is on.".to_string() } else { format!("{on} mods are on.") }, last_run(window)),
         button: ("Play", StepAct::Play),
-        other: Some((Icon::Loader, "Launch options", UiTab::Run)),
+        other: Some((Icon::Sliders, "Launch options", UiTab::Run)),
     };
 }
 

@@ -44,16 +44,13 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let canvas = ui.available_rect_before_wrap();
     let response = ui.allocate_rect(canvas, egui::Sense::click_and_drag());
     let painter = ui.painter_at(canvas);
-    let Some(picture) = map.picture.clone() else
+    let (Some(picture), Some(picture_size)) = (map.picture.clone(), map.picture_size()) else
     {
         painter.rect_filled(canvas, 0.0, colors(ui).sunken);
         note(&painter, canvas.center(), Align2::CENTER_CENTER, "There is no map picture. The text on the left says why.");
         return None;
     };
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
-    let [width, height] = picture.size();
-    // cast: allow a picture side is far below what an f32 holds exactly
-    let picture_size = vec2(width as f32, height as f32);
     panel.stay_home(map, canvas, picture_size);
     let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);

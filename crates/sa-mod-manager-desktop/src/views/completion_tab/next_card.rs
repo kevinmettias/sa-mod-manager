@@ -121,9 +121,8 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> bo
     }
 
     let small = egui::FontId::proportional(theme::SMALL_SIZE);
-    // Without a scale a distance only orders the list; its figure says nothing.
-    let distance = item.place.as_ref().and_then(|place| return place.distance).filter(|_| return checklist.is_in_metres);
-    let distance = distance.map(|distance| return distance_in_words(distance, checklist.is_in_metres)).unwrap_or_default();
+    let distance = item.place.as_ref().and_then(|place| return place.distance);
+    let distance = distance.and_then(|distance| return distance_in_words(distance, checklist.is_in_metres)).unwrap_or_default();
     let distance = ui.painter().layout_no_wrap(distance, theme::strong_font(ui.style(), theme::SMALL_SIZE), colors.muted);
     let (left, right) = (tile.right() + 11.0, row.right() - distance.size().x);
     let line = |job: egui::text::LayoutJob, room: f32| {

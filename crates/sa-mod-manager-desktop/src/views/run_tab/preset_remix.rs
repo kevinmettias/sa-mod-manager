@@ -33,7 +33,7 @@ impl ManagerWindow
     pub(in crate::views) fn run_panel_preset_remix(&mut self, ui: &mut egui::Ui)
     {
         let mut take_setting: Option<String> = None;
-        fold_card(Icon::Loader, "Preset remix", "Take single settings from the copy of a mod that does not win").show(ui, |ui| {
+        fold_card(Icon::Sliders, "Preset remix", "Take single settings from the copy of a mod that does not win").show(ui, |ui| {
             told(ui, "The chosen settings are kept as patches, which run after the winner's file is written.");
             ui.horizontal(|ui| {
                 if ui
@@ -72,7 +72,7 @@ impl ManagerWindow
                             {
                                 let is_chosen = self.inputs.preset.target == target;
                                 let about = format!("{settings} settings, from {providers}");
-                                ListLine { icon: Icon::Loader, color: colors(ui).accent, title: &target, told: &about, is_chosen }.show(ui, |ui| {
+                                ListLine { icon: Icon::Sliders, color: colors(ui).accent, title: &target, told: &about, is_chosen }.show(ui, |ui| {
                                     if ui.add_enabled(!is_chosen, egui::Button::new("Use")).clicked()
                                     {
                                         self.inputs.preset.target = target.clone();

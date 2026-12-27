@@ -784,6 +784,17 @@ fn routes_take_their_speeds_in_kilometres_an_hour()
 }
 
 #[test]
+fn lengths_are_in_metres_where_the_package_says_so_or_tells_a_speed()
+{
+    let is_in_metres = |table: &str| return with_table(table).expect("the routes parse").routes.is_in_metres;
+    assert!(!is_in_metres(""));
+    assert!(is_in_metres("[routes]\nunit = \"metre\""));
+    assert!(is_in_metres("[routes]\nair_speed = 180"));
+    let refused = with_table("[routes]\nunit = \"foot\"").expect_err("refused").to_string();
+    assert!(refused.contains("foot"), "{refused}");
+}
+
+#[test]
 fn routes_refuse_roads_without_speeds_and_a_speed_of_nothing()
 {
     let without = with_table("[routes]\nroads = { codec = \"demo.roads\" }").expect_err("refused").to_string();

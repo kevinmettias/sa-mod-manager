@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2};
 use super::MapAction;
-use super::category_list::shortened_line;
+use super::category_list::{shortened_line, shortened_small};
 use super::hover_card::{hint_beside, marker_hint};
 use super::markers::look_of;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, length_in_words, time_in_words, way_in_words};
@@ -43,7 +43,10 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // The rows end before the scroll bar.
             ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
-            ui.label(theme::muted(ui, way_in_words(map, route.left())));
+            if let Some(way) = way_in_words(map, route.left())
+            {
+                ui.label(theme::muted(ui, way));
+            }
         });
     });
     let has_moved_on = has_moved_on(ui, route);
@@ -157,10 +160,10 @@ fn stop_row(
         leaves_out = icon_button(&mut corner, Icon::Close, "Leave this stop out").clicked();
         right = button.left() - 4.0;
     }
-    if let Some(leg) = stop.leg
+    if let Some((leg, length)) = stop.leg.and_then(|leg| return Some((leg, length_in_words(map, leg.length)?)))
     {
         let ink = if is_next { colors.text } else { colors.muted };
-        let length = ui.painter().layout_no_wrap(length_in_words(map, leg.length), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
+        let length = ui.painter().layout_no_wrap(length, theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
         let mut widest = length.size().x;
         ui.painter().galley(pos2(right - length.size().x, row.top() + 6.0), length, ink);
         if let Some(seconds) = leg.seconds
@@ -179,18 +182,16 @@ fn stop_row(
     }
     let title = shortened_line(ui, name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 5.0), title, ink);
-    let below = Rect::from_min_max(pos2(left, row.center().y + 2.0), pos2(right, row.bottom()));
-    let painter = ui.painter().with_clip_rect(below.intersect(ui.clip_rect()));
-    let words = painter.layout_no_wrap(about(map, stop, marker), egui::FontId::proportional(theme::TINY_SIZE + 0.5), colors.faint);
-    painter.galley(below.min, words, colors.faint);
+    let words = shortened_small(ui, &about(map, stop, marker), right - left, colors.faint);
+    ui.painter().galley(pos2(left, row.center().y + 2.0), words, colors.faint);
     hint_beside(&response, |ui| {
         if let Some(marker) = marker
         {
             marker_hint(ui, map, marker, None);
         }
-        if stop.standing == StopStanding::Ahead
+        if let Some(way) = way_in_words(map, stop.way).filter(|_| return stop.standing == StopStanding::Ahead)
         {
-            ui.label(theme::muted(ui, format!("{} until there", way_in_words(map, stop.way))));
+            ui.label(theme::muted(ui, format!("{way} until there")));
         }
     });
     return (response, leaves_out);

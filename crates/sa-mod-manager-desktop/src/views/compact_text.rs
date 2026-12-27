@@ -24,15 +24,13 @@ pub(super) fn clip_text(text: &str, max: usize) -> String
     };
 }
 
-/// `340 m` or `1.6 km`, and the bare number where nobody says what it counts.
-pub(super) fn distance_in_words(length: f64, is_in_metres: bool) -> String
+/// `340 m` or `1.6 km`. Nothing where nobody says what the number counts: it
+/// can order a list, and tells the reader nothing.
+pub(super) fn distance_in_words(length: f64, is_in_metres: bool) -> Option<String>
 {
-    return match length
-    {
-        _ if !is_in_metres => format!("{length:.0}"),
-        _ if length < 995.0 => format!("{:.0} m", (length / 10.0).round() * 10.0),
-        _ => format!("{:.1} km", length / 1000.0),
-    };
+    return is_in_metres.then(|| {
+        return if length < 995.0 { format!("{:.0} m", (length / 10.0).round() * 10.0) } else { format!("{:.1} km", length / 1000.0) };
+    });
 }
 
 #[cfg(test)]
