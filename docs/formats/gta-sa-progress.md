@@ -385,6 +385,18 @@ joined into roads that run from crossing to crossing.
 The files say nothing about speed. `[routes] speeds` in `world-map.toml` holds what a quick driver keeps up on
 such a road: an assumption, and only its proportions decide whether a detour over a highway is faster.
 
+## Gang territory and explored squares
+
+- **Who holds a zone.** `zone.pop[n]` has a strength for each gang: `gang_0` Ballas, `gang_1` Grove Street, `gang_2`
+  Vagos. The map gives a zone to Grove Street when the checklist counts it as held, and otherwise to the strongest
+  rival. While gang wars are closed nothing counts, and the strongest of the three has it. The gangs' colors are the
+  game's own (`CGangWars::GetGangColor`: `C800C8`, `46C800`, `FFC800`).
+- **Outlines:** `gta-sa.territory-areas` gives the box of each zone in `data/info.zon`, by its name in small letters.
+- **Explored squares:** `zone.fog` holds 10 by 10 squares of 600 units, which the pause map covers until CJ has been in
+  them. Square `n` is column `n / 10` from the west and row `n % 10` from the north
+  (`CTheZones::GetCurrentZoneLockedOrUnlocked`). `zone.opened_map_sectors` is how many are set. *Verified on a save of
+  2026-12-27: 21 are set, 21 is the number stored, all of them lie around Los Santos, and CJ stands in one of them.*
+
 ## Closed areas
 
 `gta-sa.closed-areas` gives the outlines of what the story has not opened, and of the military zones. No

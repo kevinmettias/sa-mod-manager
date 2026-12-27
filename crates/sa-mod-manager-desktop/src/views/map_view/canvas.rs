@@ -4,6 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels};
+use super::ground_overlays::{draw_turf, draw_unseen, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{draw_district_names, note};
@@ -46,7 +47,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         note(&painter, canvas.center(), Align2::CENTER_CENTER, "There is no map picture. The text on the left says why.");
         return None;
     };
-    let look = MapLook::of(panel.original_colors, ui.visuals().dark_mode);
+    let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
     // The sea around an island goes on to the edges of the window.
     painter.rect_filled(canvas, 0.0, picture.edge().map_or(colors(ui).sunken, |edge| return look.graded(edge)));
     let [width, height] = picture.size();
@@ -59,6 +60,14 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let placed = shown.placed(canvas, picture_size);
     draw_tiles(&painter, panel, &picture, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
+    if panel.unseen_covered
+    {
+        draw_unseen(&painter, &map.unseen, placed);
+    }
+    if !panel.turf_hidden
+    {
+        draw_turf(&painter, &map.turf, placed);
+    }
     if !panel.closed_hidden
     {
         draw_closed_areas(&painter, &map.closed, placed);
@@ -145,13 +154,17 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if let Some(place) = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)))
     {
-        place_note(&painter, map, canvas, place);
+        place_note(&painter, panel, map, canvas, place);
     }
     if let Some((point, text)) = player
     {
         note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
     }
     top_note(&painter, panel, map, canvas);
+    if let Some(territories) = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden)
+    {
+        turf_legend(ui, &painter, territories, canvas);
+    }
     hover_text(&response, panel, map, &marks, under);
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)])
     {
@@ -224,7 +237,7 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
 }
 
 /// Where the pointer is in the game's world, in the lower left corner.
-fn place_note(painter: &egui::Painter, map: &ShownMap, canvas: Rect, place: [f64; 2])
+fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, place: [f64; 2])
 {
     let [x, y] = place;
     let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.bottom() - OVERLAY_MARGIN);
@@ -233,11 +246,13 @@ fn place_note(painter: &egui::Painter, map: &ShownMap, canvas: Rect, place: [f64
         Some(district) => format!("{district}   {x:.0}, {y:.0}"),
         None => format!("{x:.0}, {y:.0}"),
     };
-    let plate = note(painter, corner, Align2::LEFT_BOTTOM, &text);
-    if let Some(area) = map.model.closed_at(place)
+    let mut plate = note(painter, corner, Align2::LEFT_BOTTOM, &text);
+    let turf = if panel.turf_hidden { None } else { turf_note(map, place) };
+    let closed = map.model.closed_at(place);
+    let closed = closed.map(|area| return format!("{} {}: {}", area.name, area.end_in_words(), area.effect_in_words()));
+    for text in turf.into_iter().chain(closed)
     {
-        let text = format!("{} {}: {}", area.name, area.end_in_words(), area.effect_in_words());
-        note(painter, pos2(plate.left(), plate.top() - 6.0), Align2::LEFT_BOTTOM, &text);
+        plate = note(painter, pos2(plate.left(), plate.top() - 6.0), Align2::LEFT_BOTTOM, &text);
     }
 }
 

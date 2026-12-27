@@ -4,13 +4,15 @@
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
-use super::closed_areas::{danger_color, danger_word};
+use super::closed_areas::closed_legend;
+use super::ground_overlays::UNSEEN;
 use super::keys::KEYS_HINT;
+use super::super::compact_text::as_sentence;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
+use super::super::cards::overline;
 use super::super::state_marks::{Standing, legend_entry};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, ShownMap};
-use crate::capabilities::world_map::Danger;
+use super::super::super::window::{MapPanelState, ShownMap, gang_color};
 
 pub(super) const OVERLAY_MARGIN: f32 = 12.0;
 
@@ -98,6 +100,53 @@ pub(super) fn corner_buttons(
     return action;
 }
 
+/// What can be laid over the map, each with its colours: only what this game and
+/// this save have.
+fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+{
+    let turf = map.model.territories.as_ref().filter(|_| return !map.turf.is_empty());
+    let explored = map.model.explored.as_ref();
+    if turf.is_none() && explored.is_none() && map.closed.is_empty()
+    {
+        return;
+    }
+    overline(ui, "Over the map");
+    if let Some(territories) = turf
+    {
+        let mut is_drawn = !panel.turf_hidden;
+        switch_line(ui, &mut is_drawn, "Gang territory").on_hover_text("Which gang holds each part of the city in this save");
+        panel.turf_hidden = !is_drawn;
+        for (gang, count) in territories.counts().into_iter().filter(|_| return is_drawn)
+        {
+            let whose = if gang.is_yours { ", yours" } else { "" };
+            legend_entry(ui, gang_color(gang.color), &format!("{}: {count}{whose}", gang.name));
+        }
+        if let Some(reason) = territories.not_counted.as_ref().filter(|_| return is_drawn)
+        {
+            ui.add(egui::Label::new(theme::muted(ui, as_sentence(reason))).wrap());
+        }
+    }
+    if let Some(explored) = explored
+    {
+        switch_line(ui, &mut panel.unseen_covered, "Unexplored parts").on_hover_text("Covers what you have not been to, as the game's own map does");
+        if panel.unseen_covered
+        {
+            legend_entry(ui, UNSEEN, &format!("Not explored yet: {} of {} squares", map.unseen.squares.len(), explored.seen.len()));
+        }
+    }
+    if !map.closed.is_empty()
+    {
+        let mut is_drawn = !panel.closed_hidden;
+        switch_line(ui, &mut is_drawn, "Closed and guarded areas").on_hover_text("Where the police hunts you at this point of the story, or roads are barred");
+        panel.closed_hidden = !is_drawn;
+        for (color, meaning) in closed_legend(&map.closed).into_iter().filter(|_| return is_drawn)
+        {
+            legend_entry(ui, color, meaning);
+        }
+    }
+    ui.add_space(6.0);
+}
+
 /// The button that opens what is drawn on the map, and what the marks mean.
 fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
 {
@@ -108,47 +157,45 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     {
         ui.memory_mut(|memory| memory.toggle_popup(id));
     }
+    if std::mem::take(&mut panel.options_wanted)
+    {
+        ui.memory_mut(|memory| memory.open_popup(id));
+    }
     // The popup lies to the left of the button, where the map is.
     let corner = pos2(button.rect.left() - PLATE_PADDING - 8.0, button.rect.bottom() + PLATE_PADDING);
     if !is_open
     {
         return;
     }
+    // A low window scrolls it.
+    let room = corner.y - ui.clip_rect().top() - 4.0 * OVERLAY_MARGIN;
     let area = egui::Area::new(id).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(corner);
     let shown = area.show(ui.ctx(), |ui| {
+        // It would keep the height it had when it was opened.
+        ui.set_max_height(room + 4.0 * OVERLAY_MARGIN);
         egui::Frame::popup(ui.style()).show(ui, |ui| {
             ui.set_width(OPTIONS_WIDTH);
-            let mut is_grouped = !panel.ungrouped;
-            switch_line(ui, &mut is_grouped, "Group crowded markers")
-                .on_hover_text("Places that would cover each other are one bubble with the number of items left");
-            panel.ungrouped = !is_grouped;
-            let mut is_named = !panel.names_hidden;
-            ui.add_enabled_ui(!map.districts.is_empty(), |ui| {
-                switch_line(ui, &mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
-            });
-            panel.names_hidden = !is_named;
-            if !map.closed.is_empty()
-            {
-                let mut is_drawn = !panel.closed_hidden;
-                switch_line(ui, &mut is_drawn, "Closed and guarded areas")
-                    .on_hover_text("Where the police hunts you at this point of the story, or roads are barred");
-                panel.closed_hidden = !is_drawn;
-            }
-            switch_line(ui, &mut panel.original_colors, "The map's own colours")
-                .on_hover_text("Without it the picture is dimmed, so markers and names stand out");
-            ui.separator();
-            for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
-            {
-                legend_entry(ui, standing.color(), standing.word());
-            }
-            ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
-            for danger in [Danger::Barred, Danger::Police, Danger::Caution]
-            {
-                if map.closed.iter().any(|shape| return shape.area.danger == danger)
+            egui::ScrollArea::vertical().max_height(room).show(ui, |ui| {
+                overlay_switches(ui, panel, map);
+                overline(ui, "The map");
+                let mut is_grouped = !panel.ungrouped;
+                switch_line(ui, &mut is_grouped, "Group crowded markers")
+                    .on_hover_text("Places that would cover each other are one bubble with the number of items left");
+                panel.ungrouped = !is_grouped;
+                let mut is_named = !panel.names_hidden;
+                ui.add_enabled_ui(!map.districts.is_empty(), |ui| {
+                    switch_line(ui, &mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
+                });
+                panel.names_hidden = !is_named;
+                switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
+                ui.add_space(6.0);
+                overline(ui, "Markers");
+                for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
                 {
-                    legend_entry(ui, danger_color(danger), danger_word(danger));
+                    legend_entry(ui, standing.color(), standing.word());
                 }
-            }
+                ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
+            });
         });
     });
     let is_outside = shown.response.clicked_elsewhere() && !button.clicked();

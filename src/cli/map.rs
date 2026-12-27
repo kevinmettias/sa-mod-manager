@@ -167,6 +167,8 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             "categories": counts,
             "markers": markers_json,
             "players": model.players,
+            "territories": model.territories,
+            "explored": model.explored,
         }))?;
         return Ok(());
     }
@@ -196,6 +198,16 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             if player.is_start { "goes on from" } else { "saved at" },
             in_area(player.area.as_deref())
         );
+    }
+    if let Some(territories) = &model.territories
+    {
+        let counts = territories.counts();
+        let counts: Vec<String> = counts.iter().map(|(gang, count)| return format!("{} {count}", gang.name)).collect();
+        println!("territories: {}", counts.join(", "));
+    }
+    if let Some(explored) = &model.explored
+    {
+        println!("explored: {} of {} squares of the map", explored.seen_count(), explored.seen.len());
     }
     for (category, total, done, missing) in model.category_counts()
     {
@@ -619,6 +631,8 @@ position = { codec = "demo.positions" }
             unmarkable: Default::default(),
             landmarks: Default::default(),
             closed: Vec::new(),
+            territories: None,
+            explored: None,
             image: None,
             image_source_identity: None,
         };

@@ -8,7 +8,7 @@ mod positions;
 mod saves;
 
 use sa_mod_manager_game_doctors::games;
-use sa_mod_manager_volition_codecs::saints_row_2::AREA_CODEC;
+use sa_mod_manager_volition_codecs::saints_row_2::{AREA_CODEC, TERRITORY_AREA_CODEC, TERRITORY_CODEC};
 use sa_mod_manager_wasm_codec_guest::export_plugin;
 use sa_mod_manager_wasm_codec_guest::request::{operation, refuse_operation, text};
 use serde_json::Value;
@@ -25,6 +25,7 @@ fn answer(request: &Value) -> Value
     {
         "archive_format" => archives::answer(request),
         "areas" if codec_id == AREA_CODEC => areas::areas(),
+        "areas" if codec_id == TERRITORY_AREA_CODEC => areas::territories(),
         "diagnose" => games::saints_row_2(request),
         "map_image" if codec_id == MAP_CODEC => map_picture::map_image(request),
         "item_names" if codec_id == NAVPOINT_CODEC => navpoints::item_names(request),
@@ -35,6 +36,8 @@ fn answer(request: &Value) -> Value
             MAP_CODEC => map_picture::source_identity(request),
             NAVPOINT_CODEC => navpoints::source_identity(request),
             AREA_CODEC => areas::source_identity(),
+            // Outlines and middles come from the same two files.
+            TERRITORY_AREA_CODEC => positions::source_identity(TERRITORY_CODEC),
             _ => positions::source_identity(codec_id),
         },
         _ => refuse_operation(request),

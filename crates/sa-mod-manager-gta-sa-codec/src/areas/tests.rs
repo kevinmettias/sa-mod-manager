@@ -65,6 +65,17 @@ fn districts_are_the_zones_with_the_names_the_game_shows()
 }
 
 #[test]
+fn a_territory_has_the_name_of_its_zone_in_the_checklist()
+{
+    let read = |path: &str| return (path == ZONE_FILE).then(|| return ZONES.to_vec());
+    let areas = territory_areas(&read).expect("zones");
+    let names: Vec<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
+    assert_eq!(names, ["harb1", "city", "notext"], "the text file is not needed");
+    assert_eq!(areas.first().map(|area| return area.outline.len()), Some(4));
+    assert_eq!(territory_sources(), [ZONE_FILE]);
+}
+
+#[test]
 fn a_missing_or_foreign_file_is_a_reason()
 {
     let refusal = |zones: Option<&[u8]>, text: Option<Vec<u8>>| {

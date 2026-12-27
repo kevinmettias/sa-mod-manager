@@ -9,6 +9,8 @@ use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
 use super::closed::{ClosedArea, Opening, closed_in};
+use super::explored::{Explored, explored_in};
+use super::territories::{Territories, territories_in};
 use super::places::{ItemPlaces, first_names, place_items};
 use super::regions::{RegionTallies, region_name};
 use super::roads::RoadNetwork;
@@ -147,14 +149,31 @@ pub struct WorldMapModel
     /// that is not here can be.
     pub unmarkable: BTreeMap<(String, String), String>,
     pub landmarks: Arc<Landmarks>,
-    /// Where the player had better not go in this save, the worst last.
+    /// Where the player had better not go in this save. What stays closed for
+    /// good comes last, then the worst.
     pub closed: Vec<Arc<ClosedArea>>,
+    /// Who holds which part of the city, in a game with gangs that do.
+    pub territories: Option<Territories>,
+    /// Where the player has been, in a game that hides the rest of its map.
+    pub explored: Option<Explored>,
     pub image: Option<MapImage>,
     pub image_source_identity: Option<String>,
 }
 
 impl WorldMapModel
 {
+    /// Read from a save what lies over the map: what is closed, who holds which
+    /// part of the city, and where the player has been. The markers stay.
+    pub fn read_overlays(&mut self, progress: &ProgressLayout, report: &ProgressReport, annotated: &AnnotatedLayout)
+    {
+        self.closed = closed_in(&self.landmarks.closed, progress, report);
+        let territories = self.layout.territories.as_ref();
+        self.territories =
+            territories.and_then(|spec| return territories_in(spec, &self.landmarks.turf, progress, report, annotated));
+        let explored = self.layout.explored.as_ref().zip(self.layout.transform.bounds);
+        self.explored = explored.and_then(|(spec, bounds)| return explored_in(spec, bounds, annotated));
+    }
+
     /// Find one marker by package, category and item id.
     pub fn find_marker(&self, package: &str, category: &str, item: &str) -> Option<&MapMarker>
     {
@@ -338,7 +357,6 @@ pub fn load_world_map_model(
     let ground = Grounded { markers: &markers, landmarks: &landmarks };
     let players = player_places(&world_map.players, &annotated, &progress, &ground);
     let unmarkable = unmarkable_items(&progress, &annotated);
-    let closed = closed_in(&landmarks.closed, &progress, &report);
     let (image, image_source_identity) = if request.held_picture.is_some()
     {
         (None, None)
@@ -358,18 +376,22 @@ pub fn load_world_map_model(
         notes.extend(outside_picture(&world_map.transform, &markers, size));
     }
     world_map.notes.extend(notes);
-    return Ok(Some(WorldMapModel {
+    let mut model = WorldMapModel {
         package: used,
         layout: world_map,
-        progress: report,
+        progress: report.clone(),
         markers,
         players,
         unmarkable,
         landmarks: Arc::new(landmarks),
-        closed,
+        closed: Vec::new(),
+        territories: None,
+        explored: None,
         image,
         image_source_identity,
-    }));
+    };
+    model.read_overlays(&progress, &report, &annotated);
+    return Ok(Some(model));
 }
 
 /// Replace the package calibration with the user's saved pairs once at least
@@ -542,6 +564,8 @@ pub struct Landmarks
     pub(super) doors: BTreeMap<String, Vec<MarkerPosition>>,
     /// Every area that is closed at some point, or always.
     pub closed: Vec<Arc<ClosedArea>>,
+    /// The outlines of the gang territories, by the ids of their items.
+    pub(super) turf: Vec<NamedArea>,
     pub(super) roads: Option<RoadNetwork>,
 }
 
@@ -571,7 +595,13 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
         }
     }
     let closed = read_closed(context, &mut notes);
-    return Ground { markers, landmarks: Landmarks { districts, doors, closed, roads: None }, notes };
+    let turf = context.layout.territories.as_ref().map(|spec| return read_areas(context, &spec.codec));
+    let turf = turf.transpose().unwrap_or_else(|reason| {
+        notes.push(format!("No borders of the gang territories: {}", own_words(&reason)));
+        return None;
+    });
+    let landmarks = Landmarks { districts, doors, closed, turf: turf.unwrap_or_default(), roads: None };
+    return Ground { markers, landmarks, notes };
 }
 
 /// The closed areas of the map. One that cannot be read is left out with a note.

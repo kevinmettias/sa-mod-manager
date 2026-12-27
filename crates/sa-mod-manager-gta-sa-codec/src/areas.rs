@@ -41,6 +41,20 @@ pub fn map_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
     return Ok(areas);
 }
 
+/// The install file the gang territories come from.
+pub fn territory_sources() -> Vec<String>
+{
+    return vec![ZONE_FILE.to_string()];
+}
+
+/// Every zone under its own name in small letters, which is what the checklist
+/// calls a gang territory; the other zones are nobody's item.
+pub fn territory_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
+{
+    let named = |zone: &Zone| return MapArea { name: zone.name.to_ascii_lowercase(), outline: outline(zone) };
+    return Ok(zones(read)?.iter().map(named).collect());
+}
+
 fn outline(zone: &Zone) -> Vec<[f64; 2]>
 {
     let [west, south] = zone.lowest;

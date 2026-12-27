@@ -51,6 +51,25 @@ name = "Military zone"
 area = { codec = "gta-sa.closed-areas", name = "Military zone" }
 stars = 5
 
+# Who holds which part of Los Santos: the gang with the greatest strength there.
+# The checklist says when a territory is Grove Street's, as the game counts it. The
+# colors are those the game gives the gangs on its own map.
+[territories]
+category = "territories"
+outlines = { codec = "gta-sa.territory-areas" }
+gang = [
+    { name = "Grove Street Families", color = "#46C800", strength = "gang_1", yours = true },
+    { name = "Ballas", color = "#C800C8", strength = "gang_0" },
+    { name = "Los Santos Vagos", color = "#FFC800", strength = "gang_2" },
+]
+
+# The game covers the squares of its map that CJ has not been to. It keeps them
+# column by column from the west, each from the north down.
+[explored]
+array = "zone.fog"
+field = "value"
+grid = [10, 10]
+
 # Where CJ is. An interior stands somewhere else than its building, so in one he
 # is at the door he came in by, which the save names by its number.
 [[player]]

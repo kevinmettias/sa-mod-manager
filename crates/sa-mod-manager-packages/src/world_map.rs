@@ -6,6 +6,7 @@
 pub mod calibration;
 mod areas;
 mod closed;
+mod explored;
 pub mod model;
 pub mod own_files;
 pub mod pins;
@@ -14,6 +15,7 @@ pub mod regions;
 pub mod roads;
 pub mod route;
 pub mod schema;
+mod territories;
 pub mod transform;
 pub mod watcher;
 #[cfg(test)]
@@ -49,9 +51,11 @@ pub struct NamedArea
 
 pub use self::areas::DistrictPlace;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
+pub use self::explored::Explored;
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
     load_world_map_model, player_places,
 };
+pub use self::territories::{Gang, Territories, Territory};
 #[cfg(test)]
 pub(crate) use self::model::Landmarks;

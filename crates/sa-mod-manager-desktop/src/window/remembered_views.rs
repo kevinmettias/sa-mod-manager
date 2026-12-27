@@ -32,12 +32,18 @@ pub(crate) struct GameView
     ungrouped: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     names_hidden: bool,
-    /// The picture has the game's own colours.
+    /// The picture is dimmed, not in the game's own colours.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
-    original_colors: bool,
+    dimmed: bool,
     /// The closed areas are not drawn.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     closed_hidden: bool,
+    /// Nor is who holds which part of the city.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    turf_hidden: bool,
+    /// What the player has not been to is covered.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    unseen_covered: bool,
     /// Routes lead into closed areas as well.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     through_closed: bool,
@@ -195,8 +201,10 @@ impl ManagerWindow
             list_folded: map.list_folded,
             ungrouped: map.ungrouped,
             names_hidden: map.names_hidden,
-            original_colors: map.original_colors,
+            dimmed: map.dimmed,
             closed_hidden: map.closed_hidden,
+            turf_hidden: map.turf_hidden,
+            unseen_covered: map.unseen_covered,
             through_closed: map.through_closed,
             travel: if map.travel == Travel::default() { String::new() } else { map.travel.id().to_string() },
             order: if map.order == StopOrder::default() { String::new() } else { map.order.id().to_string() },
@@ -219,8 +227,10 @@ impl ManagerWindow
         self.map_panel.list_folded = view.list_folded;
         self.map_panel.ungrouped = view.ungrouped;
         self.map_panel.names_hidden = view.names_hidden;
-        self.map_panel.original_colors = view.original_colors;
+        self.map_panel.dimmed = view.dimmed;
         self.map_panel.closed_hidden = view.closed_hidden;
+        self.map_panel.turf_hidden = view.turf_hidden;
+        self.map_panel.unseen_covered = view.unseen_covered;
         self.map_panel.through_closed = view.through_closed;
         self.map_panel.travel = Travel::from_id(&view.travel).unwrap_or_default();
         self.map_panel.order = StopOrder::from_id(&view.order).unwrap_or_default();

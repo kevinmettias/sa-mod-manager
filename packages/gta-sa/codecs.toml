@@ -26,6 +26,13 @@ module = "codecs.wasm"
 contract = "1.0"
 operations = ["source_identity", "areas"]
 
+# The outline of each gang territory, by the id of its checklist item.
+[[codec]]
+id = "gta-sa.territory-areas"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "areas"]
+
 [[codec]]
 id = "gta-sa.roads"
 module = "codecs.wasm"

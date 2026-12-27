@@ -7,6 +7,7 @@ use super::super::super::window::{Checklist, ManagerWindow};
 use super::super::cards::{card, heading, overline};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
+use super::super::save_picker::{origin_line, readable_name};
 use crate::capabilities::progress::{CategoryProgress, PartState};
 use crate::theme::{self, colors};
 
@@ -95,7 +96,9 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist)
             {
                 ui.label(theme::muted(ui, format!("The game itself says {text}%")));
             }
-            ui.add(egui::Label::new(theme::muted(ui, checklist.save.file_name())).truncate()).on_hover_text(&checklist.save.origin);
+            let file = checklist.save.file_name();
+            let name = readable_name(&file).map_or_else(|| return origin_line(&checklist.save), str::to_string);
+            ui.add(egui::Label::new(theme::muted(ui, name)).truncate()).on_hover_text(checklist.save.place.describe());
         });
     });
 }

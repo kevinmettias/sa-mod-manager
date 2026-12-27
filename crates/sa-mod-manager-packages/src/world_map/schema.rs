@@ -1,7 +1,9 @@
 //! The `world-map.toml` schema (G9), strictly parsed with no game knowledge.
 
 use crate::prelude::*;
+use super::explored::{ExploredSchema, ExploredSpec, parse_explored};
 use super::roads::Speeds;
+use super::territories::{TerritoriesSchema, TerritorySpec, parse_territories};
 use super::{MarkerPosition, NamedArea};
 
 /// Where the map image comes from.
@@ -161,6 +163,8 @@ pub struct WorldMapLayout
     pub areas: Option<AreaSource>,
     pub players: Vec<PlayerSpec>,
     pub closed: Vec<ClosedSpec>,
+    pub territories: Option<TerritorySpec>,
+    pub explored: Option<ExploredSpec>,
     pub routes: RoutesSpec,
     /// What this map lacks and why, in sentences for the user: the package's
     /// own `no_markers`, and what loading the map on this install found.
@@ -184,6 +188,8 @@ struct WorldMapFile
     players: Vec<PlayerSchema>,
     #[serde(default)]
     closed: Vec<ClosedSchema>,
+    territories: Option<TerritoriesSchema>,
+    explored: Option<ExploredSchema>,
     #[serde(default)]
     routes: RoutesSchema,
 }
@@ -374,6 +380,8 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         });
     }
     let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
+    let has_bounds = transform.bounds.is_some();
+    let explored = parsed.explored.map(|explored| return parse_explored(explored, has_bounds));
     return Ok(WorldMapLayout {
         image,
         transform,
@@ -382,6 +390,8 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         areas: parsed.areas.map(parse_areas).transpose()?,
         players: parse_players(parsed.players)?,
         closed: parsed.closed.into_iter().map(parse_closed).collect::<Result<_, _>>()?,
+        territories: parsed.territories.map(parse_territories).transpose()?,
+        explored: explored.transpose()?,
         routes: parse_routes(parsed.routes)?,
         notes,
     });

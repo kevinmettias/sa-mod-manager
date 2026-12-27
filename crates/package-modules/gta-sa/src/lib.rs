@@ -22,6 +22,7 @@ use serde_json::Value;
 const RADAR_CODEC: &str = "gta-sa.radar-tiles";
 const AREA_CODEC: &str = "gta-sa.areas";
 const CLOSED_AREA_CODEC: &str = "gta-sa.closed-areas";
+const TERRITORY_AREA_CODEC: &str = "gta-sa.territory-areas";
 const ROAD_CODEC: &str = "gta-sa.roads";
 
 export_plugin!(answer);
@@ -41,6 +42,7 @@ fn answer(request: &Value) -> Value
         "map_image" if text(request, "codec_id") == RADAR_CODEC => radar_tiles::map_image(radar_grid(request)),
         "areas" if text(request, "codec_id") == AREA_CODEC => areas::areas(),
         "areas" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_areas(),
+        "areas" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territories(),
         "roads" if text(request, "codec_id") == ROAD_CODEC => roads::roads(),
         "marker_positions" if is_barrier_codec(text(request, "codec_id")) =>
         {
@@ -53,6 +55,7 @@ fn answer(request: &Value) -> Value
         }
         "source_identity" if text(request, "codec_id") == AREA_CODEC => areas::source_identity(),
         "source_identity" if text(request, "codec_id") == CLOSED_AREA_CODEC => areas::closed_source_identity(),
+        "source_identity" if text(request, "codec_id") == TERRITORY_AREA_CODEC => areas::territory_source_identity(),
         "source_identity" if text(request, "codec_id") == ROAD_CODEC => roads::source_identity(),
         "source_identity" if is_barrier_codec(text(request, "codec_id")) =>
         {

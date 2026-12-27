@@ -233,6 +233,12 @@ The items outside every hood have no area: the six races on the water, seven sec
 areas, four barnstorming stunts and a few CDs, two with the stock files and eight with
 Gentlemen of the Row's, which also has a crib on a yacht.
 
+### Hoods as gang territory
+
+`saints-row-2.territory-areas` gives the same borders by the hoods' own names, which are the ids of the checklist's
+territories. The four parts under the streets are left out. `owner` in the hood's record of the save is the number of
+the team that has it.
+
 ## The string tables, `.le_strings`
 
 *Verified on `static_US.le_strings` in `patch.vpp_pc`: all 12,309 entries sit in

@@ -64,6 +64,12 @@ impl ClosedArea
         };
     }
 
+    /// Nothing in the story opens it.
+    pub fn is_for_good(&self) -> bool
+    {
+        return self.until.is_none();
+    }
+
     pub fn contains(&self, place: [f64; 2]) -> bool
     {
         return self.outlines.iter().any(|outline| return is_inside(outline, place));
@@ -103,13 +109,13 @@ impl ClosedArea
     }
 }
 
-/// Those of a map's closed areas that are closed in one save, the worst last:
-/// they are drawn over the others.
+/// Those of a map's closed areas that are closed in one save. The later ones are
+/// drawn over the others: what never opens over what the story opens, the worst last.
 pub fn closed_in(areas: &[Arc<ClosedArea>], progress: &ProgressLayout, report: &ProgressReport) -> Vec<Arc<ClosedArea>>
 {
     let mut closed: Vec<Arc<ClosedArea>> =
         areas.iter().filter(|area| return area.is_closed_in(progress, report)).cloned().collect();
-    closed.sort_by_key(|area| return area.danger);
+    closed.sort_by_key(|area| return (area.is_for_good(), area.danger));
     return closed;
 }
 

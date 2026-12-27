@@ -11,7 +11,7 @@ pub const AREA_CODEC: &str = "saints-row-2.areas";
 
 /// The streets lie above this height everywhere. The caverns, the mall, the old
 /// town and the base under the city have their floors at -100 and below.
-const BELOW_THE_STREETS: f64 = -60.0;
+pub(super) const BELOW_THE_STREETS: f64 = -60.0;
 /// Half a side of the box drawn around a place under the streets, in metres.
 const BOX_REACH: f64 = 1.0;
 

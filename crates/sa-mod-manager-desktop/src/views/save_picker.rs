@@ -1,12 +1,15 @@
 //! The row above the checklist and the map that says which save they show, and
-//! lets the user read another one without typing a path.
+//! lets the user read another one without typing a path. A game that names its
+//! saves by number is no help there, so such a save goes by its time.
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Sense, pos2, vec2};
 use super::super::window::{ManagerWindow, SaveLabel, SavePlace};
 use super::cards::overline;
-use super::human_datetime;
+use crate::prelude::local_datetime;
 use super::icons::{ICON_SIDE, Icon, icon_button};
+use super::compact_text::as_sentence;
 use super::mod_tile::cut;
+use super::moments::ago;
 use super::toolbar::bar_title;
 use crate::theme::{self, colors};
 use std::path::PathBuf;
@@ -43,8 +46,34 @@ pub(super) struct PickerStatus<'a>
 struct OfferedSave
 {
     name: String,
-    when: String,
+    /// When it was written, in seconds since 1970; 0 when nobody knows.
+    unix: u64,
     place: SavePlace,
+}
+
+impl OfferedSave
+{
+    /// Its name and its time, each said once.
+    fn line(&self) -> [String; 2]
+    {
+        let time = if self.unix == 0 { String::new() } else { ago(self.unix) };
+        return match readable_name(&self.name)
+        {
+            Some(name) => [name.to_string(), if self.unix == 0 { time } else { local_datetime(self.unix) }],
+            None if self.unix == 0 => [self.name.clone(), time],
+            None => [local_datetime(self.unix), time],
+        };
+    }
+}
+
+/// The most letters a name has that a person gave or the game shows.
+const LONGEST_NAME: usize = 28;
+
+/// The name of a save file when it says something to the user: Saints Row 2 writes
+/// thirty digits.
+pub(super) fn readable_name(name: &str) -> Option<&str>
+{
+    return (name.chars().count() <= LONGEST_NAME).then_some(name);
 }
 
 impl ManagerWindow
@@ -54,7 +83,7 @@ impl ManagerWindow
     {
         let files = self.save_panel.files.iter();
         let offered = files.map(|save| {
-            return OfferedSave { name: save.name.clone(), when: human_datetime(save.mtime_unix), place: SavePlace::File(PathBuf::from(&save.path)) };
+            return OfferedSave { name: save.name.clone(), unix: save.mtime_unix, place: SavePlace::File(PathBuf::from(&save.path)) };
         });
         return offered.collect();
     }
@@ -69,8 +98,8 @@ impl ManagerWindow
         };
         let saves = history.revisions.iter().flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)));
         let offered = saves.take(LISTED_SET_SAVES).map(|(revision, save)| {
-            let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
-            return OfferedSave { name: save.save.file_name().to_string(), when: human_datetime(when), place: SavePlace::InSet(save.save.clone()) };
+            let unix = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
+            return OfferedSave { name: save.save.file_name().to_string(), unix, place: SavePlace::InSet(save.save.clone()) };
         });
         return Some((history.set.clone(), offered.collect()));
     }
@@ -78,8 +107,17 @@ impl ManagerWindow
     pub(super) fn save_picker(&mut self, ui: &mut egui::Ui, status: &PickerStatus<'_>)
     {
         let mut choice = None;
+        let shown_place = self.save_source.picked().or(status.shown.map(|save| return &save.place));
+        let offered = shown_place.and_then(|place| {
+            let set_saves = self.set_saves().map(|(_, saves)| return saves).unwrap_or_default();
+            return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
+        });
         ui.horizontal(|ui| {
-            let title = bar_title(ui, "Save", &picked_text(self.save_source.picked(), status.shown));
+            let name = offered.as_ref().map_or_else(|| return picked_text(self.save_source.picked(), status.shown), |save| {
+                let [name, _] = save.line();
+                return name;
+            });
+            let title = bar_title(ui, "Save", &name);
             let menu = ui.menu_button(title, |ui| choice = self.save_menu(ui));
             menu.response.on_hover_text("Choose which save is shown");
             if icon_button(ui, Icon::Reload, "Read the save and the game's files again").clicked()
@@ -93,11 +131,10 @@ impl ManagerWindow
             }
             else if let Some(save) = status.shown
             {
-                let origin = save.origin.as_str();
-                let mut letters = origin.chars();
+                let time = offered.as_ref().filter(|save| return save.unix != 0).map(|save| return ago(save.unix));
                 // The origin is written to stand in a sentence; here it stands alone.
-                let told = letters.next().map(|first| return first.to_uppercase().chain(letters).collect::<String>()).unwrap_or_default();
-                ui.add(egui::Label::new(theme::muted(ui, told)).truncate()).on_hover_text(save.place.describe());
+                let told: Vec<String> = [Some(origin_line(save)), time].into_iter().flatten().collect();
+                ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate()).on_hover_text(save.place.describe());
             }
         });
         match choice
@@ -139,7 +176,8 @@ impl ManagerWindow
                 overline(ui, &name);
                 for save in saves
                 {
-                    if save_line(ui, &save.name, &save.when, picked == Some(&save.place)).clicked()
+                    let [name, when] = save.line();
+                    if save_line(ui, &name, &when, picked == Some(&save.place)).on_hover_text(&save.name).clicked()
                     {
                         choice = Some(SaveChoice::Save(save.place));
                     }
@@ -186,6 +224,12 @@ fn save_line(ui: &mut egui::Ui, name: &str, when: &str, is_picked: bool) -> egui
     return response.on_hover_cursor(egui::CursorIcon::PointingHand);
 }
 
+/// Why this save is shown, to stand by itself: `Newest save in the game's save folder`.
+pub(super) fn origin_line(save: &SaveLabel) -> String
+{
+    return as_sentence(&save.origin.replace('`', "")).trim_end_matches('.').to_string();
+}
+
 fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
 {
     if let Some(name) = picked.and_then(|place| return place.path().file_name().map(std::ffi::OsStr::to_os_string))
@@ -193,4 +237,27 @@ fn picked_text(picked: Option<&SavePlace>, shown: Option<&SaveLabel>) -> String
         return name.to_string_lossy().into_owned();
     }
     return shown.map_or_else(|| return "The newest".to_string(), |save| return save.file_name());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn line(name: &str, unix: u64) -> [String; 2]
+    {
+        return OfferedSave { name: name.to_string(), unix, place: SavePlace::File(PathBuf::from(name)) }.line();
+    }
+
+    #[test]
+    fn a_save_is_named_by_its_file_or_by_its_time()
+    {
+        let time = local_datetime(1_800_000_000);
+        assert_eq!(line("GTASAsf1.b", 1_800_000_000), ["GTASAsf1.b".to_string(), time.clone()]);
+        let digits = "0123456789".repeat(3);
+        let [name, _] = line(&digits, 1_800_000_000);
+        assert_eq!(name, time, "thirty digits say nothing");
+        assert_eq!(line(&digits, 0), [digits.clone(), String::new()], "until nothing else is known");
+        assert_eq!(line("GTASAsf1.b", 0), ["GTASAsf1.b".to_string(), String::new()]);
+    }
 }

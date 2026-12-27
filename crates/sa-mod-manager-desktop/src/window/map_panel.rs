@@ -6,6 +6,7 @@ use super::{BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
 use super::map_camera::{Glide, MapCamera};
 use super::map_closed::{ClosedShape, closed_shapes};
+use super::map_overlays::{TurfShape, UnseenGround, turf_shapes, unseen_ground};
 use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
@@ -16,7 +17,7 @@ use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_cali
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Danger, Grounded, MapMarker, WorldMapModel, calibration, closed_in, load_world_map_model, player_places,
+    Danger, Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, Travel};
@@ -85,6 +86,9 @@ pub(crate) struct ShownMap
     pub(crate) districts: Arc<Vec<DistrictLabel>>,
     /// What is closed in this save, as it lies on the picture.
     pub(crate) closed: Arc<Vec<ClosedShape>>,
+    /// Who holds which part of the city, in the same way.
+    pub(crate) turf: Arc<Vec<TurfShape>>,
+    pub(crate) unseen: Arc<UnseenGround>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
 }
@@ -144,6 +148,8 @@ impl ShownMap
             transform: None,
             districts: Arc::default(),
             closed: Arc::default(),
+            turf: Arc::default(),
+            unseen: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -164,7 +170,15 @@ impl ShownMap
             return Some(DistrictLabel { name: district.name, middle: self.place_of(district.middle)?, size: size.abs() });
         });
         self.districts = Arc::new(labels.collect());
+        self.lay_overlays();
+    }
+
+    /// Put what the save says about the ground onto the picture.
+    fn lay_overlays(&mut self)
+    {
         self.closed = Arc::new(closed_shapes(self));
+        self.turf = Arc::new(turf_shapes(self));
+        self.unseen = Arc::new(unseen_ground(self));
     }
 
     /// Whether the markers are those of this checklist. Games that share a
@@ -198,7 +212,7 @@ impl ShownMap
         let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
         model.players =
             player_places(&model.layout.players, &checklist.data.annotated, &checklist.data.progress, &ground);
-        model.closed = closed_in(&model.landmarks.closed, &checklist.data.progress, &checklist.report);
+        model.read_overlays(&checklist.data.progress, &checklist.report, &checklist.data.annotated);
         model.unmarkable = checklist.unmarkable;
         model.progress = checklist.report;
         let mut map = Self {
@@ -208,9 +222,11 @@ impl ShownMap
             transform: self.transform,
             districts: self.districts.clone(),
             closed: Arc::default(),
+            turf: Arc::default(),
+            unseen: Arc::default(),
             files_root: self.files_root.clone(),
         };
-        map.closed = Arc::new(closed_shapes(&map));
+        map.lay_overlays();
         return map;
     }
 
@@ -361,8 +377,10 @@ pub(crate) struct MapPanelState
     pub(crate) ungrouped: bool,
     /// The names of the districts are not written on the map.
     pub(crate) names_hidden: bool,
-    /// The picture is drawn in the game's own colours, not in calmer ones.
-    pub(crate) original_colors: bool,
+    /// The picture is drawn dimmed, not in the game's own colours.
+    pub(crate) dimmed: bool,
+    /// Open what is drawn on the map with the next frame.
+    pub(crate) options_wanted: bool,
     pub(crate) calibrating: bool,
     /// The user's own pins and notes.
     pub(crate) pins: PinBoard,
@@ -376,6 +394,10 @@ pub(crate) struct MapPanelState
     pub(crate) through_closed: bool,
     /// The closed areas are not drawn over the map.
     pub(crate) closed_hidden: bool,
+    /// Nor is who holds which part of the city.
+    pub(crate) turf_hidden: bool,
+    /// What the player has not been to is covered, as on the game's own map.
+    pub(crate) unseen_covered: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
     /// Plan a route from where the player saved as soon as the map is read.

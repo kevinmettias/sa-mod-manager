@@ -1,5 +1,8 @@
 //! Unix timestamps as readable UTC datetimes, via Howard Hinnant's civil-from-days calendar.
 
+mod local_time;
+
+pub use local_time::local_datetime;
 
 const SECONDS_PER_MINUTE: u64 = 60;
 

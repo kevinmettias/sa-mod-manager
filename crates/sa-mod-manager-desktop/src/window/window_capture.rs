@@ -181,7 +181,10 @@ fn apply_view(
             let game_root = ui.game_root();
             ui.map_panel.pins.hide_unkept(&game_root, category, item, hiding);
         }
-        "original" => ui.map_panel.original_colors = value == "true",
+        "dimmed" => ui.map_panel.dimmed = value == "true",
+        "turf" => ui.map_panel.turf_hidden = value != "true",
+        "unexplored" => ui.map_panel.unseen_covered = value == "true",
+        "options" => ui.map_panel.options_wanted = value == "true",
         "names" => ui.map_panel.names_hidden = value != "true",
         "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",

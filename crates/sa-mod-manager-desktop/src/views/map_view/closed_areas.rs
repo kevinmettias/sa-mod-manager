@@ -1,12 +1,13 @@
-//! The parts of the map where the player is hunted or cannot go yet: a tint in
-//! the colour of how bad it is, the barriers on the roads, and a word on each.
+//! The parts of the map where the player is hunted or cannot go yet: a tint that
+//! says how long that lasts, the barriers on the roads, and a word on each.
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, pos2, vec2};
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
+use super::ground_overlays::tint_part;
 use super::lettering::covered_share;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{ClosedPart, ClosedShape};
+use super::super::super::window::{AreaPart, ClosedShape};
 use crate::capabilities::world_map::{ClosedArea, Danger};
 use std::sync::Arc;
 
@@ -35,32 +36,31 @@ const COVERED_WEIGHT: f32 = 6.0;
 /// Half the size of a barrier's mark.
 const BARRIER: f32 = 5.5;
 
-pub(super) fn danger_color(danger: Danger) -> Color32
+/// Red is for good and orange until the story opens it; a star or two is no
+/// reason to stay away, and yellow.
+pub(super) fn closed_color(area: &ClosedArea) -> Color32
 {
-    return match danger
+    return match (area.danger, area.is_for_good())
     {
-        Danger::Barred => RED,
-        Danger::Police => ORANGE,
-        Danger::Caution => YELLOW,
+        (Danger::Caution, _) => YELLOW,
+        (Danger::Police | Danger::Barred, true) => RED,
+        (Danger::Police | Danger::Barred, false) => ORANGE,
     };
 }
 
-/// What the colour means, for the legend.
-pub(super) fn danger_word(danger: Danger) -> &'static str
+/// What the colours of these areas mean, for the legend.
+pub(super) fn closed_legend(shapes: &[ClosedShape]) -> Vec<(Color32, &'static str)>
 {
-    return match danger
-    {
-        Danger::Barred => "Closed: roads barred, police at once",
-        Danger::Police => "Guarded: three wanted stars or more",
-        Danger::Caution => "Watched: a wanted star or two",
-    };
+    let meanings = [(ORANGE, "Closed until the story opens it"), (RED, "Always guarded"), (YELLOW, "Watched: a wanted star or two")];
+    let is_used = |color: Color32| return shapes.iter().any(|shape| return closed_color(&shape.area) == color);
+    return meanings.into_iter().filter(|(color, _)| return is_used(*color)).collect();
 }
 
 pub(super) fn draw_closed_areas(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect)
 {
     for shape in shapes
     {
-        let color = danger_color(shape.area.danger);
+        let color = closed_color(&shape.area);
         for part in seen_parts(painter, shape, placed)
         {
             draw_part(painter, part, placed, color);
@@ -68,7 +68,7 @@ pub(super) fn draw_closed_areas(painter: &egui::Painter, shapes: &[ClosedShape],
     }
 }
 
-fn seen_parts<'s>(painter: &egui::Painter, shape: &'s ClosedShape, placed: Rect) -> impl Iterator<Item = &'s ClosedPart>
+fn seen_parts<'s>(painter: &egui::Painter, shape: &'s ClosedShape, placed: Rect) -> impl Iterator<Item = &'s AreaPart>
 {
     let screen = painter.clip_rect();
     return shape.parts.iter().filter(move |part| return on_screen(placed, part.bounds).intersects(screen));
@@ -79,19 +79,9 @@ fn on_screen(placed: Rect, part: Rect) -> Rect
     return Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
 }
 
-fn draw_part(painter: &egui::Painter, part: &ClosedPart, placed: Rect, color: Color32)
+fn draw_part(painter: &egui::Painter, part: &AreaPart, placed: Rect, color: Color32)
 {
-    let points: Vec<Pos2> = part.corners.iter().map(|corner| return placed.lerp_inside(corner.to_vec2())).collect();
-    let mut tint = egui::Mesh::default();
-    for point in &points
-    {
-        tint.colored_vertex(*point, color.gamma_multiply(TINT));
-    }
-    for [one, two, three] in &part.triangles
-    {
-        tint.add_triangle(*one, *two, *three);
-    }
-    painter.add(tint);
+    let points = tint_part(painter, part, placed, color.gamma_multiply(TINT));
     painter.add(egui::Shape::closed_line(points, Stroke::new(2.0_f32, color.gamma_multiply(EDGE))));
 }
 
@@ -118,7 +108,7 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
             let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).collect();
             if let Some(plate) = label_place(part, placed, painter.clip_rect().shrink(LABEL_ROOM), size, &taken, covered)
             {
-                labels.push(ClosedLabel { plate, letters, color: danger_color(shape.area.danger) });
+                labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area) });
             }
         }
     }
@@ -127,7 +117,7 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
 
 /// Where a plate of `size` stands best on a part: whole on the screen, over no
 /// other one, under few marks, and near to the middle of the part.
-fn label_place(part: &ClosedPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<Rect>
+fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, taken: &[Rect], covered: &[Rect]) -> Option<Rect>
 {
     let best = part.name_places.first()?;
     let across = on_screen(placed, part.bounds).size().length().max(1.0);
@@ -151,7 +141,7 @@ pub(super) fn draw_closed_labels(painter: &egui::Painter, shapes: &[ClosedShape]
     {
         for barrier in &shape.barriers
         {
-            draw_barrier(painter, placed.lerp_inside(barrier.to_vec2()), danger_color(shape.area.danger));
+            draw_barrier(painter, placed.lerp_inside(barrier.to_vec2()), closed_color(&shape.area));
         }
     }
     for label in labels
@@ -192,7 +182,7 @@ fn draw_barrier(painter: &egui::Painter, point: Pos2, color: Color32)
 /// What happens in an area and for how long, on a card or in a hint.
 pub(super) fn closed_strip(ui: &mut egui::Ui, area: &ClosedArea)
 {
-    let color = danger_color(area.danger);
+    let color = closed_color(area);
     let ground = theme::mixed(colors(ui).surface, color, 0.16);
     let frame = egui::Frame::new()
         .fill(ground)
@@ -234,10 +224,14 @@ mod tests
             barriers: Vec::new(),
         };
         assert_eq!(label_of(&area), "The mainland is closed until “The Bridge”");
+        assert_eq!(closed_color(&area), ORANGE, "the story opens it");
         area.danger = Danger::Police;
         assert_eq!(label_of(&area), "The mainland: police until “The Bridge”");
         area.until = None;
         assert_eq!(label_of(&area), "The mainland: always guarded");
+        assert_eq!(closed_color(&area), RED, "nothing opens it");
+        area.danger = Danger::Caution;
+        assert_eq!(closed_color(&area), YELLOW, "a star or two");
     }
 
     #[test]
@@ -246,7 +240,7 @@ mod tests
         let screen = Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0));
         let bounds = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         let name_places = [[0.5, 0.5], [0.5, 0.4], [0.2, 0.5], [0.99, 0.5]].map(|[x, y]| return pos2(x, y)).to_vec();
-        let part = ClosedPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places };
+        let part = AreaPart { corners: Vec::new(), triangles: Vec::new(), bounds, name_places };
         let place = |taken: &[Rect], covered: &[Rect]| {
             return label_place(&part, screen, screen, vec2(200.0, 30.0), taken, covered).map(|plate| return plate.center().round());
         };

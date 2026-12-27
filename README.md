@@ -104,11 +104,15 @@ Third has a small checklist and a picture of its map.
   The other shows one city or region alone, and how much of it is done.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible, and the list "Hidden" keeps all of those and brings them back.
-  Where the story has barred the roads the map is red, where many wanted stars wait orange, and where a
-  few do yellow, until the mission that opens it. Routes keep out of the red and the orange parts.
+  Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
+  territory has the color of the gang that holds it, with the number each one has at the foot of the map (San
+  Andreas and Saints Row 2). Unexplored parts are covered in blue, as on the game's own map (San Andreas).
+  Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
+  out of both.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest.
   Markers that crowd each other are one bubble with their number, and a click on it goes closer. The eye at
-  the right edge of the map turns the bubbles and the names of the districts off, and explains the signs.
+  the right edge of the map also turns the bubbles and the names of the districts off, dims the picture, and
+  explains the signs.
 
 The checklist and the map of each game open the way you left them.
 

@@ -38,13 +38,13 @@ const BRIGHTNESS: [f32; 3] = [0.2126, 0.7152, 0.0722];
 
 impl MapLook
 {
-    pub(crate) fn of(is_original: bool, is_dark: bool) -> Self
+    pub(crate) fn of(is_dimmed: bool, is_dark: bool) -> Self
     {
-        return match (is_original, is_dark)
+        return match (is_dimmed, is_dark)
         {
-            (true, _) => Self::Original,
-            (false, true) => Self::CalmDark,
-            (false, false) => Self::CalmLight,
+            (false, _) => Self::Original,
+            (true, true) => Self::CalmDark,
+            (true, false) => Self::CalmLight,
         };
     }
 
@@ -87,7 +87,7 @@ mod tests
     {
         for (look, is_dark) in [(MapLook::CalmDark, true), (MapLook::CalmLight, false)]
         {
-            assert_eq!(MapLook::of(false, is_dark), look);
+            assert_eq!(MapLook::of(true, is_dark), look);
             let (black, white) = (look.graded(Color32::BLACK), look.graded(Color32::WHITE));
             assert!(white.g().abs_diff(black.g()) < 140, "{look:?} narrows the range");
             assert!(white.g() > black.g(), "{look:?} keeps bright things brighter");
@@ -103,7 +103,7 @@ mod tests
     fn the_games_own_colours_and_what_is_see_through_stay()
     {
         let sea = Color32::from_rgb(115, 139, 178);
-        assert_eq!(MapLook::of(true, true).graded(sea), sea);
+        assert_eq!(MapLook::of(false, true).graded(sea), sea);
         assert_eq!(MapLook::CalmDark.graded(Color32::TRANSPARENT), Color32::TRANSPARENT);
     }
 }

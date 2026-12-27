@@ -18,7 +18,7 @@ mod text_file;
 use std::fmt;
 
 pub use archive::MAIN_ARCHIVE;
-pub use areas::{MapArea, area_sources, map_areas};
+pub use areas::{MapArea, area_sources, map_areas, territory_areas, territory_sources};
 pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
 pub use closed_areas::{closed_area_sources, closed_areas};
 pub use positions::{MarkerPositions, marker_positions, position_sources};

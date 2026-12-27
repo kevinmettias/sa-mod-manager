@@ -1941,6 +1941,15 @@ An unknown field is an error in this file.
 | `[[closed]] stars` | 0 to 6 | 0 | The wanted stars the player has there at once. |
 | `[[closed]] barriers` | `{ codec = "…" }` | – | The codec that gives the places where roads are barred, with [`marker_positions`](#codec-operations). |
 | `[[closed]] note` | string | – | What else to know about it. |
+| `[territories] category` | category id | **required** in the table | The category with an item for each part of the city that gangs hold. The save has to have a record for each. |
+| `[territories] outlines` | `{ codec = "…" }` | **required** in the table | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
+| `[territories] owner` | field of the record | – | The number of the gang that holds it. |
+| `[[territories.gang]] name`, `color` | string, `#RRGGBB` | **required** in the table | A gang and its color on the map. |
+| `[[territories.gang]] yours` | true/false | false | The player's own. Exactly one is. |
+| `[[territories.gang]] owner_is` | number | **required** with `owner` | The gang's number in that field. |
+| `[[territories.gang]] strength` | field of the record | **required** without `owner` | How strong the gang is there. The strongest holds it. |
+| `[explored] array`, `field` | array path, field of an element | **required** in the table | The squares of the map the player has been to; 0 is not yet. Column by column from the west, each from the north down. |
+| `[explored] grid` | `[columns, rows]` | **required** in the table | Over the whole of `world_min` and `world_max`, which it needs. |
 | `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
 
 ```toml
@@ -1973,11 +1982,25 @@ name = "The islands"
 area = { codec = "skylark.areas", name = "Islands" }
 until = "missions/storm"
 stars = 3
+
+[territories]
+category = "districts"
+outlines = { codec = "skylark.district-areas" }
+owner = "team"
+gang = [
+    { name = "The Larks", color = "#3FA64B", owner_is = 0, yours = true },
+    { name = "The Rooks", color = "#D8322B", owner_is = 1 },
+]
+
+[explored]
+array = "map.squares"
+field = "seen"
+grid = [8, 8]
 ```
 
-An area with barriers is drawn red, one with three stars or more orange, and one with fewer yellow. It needs
-stars or barriers. Routes go around the red and the orange ones where a road does, and leave out what lies in
-them, unless the user wants to go there.
+A closed area is drawn orange when it has an `until` and red without one, or yellow when it brings only a star
+or two. It needs stars or barriers. Routes go around the red and the orange ones where a road does, and leave
+out what lies in them, unless the user wants to go there.
 
 A program that does not know `[symbols]` yet refuses this file because of it, as it does any unknown field.
 

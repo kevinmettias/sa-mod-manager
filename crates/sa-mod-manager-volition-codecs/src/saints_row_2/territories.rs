@@ -1,13 +1,33 @@
-//! Where the territories are: in the middle of the borders of their hoods.
+//! Where the territories are: the borders of their hoods, and the middle of each.
 
 use crate::prelude::*;
+use super::areas::{BELOW_THE_STREETS, NamedOutline};
 use super::cts::Navpoint;
 use super::hood_parts::{HoodPart, crossings, hood_parts, is_inside};
 
 pub const TERRITORY_CODEC: &str = "saints-row-2.territory-positions";
+pub const TERRITORY_AREA_CODEC: &str = "saints-row-2.territory-areas";
+
 /// The middle of every hood the table names and the city file has a border for.
 #[must_use]
 pub fn territory_places(city: &[u8], hoods: &[u8]) -> Vec<Navpoint>
+{
+    return middles(&named_parts(city, hoods));
+}
+
+/// The border of every hood by its name in the table. The four under the streets
+/// are left out: on a flat map they would cover the hoods above them.
+#[must_use]
+pub fn territory_areas(city: &[u8], hoods: &[u8]) -> Vec<NamedOutline>
+{
+    return named_parts(city, hoods)
+        .into_iter()
+        .filter(|part| return part.floor > BELOW_THE_STREETS)
+        .map(|part| return NamedOutline { name: part.hood, outline: part.outline })
+        .collect();
+}
+
+fn named_parts(city: &[u8], hoods: &[u8]) -> Vec<HoodPart>
 {
     let hoods = String::from_utf8_lossy(hoods);
     let names: BTreeSet<&str> = hoods
@@ -16,7 +36,7 @@ pub fn territory_places(city: &[u8], hoods: &[u8]) -> Vec<Navpoint>
         .filter_map(|rest| return Some(rest.split_once('<')?.0.trim()))
         .filter(|name| return !name.is_empty())
         .collect();
-    return middles(&hood_parts(city, &names));
+    return hood_parts(city, &names);
 }
 
 /// The middle of each hood's first part.
@@ -107,6 +127,19 @@ mod tests
                 .collect();
             assert_eq!(places, [("hood_a", [5, 10]), ("hood_b", [-2, -2])], "{before} bytes before");
         }
+    }
+
+    #[test]
+    fn a_territory_under_the_streets_has_a_place_and_no_outline()
+    {
+        let corners = [[0.0, 0.0], [10.0, 0.0], [10.0, 20.0], [0.0, 20.0]];
+        let mut city = record("street", &corners);
+        add_record(&mut city, "cavern", -110.0, &corners);
+        let hoods = b"<Name>street</Name><Name>cavern</Name>";
+        let areas = territory_areas(&city, hoods);
+        let names: Vec<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
+        assert_eq!(names, ["street"]);
+        assert_eq!(territory_places(&city, hoods).len(), 2);
     }
 
     #[test]

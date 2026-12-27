@@ -575,6 +575,28 @@ with `is_left_out`, which is neither shown nor counted. Where the save only coun
 category, such as the exports of GTA IV, no item is known to be missing; as long as some
 are, all of them have `is_perhaps_missing`, and "Only missing" and routes keep them.
 
+**Who holds what.** `[territories]` names the checklist category with an item for each
+territory, the codec that gives their outlines by the items' ids, and the gangs with their
+colors. An item's record in the save says who has it: by the number of its `owner`, or, without
+one, by the gang with the greatest `strength`. An item that is done is the player's, whatever
+the numbers say, because the game has its own rule for that. While the category does not count
+(`counts_while`), the numbers alone decide, and the window says why none counts yet.
+
+```toml
+[territories]
+category = "territories"
+outlines = { codec = "gta-sa.territory-areas" }
+gang = [
+    { name = "Grove Street Families", color = "#46C800", strength = "gang_1", yours = true },
+    { name = "Ballas", color = "#C800C8", strength = "gang_0" },
+]
+
+[explored]                       # the squares the player has been to
+array = "zone.fog"               # column by column from the west, each from the north down
+field = "value"
+grid = [10, 10]
+```
+
 **A user's own picture and places.** `<game>\.sa-mod-manager\map\map.toml` puts a
 sharper picture or places the installed game cannot give in place of the package's.
 It works for every game, stays on that PC and is never package data:

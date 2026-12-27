@@ -17,7 +17,7 @@ pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
 pub use hood_parts::{CITY_FILE, HOOD_TABLE};
 pub use start_places::{START_PLACES, StartPlaces, StartTable};
 pub use string_table::ENGLISH_TEXT;
-pub use territories::{TERRITORY_CODEC, territory_places};
+pub use territories::{TERRITORY_AREA_CODEC, TERRITORY_CODEC, territory_areas, territory_places};
 pub use vpp::{FileSource, parse_vpp_index, read_effective_file_from};
 use crate::MapImage;
 use crate::prelude::{AppError, Path};

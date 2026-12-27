@@ -106,6 +106,8 @@ fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
         unmarkable: Default::default(),
         landmarks: Default::default(),
         closed: Vec::new(),
+        territories: None,
+        explored: None,
         image: None,
         image_source_identity: None,
     };
@@ -214,6 +216,6 @@ fn an_area_is_closed_until_the_save_has_done_what_opens_it()
     ];
     let (_, progress, report) = read(&[0, 1, 0, 0]);
     let closed: Vec<String> = closed_in(&areas, &progress, &report).iter().map(|area| return area.name.clone()).collect();
-    // The worst comes last and so is drawn on top.
-    assert_eq!(closed, ["unknown", "guarded", "shut"]);
+    // What stays closed for good comes last and so is drawn on top.
+    assert_eq!(closed, ["unknown", "shut", "guarded"]);
 }

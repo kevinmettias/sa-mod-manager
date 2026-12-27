@@ -74,6 +74,8 @@ pub(crate) fn sample_map() -> ShownMap
         unmarkable: Default::default(),
         landmarks: Default::default(),
         closed: Default::default(),
+        territories: None,
+        explored: None,
         image: None,
         image_source_identity: Some("picture".to_string()),
     };
@@ -120,6 +122,33 @@ fn markers_are_filtered_by_category_state_and_name()
     panel.only_missing = false;
     panel.search = " WALL ".to_string();
     assert_eq!(names(&panel, &map), ["Harbour wall"]);
+}
+
+#[test]
+fn gang_territory_and_unseen_squares_lie_where_the_world_has_them()
+{
+    use crate::capabilities::world_map::{Explored, Gang, Territories, Territory};
+    let mut map = sample_map();
+    let square = |from: f64, to: f64| return vec![vec![[from, from], [to, from], [to, to], [from, to]]];
+    let turf = |item: &str, holder: Option<usize>, outlines: Vec<Vec<[f64; 2]>>| {
+        return Territory { item: item.to_string(), name: item.to_string(), holder, outlines };
+    };
+    let gang = |name: &str, color: [u8; 3], is_yours: bool| return Gang { name: name.to_string(), color, is_yours };
+    map.model.territories = Some(Territories {
+        category: "turf".to_string(),
+        gangs: vec![gang("Us", [0, 200, 0], true), gang("Them", [200, 0, 0], false)],
+        held: vec![turf("ours", Some(0), square(-100.0, 0.0)), turf("theirs", Some(1), square(0.0, 100.0)), turf("cave", Some(1), Vec::new())],
+        not_counted: None,
+    });
+    map.model.explored =
+        Some(Explored { columns: 2, rows: 1, seen: vec![true, false], world_min: [-100.0, -100.0], world_max: [100.0, 100.0] });
+    map.lay_overlays();
+    let drawn: Vec<bool> = map.turf.iter().map(|shape| return shape.is_yours).collect();
+    assert_eq!(drawn, [false, true], "the player's own is drawn last, and what has no outline not at all");
+    let ours = map.turf.last().and_then(|shape| return shape.parts.first()).expect("it has a part").bounds;
+    assert_eq!((ours.min, ours.max), (egui::pos2(0.0, 0.5), egui::pos2(0.5, 1.0)), "the south-west of the picture");
+    assert_eq!(map.unseen.squares.len(), 1);
+    assert_eq!(map.unseen.borders, [[egui::pos2(0.5, 1.0), egui::pos2(0.5, 0.0)]], "one line, between the two halves");
 }
 
 #[test]

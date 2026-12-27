@@ -66,6 +66,16 @@ impl ItemFields
         return found;
     }
 
+    /// Where the save holds each item of a category, by the item's id.
+    pub fn places_in(&self, category: &str) -> BTreeMap<String, String>
+    {
+        let items = self.by_place.iter().flat_map(|(place, items)| return items.iter().map(move |item| return (place, item)));
+        return items
+            .filter(|(_, item)| return item.category_id == category)
+            .map(|(place, item)| return (item.id.clone(), place.clone()))
+            .collect();
+    }
+
     /// The items that the field at `path` holds, or that the record it is part
     /// of holds.
     pub fn at(&self, path: &str) -> &[FieldItem]

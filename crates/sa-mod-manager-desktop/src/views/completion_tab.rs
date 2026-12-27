@@ -13,7 +13,7 @@ use super::super::theme;
 use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::as_sentence;
-use super::icons::{Icon, icon_button};
+use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::state_marks::CategoryLook;
@@ -55,6 +55,8 @@ enum ChecklistAction
     WantAll { items: Vec<ItemToMark>, done: bool },
     /// List only these items, with every group open.
     List(ChecklistFilter),
+    /// List what is searched for whatever has become of it.
+    ListEveryHit,
     /// List a category of a region.
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
@@ -171,7 +173,7 @@ impl ManagerWindow
                             };
                             ui.add_space(4.0);
                         }
-                        action = self.checklist_groups(ui, checklist, listed).or(action.take());
+                        action = self.checklist_groups(ui, checklist, listed, counts.of(ChecklistFilter::All)).or(action.take());
                     }
                     None =>
                     {
@@ -218,6 +220,7 @@ impl ManagerWindow
                 self.completion.region = None;
                 self.completion.search.clear();
             }
+            Some(ChecklistAction::ListEveryHit) => self.completion.filter = ChecklistFilter::All,
             Some(ChecklistAction::ListRegion(WantedList { region, category })) =>
             {
                 self.completion.region = region;
@@ -265,7 +268,8 @@ impl ManagerWindow
         }
     }
 
-    fn checklist_groups(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[ItemGroup]) -> Option<ChecklistAction>
+    /// The cards of the groups. `found` is how many items the search finds, listed or not.
+    fn checklist_groups(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[ItemGroup], found: usize) -> Option<ChecklistAction>
     {
         let mut action = None;
         let is_searching = !self.completion.search.trim().is_empty();
@@ -277,7 +281,11 @@ impl ManagerWindow
         let is_shown = |group: &&ItemGroup| return !is_picked || !group.items.is_empty() || (is_searching && group.note.is_some());
         if is_picked && !groups.iter().any(|group| return is_shown(&group))
         {
-            ui.weak(if is_searching { "Nothing is found." } else { nothing_listed(filter) });
+            ui.weak(if is_searching { nothing_found(filter, found) } else { nothing_listed(filter).to_string() });
+            if is_searching && found > 0 && labeled_button(ui, Icon::Search, "Show what is found", Weight::Plain).clicked()
+            {
+                action = Some(ChecklistAction::ListEveryHit);
+            }
         }
         let shown: Vec<&ItemGroup> = groups.iter().filter(is_shown).collect();
         let is_open = |group: &ItemGroup| {
@@ -489,6 +497,27 @@ fn category_head(
 }
 
 /// What stands where the list has nothing to show.
+/// What a search says that finds nothing of the kind that is listed: `found` items
+/// have the name, and all of them are of another kind.
+fn nothing_found(filter: ChecklistFilter, found: usize) -> String
+{
+    let kind = match filter
+    {
+        ChecklistFilter::ToDo => "left to do",
+        ChecklistFilter::Now => "open now",
+        ChecklistFilter::Ending => "about to end",
+        ChecklistFilter::Missed => "missed",
+        ChecklistFilter::Done => "done",
+        ChecklistFilter::All => return "Nothing is found.".to_string(),
+    };
+    return match found
+    {
+        0 => "Nothing is found.".to_string(),
+        1 => format!("1 item is found, and it is not {kind}."),
+        found => format!("{found} items are found, and none of them is {kind}."),
+    };
+}
+
 fn nothing_listed(filter: ChecklistFilter) -> &'static str
 {
     return match filter
@@ -500,4 +529,18 @@ fn nothing_listed(filter: ChecklistFilter) -> &'static str
         ChecklistFilter::All => "There are no items here.",
         ChecklistFilter::Done => "Nothing done here yet.",
     };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_search_tells_what_it_found_under_the_other_filters()
+    {
+        assert_eq!(nothing_found(ChecklistFilter::ToDo, 0), "Nothing is found.");
+        assert_eq!(nothing_found(ChecklistFilter::ToDo, 10), "10 items are found, and none of them is left to do.");
+        assert_eq!(nothing_found(ChecklistFilter::Missed, 1), "1 item is found, and it is not missed.");
+    }
 }

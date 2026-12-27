@@ -3,7 +3,9 @@
 
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
-use sa_mod_manager_volition_codecs::saints_row_2::{CITY_FILE, ENGLISH_TEXT, HOOD_TABLE, Navpoint, map_areas};
+use sa_mod_manager_volition_codecs::saints_row_2::{
+    CITY_FILE, ENGLISH_TEXT, HOOD_TABLE, NamedOutline, Navpoint, map_areas, territory_areas,
+};
 use serde_json::{Value, json};
 use crate::positions::Places;
 
@@ -30,6 +32,22 @@ pub(crate) fn areas() -> Value
     {
         refuse(format!("no hood of `{HOOD_TABLE}` has a border in `{CITY_FILE}` and a name in `{ENGLISH_TEXT}`"));
     }
+    return listed(areas);
+}
+
+/// The borders by the names the checklist has for the territories.
+pub(crate) fn territories() -> Value
+{
+    let areas = territory_areas(&read_effective_file(CITY_FILE), &read_effective_file(HOOD_TABLE));
+    if areas.is_empty()
+    {
+        refuse(format!("no hood of `{HOOD_TABLE}` has a border in `{CITY_FILE}`"));
+    }
+    return listed(areas);
+}
+
+fn listed(areas: Vec<NamedOutline>) -> Value
+{
     let areas: Vec<Value> = areas
         .into_iter()
         .map(|area| return json!({ "name": area.name, "outline": area.outline }))

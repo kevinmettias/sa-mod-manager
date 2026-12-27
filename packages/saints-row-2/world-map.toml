@@ -23,6 +23,20 @@ calibration = [
 [areas]
 source = { codec = "saints-row-2.areas" }
 
+# Who holds which hood, by the number of the team in its record ("Teams" in
+# docs/formats/saints-row-2-save.md). The colors are those the gangs wear.
+[territories]
+category = "territories"
+outlines = { codec = "saints-row-2.territory-areas" }
+owner = "owner"
+gang = [
+    { name = "Third Street Saints", color = "#8A3FD1", owner_is = 0, yours = true },
+    { name = "The Brotherhood", color = "#D8322B", owner_is = 1 },
+    { name = "The Ronin", color = "#F2C021", owner_is = 2 },
+    { name = "The Sons of Samedi", color = "#3FA64B", owner_is = 3 },
+    { name = "Ultor", color = "#7F93A8", owner_is = 6 },
+]
+
 # The save has no place of the player, only the crib nearest to where it was
 # written, and that is where the game goes on ("Where the player is" in
 # docs/formats/saints-row-2-save.md).

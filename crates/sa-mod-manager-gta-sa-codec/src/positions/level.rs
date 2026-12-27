@@ -267,7 +267,7 @@ fn distance(left: [f64; 3], right: [f64; 3]) -> f64
 /// A box of the game's zone table. Zones overlap: a city holds neighbourhoods.
 pub(crate) struct Zone
 {
-    name: String,
+    pub(crate) name: String,
     pub(crate) lowest: [f64; 2],
     pub(crate) highest: [f64; 2],
     /// The text key of the name the game shows.
