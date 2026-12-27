@@ -77,12 +77,15 @@ Third has a small checklist and a picture of its map.
   at once, edits can be undone before they are saved, and "Compare" takes single values over from another save.
   The raw view shows the bytes coloured by field.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
-  district, or from where you saved outwards, and what changed since the save before.
-  "Region" is a table of what is done in each city and county, category by category; the box beside the
-  search lists and counts one region alone, so you see when Los Santos has no tag left. Tick an item
+   district, or from where you saved outwards, and what changed since the save before. `progress` also
+   says how much each category adds to the game's own percentage and which step adds the most now.
+   "Region" is a table of what is done in each city and county, category by category; the box beside the
+   search lists and counts one region alone, so you see when Los Santos has no tag left. Tick an item
   to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save of the save set, and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
+  In San Andreas and GTA V "Skills to train" says which skill to train next, the best way at this point of
+  the story, and about how long it takes to the maximum.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "By story part"
   shows what each part of the story adds; "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
@@ -115,6 +118,7 @@ cargo run -- progress --install <game> --counted          # only what the game's
 cargo run -- progress --install <game> --story            # what comes next, what ends soon and what is missed
 cargo run -- progress --install <game> --now              # only what can be done at this point of the story
 cargo run -- progress --games                             # where you are in every installed game, the last played first
+cargo run -- progress --install <game> --skills           # what to train, the best way now, and how long it takes
 cargo run -- progress --install <game> --history          # how it grew over the saves of the save set
 cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app

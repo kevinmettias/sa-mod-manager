@@ -350,6 +350,16 @@ The report gives done, missing and unknown per category, which always add up to 
 total, a reason for what is unknown, the true percentage by item and by category, and
 the game's own figure. A category that the game does not count says so in its name.
 
+**What counts yet.** A save can hold things the player had no part in: Grove Street has eleven
+districts in a new game, long before gang wars open with Doberman. `counts_while` names the field
+that says when a category counts. Until then nothing of it is done and nothing can be marked, and
+the checklist tells how many the save holds and why they wait.
+
+**What it adds.** With `adds_to_game_percent` the checklist says what the next step in a
+category adds to the game's own percentage, and names the steps that add the most for each
+item. Their sum is the figure in the save on every real save tried. Where it is another one,
+as in a save edited by a tool that left the figure as it was, `progress` tells both.
+
 **What the game counts.** A package that uses `needed_for_game_percent` (or
 `counts_toward_game_percent`) says which part of its checklist the game's own 100% needs.
 The report then has a figure for that part, and the window and the command line can leave
@@ -455,6 +465,23 @@ empty checklist to a full one, so no item can be left without a rule or be locke
 | GTA IV | 5, and one for each episode | the random characters Ivan, Cherise and Clarence |
 | GTA V | 8 | Simeon's random event; with two of the three endings, everything only Trevor or only Michael can do |
 | Saints Row 2 | 6 | nothing |
+
+### Skills (`skills.toml`)
+
+What the player's character can train is on the checklist too: 18 skills in San Andreas, eight for each of the
+three in GTA V. A skill is an item that is done at its highest level; `skills.toml` adds the ways to train it,
+what opens and closes each, and how fast it is. [Writing a package](../package-authors.md#skillstoml) has every
+field. From it, the save and the story the engine works out for each skill
+
+- the level, and its name where the game has one, such as Gangster;
+- the way that is quickest at this level and at this point of the story, with the time and the number of hits,
+  laps or visits that are left;
+- a way that is still closed when it is worth waiting for, and after which mission it opens;
+- the levels that something on the checklist asks for, such as 200 of cycling for the BMX challenge.
+
+"Train next" on the Completion page and `progress --skills` begin with what something waits for that could be
+done now. The gains are the games' own; how many hits or laps a minute brings is an estimate, so every time is
+told as "about". Saints Row 2 and GTA IV have nothing to train this way.
 
 ### Maps (`world-map.toml`)
 
