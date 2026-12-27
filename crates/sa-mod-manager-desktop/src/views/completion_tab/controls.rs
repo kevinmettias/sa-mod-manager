@@ -99,7 +99,8 @@ fn are_wide(checklist: &Checklist, regions: usize) -> bool
     return regions <= districts.len() / 2;
 }
 
-pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered<'_>, counts: &FilterCounts) -> Option<ControlClick>
+/// `has_cards` tells that there are groups to open and close.
+pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered<'_>, counts: &FilterCounts, has_cards: bool) -> Option<ControlClick>
 {
     let mut clicked = None;
     let before = (view.region.clone(), *view.grouping);
@@ -112,11 +113,12 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
             picker.show(ui, region, &offered.regions).on_hover_text("List and count only what lies in one city or region");
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            for (icon, hint, click) in [
+            let offers = [
                 (Icon::Export, "Export: write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
                 (Icon::CloseAll, "Close every group", ControlClick::CloseAll),
                 (Icon::OpenAll, "Open every group", ControlClick::OpenAll),
-            ]
+            ];
+            for (icon, hint, click) in offers.into_iter().filter(|(_, _, click)| return has_cards || *click == ControlClick::Export)
             {
                 if icon_button(ui, icon, hint).clicked()
                 {

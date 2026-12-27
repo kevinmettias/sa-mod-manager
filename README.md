@@ -108,7 +108,7 @@ checklist instead. Without a word typed, the search offers what you opened with 
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
   The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
   one opens the map there. The checklist has the same picture under its cards where they leave room for it. While
-  you search, it shows where the found items are, and an item you point at lights up on it.
+  you search, and under "Ending" and "Missed", it shows where the listed items are. An item you point at lights up on it.
   Where the list beside the map has room, "Next up" under the categories names the nearest place of each
   kind, and how far away it is where the package knows that, out of what the filters and the shown
   categories leave.

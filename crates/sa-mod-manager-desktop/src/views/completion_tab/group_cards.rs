@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, Stroke, Vec2, pos2, vec2};
 use super::listing::{EXTRA_CONTENT, EXTRA_SHORT, ItemGroup};
+use super::sections::When;
 use super::super::cards::CARD_GAP;
 use super::super::compact_text::{Piece, line_of_pieces};
 use super::super::icons::Icon;
@@ -15,10 +16,13 @@ const PADDING: f32 = 13.0;
 const TILE_SIDE: f32 = 36.0;
 const CARD_BAR: f32 = 5.0;
 
-/// The small tiles of the kinds in a group of several: how wide one is, and the
-/// room between two of them.
-const KIND_SIDE: f32 = 14.5;
-const KIND_GAP: f32 = 2.5;
+/// The tile before the name of a list that has no card.
+const LIST_TILE: f32 = 28.0;
+
+/// The small tiles of the kinds in a group of several, as shares of the tile they
+/// stand on: how wide one is, and the room between two of them.
+const KIND_SIDE: f32 = 0.4;
+const KIND_GAP: f32 = 0.07;
 /// More of them do not fit on the tile. The words that come up name them all.
 const MOST_KINDS: usize = 4;
 const KIND_LINE: f32 = 18.0;
@@ -43,7 +47,8 @@ const WITH_PERCENT: f32 = 330.0;
 #[derive(Clone)]
 pub(super) enum GroupSign<'a>
 {
-    Category(CategoryLook<'a>),
+    /// One category, and when what is left of it can be done.
+    Category(CategoryLook<'a>, When),
     /// The list of the nearest items.
     Icon(Icon),
     /// What is left in a district, a part of the story or for a person: each
@@ -77,17 +82,30 @@ impl KindLeft<'_>
     }
 }
 
+/// The tile of a category as its marks on the map are: bright where something can
+/// be done now or nothing is said, hollow where all of it waits, green when complete.
+pub(super) fn paint_category(ui: &egui::Ui, area: Rect, look: CategoryLook<'_>, when: When)
+{
+    match when
+    {
+        When::Now | When::Unsaid => look.paint_tile(ui.painter(), area),
+        When::Later | When::Missed => look.paint_later_tile(ui, area),
+        When::Done => look.paint_done_tile(ui, area),
+    }
+}
+
 /// Where the small tiles of so many kinds stand on the tile: beside each other,
 /// and from three on in two rows.
 fn places_of_kinds(tile: Rect, count: usize) -> Vec<Rect>
 {
-    let step = KIND_SIDE + KIND_GAP;
+    let side = tile.height() * KIND_SIDE;
+    let step = side + tile.height() * KIND_GAP;
     let rows = if count > 2 { 2.0 } else { 1.0 };
-    let half = vec2((step + KIND_SIDE) * 0.5, (step * (rows - 1.0) + KIND_SIDE) * 0.5);
+    let half = vec2((step + side) * 0.5, (step * (rows - 1.0) + side) * 0.5);
     let first = pos2(tile.center().x - half.x, tile.center().y - half.y);
     let cells = [[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0_f32]];
     let place = |[column, row]: [f32; 2]| {
-        return Rect::from_min_size(pos2(first.x + step * column, first.y + step * row), Vec2::splat(KIND_SIDE));
+        return Rect::from_min_size(pos2(first.x + step * column, first.y + step * row), Vec2::splat(side));
     };
     return cells.into_iter().take(count.min(MOST_KINDS)).map(place).collect();
 }
@@ -95,20 +113,21 @@ fn places_of_kinds(tile: Rect, count: usize) -> Vec<Rect>
 fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
 {
     let (painter, colors) = (ui.painter(), colors(ui));
+    let icon_side = tile.height() * 0.55;
     match sign
     {
-        GroupSign::Category(look) => look.paint_tile(painter, tile),
+        GroupSign::Category(look, when) => paint_category(ui, tile, *look, *when),
         GroupSign::Icon(icon) =>
         {
             paint_tile(painter, tile, colors.chosen);
-            icon.paint(painter, tile.center(), TILE_SIDE * 0.55, colors.accent);
+            icon.paint(painter, tile.center(), icon_side, colors.accent);
         }
         GroupSign::Kinds(kinds) => match kinds.as_slice()
         {
             [] =>
             {
                 paint_tile(painter, tile, theme::mixed(colors.surface, colors.done, 0.22));
-                Icon::Check.paint(painter, tile.center(), TILE_SIDE * 0.55, colors.done);
+                Icon::Check.paint(painter, tile.center(), icon_side, colors.done);
             }
             [only] => only.paint_tile(ui, tile),
             several =>
@@ -121,6 +140,13 @@ fn paint_sign(ui: &egui::Ui, tile: Rect, sign: &GroupSign<'_>)
             }
         },
     }
+}
+
+/// The tile before the name of a list that has no card to show it.
+pub(super) fn list_tile(ui: &mut egui::Ui, sign: &GroupSign<'_>)
+{
+    let (tile, _) = ui.allocate_exact_size(Vec2::splat(LIST_TILE), egui::Sense::hover());
+    paint_sign(ui, tile, sign);
 }
 
 /// The kinds of a group by their names, for the words that come up over it.
@@ -290,8 +316,8 @@ mod tests
     #[test]
     fn the_kinds_of_a_group_stay_on_its_tile_and_apart()
     {
-        let tile = Rect::from_min_size(pos2(20.0, 30.0), Vec2::splat(TILE_SIDE));
-        for count in 2..=7
+        let tiles = [TILE_SIDE, LIST_TILE].map(|side| return Rect::from_min_size(pos2(20.0, 30.0), Vec2::splat(side)));
+        for (tile, count) in tiles.into_iter().flat_map(|tile| return (2..=7).map(move |count| return (tile, count)))
         {
             let places = places_of_kinds(tile, count);
             assert_eq!(places.len(), count.min(MOST_KINDS));

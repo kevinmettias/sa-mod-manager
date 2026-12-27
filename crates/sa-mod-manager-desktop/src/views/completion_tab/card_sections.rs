@@ -15,20 +15,6 @@ pub(super) struct CardSection<'a>
     pub(super) groups: Vec<&'a ItemGroup>,
 }
 
-fn when_of(group: &ItemGroup) -> When
-{
-    if group.done >= group.total
-    {
-        return When::Done;
-    }
-    return match (group.open.now, group.open.now_in_words())
-    {
-        (0, Some(_)) => When::Later,
-        (0, None) => When::Unsaid,
-        _ => When::Now,
-    };
-}
-
 fn head_of(when: When) -> SectionHead
 {
     let text = match when
@@ -45,7 +31,7 @@ fn head_of(when: When) -> SectionHead
 /// that the order itself says something, as that of the story does.
 pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, is_ordered: bool) -> Vec<CardSection<'a>>
 {
-    let mut found: Vec<When> = groups.iter().map(|group| return when_of(group)).collect();
+    let mut found: Vec<When> = groups.iter().map(|group| return group.when()).collect();
     found.sort_unstable();
     found.dedup();
     if is_ordered || found.len() < 2 || groups.len() <= columns.saturating_mul(ROWS_WITHOUT_HEADINGS)
@@ -53,7 +39,7 @@ pub(super) fn card_sections<'a>(groups: Vec<&'a ItemGroup>, columns: usize, is_o
         return vec![CardSection { head: None, groups }];
     }
     let section = |when: When| {
-        let together = groups.iter().copied().filter(|group| return when_of(group) == when).collect();
+        let together = groups.iter().copied().filter(|group| return group.when() == when).collect();
         return CardSection { head: Some(head_of(when)), groups: together };
     };
     return found.into_iter().map(section).collect();

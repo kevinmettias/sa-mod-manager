@@ -5,9 +5,9 @@
 use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::card_sections::card_sections;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
-use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card};
+use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card, list_tile};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
-use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
+use self::listing::{ItemGroup, Kind, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
@@ -110,6 +110,79 @@ impl LandBelow
     }
 }
 
+/// The places of what is listed, for a map to mark; none for what has no known one.
+fn places_listed(groups: &[ItemGroup]) -> Vec<MarkerKey>
+{
+    let items = groups.iter().flat_map(|group| return &group.items);
+    return items.filter(|item| return item.place.is_some()).map(ListedItem::key).collect();
+}
+
+/// What was asked for, as far as it decides how the groups are shown.
+#[derive(Clone, Copy)]
+struct Asked
+{
+    filter: ChecklistFilter,
+    is_searching: bool,
+    /// How many items the search finds, whether the filter lists them or not.
+    found: usize,
+}
+
+impl Asked
+{
+    /// What a search or the story picks is little, so the groups without any of
+    /// it are hidden.
+    fn is_picked(&self) -> bool
+    {
+        return self.is_searching || self.filter.is_told_by_the_story();
+    }
+
+    /// Whether what is picked is a handful, which is listed at once.
+    fn is_handful(&self) -> bool
+    {
+        return self.is_searching || matches!(self.filter, ChecklistFilter::Ending | ChecklistFilter::Missed);
+    }
+
+    /// Whether so many groups have cards that open and close them. Where all the
+    /// lists are open anyway, cards would say the same twice, and count what is
+    /// not listed.
+    fn has_cards(&self, groups: usize) -> bool
+    {
+        return groups > 1 && !self.is_handful();
+    }
+}
+
+/// How the list of a group stands on the page.
+enum ListHead<'t>
+{
+    /// Below the card that opened it.
+    BelowItsCard,
+    /// Without a card, so that it can not be closed. It explains only what the
+    /// lists above it have not.
+    Alone(&'t mut Explained),
+}
+
+/// What the lists of a page have said about a click on a name and on a box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Explained
+{
+    names: bool,
+    marking: bool,
+    refusal: bool,
+}
+
+impl Explained
+{
+    /// Whether a list has something new to explain, which is explained then.
+    fn is_new(&mut self, is_mapped: bool, can_mark: bool) -> bool
+    {
+        let before = *self;
+        self.names |= is_mapped;
+        self.marking |= can_mark;
+        self.refusal |= !can_mark;
+        return *self != before;
+    }
+}
+
 /// What the user clicked in the checklist, applied after it is drawn.
 enum ChecklistAction
 {
@@ -123,7 +196,7 @@ enum ChecklistAction
     Want { category: String, item: String, done: bool, is_done: bool },
     /// The same for several items at once.
     WantAll { items: Vec<ItemToMark>, done: bool },
-    /// List only these items, with every group open.
+    /// List only these items, by category.
     List(ChecklistFilter),
     /// List what is searched for whatever has become of it.
     ListEveryHit,
@@ -257,6 +330,12 @@ impl ManagerWindow
         };
         let counts = filter_counts(checklist, &request(grouping.unwrap_or_default()));
         let listed = grouping.map(|grouping| return (grouping, listed_groups(checklist, &request(grouping))));
+        let asked = Asked { filter, is_searching: !search.is_empty(), found: counts.of(ChecklistFilter::All) };
+        let is_table = |grouping: &ChecklistGrouping| {
+            return *grouping == ChecklistGrouping::Region && !asked.is_searching && fits_a_table(offered.regions.len());
+        };
+        let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
+        let has_cards = !has_table && listed.as_ref().is_some_and(|(_, groups)| return asked.has_cards(groups.len()));
         let mut action = None;
         // The list borrows the whole panel, so these two are out of it meanwhile.
         let mut since = std::mem::take(&mut self.completion.since);
@@ -293,16 +372,12 @@ impl ManagerWindow
             counted_only: &mut self.completion.counted_only,
             region: &mut self.completion.region,
         };
-        let clicked = controls(ui, settings, &offered, &counts);
+        let clicked = controls(ui, settings, &offered, &counts, has_cards);
         ui.add_space(4.0);
         let area = egui::ScrollArea::vertical().id_salt("completion_scroll").auto_shrink([false, false]);
-        let is_table = |grouping: &ChecklistGrouping| {
-            return *grouping == ChecklistGrouping::Region && search.is_empty() && fits_a_table(offered.regions.len());
-        };
-        let has_table = listed.as_ref().is_some_and(|(grouping, _)| return is_table(grouping));
         let list = show_faded_at(ui, area, if has_table { FadedEnds::Lower } else { FadedEnds::Both }, |ui| {
             // What is searched for comes first.
-            if shape == PageShape::Stacked && search.is_empty()
+            if shape == PageShape::Stacked && !asked.is_searching
             {
                 action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
                 ui.add_space(CARD_GAP);
@@ -325,7 +400,7 @@ impl ManagerWindow
                         };
                         ui.add_space(4.0);
                     }
-                    action = self.checklist_groups(ui, checklist, listed, counts.of(ChecklistFilter::All)).or(action.take());
+                    action = self.checklist_groups(ui, checklist, listed, asked).or(action.take());
                 }
                 None =>
                 {
@@ -335,7 +410,7 @@ impl ManagerWindow
                 });
                     }
                 }
-                if shape == PageShape::Stacked && search.is_empty()
+                if shape == PageShape::Stacked && !asked.is_searching
                 {
                     ui.add_space(CARD_GAP);
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
@@ -343,14 +418,16 @@ impl ManagerWindow
                 }
             });
         (self.completion.since, self.completion.history) = (since, chart);
+        // The map shows what stands above it: the handful that is listed, or else what is next.
+        let has_handful = asked.is_handful() && !has_table;
         let below = LandBelow::of(&list, || {
             return match &listed
             {
-                Some((_, groups)) if !search.is_empty() => groups.iter().flat_map(|group| return &group.items).map(ListedItem::key).collect(),
+                Some((_, groups)) if has_handful => places_listed(groups),
                 _ => nearest_of_each_kind(checklist, narrowed, MOST_KINDS),
             };
         });
-        let title = (!search.is_empty()).then_some("Where they are");
+        let title = has_handful.then_some("Where they are");
         // It is in view now, unless the places are still being read.
         if listed.is_some()
         {
@@ -385,8 +462,6 @@ impl ManagerWindow
             }
             Some(ChecklistAction::List(filter)) =>
             {
-                let groups = checklist.report.categories.iter().map(|category| return category.id.clone());
-                self.completion.expanded.extend(groups);
                 (self.completion.filter, self.completion.grouping) = (filter, ChecklistGrouping::Category);
                 // The card counts everything, so nothing else may hide a part of it.
                 self.completion.counted_only = false;
@@ -464,16 +539,12 @@ impl ManagerWindow
         }
     }
 
-    /// The cards of the groups. `found` is how many items the search finds, listed or not.
-    fn checklist_groups(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[ItemGroup], found: usize) -> Option<ChecklistAction>
+    /// The groups: their cards with the lists of the open ones, or the lists alone.
+    fn checklist_groups(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[ItemGroup], asked: Asked) -> Option<ChecklistAction>
     {
         let mut action = None;
-        let is_searching = !self.completion.search.trim().is_empty();
-        let filter = self.completion.filter.where_told(checklist.report.story.is_some());
-        // What a search or the story picks is little: the groups without any of
-        // it are hidden, and the others open where it is a handful.
-        let is_picked = is_searching || filter.is_told_by_the_story();
-        let opens_all = is_searching || matches!(filter, ChecklistFilter::Ending | ChecklistFilter::Missed);
+        let Asked { filter, is_searching, found } = asked;
+        let is_picked = asked.is_picked();
         let is_shown = |group: &&ItemGroup| return !is_picked || !group.items.is_empty() || (is_searching && group.note.is_some());
         if is_picked && !groups.iter().any(|group| return is_shown(&group))
         {
@@ -484,9 +555,11 @@ impl ManagerWindow
             }
         }
         let shown: Vec<&ItemGroup> = groups.iter().filter(is_shown).collect();
-        let is_open = |group: &ItemGroup| {
-            return opens_all || groups.len() == 1 || self.completion.expanded.contains(&group.key);
-        };
+        if !asked.has_cards(groups.len())
+        {
+            return self.lists_alone(ui, checklist, &shown).or(action);
+        }
+        let is_open = |group: &ItemGroup| return self.completion.expanded.contains(&group.key);
         let (columns, width) = card_columns(vec2(ui.available_width(), ui.clip_rect().height()), shown.len());
         ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
         // Categories have their order in the game, and the parts of the story follow each other.
@@ -511,7 +584,7 @@ impl ManagerWindow
                 for group in row.iter().filter(|group| return is_open(group))
                 {
                     let top = ui.cursor().top();
-                    if let Some(clicked) = self.group_items(ui, checklist, group)
+                    if let Some(clicked) = self.group_items(ui, checklist, group, ListHead::BelowItsCard)
                     {
                         action = Some(clicked);
                     }
@@ -525,8 +598,26 @@ impl ManagerWindow
         return action;
     }
 
+    /// The lists of these groups below each other, without cards.
+    fn lists_alone(&self, ui: &mut egui::Ui, checklist: &Checklist, groups: &[&ItemGroup]) -> Option<ChecklistAction>
+    {
+        ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
+        let mut action = None;
+        let mut explained = Explained::default();
+        for group in groups
+        {
+            let top = ui.cursor().top();
+            action = self.group_items(ui, checklist, group, ListHead::Alone(&mut explained)).or(action);
+            if self.completion.just_opened.as_ref() == Some(&group.key)
+            {
+                bring_into_view(ui, egui::Rangef::point(top), egui::Rangef::new(top, ui.min_rect().bottom()));
+            }
+        }
+        return action;
+    }
+
     /// The items of an open group, on a plate as wide as the page.
-    fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup) -> Option<ChecklistAction>
+    fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup, head: ListHead<'_>) -> Option<ChecklistAction>
     {
         let mut action = None;
         let drawn: Vec<(&ListedItem, Marking<'_>)> = group
@@ -535,17 +626,26 @@ impl ManagerWindow
             .take(group.drawn)
             .map(|item| return (item, self.marking(checklist, &item.category_id, &item.id, item.state)))
             .collect();
-        let frame = card_frame(ui).stroke(egui::Stroke::new(1.0_f32, theme::colors(ui).accent));
+        let frame = match &head
+        {
+            // It has the edge of its card, which is lit up while it is open.
+            ListHead::BelowItsCard => card_frame(ui).stroke(egui::Stroke::new(1.0_f32, theme::colors(ui).accent)),
+            ListHead::Alone(_) => card_frame(ui),
+        };
         frame.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
             ui.horizontal(|ui| {
+                if matches!(head, ListHead::Alone(_))
+                {
+                    list_tile(ui, &sign_of_list(checklist, group));
+                }
                 ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
                 let count = group.items.len();
                 let listed = if count > group.drawn { format!("{} of {count} listed", group.drawn) } else { format!("{count} listed") };
                 ui.label(theme::muted(ui, listed));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if icon_button(ui, Icon::Close, "Close this list").clicked()
+                    if matches!(head, ListHead::BelowItsCard) && icon_button(ui, Icon::Close, "Close this list").clicked()
                     {
                         action = Some(ChecklistAction::Toggle(group.key.clone()));
                     }
@@ -562,7 +662,7 @@ impl ManagerWindow
             });
             if let Some(category) = group.category
             {
-                action = category_head(ui, checklist, category, &drawn).or(action.take());
+                action = category_head(ui, checklist, category, &drawn, head).or(action.take());
             }
             if let Some(note) = &group.note
             {
@@ -718,13 +818,30 @@ fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
 {
     if let Some(category) = group.category
     {
-        return GroupSign::Category(look_of(checklist, category, &group.key));
+        return GroupSign::Category(look_of(checklist, category, &group.key), group.when());
     }
     if group.is_by_distance()
     {
         return GroupSign::Icon(Icon::Locate);
     }
-    let kinds = group.kinds.iter().filter_map(|kind| {
+    return sign_of_kinds(checklist, &group.kinds);
+}
+
+/// The same for a list without a card. It goes by what is listed, for the rest of
+/// the group is not told of there.
+fn sign_of_list<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
+{
+    return match group.category
+    {
+        Some(category) => GroupSign::Category(look_of(checklist, category, &group.key), group.when_listed()),
+        None if group.items.is_empty() || group.is_by_distance() => sign_of(checklist, group),
+        None => sign_of_kinds(checklist, &group.listed_kinds),
+    };
+}
+
+fn sign_of_kinds<'c>(checklist: &'c Checklist, kinds: &[Kind]) -> GroupSign<'c>
+{
+    let kinds = kinds.iter().filter_map(|kind| {
         let category = checklist.report.categories.get(kind.category)?;
         return Some(KindLeft {
             look: look_of(checklist, kind.category, &category.id),
@@ -759,6 +876,7 @@ fn category_head(
     checklist: &Checklist,
     category: usize,
     listed: &[(&ListedItem, Marking<'_>)],
+    head: ListHead<'_>,
 ) -> Option<ChecklistAction>
 {
     let report = checklist.report.categories.get(category)?;
@@ -781,19 +899,32 @@ fn category_head(
     {
         return None;
     }
+    let is_mapped = checklist.mapped.contains(&report.id);
+    let can_mark = listed.iter().any(|(_, marking)| return matches!(marking, Marking::InSave { .. }));
+    let explains = match head
+    {
+        ListHead::BelowItsCard => true,
+        ListHead::Alone(explained) => explained.is_new(is_mapped, can_mark),
+    };
+    let offers = [("Mark all done", true), ("Mark all not done", false)].map(|(text, done)| return (text, done, items_to_mark(listed, done)));
+    if !explains && offers.iter().all(|(_, _, items)| return items.is_empty())
+    {
+        return None;
+    }
     let mut action = None;
     ui.horizontal_wrapped(|ui| {
-        let can_mark = listed.iter().any(|(_, marking)| return matches!(marking, Marking::InSave { .. }));
-        ui.weak(match (checklist.mapped.contains(&report.id), can_mark)
+        if explains
         {
-            (true, true) => "Click a name to see it on the map, or its box to mark it in the save.",
-            (false, true) => "Click a box to mark the item in the save.",
-            (true, false) => "Click a name to see it on the map. A box says why it cannot be marked in the save.",
-            (false, false) => "A box says why the item cannot be marked in the save.",
-        });
-        for (text, done) in [("Mark all done", true), ("Mark all not done", false)]
+            ui.weak(match (is_mapped, can_mark)
+            {
+                (true, true) => "Click a name to see it on the map, or its box to mark it in the save.",
+                (false, true) => "Click a box to mark the item in the save.",
+                (true, false) => "Click a name to see it on the map. A box says why it cannot be marked in the save.",
+                (false, false) => "A box says why the item cannot be marked in the save.",
+            });
+        }
+        for (text, done, items) in offers
         {
-            let items = items_to_mark(listed, done);
             let reach = match items.len()
             {
                 0 => continue,
@@ -861,6 +992,8 @@ fn nothing_listed(filter: ChecklistFilter) -> &'static str
 mod tests
 {
     use super::*;
+    use super::listing::OpenNow;
+    use super::super::super::window::KnownPlace;
 
     #[test]
     fn a_wider_page_has_more_beside_the_checklist()
@@ -884,6 +1017,74 @@ mod tests
         assert_eq!(nothing_found(ChecklistFilter::ToDo, 0), "Nothing is found.");
         assert_eq!(nothing_found(ChecklistFilter::ToDo, 10), "10 items are found, and none of them is left to do.");
         assert_eq!(nothing_found(ChecklistFilter::Missed, 1), "1 item is found, and it is not missed.");
+    }
+
+    #[test]
+    fn a_handful_is_listed_without_cards_that_would_say_it_twice()
+    {
+        let asked = |filter: ChecklistFilter, is_searching: bool| return Asked { filter, is_searching, found: 10 };
+        for filter in [ChecklistFilter::Ending, ChecklistFilter::Missed]
+        {
+            assert!(!asked(filter, false).has_cards(4), "{filter:?}");
+        }
+        for filter in [ChecklistFilter::ToDo, ChecklistFilter::Now, ChecklistFilter::All, ChecklistFilter::Done]
+        {
+            assert!(asked(filter, false).has_cards(4), "{filter:?} can be much");
+            assert!(!asked(filter, false).has_cards(1), "a single group can not be closed");
+            assert!(!asked(filter, true).has_cards(4), "a search under {filter:?}");
+        }
+        assert!(asked(ChecklistFilter::Now, false).is_picked() && !asked(ChecklistFilter::ToDo, false).is_picked());
+    }
+
+    #[test]
+    fn lists_without_cards_explain_a_click_once()
+    {
+        let mut explained = Explained::default();
+        let lists = [(false, true), (true, true), (true, true), (false, true), (true, false), (false, false)];
+        let told = lists.map(|(is_mapped, can_mark)| return explained.is_new(is_mapped, can_mark));
+        assert_eq!(told, [true, true, false, false, true, false], "the names, the boxes, and why a box does nothing");
+    }
+
+    #[test]
+    fn the_map_below_a_handful_marks_what_is_listed_and_has_a_place()
+    {
+        let item = |id: &str, place: Option<KnownPlace>| {
+            return ListedItem {
+                category_id: "jumps".to_string(),
+                category: "Jumps".to_string(),
+                id: id.to_string(),
+                name: id.to_string(),
+                state: MarkerState::Missing,
+                place,
+                is_needed: None,
+                hint: String::new(),
+                standing: None,
+                person: None,
+            };
+        };
+        let group = |key: &str, items: Vec<ListedItem>| {
+            return ItemGroup {
+                key: key.to_string(),
+                name: key.to_string(),
+                done: 0,
+                total: 9,
+                percent: 0.0,
+                left: "9 missing".to_string(),
+                open: OpenNow::default(),
+                is_extra: false,
+                category: Some(0),
+                kinds: Vec::new(),
+                listed_kinds: Vec::new(),
+                items,
+                drawn: usize::MAX,
+                note: None,
+            };
+        };
+        let pier = || return Some(KnownPlace { area: None, region: None, distance: None });
+        let groups = [group("one", vec![item("placed", pier()), item("unknown", None)]), group("two", vec![item("other", pier())])];
+        let marked: Vec<String> = places_listed(&groups).into_iter().map(|key| return key.item).collect();
+        assert_eq!(marked, ["placed", "other"]);
+        assert!(places_listed(&[group("skills", vec![item("driving", None)])]).is_empty(), "then there is no map at all");
     }
 
     #[test]

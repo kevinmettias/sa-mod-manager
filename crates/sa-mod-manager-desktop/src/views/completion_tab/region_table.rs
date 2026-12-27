@@ -3,6 +3,7 @@
 //! of the regions and of the categories stay in sight while the figures move.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
+use super::group_cards::paint_category;
 use super::listing::RegionFigures;
 use super::super::cards::{card, heading};
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -251,7 +252,7 @@ impl Table<'_>
         }
         painter.hline(ends, names.top(), (1.0_f32, colors.line));
         let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
-        look.paint_tile(&painter, tile);
+        paint_category(ui, tile, look, self.figures.when(id));
         let left = tile.right() + NAME_GAP;
         let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
         job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);

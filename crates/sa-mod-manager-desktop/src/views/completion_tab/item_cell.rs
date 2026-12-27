@@ -191,10 +191,10 @@ impl ItemCell<'_>
         pieces.extend(self.item.person.as_ref().map(|person| return Piece::new(person, &quiet, colors.muted)));
         // Until when it can be done comes first; what does not fit after it is left out.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
-            && let Some(when) = standing.hint()
+            && let (Some(whole), Some(when)) = (standing.hint_to_the_end(), standing.hint())
         {
             let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
-            pieces.push(Piece::new(when, &quiet, color));
+            pieces.push(Piece::new(whole, &quiet, color).or_shorter(when));
         }
         if !self.item.hint.is_empty()
         {

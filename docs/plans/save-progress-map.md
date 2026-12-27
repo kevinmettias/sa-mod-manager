@@ -458,7 +458,8 @@ every field. From it and the save the engine works out for each item that is lef
 
 - **How far away** something is counts the shortest way there: what must be done and is not yet.
 - **An ending** is for good. When a later mission opens the item again, it is a pause: it is told apart,
-  with both missions, once it is at most three missions away.
+  with both missions, once it is at most three missions away. What is lost for good after a pause counts as
+  ending all the same, so the list "Ending" and the lines of the story card give the same figure.
 - **A choice** ends something only when it falls that way, so its items are listed under it, with the
   mission in which it is decided. What nothing decides, such as a girlfriend who leaves, can happen "at
   any time".

@@ -36,12 +36,13 @@ impl Availability
         return matches!(self, Self::Later(_) | Self::Missed { .. });
     }
 
-    /// What will end the time in which it can be done now, for good.
+    /// What will end the time in which it can be done now, for good. What only
+    /// shuts it for a while is none, but what is lost after that is.
     pub fn ending(&self) -> Option<&Ending>
     {
         return match self
         {
-            Self::Now { ends } => ends.as_ref().filter(|ending| return !ending.is_pause()),
+            Self::Now { ends } => ends.as_ref().and_then(Ending::for_good),
             Self::Later(_) | Self::Missed { .. } | Self::Unsaid => None,
         };
     }
@@ -64,7 +65,7 @@ pub struct Ending
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub at_any_time: bool,
     /// What has to be done until the item can be done again. An ending that has
-    /// this is a pause, and nothing is lost by it.
+    /// this is a pause, and nothing is lost by it, only by what comes `then`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub again_after: Vec<String>,
     /// What ends it once it can be done again.

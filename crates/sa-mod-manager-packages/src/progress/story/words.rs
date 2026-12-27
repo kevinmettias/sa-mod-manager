@@ -43,6 +43,13 @@ impl Ending
         return if self.is_pause() { self.then.as_ref()?.for_good() } else { Some(self) };
     }
 
+    /// Whether it is a pause so soon that it is told before the loss behind it. One
+    /// that is far off is no reason to hurry.
+    fn is_near_pause(&self) -> bool
+    {
+        return self.is_pause() && self.urgency() < Urgency::Far;
+    }
+
     /// What may never happen is not counted as near.
     pub fn urgency(&self) -> Urgency
     {
@@ -121,9 +128,8 @@ impl ItemStanding
                 [one] => Some(format!("train {} first", one.name)),
                 [first, rest @ ..] => Some(format!("train {} and {} more first", first.name, rest.len())),
             },
-            Availability::Now { ends: Some(ending) } if !ending.is_pause() => Some(format!("until “{}”", ending.name)),
-            // A pause that is far off is no reason to hurry.
-            Availability::Now { ends: Some(ending) } => (ending.urgency() < Urgency::Far).then(|| return format!("pauses with “{}”", ending.name)),
+            Availability::Now { ends: Some(ending) } if ending.is_near_pause() => Some(format!("pauses with “{}”", ending.name)),
+            Availability::Now { ends: Some(ending) } => ending.for_good().map(|last| return format!("until “{}”", last.name)),
             Availability::Unsaid => None,
             Availability::Later(waiting) => Some(match waiting.after.as_slice()
             {
@@ -133,6 +139,19 @@ impl ItemStanding
             }),
             Availability::Missed { .. } => Some("missed".to_string()),
         };
+    }
+
+    /// The hint, and after a pause that is near also what is lost behind it, for a
+    /// line with the room: `pauses with “The Bridge”, ends with “Bea is gone”`.
+    pub fn hint_to_the_end(&self) -> Option<String>
+    {
+        let hint = self.hint()?;
+        let last = match &self.availability
+        {
+            Availability::Now { ends: Some(ending) } if ending.is_near_pause() => ending.for_good(),
+            _ => None,
+        };
+        return Some(last.map_or_else(|| return hint.clone(), |last| return format!("{hint}, ends with “{}”", last.name)));
     }
 
     /// Whether nothing has to be earned for it first: neither money nor a skill.

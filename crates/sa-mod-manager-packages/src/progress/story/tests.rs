@@ -146,6 +146,13 @@ fn words(standing: &StoryStanding, key: &str) -> String
     return standing.of(category, item).map_or("done".to_string(), ItemStanding::in_words);
 }
 
+/// What an item that can be done now ends with, for good.
+fn ends_with<'s>(standing: &'s StoryStanding, key: &str) -> Option<&'s str>
+{
+    let (category, item) = key.split_once('/').expect("a key has a category");
+    return standing.of(category, item)?.availability.ending().map(|ending| return ending.name.as_str());
+}
+
 #[test]
 fn a_new_game_shows_what_is_open_and_what_comes_later()
 {
@@ -235,6 +242,8 @@ fn a_second_time_to_do_something_is_named()
     let bridge = "“The Bridge”, which can be done now, until “The Last One”".to_string();
     assert_eq!(told, [(bridge, vec!["Ann".to_string()])]);
     assert_eq!(before.of("dates", "ann").and_then(ItemStanding::hint).as_deref(), Some("pauses with “The Bridge”"));
+    assert_eq!(before.of("dates", "ann").and_then(ItemStanding::hint_to_the_end).as_deref(), Some("pauses with “The Bridge”"));
+    assert_eq!(ends_with(&before, "dates/ann"), None, "it can be done again for as long as one likes");
     let between = standing_of(&story, &["missions/first", "missions/second", "missions/bridge"], Some(false));
     assert_eq!(words(&between, "dates/ann"), "Opens after “The Last One”, 2 missions and 2 other things away.");
 }
@@ -366,6 +375,10 @@ items = ["dates/bea", "tags/*"]
     let deadlines = start.deadlines();
     let told: Vec<_> = deadlines.iter().map(|end| return (end.ending.name.as_str(), end.items.len(), names(&end.again))).collect();
     assert_eq!(told, [("Bea is gone", 0, vec!["Ann".to_string()])], "the loss behind the pause is told");
+    assert_eq!(ends_with(&start, "dates/ann"), Some("Bea is gone"), "and the item itself has the same end");
+    assert_eq!(start.of("dates", "ann").and_then(ItemStanding::hint).as_deref(), Some("pauses with “The Bridge”"), "what comes soon is told first");
+    let whole = start.of("dates", "ann").and_then(ItemStanding::hint_to_the_end);
+    assert_eq!(whole.as_deref(), Some("pauses with “The Bridge”, ends with “Bea is gone”"));
     assert!(deadlines.iter().all(|end| return end.opening.is_empty()), "what can be done now is not told as opening later");
     assert_eq!(start.pauses().len(), 1);
 
@@ -373,6 +386,35 @@ items = ["dates/bea", "tags/*"]
     let after = after.replace("items = [\"dates/bea\", \"tags/*\"]\n", "items = [\"tags/*\"]\n\n[[available]]\nitems = [\"dates/bea\"]\nuntil = [\"missions/bridge\"]\n");
     let lost = standing_of(&after, &[], Some(false));
     assert_eq!(words(&lost, "dates/ann"), "Can be done now, but only until “The Bridge”, 2 missions away.", "nothing opens it again without Bea");
+}
+
+#[test]
+fn a_pause_that_is_far_off_gives_way_to_the_loss_behind_it()
+{
+    let story = with_rules(
+        r#"
+[[available]]
+items = ["dates/ann"]
+until = ["missions/last"]
+
+[[available]]
+items = ["dates/ann"]
+after = ["missions/last"]
+until = ["event/bea-gone"]
+
+[[available]]
+items = ["dates/bea", "tags/*"]
+"#,
+    );
+    let story = story.replace("decided_in = [\"missions/third\"]\n", "");
+    let hint = |story: &str| return standing_of(story, &[], Some(false)).of("dates", "ann").and_then(ItemStanding::hint);
+    assert_eq!(hint(&story).as_deref(), Some("until “Bea is gone”"));
+    let whole = standing_of(&story, &[], Some(false)).of("dates", "ann").and_then(ItemStanding::hint_to_the_end);
+    assert_eq!(whole.as_deref(), Some("until “Bea is gone”"), "it is not told twice");
+
+    let kept = story.replace("after = [\"missions/last\"]\nuntil = [\"event/bea-gone\"]", "after = [\"missions/last\"]");
+    assert_ne!(kept, story);
+    assert_eq!(hint(&kept), None, "nothing is lost, and it is long until the pause");
 }
 
 #[test]
