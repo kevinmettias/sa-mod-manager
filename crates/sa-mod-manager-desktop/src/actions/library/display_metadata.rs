@@ -5,7 +5,7 @@ use super::super::super::window::{
     ManagerWindow,
     TaskResult,
 };
-use super::{backfill_display_metadata, refresh_display_metadata, DisplayRefreshOptions};
+use super::{are_names_outdated, backfill_display_metadata, refresh_display_metadata, DisplayRefreshOptions};
 
 impl ManagerWindow
 {
@@ -31,6 +31,27 @@ impl ManagerWindow
             );
             TaskResult::DisplayRefreshed(refresh_display_metadata_value_2)
         });
+    }
+}
+
+impl ManagerWindow
+{
+    /// Find the names and descriptions of a game's mods again when an older
+    /// program found them, once for each game that is opened.
+    pub(crate) fn renew_outdated_names(&mut self, ctx: &egui::Context)
+    {
+        let game_root = self.game_root();
+        if self.task.is_some() || self.names_checked_for.as_ref() == Some(&game_root)
+        {
+            return;
+        }
+        self.names_checked_for = Some(game_root.clone());
+        if are_names_outdated(&game_root)
+        {
+            self.spawn_task(ctx, "reading the names of the mods again", move || {
+                return TaskResult::NamesRead(backfill_display_metadata(&game_root));
+            });
+        }
     }
 }
 

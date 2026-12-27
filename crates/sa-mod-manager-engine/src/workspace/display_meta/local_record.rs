@@ -1,6 +1,6 @@
 //! Building a mod's offline display record from its package metadata, readme and bundled picture.
 
-use super::{Path, ModConfigJson, ModDisplayRecord, document_text, repair_mojibake, first_readme_title, first_readme_paragraph, is_title_mod_id_match, humanize_mod_name, is_instruction_shaped, is_mojibake_shaped, summarize_text, DESCRIPTION_CHARS, SUMMARY_CHARS, unix_now};
+use super::{Path, ModConfigJson, ModDisplayRecord, document_text, repair_mojibake, first_readme_title, first_readme_paragraph, is_title_mod_id_match, humanize_mod_name, is_instruction_first, is_mojibake_shaped, summarize_text, DESCRIPTION_CHARS, SUMMARY_CHARS, unix_now};
 
 /// Build the offline record for one mod. Hosted records keep their title,
 /// description and picture unless a field is missing; a local record is free to
@@ -45,7 +45,7 @@ pub(crate)     use super::super::readme_scan;
             let document_text_value = document_text(name, text);
             let text = repair_mojibake(&document_text_value);
             readme_title = first_readme_title(&text);
-            readme_paragraph = first_readme_paragraph(&text);
+            readme_paragraph = first_readme_paragraph(&text, readme_title.as_deref());
         }
     }
 
@@ -82,7 +82,7 @@ pub(crate)     use super::super::readme_scan;
             .map(str::trim)
             .find(|description| {
                 !description.is_empty()
-                    && !is_instruction_shaped(&description.to_lowercase())
+                    && !is_instruction_first(description)
                     && !is_mojibake_shaped(description)
             })
             .map(str::to_string);
@@ -92,7 +92,7 @@ pub(crate)     use super::super::readme_scan;
             .map(|description| summarize_text(&description, DESCRIPTION_CHARS))
             .filter(|description| {
                 !description.is_empty()
-                    && !is_instruction_shaped(&description.to_lowercase())
+                    && !is_instruction_first(description)
                     && !is_mojibake_shaped(description)
             });
     }

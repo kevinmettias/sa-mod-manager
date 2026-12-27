@@ -22,6 +22,46 @@ pub(super) const LATIN1_EXTENDED_FIRST: u32 = 0xC0;
 
 pub(super) const LATIN1_EXTENDED_LAST: u32 = 0xFF;
 
+/// How a line begins that tells what to do with a mod, or when, and not what it
+/// is. In lower case, in the languages that most readmes come in.
+const HOW_TO_BEGINNINGS: [&str; 46] = [
+    "attention", "by default", "change the ", "choose ", "coloque ", "configure ", "copie ", "copy ", "delete ", "don't ",
+    "do not ", "drag and drop", "extract ", "exctract ", "extraia ", "feel free", "go to", "if you", "install ", "just ", "make sure",
+    "mova ", "move ", "navigate", "not required", "note ", "note:", "open ", "optional", "place ", "please ", "put ", "recommended ",
+    "remember", "rename ", "replace ", "run ", "select ", "step ", "transfer ", "type ", "unpack ", "unzip ", "you can ", "you may ", "you need ",
+];
+
+/// What a line speaks of when it is about files that are put somewhere.
+const HOW_TO_WORDS: [&str; 7] = [" folder", " pasta ", " папк", ".ini", "you need to", "you must ", "\\"];
+
+/// Words that a sentence has and a name does not.
+const VERBS: [&str; 18] = [
+    "is", "are", "was", "were", "will", "can", "may", "must", "should", "has", "have", "does", "works", "needs", "adds", "makes", "comes", "requires",
+];
+
+/// From this many words on, a line can be a sentence.
+const SENTENCE_WORDS: usize = 4;
+
+/// Whether a line says something, where the name of a mod only names it.
+pub(super) fn is_sentence_shaped(line: &str) -> bool
+{
+    let words: Vec<String> = line.split_whitespace().map(str::to_lowercase).collect();
+    if words.len() < SENTENCE_WORDS
+    {
+        return false;
+    }
+    return line.ends_with(['.', ';', ',', '!', '?'])
+        || line.contains(['"', '\u{201c}', '\u{201d}'])
+        || words.iter().any(|word| return VERBS.contains(&word.as_str()));
+}
+
+/// `Jump fix: Junior_Djjr`: a word or two and who or what they stand for. That
+/// is a line of credits, not a name.
+pub(super) fn is_credit_shaped(line: &str) -> bool
+{
+    return line.split_once(": ").is_some_and(|(label, _)| return label.split_whitespace().count() <= 2);
+}
+
 /// Whether a lowercased line names a file of a game's text data, by its
 /// extension (`.ide`).
 fn has_text_data_file_mention(lower: &str) -> bool
@@ -105,6 +145,8 @@ pub(super) fn is_readme_title_shaped(line: &str) -> bool
         || lower.starts_with("auf der ")
         || is_instruction_shaped(&lower)
         || is_mojibake_shaped(line)
+        || is_sentence_shaped(line)
+        || is_credit_shaped(line)
     {
         return false;
     }
@@ -120,29 +162,30 @@ pub(super) fn is_readme_title_shaped(line: &str) -> bool
     return true;
 }
 
+/// Whether a description, which may have many sentences, begins by telling what to do.
+pub(super) fn is_instruction_first(description: &str) -> bool
+{
+    let first = description.split_once(". ").map_or(description, |(first, _)| return first);
+    return is_instruction_shaped(&first.to_lowercase());
+}
+
+/// `2) Copy it`, `3. Start the game`: a step of a list.
+fn is_numbered(line: &str) -> bool
+{
+    let rest = line.trim_start_matches(|letter: char| return letter.is_ascii_digit());
+    return rest.len() < line.len() && (rest.starts_with(". ") || rest.starts_with(')'));
+}
+
 pub(super) fn is_instruction_shaped(lower: &str) -> bool
 {
     let trimmed = lower.trim_start();
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
-    if trimmed.starts_with("1)")
-        || trimmed.starts_with("1.")
-        || trimmed.starts_with("2)")
-        || trimmed.starts_with("3)")
-        || trimmed.starts_with("drag and drop")
-        || trimmed.starts_with("put ")
-        || trimmed.starts_with("copy ")
-        || trimmed.starts_with("extract ")
-        || trimmed.starts_with("open ")
-        || trimmed.starts_with("run ")
-        || trimmed.starts_with("go to")
-        || trimmed.starts_with("navigate")
-        || trimmed.starts_with("step ")
-        || trimmed.starts_with("if you")
+    if is_numbered(trimmed)
+        || HOW_TO_BEGINNINGS.iter().any(|beginning| return trimmed.starts_with(beginning))
+        || HOW_TO_WORDS.iter().any(|words| return trimmed.contains(words))
         || trimmed.contains("instruction")
         || trimmed.contains("инструкция")
         || trimmed.contains("пошаговая")
-        || trimmed.starts_with("don't ")
-        || trimmed.starts_with("do not ")
         || trimmed.starts_with("author")
         || trimmed.starts_with("other ")
         || trimmed.starts_with("seite des autors")

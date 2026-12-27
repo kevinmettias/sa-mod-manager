@@ -1,6 +1,6 @@
 //! Refreshing every library mod's local display record in one offline pass and dropping records of removed mods.
 
-use super::{Serialize, Path, AppError, state_directory, read_display_meta, BTreeSet, fs, read_mod_config_json, local_record, write_display_meta};
+use super::{Serialize, Path, AppError, state_directory, read_display_meta, BTreeSet, fs, read_mod_config_json, local_record, write_renewed_display_meta};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct DisplayBackfillReport
@@ -56,6 +56,6 @@ pub fn backfill_display_metadata(
         records.remove(&id);
         report.skipped = report.skipped.saturating_add(1);
     }
-    write_display_meta(&state_root, &records)?;
+    write_renewed_display_meta(&state_root, &records)?;
     return Ok(report);
 }

@@ -162,6 +162,100 @@ fn a_large_librarys_display_file_still_loads()
     fs::remove_dir_all(&root).expect("remove fixture");
 }
 
+/// What a mod with this id is called and what is said of it, by its readme alone.
+fn told_by_readme(id: &str, readme: &str) -> (String, Option<String>)
+{
+    let root = state_root_fixture(id);
+    let source = root.join("source");
+    fs::create_dir_all(&source).expect("create source");
+    fs::write(source.join("readme.txt"), readme).expect("write readme");
+    let config = ModConfigJson { id: id.to_string(), package: source.clone(), source_root: Some(source), ..ModConfigJson::default() };
+    let record = local_record(&root, &config, None);
+    fs::remove_dir_all(&root).expect("remove fixture");
+    return (record.title.expect("a title"), record.summary);
+}
+
+#[test]
+fn how_to_install_a_mod_is_not_what_it_is()
+{
+    let readme = "------- Instructions:\n\nExtract the folder \"WheelDetach\" to your folder of mods.\n\n\
+        By default, it is relatively difficult for the wheel comes out.\n\
+        If you think it is detaching too easy, configure it.\n";
+    assert_eq!(told_by_readme("wheel_detach", readme), ("Wheel Detach".to_string(), None));
+
+    let readme = "Copy it into the game.\n\nRoads and lamps get a new look in every city of the state.\n\nInstallation\n\nNothing special is asked for here at all.\n";
+    let (_, summary) = told_by_readme("roads", readme);
+    assert_eq!(summary.as_deref(), Some("Roads and lamps get a new look in every city of the state."));
+
+    let readme = "== Installation ==\n\nMany words on where the files belong go here.\n\n== Description ==\n\nTrees sway in the wind and lose their leaves.\n";
+    let (_, summary) = told_by_readme("trees", readme);
+    assert_eq!(summary.as_deref(), Some("Trees sway in the wind and lose their leaves."), "a later part tells it");
+}
+
+#[test]
+fn a_sentence_or_a_line_of_credits_is_not_a_name()
+{
+    let name = |id: &str, line: &str| return told_by_readme(id, &format!("{line}\n")).0;
+    assert_eq!(name("gravity_fix", "Jump fix: Somebody"), "Gravity Fix");
+    assert_eq!(name("myths_maker", "Type \"MYTHS\" to open the setup menu."), "Myths Maker");
+    assert_eq!(name("wind_farm", "The wind farm works at night"), "Wind Farm");
+    assert_eq!(name("auto_recoil", "Mod: Auto Recoil for every weapon"), "Auto Recoil for every weapon");
+}
+
+#[test]
+fn a_name_is_not_said_again_as_the_description()
+{
+    let (title, summary) = told_by_readme("green_bottles", "Ten Green Bottles in high resolution\n");
+    assert_eq!((title.as_str(), summary), ("Ten Green Bottles in high resolution", None));
+}
+
+#[test]
+fn a_labelled_line_or_thanks_say_nothing_of_the_mod()
+{
+    let (name, description) = told_by_readme(
+        "ladders",
+        "Climb the ladders of the city\n\nDefault keys for climbing up/down: L and I\n\nLadder model: Some Studio Of Games\n\nThanks to everybody who has tried it out for me.\n\nDescription: Every ladder of the city can be climbed now.\n",
+    );
+    assert_eq!(name, "Climb the ladders of the city");
+    assert_eq!(description.as_deref(), Some("Every ladder of the city can be climbed now."));
+
+    let (name, _) = told_by_readme("climbing", "\nInstall it first\n\nDefault keys for climbing up/down: L and I\n");
+    assert_eq!(name, "Climbing", "a label is no name");
+}
+
+#[test]
+fn a_description_does_not_begin_in_the_middle_of_a_sentence()
+{
+    let (_, description) = told_by_readme("sky", "Sky\n\nCopy the file into the game, and to be\nso nice to everyone it is in here two times now.\n");
+    assert_eq!(description, None);
+    let (_, description) = told_by_readme("sky", "Sky\n\nCredits: Somebody for the drops of water\n         Somebody else for being helpful all the time.\n");
+    assert_eq!(description, None);
+}
+
+#[test]
+fn names_found_by_older_rules_are_outdated_until_all_are_read_again()
+{
+    let root = state_root_fixture("rules");
+    assert!(!are_names_outdated(&root), "there are none yet");
+    let state = root.join(".sa-mod-manager");
+    let source = root.join("source");
+    fs::create_dir_all(state.join("mods/wheel")).expect("create mod");
+    fs::create_dir_all(&source).expect("create source");
+    fs::write(source.join("readme.txt"), "Instructions:\n\nBy default, the wheel comes off with difficulty.\n").expect("write readme");
+    let config = serde_json::json!({ "id": "wheel", "package": source, "source_root": source });
+    fs::write(state.join("mods/wheel/mod.json"), config.to_string()).expect("write config");
+    let old = "{\"version\":1,\"mods\":{\"wheel\":{\"title\":\"By default, the wheel\",\"source_kind\":\"readme\"}}}";
+    fs::write(display_meta_path(&state), old).expect("write names");
+    assert!(are_names_outdated(&root));
+
+    write_display_meta(&state, &read_display_meta(&state)).expect("write one");
+    assert!(are_names_outdated(&root), "one new record does not renew the others");
+    backfill_display_metadata(&root).expect("read them again");
+    assert!(!are_names_outdated(&root));
+    assert_eq!(read_display_meta(&state).get("wheel").and_then(|record| return record.title.clone()).as_deref(), Some("Wheel"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
 fn state_root_fixture(name: &str) -> PathBuf
 {
     let root = env::temp_dir().join(format!(

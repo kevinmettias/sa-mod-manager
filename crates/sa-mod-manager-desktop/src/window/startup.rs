@@ -217,6 +217,7 @@ impl ManagerWindow
             state_backup_selected: String::new(),
             mod_meta: BTreeMap::new(),
             display_records: BTreeMap::new(),
+            names_checked_for: None,
             thumbnails: ThumbnailCache::default(),
             priority_overrides: BTreeMap::new(),
             separators: Vec::new(),

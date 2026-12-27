@@ -253,7 +253,7 @@ pub(crate) use package_repair::repair_lossy_path;
 pub use mod_inspect::{ImportedMod, inspect_imported_mod, list_imported_mods};
 pub use mod_meta::{ModDisplayOverride, read_mod_meta, set_mod_display_override};
 pub use mod_meta::{ModMeta, write_mod_meta};
-pub use display_meta::{backfill_display_metadata, effective_display, read_display_meta};
+pub use display_meta::{DisplayBackfillReport, are_names_outdated, backfill_display_metadata, effective_display, read_display_meta};
 pub(crate) use display_meta::write_display_meta;
 pub use display_fetch::{DisplayRefreshOptions, refresh_display_metadata};
 pub use display_fetch::DisplayRefreshReport;

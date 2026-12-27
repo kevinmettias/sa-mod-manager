@@ -137,6 +137,7 @@ impl eframe::App for ManagerWindow
         self.poll_vfs_launch();
         if self.capture.is_none()
         {
+            self.renew_outdated_names(context);
             self.maybe_auto_check_updates(context);
         }
         self.handle_file_drops(context);

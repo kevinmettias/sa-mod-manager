@@ -7,6 +7,7 @@ mod native_launch;
 mod managed_launch;
 mod failed_saves;
 mod readme_proposals;
+mod renewed_names;
 mod install_roots;
 mod doctor_fixes;
 mod profile_lifecycle;

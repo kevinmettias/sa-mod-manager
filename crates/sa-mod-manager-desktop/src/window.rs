@@ -365,6 +365,8 @@ pub(super) struct ManagerWindow
     pub(super) mod_meta: BTreeMap<String, ModMeta>,
     /// Provider presentation metadata (hosted/local names, summaries, pictures).
     pub(super) display_records: BTreeMap<String, ModDisplayRecord>,
+    /// The game whose names were last looked at for older rules.
+    pub(super) names_checked_for: Option<PathBuf>,
     pub(super) thumbnails: ThumbnailCache,
     /// Per-profile ModLoader priority overrides (folder → priority; 0 = disabled
     /// in ModLoader), applied to modloader.ini on demand.

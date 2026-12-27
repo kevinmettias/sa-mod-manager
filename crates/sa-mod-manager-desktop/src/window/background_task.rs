@@ -1,7 +1,7 @@
 //! Running one long operation off the UI thread and applying its result when it finishes.
 
 use eframe::egui;
-use super::{log_warn, AppError, PackageReport, UpdateCheckReport, UpdateApplyReport, CowBuildReport, CowVerifyReport, CowLaunchReport, DisplayRefreshReport, VortexImportReport};
+use super::{log_warn, AppError, PackageReport, UpdateCheckReport, UpdateApplyReport, CowBuildReport, CowVerifyReport, CowLaunchReport, DisplayBackfillReport, DisplayRefreshReport, VortexImportReport};
 use super::{ActiveRun, ManagerWindow};
 
 /// A long-running operation executing off the UI thread. The UI polls
@@ -23,6 +23,7 @@ pub(crate) enum TaskResult
     EnvironmentVerified(Result<CowVerifyReport, AppError>),
     EnvironmentLaunched(Result<CowLaunchReport, AppError>),
     DisplayRefreshed(Result<DisplayRefreshReport, AppError>),
+    NamesRead(Result<DisplayBackfillReport, AppError>),
     VortexImported(Result<VortexImportReport, AppError>),
 }
 
@@ -126,6 +127,12 @@ impl ManagerWindow
                     }
                 }
                 Err(err) => self.record_error(err),
+            },
+            TaskResult::NamesRead(result) => match result.and_then(|report| return self.reload_state().map(|()| return report))
+            {
+                Ok(report) => self.status = format!("names and descriptions of {} mods read again", report.updated),
+                // Nobody asked for it, and the old names are still there.
+                Err(err) => log_warn!("the names of the mods could not be read again: {err}"),
             },
             TaskResult::VortexImported(result) => match result
             {
