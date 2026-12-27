@@ -2,14 +2,13 @@
 //! the left, and beside it the checklist, a card for each group of items. A wide
 //! window has what to do next at the right.
 
-use eframe::egui::{self, Margin, UiBuilder, vec2};
+use eframe::egui::{self, Margin, Rect, UiBuilder, vec2};
 use self::card_sections::card_sections;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
-use self::next_card::{Narrowed, next_card};
-pub(super) use self::next_card::nearest_of_each_kind;
+use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
@@ -18,6 +17,7 @@ use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, Histor
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::{as_sentence, distance_in_words};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::map_view::land_around::LEAST_LAND;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::state_marks::CategoryLook;
@@ -84,6 +84,29 @@ impl PageShape
 const ITEM_COLUMN_WIDTH: f32 = 330.0;
 const ITEM_COLUMN_GAP: f32 = 12.0;
 
+/// A map under a list that ends long before the page does.
+struct LandBelow
+{
+    room: Rect,
+    places: Vec<MarkerKey>,
+}
+
+impl LandBelow
+{
+    /// Nothing where the list leaves too little room, or `places` names nothing.
+    fn of<Drawn>(list: &egui::scroll_area::ScrollAreaOutput<Drawn>, places: impl FnOnce() -> Vec<MarkerKey>) -> Option<Self>
+    {
+        let mut room = list.inner_rect;
+        room.min.y += list.content_size.y + CARD_GAP;
+        if room.height() < LEAST_LAND
+        {
+            return None;
+        }
+        let places = places();
+        return (!places.is_empty()).then_some(Self { room, places });
+    }
+}
+
 /// What the user clicked in the checklist, applied after it is drawn.
 enum ChecklistAction
 {
@@ -105,7 +128,7 @@ enum ChecklistAction
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
     ShowRegionOnMap,
-    /// The pointer is on this item: a map beside the list shows where it is.
+    /// The pointer is on this item: a map on the page shows where it is.
     Point(MarkerKey),
     /// List what can be done now by its distance.
     ListNearest,
@@ -167,6 +190,14 @@ impl ManagerWindow
         self.completion.checklist = Some(checklist);
     }
 
+    /// What that list names, for a map to mark.
+    pub(super) fn nearest_to_do(&self, most: usize) -> Vec<MarkerKey>
+    {
+        let everywhere = Narrowed { counted_only: false, region: None };
+        let checklist = self.completion.checklist.as_ref();
+        return checklist.map(|checklist| return nearest_of_each_kind(checklist, everywhere, most)).unwrap_or_default();
+    }
+
     fn list_nearest(&mut self)
     {
         self.completion.grouping = ChecklistGrouping::Nearest;
@@ -181,6 +212,8 @@ impl ManagerWindow
             return;
         }
         let install_root = self.game_root();
+        // The lists say anew what the pointer is on.
+        self.map_panel.pointed = None;
         self.completion.follow(ui.ctx(), &self.save_source, &install_root);
         let shown = self.completion.checklist.as_ref().map(|checklist| return checklist.save.clone());
         kept_in_width(ui, |ui| {
@@ -257,7 +290,7 @@ impl ManagerWindow
         };
         let clicked = controls(ui, settings, &offered, &counts);
         ui.add_space(4.0);
-        egui::ScrollArea::vertical()
+        let list = egui::ScrollArea::vertical()
             .id_salt("completion_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -303,6 +336,14 @@ impl ManagerWindow
                 }
             });
         (self.completion.since, self.completion.history) = (since, chart);
+        let below = LandBelow::of(&list, || {
+            return match &listed
+            {
+                Some((_, groups)) if !search.is_empty() => groups.iter().flat_map(|group| return &group.items).map(ListedItem::key).collect(),
+                _ => nearest_of_each_kind(checklist, narrowed, MOST_KINDS),
+            };
+        });
+        let title = (!search.is_empty()).then_some("Where they are");
         match (clicked, &listed)
         {
             (Some(ControlClick::OpenAll), Some((_, listed))) =>
@@ -314,6 +355,7 @@ impl ManagerWindow
             {
                 let exported = self::export::exported_list(&self.completion, *grouping, checklist, listed);
                 self.export_checklist(&exported);
+                self.land_below_the_list(ui, title, below);
                 return;
             }
             (Some(ControlClick::OpenAll | ControlClick::Export), None) | (None, _) => {}
@@ -353,8 +395,7 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
-            // There is no map on this page.
-            Some(ChecklistAction::Point(_)) => {}
+            Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
             Some(ChecklistAction::PlanRoute) =>
             {
@@ -387,6 +428,16 @@ impl ManagerWindow
                     self.completion.save_marks.want(&checklist.save, &category, &item, Wish { done, is_done });
                 }
             }
+        }
+        self.land_below_the_list(ui, title, below);
+    }
+
+    /// The map in the room that the list leaves.
+    fn land_below_the_list(&mut self, ui: &mut egui::Ui, title: Option<&str>, below: Option<LandBelow>)
+    {
+        if let Some(LandBelow { room, places }) = below
+        {
+            ui.allocate_new_ui(UiBuilder::new().max_rect(room), |ui| self.land_around(ui, room.height(), title, &places));
         }
     }
 
@@ -772,5 +823,28 @@ mod tests
         assert_eq!(nothing_found(ChecklistFilter::ToDo, 0), "Nothing is found.");
         assert_eq!(nothing_found(ChecklistFilter::ToDo, 10), "10 items are found, and none of them is left to do.");
         assert_eq!(nothing_found(ChecklistFilter::Missed, 1), "1 item is found, and it is not missed.");
+    }
+
+    #[test]
+    fn a_map_stands_below_a_short_list_and_not_below_a_long_one()
+    {
+        let below = |height: f32, places: Vec<MarkerKey>| {
+            let context = egui::Context::default();
+            let screen = Rect::from_min_size(egui::Pos2::ZERO, vec2(900.0, 1000.0));
+            let mut found = None;
+            let _ = context.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |context| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
+                    let list = egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| return ui.allocate_space(vec2(100.0, height)));
+                    found = LandBelow::of(&list, || return places.clone());
+                });
+            });
+            return found.map(|below| return below.room);
+        };
+        let place = || return vec![MarkerKey { category: "jumps".to_string(), item: "one".to_string() }];
+        let room = below(400.0, place()).expect("more than half of the page is free");
+        assert!((room.top() - (400.0 + CARD_GAP)).abs() < 1.0 && (room.bottom() - 1000.0).abs() < 1.0, "{room:?}");
+        assert_eq!(below(1000.0 - LEAST_LAND, place()), None, "the gap takes a part of the room");
+        assert_eq!(below(4000.0, place()), None);
+        assert_eq!(below(400.0, Vec::new()), None, "nothing to show");
     }
 }

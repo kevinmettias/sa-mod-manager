@@ -2,7 +2,7 @@
 //! by region or district, or by how far they are from where the player saved.
 
 use std::collections::BTreeMap;
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace, MarkerKey};
 use super::super::progress_marks::share_of;
 use super::sections::when_of;
 use super::story_card;
@@ -42,6 +42,15 @@ pub(super) struct ListedItem
     pub(super) standing: Option<ItemStanding>,
     /// Who gives it.
     pub(super) person: Option<String>,
+}
+
+impl ListedItem
+{
+    /// Its name for a map.
+    pub(super) fn key(&self) -> MarkerKey
+    {
+        return MarkerKey { category: self.category_id.clone(), item: self.id.clone() };
+    }
 }
 
 /// One category in a group of several, and how many of its items are left there.

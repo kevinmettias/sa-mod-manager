@@ -8,10 +8,10 @@ use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
 use super::super::compact_text::{distance_in_words, fits_in, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
+use super::super::first_of_kind::first_of_each_kind;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
 use super::super::super::theme::{self, colors};
-use crate::capabilities::progress::ItemStanding;
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 
 const ROW_HEIGHT: f32 = 44.0;
@@ -29,39 +29,15 @@ pub(super) struct Narrowed<'a>
 struct NextItem<'a>
 {
     item: &'a ListedItem,
-    /// Its place in the list.
-    at: usize,
     /// How many others of its category can be done now.
     others: usize,
 }
 
-/// The first item of each category, in the order of the list. One that needs more
-/// money or skill than the save has gives way to one that does not, and a category
-/// without any such item stands at the end.
-fn first_of_each_kind(items: &[ListedItem]) -> Vec<NextItem<'_>>
+fn next_items(nearest: &[ListedItem]) -> Vec<NextItem<'_>>
 {
-    let mut firsts: Vec<NextItem<'_>> = Vec::new();
-    for (at, item) in items.iter().enumerate()
-    {
-        let Some(first) = firsts.iter_mut().find(|first| return first.item.category_id == item.category_id)
-        else
-        {
-            firsts.push(NextItem { item, at, others: 0 });
-            continue;
-        };
-        first.others = first.others.saturating_add(1);
-        if !is_within_reach(first.item) && is_within_reach(item)
-        {
-            (first.item, first.at) = (item, at);
-        }
-    }
-    firsts.sort_by_key(|first| return (!is_within_reach(first.item), first.at));
-    return firsts;
-}
-
-fn is_within_reach(item: &ListedItem) -> bool
-{
-    return item.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
+    let things = nearest.iter().map(|item| return (item.category_id.as_str(), item.standing.as_ref()));
+    let firsts = first_of_each_kind(things).into_iter();
+    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others })).collect();
 }
 
 /// Everything that can be done now, the nearest first.
@@ -78,19 +54,17 @@ fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<Li
 }
 
 /// What the card lists with so many kinds at most, for a map to mark.
-pub(in super::super) fn nearest_of_each_kind(checklist: &Checklist, most: usize) -> Vec<MarkerKey>
+pub(super) fn nearest_of_each_kind(checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Vec<MarkerKey>
 {
-    let everywhere = Narrowed { counted_only: false, region: None };
-    let items = nearest_first(checklist, everywhere).unwrap_or_default();
-    let kinds = first_of_each_kind(&items).into_iter().take(most);
-    return kinds.map(|next| return MarkerKey { category: next.item.category_id.clone(), item: next.item.id.clone() }).collect();
+    let items = nearest_first(checklist, narrowed).unwrap_or_default();
+    return next_items(&items).iter().take(most).map(|next| return next.item.key()).collect();
 }
 
 /// The card with so many kinds at most; nothing while no place of an item is known.
 pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
 {
     let nearest = nearest_first(checklist, narrowed)?;
-    let kinds = first_of_each_kind(&nearest);
+    let kinds = next_items(&nearest);
     if kinds.is_empty()
     {
         return None;
@@ -210,50 +184,4 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
         }
         ui.label(theme::muted(ui, "Click to see it on the map"));
     });
-}
-
-#[cfg(test)]
-mod tests
-{
-    use super::*;
-    use crate::capabilities::progress::{Availability, Facts, LowSkill};
-    use crate::capabilities::world_map::MarkerState;
-
-    fn item(category: &str, name: &str) -> ListedItem
-    {
-        return ListedItem {
-            category_id: category.to_string(),
-            category: category.to_string(),
-            id: name.to_string(),
-            name: name.to_string(),
-            state: MarkerState::Missing,
-            place: None,
-            is_needed: None,
-            hint: String::new(),
-            standing: None,
-            person: None,
-        };
-    }
-
-    #[test]
-    fn each_kind_is_named_once_with_its_first_item()
-    {
-        let items = [item("jumps", "Quay"), item("races", "Harbour"), item("jumps", "Hill"), item("jumps", "Bridge")];
-        let firsts: Vec<(&str, usize)> = first_of_each_kind(&items).iter().map(|next| return (next.item.name.as_str(), next.others)).collect();
-        assert_eq!(firsts, [("Quay", 2), ("Harbour", 0)]);
-    }
-
-    #[test]
-    fn what_needs_more_skill_gives_way_to_what_does_not()
-    {
-        let too_hard = |category: &str, name: &str| {
-            let training = vec![LowSkill { name: "Driving".to_string(), from: 100, to: 200, seconds: None }];
-            let facts = Facts { training, ..Facts::default() };
-            let standing = ItemStanding { availability: Availability::Now { ends: None }, facts, name: name.to_string(), category: category.to_string() };
-            return ListedItem { standing: Some(standing), ..item(category, name) };
-        };
-        let items = [too_hard("races", "8-Track"), too_hard("schools", "Slalom"), item("jumps", "Quay"), item("races", "Harbour")];
-        let firsts: Vec<(&str, usize)> = first_of_each_kind(&items).iter().map(|next| return (next.item.name.as_str(), next.others)).collect();
-        assert_eq!(firsts, [("Quay", 0), ("Harbour", 1), ("Slalom", 0)]);
-    }
 }

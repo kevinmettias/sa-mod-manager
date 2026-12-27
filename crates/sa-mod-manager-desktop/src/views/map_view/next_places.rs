@@ -3,11 +3,11 @@
 //! player saved.
 
 use eframe::egui;
-use std::collections::BTreeSet;
 use super::MapAction;
 use super::marker_list::{ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
 use super::route_line::way_to;
 use super::super::cards::heading;
+use super::super::first_of_kind::{first_of_each_kind, is_within_reach};
 use super::super::icons::Icon;
 use super::super::super::theme;
 use super::super::super::window::{MapListing, MapPanelState, MarkerKey, ShownMap};
@@ -49,11 +49,21 @@ impl NextPlaces
         let all = nearest.len();
         nearest.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return marker.world.is_some()));
         sort_by_distance(map, &mut nearest);
-        let mut kinds = BTreeSet::new();
-        let mut firsts = nearest.clone();
-        firsts.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return kinds.insert(marker.category.as_str())));
+        let markers = nearest.iter().filter_map(|index| return map.model.markers.get(*index));
+        let firsts = first_of_each_kind(markers.map(|marker| return (marker.category.as_str(), marker.standing.as_ref())));
         let is_by_kind = firsts.len() >= LEAST_ROWS;
-        return Self { rows: if is_by_kind { firsts } else { nearest }, all, is_by_kind };
+        if is_by_kind
+        {
+            nearest = firsts.iter().filter_map(|first| return nearest.get(first.at).copied()).collect();
+        }
+        else
+        {
+            // What needs more money or skill comes after the rest here as well.
+            nearest.sort_by_key(|index| {
+                return !map.model.markers.get(*index).is_some_and(|marker| return is_within_reach(marker.standing.as_ref()));
+            });
+        }
+        return Self { rows: nearest, all, is_by_kind };
     }
 }
 
@@ -127,6 +137,7 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+    use super::super::super::first_of_kind::tests::too_hard;
     use crate::capabilities::world_map::{MarkerState, PlayerPlace};
 
     fn map_with_a_player() -> ShownMap
@@ -162,6 +173,15 @@ mod tests
         let next = NextPlaces::of(&MapPanelState::default(), &map);
         assert!(next.is_by_kind);
         assert_eq!((next.rows, next.all), (vec![3, 0, 1], 4));
+    }
+
+    #[test]
+    fn what_needs_more_skill_comes_after_what_does_not()
+    {
+        let mut map = map_with_a_player();
+        // The nearest of the sample.
+        map.model.markers.get_mut(2).expect("the sample has it").standing = Some(too_hard());
+        assert_eq!(NextPlaces::of(&MapPanelState::default(), &map).rows, [0, 1, 2]);
     }
 
     #[test]

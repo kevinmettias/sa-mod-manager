@@ -11,12 +11,18 @@ use super::super::icons::Icon;
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::progress::ItemStanding;
 use crate::capabilities::world_map::MapMarker;
 
 pub(super) const ROW_HEIGHT: f32 = 42.0;
 
 /// Half the size of the badge before a name.
 const BADGE: f32 = 11.0;
+
+/// Between what is said of a marker and where it is, and the least room worth
+/// saying the latter in.
+const HINT_GAP: f32 = 9.0;
+const LEAST_PLACE: f32 = 48.0;
 
 /// The markers the filters let through.
 pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
@@ -137,9 +143,10 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
         ui.painter().galley(pos2(right, row.center().y - figure.size().y / 2.0), figure, colors.muted);
         right -= 10.0;
     }
-    if ending_ring(marker).is_some()
+    let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));
+    let hint = marker.standing.as_ref().and_then(ItemStanding::hint);
+    if ending_ring(marker).is_some() && hint.is_none()
     {
-        let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));
         Icon::Clock.paint(ui.painter(), pos2(right - 7.0, row.center().y), 15.0, color.unwrap_or(colors.warning));
         right -= 22.0;
     }
@@ -160,8 +167,20 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let words = [marker.person.as_deref(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
     let place = words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
-    let place = shortened_small(ui, &place, right - left, colors.faint);
-    ui.painter().galley(pos2(left, row.center().y + 2.0), place, colors.faint);
+    let below = row.center().y + 2.0;
+    let mut start = left;
+    if let Some(hint) = hint
+    {
+        // What presses, or what is short, comes before where it is.
+        let ink = color.map_or(colors.muted, |mark| return theme::ink(ui, mark));
+        let hint = shortened_small(ui, &hint, right - left, ink);
+        start += hint.size().x + HINT_GAP;
+        ui.painter().galley(pos2(left, below), hint, ink);
+    }
+    if right - start > LEAST_PLACE
+    {
+        ui.painter().galley(pos2(start, below), shortened_small(ui, &place, right - start, colors.faint), colors.faint);
+    }
     hint_beside(&response, |ui| row_hint(ui, map, marker));
     return response;
 }

@@ -18,7 +18,7 @@ mod ground_overlays;
 mod hidden_list;
 mod hover_card;
 mod keys;
-mod land_around;
+pub(super) mod land_around;
 mod lettering;
 mod mark_motion;
 mod marker_card;

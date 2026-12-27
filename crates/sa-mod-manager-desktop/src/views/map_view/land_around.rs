@@ -1,6 +1,6 @@
-//! The land around the save, on the Overview: where the player saved and the
-//! nearest of each kind of thing to do, each with its name. A click on one opens
-//! the map there.
+//! The land around the save, on the Overview and under the checklist: where the
+//! player saved and the things that a list beside it names, each with its name
+//! where they are few. A click on one opens the map there.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 use super::canvas::{draw_players, draw_tiles};
@@ -9,7 +9,7 @@ use super::lettering::{Obstacles, draw_district_names, note, note_size};
 use super::markers::{HOVER_GROWTH, draw_marker};
 use super::open_sea::draw_open_sea;
 use super::super::cards::{card, heading};
-use super::super::completion_tab::{map_link, nearest_of_each_kind};
+use super::super::completion_tab::map_link;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::super::state::UiTab;
 use super::super::super::theme::{self, colors};
@@ -24,7 +24,14 @@ const MOST_OF_WIDTH: f32 = 0.6;
 /// What the heading and the edge of the card take from the height.
 const AROUND_PICTURE: f32 = 78.0;
 
+/// The least room for the card with the picture in it.
+pub(in super::super) const LEAST_LAND: f32 = LEAST_HEIGHT + AROUND_PICTURE;
+
 const MARK_RADIUS: f32 = 13.0;
+
+/// More marks than this have no names beside them, and are smaller.
+const MOST_NAMES: usize = 14;
+const SMALL_MARK: f32 = 9.0;
 
 /// The room around the player's mark that no name covers.
 const PLAYER_ROOM: f32 = 34.0;
@@ -86,9 +93,9 @@ impl ManagerWindow
         };
     }
 
-    /// The card with the land around the save, as tall as `room` where that is
-    /// enough. Shows the places of the `most` nearest kinds of things to do.
-    pub(in super::super) fn land_around(&mut self, ui: &mut egui::Ui, room: f32, most: usize)
+    /// The card with the land around the save and these places, as tall as `room`
+    /// where that is enough. Its title is about the save unless there is another.
+    pub(in super::super) fn land_around(&mut self, ui: &mut egui::Ui, room: f32, title: Option<&str>, places: &[MarkerKey])
     {
         self.follow_map(ui.ctx());
         if !self.has_land_to_show()
@@ -96,13 +103,12 @@ impl ManagerWindow
             return;
         }
         let map = self.map_panel.map.clone();
-        let nearest = self.completion.checklist.as_ref().map(|checklist| return nearest_of_each_kind(checklist, most)).unwrap_or_default();
         let mut opened = None;
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 10.0;
             ui.horizontal(|ui| {
                 let is_start = map.as_ref().is_some_and(|map| return map.model.players.iter().all(|player| return player.is_start));
-                heading(ui, Icon::Map, if is_start { "The map" } else { "Around where you saved" });
+                heading(ui, Icon::Map, title.unwrap_or(if is_start { "The map" } else { "Around where you saved" }));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
                     {
@@ -124,7 +130,7 @@ impl ManagerWindow
                 ui.put(Rect::from_center_size(canvas.center(), vec2(32.0, 32.0)), egui::Spinner::new().size(24.0));
                 return;
             };
-            let markers: Vec<&MapMarker> = nearest.iter().filter_map(|key| return map.marker(key)).filter(|marker| return map.place(marker).is_some()).collect();
+            let markers: Vec<&MapMarker> = places.iter().filter_map(|key| return map.marker(key)).filter(|marker| return map.place(marker).is_some()).collect();
             let pointed = draw_land(ui, &mut self.map_panel, map, canvas, &response, &markers);
             if response.clicked()
             {
@@ -166,7 +172,8 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
     let saved_at = map.model.players.first().and_then(|player| return map.place_of(player.world)).map(|at| return placed.lerp_inside(at.to_vec2()));
     taken.extend(saved_at.map(|at| return Rect::from_center_size(at, vec2(PLAYER_ROOM, PLAYER_ROOM))));
     let mut names: Vec<(&str, Pos2, Align2)> = Vec::new();
-    for (marker, at) in &spots
+    let are_few = spots.len() <= MOST_NAMES;
+    for (marker, at) in spots.iter().filter(|_| return are_few)
     {
         let letters = note_size(&painter, &marker.item_name);
         if let Some((corner, anchor)) = place_of_name(canvas, *at, letters, &taken)
@@ -189,7 +196,7 @@ fn draw_land(ui: &egui::Ui, panel: &mut MapPanelState, map: &ShownMap, canvas: R
         let key = MarkerKey::of(marker);
         let is_pointed = under.is_some_and(|under| return key.is(under)) || panel.pointed.as_ref().is_some_and(|pointed| return pointed.is(marker));
         let near = ui.ctx().animate_bool(egui::Id::new(("land_mark", &marker.category, &marker.item_id)), is_pointed);
-        let radius = MARK_RADIUS + HOVER_GROWTH * near;
+        let radius = if are_few { MARK_RADIUS } else { SMALL_MARK } + HOVER_GROWTH * near;
         painter.circle_filled(pos2(at.x, at.y + 1.5), radius + 2.0, Color32::from_black_alpha(110));
         draw_marker(&painter, map, marker, *at, radius);
         if near > 0.0

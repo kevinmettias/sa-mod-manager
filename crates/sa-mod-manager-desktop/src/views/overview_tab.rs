@@ -43,7 +43,8 @@ impl ManagerWindow
         }
         // Measured from the top of the page, so that scrolling changes nothing.
         let used = ui.cursor().top() - top;
-        self.land_around(ui, ui.clip_rect().height() - used, MOST_KINDS);
+        let places = self.nearest_to_do(MOST_KINDS);
+        self.land_around(ui, ui.clip_rect().height() - used, None, &places);
     }
 }
 

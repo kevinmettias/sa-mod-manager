@@ -102,6 +102,10 @@ impl ItemCell<'_>
                 _ => name,
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
+            if self.is_mapped && name.hovered()
+            {
+                action.get_or_insert(ChecklistAction::Point(self.item.key()));
+            }
             if self.is_mapped && name.clicked()
             {
                 action = Some(self.show_on_map());
