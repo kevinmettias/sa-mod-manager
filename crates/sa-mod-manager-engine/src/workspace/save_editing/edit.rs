@@ -2,7 +2,7 @@
 //! recomputation, verified backups and file-name updates.
 
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, EditBounds, Endian};
-use crate::capabilities::progress::{ItemMark, MarkOutcome, check_marks, count_changes, plan_marks};
+use crate::capabilities::progress::{ItemMark, MarkOutcome, check_marks, plan_marks};
 use crate::prelude::{AppError, BTreeMap, Path, PathBuf, Serialize};
 use crate::workspace::SetSave;
 use crate::workspace::save_write::{OpenedSave, WrittenSave, damaged_save_error, edit_reason};
@@ -10,6 +10,7 @@ use crate::capabilities::save_layout::encode_field_value;
 use super::beside::keep_beside;
 use super::display::display_field;
 use super::route::SaveRoute;
+use super::settling::take_along;
 
 /// One field changed by a layout-driven patch.
 #[derive(Clone, Debug, Serialize)]
@@ -267,39 +268,17 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
         }
     }
     let mut notes = Vec::new();
-    if let (Some(progress), [_, ..]) = (&progress, edits)
-    {
-        match progress.linked_writes(&annotated, &route.interpret_decoded(&bytes)?)
-        {
-            Ok(writes) => for write in writes
-            {
-                let Some(field) = by_path.get(write.path.as_str()) else
-                {
-                    continue;
-                };
-                write_field(&mut bytes, field, &any, annotated.endian, &write.value)?;
-                previous.push((write.path, display_field(field)));
-            },
-            Err(reason) => notes.push(only_the_field_itself(&reason)),
-        }
-    }
     if let Some(progress) = &progress
     {
-        let edited = route.interpret_decoded(&bytes)?;
-        for (path, change) in count_changes(progress, &annotated, &edited)
+        let along = take_along(route, progress, &annotated, &mut bytes, !edits.is_empty())?;
+        notes.extend(along.notes);
+        for change in along.written
         {
-            // A total that was written already stays as it is.
-            if previous.iter().any(|(written, _)| return *written == path)
+            if let Some(field) = by_path.get(change.address.as_str())
+                && !previous.iter().any(|(written, _)| return *written == change.address)
             {
-                continue;
+                previous.push((change.address, display_field(field)));
             }
-            let Some(field) = by_path.get(path.as_str()) else
-            {
-                continue;
-            };
-            let total = moved_total(field, change)?;
-            write_field(&mut bytes, field, &any, annotated.endian, &total)?;
-            previous.push((path, display_field(field)));
         }
     }
     if annotated.checksum.is_some()
@@ -365,24 +344,6 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
     });
 }
 
-/// What to tell when the other fields of an item could not follow its edit.
-pub(super) fn only_the_field_itself(reason: &AppError) -> String
-{
-    return format!("only the field itself was changed, and not what belongs to it: {reason}");
-}
-
-/// A total with `change` added, in the form its field takes.
-pub(super) fn moved_total(field: &AnnotatedField, change: i64) -> Result<String, AppError>
-{
-    let unfit = || return AppError::Usage(format!("the save's total `{}` cannot follow the edit", field.path));
-    if let Some(total) = field.value.as_i64()
-    {
-        return Ok(total.checked_add(change).ok_or_else(unfit)?.to_string());
-    }
-    let total = field.value.as_f64().ok_or_else(unfit)?;
-    let change = change.to_string().parse::<f64>().map_err(|_| return unfit())?;
-    return Ok((total + change).to_string());
-}
 
 /// How many items a note or a reason names.
 const NAMED_ITEMS: usize = 4;

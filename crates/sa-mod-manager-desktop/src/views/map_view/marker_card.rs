@@ -39,6 +39,8 @@ pub(super) struct CardFacts<'a>
     pub(super) game_root: &'a Path,
     /// What the user asked the item to be in the save, not written yet.
     pub(super) wanted: Option<bool>,
+    /// What the user said of an item the save does not record.
+    pub(super) by_hand: Option<bool>,
     /// The user's note on the item; empty without one.
     pub(super) note: &'a str,
     /// Keeps the note of one item out of the undo of another.
@@ -100,7 +102,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, note, edition, hiding } = *card;
+    let CardFacts { game_root, wanted, by_hand, note, edition, hiding } = *card;
     let mut action = None;
     let place = Place::of(map, marker);
     let look = look_of(map, &marker.category);
@@ -157,17 +159,18 @@ fn card_rows(
     {
         ui.weak(format!("Not known one by one: {reason}."));
     }
-    else if marker.state == MarkerState::Unknown
+    else if marker.state == MarkerState::Unknown || by_hand.is_some()
     {
         ui.weak("The save does not record this item. You can mark it yourself:");
         ui.horizontal(|ui| {
-            if labeled_button(ui, Icon::Check, "Done", Weight::Plain).clicked()
+            let mut marked = by_hand;
+            for (done, text) in [(None, "Not known"), (Some(true), "Done"), (Some(false), "Missing")]
             {
-                action = Some(MapAction::MarkSelected(true));
+                choice(ui, &mut marked, done, text, None);
             }
-            if ui.button("Missing").clicked()
+            if marked != by_hand
             {
-                action = Some(MapAction::MarkSelected(false));
+                action = Some(MapAction::MarkSelected(marked));
             }
         });
     }

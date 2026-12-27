@@ -618,7 +618,8 @@ mod tests
         }
         let report = edit(&[("stunt_jump.1.completed", "true"), ("player.0.wanted_level", "2")]).expect("an edit within the limits");
         let total = report.changes.iter().find(|change| return change.address == "stats.int[25]").expect("the total of the jumps");
-        assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "1"));
+        // One was done already, though this small save counts none.
+        assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "2"));
         assert!(report.checksum_ok && read_save(&output, None).expect("read the edited save").checksum_ok());
         fs::remove_file(&output).expect("make room for the next edit");
         fs::write(&source, sample_save_with_districts()).expect("write a save with districts");

@@ -195,6 +195,7 @@ fn hint(region: &str, category: &str, tally: Tally) -> String
     let left = match tally.left()
     {
         0 => "all done".to_string(),
+        _ if tally.unsure > 0 => tally.in_words(),
         left => format!("{} of {} done, {left} left", tally.done, tally.total),
     };
     return format!("{region}, {category}: {left}");
@@ -224,7 +225,7 @@ fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, is_sum: bool)
         Tally { done: 0, .. } => colors.muted,
         _ => colors.text,
     };
-    let text = painter.layout_no_wrap(format!("{} / {}", tally.done, tally.total), font, ink);
+    let text = painter.layout_no_wrap(tally.figures().replace('/', " / "), font, ink);
     let room = if tally.is_complete() { 17.0 } else { 0.0 };
     let left = middle.x - (text.size().x + room) / 2.0;
     if tally.is_complete()
@@ -258,8 +259,10 @@ pub(super) fn region_head(ui: &mut egui::Ui, region: &str, tally: Tally) -> Opti
         ui.add_space(4.0);
         progress_bar(ui, 160.0, share_of(tally.done, tally.total));
         let ink = if tally.is_complete() { colors(ui).done } else { colors(ui).muted };
+        // Of what the save only counts for all regions together there is no share.
         let percent = share_of(tally.done, tally.total) * 100.0;
-        ui.label(egui::RichText::new(format!("{} of {} done, {percent:.0}%", tally.done, tally.total)).color(ink));
+        let share = if tally.unsure == 0 { format!(", {percent:.0}%") } else { String::new() };
+        ui.label(egui::RichText::new(format!("{}{share}", tally.in_words())).color(ink));
         if labeled_button(ui, Icon::Map, "Show on the map", Weight::Plain).on_hover_text("Open the map with only this region").clicked()
         {
             clicked = Some(RegionClick::ShowOnMap);
@@ -280,8 +283,8 @@ mod tests
     #[test]
     fn a_figure_says_what_it_stands_for()
     {
-        assert_eq!(hint("Harbour", "Tags", Tally { done: 40, total: 100 }), "Harbour, Tags: 40 of 100 done, 60 left");
-        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, total: 3 }), "Harbour, Tags: all done");
+        assert_eq!(hint("Harbour", "Tags", Tally { done: 40, missing: 60, unsure: 0, total: 100 }), "Harbour, Tags: 40 of 100 done, 60 left");
+        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, missing: 0, unsure: 0, total: 3 }), "Harbour, Tags: all done");
     }
 
     #[test]

@@ -55,7 +55,7 @@ enum MapAction
     PlaceSelected(egui::Pos2),
     ClearCalibration,
     /// Mark the selected item by hand; the save does not record it.
-    MarkSelected(bool),
+    MarkSelected(Option<bool>),
     /// Ask for the selected item to be done, or not, in the save.
     WantSelected(bool),
     /// Go to where one of the player's characters was when the game was saved.
@@ -110,7 +110,11 @@ impl ManagerWindow
         });
         if let Some(map) = map.as_ref().filter(|_| return !self.map_panel.is_loading())
         {
-            self.completion.save_marks.follow_save(&map.save);
+            self.completion.save_marks.follow_shown(&map.save, |category, item| {
+                let markers = &map.model.markers;
+                let marker = markers.iter().find(|marker| return marker.item_id == item && marker.category == category)?;
+                return Some(marker.state == MarkerState::Done);
+            });
         }
         self.save_marks_bar(ui);
         ui.add_space(4.0);
@@ -162,7 +166,10 @@ impl ManagerWindow
                 let note = self.map_panel.pins.note(&marker.category, &marker.item_id).unwrap_or_default();
                 let edition = self.map_panel.pins.edition();
                 let hiding = self.map_panel.pins.hiding(marker);
-                let facts = CardFacts { game_root: &install_root, wanted, note, edition, hiding };
+                let (category, item) = (marker.category.as_str(), marker.item_id.as_str());
+                let is_open = marker.state == MarkerState::Unknown || map.model.progress.is_marked_by_hand(category, item);
+                let by_hand = self.completion.marks.get(category, item).filter(|_| return is_open);
+                let facts = CardFacts { game_root: &install_root, wanted, by_hand, note, edition, hiding };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
             action = route_bar(ui, canvas, &self.map_panel, &map).or(action.take());

@@ -211,12 +211,15 @@ fn evaluated(checklist: &str, points: &Range<usize>, turf: usize) -> SaveReading
             missing_items: Vec::new(),
             unknown_items: Vec::new(),
             left_out_items: Vec::new(),
+            marked_by_hand: Vec::new(),
             item_states: states,
         };
     });
     let report = ProgressReport {
         package: None,
         game_percent: None,
+        save_name: None,
+        played_seconds: None,
         true_percent_by_item: 0.0,
         true_percent_by_category: 0.0,
         categories: categories.collect(),

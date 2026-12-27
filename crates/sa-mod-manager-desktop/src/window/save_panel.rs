@@ -1,6 +1,6 @@
 //! The Saves panel state, the per-launch save-set choice and the first-use vault decision.
 
-use super::{PathBuf, SaveLabel, SaveSession, SaveSetSummary, SaveSetIndex, SaveSetDiff, ResolvedSavePolicy, SaveFile, SaveSnapshotSummary, Instant};
+use super::{BTreeMap, PathBuf, SaveLabel, SaveSession, SaveSetSummary, SaveSetIndex, SaveSetDiff, ResolvedSavePolicy, SaveFile, SaveSnapshotSummary, Instant};
 use crate::workspace::{SaveHistory, SetHistory};
 
 /// Which save set the next environment or VFS launch uses. This is a per-run
@@ -66,6 +66,8 @@ pub(crate) struct SavePanelState
     /// its backups.
     pub(crate) history: Option<SaveHistory>,
     pub(crate) snapshots: Vec<SaveSnapshotSummary>,
+    /// The save made last in each snapshot, by the snapshot's id.
+    pub(crate) snapshot_saves: BTreeMap<String, SaveFile>,
     /// Allow `saves restore` to replace a save newer than the snapshot.
     pub(crate) force_restore: bool,
     pub(crate) provenance: Vec<serde_json::Value>,

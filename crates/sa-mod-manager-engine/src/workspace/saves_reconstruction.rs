@@ -11,7 +11,7 @@ mod snapshot_candidates;
 pub use self::profile_lookup::{SaveProfileRecord, profile_for_save};
 pub use self::archive_ranking::reconstruct_save;
 pub use self::archive_ranking::SaveReconstruction;
-pub use self::snapshot_listing::{SaveSnapshotSummary, list_save_snapshots};
+pub use self::snapshot_listing::{SaveSnapshotSummary, list_save_snapshots, newest_saves_in_snapshots};
 pub(crate) use self::snapshot_listing::snapshots_of_folder;
 pub use self::snapshot_origin::SnapshotOrigin;
 pub use self::snapshot_restore::restore_save_snapshot;

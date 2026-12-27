@@ -68,7 +68,7 @@ fn an_edit_moves_what_belongs_to_an_item_and_not_what_starts_to_count()
 {
     let progress = parse_progress(DECLARED).expect("the checklist parses");
     let written = |before: &crate::AnnotatedLayout, after: &crate::AnnotatedLayout| {
-        let writes = progress.linked_writes(before, after).expect("the linked fields");
+        let writes = progress.linked_writes(before, after).writes;
         return writes.into_iter().map(|write| return format!("{}={}", write.path, write.value)).collect::<Vec<String>>();
     };
     let three = [255, 255, 255, 0];

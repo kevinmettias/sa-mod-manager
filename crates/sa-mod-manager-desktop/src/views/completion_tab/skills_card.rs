@@ -9,7 +9,7 @@ use super::super::icons::Icon;
 use super::super::progress_marks::progress_bar;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::Checklist;
-use crate::capabilities::progress::{SkillStanding, Training, time_in_words, train_next};
+use crate::capabilities::progress::{Availability, SkillStanding, Training, time_in_words, train_next};
 
 /// How many skills are named to train next.
 const NEXT: usize = 3;
@@ -110,6 +110,10 @@ fn skill_row(ui: &mut egui::Ui, skill: &SkillStanding, place: (&str, usize), is_
 /// What is left of a skill, short enough to stand beside its name.
 fn short_time(skill: &SkillStanding) -> String
 {
+    if !skill.is_done() && matches!(skill.shut, Some(Availability::Missed { .. }))
+    {
+        return "missed".to_string();
+    }
     return match (skill.is_done(), skill.seconds_left)
     {
         (true, _) => "done".to_string(),
@@ -170,6 +174,7 @@ fn way_rows(ui: &mut egui::Ui, label: &str, way: &Training)
 mod tests
 {
     use super::*;
+    use crate::capabilities::progress::MissedBy;
 
     fn skill(name: &str, group: &str, level: Option<f64>, seconds_left: Option<u64>) -> SkillStanding
     {
@@ -186,6 +191,7 @@ mod tests
             seconds_left,
             now: None,
             later: None,
+            shut: None,
         };
     }
 
@@ -196,6 +202,8 @@ mod tests
         assert_eq!(short_time(&skill("Dive", "Body", Some(10.0), Some(1020))), "17 min");
         assert_eq!(short_time(&skill("Dive", "Body", Some(10.0), None)), "later");
         assert_eq!(short_time(&skill("Dive", "Body", None, None)), "not known");
+        let lost = Some(Availability::Missed { by: MissedBy::Ended(String::new()) });
+        assert_eq!(short_time(&SkillStanding { shut: lost, ..skill("Dive", "Body", Some(10.0), None) }), "missed");
     }
 
     #[test]

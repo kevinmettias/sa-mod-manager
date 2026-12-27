@@ -6,13 +6,16 @@ use crate::save_layout::annotated::AnnotatedLayout;
 
 /// Where the save has the grid. The columns lie from west to east, one after the
 /// other, and each is written from north to south.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ExploredSpec
 {
     pub array: String,
     pub field: String,
     pub columns: usize,
     pub rows: usize,
+    /// The south-western and the north-eastern corner of the grid: those of the
+    /// game's own world, whatever a picture of the user's shows of it.
+    pub world: ([f64; 2], [f64; 2]),
 }
 
 /// The squares of one save, over the whole world of the map.
@@ -56,9 +59,8 @@ impl Explored
     }
 }
 
-/// What a save says about the grid, over a world of these bounds; nothing when
-/// the save has no such grid.
-pub(super) fn explored_in(spec: &ExploredSpec, bounds: ([f64; 2], [f64; 2]), annotated: &AnnotatedLayout) -> Option<Explored>
+/// What a save says about the grid; nothing when it has none.
+pub(super) fn explored_in(spec: &ExploredSpec, annotated: &AnnotatedLayout) -> Option<Explored>
 {
     let count = spec.columns.checked_mul(spec.rows)?;
     let values: BTreeMap<&str, &serde_json::Value> =
@@ -67,7 +69,7 @@ pub(super) fn explored_in(spec: &ExploredSpec, bounds: ([f64; 2], [f64; 2]), ann
         let value = values.get(format!("{}[{index}].{}", spec.array, spec.field).as_str())?;
         return value.as_i64().map(|number| return number != 0);
     });
-    let (world_min, world_max) = bounds;
+    let (world_min, world_max) = spec.world;
     return Some(Explored { columns: spec.columns, rows: spec.rows, seen: seen.collect::<Option<_>>()?, world_min, world_max });
 }
 
@@ -84,7 +86,8 @@ pub(super) struct ExploredSchema
 /// More squares on a side than any game's grid has.
 const MOST_SQUARES: usize = 256;
 
-pub(super) fn parse_explored(schema: ExploredSchema, has_bounds: bool) -> Result<ExploredSpec, AppError>
+/// `world` is the area of the package's transform, which the grid lies over.
+pub(super) fn parse_explored(schema: ExploredSchema, world: Option<([f64; 2], [f64; 2])>) -> Result<ExploredSpec, AppError>
 {
     let [columns, rows] = schema.grid;
     let is_sensible = |side: usize| return (1..=MOST_SQUARES).contains(&side);
@@ -94,11 +97,11 @@ pub(super) fn parse_explored(schema: ExploredSchema, has_bounds: bool) -> Result
             "world-map.toml explored needs an `array`, its `field` and a `grid` of 1 to {MOST_SQUARES} columns and rows"
         )));
     }
-    if !has_bounds
+    let Some(world) = world else
     {
         return Err(AppError::Usage("world-map.toml explored lies over `world_min` and `world_max` of the transform".to_string()));
-    }
-    return Ok(ExploredSpec { array: schema.array, field: schema.field, columns, rows });
+    };
+    return Ok(ExploredSpec { array: schema.array, field: schema.field, columns, rows, world });
 }
 
 #[cfg(test)]
@@ -126,8 +129,9 @@ mod tests
     fn a_grid_needs_its_size_and_the_bounds_of_the_world()
     {
         let schema = |grid: [usize; 2]| return ExploredSchema { array: "fog".to_string(), field: "value".to_string(), grid };
-        assert!(parse_explored(schema([10, 10]), true).is_ok());
-        assert!(parse_explored(schema([10, 10]), false).expect_err("no bounds").to_string().contains("world_min"));
-        assert!(parse_explored(schema([0, 10]), true).expect_err("no columns").to_string().contains("grid"));
+        let world = Some(([-300.0, -100.0], [300.0, 100.0]));
+        assert_eq!(parse_explored(schema([10, 10]), world).ok().map(|spec| return spec.world), world);
+        assert!(parse_explored(schema([10, 10]), None).expect_err("no bounds").to_string().contains("world_min"));
+        assert!(parse_explored(schema([0, 10]), world).expect_err("no columns").to_string().contains("grid"));
     }
 }

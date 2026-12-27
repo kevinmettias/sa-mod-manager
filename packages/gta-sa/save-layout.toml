@@ -853,8 +853,8 @@ edit = { min = -2000000000, max = 2000000000 }
 [[format.field]]
 path = "player_info.money_on_screen"
 at = { anchor = "block", index = 15, plus = 0x10 }
-type = "u32"
-edit = { min = 0, max = 2000000000 }
+type = "i32"
+edit = { min = -2000000000, max = 2000000000 }
 
 [[format.field]]
 path = "player_info.hidden_packages_left"

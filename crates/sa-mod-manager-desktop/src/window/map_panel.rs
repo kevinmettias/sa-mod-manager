@@ -63,6 +63,8 @@ pub(crate) struct DistrictLabel
     pub(crate) name: String,
     pub(crate) middle: egui::Pos2,
     pub(crate) size: egui::Vec2,
+    /// A city, a county or a borough, and no part of one.
+    pub(crate) is_region: bool,
 }
 
 /// Whether the player is hunted at a place, or cannot even get there.
@@ -192,7 +194,8 @@ impl ShownMap
             let corner = |sign: f64| return self.place_of([x + sign * wide / 2.0, y + sign * high / 2.0]);
             let (one, other) = (corner(1.0)?, corner(-1.0)?);
             let size = vec2(one.x - other.x, one.y - other.y);
-            return Some(DistrictLabel { name: district.name, middle: self.place_of(district.middle)?, size: size.abs() });
+            let middle = self.place_of(district.middle)?;
+            return Some(DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
         self.lay_overlays();
@@ -982,10 +985,15 @@ impl MapPanelState
         }
     }
 
-    /// Forget the user's pairs; the package's own transform is read again.
+    /// Forget the user's pairs for the picture that is shown, and leave those of
+    /// other pictures. The package's own transform is read again.
     pub(crate) fn clear_calibration(&mut self, game_root: &Path)
     {
-        self.notice = Some(match calibration::clear(game_root)
+        let Some(size) = self.map.as_ref().and_then(|map| return map.picture.as_deref()).map(picture_size) else
+        {
+            return;
+        };
+        self.notice = Some(match calibration::forget(game_root, size)
         {
             Ok(_) => "Your calibration was removed.".to_string(),
             Err(err) => err.to_string(),

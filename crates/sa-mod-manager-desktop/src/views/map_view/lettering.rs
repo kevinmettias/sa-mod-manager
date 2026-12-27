@@ -20,6 +20,8 @@ fn name_inks(look: MapLook) -> [Color32; 2]
 /// The size of a district's name, by how large the district is on the screen.
 const SMALLEST_NAME: f32 = 12.0;
 const LARGEST_NAME: f32 = 19.0;
+/// A part of a region is not written as large as the region, however wide it is.
+const LARGEST_PART: f32 = 15.0;
 /// The part of a district's width its name takes at the most, when it can.
 const NAME_SHARE: f32 = 0.12;
 
@@ -45,10 +47,10 @@ const STEPS_ASIDE: [f32; 7] = [0.0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8];
 /// own size.
 const NAME_REACH: f32 = 0.4;
 
-/// The part of a name that marks may cover at the most: a large district keeps
-/// its name even in a crowd.
+/// The part of a name that marks may cover at the most: a region keeps its name
+/// even in a crowd.
 const MOST_COVERED: f32 = 0.06;
-const MOST_COVERED_LARGE: f32 = 0.22;
+const MOST_COVERED_REGION: f32 = 0.35;
 
 const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
 const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
@@ -112,7 +114,9 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
         {
             continue;
         }
-        let letters = (size.x * NAME_SHARE).clamp(SMALLEST_NAME, LARGEST_NAME);
+        // A long island that lies upright is as much of a place as a flat one.
+        let (across, largest) = if district.is_region { (size.max_elem(), LARGEST_NAME) } else { (size.x, LARGEST_PART) };
+        let letters = (across * NAME_SHARE).clamp(SMALLEST_NAME, largest);
         let format = egui::TextFormat {
             font_id: theme::strong_font(&style, letters),
             color: Color32::PLACEHOLDER,
@@ -124,7 +128,7 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
         {
             continue;
         }
-        let most = if letters >= LARGEST_NAME { MOST_COVERED_LARGE } else { MOST_COVERED };
+        let most = if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
         let Some(area) = free_place(middle, size, galley.size(), &taken, covered, most) else
         {
             continue;
@@ -157,7 +161,7 @@ mod tests
 
     fn district(name: &str, middle: Pos2, width: f32) -> DistrictLabel
     {
-        return DistrictLabel { name: name.to_string(), middle, size: vec2(width, width) };
+        return DistrictLabel { name: name.to_string(), middle, size: vec2(width, width), is_region: name == "Town" };
     }
 
     /// The names that are written when the picture lies at `placed` and marks
@@ -209,5 +213,14 @@ mod tests
         assert_eq!(written(&districts, SCREEN), ["Town"]);
         let near = Rect::from_center_size(SCREEN.center(), SCREEN.size() * 3.0);
         assert_eq!(written(&districts, near), ["Market", "Dock"]);
+    }
+
+    #[test]
+    fn a_part_is_not_written_as_large_as_its_region()
+    {
+        let districts = [district("Town", pos2(0.5, 0.3), 0.6), district("Quay", pos2(0.5, 0.8), 0.6)];
+        let names = written_around(&districts, SCREEN, &[]);
+        let height = |wanted: &str| return names.iter().find(|(name, _)| return name == wanted).map(|(_, area)| return area.height());
+        assert!(height("Quay").expect("it is written") < height("Town").expect("it is written"));
     }
 }

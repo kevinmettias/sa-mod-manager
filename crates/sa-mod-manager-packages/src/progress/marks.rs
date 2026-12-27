@@ -52,6 +52,12 @@ impl ManualMarks
         self.entries.insert(key, done);
     }
 
+    /// Forget what the user said of an item.
+    pub fn clear(&mut self, category: &str, item: &str)
+    {
+        self.entries.remove(&mark_key(category, item));
+    }
+
     pub fn get(&self, category: &str, item: &str) -> Option<bool>
     {
         let key = mark_key(category, item);
@@ -86,6 +92,8 @@ mod tests
         marks.mark("bridges", "bridge-02", false);
         marks.store(&root).expect("store the marks");
         assert_eq!(ManualMarks::load(&root).expect("read them again"), marks);
+        marks.clear("bridges", "bridge-01");
+        assert_eq!(["bridge-01", "bridge-02"].map(|item| return marks.get("bridges", item)), [None, Some(false)]);
 
         fs::write(marks_path(&root), "{").expect("damage the file");
         let error = ManualMarks::load(&root).expect_err("a damaged file is no empty list");

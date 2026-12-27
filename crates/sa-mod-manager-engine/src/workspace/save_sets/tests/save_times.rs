@@ -218,3 +218,70 @@ fn a_non_gta_file_that_is_not_a_rockstar_save_keeps_its_recorded_time()
     assert_eq!(mtime_of(&target.join("GTASAsf1.b")), when);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
+
+/// The slot `newest` picks of a manual save and an autosave the game made after
+/// it, dated `manual_unix` and `autosave_unix`.
+fn newest_slot(autosave_bytes: &[u8], manual_unix: u64, autosave_unix: u64) -> String
+{
+    let root = gta_iv_install();
+    let live = root.join("live");
+    write_gt_iv_saves(&live, BASE_NANOS, BASE_NANOS);
+    let folder = profile(&live);
+    fs::write(folder.join("SGTA412"), autosave_bytes).fixture("write autosave");
+    let saves = [("SGTA404", manual_unix), ("SGTA412", autosave_unix)].map(|(slot, written_unix)| {
+        return DatedSave { path: slot.to_string(), written_unix, content: folder.join(slot) };
+    });
+    let newest = SaveRecency::for_game(&root).newest(&saves).expect("a newest save").path.clone();
+    fs::remove_dir_all(&root).fixture("remove fixture");
+    return newest;
+}
+
+#[test]
+fn saves_a_cloud_client_wrote_a_moment_apart_go_by_what_was_played()
+{
+    let autosave = sample_gta_iv_save_bytes(15_330_281, 1, 8, 12, 37);
+    assert_eq!(newest_slot(&autosave, 1_001, 1_000), "SGTA412", "one sync wrote the older save last");
+    assert_eq!(newest_slot(&autosave, 1_000, 1_001), "SGTA412");
+}
+
+#[test]
+fn a_save_from_a_minute_later_is_the_newest_whatever_was_played()
+{
+    let autosave = sample_gta_iv_save_bytes(15_330_281, 1, 8, 12, 37);
+    assert_eq!(newest_slot(&autosave, 1_060, 1_000), "SGTA404", "the player went back to an older save");
+}
+
+#[test]
+fn the_date_decides_when_a_save_does_not_say_when_it_was_played()
+{
+    assert_eq!(newest_slot(b"not a save", 1_001, 1_000), "SGTA404");
+    assert_eq!(newest_slot(b"not a save", 1_000, 1_001), "SGTA412");
+}
+
+/// The plain header of a GTA V save with the title the load menu shows.
+fn gta_v_header(title: &str) -> Vec<u8>
+{
+    use sa_mod_manager_gta_v_codec::{HEADER_SIZE, TITLE_END, title_checksum};
+    let mut header = 1_u32.to_be_bytes().to_vec();
+    header.extend(title.encode_utf16().flat_map(u16::to_le_bytes));
+    header.resize(HEADER_SIZE, 0);
+    let checksum = title_checksum(&header).fixture("checksum");
+    header.truncate(TITLE_END);
+    header.extend(checksum.to_be_bytes());
+    return header;
+}
+
+#[test]
+fn gta_v_saves_of_one_sync_go_by_the_date_in_their_titles()
+{
+    let root = fixture();
+    fs::write(root.join("GTA5_Enhanced.exe"), b"exe").fixture("write the executable");
+    let titles = [("SGTA50000", "A Job (50.8%) - 12/24/26 00:38:23", 1_000), ("SGTA50015", "(Autosave) A Job (50.8%) - 12/24/26 00:31:17", 1_001)];
+    let saves = titles.map(|(slot, title, written_unix)| {
+        fs::write(root.join(slot), gta_v_header(title)).fixture("write a save");
+        return DatedSave { path: slot.to_string(), written_unix, content: root.join(slot) };
+    });
+    let newest = SaveRecency::for_game(&root).newest(&saves).expect("a newest save");
+    assert_eq!(newest.path, "SGTA50000", "the sync wrote the older autosave last");
+    fs::remove_dir_all(&root).fixture("remove fixture");
+}

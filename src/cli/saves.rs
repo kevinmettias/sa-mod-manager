@@ -194,7 +194,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
     let policy = resolve_save_policy(&game_root, &profile, &overrides);
     return match subcommand.as_str()
     {
-        "discover" => return print_saves_discovery(&policy),
+        "discover" => return print_saves_discovery(&game_root, &profile, &policy),
         "snapshot" => {
             let snapshot = snapshot_saves(&game_root, &profile, &policy, reason)?;
             match snapshot

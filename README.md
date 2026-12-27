@@ -240,7 +240,7 @@ cargo run -- profile-online <profile> single-player  # managed launch requires a
 cargo run -- profile-online <profile> online
 
 # Save policy, snapshots, and provenance
-cargo run -- saves discover
+cargo run -- saves discover   # the saves in the game's folder and those the profile keeps for itself, the newest first
 cargo run -- saves policy
 cargo run -- saves snapshot
 cargo run -- saves history

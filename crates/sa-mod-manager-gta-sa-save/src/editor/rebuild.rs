@@ -7,6 +7,7 @@
 use crate::prelude::*;
 
 use super::edit::{EditChange, refresh_checksum};
+use super::families::{SHOPPING_BLOCK, shopping_size_offset};
 use super::layout::{CHECKSUM_OFFSET, MARKER, SAVE_BYTES, SaSaveFile, read_u32};
 
 /// Padding bytes repeat the save this far earlier, as the game writes them.
@@ -17,6 +18,9 @@ const MAX_STUNT_JUMPS: u32 = 1000;
 const MAX_AFTER_DEATH_STARTS: u32 = 1000;
 const MAX_PATHS: u32 = 1000;
 const MAX_CAR_GENERATORS: u32 = 500;
+/// The game keeps this many flags of what the player bought, and reads as many
+/// into them as the save says.
+const MAX_SHOPPING_FLAGS: u32 = 544;
 /// Bytes of one stunt-jump record in block 24.
 const STUNT_JUMP_STRIDE: usize = 0x44;
 /// Bytes of one car-generator record in block 12 and its number-plate trailer.
@@ -29,7 +33,7 @@ const AFTER_DEATH_STRIDE: usize = 0x10;
 const PATH_HEADER: usize = 4;
 const PATH_STRIDE: usize = 0x1C;
 
-/// Apply a count-changing edit (`tags.count`, `stunt_jump.count`) by resizing
+/// Apply a count-changing edit (`tags.count`, `shopping.size`) by resizing
 /// the block, rebuilding the file and reparsing it into `save`. Returns `None`
 /// when the address is not a structural count.
 pub fn structural_edit(
@@ -47,12 +51,16 @@ pub fn structural_edit(
             Some((4usize, AFTER_DEATH_HEADER, AFTER_DEATH_STRIDE, MAX_AFTER_DEATH_STARTS))
         }
         "path.count" => Some((5usize, PATH_HEADER, PATH_STRIDE, MAX_PATHS)),
-        "car_generator.count" => None,
+        "car_generator.count" | "shopping.size" => None,
         _ => return Ok(None),
     };
     if address == "car_generator.count"
     {
         return resize_car_generators(save, value).map(Some);
+    }
+    if address == "shopping.size"
+    {
+        return resize_shopping_flags(save, value).map(Some);
     }
     let Some((block, header, stride, maximum)) = simple else {
         return Ok(None);
@@ -165,6 +173,32 @@ fn resize_car_generators(save: &mut SaSaveFile, value: &str) -> Result<EditChang
         destination.copy_from_slice(old_trailer);
     }
     let rebuilt = replace_block_payload(save, 12, &payload)?;
+    *save = SaSaveFile::parse(rebuilt)?;
+    return Ok(EditChange {
+        address: address.to_string(),
+        old: old_count.to_string(),
+        new: new_count.to_string(),
+    });
+}
+
+/// The flags of what the player bought are the end of their block, after the
+/// prices the script changed.
+fn resize_shopping_flags(save: &mut SaSaveFile, value: &str) -> Result<EditChange, AppError>
+{
+    let address = "shopping.size";
+    let old_payload = save.payload(SHOPPING_BLOCK);
+    let size_at = shopping_size_offset(save);
+    let flags_at = size_at.saturating_add(4);
+    let old_count = read_u32(old_payload, size_at).unwrap_or_default();
+    let new_count = parse_count(address, value, MAX_SHOPPING_FLAGS.max(old_count))?;
+    let flags = usize::try_from(new_count).map_err(|err| {
+        AppError::Usage(format!("{address} does not fit this machine: {err}"))
+    })?;
+    let mut payload = old_payload.get(..size_at).unwrap_or_default().to_vec();
+    payload.extend_from_slice(&new_count.to_le_bytes());
+    payload.extend(old_payload.get(flags_at..).unwrap_or_default().iter().take(flags));
+    payload.resize(flags_at.saturating_add(flags), 0);
+    let rebuilt = replace_block_payload(save, SHOPPING_BLOCK, &payload)?;
     *save = SaSaveFile::parse(rebuilt)?;
     return Ok(EditChange {
         address: address.to_string(),

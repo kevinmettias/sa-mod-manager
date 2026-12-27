@@ -37,7 +37,7 @@ pub use self::history_progress::{HistoryProgress, LeftOutSave, ProgressAtSave, S
 pub use self::save_history::{HistorySource, KeptSave, SaveHistory, play_history, play_history_with};
 pub use self::save_place::SavePlace;
 pub use self::default_save::{DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save};
-pub use self::default_save::resolve_profile_default_save;
+pub use self::default_save::{order_newest_first, resolve_profile_default_save};
 
 #[cfg(test)]
 mod tests;

@@ -94,16 +94,47 @@ fn own_areas_name_the_districts_of_a_game_that_gives_none()
     let _ = fs::remove_dir_all(root);
 }
 
-#[test]
-fn an_own_picture_replaces_the_games_and_drops_its_pixel_pairs()
+/// A game with a picture of the user's that shows more than the game's own map.
+fn game_with_picture(name: &str) -> PathBuf
 {
-    let root = game_with(
-        "picture",
-        "[picture]\nfile = \"map.png\"\nworld_min = [-10.0, -20.0]\nworld_max = [10.0, 20.0]\n",
-    );
+    let root = game_with(name, "[picture]\nfile = \"map.png\"\nworld_min = [-10.0, -20.0]\nworld_max = [10.0, 20.0]\n");
     image::RgbaImage::from_pixel(PICTURE_SIDE, PICTURE_SIDE, image::Rgba([10, 20, 30, 255]))
         .save(own_map_path(&root).with_file_name("map.png"))
         .expect("write the picture");
+    return root;
+}
+
+#[test]
+fn the_squares_the_player_has_seen_stay_where_they_are_in_the_world()
+{
+    let root = game_with_picture("squares");
+    let map = r#"
+no_markers = "the places are encrypted"
+
+[image]
+source = { codec = "demo.map" }
+
+[transform]
+image_y_down = true
+world_min = [-3.0, -4.0]
+world_max = [3.0, 4.0]
+
+[explored]
+array = "squares"
+field = "seen"
+grid = [2, 2]
+"#;
+    let mut layout = parse_world_map(map).expect("the package map parses");
+    apply_own_files(&root, &mut layout);
+    assert_eq!(layout.transform.bounds, Some(([-10.0, -20.0], [10.0, 20.0])), "the picture shows more");
+    assert_eq!(layout.explored.map(|spec| return spec.world), Some(([-3.0, -4.0], [3.0, 4.0])));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_own_picture_replaces_the_games_and_drops_its_pixel_pairs()
+{
+    let root = game_with_picture("picture");
     let mut layout = parse_world_map(PACKAGE_MAP).expect("the package map parses");
     apply_own_files(&root, &mut layout);
     let ImageSource::OwnerFile(Some(path)) = &layout.image else

@@ -4,6 +4,7 @@
 
 use super::{ChecklistFilter, ChecklistGrouping, ManagerWindow};
 use crate::capabilities::world_map::route::{StopOrder, Travel};
+use crate::preferences::UiPreferences;
 use eframe::egui::pos2;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -79,13 +80,16 @@ pub(crate) struct RememberedViews
     by_game: BTreeMap<String, GameView>,
     /// The game whose view the panels show now.
     open: Option<String>,
+    /// The games this window had open. What it knows of the others is as old as
+    /// the window.
+    opened: BTreeSet<String>,
 }
 
 impl RememberedViews
 {
     pub(super) fn new(by_game: BTreeMap<String, GameView>) -> Self
     {
-        return Self { by_game, open: None };
+        return Self { by_game, ..Self::default() };
     }
 
     /// Every view with that of the open game as it is now. A game that is shown
@@ -101,12 +105,22 @@ impl RememberedViews
         return views;
     }
 
+    /// `kept` with the views in the file of the games that only another window
+    /// had open.
+    fn beside_others(&self, mut kept: BTreeMap<String, GameView>, on_disk: BTreeMap<String, GameView>) -> BTreeMap<String, GameView>
+    {
+        kept.retain(|game, _| return self.opened.contains(game));
+        kept.extend(on_disk.into_iter().filter(|(game, _)| return !self.opened.contains(game)));
+        return kept;
+    }
+
     /// Keep the view of the game that was open and return that of `game`.
     /// `None` leaves the panels as they are: this is the first game opened, and
     /// nothing is known about it.
     fn change_to(&mut self, game: String, now: GameView) -> Option<GameView>
     {
         self.by_game = self.with(now);
+        self.opened.insert(game.clone());
         let is_first = self.open.is_none();
         let view = self.by_game.get(&game).cloned();
         self.open = Some(game);
@@ -177,6 +191,17 @@ impl ManagerWindow
     pub(super) fn views_to_keep(&self) -> BTreeMap<String, GameView>
     {
         return self.views.with(self.view_now());
+    }
+
+    /// Write the preferences, without taking back what another window kept of
+    /// the games it shows.
+    pub(super) fn save_preferences(&self, mut preferences: UiPreferences)
+    {
+        if let Some(on_disk) = UiPreferences::load_written()
+        {
+            preferences.views = self.views.beside_others(preferences.views, on_disk.views);
+        }
+        preferences.save();
     }
 
     /// Open the panels the way the game in `game_root` was left. The caller
@@ -270,6 +295,20 @@ mod tests
         assert_eq!(views.change_to("third".to_string(), hiding("races")), Some(GameView::default()));
         let kept: Vec<String> = views.with(GameView::default()).into_keys().collect();
         assert_eq!(kept, ["first", "second"]);
+    }
+
+    #[test]
+    fn the_view_another_window_kept_of_its_game_stays()
+    {
+        let known = BTreeMap::from([("mine".to_string(), hiding("tags")), ("theirs".to_string(), hiding("tags")), ("gone".to_string(), hiding("tags"))]);
+        let mut views = RememberedViews::new(known);
+        assert_eq!(views.change_to("mine".to_string(), GameView::default()), Some(hiding("tags")));
+        let on_disk = BTreeMap::from([("mine".to_string(), hiding("cds")), ("theirs".to_string(), hiding("races"))]);
+        let written = views.beside_others(views.with(hiding("jumps")), on_disk.clone());
+        assert_eq!(written, BTreeMap::from([("mine".to_string(), hiding("jumps")), ("theirs".to_string(), hiding("races"))]));
+        // A game shown as at first again needs no entry.
+        let written = views.beside_others(views.with(GameView::default()), on_disk);
+        assert_eq!(written, BTreeMap::from([("theirs".to_string(), hiding("races"))]));
     }
 
     #[test]

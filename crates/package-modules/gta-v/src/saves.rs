@@ -1,14 +1,30 @@
 //! The `decrypt_save` and `encrypt_save` operations: a save in plain bytes and
-//! back, with the key read from the player's own executable.
+//! back, with the key read from the player's own executable. And `save_recency`:
+//! which save the player made last.
 
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::{
-    contained_file_size, contained_find_sha256_window, read_range_exact,
+    contained_file_size, contained_find_sha256_window, read_contained_range, read_range_exact,
 };
-use sa_mod_manager_wasm_codec_guest::request::{decode_hex, encode_hex, required_text};
+use sa_mod_manager_wasm_codec_guest::request::{decode_hex, encode_hex, required_text, text};
 use serde_json::{Value, json};
 
 const HEADER_BYTES: usize = 0x4000;
+
+/// The title of a save tells when the game wrote it, which its file date does
+/// not once the Rockstar launcher has synced it.
+pub(crate) fn save_recency(request: &Value) -> Value
+{
+    let name = text(request, "name");
+    let is_save = sa_mod_manager_gta_v_codec::is_save_name(name);
+    let path = request.get("path").and_then(Value::as_str).filter(|_| return is_save);
+    let header = path.and_then(|path| return read_contained_range(path, 0, sa_mod_manager_gta_v_codec::HEADER_SIZE));
+    let key = header.and_then(|header| return sa_mod_manager_gta_v_codec::written_at(&header));
+    return json!({
+        "is_save_name": is_save,
+        "key": key.map(|(day, time)| return json!([day, time])),
+    });
+}
 
 pub(crate) fn decrypt_save(request: &Value) -> Value
 {

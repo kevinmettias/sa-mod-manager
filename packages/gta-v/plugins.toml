@@ -1,4 +1,10 @@
 [[plugin]]
+id = "gta-v.save-recency"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["save_recency"]
+
+[[plugin]]
 id = "gta-v.diagnose"
 module = "codecs.wasm"
 contract = "1.0"

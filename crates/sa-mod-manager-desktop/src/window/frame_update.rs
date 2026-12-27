@@ -99,7 +99,7 @@ impl ManagerWindow
         {
             return;
         }
-        preferences.save();
+        self.save_preferences(preferences);
         self.prefs_signature = signature;
     }
 
@@ -188,7 +188,7 @@ impl eframe::App for ManagerWindow
     {
         if self.capture.is_none()
         {
-            self.current_preferences().save();
+            self.save_preferences(self.current_preferences());
         }
         if let Err(reason) = self.map_panel.pins.flush()
         {

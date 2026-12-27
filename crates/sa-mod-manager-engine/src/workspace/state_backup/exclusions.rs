@@ -73,3 +73,21 @@ pub(super) fn is_blocked_file(path: &Path, state: &Path) -> bool
     }
     return false;
 }
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use sa_mod_manager_packages::world_map::calibration::calibration_path;
+
+    #[test]
+    fn what_the_user_placed_on_the_map_is_control_state_and_a_cache_is_not()
+    {
+        let game = Path::new("X:/game");
+        let state = crate::prelude::state_directory(game);
+        let placed = calibration_path(game);
+        assert!(placed.parent().is_some_and(|folder| return !is_blocked_directory(folder, &state)));
+        assert!(!is_blocked_file(&placed, &state));
+        assert!(is_blocked_directory(&state.join("cache"), &state));
+    }
+}

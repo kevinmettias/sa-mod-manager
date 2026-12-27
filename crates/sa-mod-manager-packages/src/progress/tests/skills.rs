@@ -73,6 +73,11 @@ fn standing_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> Ve
 
 fn report_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> ProgressReport
 {
+    return report_in(STORY, training, lungs, aim, missions);
+}
+
+fn report_in(story: &str, training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> ProgressReport
+{
     let mut bytes = vec![0u8; 32];
     let [low, high] = lungs.to_le_bytes();
     for (at, value) in [(0, 4), (4, aim), (8, low), (9, high), (16, u8::from(missions[0])), (18, u8::from(missions[1]))]
@@ -82,7 +87,7 @@ fn report_with(training: &str, lungs: u16, aim: u8, missions: [bool; 2]) -> Prog
     let layout = parse_save_layout(SAVE_LAYOUT).expect("the layout parses");
     let annotated = layout.match_file("demo.sav", 32).expect("the format fits").interpret(&bytes).expect("the save reads");
     let mut progress = parse_progress(CHECKLIST).expect("the checklist parses");
-    progress.story = Some(crate::progress::story::parse_story(STORY, &progress).expect("the story parses"));
+    progress.story = Some(crate::progress::story::parse_story(story, &progress).expect("the story parses"));
     progress.skills = Some(parse_skills(training, &progress).expect("the skills parse"));
     return evaluate_progress(&progress, &annotated, &ManualMarks::default());
 }
@@ -152,6 +157,47 @@ fn what_a_mission_waits_for_is_trained_first()
     assert_eq!(named(&standing(1000, 100, [false, false])), Vec::<String>::new());
     let closed = standing(150, 99, [false, true]);
     assert_eq!(closed.get(1).map(SkillStanding::level_in_words).as_deref(), Some("99 of 100, no way to the maximum is open yet"));
+}
+
+#[test]
+fn a_skill_that_the_story_shuts_is_no_task_and_says_why()
+{
+    // Nobody can train the lungs between the two missions, and the pistol only before the first.
+    let rules = [("lungs", "until", "first"), ("lungs", "after", "dive"), ("aim", "until", "first")]
+        .map(|(skill, when, mission)| return format!("\n[[available]]\nitems = [\"skills/{skill}\"]\n{when} = [\"missions/{mission}\"]\n"));
+    let story = format!("{STORY}{}", rules.concat());
+    let skills_at = |lungs: u16, missions: [bool; 2]| return report_in(&story, SKILLS, lungs, 99, missions).skills;
+    let tasks = |skills: &[SkillStanding]| return train_next(skills, 5).iter().map(|skill| return skill.name.clone()).collect::<Vec<_>>();
+    let levels = |skills: &[SkillStanding]| return skills.iter().map(SkillStanding::level_in_words).collect::<Vec<_>>();
+
+    let before = skills_at(150, [false, false]);
+    assert_eq!(tasks(&before), ["Pistol", "Lung capacity"]);
+    assert!(before.iter().all(|skill| return skill.shut.is_none()));
+
+    let between = skills_at(150, [true, false]);
+    assert_eq!(tasks(&between), Vec::<String>::new());
+    assert_eq!(levels(&between), [
+        "150 of 1000, can be trained after “Deep dive”",
+        "99 of 100, can no longer be trained: it ended with “First steps”",
+    ]);
+    assert!(between.iter().all(|skill| return skill.now.is_none() && skill.seconds_left.is_none()));
+    let later: Vec<Option<String>> = between.iter().map(|skill| return skill.later.as_ref().map(crate::progress::Training::in_words)).collect();
+    assert_eq!(later, [Some("Take the course, after “Deep dive”".to_string()), None], "the best way is told for the time it opens again");
+
+    let after = skills_at(150, [true, true]);
+    assert_eq!(tasks(&after), ["Lung capacity"], "the pistol stays missed");
+    let done = skills_at(1000, [true, false]);
+    assert_eq!(levels(&done).first().map(String::as_str), Some("1000 of 1000 (Fish), at the maximum"));
+}
+
+#[test]
+fn what_a_skill_and_its_way_both_wait_for_is_named_once()
+{
+    let story = format!("{STORY}\n[[available]]\nitems = [\"skills/lungs\"]\nafter = [\"missions/first\"]\n");
+    let skills = report_in(&story, SKILLS, 150, 99, [false, false]).skills;
+    let lungs = skills.first().expect("the lungs");
+    assert_eq!(lungs.level_in_words(), "150 of 1000, can be trained after “First steps”");
+    assert_eq!(lungs.later.as_ref().map(crate::progress::Training::in_words).as_deref(), Some("Take the course, after “First steps”"));
 }
 
 #[test]

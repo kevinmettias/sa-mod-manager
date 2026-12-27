@@ -1,68 +1,95 @@
-//! Per-user map calibration pairs, stored under
-//! `<game>/.sa-mod-manager/cache/map/calibration.toml`, never in a package.
-//! A pair names a pixel, so it holds only for a picture of the size it was
-//! placed on.
+//! The markers the user placed by hand: pairs of a place in the world and a pixel
+//! of the map picture. They are kept beside the pins, in the manager's folder of
+//! the game, and never in a package. A pixel is another place on another picture,
+//! so each pair names the size of its own, and all of them stay.
 
-use std::fmt::Write as _;
 use crate::prelude::*;
+use sa_mod_manager_foundation::state::{MAX_CONTROL_FILE_BYTES, read_capped};
 use super::schema::CalibrationPoint;
+
+const CALIBRATION_FILE: &str = "calibration.toml";
 
 pub fn calibration_path(game_root: &Path) -> PathBuf
 {
-    return game_root
-        .join(".sa-mod-manager")
-        .join("cache")
-        .join("map")
-        .join("calibration.toml");
+    return state_directory(game_root).join("map").join(CALIBRATION_FILE);
 }
 
-/// The pairs placed on a picture of `size`; none when they were placed on one
-/// of another size. A file without a size is taken for any picture.
+/// Where the pairs were kept before: a cache, which no backup of the state has.
+fn cached_path(game_root: &Path) -> PathBuf
+{
+    return state_directory(game_root).join("cache").join("map").join(CALIBRATION_FILE);
+}
+
+#[derive(Default, Deserialize, Serialize)]
+struct KeptPairs
+{
+    /// The picture of all pairs, as files were written that knew only one.
+    #[serde(default, skip_serializing)]
+    picture: Option<[u32; 2]>,
+    #[serde(default, rename = "pair")]
+    pairs: Vec<KeptPair>,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+struct KeptPair
+{
+    /// The size of the picture it was placed on. Without one it is taken for any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    picture: Option<[u32; 2]>,
+    world: [f64; 2],
+    pixel: [f64; 2],
+}
+
+/// The file that has the pairs. One that is still in the cache moves to its new
+/// place, and is read where it lies when it cannot.
+fn kept_file(game_root: &Path) -> PathBuf
+{
+    let (path, cached) = (calibration_path(game_root), cached_path(game_root));
+    if path.exists() || !cached.is_file()
+    {
+        return path;
+    }
+    let folder = path.parent().map_or(Ok(()), |folder| return fs::create_dir_all(folder));
+    let moved = folder.and_then(|()| return fs::rename(&cached, &path));
+    // Another window may have moved it in the meantime.
+    return if moved.is_ok() || path.exists() { path } else { cached };
+}
+
+/// Every pair of the game, whatever its picture; none when none was placed yet.
+fn read_all(game_root: &Path) -> Result<Vec<KeptPair>, AppError>
+{
+    let path = kept_file(game_root);
+    if !path.exists()
+    {
+        return Ok(Vec::new());
+    }
+    let unread = |reason: String| return AppError::Tool(format!("{} cannot be read: {reason}", path.display()));
+    let text = read_capped(&path, MAX_CONTROL_FILE_BYTES).map_err(|err| return unread(err.to_string()))?;
+    let kept: KeptPairs = toml::from_str(&text).map_err(|err| return unread(err.to_string()))?;
+    if kept.pairs.iter().any(|pair| return pair.world.iter().chain(&pair.pixel).any(|number| return !number.is_finite()))
+    {
+        return Err(unread("a pair has a place that is no number".to_string()));
+    }
+    return Ok(kept.pairs.into_iter().map(|pair| return KeptPair { picture: pair.picture.or(kept.picture), ..pair }).collect());
+}
+
+/// The pairs placed on a picture of `size`. A file that is damaged is an error
+/// that says so.
+pub fn placed_on(game_root: &Path, size: [u32; 2]) -> Result<Vec<CalibrationPoint>, AppError>
+{
+    let mut points = Vec::new();
+    for pair in read_all(game_root)?.into_iter().filter(|pair| return pair.picture.is_none_or(|picture| return picture == size))
+    {
+        place(&mut points, CalibrationPoint { world: pair.world, pixel: pair.pixel });
+    }
+    return Ok(points);
+}
+
+/// The same for where the reason is told elsewhere: a damaged file gives none, and
+/// [`store`] refuses to write over it.
 pub fn load(game_root: &Path, size: [u32; 2]) -> Vec<CalibrationPoint>
 {
-    let path = calibration_path(game_root);
-    let Ok(text) = fs::read_to_string(&path) else
-    {
-        return Vec::new();
-    };
-    let Ok(value) = text.parse::<toml::Value>() else
-    {
-        return Vec::new();
-    };
-    if value.get("picture").is_some_and(|placed_on| return *placed_on != picture_size(size))
-    {
-        return Vec::new();
-    }
-    let Some(pairs) = value.get("pair").and_then(toml::Value::as_array) else
-    {
-        return Vec::new();
-    };
-    let mut points = Vec::new();
-    for pair in pairs
-    {
-        let Some(world) = pair.get("world").and_then(toml::Value::as_array) else
-        {
-            continue;
-        };
-        let Some(pixel) = pair.get("pixel").and_then(toml::Value::as_array) else
-        {
-            continue;
-        };
-        let (Some(world_x), Some(world_y), Some(pixel_u), Some(pixel_v)) = (
-            world.first().and_then(number),
-            world.get(1).and_then(number),
-            pixel.first().and_then(number),
-            pixel.get(1).and_then(number),
-        ) else
-        {
-            continue;
-        };
-        place(&mut points, CalibrationPoint {
-            world: [world_x, world_y],
-            pixel: [pixel_u, pixel_v],
-        });
-    }
-    return points;
+    return placed_on(game_root, size).unwrap_or_default();
 }
 
 /// Add a pair. A place in the world has one pixel, so placing it again moves it.
@@ -74,52 +101,47 @@ pub fn place(points: &mut Vec<CalibrationPoint>, point: CalibrationPoint)
     points.push(point);
 }
 
-fn picture_size([width, height]: [u32; 2]) -> toml::Value
-{
-    return toml::Value::Array(vec![
-        toml::Value::Integer(i64::from(width)),
-        toml::Value::Integer(i64::from(height)),
-    ]);
-}
-
+/// Keep these as the pairs of a picture of `size`. Those of other pictures stay,
+/// and nothing is written over a file that cannot be read.
 pub fn store(
     game_root: &Path,
     size: [u32; 2],
     points: &[CalibrationPoint],
 ) -> Result<PathBuf, AppError>
 {
+    let mut pairs = read_all(game_root)?;
+    pairs.retain(|pair| return pair.picture.is_some_and(|picture| return picture != size));
+    pairs.extend(points.iter().map(|point| return KeptPair { picture: Some(size), world: point.world, pixel: point.pixel }));
     let path = calibration_path(game_root);
     if let Some(parent) = path.parent()
     {
         fs::create_dir_all(parent)?;
     }
-    let mut text = String::from("# User map calibration pairs; per-user, never package data.\n");
-    let _ = writeln!(text, "picture = {}", picture_size(size));
-    for point in points
-    {
-        let _ = writeln!(
-            text,
-            "\n[[pair]]\nworld = [{:?}, {:?}]\npixel = [{:?}, {:?}]\n",
-            point.world[0], point.world[1], point.pixel[0], point.pixel[1]
-        );
-    }
-    write_bytes_atomic(&path, text.as_bytes())?;
+    let text = toml::to_string(&KeptPairs { picture: None, pairs })
+        .map_err(|err| return AppError::Tool(format!("write {}: {err}", path.display())))?;
+    write_bytes_atomic(&path, format!("# Markers you placed on the map by hand, each with the size of its picture.\n\n{text}").as_bytes())?;
     return Ok(path);
 }
 
-pub fn clear(game_root: &Path) -> Result<(), AppError>
+/// Forget the pairs of a picture of `size`, and leave those of the others.
+pub fn forget(game_root: &Path, size: [u32; 2]) -> Result<(), AppError>
 {
-    let path = calibration_path(game_root);
-    if path.is_file()
+    if read_all(game_root)?.iter().any(|pair| return pair.picture.is_some_and(|picture| return picture != size))
     {
-        fs::remove_file(&path)?;
+        return store(game_root, size, &[]).map(drop);
     }
-    return Ok(());
+    return clear(game_root);
 }
 
-fn number(value: &toml::Value) -> Option<f64>
+/// Forget every pair of the game.
+fn clear(game_root: &Path) -> Result<(), AppError>
 {
-    return value
-        .as_float()
-        .or_else(|| value.as_integer().map(|integer| return integer as f64));
+    for path in [calibration_path(game_root), cached_path(game_root)]
+    {
+        if path.is_file()
+        {
+            fs::remove_file(&path)?;
+        }
+    }
+    return Ok(());
 }

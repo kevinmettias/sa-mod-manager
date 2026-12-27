@@ -32,12 +32,14 @@ pub struct DistrictPlace
     /// The middle of the box around its largest outline, and the box's sides.
     pub middle: [f64; 2],
     pub sides: [f64; 2],
+    /// A city, a county or a borough, and no part of one.
+    pub is_region: bool,
 }
 
 impl Districts
 {
-    /// Every district once, the largest first. One of several parts is written
-    /// on its largest.
+    /// Every district once, the regions before their parts and then the largest
+    /// first. One of several parts is written on its largest.
     pub(super) fn places(&self) -> Vec<DistrictPlace>
     {
         let mut places: Vec<DistrictPlace> = Vec::new();
@@ -56,12 +58,15 @@ impl Districts
             {
                 continue;
             }
+            let middle = [(left + right) / 2.0, (bottom + top) / 2.0];
             places.push(DistrictPlace {
                 name: outline.name.clone(),
-                middle: [(left + right) / 2.0, (bottom + top) / 2.0],
+                middle,
                 sides: [right - left, top - bottom],
+                is_region: self.region_at(middle).is_none_or(|region| return region == outline.name),
             });
         }
+        places.sort_by_key(|place| return !place.is_region);
         return places;
     }
 
@@ -208,6 +213,19 @@ mod tests
         assert_eq!(names, ["City", "Harbour"]);
         let harbour = places.last().expect("the harbour");
         assert_eq!((harbour.middle, harbour.sides), ([20.0, 15.0], [20.0, 10.0]));
+    }
+
+    #[test]
+    fn a_small_region_comes_before_a_larger_part_of_another()
+    {
+        let districts = Districts::new(vec![
+            area("City", &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]),
+            area("Works", &[[10.0, 10.0], [70.0, 10.0], [70.0, 70.0], [10.0, 70.0]]),
+            area("Island", &[[200.0, 0.0], [230.0, 0.0], [230.0, 30.0], [200.0, 30.0]]),
+        ]);
+        let places = districts.places();
+        let told: Vec<(&str, bool)> = places.iter().map(|place| return (place.name.as_str(), place.is_region)).collect();
+        assert_eq!(told, [("City", true), ("Island", true), ("Works", false)]);
     }
 
     #[test]

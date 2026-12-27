@@ -1,9 +1,10 @@
 //! Marking items done or not done: what is written, and what is refused.
 
+mod edited_fields;
+
 use super::*;
 use crate::AnnotatedLayout;
-use crate::prelude::BTreeMap;
-use crate::progress::{ItemMark, check_marks, count_changes, marks_of_category, plan_marks, unmarkable_items};
+use crate::progress::{ItemMark, check_marks, marks_of_category, plan_marks, settled_totals, unmarkable_items};
 
 const SAVE: &str = r#"
 [[format]]
@@ -296,8 +297,9 @@ fn an_edited_field_takes_along_what_belongs_to_its_items()
         {
             *bytes.get_mut(*at).expect("inside the save") = *value;
         }
-        let writes = progress.linked_writes(&interpret(&save_bytes()), &interpret(&bytes)).expect("the edit fits");
-        return writes.into_iter().map(|write| return format!("{}={}", write.path, write.value)).collect();
+        let linked = progress.linked_writes(&interpret(&save_bytes()), &interpret(&bytes));
+        assert_eq!(linked.left, [], "the edit fits");
+        return linked.writes.into_iter().map(|write| return format!("{}={}", write.path, write.value)).collect();
     };
     assert_eq!(linked(&[(friends, 3)]), ["ann=1", "friends_met=1"]);
     assert_eq!(linked(&[(friends, 3), (friends_met, 9)]), ["ann=1"], "what was edited itself stays");
@@ -408,7 +410,10 @@ fn the_edited_save_has_to_say_what_was_asked()
         }
     }
     let after = interpret(&edited);
-    assert_eq!(count_changes(&progress, &before, &after), BTreeMap::from([("jumps_done".into(), 1), ("points".into(), 1)]));
+    let totals = settled_totals(&progress, &before, &after);
+    let totals: Vec<(&str, Option<&str>)> =
+        totals.iter().map(|total| return (total.path.as_str(), total.value.as_deref())).collect();
+    assert_eq!(totals, [("jumps_done", Some("2")), ("points", Some("2"))]);
     // Without the totals the save contradicts itself.
     assert!(check_marks(&progress, &before, &after, &[mark("levels:3", true)]).is_err());
     if let Some(totals) = edited.get_mut(2..5)
@@ -448,4 +453,14 @@ fn a_mark_that_does_not_fit_its_state_is_refused_when_the_data_loads()
     assert!(wrong("{ field = \"a\" }", "{ with = [ { field = \"b\" } ] }"));
     assert!(wrong("{ field = \"a\" }", "{ with = [ { field = \"b\", add = 1, done = 1 } ] }"));
     assert!(!wrong("{ field = \"a[2].b\" }", "{ with = [ { sibling = \"c\", done = 1 } ] }"));
+    assert!(!wrong("{ field = \"a\", at_least = 2 }", "{ with = [ { field = \"b\", same = true } ] }"));
+    assert!(wrong("{ field = \"a\", bit = 2 }", "{ with = [ { field = \"b\", same = true } ] }"));
+    assert!(wrong("{ array = \"a\", contains = 2 }", "{ with = [ { field = \"b\", same = true } ] }"));
+    assert!(wrong("{ field = \"a\" }", "{ with = [ { field = \"b\", same = true, done = 1 } ] }"));
+    assert!(wrong("{ field = \"a\" }", "{ with = [ { field = \"b\", same = true, all = true } ] }"));
+    let range = |rest: &str| return wrong("{ field = \"a\" }", &format!("{{ with = [ {{ field = \"b\", {rest} }} ] }}"));
+    assert!(!range("same = true, min = 0, max = 9, otherwise = \"it is gone\""));
+    assert!(range("same = true, min = 0, max = 9"));
+    assert!(range("same = true, min = 9, max = 0, otherwise = \"it is gone\""));
+    assert!(range("done = 1, min = 0, max = 9, otherwise = \"it is gone\""));
 }

@@ -3,12 +3,14 @@
 
 use super::super::super::window::ShownMap;
 use crate::capabilities::progress::common_name;
+use crate::capabilities::world_map::tally::Tally;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 pub(super) struct Place<'a>
 {
     /// The items with their places in the model's list, in its order.
     pub(super) items: Vec<(usize, &'a MapMarker)>,
+    tally: Tally,
 }
 
 impl<'a> Place<'a>
@@ -16,7 +18,7 @@ impl<'a> Place<'a>
     /// The place of `marker`. An item without a position is alone.
     pub(super) fn of(map: &'a ShownMap, marker: &'a MapMarker) -> Self
     {
-        let items = map
+        let items: Vec<(usize, &MapMarker)> = map
             .model
             .markers
             .iter()
@@ -25,7 +27,8 @@ impl<'a> Place<'a>
                 return std::ptr::eq(*other, marker) || (marker.world.is_some() && other.world == marker.world);
             })
             .collect();
-        return Self { items };
+        let tally = map.model.tally(items.iter().map(|(_, item)| return *item));
+        return Self { items, tally };
     }
 
     /// What the items' names have in common, or who gives all of them, or the
@@ -56,15 +59,21 @@ impl<'a> Place<'a>
         return categories.all(|category| return Some(category) == first);
     }
 
+    /// How many of its items are in this state. The save may tell how many are
+    /// done without a word on which, and that is told here as well.
     pub(super) fn count(&self, state: MarkerState) -> usize
     {
+        if state == MarkerState::Done
+        {
+            return self.tally.done;
+        }
         return self.items.iter().filter(|(_, item)| return item.state == state).count();
     }
 
-    /// `3 of 6 done`.
+    /// `3 of 6 done`, or that nobody can tell.
     pub(super) fn summary(&self) -> String
     {
-        return format!("{} of {} done", self.count(MarkerState::Done), self.items.len());
+        return self.tally.in_words();
     }
 }
 

@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 pub use self::encode::{encrypt_save_with_key, was_encrypted};
 use self::jooat::{jooat_digest, jooat_update};
 pub use self::progress::TABLE_MARKER;
+pub use self::title::{is_save_name, written_at};
 use self::progress::append_progress_table;
 pub use self::world_map::{MAP_ARCHIVE, MapImage, read_map_image};
 

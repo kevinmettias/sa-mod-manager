@@ -83,7 +83,7 @@ fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_rea
     assert_eq!(String::from_utf8_lossy(&got.stdout).trim(), "61791.00");
 
     // Any two saves of one game are compared field by field, and never two of
-    // different games.
+    // different games, by their fields or by their bytes.
     let (sample_text, patched_text) = (sample.display().to_string(), patched.display().to_string());
     let differing = run_with_env(&root, &["saves", "diff", &sample_text, &patched_text, "--json"], &env);
     let differing: serde_json::Value = serde_json::from_slice(&differing.stdout).expect("parse the differences");
@@ -91,9 +91,14 @@ fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_rea
     let cash = rows.iter().find(|row| return row["address"] == "player.cash").expect("the cash differs");
     assert_eq!(cash["right"], "61791.00");
     assert!(rows.len() < 5, "one edit changes the field and what hangs on it: {rows:?}");
-    let refused = run_failing_with_env(&root, &["saves", "diff", &sample_text, &gta_save.display().to_string()], &env);
-    let refused = String::from_utf8_lossy(&refused.stderr).into_owned();
-    assert!(refused.contains("different games or formats"), "{refused}");
+    let gta_text = gta_save.display().to_string();
+    for command in [["saves", "diff", &sample_text, &gta_text].as_slice(), &["saves", "raw", &sample_text, "--diff", &gta_text]]
+    {
+        let refused = run_failing_with_env(&root, command, &env);
+        let refused = String::from_utf8_lossy(&refused.stderr).into_owned();
+        assert!(refused.contains("different games or formats"), "{command:?}: {refused}");
+    }
+    run_with_env(&root, &["saves", "raw", &sample_text, "--diff", &patched_text], &env);
 
     let gta_inspected = run_with_env(
         &root,
@@ -363,6 +368,9 @@ fn the_save_of_a_set_is_edited_and_marked_as_revisions_that_can_be_gone_back_to(
     let before = fs::read(&file).expect("read the save");
     let (first, _) = set.revisions();
     assert_eq!(first.len(), 1);
+    let listed = set.run(&["saves", "discover", "--save-root", &set.live.display().to_string()]);
+    let (folder, own) = listed.split_once("save set main, which the next launch of played").expect("both lists");
+    assert!(folder.contains(PLAYED_SAVE) && own.contains(PLAYED_SAVE), "{listed}");
     let [done, undone] = ["tags:tagging_spots_spot00", "tags:tagging_spots_spot01"];
     let tags = set.done("tags");
 

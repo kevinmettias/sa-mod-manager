@@ -46,7 +46,7 @@ impl FieldKind
         };
     }
 
-    fn width(self, text_len: usize) -> usize
+    pub(super) fn width(self, text_len: usize) -> usize
     {
         return match self
         {

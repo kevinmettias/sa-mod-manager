@@ -7,7 +7,7 @@ use super::super::schema::{
 };
 use super::{SaSaveFile, AppError};
 
-const SHOPPING_BLOCK: usize = 22;
+pub(crate) const SHOPPING_BLOCK: usize = 22;
 
 /// The number of changed prices stands before them.
 const PRICES_OFFSET: usize = 4;
@@ -20,7 +20,7 @@ pub(super) const PRICE_FIELDS: [(&str, usize, FieldKind); 2] = [
 ];
 
 /// Where the number of flags stands: after the last changed price.
-fn size_offset(save: &SaSaveFile) -> usize
+pub(crate) fn size_offset(save: &SaSaveFile) -> usize
 {
     let prices = payload_u32(save, SHOPPING_BLOCK, 0);
     return prices.saturating_mul(PRICE_BYTES).saturating_add(PRICES_OFFSET);

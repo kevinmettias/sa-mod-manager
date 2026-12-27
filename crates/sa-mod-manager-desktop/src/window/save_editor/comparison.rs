@@ -6,7 +6,7 @@ use super::super::save_source::{SavePlace, SaveRequest};
 use super::{SaveEditorLoaded, StagedEdits};
 use crate::capabilities::save_layout::Transfer;
 use crate::prelude::scan_saves_for_rules;
-use crate::workspace::{KeptSave, SavePolicyOverrides, play_history, resolve_save_policy};
+use crate::workspace::{KeptSave, SavePolicyOverrides, order_newest_first, play_history, resolve_save_policy};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -309,7 +309,7 @@ fn saves_beside(root: &Path, profile: &str, opened: &SavePlace) -> Result<Vec<Sa
     {
         let policy = resolve_save_policy(root, profile, &SavePolicyOverrides::default());
         let mut files = scan_saves_for_rules(folder, policy.save_rules().as_ref()).map_err(|error| return error.to_string())?;
-        files.sort_by(|left, right| return right.mtime_unix.cmp(&left.mtime_unix).then_with(|| return left.name.cmp(&right.name)));
+        order_newest_first(root, &mut files);
         for file in files.into_iter().filter(|file| return Path::new(&file.path) != path)
         {
             let shown = PathBuf::from(file.path);

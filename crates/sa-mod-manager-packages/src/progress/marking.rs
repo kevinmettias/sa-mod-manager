@@ -2,16 +2,22 @@
 //! writes, whether an item can be marked at all, and the check that the edited
 //! save says what was asked and nothing became unreadable.
 
+mod linked_edits;
+mod linked_fields;
+
 use crate::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence};
 use crate::prelude::*;
+use self::linked_fields::linked_groups;
 use super::element_state::{ElementSearch, ElementState};
 use super::item_fields::record_of;
-use super::mark_schema::{LinkedField, LinkedValue, LinkedWrite, MarkList, MarkRule};
+use super::mark_schema::{MarkList, MarkRule};
 use super::marks::ManualMarks;
-use super::report::{ProgressReport, evaluate_progress};
-use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
+use super::report::evaluate_progress;
+use super::save_fields::{ElementIndexKey, SaveFields, element_path};
 use super::schema::{ProgressCategory, ProgressLayout};
 use super::state::{ConditionValue, ElementKey, ItemState, StateCondition, StateSpec};
+
+pub use self::linked_edits::LinkedEdits;
 
 /// One item to mark, by the ids of its category and of itself.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -53,18 +59,15 @@ pub fn plan_marks(
 ) -> Result<Vec<FieldWrite>, AppError>
 {
     let mut planner = MarkPlanner::new(progress, annotated);
-    // Levels of one thing share a field: the highest is written last when they
-    // are done, and the lowest when they no longer are.
+    let groups = linked_groups(progress);
+    let finished = planner.finished(&groups);
     let mut ordered: Vec<(usize, usize, bool)> = Vec::with_capacity(marks.len());
     for mark in marks
     {
         let (category, item) = find_item(progress, mark)?;
         ordered.push((category, item, mark.done));
     }
-    ordered.sort_by(|left, right| {
-        let by_item = left.1.cmp(&right.1);
-        return left.0.cmp(&right.0).then(left.2.cmp(&right.2)).then(if left.2 { by_item } else { by_item.reverse() });
-    });
+    ordered.sort_by(in_writing_order);
     for (category, item, done) in ordered
     {
         let Some(category) = progress.categories.get(category) else
@@ -76,55 +79,20 @@ pub fn plan_marks(
             return AppError::Usage(format!("{}: {name} cannot be marked: {reason}", category.name));
         })?;
     }
-    planner.finish_groups(progress)?;
+    if let Some((name, reason)) = planner.finish_groups(&groups, &finished).into_iter().next()
+    {
+        return Err(AppError::Usage(format!("{name} cannot be finished: {reason}")));
+    }
     return Ok(planner.writes());
 }
 
-impl ProgressLayout
+/// The order in which items are written, each as its category, its place there and
+/// whether it is done. Levels of one thing share a field: the highest is written
+/// last when they are done, and the lowest when they no longer are.
+fn in_writing_order(left: &(usize, usize, bool), right: &(usize, usize, bool)) -> std::cmp::Ordering
 {
-    /// The other fields that belong to the items an edit changed: the game keeps a
-    /// counter, the entry that is counted and its percentage apart, and a save in
-    /// which only one of them moved contradicts itself. What the edit wrote itself
-    /// is left out.
-    pub fn linked_writes(&self, before: &AnnotatedLayout, after: &AnnotatedLayout) -> Result<Vec<FieldWrite>, AppError>
-    {
-        // What the save holds is linked whether it counts yet or not, and nothing
-        // moves with an edit that only lets it count.
-        let always = self.counting_always();
-        let (then, now) = (own_report(&always, before), own_report(&always, after));
-        let mut marks = Vec::new();
-        for (category, (then, now)) in self.categories.iter().zip(then.categories.iter().zip(&now.categories))
-        {
-            for (index, item) in category.items.iter().enumerate()
-            {
-                let was_done = then.item_states.get(index).copied().flatten();
-                let is_done = now.item_states.get(index).copied().flatten();
-                let rule = category.item_marks.get(&index).unwrap_or(&category.mark);
-                if let (Some(was_done), Some(done)) = (was_done, is_done)
-                    && was_done != done
-                    && !rule.with.is_empty()
-                {
-                    marks.push(ItemMark { category: category.id.clone(), item: item.id.clone(), done });
-                }
-            }
-        }
-        if marks.is_empty()
-        {
-            return Ok(Vec::new());
-        }
-        let mut writes = plan_marks(&always, before, &marks)?;
-        let stored = |annotated: &AnnotatedLayout, path: &str| {
-            return annotated.fields.iter().find(|field| return field.path == path).map(|field| return field.raw_bytes.clone());
-        };
-        writes.retain(|write| return stored(before, &write.path) == stored(after, &write.path));
-        return Ok(writes);
-    }
-}
-
-/// What the save alone says of its items.
-fn own_report(progress: &ProgressLayout, annotated: &AnnotatedLayout) -> ProgressReport
-{
-    return evaluate_progress(progress, annotated, &ManualMarks::default());
+    let by_item = left.1.cmp(&right.1);
+    return left.0.cmp(&right.0).then(left.2.cmp(&right.2)).then(if left.2 { by_item } else { by_item.reverse() });
 }
 
 fn find_item(progress: &ProgressLayout, mark: &ItemMark) -> Result<(usize, usize), AppError>
@@ -269,6 +237,8 @@ struct MarkPlanner<'a>
     fields: SaveFields<'a>,
     by_path: BTreeMap<&'a str, &'a AnnotatedField>,
     written: BTreeMap<String, bool>,
+    /// The fields the user has edited, which nothing else writes over.
+    typed: BTreeSet<&'a str>,
 }
 
 impl<'a> MarkPlanner<'a>
@@ -293,6 +263,7 @@ impl<'a> MarkPlanner<'a>
             fields: SaveFields::new(annotated, &searched),
             by_path,
             written: BTreeMap::new(),
+            typed: BTreeSet::new(),
         };
     }
 
@@ -376,17 +347,15 @@ impl<'a> MarkPlanner<'a>
         {
             return Ok(());
         }
+        let record = self.record_of_item(category, index);
+        self.check_own_numbers(rule, record.as_deref())?;
         if let Some(reason) = rule.never_undone.as_ref().filter(|_| return !done)
         {
             return Err(reason.clone());
         }
-        if let Some(need) = rule.needs.as_ref().filter(|_| return done)
+        if done
         {
-            let stored = self.fields.value(&need.field).ok_or_else(|| return missing(&need.field))?;
-            if need.condition.evaluate(stored) != Some(true)
-            {
-                return Err(need.reason.clone());
-            }
+            self.check_need(rule)?;
         }
         let states = match &category.state
         {
@@ -397,27 +366,28 @@ impl<'a> MarkPlanner<'a>
                 // The items before it are done with it, and those after it go with it.
                 let steps = number.abs_diff(self.integer(field)?);
                 self.write_own(field, serde_json::Value::from(number))?;
-                return self.write_linked(rule, None, done, steps);
+                return self.write_linked(rule, None, None, done, steps);
             }
             StateSpec::PerItem { states, .. } => states,
         };
-        let state = states.get(index).ok_or("it has no state")?;
-        let record = match state
+        let own = match states.get(index).ok_or("it has no state")?
         {
             ItemState::Field { path, condition } =>
             {
                 self.write_state(path, condition, done, rule.declared(done))?;
-                record_of(path).map(str::to_string)
+                Some(path.as_str())
             }
-            ItemState::Element(element) => self.mark_element(element, rule, done)?,
+            ItemState::Element(element) =>
+            {
+                self.mark_element(element, rule, done)?;
+                None
+            }
             ItemState::Handle(handle) =>
             {
-                let live = handle
-                    .live_element(&self.fields)
-                    .ok_or("the game has used its place in the save for something else since")?;
+                let live = record.as_ref().ok_or("the game has used its place in the save for something else since")?;
                 let path = format!("{live}.{}", handle.removed_field);
                 self.write_state(&path, &handle.removed, done, rule.declared(done))?;
-                Some(live)
+                None
             }
             ItemState::Contains { value, .. } =>
             {
@@ -425,22 +395,54 @@ impl<'a> MarkPlanner<'a>
                 self.mark_in_list(list, value, done)?;
                 None
             }
-            ItemState::Exceeds { path, .. } if !rule.with.is_empty() => record_of(path).map(str::to_string),
+            ItemState::Exceeds { .. } if !rule.with.is_empty() => None,
             ItemState::Exceeds { .. } => return Err("it follows from other figures of the save".to_string()),
         };
-        return self.write_linked(rule, record.as_deref(), done, 1);
+        return self.write_linked(rule, record.as_deref(), own, done, 1);
     }
 
-    /// Mark an item whose array element is found by a value, and return the
-    /// element when it is a single one.
-    fn mark_element(&mut self, element: &ElementState, rule: &MarkRule, done: bool) -> Result<Option<String>, Refusal>
+    /// Refuse what the package asks for something else first.
+    fn check_need(&self, rule: &MarkRule) -> Result<(), Refusal>
     {
-        let (keys, meets) = match &element.search
+        let Some(need) = &rule.needs else
         {
-            ElementSearch::One(key) => (std::slice::from_ref(key), done),
-            // The element is the item while it is still to be had.
-            ElementSearch::Gone(key) => (std::slice::from_ref(key), !done),
-            ElementSearch::Any(keys) => (keys.as_slice(), done),
+            return Ok(());
+        };
+        let stored = self.fields.value(&need.field).ok_or_else(|| return missing(&need.field))?;
+        if need.condition.evaluate(stored) != Some(true)
+        {
+            return Err(need.reason.clone());
+        }
+        return Ok(());
+    }
+
+    /// The record of the save that is the item, when it is a single one.
+    fn record_of_item(&self, category: &ProgressCategory, index: usize) -> Option<String>
+    {
+        let StateSpec::PerItem { states, .. } = &category.state else
+        {
+            return None;
+        };
+        return match states.get(index)?
+        {
+            ItemState::Field { path, .. } | ItemState::Exceeds { path, .. } => record_of(path).map(str::to_string),
+            ItemState::Element(element) => match self.elements_of(element).as_slice()
+            {
+                [index] => Some(element_path(&element.array, *index, None)),
+                _ => None,
+            },
+            ItemState::Handle(handle) => handle.live_element(&self.fields),
+            ItemState::Contains { .. } => None,
+        };
+    }
+
+    /// The elements that hold a value the item is found by.
+    fn elements_of(&self, element: &ElementState) -> Vec<usize>
+    {
+        let keys = match &element.search
+        {
+            ElementSearch::One(key) | ElementSearch::Gone(key) => std::slice::from_ref(key),
+            ElementSearch::Any(keys) => keys.as_slice(),
         };
         let mut found: Vec<usize> = Vec::new();
         for key in keys
@@ -449,6 +451,16 @@ impl<'a> MarkPlanner<'a>
         }
         found.sort_unstable();
         found.dedup();
+        return found;
+    }
+
+    /// Mark an item whose array element is found by a value.
+    fn mark_element(&mut self, element: &ElementState, rule: &MarkRule, done: bool) -> Result<(), Refusal>
+    {
+        // An element that is searched for as gone is the item while it is still to
+        // be had.
+        let meets = done != matches!(element.search, ElementSearch::Gone(_));
+        let found = self.elements_of(element);
         if found.is_empty()
         {
             return Err("this save has no record of it".to_string());
@@ -465,11 +477,7 @@ impl<'a> MarkPlanner<'a>
                 self.write_state(&path, &element.condition, meets, rule.declared(done))?;
             }
         }
-        return Ok(match found.as_slice()
-        {
-            [index] => Some(element_path(&element.array, *index, None)),
-            _ => None,
-        });
+        return Ok(());
     }
 
     fn places_in(&self, list: &MarkList, value: &ElementKey) -> Result<Vec<usize>, Refusal>
@@ -512,114 +520,6 @@ impl<'a> MarkPlanner<'a>
             self.write(&element_path(&list.slots, index, None), value, true)?;
         }
         return self.write(&list.count, serde_json::Value::from(left), true);
-    }
-
-    /// The linked fields that belong to one item. `steps` is how many items
-    /// change with it: a field that is moved goes that many times as far.
-    fn write_linked(&mut self, rule: &MarkRule, record: Option<&str>, done: bool, steps: u64) -> Result<(), Refusal>
-    {
-        for linked in rule.with.iter().filter(|linked| return !linked.all)
-        {
-            self.write_link(linked, record, done, steps)?;
-        }
-        return Ok(());
-    }
-
-    /// The linked fields that belong to a group of items, for every group that
-    /// was finished, or is no longer. Items with the same list of such fields
-    /// are a group: two groups can share a total and not the flag beside it.
-    fn finish_groups(&mut self, progress: &ProgressLayout) -> Result<(), AppError>
-    {
-        let mut groups: Vec<(Vec<&LinkedWrite>, Vec<(&ProgressCategory, usize)>)> = Vec::new();
-        for category in progress.categories.iter().filter(|category| return category.companion.is_none())
-        {
-            for index in 0..category.items.len()
-            {
-                let links: Vec<&LinkedWrite> =
-                    category.mark_rule(index).with.iter().filter(|linked| return linked.all).collect();
-                if links.is_empty()
-                {
-                    continue;
-                }
-                match groups.iter_mut().find(|(known, _)| return *known == links)
-                {
-                    Some((_, items)) => items.push((category, index)),
-                    None => groups.push((links, vec![(category, index)])),
-                }
-            }
-        }
-        let all_done = |planner: &Self, items: &[(&ProgressCategory, usize)]| {
-            return items.iter().all(|(category, index)| return planner.is_done(category, *index) == Ok(true));
-        };
-        let after: Vec<bool> = groups.iter().map(|(_, items)| return all_done(self, items)).collect();
-        let written = self.fields.take_writes();
-        let before: Vec<bool> = groups.iter().map(|(_, items)| return all_done(self, items)).collect();
-        self.fields.put_writes(written);
-        for ((links, items), (before, after)) in groups.iter().zip(before.into_iter().zip(after))
-        {
-            if before == after
-            {
-                continue;
-            }
-            for linked in links
-            {
-                self.write_link(linked, None, after, 1).map_err(|reason| {
-                    let name = items.first().map_or("", |(category, _)| return category.name.as_str());
-                    return AppError::Usage(format!("{name} cannot be finished: {reason}"));
-                })?;
-            }
-        }
-        return Ok(());
-    }
-
-    fn write_link(&mut self, linked: &LinkedWrite, record: Option<&str>, done: bool, steps: u64) -> Result<(), Refusal>
-    {
-        let path = match &linked.target
-        {
-            LinkedField::Path(path) => path.clone(),
-            LinkedField::Sibling(name) => format!("{}.{name}", record.ok_or("several records of the save hold it")?),
-            LinkedField::Element { array, key_field, key, field } =>
-            {
-                let index = (array.as_str(), Some(key_field.as_str()));
-                let ElementMatch::One(element) = self.fields.find_element(index, key) else
-                {
-                    return Err(format!("this save has no record in `{array}` that belongs to it"));
-                };
-                element_path(array, element, field.as_deref())
-            }
-        };
-        let value = match &linked.value
-        {
-            LinkedValue::Set { done: value, undone } =>
-            {
-                let Some(value) = (if done { value } else { undone }).as_ref() else
-                {
-                    return Ok(());
-                };
-                self.fitting(&path, value)?
-            }
-            LinkedValue::Add(amount) => self.moved(&path, amount, done, steps)?,
-        };
-        return self.write(&path, value, true);
-    }
-
-    /// The field's value with `amount` added or taken off `steps` times. It
-    /// never goes below zero: the player can have used up what the item gave.
-    fn moved(&self, path: &str, amount: &ConditionValue, done: bool, steps: u64) -> Result<serde_json::Value, Refusal>
-    {
-        let stored = self.fields.value(path).ok_or_else(|| return missing(path))?;
-        let unfit = || return format!("`{path}` cannot follow it");
-        if let (Some(stored), ConditionValue::Integer(amount)) = (stored.as_i64(), amount)
-        {
-            let far = i64::try_from(steps).ok().and_then(|steps| return amount.checked_mul(steps)).ok_or_else(unfit)?;
-            let moved = if done { stored.checked_add(far) } else { stored.checked_sub(far) }.ok_or_else(unfit)?;
-            return Ok(serde_json::Value::from(if stored >= 0 { moved.max(0) } else { moved }));
-        }
-        let stored = stored.as_f64().ok_or_else(unfit)?;
-        let steps = serde_json::Value::from(steps).as_f64().ok_or_else(unfit)?;
-        let far = amount.as_f64().ok_or_else(unfit)? * steps;
-        let moved = if done { stored + far } else { stored - far };
-        return Ok(serde_json::Value::from(moved.max(0.0)));
     }
 
     /// Make a field meet `condition`, or no longer meet it.
@@ -717,6 +617,10 @@ impl<'a> MarkPlanner<'a>
         if !self.by_path.contains_key(path)
         {
             return Err(missing(path));
+        }
+        if self.typed.contains(path)
+        {
+            return Ok(());
         }
         self.fields.write(path, value);
         let declared = self.written.entry(path.to_string()).or_insert(false);

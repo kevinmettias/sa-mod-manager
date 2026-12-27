@@ -37,10 +37,12 @@ pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, chan
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
 pub use self::game_gain::{GameGain, NextGain};
-pub use self::item_counts::count_changes;
+pub use self::item_counts::{SettledTotal, settled_totals};
 pub use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
 pub use self::known_places::{KnownPlace, PlacedItems};
-pub use self::marking::{CategoryMarks, FieldWrite, ItemMark, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items};
+pub use self::marking::{
+    CategoryMarks, FieldWrite, ItemMark, LinkedEdits, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items,
+};
 pub use self::marks::ManualMarks;
 pub use self::needed::NeededPart;
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};

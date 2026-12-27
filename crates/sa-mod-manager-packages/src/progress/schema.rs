@@ -97,6 +97,10 @@ pub struct ProgressLayout
     pub game_percent_total_field: Option<String>,
     pub game_percent_extract: Option<GamePercentExtract>,
     pub categories: Vec<ProgressCategory>,
+    /// Where the save has the name its game shows for it.
+    pub(super) save_name: Option<SaveNameSchema>,
+    /// Where the save has how long it was played.
+    pub(super) play_time: Option<PlayTimeSchema>,
     /// What an item marked done does not bring with it, for the user to read.
     pub mark_note: Option<String>,
     /// Every declared completion figure. The three fields above hold the first
@@ -120,9 +124,40 @@ struct ProgressFile
 {
     /// One table, or an array of tables whose `when` tells them apart.
     game_percent: Option<toml::Value>,
+    save_name: Option<SaveNameSchema>,
+    play_time: Option<PlayTimeSchema>,
     mark_note: Option<String>,
     #[serde(default, rename = "category")]
     categories: Vec<CategorySchema>,
+}
+
+/// `[save_name]`: the text by which the player knows a save in a list.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SaveNameSchema
+{
+    pub(super) field: String,
+    /// The name ends before the last place of this text, where the field goes
+    /// on with something else.
+    pub(super) before: Option<String>,
+}
+
+/// `[play_time]`: how long the game was played up to a save.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct PlayTimeSchema
+{
+    pub(super) field: String,
+    pub(super) unit: PlayTimeUnit,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub(super) enum PlayTimeUnit
+{
+    #[serde(rename = "s")]
+    Seconds,
+    #[serde(rename = "ms")]
+    Milliseconds,
 }
 
 #[derive(Debug, Deserialize)]
@@ -240,6 +275,8 @@ pub fn parse_progress_with_codecs(
         game_percent_total_field: None,
         game_percent_extract: None,
         categories,
+        save_name: parsed.save_name,
+        play_time: parsed.play_time,
         mark_note: parsed.mark_note,
         game_percents,
         story: None,

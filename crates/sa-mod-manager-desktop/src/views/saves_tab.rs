@@ -6,11 +6,12 @@ use crate::views::switch::switch_line;
 use super::cards::CARD_GAP;
 use super::chips::{badge, choice};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
-use super::moments::ago;
+use super::moments::{ago, when as moment};
+use super::save_picker::readable_name;
 use super::page_parts::{ListLine, LongList, card_group, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::state::UiTab;
 use super::super::window::{
-    ROW_HEIGHT, ManagerWindow, SavePlace,
+    ROW_HEIGHT, ManagerWindow, SavePlace, SaveTitle, SaveTitles,
 };
 use crate::theme::colors;
 use crate::workspace::SetRevisionSaves;
@@ -36,7 +37,10 @@ struct SaveLine<'a>
 {
     place: SavePlace,
     shown: &'a Path,
+    /// The name of its file.
     name: &'a str,
+    /// What the game calls it, once that was read.
+    title: Option<&'a SaveTitle>,
     told: String,
     hint: String,
     /// The Completion and Map tabs show this one.
@@ -53,11 +57,12 @@ impl SaveLine<'_>
     {
         let mut action = None;
         let colors = colors(ui);
+        let [title, told] = save_words(self.name, self.title, &self.told);
         let line = ListLine {
             icon: Icon::Saves,
             color: if self.is_followed { colors.accent } else { colors.muted },
-            title: self.name,
-            told: &self.told,
+            title: &title,
+            told: &told,
             is_chosen: self.is_followed,
         };
         let response = line.show(ui, |ui| {
@@ -92,20 +97,50 @@ impl SaveLine<'_>
     }
 }
 
+/// The title of a save's line and what stands under it: what the game calls the
+/// save and how far it is, and else the name of its file.
+fn save_words(file_name: &str, title: Option<&SaveTitle>, told: &str) -> [String; 2]
+{
+    let unknown = SaveTitle::default();
+    let title = title.unwrap_or(&unknown);
+    let percent = title.percent.as_ref().map(|percent| return format!("{percent} done"));
+    let told = [title.played.as_deref(), Some(told)].into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
+    // A name of thirty digits says nothing in a title, and stands in the hint.
+    let is_readable = readable_name(file_name).is_some();
+    let (heading, rest) = match (&title.name, percent)
+    {
+        (Some(name), percent) => (name.clone(), [percent, Some(told), is_readable.then(|| return file_name.to_string())]),
+        (None, Some(percent)) if !is_readable => (percent, [Some(told), None, None]),
+        (None, percent) => (file_name.to_string(), [percent, Some(told), None]),
+    };
+    let rest: Vec<String> = rest.into_iter().flatten().collect();
+    return [heading, rest.join("  ·  ")];
+}
+
 /// The saves of one revision of a save set.
-fn revision_lines(ui: &mut egui::Ui, revision: &SetRevisionSaves, followed: Option<&Path>) -> Option<SaveAction>
+fn revision_lines(ui: &mut egui::Ui, revision: &SetRevisionSaves, followed: Option<&SavePlace>, titles: &SaveTitles) -> Option<SaveAction>
 {
     let mut action = None;
     for save in &revision.saves
     {
         let when = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
+        // All saves of the active revision came with it, for one reason.
+        let reason = (!revision.is_active).then(|| return revision.reason.clone());
         let place = SavePlace::InSet(save.save.clone());
         let path = place.path();
         let line = SaveLine {
             name: save.save.file_name(),
-            told: format!("{}  ·  {}  ·  {}", ago(when), human_bytes(save.bytes), revision.reason),
-            hint: format!("Saved {}\nRevision {}, stored {}", local_datetime(when), revision.id, local_datetime(revision.captured_unix)),
-            is_followed: followed == Some(path.as_path()),
+            title: titles.of(&place, when),
+            told: [Some(moment(when)), Some(human_bytes(save.bytes)), reason].into_iter().flatten().collect::<Vec<_>>().join("  ·  "),
+            hint: format!(
+                "Saved {}\n{}\nRevision {}, stored {}: {}",
+                local_datetime(when),
+                save.save.file_name(),
+                revision.id,
+                local_datetime(revision.captured_unix),
+                revision.reason
+            ),
+            is_followed: followed == Some(&place),
             can_edit: revision.is_active,
             earlier: (!revision.is_active).then_some([save.save.set.as_str(), revision.id.as_str()]),
             shown: &path,
@@ -130,6 +165,7 @@ impl ManagerWindow
         self.set_saves_list(ui);
         self.save_slots(ui);
         self.save_snapshots(ui);
+        self.save_titles.read_wanted(ui.ctx(), &self.game_root());
         card_group(ui, "More about saves", |ui| {
             fold_card(Icon::Loader, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
             fold_card(Icon::Search, "Which mods was a save made with?", "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));
@@ -168,10 +204,11 @@ impl ManagerWindow
         }
     }
 
-    /// The path of the save the Completion and Map tabs follow.
-    fn followed_save(&self) -> Option<PathBuf>
+    /// The save the Completion and Map tabs show.
+    fn followed_save(&self) -> Option<SavePlace>
     {
-        return self.save_panel.newest.as_ref().and_then(|newest| return newest.as_ref().ok()).map(|save| return save.path.clone());
+        let newest = || return self.save_panel.newest.as_ref()?.as_ref().ok().map(|save| return &save.place);
+        return self.save_source.picked().or_else(newest).cloned();
     }
 
     /// The saves of the profile's save set: the ones its next session begins
@@ -179,7 +216,7 @@ impl ManagerWindow
     fn set_saves_list(&mut self, ui: &mut egui::Ui)
     {
         let followed = self.followed_save();
-        let followed = followed.as_deref();
+        let followed = followed.as_ref();
         let action = match &self.save_panel.set
         {
             None | Some(Ok(None)) => return,
@@ -198,7 +235,7 @@ impl ManagerWindow
                     told(ui, &format!("The next launch of this profile puts these in the game's folder. Save set: {}", history.set));
                     match history.active()
                     {
-                        Some(active) => action = revision_lines(ui, active, followed),
+                        Some(active) => action = revision_lines(ui, active, followed, &self.save_titles),
                         None => told(ui, "Nothing was saved in it yet."),
                     }
                 });
@@ -211,7 +248,7 @@ impl ManagerWindow
                         let list = LongList::new(ui, "set_history", [earlier, FIRST_SAVES]);
                         for revision in history.others().take(list.shown(ui))
                         {
-                            action = revision_lines(ui, revision, followed).or(action.take());
+                            action = revision_lines(ui, revision, followed, &self.save_titles).or(action.take());
                         }
                         list.more_button(ui);
                     });
@@ -257,16 +294,17 @@ impl ManagerWindow
                 for save in self.save_panel.files.iter().take(list.shown(ui))
                 {
                     let path = PathBuf::from(&save.path);
-                    let slot = save.slot.map(|slot| return format!("  ·  slot {slot}")).unwrap_or_default();
+                    let place = SavePlace::File(path.clone());
                     let line = SaveLine {
                         name: &save.name,
-                        told: format!("{}  ·  {}{slot}", ago(save.mtime_unix), human_bytes(save.size)),
+                        title: self.save_titles.of(&place, save.mtime_unix),
+                        told: format!("{}  ·  {}", moment(save.mtime_unix), human_bytes(save.size)),
                         hint: format!("Saved {}\n{}", local_datetime(save.mtime_unix), save.path),
-                        is_followed: followed.as_deref() == Some(path.as_path()),
+                        is_followed: followed.as_ref() == Some(&place),
                         can_edit: true,
                         earlier: None,
                         shown: &path,
-                        place: SavePlace::File(path.clone()),
+                        place,
                     };
                     action = line.show(ui).or(action.take());
                 }
@@ -292,9 +330,14 @@ impl ManagerWindow
             list_lines(ui, |ui| {
                 for snapshot in self.save_panel.snapshots.iter().take(list.shown(ui))
                 {
-                    let when = ago(snapshot.created_unix);
+                    let when = moment(snapshot.created_unix);
                     let files = if snapshot.files == 1 { "1 file".to_string() } else { format!("{} files", snapshot.files) };
-                    let about = format!("{files}  ·  {}  ·  {}", human_bytes(snapshot.bytes), snapshot.id);
+                    let newest = self.save_panel.snapshot_saves.get(&snapshot.id);
+                    let title = newest.and_then(|save| {
+                        return self.save_titles.of(&SavePlace::File(PathBuf::from(&save.path)), save.mtime_unix)?.line();
+                    });
+                    let parts = [title, Some(files), Some(human_bytes(snapshot.bytes))];
+                    let about = parts.into_iter().flatten().collect::<Vec<_>>().join("  ·  ");
                     let line = ListLine { icon: Icon::Copy, color, title: &when, told: &about, is_chosen: false };
                     let response = line.show(ui, |ui| {
                         if labeled_button(ui, Icon::Clock, "Restore", Weight::Plain).on_hover_text("Put these saves back in the game's folder").clicked()
@@ -302,7 +345,9 @@ impl ManagerWindow
                             restored = Some(snapshot.id.clone());
                         }
                     });
-                    response.on_hover_text(format!("Taken {}", local_datetime(snapshot.created_unix)));
+                    let saved = newest.map(|save| return format!("\nIts newest save is {}, from {}", save.name, local_datetime(save.mtime_unix)));
+                    let taken = local_datetime(snapshot.created_unix);
+                    response.on_hover_text(format!("Taken {taken}{}\n{}", saved.unwrap_or_default(), snapshot.id));
                 }
             });
             list.more_button(ui);
@@ -444,5 +489,26 @@ mod tests
         assert_eq!((when, line.as_str()), (None, "Save changed during a run: slot1"));
         let unknown = serde_json::json!({ "kind": "later", "save": "slot1" });
         assert_eq!(provenance_line(&unknown).1, unknown.to_string(), "an unknown record is shown whole");
+    }
+
+    #[test]
+    fn a_save_goes_by_what_the_game_calls_it()
+    {
+        let title = |name: Option<&str>, percent: Option<&str>| {
+            return SaveTitle { name: name.map(str::to_string), percent: percent.map(str::to_string), played: None };
+        };
+        let played = SaveTitle { played: Some("2 h played".to_string()), ..title(None, Some("50%")) };
+        let digits = format!("_{}.bbsave", "0123456789".repeat(3));
+        for (file, title, expected) in [
+            ("SGTA50000", None, ["SGTA50000", "now"]),
+            ("SGTA50000", Some(title(Some("A Job"), Some("50.8%"))), ["A Job", "50.8% done  ·  now  ·  SGTA50000"]),
+            ("GTASAsf1.b", Some(title(None, Some("3%"))), ["GTASAsf1.b", "3% done  ·  now"]),
+            (digits.as_str(), Some(title(None, Some("50%"))), ["50% done", "now"]),
+            (digits.as_str(), Some(played), ["50% done", "2 h played  ·  now"]),
+            (digits.as_str(), Some(title(None, None)), [digits.as_str(), "now"]),
+        ]
+        {
+            assert_eq!(save_words(file, title.as_ref(), "now"), expected, "{file}");
+        }
     }
 }

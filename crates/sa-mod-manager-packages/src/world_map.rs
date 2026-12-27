@@ -5,6 +5,7 @@
 
 pub mod calibration;
 mod areas;
+mod at_once;
 mod closed;
 mod explored;
 pub mod model;
@@ -15,6 +16,7 @@ pub mod regions;
 pub mod roads;
 pub mod route;
 pub mod schema;
+pub mod tally;
 mod territories;
 pub mod transform;
 pub mod watcher;

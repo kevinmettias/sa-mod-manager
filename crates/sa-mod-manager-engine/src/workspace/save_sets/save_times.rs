@@ -24,8 +24,8 @@ type SaveRecencyKey = (u64, u64);
 /// How one game's saves are ordered by what was played, read through the
 /// recency plugin of its package. A game without one has no saves to order.
 ///
-/// The order only settles which of several equally dated saves is newest, so a
-/// plugin that fails is logged and never keeps saves from being captured or
+/// The order only settles which of several saves written together is newest, so
+/// a plugin that fails is logged and never keeps saves from being captured or
 /// restored.
 pub(crate) struct SaveRecency
 {
@@ -43,6 +43,18 @@ pub(crate) struct DatedSave
     pub content: PathBuf,
 }
 
+/// How far apart two files of one copy can be dated. A cloud client writes the
+/// saves of one sync a second or so after each other, in any order; a player
+/// needs longer from one save to the next.
+const COPIED_WITHIN_SECONDS: u64 = 5;
+
+/// Whether the dates of two saves can say nothing about which was played last,
+/// because a restore or a cloud client wrote them in one go.
+pub(crate) fn are_written_together(one_unix: u64, other_unix: u64) -> bool
+{
+    return one_unix.abs_diff(other_unix) <= COPIED_WITHIN_SECONDS;
+}
+
 impl SaveRecency
 {
     /// The recency plugin of the game installed at `game_root`.
@@ -51,7 +63,7 @@ impl SaveRecency
         let scope = PluginScope::GameRoot(game_root);
         let plugin = resolve_operation_plugin(scope, PluginOperation::SaveRecency)
             .unwrap_or_else(|error| {
-                crate::logging::log_warn!("equally dated saves are not ordered: {error}");
+                crate::logging::log_warn!("saves written together are not ordered: {error}");
                 return None;
             });
         return Self { plugin };
@@ -88,22 +100,33 @@ impl SaveRecency
             .ok();
     }
 
-    /// The save played last: the one dated latest. Saves of the same second say
-    /// nothing by their date (a restore or a cloud client wrote them together,
-    /// and older revisions recorded no times), so the game's own order decides,
-    /// then the name.
+    /// The save played last: the one dated latest. Of saves written together the
+    /// game's own order decides, when each of them tells it. Otherwise it is the
+    /// date, and for saves of one second (older revisions recorded no times)
+    /// what the game says of those that tell it, then the name.
     pub fn newest<'s>(&self, saves: &'s [DatedSave]) -> Option<&'s DatedSave>
     {
-        let latest = saves.iter().map(|save| return save.written_unix).max()?;
-        let tied: Vec<&DatedSave> = saves.iter().filter(|save| return save.written_unix == latest).collect();
-        if let [only] = tied.as_slice()
+        let mut by_date: Vec<&DatedSave> = saves.iter().collect();
+        by_date.sort_by(|left, right| return right.written_unix.cmp(&left.written_unix));
+        let together = by_date.chunk_by(|newer, older| return are_written_together(newer.written_unix, older.written_unix)).next()?;
+        let latest = match together
         {
-            return Some(only);
-        }
-        return tied.into_iter().max_by_key(|save| {
-            let name = save.path.rsplit(['/', '\\']).next().unwrap_or(&save.path);
-            return (self.key(&save.content, name), save.path.clone());
-        });
+            [only] => return Some(only),
+            _ => together.first()?.written_unix,
+        };
+        let keyed: Vec<(Option<SaveRecencyKey>, &DatedSave)> = together
+            .iter()
+            .map(|save| {
+                let name = save.path.rsplit(['/', '\\']).next().unwrap_or(&save.path);
+                return (self.key(&save.content, name), *save);
+            })
+            .collect();
+        let is_each_told = keyed.iter().all(|(key, _)| return key.is_some());
+        let newest = keyed
+            .into_iter()
+            .filter(|(_, save)| return is_each_told || save.written_unix == latest)
+            .max_by_key(|(key, save)| return (*key, save.written_unix, save.path.clone()));
+        return newest.map(|(_, save)| return save);
     }
 
     fn ask(&self, sandbox_root: &Path, payload: &serde_json::Value) -> Option<serde_json::Value>

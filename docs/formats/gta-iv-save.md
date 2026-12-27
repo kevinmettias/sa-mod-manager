@@ -385,8 +385,9 @@ waits for other contacts, calls, friends and islands.
 **Ivan, Cherise and Clarence** can be lost: each is met again only when the player let them live in the
 mission in which they first appear. None of the three counts toward 100%.
 
-The friends' last pause begins when two missions are both done. A window closes with the first of the things
-that end it, so the pause is told one mission late.
+The friends' last pause begins when missions 14 and 72 are both done, in either order. A window closes with the
+first of the things that end it, so each item has two windows, one until 14 and one until 72, and is open while
+one of them is. Packie is away until 72 is done, so his last window only ends with 14.
 
 ## Values that can be edited
 

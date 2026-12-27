@@ -53,7 +53,17 @@ pub(crate) struct SaveEditorState
     pub(crate) new_value: String,
     pub(crate) preset_choice: Option<usize>,
     pub(crate) message: Option<String>,
+    /// What there is to know of the last write, until the next one or until the
+    /// user puts it away.
+    pub(crate) write_report: Option<WriteReport>,
     pub(crate) error: Option<String>,
+}
+
+/// A write with something to know of it.
+pub(crate) struct WriteReport
+{
+    pub(crate) summary: String,
+    pub(crate) notes: Vec<String>,
 }
 
 /// Which list of the page with the bytes goes to what is chosen, in the frame
@@ -67,6 +77,13 @@ pub(crate) struct RawSought
 
 impl SaveEditorState
 {
+    /// Keep what the user should know of a write in place of what was said of the
+    /// one before.
+    pub(crate) fn tell_of_write(&mut self, summary: String, notes: Vec<String>)
+    {
+        self.write_report = (!notes.is_empty()).then_some(WriteReport { summary, notes });
+    }
+
     /// Turn to the bytes of the field at `address`. A field that no byte is known
     /// of leaves a message instead.
     pub(crate) fn show_in_bytes(&mut self, address: &str)

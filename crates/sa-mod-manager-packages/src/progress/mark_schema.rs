@@ -6,10 +6,14 @@
 //! - `with = [...]`: fields the game writes together with the item. One is named
 //!   by its path (`field`), as a field of the item's own array element
 //!   (`sibling`), or as a field of the element that holds a value (`array`,
-//!   `where`, `field`). It is set (`done`, `undone`) or moved (`add`). With
+//!   `where`, `field`). It is set (`done`, `undone`), moved (`add`), or holds the
+//!   number of the item's own field a second time (`same = true`). With
 //!   `all = true` it is written when the last item of a group is done, and taken
 //!   back when they no longer all are. The items with the same list of such
 //!   entries are a group.
+//! - `min`, `max`, `otherwise` beside `same`: the numbers that are a number of the
+//!   item, and what every other one stands for. Where the field holds such a one,
+//!   neither of the two is written.
 //! - `list = { slots, count }`: for a `contains` state, every place of the list
 //!   and the field that says how many of them are used.
 //! - `needs = { field, equals | at_least | bit, reason }`: what has to be so
@@ -64,6 +68,11 @@ struct LinkedSchema
     done: Option<ConditionValue>,
     undone: Option<ConditionValue>,
     add: Option<ConditionValue>,
+    #[serde(default)]
+    same: bool,
+    min: Option<ConditionValue>,
+    max: Option<ConditionValue>,
+    otherwise: Option<String>,
     #[serde(default)]
     all: bool,
 }
@@ -139,6 +148,36 @@ pub(super) enum LinkedValue
     Set { done: Option<ConditionValue>, undone: Option<ConditionValue> },
     /// Added when the item is done, taken off when it no longer is.
     Add(ConditionValue),
+    /// The number of the item's own field, which the save keeps twice. Without a
+    /// range, every number is one of the item.
+    Same(Option<OwnNumbers>),
+}
+
+/// The numbers that say how far an item is. The game can keep other things in the
+/// same field: that somebody has left, or is dead.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct OwnNumbers
+{
+    min: f64,
+    max: f64,
+    /// What a number outside of them stands for.
+    otherwise: String,
+}
+
+impl OwnNumbers
+{
+    /// What `value` stands for, unless it is a number of the item.
+    pub(super) fn other_meaning(&self, value: &serde_json::Value) -> Option<&str>
+    {
+        let is_own = value.as_f64().is_some_and(|value| return (self.min..=self.max).contains(&value));
+        return (!is_own).then_some(self.otherwise.as_str());
+    }
+
+    /// The range, as it stands inside a sentence.
+    pub(super) fn in_words(&self) -> String
+    {
+        return format!("from {} to {}", self.min, self.max);
+    }
 }
 
 impl MarkRule
@@ -181,6 +220,12 @@ impl MarkRule
         if has_sibling && !has_element
         {
             return Err(invalid(category, "`sibling` needs an item whose state is in an array element"));
+        }
+        let has_same = self.with.iter().any(|write| return matches!(write.value, LinkedValue::Same(_)));
+        let has_number = matches!(state, Some(ItemState::Field { condition, .. }) if condition.bit.is_none());
+        if has_same && !has_number
+        {
+            return Err(invalid(category, "`same` needs an item whose state is the value of one field, and not a bit of it"));
         }
         return Ok(());
     }
@@ -265,20 +310,48 @@ impl LinkedSchema
                 ));
             }
         };
-        let value = match (&self.add, self.done.is_some() || self.undone.is_some())
+        let numbers = self.own_numbers(category)?;
+        let value = match (&self.add, self.done.is_some() || self.undone.is_some(), self.same)
         {
-            (Some(add @ (ConditionValue::Integer(_) | ConditionValue::Float(_))), false) => LinkedValue::Add(add.clone()),
-            (None, true) => LinkedValue::Set { done: self.done.clone(), undone: self.undone.clone() },
+            (Some(add @ (ConditionValue::Integer(_) | ConditionValue::Float(_))), false, false) => LinkedValue::Add(add.clone()),
+            (None, true, false) => LinkedValue::Set { done: self.done.clone(), undone: self.undone.clone() },
+            (None, false, true) => LinkedValue::Same(numbers),
             _ =>
             {
-                return Err(invalid(category, "`with` needs either `add`, a number, or `done` or `undone`"));
+                return Err(invalid(
+                    category,
+                    "`with` needs one of `add`, a number, `same = true`, `done` or `undone`",
+                ));
             }
         };
         if self.all && matches!(target, LinkedField::Sibling(_))
         {
             return Err(invalid(category, "`all` is about several items, so it takes no `sibling`"));
         }
+        if self.all && self.same
+        {
+            return Err(invalid(category, "`all` is about several items, so it takes no `same`"));
+        }
         return Ok(LinkedWrite { target, value, all: self.all });
+    }
+
+    fn own_numbers(&self, category: &str) -> Result<Option<OwnNumbers>, AppError>
+    {
+        let wrong = || return invalid(category, "`min`, `max` and `otherwise` stand together, beside `same`");
+        return match (&self.min, &self.max, &self.otherwise)
+        {
+            (None, None, None) => Ok(None),
+            (Some(min), Some(max), Some(otherwise)) if self.same && !otherwise.is_empty() =>
+            {
+                let (min, max) = (min.as_f64().ok_or_else(wrong)?, max.as_f64().ok_or_else(wrong)?);
+                if min > max
+                {
+                    return Err(invalid(category, "`min` is above `max`"));
+                }
+                Ok(Some(OwnNumbers { min, max, otherwise: as_clause(otherwise) }))
+            }
+            _ => Err(wrong()),
+        };
     }
 }
 

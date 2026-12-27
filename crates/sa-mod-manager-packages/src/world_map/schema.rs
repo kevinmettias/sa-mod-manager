@@ -380,8 +380,8 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         });
     }
     let notes = parse_no_markers(parsed.no_markers, layers.is_empty())?;
-    let has_bounds = transform.bounds.is_some();
-    let explored = parsed.explored.map(|explored| return parse_explored(explored, has_bounds));
+    let world = transform.bounds;
+    let explored = parsed.explored.map(|explored| return parse_explored(explored, world));
     return Ok(WorldMapLayout {
         image,
         transform,

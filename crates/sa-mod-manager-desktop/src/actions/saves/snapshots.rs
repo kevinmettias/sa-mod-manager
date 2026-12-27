@@ -5,7 +5,7 @@ use super::super::super::window::{
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
 use crate::prelude::{SnapshotOrigin, log_warn, scan_saves_for_rules};
-use crate::workspace::{play_history_with, profile_set_history};
+use crate::workspace::{newest_saves_in_snapshots, order_newest_first, play_history_with, profile_set_history};
 
 impl ManagerWindow
 {
@@ -50,12 +50,14 @@ impl ManagerWindow
             Ok(saves) => (saves, None),
             Err(error) => (Vec::new(), Some(error)),
         };
-        saves.sort_by(|left, right| {
-            return right.mtime_unix.cmp(&left.mtime_unix).then_with(|| return left.name.cmp(&right.name));
-        });
+        order_newest_first(&game_root, &mut saves);
         // Only this game's: a restore refuses a snapshot of another folder.
         self.save_panel.snapshots =
             list_save_snapshots(&policy.backup_dir, policy.save_root.as_ref().map(PathBuf::as_path));
+        self.save_panel.snapshot_saves = newest_saves_in_snapshots(&game_root, policy).unwrap_or_else(|error| {
+            log_warn!("what the snapshots hold is not shown: {error}");
+            return Default::default();
+        });
         self.save_panel.files = saves;
         let set = profile_set_history(&game_root, &self.selected_profile);
         self.save_panel.history = match &set

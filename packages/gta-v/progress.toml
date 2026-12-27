@@ -7,6 +7,11 @@
 # `needed_for_game_percent` says what the 100% needs: the entries of that list, and the
 # collections behind some of them. Of some it asks for fewer than there are.
 
+# "(Autosave) A Mission (12.3%) - 01/02/26 04:05:06"
+[save_name]
+field = "header.title"
+before = " ("
+
 [game_percent]
 field = "header.title"
 extract = "percent"

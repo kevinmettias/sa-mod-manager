@@ -1,5 +1,6 @@
 //! The training as people read it.
 
+use super::super::story::{Availability, MissedBy};
 use super::{SkillGoal, SkillStanding, Training};
 
 const MINUTE: u64 = 60;
@@ -41,7 +42,8 @@ pub(super) fn whole_level(level: f64) -> u64
 
 impl SkillStanding
 {
-    /// The level and what is left: "150 of 1000, about 17 min to the maximum".
+    /// The level and what is left: "150 of 1000, about 17 min to the maximum", or
+    /// why nobody can train it now: "150 of 1000, can be trained after “Home”".
     pub fn level_in_words(&self) -> String
     {
         let Some(level) = self.level else
@@ -49,12 +51,13 @@ impl SkillStanding
             return "the save does not hold it".to_string();
         };
         let rank = self.rank.as_ref().map_or_else(String::new, |rank| return format!(" ({rank})"));
-        let left = match (self.is_done(), self.seconds_left)
+        let left = match (self.is_done(), self.shut_in_words(), self.seconds_left)
         {
-            (true, _) => "at the maximum".to_string(),
-            (false, Some(seconds)) => format!("{} to the maximum", time_in_words(seconds)),
-            (false, None) if self.has_unknown_pace() => "nobody knows how long to the maximum".to_string(),
-            (false, None) => "no way to the maximum is open yet".to_string(),
+            (true, _, _) => "at the maximum".to_string(),
+            (false, Some(shut), _) => shut,
+            (false, None, Some(seconds)) => format!("{} to the maximum", time_in_words(seconds)),
+            (false, None, None) if self.has_unknown_pace() => "nobody knows how long to the maximum".to_string(),
+            (false, None, None) => "no way to the maximum is open yet".to_string(),
         };
         return format!("{} of {}{rank}, {left}", level_text(level), level_text(self.max));
     }
@@ -62,6 +65,20 @@ impl SkillStanding
 
 impl SkillStanding
 {
+    /// Why nobody can train it now.
+    fn shut_in_words(&self) -> Option<String>
+    {
+        return match self.shut.as_ref()?
+        {
+            Availability::Now { .. } | Availability::Unsaid => None,
+            Availability::Later(waiting) if waiting.after.is_empty() => Some("can be trained later".to_string()),
+            Availability::Later(waiting) => Some(format!("can be trained after {}", waiting.in_words())),
+            Availability::Missed { by: MissedBy::Ended(name) } => Some(format!("can no longer be trained: it ended with “{name}”")),
+            Availability::Missed { by: MissedBy::Lost(name) } if name.is_empty() => Some("can no longer be trained".to_string()),
+            Availability::Missed { by: MissedBy::Lost(name) } => Some(format!("can no longer be trained: it needs “{name}”, which is missed")),
+        };
+    }
+
     /// There is a way to go on, but not how fast it is.
     pub fn has_unknown_pace(&self) -> bool
     {

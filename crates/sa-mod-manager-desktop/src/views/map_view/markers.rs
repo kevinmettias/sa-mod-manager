@@ -2,7 +2,7 @@
 //! that would lie on top of each other.
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use super::mark_motion::{Travel, beat};
 use super::super::icons::{Icon, arc};
@@ -10,6 +10,7 @@ use super::super::progress_marks::share_of;
 use super::super::state_marks::{CategoryLook, Standing, category_color, ending_ring, state_color};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, ShownMap};
+use crate::capabilities::world_map::tally::Tally;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 const SMALLEST_MARKER: f32 = 8.0;
@@ -54,7 +55,7 @@ pub(super) struct Spot
     /// The item that stands for the place, by its place in the model's list.
     pub(super) front: usize,
     pub(super) items: Vec<usize>,
-    /// How many of them are missing.
+    /// How many of them are missing, or may be.
     missing: usize,
     /// The user hid everything here, and it still shows through.
     is_faded: bool,
@@ -110,25 +111,11 @@ pub(super) struct CategoryShare
 /// What a bubble holds, the category with the most left to do first.
 pub(super) fn shares_of(map: &ShownMap, bubble: &Bubble) -> Vec<CategoryShare>
 {
-    let mut shares: Vec<CategoryShare> = Vec::new();
-    for marker in bubble.items().filter_map(|index| return map.model.markers.get(index))
-    {
-        let open = usize::from(marker.state != MarkerState::Done);
-        match shares.iter_mut().find(|share| return share.id == marker.category)
-        {
-            Some(share) =>
-            {
-                share.open = share.open.saturating_add(open);
-                share.all = share.all.saturating_add(1);
-            }
-            None => shares.push(CategoryShare {
-                index: map.category_index(&marker.category),
-                id: marker.category.clone(),
-                open,
-                all: 1,
-            }),
-        }
-    }
+    let tallies = map.model.tallies(bubble.items().filter_map(|index| return map.model.markers.get(index)));
+    let share = |(id, tally): (&str, Tally)| {
+        return CategoryShare { index: map.category_index(id), id: id.to_string(), open: tally.left(), all: tally.total };
+    };
+    let mut shares: Vec<CategoryShare> = tallies.into_iter().map(share).collect();
     shares.sort_by_key(|share| return (std::cmp::Reverse(share.open), share.index));
     return shares;
 }
@@ -381,6 +368,8 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
 {
     let mut spots: Vec<Spot> = Vec::new();
     let mut places: HashMap<[u64; 2], usize> = HashMap::new();
+    // The places with items that the save only counts.
+    let mut counted: BTreeSet<usize> = BTreeSet::new();
     for (index, marker) in map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows(map, marker))
     {
         let (Some(world), Some(at)) = (marker.world, map.place(marker)) else
@@ -391,6 +380,10 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         let is_done = marker.state == MarkerState::Done;
         let missing = usize::from(marker.state == MarkerState::Missing && !is_faded);
         let place = *places.entry(world.map(f64::to_bits)).or_insert(spots.len());
+        if marker.is_perhaps_missing && !is_faded
+        {
+            counted.insert(place);
+        }
         let Some(spot) = spots.get_mut(place) else
         {
             spots.push(Spot { at, front: index, items: vec![index], missing, is_faded, is_done });
@@ -413,6 +406,13 @@ fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
         if urgency_of(marker) > front
         {
             spot.front = index;
+        }
+    }
+    for place in counted
+    {
+        if let Some(spot) = spots.get_mut(place)
+        {
+            spot.missing = map.model.tally(spot.items.iter().filter_map(|index| return map.model.markers.get(*index))).open();
         }
     }
     return spots;
@@ -597,12 +597,24 @@ mod tests
     }
 
     #[test]
+    fn what_the_save_only_counts_is_left_by_that_count_in_badges_and_bubbles()
+    {
+        let map = super::super::category_list::tests::counted_map();
+        let spots = spots(&MapPanelState::default(), &map);
+        let tags = spots.iter().find(|spot| return spot.items == [0, 1]).expect("both tags are at one place");
+        assert_eq!(tags.missing, 1);
+        let shares = shares_of(&map, &Bubble { middle: tags.at, spots: vec![tags.clone()] });
+        assert_eq!(shares.iter().map(|share| return (share.open, share.all)).collect::<Vec<_>>(), [(1, 2)]);
+    }
+
+    #[test]
     fn a_bubble_says_what_is_left_of_each_category()
     {
         let map = sample_map();
         let bubble = Bubble { middle: pos2(0.5, 0.5), spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
         let shares = shares_of(&map, &bubble);
         let told: Vec<(&str, usize, usize)> = shares.iter().map(|share| return (share.id.as_str(), share.open, share.all)).collect();
-        assert_eq!(told, [("tags", 1, 2), ("jumps", 1, 1)]);
+        // As much is left of both, and this map has no checklist that orders them.
+        assert_eq!(told, [("jumps", 1, 1), ("tags", 1, 2)]);
     }
 }

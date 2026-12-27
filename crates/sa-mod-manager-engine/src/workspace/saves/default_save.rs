@@ -12,7 +12,7 @@ use crate::workspace::save_sets::{
 };
 use crate::workspace::integrity::is_inside_folder;
 use crate::workspace::save_session::{SaveSession, active_session, has_outside_progress};
-use super::{SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
+use super::{SaveFile, SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
 
 /// Where the default save was read from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -187,6 +187,27 @@ fn is_played_outside(
     return has_outside_progress(game_root, &set, &roots, adapter);
 }
 
+/// Put the saves of one folder in the order they were made, the newest first:
+/// the one a panel follows heads the list, whatever a cloud client dated it.
+pub fn order_newest_first(game_root: &Path, saves: &mut Vec<SaveFile>)
+{
+    saves.sort_by(|left, right| {
+        return right.mtime_unix.cmp(&left.mtime_unix).then_with(|| return left.name.cmp(&right.name));
+    });
+    let dated: Vec<DatedSave> = saves.iter().map(dated).collect();
+    let newest = SaveRecency::for_game(game_root).newest(&dated).map(|save| return save.path.clone());
+    if let Some(at) = newest.and_then(|path| return saves.iter().position(|save| return save.path == path))
+    {
+        let first = saves.remove(at);
+        saves.insert(0, first);
+    }
+}
+
+fn dated(save: &SaveFile) -> DatedSave
+{
+    return DatedSave { path: save.path.clone(), written_unix: save.mtime_unix, content: PathBuf::from(&save.path) };
+}
+
 fn newest_live_save(
     game_root: &Path,
     root: &Path,
@@ -195,14 +216,7 @@ fn newest_live_save(
 {
     let saves = scan_saves_for_rules(root, rules)
         .map_err(|err| return AppError::Usage(format!("scan save folder {}: {err}", root.display())))?;
-    let saves: Vec<DatedSave> = saves
-        .into_iter()
-        .map(|save| return DatedSave {
-            written_unix: save.mtime_unix,
-            content: PathBuf::from(&save.path),
-            path: save.path,
-        })
-        .collect();
+    let saves: Vec<DatedSave> = saves.iter().map(dated).collect();
     let newest = SaveRecency::for_game(game_root).newest(&saves);
     return Ok(newest.map(|save| return (save.content.clone(), recorded_time(save.written_unix))));
 }

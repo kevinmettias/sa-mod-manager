@@ -133,17 +133,18 @@ fn chart_rows(
             }
         });
     });
+    if !state.is_open
+    {
+        return;
+    }
+    // The line keeps its height, so nothing below it moves when the reading ends.
     ui.horizontal(|ui| {
-        if state.is_open && state.is_loading()
+        if state.is_loading()
         {
             ui.spinner();
             ui.weak("Reading the saves...");
         }
     });
-    if !state.is_open
-    {
-        return;
-    }
     if let Some(error) = &state.error
     {
         ui.weak(format!("The saves could not be read: {error}"));

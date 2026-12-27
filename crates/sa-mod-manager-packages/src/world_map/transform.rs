@@ -113,11 +113,13 @@ fn fit_two_points(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
     let dy = second.world[1] - first.world[1];
     let du = second.pixel[0] - first.pixel[0];
     let dv = second.pixel[1] - first.pixel[1];
-    if dx.total_cmp(&0.0) == std::cmp::Ordering::Equal
-        || dy.total_cmp(&0.0) == std::cmp::Ordering::Equal
+    // Places in one line of the world give no scale, and pixels in one column or
+    // row would draw the whole map as a line.
+    if [dx, dy, du, dv].iter().any(|apart| return apart.total_cmp(&0.0) == std::cmp::Ordering::Equal)
     {
         return Err(AppError::Usage(
-            "map calibration points must differ on both world axes".to_string(),
+            "map calibration points must differ on both world axes, and in the column and the row of their pixels"
+                .to_string(),
         ));
     }
     let a = du / dx;
@@ -131,6 +133,11 @@ fn fit_affine(points: &[CalibrationPoint]) -> Result<MapTransform, AppError>
 {
     let u = fit_pixel_axis(points, |point| return point.pixel[0])?;
     let v = fit_pixel_axis(points, |point| return point.pixel[1])?;
+    // Pixels on one line fit as well, and would draw the whole map as that line.
+    // They give no way back to the world, and so are found by looking for it.
+    let back: Vec<CalibrationPoint> =
+        points.iter().map(|point| return CalibrationPoint { world: point.pixel, pixel: point.world }).collect();
+    fit_pixel_axis(&back, |point| return point.pixel[0])?;
     return Ok(MapTransform {
         a: u[0],
         b: u[1],

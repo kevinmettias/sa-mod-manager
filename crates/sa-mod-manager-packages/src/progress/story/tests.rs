@@ -91,6 +91,12 @@ fn standing_of(story: &str, done: &[&str], bea_gone: Option<bool>) -> StoryStand
 {
     let progress = checklist();
     let story = parse_story(story, &progress).expect("the sample story parses");
+    let events = story.events.iter().map(|event| return (event.key.clone(), bea_gone)).collect();
+    return standing_in(&progress, &story, done, &events);
+}
+
+fn standing_in(progress: &ProgressLayout, story: &Story, done: &[&str], events: &EventStates) -> StoryStanding
+{
     let categories: Vec<CategoryProgress> = progress
         .categories
         .iter()
@@ -100,8 +106,7 @@ fn standing_of(story: &str, done: &[&str], bea_gone: Option<bool>) -> StoryStand
             return with_states(category, states);
         })
         .collect();
-    let events = story.events.iter().map(|event| return (event.key.clone(), bea_gone)).collect();
-    return StoryStanding::new(&story, &progress, &categories, &events);
+    return StoryStanding::new(story, progress, &categories, events);
 }
 
 fn with_states(category: &super::super::schema::ProgressCategory, states: Vec<Option<bool>>) -> CategoryProgress
@@ -125,6 +130,7 @@ fn with_states(category: &super::super::schema::ProgressCategory, states: Vec<Op
         missing_items,
         unknown_items: pick(None),
         left_out_items: Vec::new(),
+        marked_by_hand: Vec::new(),
         item_states: states,
     };
 }
@@ -503,15 +509,83 @@ fn left_after_playing(progress: &ProgressLayout, story: &Story) -> Vec<String>
     }
 }
 
-#[test]
-fn every_shipped_story_covers_its_checklist_and_can_be_played_to_the_end()
+fn shipped_packages() -> crate::package_store::PackageSet
 {
-    let set = crate::package_store::load_packages(&crate::package_store::PackageRoots {
+    return crate::package_store::load_packages(&crate::package_store::PackageRoots {
         configured: Vec::new(),
         installed: std::path::PathBuf::from("no-such-folder"),
         bundled: crate::test_support::repository_root().join("packages"),
     })
     .expect("load the bundled packages");
+}
+
+/// Whether each of these items is open in a save of a shipped package in which
+/// exactly `done` is done and, of the events, only `happened`.
+fn shipped_states<'s, const ITEMS: usize>(package: &str, done: &[&str], happened: &str, items: [&'s str; ITEMS]) -> [(&'s str, &'static str); ITEMS]
+{
+    let set = shipped_packages();
+    let record = set.records().iter().find(|record| return record.id == package).expect("the package is shipped");
+    let progress = super::super::read_progress(record, &set.codecs_of(package), std::path::Path::new("no-such-game"));
+    let progress = progress.expect("the checklist reads").expect("the package has a checklist");
+    let story = progress.story.as_ref().expect("the package tells a story");
+    let events = story.events.iter().map(|event| return (event.key.clone(), Some(event.key == happened))).collect();
+    let standing = standing_in(&progress, story, done, &events);
+    return items.map(|key| {
+        let (category, item) = key.split_once('/').expect("a key has a category");
+        let found = standing.of(category, item).unwrap_or_else(|| panic!("{key} is no item that is left"));
+        return (key, match &found.availability
+        {
+            Availability::Now { .. } => "now",
+            Availability::Later(_) => "later",
+            Availability::Missed { .. } => "missed",
+            Availability::Unsaid => "unsaid",
+        });
+    });
+}
+
+#[test]
+fn what_only_one_character_does_waits_while_they_cannot_be_played()
+{
+    let missions = [
+        "missions/m_arm1", "missions/m_arm3", "missions/m_trv1", "missions/m_trv3", "missions/m_mic1", "missions/m_mic2",
+        "missions/sc_fin_k_choice",
+    ];
+    let states = |played: usize, happened: &str| {
+        let items = ["skills/michael-stamina", "optional-strangers/sc_rc_eps1", "skills/franklin-stamina", "skills/trevor-stamina"];
+        let done: Vec<&str> = missions.into_iter().take(played).collect();
+        return shipped_states(ADAPTER_V, &done, happened, items).map(|(_, state)| return state);
+    };
+    assert_eq!(states(2, ""), ["now", "now", "now", "later"], "nobody has met Trevor");
+    assert_eq!(states(3, ""), ["later", "later", "later", "now"], "after Mr. Philips only Trevor can be played");
+    assert_eq!(states(4, ""), ["now"; 4], "after Friends Reunited");
+    assert_eq!(states(5, ""), ["later", "later", "now", "now"], "after Bury the Hatchet Michael is a prisoner");
+    assert_eq!(states(6, ""), ["now"; 4], "after Fresh Meat");
+    assert_eq!(states(7, "event/michael-gone"), ["missed", "missed", "now", "now"]);
+    assert_eq!(states(7, "event/trevor-gone"), ["now", "now", "now", "missed"]);
+}
+
+#[test]
+fn friends_are_away_only_once_both_of_their_last_missions_are_done()
+{
+    let (someone, diamonds) = ("story_missions/mission-14", "story_missions/mission-72");
+    let states = |last: &[&str]| {
+        let before = [34, 42, 60, 71].map(|mission| return format!("story_missions/mission-{mission}"));
+        let done: Vec<&str> = before.iter().map(String::as_str).chain(last.iter().copied()).collect();
+        let items = ["friend_activities/friend-jacob-pool", "friend_abilities/ability-brucie", "races/race-elevated", "friend_activities/friend-packie-pool"];
+        return shipped_states(ADAPTER_IV, &done, "", items).map(|(_, state)| return state);
+    };
+    assert_eq!(states(&[]), ["now", "now", "now", "later"], "Packie waits for Diamonds are a Girl's Best Friend");
+    assert_eq!(states(&[someone]), ["now", "now", "now", "later"]);
+    assert_eq!(states(&[diamonds]), ["now"; 4]);
+    assert_eq!(states(&[someone, diamonds]), ["later"; 4]);
+    assert_eq!(states(&[someone, diamonds, "story_missions/mission-91"]), ["later"; 4]);
+    assert_eq!(states(&[someone, diamonds, "story_missions/mission-91", "story_missions/mission-50094"]), ["now"; 4]);
+}
+
+#[test]
+fn every_shipped_story_covers_its_checklist_and_can_be_played_to_the_end()
+{
+    let set = shipped_packages();
     // Each game is played on its own thread: that is hundreds of saves.
     let stories: usize = std::thread::scope(|scope| {
         let games: Vec<_> = set.records().iter().map(|record| return scope.spawn(|| return check_shipped_story(&set, record))).collect();

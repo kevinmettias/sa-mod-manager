@@ -505,6 +505,10 @@ after = ["story_missions/mission-93"]
 
 # A friend whose strand rests cannot be called: no activities, no jobs, no special help. Little Jacob rests twice
 # in the middle of the story, Packie once, and all of them from the last missions until the story has ended.
+#
+# That last rest begins when That Special Someone (14) and Diamonds are a Girl's Best Friend (72) are both done,
+# in either order. An item can be done while one of its tables is open, so there are two that differ in `until`
+# alone. Packie is back only after the second of them, so for him the first is enough.
 
 [[available]]
 items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
@@ -521,8 +525,14 @@ note = "Little Jacob is away after The Puerto Rican Connection until The Snow St
 [[available]]
 items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
 after = ["story_missions/mission-34"]
-until = ["story_missions/mission-91"]
-note = "Little Jacob is away in the last missions and comes back when the story has ended."
+until = ["story_missions/mission-14"]
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-72"]
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
 items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
@@ -538,7 +548,17 @@ items = [
     "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
 ]
 after = ["story_missions/mission-42"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
+note = "His helicopter taxi needs his friendship at 75%."
+
+[[available]]
+items = [
+    "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
+    "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
+    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-72"]
 note = "His helicopter taxi needs his friendship at 75%."
 
 [[available]]
@@ -553,7 +573,12 @@ note = "His helicopter taxi needs his friendship at 75%."
 [[available]]
 items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
+
+[[available]]
+items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
+after = ["story_missions/mission-42", "story_missions/mission-33"]
+until = ["story_missions/mission-72"]
 
 [[available]]
 items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
@@ -568,7 +593,7 @@ note = "His car bombs need his friendship at 75%."
 [[available]]
 items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
 after = ["story_missions/mission-72"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
 note = "His car bombs need his friendship at 75%."
 
 [[available]]
@@ -581,19 +606,37 @@ note = "His car bombs need his friendship at 75%."
 [[available]]
 items = ["races/race-south_broker", "races/race-airport_run", "races/race-dukes_boulevard"]
 after = ["story_missions/mission-42"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/race-south_broker", "races/race-airport_run", "races/race-dukes_boulevard"]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-72"]
 note = "Call Brucie and choose Race. He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-south_algonquin", "races/race-star_junction", "races/race-road_to_bohan"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/race-south_algonquin", "races/race-star_junction", "races/race-road_to_bohan"]
+after = ["story_missions/mission-42", "story_missions/mission-33"]
+until = ["story_missions/mission-72"]
 note = "Call Brucie and choose Race. He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-north_alderney", "races/race-elevated", "races/race-south_alderney"]
 after = ["story_missions/mission-42", "story_missions/mission-60"]
-until = ["story_missions/mission-91"]
+until = ["story_missions/mission-14"]
+note = "Call Brucie and choose Race. He offers the races of the island you are on."
+
+[[available]]
+items = ["races/race-north_alderney", "races/race-elevated", "races/race-south_alderney"]
+after = ["story_missions/mission-42", "story_missions/mission-60"]
+until = ["story_missions/mission-72"]
 note = "Call Brucie and choose Race. He offers the races of the island you are on."
 
 [[available]]

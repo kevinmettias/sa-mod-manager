@@ -5,6 +5,13 @@
 # the game does not count weighs 0, so that only the percentage by item includes it.
 # `needed_for_game_percent` says which ones the 100% needs.
 
+[play_time]
+field = "simple_vars.game_timer"
+unit = "ms"
+
+[save_name]
+field = "header.last_mission"
+
 [[game_percent]]
 field = "stats.game_progress"
 when = { field = "header.globals_size", equals = 65055 }

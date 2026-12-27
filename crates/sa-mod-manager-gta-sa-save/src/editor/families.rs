@@ -45,6 +45,7 @@ use self::ped_relationship::PED_REL_FIELDS;
 use self::ped_relationship::resolve_ped_relationship;
 use self::ipl::IPL_FLAGS;
 use self::ipl::resolve_ipl;
+pub(crate) use self::shopping::{SHOPPING_BLOCK, size_offset as shopping_size_offset};
 use self::shopping::PRICE_FIELDS;
 use self::shopping::resolve_shopping;
 use self::shopping::shopping_counts;

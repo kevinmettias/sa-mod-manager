@@ -17,7 +17,7 @@ use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, ShownMap};
 use crate::capabilities::world_map::regions::Tally;
-use crate::capabilities::world_map::{Danger, MarkerState};
+use crate::capabilities::world_map::Danger;
 
 /// One line of the controls at the bottom.
 const LINE_HEIGHT: f32 = 22.0;
@@ -199,12 +199,7 @@ fn person_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     }
     let chosen = panel.person.clone();
     let done_for = |person: &str| {
-        let mut tally = Tally::default();
-        for marker in map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person) && !marker.is_left_out)
-        {
-            tally.count(marker.state == MarkerState::Done);
-        }
-        return tally;
+        return map.model.tally(map.model.markers.iter().filter(|marker| return marker.person.as_deref() == Some(person)));
     };
     let people: Vec<(&str, Tally)> = people.into_iter().map(|person| return (person, done_for(person))).collect();
     let picker = NamePicker { id: "map_person", width: PICKER_WIDTH, any: "From anyone", before: "From " };

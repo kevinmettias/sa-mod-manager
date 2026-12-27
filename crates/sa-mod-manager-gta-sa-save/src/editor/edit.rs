@@ -74,7 +74,8 @@ pub fn refresh_checksum(bytes: &mut [u8]) -> Result<(), AppError>
 ///
 /// Structural count edits (`tags.count`, `stunt_jump.count`) resize their block
 /// and rebuild the file first; every other edit resolves against the resized
-/// save, so a single batch may grow an array and fill the new entries.
+/// save, so a single batch may grow an array and fill the new entries. An edit
+/// that says a block has another length without making it so is refused.
 pub fn apply_edits(
     save: &mut SaSaveFile,
     edits: &[(String, String)],
@@ -102,13 +103,16 @@ pub fn apply_edits(
         });
     }
     refresh_checksum(&mut save.bytes)?;
-    let reparsed = SaSaveFile::parse(save.bytes.clone())?;
+    let reparsed = SaSaveFile::parse(save.bytes.clone()).map_err(|error| {
+        AppError::Usage(format!("the save could not be read any more after the edit, so nothing was written: {error}"))
+    })?;
     if !reparsed.checksum_ok()
     {
         return Err(AppError::Tool(
             "the edited save failed its checksum verification".to_string(),
         ));
     }
+    refuse_other_lengths(save, &reparsed)?;
     for change in &changes
     {
         let field = resolve(&reparsed, &change.address)?;
@@ -125,6 +129,24 @@ pub fn apply_edits(
     save.padding_start = reparsed.padding_start;
     save.notes = reparsed.notes;
     return Ok(changes);
+}
+
+/// The game reads the blocks one after another, each as long as its own counts
+/// say, so a count that changes in place makes it lose its place in the save.
+fn refuse_other_lengths(save: &SaSaveFile, edited: &SaSaveFile) -> Result<(), AppError>
+{
+    for (before, after) in save.blocks.iter().zip(&edited.blocks)
+    {
+        if before.length != after.length
+        {
+            return Err(AppError::Usage(format!(
+                "the edit would say that block {} ({}) is {} byte(s) long, and it is {}: a number that says how much \
+                 follows it cannot be changed alone, so nothing was written",
+                before.number, before.name, after.length, before.length
+            )));
+        }
+    }
+    return Ok(());
 }
 
 fn backup_path(source: &Path, directory: &Path) -> PathBuf

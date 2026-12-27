@@ -159,6 +159,7 @@ mod tests
             missing_items: Vec::new(),
             unknown_items: Vec::new(),
             left_out_items: Vec::new(),
+            marked_by_hand: Vec::new(),
             item_states: Vec::new(),
         };
     }

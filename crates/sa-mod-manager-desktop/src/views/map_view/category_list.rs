@@ -28,7 +28,7 @@ pub(super) struct ListedCategory<'m>
     report: &'m CategoryProgress,
     /// How much of it is done, in the chosen region.
     tally: Tally,
-    /// How many of its items the filters let through; none while they let all.
+    /// How many of its items the filters look for; none while they let all through.
     wanted: Option<usize>,
 }
 
@@ -45,6 +45,7 @@ impl<'m> ListedCategories<'m>
     pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
     {
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
+        let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
         for layer in &map.model.layout.layers
@@ -56,18 +57,28 @@ impl<'m> ListedCategories<'m>
             let tally = match &tallies
             {
                 Some((region, tallies)) => tallies.cell(region, &layer.category),
-                None => Tally { done: report.done, total: report.total },
+                None => Tally::from(report),
             };
             if tallies.is_some() && tally.total == 0
             {
                 continue;
             }
-            let wanted = wanted.as_ref().map(|counts| return counts.get(layer.category.as_str()).copied().unwrap_or(0));
+            let wanted = wanted.as_ref().map(|counts| {
+                let count = counts.get(layer.category.as_str()).copied().unwrap_or(0);
+                return if wants_open { left_of(report, count) } else { count };
+            });
             let part = if wanted == Some(0) { &mut listed.idle } else { &mut listed.fitting };
             part.push(ListedCategory { report, tally, wanted });
         }
         return listed;
     }
+}
+
+/// How much is left of `items` items that the filters let through. Where the save
+/// only counts a category, they let every item through while one is missing.
+fn left_of(report: &CategoryProgress, items: usize) -> usize
+{
+    return Tally::of_counted(report, items).map_or(items, |tally| return tally.left());
 }
 
 /// The title over the categories that the filters let nothing of through.
@@ -168,7 +179,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     };
 
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
-    let figure = painter.layout_no_wrap(format!("{}/{}", tally.done, tally.total), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+    let figure = painter.layout_no_wrap(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
     let text_middle = row.top() + ROW_HEIGHT * 0.38;
     let mut figure_left = right - figure.size().x;
     painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
@@ -232,10 +243,11 @@ fn row_hint(ui: &mut egui::Ui, report: &CategoryProgress, is_shown: bool, has_po
 }
 
 #[cfg(test)]
-mod tests
+pub(super) mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+    use crate::capabilities::world_map::MarkerState;
 
     #[test]
     fn one_category_can_be_shown_alone()
@@ -264,6 +276,38 @@ mod tests
         assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", Some(0))]), "a hidden category still counts");
     }
 
+    #[test]
+    fn what_the_save_only_counts_has_the_same_figures_with_every_filter()
+    {
+        let map = counted_map();
+        let mut panel = MapPanelState::default();
+        let told = |panel: &MapPanelState| {
+            let listed = ListedCategories::of(panel, &map);
+            let tags = listed.fitting.iter().find(|listed| return listed.report.id == "tags").expect("the tags are listed");
+            return (tags.tally.figures(), tags.wanted);
+        };
+        assert_eq!(told(&panel), ("1/2".to_string(), None));
+        panel.only_missing = true;
+        assert_eq!(told(&panel), ("1/2".to_string(), Some(1)), "both may be the missing one, and one of them is");
+        panel.region = Some("Elsewhere".to_string());
+        assert_eq!(told(&panel), ("1/2".to_string(), Some(1)));
+    }
+
+    /// The sample map with both tags at one place and a save that says that one
+    /// of them is done, and not which.
+    pub(in crate::views::map_view) fn counted_map() -> ShownMap
+    {
+        let mut map = sample_map();
+        let mut tags = category("tags");
+        (tags.unknown_reason, tags.item_states) = (Some("the save stores only a count".to_string()), vec![None; 2]);
+        map.model.progress.categories = vec![tags, category("jumps")];
+        for marker in map.model.markers.iter_mut().filter(|marker| return marker.category == "tags")
+        {
+            (marker.state, marker.is_perhaps_missing, marker.world) = (MarkerState::Unknown, true, Some([0.0, 0.0]));
+        }
+        return map;
+    }
+
     fn category(id: &str) -> CategoryProgress
     {
         return CategoryProgress {
@@ -280,6 +324,7 @@ mod tests
             missing_items: Vec::new(),
             unknown_items: Vec::new(),
             left_out_items: Vec::new(),
+            marked_by_hand: Vec::new(),
             item_states: Vec::new(),
         };
     }

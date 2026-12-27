@@ -45,8 +45,17 @@ impl SaveMarks
         return self.wanted.get(&(category.to_string(), item.to_string())).copied();
     }
 
+    /// Keep up with a save that a panel shows: another one drops the marks, and
+    /// so does what the save says by now of an item. `None` stands for an item
+    /// the panel does not know.
+    pub(crate) fn follow_shown(&mut self, save: &SaveLabel, is_done: impl Fn(&str, &str) -> Option<bool>)
+    {
+        self.follow_save(save);
+        self.wanted.retain(|(category, item), done| return is_done(category, item) != Some(*done));
+    }
+
     /// Drop the marks when another save is shown.
-    pub(crate) fn follow_save(&mut self, save: &SaveLabel)
+    fn follow_save(&mut self, save: &SaveLabel)
     {
         match &self.save
         {
@@ -150,6 +159,24 @@ mod tests
         assert_eq!(marks.wanted("cds", "1"), Some(true));
         marks.want(&save, "cds", "1", Wish { done: false, is_done: false });
         assert_eq!(marks.count(), 0);
+    }
+
+    #[test]
+    fn a_wish_the_game_fulfilled_meanwhile_is_gone()
+    {
+        let mut marks = SaveMarks::default();
+        let save = label("X:/one");
+        for item in ["1", "2", "3"]
+        {
+            marks.want(&save, "cds", item, Wish { done: true, is_done: false });
+        }
+        marks.follow_shown(&save, |_, item| return match item
+        {
+            "1" => Some(true),
+            "2" => Some(false),
+            _ => None,
+        });
+        assert_eq!(["1", "2", "3"].map(|item| return marks.wanted("cds", item)), [None, Some(true), Some(true)]);
     }
 
     #[test]

@@ -442,10 +442,17 @@ block also has raw views (`block.N.<u8|u16|u32|i32|f32|bool|text.offset[.len]>.o
 and the editor edits any of them while preserving untouched bytes and
 regenerating the checksum.
 Writing `tags.count`, `stunt_jump.count`, `car_generator.count`,
-`game_logic.count` or `path.count` resizes that variable-length block and
-rebuilds the whole file (later blocks move; the echo padding and checksum are
-regenerated); other edits in the same batch resolve against the resized save, so
-an array can grow and its new entries be filled in one write:
+`game_logic.count`, `path.count` or `shopping.size` resizes that variable-length
+block and rebuilds the whole file (later blocks move; the echo padding and
+checksum are regenerated); other edits in the same batch resolve against the
+resized save, so an array can grow and its new entries be filled in one write.
+Any other number that says how long its block is, such as `shopping.count` or
+`script.thread_count`, is refused when it would no longer be so.
+
+An edit takes along what the game keeps besides: the other fields of a checklist
+item, and the totals that count them. What could not follow, and a total that the
+items do not add up to, is told as a note. The window shows the notes above the
+fields until the next write.
 
 - `saves dump <file> [--block N] [--hex] [--json]` — complete typed state and block table.
 - `saves get <file> <address> [--json]` — read one field.

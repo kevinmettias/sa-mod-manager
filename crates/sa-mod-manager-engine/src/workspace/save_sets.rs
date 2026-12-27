@@ -33,7 +33,7 @@ use self::index_files::{write_meta, read_meta, read_summary};
 pub(crate) use self::set_lock::SetLock;
 pub(crate) use self::manifests::{is_cloud_sync_path, is_unowned_save_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences, manifests_content_equal};
 pub(crate) use self::save_times::{apply_manifest_timestamps, file_mtime_nanos, set_file_mtime_nanos};
-pub(crate) use self::save_times::{DatedSave, SaveRecency, effective_mtimes};
+pub(crate) use self::save_times::{DatedSave, SaveRecency, are_written_together, effective_mtimes};
 #[cfg(test)]
 pub(crate) use self::save_times::sample_gta_iv_save_bytes;
 use self::manifests::is_manifest_path_safe;

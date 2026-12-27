@@ -535,9 +535,12 @@ cds = "C"
 - Pictures and positions are read from the user's install when the map opens. They
   are never shipped or committed (OD3).
 - A user can calibrate a map in the app. The pairs are stored in
-  `<game>\.sa-mod-manager\cache\map\calibration.toml` and replace the package's
-  once there are two. A marker placed again moves; pairs that cannot place the map
-  are refused, and pairs placed on a picture of another size are not used.
+  `<game>\.sa-mod-manager\map\calibration.toml`, beside the pins, and replace the
+  package's once there are two. A marker placed again moves; pairs that cannot place
+  the map are refused. A pixel is another place on another picture, so each pair names
+  the size of its own: with another picture it is not used, and it comes back with the
+  first one. A file that is damaged is not written over, and the map says why its pairs
+  are not used. A file from before, in `cache\map`, moves to this place when it is read.
 
 **Districts and the player's place.**
 
@@ -578,6 +581,12 @@ with `is_left_out`, which is neither shown nor counted. Where the save only coun
 category, such as the exports of GTA IV, no item is known to be missing; as long as some
 are, all of them have `is_perhaps_missing`, and "Only missing" and routes keep them.
 
+**How much is done.** `world_map/tally.rs` counts for the whole map, a region, a place and
+a bubble, so that they agree. Where the save only counts a category, that count is the
+figure wherever all of its items are together. Of a part of them only some is certain:
+with 6 of 10 done, "at least 5 of 9 done", and of three "nobody can tell which of these 3
+are done". `map --regions --json` gives what is not certain as `unsure`.
+
 **Who holds what.** `[territories]` names the checklist category with an item for each
 territory, the codec that gives their outlines by the items' ids, and the gangs with their
 colors. An item's record in the save says who has it: by the number of its `owner`, or, without
@@ -599,6 +608,9 @@ array = "zone.fog"               # column by column from the west, each from the
 field = "value"
 grid = [10, 10]
 ```
+
+The grid lies over `world_min` and `world_max` of the package, and stays there under a
+picture of the user's that shows another area.
 
 **A user's own picture and places.** `<game>\.sa-mod-manager\map\map.toml` puts a
 sharper picture or places the installed game cannot give in place of the package's.
@@ -625,7 +637,7 @@ outline = [[0.0, 0.0], [500.0, 0.0], [500.0, 400.0], [0.0, 400.0]]
 
 A picture given without an area needs a package that states its bounds, or a
 calibration in the app. A file that cannot be used changes nothing, and the map says
-why.
+why. It also names a layer whose category none of the package's checklists has.
 
 **Routes.** "Plan a route" in the sidebar starts where the player saved; with several
 characters it asks from which one. "Route from here" starts at a marker, at a pin or, in
@@ -780,8 +792,6 @@ the game, save, compare.
 - **Marking what a story leads to:** missions of the four games, properties, assets and
   export lists cannot be marked where the game's own scripts keep the rest of it in places
   the editor does not know. The reason is shown on each item.
-- **When things open, GTA IV:** a friend's last pause is told one mission late, because it begins with
-  two missions together and `until` closes with the first.
 - **When things open, GTA V:** the game keeps the fate of Trevor and Michael in two story flags of its own,
   which the layout does not read. An ending is told from how often each was played instead, which a
   player who replays them can upset.

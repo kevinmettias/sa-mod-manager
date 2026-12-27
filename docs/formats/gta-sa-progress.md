@@ -249,7 +249,11 @@ writes the statistic from it (script `GFAGNT`; equal to the statistics in the
 finished save). Bits 0 to 5 of `script.global[406]` say which of them CJ has met
 (script: the game's own debug commands name the girl of each bit; all six are set
 in the finished save and none in the others). At the first meeting the script
-writes her number anew.
+writes her number anew; before it, saves 1 and 2 hold 15 for Denise, 20 for Millie
+and 0 for the others, beside statistics of 0 (measured). The number is -100 when she
+has left and -999 when she is dead. Both fields are read without a sign, so only
+100 itself is done. An edit of either field writes both, unless CJ has not met her
+or the script's number is one of those two.
 
 ## Gold medals of the schools
 
@@ -451,9 +455,9 @@ categories that count.
 | Vehicle jobs | the flag and the reward: nitro for taxis, maximum health (stat 24 at 1000, 176 in `player_info`), fireproof, maximum armor 150, money from prostitutes | the $50,000 for freight |
 | Stadium events and challenges | the flag; Blood Ring switches on car generator 152 | prize money |
 | Gym fighting styles | the flag and the style of the player: 5 boxing, 6 kung fu, 7 kickboxing | |
-| Shooting range | `[1861]` and stat 174, the rounds won, 3 for each weapon in order | weapon skill |
+| Shooting range | `[1861]` and stat 174, the rounds won, 3 for each weapon in order. Both hold the same number, also when one of them is edited | weapon skill |
 | Gang territories | the enemy's strength goes to Grove Street, 40 as in the strongest districts; the color on the map, which the game computes from the strengths; stat 236. A district that is given back goes to the gang that has it in a new game, and to the Ballas where that is Grove Street | the number of districts taken over |
-| Girlfriends | the statistic and the script's number, and only for one CJ has met | |
+| Girlfriends | the statistic and the script's number, and only for one CJ has met who has not left and is not dead | |
 | Gold medals | the score 100, or the boat school's three flags | |
 | Triathlon | the flag | stamina, which the script fills after a win in Las Venturas |
 

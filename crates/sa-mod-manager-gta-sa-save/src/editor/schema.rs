@@ -25,7 +25,9 @@ pub fn address_index(parts: &[&str], position: usize) -> Result<usize, AppError>
         .map_err(|_| AppError::Usage(format!("`{value}` is not an index in a save address")));
 }
 
-/// Build a resolved field inside `block` at a payload-relative offset.
+/// Build a resolved field inside `block` at a payload-relative offset. A field
+/// that does not lie in the block whole is refused: what follows is another
+/// block, and an edit there would be as valid to the checksum.
 pub fn field(
     save: &SaSaveFile,
     address: &str,
@@ -35,18 +37,21 @@ pub fn field(
     text_len: usize,
 ) -> Result<ResolvedField, AppError>
 {
-    let base = save
+    let entry = save
         .blocks
         .get(block)
-        .map(|entry| entry.payload_offset)
         .ok_or_else(|| AppError::Usage(format!("the save has no block {block}")))?;
-    let offset = base.checked_add(offset).ok_or_else(|| {
-        AppError::Usage(format!("address `{address}` overflows the save offset"))
-    })?;
+    if offset.saturating_add(kind.width(text_len)) > entry.length
+    {
+        return Err(AppError::Usage(format!(
+            "`{address}` is not in this save: offset {offset:#x} lies past block {block}'s {} byte(s)",
+            entry.length
+        )));
+    }
     return Ok(ResolvedField {
         address: address.to_string(),
         block,
-        offset,
+        offset: entry.payload_offset.saturating_add(offset),
         kind,
         text_len,
     });

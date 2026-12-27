@@ -388,24 +388,44 @@ impl CompletionPanelState
         };
     }
 
-    /// Mark an item by hand. The mark counts at once; the error says why it
-    /// will be gone when the window closes.
-    pub(crate) fn mark(&mut self, category: &str, item: &str, done: bool) -> Result<(), String>
+    /// Mark an item by hand, or take the mark off it with `None`. That counts at
+    /// once; the error says why it will be gone when the window closes.
+    pub(crate) fn mark(&mut self, category: &str, item: &str, done: impl Into<Option<bool>>) -> Result<(), String>
     {
-        self.marks.mark(category, item, done);
+        let done = done.into();
+        put_mark(&mut self.marks, category, item, done);
+        let kept = match (&self.marks_problem, &self.marks_home)
+        {
+            (Some(reason), _) => Err(reason.clone()),
+            (None, Some(game_root)) => keep_mark(game_root, category, item, done).map(|marks| self.marks = marks),
+            (None, None) => Err("no game folder is open".to_string()),
+        };
         self.is_read_behind_marks = self.load.is_running();
         if let Some(checklist) = &mut self.checklist
         {
             checklist.evaluate_again(&self.marks);
         }
-        let kept = match (&self.marks_problem, &self.marks_home)
-        {
-            (Some(reason), _) => Err(reason.clone()),
-            (None, Some(game_root)) => self.marks.store(game_root).map_err(|err| return err.to_string()),
-            (None, None) => Err("no game folder is open".to_string()),
-        };
         return kept.map_err(|reason| return format!("This mark is gone when the window closes: {reason}"));
     }
+}
+
+fn put_mark(marks: &mut ManualMarks, category: &str, item: &str, done: Option<bool>)
+{
+    match done
+    {
+        Some(done) => marks.mark(category, item, done),
+        None => marks.clear(category, item),
+    }
+}
+
+/// Add a mark to the ones on disk and return them all. Another window on the
+/// same game can have added some since they were read.
+fn keep_mark(game_root: &Path, category: &str, item: &str, done: Option<bool>) -> Result<ManualMarks, String>
+{
+    let mut marks = ManualMarks::load(game_root).map_err(|err| return err.to_string())?;
+    put_mark(&mut marks, category, item, done);
+    marks.store(game_root).map_err(|err| return err.to_string())?;
+    return Ok(marks);
 }
 
 #[cfg(test)]
@@ -426,6 +446,25 @@ mod tests
         source.pick(save);
         let request = source.request(Path::new("X:/no-such-game"));
         return Checklist::read(&request, marks).expect("the package fixture has a checklist");
+    }
+
+    #[test]
+    fn two_windows_on_one_game_keep_the_marks_of_both()
+    {
+        let root = crate::test_support::test_fixture_root("completion-panel-two-windows");
+        let (mut one, mut other) = (CompletionPanelState::default(), CompletionPanelState::default());
+        one.open_game(&root);
+        other.open_game(&root);
+        one.mark("bridges", "bridge-01", true).expect("kept");
+        other.mark("bridges", "bridge-02", true).expect("kept");
+        one.mark("bridges", "bridge-03", false).expect("kept");
+        let kept = ManualMarks::load(&root).expect("they read back");
+        let states = ["bridge-01", "bridge-02", "bridge-03"].map(|item| return kept.get("bridges", item));
+        assert_eq!(states, [Some(true), Some(true), Some(false)]);
+        assert_eq!(one.marks, kept, "a window shows what the file has");
+        one.mark("bridges", "bridge-02", None).expect("kept");
+        assert_eq!(ManualMarks::load(&root).expect("they read back").get("bridges", "bridge-02"), None, "a mark can be taken off again");
+        fs::remove_dir_all(&root).expect("remove the fixture");
     }
 
     #[test]

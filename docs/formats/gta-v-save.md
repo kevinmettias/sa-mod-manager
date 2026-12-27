@@ -607,6 +607,8 @@ script of each activity.
 | Missions | strands that wait for each other. Of Lester's targets the story needs only the first |
 | Only Trevor | from Mr. Philips to Friends Reunited the others cannot be played, so what belongs to them pauses |
 | Out of the city | from Caida Libre to Monkey Business Michael and Trevor are kept out of Los Santos, and with them their strangers there |
+| Without Michael | from Bury the Hatchet to Fresh Meat he is a prisoner and cannot be played, so what belongs to him pauses |
+| Skills | each of the three trains his own, so they pause and end with him. The exile is no gap: most ways work outside the city |
 | Friends | from Repossession on |
 | Properties | each has a buyer and a mission that puts it on sale |
 | Collections | each script is started by one mission: spaceship parts, letter scraps, submarine pieces, waste, signs, tracts |

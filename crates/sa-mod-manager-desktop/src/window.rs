@@ -15,6 +15,7 @@ mod save_editor;
 mod save_marks;
 mod save_history;
 mod save_since;
+mod save_titles;
 mod save_source;
 mod panel_load;
 mod health_check;
@@ -63,6 +64,7 @@ pub(super) use self::save_marks::Wish;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
 pub(super) use self::finder_panel::FinderState;
+pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
 pub(super) use self::area_part::AreaPart;
 pub(super) use self::map_closed::ClosedShape;
@@ -279,6 +281,8 @@ pub(super) struct ManagerWindow
     pub(super) save_panel: SavePanelState,
     /// The search over everything, which Ctrl+K opens.
     pub(super) finder: FinderState,
+    /// What the game calls each save that a list shows.
+    pub(super) save_titles: SaveTitles,
     /// The floating Save Editor window and its staged edits.
     pub(super) save_editor: SaveEditorState,
     /// The Completion panel's checklist report and separate manual marks.

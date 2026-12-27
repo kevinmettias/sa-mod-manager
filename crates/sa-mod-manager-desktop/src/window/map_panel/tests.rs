@@ -58,6 +58,8 @@ pub(crate) fn sample_map() -> ShownMap
         progress: ProgressReport {
             package: None,
             game_percent: None,
+            save_name: None,
+            played_seconds: None,
             true_percent_by_item: 0.0,
             true_percent_by_category: 0.0,
             categories: Vec::new(),
@@ -263,6 +265,8 @@ state = { count_field = "tags" }
         return ProgressReport {
             package: None,
             game_percent: None,
+            save_name: None,
+            played_seconds: None,
             true_percent_by_item: 0.0,
             true_percent_by_category: 0.0,
             story: None,
@@ -281,6 +285,7 @@ state = { count_field = "tags" }
                 missing_items: Vec::new(),
                 unknown_items: Vec::new(),
                 left_out_items: Vec::new(),
+                marked_by_hand: Vec::new(),
                 item_states: states,
             }],
         };
@@ -361,6 +366,30 @@ fn a_marker_placed_again_moves_and_does_not_break_the_map()
     assert_eq!(calibration::load(&root, SAMPLE_SIZE).len(), 2);
     let map = panel.map.clone().expect("the map");
     assert!(map.can_place_markers(), "the markers are still on the map");
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+#[test]
+fn a_damaged_file_of_placed_markers_is_told_and_left_alone()
+{
+    let root = temp_root("damaged-pairs");
+    let path = calibration::calibration_path(&root);
+    fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+    fs::write(&path, "[[pair]\n").expect("write a damaged file");
+    let mut panel = MapPanelState::default();
+    panel.show(Ok(sample_map()));
+    let map = panel.map.clone().expect("the map");
+    panel.select(map.model.markers.first().expect("the first marker"));
+    panel.add_calibration_pair(&root, egui::pos2(0.25, 0.25));
+    assert!(panel.notice.as_ref().is_some_and(|notice| return notice.contains("calibration.toml")), "{:?}", panel.notice);
+    assert_eq!(fs::read_to_string(&path).expect("the file is there"), "[[pair]\n");
+
+    // The fixture has no game files, so the picture is one that a map before had.
+    let mut kept = read_fixture(&root, None);
+    kept.picture = sample_map().picture;
+    kept.model.markers.clear();
+    let notes = read_fixture(&root, Some(&kept)).model.notes().to_vec();
+    assert!(notes.iter().any(|note| return note.contains("were not used") && note.contains("calibration.toml")), "{notes:?}");
     fs::remove_dir_all(&root).expect("remove the scratch game folder");
 }
 
@@ -531,5 +560,17 @@ fn reload_takes_up_a_changed_map_file_of_the_users()
     panel.reload_from_files();
     follow(&mut panel, &source, &root);
     assert_eq!(first_school(&panel), Some([9.0, 9.0]));
+    fs::remove_dir_all(&root).expect("remove the scratch game folder");
+}
+
+#[test]
+fn places_for_a_category_that_the_game_does_not_have_are_told()
+{
+    let root = temp_root("unknown-category");
+    let path = crate::capabilities::world_map::own_files::own_map_path(&root);
+    fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+    fs::write(&path, "[[layer]]\ncategory = \"schols\"\npositions = [[1.0, 1.0]]\n").expect("write the map file");
+    let map = read_fixture(&root, None);
+    assert!(map.model.notes().iter().any(|note| return note.contains("`schols`")), "{:?}", map.model.notes());
     fs::remove_dir_all(&root).expect("remove the scratch game folder");
 }

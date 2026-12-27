@@ -4,6 +4,7 @@ use crate::capabilities::raw_view::RawView;
 use crate::prelude::{AppError, Path, PathBuf, fs, write_bytes_atomic};
 use crate::workspace::save_editing::route::{load_route, unread_save_error};
 use crate::workspace::save_editing::display::display_value;
+use super::fields::not_comparable;
 use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 struct RawArguments
@@ -39,6 +40,10 @@ pub(super) fn handle_save_raw_command(arguments: Vec<String>) -> Result<(), AppE
             {
                 return Err(unread_save_error(diff_path, right_bytes.len()));
             };
+            if route.package.id != right_route.package.id || route.save_format_id() != right_route.save_format_id()
+            {
+                return Err(not_comparable(&arguments.path, diff_path));
+            }
             let right_annotated = right_route.interpret(&right_bytes)?;
             let right_view_bytes = right_route.decode_bytes(&right_bytes)?;
             RawView::build_with_diff(

@@ -507,15 +507,14 @@ impl ManagerWindow
 
     fn marking<'a>(&self, checklist: &'a Checklist, category: &str, item: &str, state: MarkerState) -> Marking<'a>
     {
-        let marked = self.completion.marks.get(category, item);
         let is_counted_only = checklist
             .report
             .categories
             .iter()
             .any(|report| return report.id == category && report.unknown_reason.is_some());
-        if !is_counted_only && (state == MarkerState::Unknown || marked.is_some())
+        if !is_counted_only && (state == MarkerState::Unknown || checklist.report.is_marked_by_hand(category, item))
         {
-            return Marking::ByHand(marked);
+            return Marking::ByHand(self.completion.marks.get(category, item));
         }
         return match checklist.unmarkable.get(&(category.to_string(), item.to_string()))
         {

@@ -20,6 +20,7 @@ fn answer(request: &Value) -> Value
     {
         "decrypt_save" => saves::decrypt_save(request),
         "encrypt_save" => saves::encrypt_save(request),
+        "save_recency" => saves::save_recency(request),
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_v(request),
         "map_image" if codec_id == MAP_CODEC => map_tiles::map_image(),

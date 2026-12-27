@@ -6,6 +6,7 @@ use crate::prelude::*;
 use super::needed::Needed;
 use super::report::{CategoryProgress, ProgressReport, percent_text};
 use super::schema::{ProgressCategory, ProgressItem, ProgressLayout};
+use super::story::StoryStanding;
 
 /// The whole of the game's own percentage.
 const ALL: f64 = 100.0;
@@ -190,12 +191,41 @@ impl ProgressCategory
             Given::AtTheEnd => GameGain::at_the_end(adds.points, part.done, part.total),
             Given::InParts(parts) =>
             {
-                let is_left = |index: &&usize| return report.item_states.get(**index).copied().flatten() != Some(true);
-                let left: Vec<usize> = parts.iter().map(|part| return part.iter().filter(is_left).count()).collect();
+                let left: Vec<usize> = parts.iter().map(|part| return left_of(part, report).count()).collect();
                 GameGain::in_parts(adds.points, &left)
             }
         });
     }
+
+    /// The same with the next step the story allows now; nothing when it allows
+    /// none. What is added in parts goes on with the part that has the fewest
+    /// items left, of those of which nothing is shut.
+    fn gain_open_now(&self, gain: GameGain, report: &CategoryProgress, story: Option<&StoryStanding>) -> Option<GameGain>
+    {
+        let next = gain.next?;
+        let is_open = |index: &usize| {
+            let standing = self.items.get(*index).and_then(|item| return story?.of(&self.id, &item.id));
+            return standing.is_none_or(|standing| return !standing.availability.is_shut());
+        };
+        if let Some(Adds { given: Given::InParts(parts), .. }) = &self.adds
+        {
+            let open = parts.iter().filter(|part| return left_of(part, report).all(|index| return is_open(&index)));
+            let items = open.map(|part| return left_of(part, report).count()).filter(|left| return *left > 0).min()?;
+            return Some(GameGain { next: Some(NextGain { items, ..next }), ..gain });
+        }
+        let needed: Vec<usize> = (0..self.items.len()).filter(|index| return self.needed.names(*index)).collect();
+        let is_listed = |index: &usize| return self.items.get(*index).is_some_and(|item| return self.is_listed(report, &item.id));
+        let open = left_of(&needed, report).filter(is_listed).filter(is_open).count();
+        return (open >= next.items).then_some(gain);
+    }
+}
+
+/// Which of these items, named by their places in the category, the save does
+/// not say are done.
+fn left_of(items: &[usize], report: &CategoryProgress) -> impl Iterator<Item = usize>
+{
+    let is_left = move |index: &usize| return report.item_states.get(*index).copied().flatten() != Some(true);
+    return items.iter().copied().filter(is_left);
 }
 
 impl ProgressLayout
@@ -249,30 +279,20 @@ impl ProgressLayout
         {
             return Vec::new();
         }
-        let mut best: Vec<(&CategoryProgress, GameGain, f64)> = report
+        let mut best: Vec<(&CategoryProgress, GameGain, f64)> = self
             .categories
             .iter()
+            .zip(&report.categories)
             .zip(self.game_gains(report))
-            .filter_map(|(category, gain)| {
-                let gain = gain?;
+            .filter_map(|((category, saved), gain)| {
+                let gain = category.gain_open_now(gain?, saved, report.story.as_ref())?;
                 let next = gain.next?;
-                return (open_items(report, category) >= next.items)
-                    .then(|| return (category, gain, next.percent / count(next.items.max(1))));
+                return Some((saved, gain, next.percent / count(next.items.max(1))));
             })
             .collect();
         best.sort_by(|(_, _, one), (_, _, other)| return other.total_cmp(one));
         return best.into_iter().take(limit).map(|(category, gain, _)| return (category, gain)).collect();
     }
-}
-
-/// How many items of a category are left and not shut by the story.
-fn open_items(report: &ProgressReport, category: &CategoryProgress) -> usize
-{
-    let is_open = |item: &&ProgressItem| {
-        let standing = report.story.as_ref().and_then(|story| return story.of(&category.id, &item.id));
-        return standing.is_none_or(|standing| return !standing.availability.is_shut());
-    };
-    return category.missing_items.iter().chain(&category.unknown_items).filter(is_open).count();
 }
 
 /// The points of all categories one save can use come to 100 at the most.

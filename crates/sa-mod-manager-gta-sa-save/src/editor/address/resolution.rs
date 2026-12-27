@@ -3,6 +3,7 @@
 use super::super::families;
 use super::super::garages;
 use super::super::layout::{SaSaveFile, read_u32};
+use super::super::schema::field;
 use super::super::world;
 use super::{AppError, ResolvedField, FieldKind};
 
@@ -54,14 +55,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
             .ok_or_else(|| AppError::Usage(format!("the save has no block {block}")));
     };
     let named = |block: usize, offset: usize, kind: FieldKind, text_len: usize| -> Result<ResolvedField, AppError> {
-        let base = payload(block)?;
-        return Ok(ResolvedField {
-            address: address.to_string(),
-            block,
-            offset: base.saturating_add(offset),
-            kind,
-            text_len,
-        });
+        return field(save, address, block, offset, kind, text_len);
     };
     let second = parts.get(1).copied().unwrap_or("");
     let third = parts.get(2).copied().unwrap_or("");
@@ -123,9 +117,9 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
         {
             let base = payload(1)?;
             let globals = read_u32(&save.bytes, base).unwrap_or_default() as usize;
-            let section = base.saturating_add(4).saturating_add(globals);
+            // Where a value of the section after the globals is in the block.
             let section_u32 = |offset: usize| -> usize {
-                return section.saturating_add(offset).saturating_sub(base);
+                return 4usize.saturating_add(globals).saturating_add(offset);
             };
             return match second
             {
@@ -139,7 +133,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
                 "thread" =>
                 {
                     let which = index(&parts, 2)?;
-                    let count = read_u32(&save.bytes, section_u32(0x902))
+                    let count = read_u32(save.payload(1), section_u32(0x902))
                         .unwrap_or_default() as usize;
                     if which >= count
                     {
@@ -235,7 +229,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
             let (offset, kind) = match second
             {
                 "money" => (4, FieldKind::I32),
-                "money_on_screen" => (0x10, FieldKind::U32),
+                "money_on_screen" => (0x10, FieldKind::I32),
                 "hidden_packages_left" => (0x18, FieldKind::U32),
                 "hidden_packages_total" => (0x1C, FieldKind::U32),
                 "wasted_or_busted" => (0x0A, FieldKind::Bool),
@@ -356,9 +350,6 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
         "block" =>
         {
             let which = index(&parts, 1)?;
-            let Some(entry) = save.blocks.get(which) else {
-                return Err(AppError::Usage(format!("the save has no block {which}")));
-            };
             let kind = FieldKind::parse(third).ok_or_else(|| unknown(address))?;
             let raw_offset = raw_offset(&parts).ok_or_else(|| unknown(address))?;
             let text_len = if kind == FieldKind::Text
@@ -369,20 +360,7 @@ pub fn resolve(save: &SaSaveFile, address: &str) -> Result<ResolvedField, AppErr
             {
                 0
             };
-            if raw_offset.saturating_add(kind.width(text_len)) > entry.length
-            {
-                return Err(AppError::Usage(format!(
-                    "offset {raw_offset:#x} lies past block {which}'s {} byte(s)",
-                    entry.length
-                )));
-            }
-            return Ok(ResolvedField {
-                address: address.to_string(),
-                block: which,
-                offset: entry.payload_offset.saturating_add(raw_offset),
-                kind,
-                text_len,
-            });
+            return field(save, address, which, raw_offset, kind, text_len);
         }
         _ =>
         {

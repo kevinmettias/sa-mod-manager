@@ -3,20 +3,23 @@
 use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
-    CategoryProgress, ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
+    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save,
+    parse_progress_with_codecs, unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
 use super::areas::{DistrictPlace, Districts};
+use super::at_once::{answer_of, each_of};
 use super::closed::{ClosedArea, Opening, closed_in};
 use super::explored::{Explored, explored_in};
+use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
 use super::places::{ItemPlaces, first_names, place_items};
 use super::regions::{RegionTallies, region_name};
 use super::roads::RoadNetwork;
 use super::route::{Travel, Ways};
 use super::schema::{
-    AreaSource, ClosedSpec, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
+    AreaSource, ClosedSpec, ImageSource, LayerSpec, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
 };
 use super::transform::MapTransform;
 use super::{MapImage, MarkerPosition, NamedArea};
@@ -115,13 +118,6 @@ impl MapMarker
     }
 }
 
-/// Whether more of the category is missing than the items the save names: it
-/// then tells how many are done, and not which.
-fn leaves_some_open(category: &CategoryProgress) -> bool
-{
-    return category.missing > category.item_states.iter().filter(|state| return **state == Some(false)).count();
-}
-
 /// Where a character of the player was when the game was saved.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct PlayerPlace
@@ -172,8 +168,7 @@ impl WorldMapModel
         let territories = self.layout.territories.as_ref();
         self.territories =
             territories.and_then(|spec| return territories_in(spec, &self.landmarks.turf, progress, report, annotated));
-        let explored = self.layout.explored.as_ref().zip(self.layout.transform.bounds);
-        self.explored = explored.and_then(|(spec, bounds)| return explored_in(spec, bounds, annotated));
+        self.explored = self.layout.explored.as_ref().and_then(|spec| return explored_in(spec, annotated));
     }
 
     /// Find one marker by package, category and item id.
@@ -234,9 +229,22 @@ impl WorldMapModel
     pub fn regions(&self) -> RegionTallies<'_>
     {
         let placed = self.markers.iter().filter(|marker| return marker.world.is_some() && !marker.is_left_out);
-        return RegionTallies::of(placed.map(|marker| {
-            return (marker.region.as_deref(), marker.category.as_str(), marker.state == MarkerState::Done);
-        }));
+        let items = placed.map(|marker| return (marker.region.as_deref(), marker.category.as_str(), marker.state));
+        return RegionTallies::told_by(&self.progress, items);
+    }
+
+    /// How much is done of some of the markers, category by category. What the
+    /// checklist leaves out is not counted.
+    pub fn tallies<'m>(&self, markers: impl IntoIterator<Item = &'m MapMarker>) -> BTreeMap<&'m str, Tally>
+    {
+        let listed = markers.into_iter().filter(|marker| return !marker.is_left_out);
+        return tallies(&self.progress, listed.map(|marker| return (marker.category.as_str(), marker.state)));
+    }
+
+    /// The same of all their categories together.
+    pub fn tally<'m>(&self, markers: impl IntoIterator<Item = &'m MapMarker>) -> Tally
+    {
+        return self.tallies(markers).into_values().fold(Tally::default(), Tally::and);
     }
 
     /// What the map lacks and why, in sentences for the user.
@@ -279,42 +287,13 @@ impl WorldMapModel
     }
 
     /// Marker counts (total, done and missing) of every category on the map.
-    /// A checklist category without a layer has no markers and is left out. Where
-    /// the save only counts, its own figures are told.
+    /// A checklist category without a layer has no markers and is left out.
     pub fn category_counts(&self) -> Vec<(&str, usize, usize, usize)>
     {
-        let mut counts = Vec::new();
-        for category in &self.progress.categories
-        {
-            let mut total = 0usize;
-            let mut done = 0usize;
-            let mut missing = 0usize;
-            for marker in &self.markers
-            {
-                if marker.category != category.id || marker.is_left_out
-                {
-                    continue;
-                }
-                total = total.saturating_add(1);
-                if marker.state == MarkerState::Done
-                {
-                    done = done.saturating_add(1);
-                }
-                else if marker.state == MarkerState::Missing
-                {
-                    missing = missing.saturating_add(1);
-                }
-            }
-            if self.markers.iter().any(|marker| return marker.category == category.id && marker.is_perhaps_missing)
-            {
-                (done, missing) = (category.done, category.missing);
-            }
-            if total > 0
-            {
-                counts.push((category.id.as_str(), total, done, missing));
-            }
-        }
-        return counts;
+        let tallies = self.tallies(&self.markers);
+        let categories = self.progress.categories.iter().map(|category| return category.id.as_str());
+        let counted = categories.filter_map(|id| return Some((id, tallies.get(id)?)));
+        return counted.map(|(id, tally)| return (id, tally.total, tally.done, tally.missing)).collect();
     }
 }
 
@@ -331,7 +310,7 @@ pub struct WorldMapLoadRequest<'a>
     pub held_picture: Option<[u32; 2]>,
 }
 
-fn codecs_of_package(id: &str) -> Result<CodecSet, AppError>
+pub(super) fn codecs_of_package(id: &str) -> Result<CodecSet, AppError>
 {
     let packages = platform_packages()
         .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
@@ -363,30 +342,31 @@ pub fn load_world_map_model(
         codecs: &codecs_of_package(&used.id)?,
         install_root,
     };
-    let Ground { markers, mut landmarks, mut notes } = read_ground(&context);
-    landmarks.roads = read_roads(&context).unwrap_or_else(|reason| {
+    let (ground, roads, picture) = std::thread::scope(|scope| {
+        let roads = scope.spawn(|| return read_roads(&context));
+        let picture = request.held_picture.is_none().then(|| return scope.spawn(|| return load_picture(&context)));
+        return (read_ground(&context), answer_of(roads), picture.map(answer_of));
+    });
+    let Ground { markers, mut landmarks, mut notes } = ground;
+    landmarks.roads = roads.unwrap_or_else(|reason| {
         notes.push(format!("No ways over the roads: {}", own_words(&reason)));
         return None;
     });
     let ground = Grounded { markers: &markers, landmarks: &landmarks };
     let players = player_places(&world_map.players, &annotated, &progress, &ground);
     let unmarkable = unmarkable_items(&progress, &annotated);
-    let (image, image_source_identity) = if request.held_picture.is_some()
-    {
-        (None, None)
-    }
-    else
-    {
-        load_picture(&context).unwrap_or_else(|reason| {
-            notes.push(format!("No map picture: {}", own_words(&reason)));
-            return (None, None);
-        })
-    };
+    let (image, image_source_identity) = picture.transpose().map(Option::unwrap_or_default).unwrap_or_else(|reason| {
+        notes.push(format!("No map picture: {}", own_words(&reason)));
+        return (None, None);
+    });
     let size = request.held_picture.or_else(|| return image.as_ref().map(|image| return [image.width, image.height]));
     if let Some(size) = size
     {
-        let user_pairs = super::calibration::load(request.game_root, size);
-        apply_user_calibration(&mut world_map, &user_pairs);
+        match super::calibration::placed_on(request.game_root, size)
+        {
+            Ok(pairs) => apply_user_calibration(&mut world_map, &pairs),
+            Err(reason) => notes.push(format!("The markers you placed were not used: {reason}")),
+        }
         notes.extend(outside_picture(&world_map.transform, &markers, size));
     }
     world_map.notes.extend(notes);
@@ -497,21 +477,25 @@ fn load_picture(context: &MarkerContext<'_>)
 fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
 {
     let mut markers = Vec::new();
-    for layer in &context.layout.layers
+    let category_of = |layer: &LayerSpec| return context.progress.categories.iter().find(|category| return category.id == layer.category);
+    let read = each_of(&context.layout.layers, |layer| {
+        return category_of(layer).map(|_| return read_positions(context, &layer.positions));
+    });
+    for (layer, positions) in context.layout.layers.iter().zip(read)
     {
-        let definition = context
-            .progress
-            .categories
-            .iter()
-            .find(|category| category.id == layer.category);
         // Games that share a package and a map do not share every category.
-        let Some(definition) = definition else
+        let (Some(definition), Some(positions)) = (category_of(layer), positions) else
         {
+            let is_own = matches!(layer.positions, PositionSource::Own(_));
+            if is_own && !package_has_category(context.package_id, context.codecs, context.install_root, &layer.category)
+            {
+                notes.push(super::own_files::unknown_category_note(&layer.category));
+            }
             continue;
         };
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
         let names: Vec<&str> = definition.items.iter().map(|item| return item.name.as_str()).collect();
-        let places = match read_positions(context, &layer.positions)
+        let places = match positions
         {
             Ok(positions) => place_items(&ids, &names, &positions, layer.is_shared),
             Err(reason) => ItemPlaces::unknown(own_words(&reason)),
@@ -548,6 +532,17 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         notes.push(format!("On the checklist, without places on the map: {}", without.join(", ")));
     }
     return markers;
+}
+
+/// Whether any checklist of the package has the category, also when that of this
+/// save has not.
+pub(super) fn package_has_category(package_id: &str, codecs: &CodecSet, install_root: &Path, category: &str) -> bool
+{
+    let packages = platform_packages();
+    let record = packages.as_ref().and_then(|packages| return packages.records().iter().find(|record| return record.id == package_id));
+    let text = record.and_then(|record| return fs::read_to_string(record.directory.join("progress.toml")).ok());
+    let checklist = text.and_then(|text| return parse_progress_with_codecs(&text, Some(codecs), Some(install_root)).ok());
+    return checklist.is_some_and(|checklist| return checklist.categories.iter().any(|known| return known.id == category));
 }
 
 fn read_districts(context: &MarkerContext<'_>) -> Result<Districts, AppError>

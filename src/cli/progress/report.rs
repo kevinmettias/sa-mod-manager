@@ -142,6 +142,10 @@ fn print_for_people(
 )
 {
     println!("save: {}", opened.place);
+    if let Some(name) = &report.save_name
+    {
+        println!("called: {name}");
+    }
     if let Some(package) = &report.package
     {
         println!("package: {} {} {}", package.id, package.version, package.content_identity);
@@ -151,6 +155,10 @@ fn print_for_people(
         let other = opened.checklist.progress.other_game_percent(report);
         let other = other.map_or_else(String::new, |other| return format!(", and the checklist adds up to {other:.2}"));
         println!("game percent: {game_percent}{other}");
+    }
+    if let Some(played) = report.played_text()
+    {
+        println!("time played: {played}");
     }
     if let Some(needs) = game_needs
     {

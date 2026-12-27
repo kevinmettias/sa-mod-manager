@@ -7,7 +7,7 @@ use super::companions::Companions;
 use super::marks::ManualMarks;
 use super::save_fields::{ElementIndexKey, SaveFields};
 use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
-use super::schema::{GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout};
+use super::schema::{GamePercentExtract, PlayTimeUnit, ProgressCategory, ProgressItem, ProgressLayout};
 use super::state::{ItemState, StateSpec};
 use super::skills::SkillStanding;
 use super::story::{Story, StoryStanding};
@@ -35,6 +35,9 @@ pub struct CategoryProgress
     /// The optional items the save has no record of. No figure counts them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub left_out_items: Vec<ProgressItem>,
+    /// The items, by id, that the save has no word on and the user marked.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marked_by_hand: Vec<String>,
     /// One state per declared item; an item left out has none.
     #[serde(skip)]
     pub item_states: Vec<Option<bool>>,
@@ -47,6 +50,13 @@ pub struct ProgressReport
     #[serde(skip_serializing_if = "Option::is_none")]
     pub package: Option<UsedPackage>,
     pub game_percent: Option<serde_json::Value>,
+    /// What the game calls the save, when the package says where it stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save_name: Option<String>,
+    /// How long the game was played up to this save, when the package says
+    /// where that stands.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub played_seconds: Option<u64>,
     pub true_percent_by_item: f64,
     pub true_percent_by_category: f64,
     pub categories: Vec<CategoryProgress>,
@@ -71,6 +81,15 @@ pub fn evaluate_progress(
 
 impl ProgressReport
 {
+    /// Whether what is said of an item is the user's own word: once the save has
+    /// one, an older mark no longer counts.
+    #[must_use]
+    pub fn is_marked_by_hand(&self, category: &str, item: &str) -> bool
+    {
+        let report = self.categories.iter().find(|report| return report.id == category);
+        return report.is_some_and(|report| return report.marked_by_hand.iter().any(|marked| return marked == item));
+    }
+
     /// The game's own percentage as people read it: two decimals at most.
     pub fn game_percent_text(&self) -> Option<String>
     {
@@ -80,6 +99,15 @@ impl ProgressReport
             Some(number) => percent_text(number),
             None => value.to_string(),
         });
+    }
+
+    /// How long the game was played up to the save: `7 h 41 min`.
+    pub fn played_text(&self) -> Option<String>
+    {
+        const MINUTE: u64 = 60;
+        let minutes = self.played_seconds?.checked_div(MINUTE)?;
+        let (hours, minutes) = (minutes.checked_div(MINUTE)?, minutes.checked_rem(MINUTE)?);
+        return Some(if hours == 0 { format!("{minutes} min") } else { format!("{hours} h {minutes} min") });
     }
 }
 
@@ -166,6 +194,8 @@ pub(super) fn evaluate_with_companions(
     return ProgressReport {
         package: annotated.package.clone(),
         game_percent,
+        save_name: save_name(progress, &fields),
+        played_seconds: played_seconds(progress, &fields),
         true_percent_by_item,
         true_percent_by_category,
         categories,
@@ -223,6 +253,28 @@ fn game_percent(
     };
 }
 
+/// The name the game shows for the save.
+fn save_name(progress: &ProgressLayout, fields: &SaveFields<'_>) -> Option<String>
+{
+    let schema = progress.save_name.as_ref()?;
+    let text = fields.value(&schema.field)?.as_str()?;
+    let end = schema.before.as_deref().and_then(|before| return text.rfind(before)).unwrap_or(text.len());
+    let name = text.get(..end)?.trim();
+    return (!name.is_empty()).then(|| return name.to_string());
+}
+
+fn played_seconds(progress: &ProgressLayout, fields: &SaveFields<'_>) -> Option<u64>
+{
+    const MILLISECONDS: u64 = 1_000;
+    let schema = progress.play_time.as_ref()?;
+    let value = fields.value(&schema.field)?.as_u64()?;
+    return match schema.unit
+    {
+        PlayTimeUnit::Seconds => Some(value),
+        PlayTimeUnit::Milliseconds => value.checked_div(MILLISECONDS),
+    };
+}
+
 fn category_progress(
     category: &ProgressCategory,
     evaluated: SaveStates,
@@ -263,12 +315,14 @@ fn category_progress(
             missing_items: Vec::new(),
             unknown_items: listed_items.into_iter().map(|(_, item)| return item.clone()).collect(),
             left_out_items,
+            marked_by_hand: Vec::new(),
             item_states: evaluated.states,
         };
     }
     let mut done = 0usize;
     let mut missing_items = Vec::new();
     let mut unknown_items = Vec::new();
+    let mut marked_by_hand = Vec::new();
     let mut item_states = evaluated.states;
     for (index, item) in listed_items
     {
@@ -276,7 +330,11 @@ fn category_progress(
         {
             continue;
         };
-        *state = state.or_else(|| return marks.get(&category.id, &item.id));
+        if state.is_none() && let Some(marked) = marks.get(&category.id, &item.id)
+        {
+            *state = Some(marked);
+            marked_by_hand.push(item.id.clone());
+        }
         match *state
         {
             Some(true) => done = done.saturating_add(1),
@@ -298,6 +356,7 @@ fn category_progress(
         missing_items,
         unknown_items,
         left_out_items,
+        marked_by_hand,
         item_states,
     };
 }

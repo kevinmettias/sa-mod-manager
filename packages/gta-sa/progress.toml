@@ -8,6 +8,13 @@
 # each complete set. The categories with `counts_toward_game_percent` are the points
 # themselves. Everything else is extra content.
 
+[play_time]
+field = "header.global_timer"
+unit = "ms"
+
+[save_name]
+field = "header.name"
+
 [game_percent]
 # Stat 0 "Progress made" counts points and stat 1 is their total (187), as
 # CStats::GetPercentageProgress computes it.
@@ -275,16 +282,17 @@ item = [
     { id = "gym-las-venturas", name = "Las Venturas gym move", state = { field = "script.global[8158]" }, mark = { done = 1, undone = 0, with = [ { field = "player[0].fighting_style", done = 7 } ] } },
 ]
 
-# One global counts the rounds won: three for each weapon, in this order.
+# One global counts the rounds won: three for each weapon, in this order. The
+# statistic holds the same number.
 [[category]]
 id = "shooting_range"
 name = "Shooting range"
 counts_toward_game_percent = true
 item = [
-    { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 }, mark = { done = 3, undone = 2, with = [ { field = "stats.int[54]", done = 3, undone = 2 } ] } },
-    { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 }, mark = { done = 6, undone = 5, with = [ { field = "stats.int[54]", done = 6, undone = 5 } ] } },
-    { id = "shotgun", name = "Shotgun", state = { field = "script.global[1861]", at_least = 9 }, mark = { done = 9, undone = 8, with = [ { field = "stats.int[54]", done = 9, undone = 8 } ] } },
-    { id = "ak-47", name = "AK-47", state = { field = "script.global[1861]", at_least = 12 }, mark = { done = 12, undone = 11, with = [ { field = "stats.int[54]", done = 12, undone = 11 } ] } },
+    { id = "pistol", name = "Pistol", state = { field = "script.global[1861]", at_least = 3 }, mark = { done = 3, undone = 2, with = [ { field = "stats.int[54]", same = true } ] } },
+    { id = "micro-smg", name = "Micro SMG", state = { field = "script.global[1861]", at_least = 6 }, mark = { done = 6, undone = 5, with = [ { field = "stats.int[54]", same = true } ] } },
+    { id = "shotgun", name = "Shotgun", state = { field = "script.global[1861]", at_least = 9 }, mark = { done = 9, undone = 8, with = [ { field = "stats.int[54]", same = true } ] } },
+    { id = "ak-47", name = "AK-47", state = { field = "script.global[1861]", at_least = 12 }, mark = { done = 12, undone = 11, with = [ { field = "stats.int[54]", same = true } ] } },
 ]
 
 # Finishing a list puts its reward vehicle's model into the import board.
@@ -807,17 +815,19 @@ item = [
 ]
 
 # The girlfriends give no point. The game keeps the progress with each as a
-# statistic from 0 to 100, which its script writes from a number of its own.
+# statistic from 0 to 100, which its script writes from a number of its own. That
+# one is -100 for a girlfriend who has left and -999 for one who is dead. The
+# layout reads both without a sign, so only 100 itself is done.
 [[category]]
 id = "girlfriends"
 name = "Girlfriends at 100%"
 item = [
-    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", done = 100, undone = 99 } ] } },
-    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", done = 100, undone = 99 } ] } },
-    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 2, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[361]", done = 100, undone = 99 } ] } },
-    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 3, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[362]", done = 100, undone = 99 } ] } },
-    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 4, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[363]", done = 100, undone = 99 } ] } },
-    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 5, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[364]", done = 100, undone = 99 } ] } },
+    { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
+    { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-helena", name = "Helena", state = { field = "stats.int[134]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 2, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[361]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-barbara", name = "Barbara", state = { field = "stats.int[135]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 3, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[362]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-katie", name = "Katie", state = { field = "stats.int[136]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 4, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[363]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and only all 50 oysters bring her back" } ] } },
+    { id = "girlfriend-millie", name = "Millie", state = { field = "stats.int[137]", equals = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 5, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[364]", same = true, min = 0, max = 100, otherwise = "she has left CJ or is dead, and never comes back" } ] } },
 ]
 
 # The medals of the four schools give no point either. The script keeps the best

@@ -14,7 +14,11 @@ use std::path::{Path, PathBuf};
 struct Written
 {
     summary: String,
+    /// What the user should know of it.
+    notes: Vec<String>,
     place: SavePlace,
+    /// In a new file, beside the save that is open.
+    is_copy: bool,
 }
 
 impl ManagerWindow
@@ -37,13 +41,13 @@ impl ManagerWindow
         let (opened, source) = (loaded.place.clone(), loaded.path.clone());
         match written(loaded, &edits, output, &self.game_root())
         {
-            Ok(Written { summary, place }) =>
+            Ok(written) =>
             {
-                if output.is_none()
+                if !written.is_copy
                 {
-                    self.save_editor_moved(&opened, &place);
+                    self.save_editor_moved(&opened, &written.place);
                 }
-                self.save_editor_go_on(summary, place, &source);
+                self.save_editor_go_on(written, &source);
             }
             Err(err) =>
             {
@@ -95,7 +99,8 @@ impl ManagerWindow
             Ok((taken_back, edit)) =>
             {
                 self.save_editor_moved(&opened, &taken_back.place);
-                self.save_editor_go_on(format!("taken back: {}", edit.reason), taken_back.place, &source);
+                let summary = format!("taken back: {}", edit.reason);
+                self.save_editor_go_on(Written { summary, notes: Vec::new(), place: taken_back.place, is_copy: false }, &source);
             }
             Err(err) =>
             {
@@ -106,9 +111,11 @@ impl ManagerWindow
     }
 
     /// Open the save that waits for the edits to be written, or else the one
-    /// they were written to.
-    fn save_editor_go_on(&mut self, summary: String, place: SavePlace, source: &Path)
+    /// they were written to. When that cannot be read, the save that was open
+    /// stays, and nothing is staged that is written already.
+    fn save_editor_go_on(&mut self, written: Written, source: &Path)
     {
+        let Written { summary, mut notes, place, is_copy } = written;
         let mut refusal = None;
         if let Some(waiting) = self.save_editor.waiting.take()
         {
@@ -116,6 +123,7 @@ impl ManagerWindow
             {
                 let opened = self.save_editor.message.take().unwrap_or_default();
                 self.save_editor.message = Some(format!("{summary}; {opened}"));
+                self.save_editor.tell_of_write(summary, notes);
                 return;
             }
             refusal = self.save_editor.error.take();
@@ -126,12 +134,40 @@ impl ManagerWindow
             (SavePlace::InSet(_), Some(name)) => source.with_file_name(name),
             _ => name,
         };
-        let is_open = self.save_editor_load(place, shown);
-        if is_open
+        if !self.save_editor_load(place, shown)
         {
-            self.save_editor.error = refusal;
+            let reason = self.save_editor.error.take().unwrap_or_default();
+            notes.push(self.save_editor_stays_open(is_copy, &reason));
         }
-        self.save_editor.message = Some(summary);
+        self.save_editor.error = refusal;
+        self.save_editor.message = Some(summary.clone());
+        self.save_editor.tell_of_write(summary, notes);
+    }
+
+    /// The edits are written, and the save they are in cannot be opened: go on with
+    /// the one that is open, and return what to say of it. The edits are taken off
+    /// it as one step, which Undo brings back.
+    fn save_editor_stays_open(&mut self, is_copy: bool, reason: &str) -> String
+    {
+        let _ = self.save_editor.edits.discard_all();
+        let Some(loaded) = &self.save_editor.loaded else
+        {
+            return format!("the save cannot be opened here: {reason}");
+        };
+        let open = loaded.place.describe();
+        self.save_editor.path_input = match &loaded.place
+        {
+            SavePlace::File(path) => path.display().to_string(),
+            SavePlace::InSet(_) => String::new(),
+        };
+        return if is_copy
+        {
+            format!("the copy has the edits, and it cannot be opened here: {reason}. {open} is still open, without them")
+        }
+        else
+        {
+            format!("the save has the edits, and it cannot be read again: {reason}. What is shown is {open} before them")
+        };
     }
 }
 
@@ -164,7 +200,9 @@ fn written(
         })?;
         return Ok(Written {
             summary: summary(report.changes.len(), &report.output, report.backup.as_deref(), report.checksum_ok),
+            notes: report.notes,
             place: written_place(report.in_set, &report.output),
+            is_copy: output.is_some(),
         });
     }
     let Some(save) = &loaded.save else
@@ -172,10 +210,14 @@ fn written(
         return Err(AppError::Usage("no save is loaded".to_string()));
     };
     let opened = OpenedSave { in_set, ..save.opened(source) };
-    let report = edit_save(&save.codec, opened, output.map(PathBuf::as_path), None, edits)?;
+    let mut report = edit_save(&save.codec, opened, output.map(PathBuf::as_path), None, edits)?;
+    // What the reader said of the save before the edit is no news of the edit.
+    report.notes.retain(|note| return !save.notes.contains(note));
     return Ok(Written {
         summary: summary(report.changes.len(), &report.output, report.backup.as_deref(), report.checksum_ok),
+        notes: report.notes,
         place: written_place(report.in_set, &report.output),
+        is_copy: output.is_some(),
     });
 }
 
@@ -299,6 +341,85 @@ mod tests
         let told = ui.save_editor.error.clone().unwrap_or_default();
         assert!(told.contains("changed since it was opened here"), "{told}");
         assert!(ui.save_editor.last_edit.is_none(), "it shows the save as it is now");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    fn notes(ui: &ManagerWindow) -> Vec<String>
+    {
+        return ui.save_editor.write_report.as_ref().map(|report| return report.notes.clone()).unwrap_or_default();
+    }
+
+    /// Every text that one frame of the editor's window shows.
+    fn shown_texts(ui: &mut ManagerWindow) -> String
+    {
+        use eframe::egui::{Context, Pos2, RawInput, Rect, Shape, vec2};
+        fn collect(shape: &Shape, texts: &mut String)
+        {
+            match shape
+            {
+                Shape::Text(text) => texts.push_str(text.galley.text()),
+                Shape::Vec(shapes) => shapes.iter().for_each(|shape| return collect(shape, texts)),
+                _ => {}
+            }
+        }
+        let context = Context::default();
+        let mut texts = String::new();
+        // The first frame only measures.
+        for _ in 0..2
+        {
+            let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1400.0, 1000.0))), ..RawInput::default() };
+            let output = context.run(input, |context| return ui.save_editor_window(context));
+            texts.clear();
+            output.shapes.iter().for_each(|shape| return collect(&shape.shape, &mut texts));
+        }
+        return texts;
+    }
+
+    #[test]
+    fn the_notes_of_a_write_stay_until_the_next_one()
+    {
+        let root = fixture_root("editor-write-notes");
+        let (mut ui, _) = editor_on_sample(&root);
+        // This small save has none of the numbers that belong to it.
+        ui.save_editor_stage_address("stats.int.133", "100");
+        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        let told = notes(&ui);
+        assert!(told.iter().any(|note| return note.contains("Michelle: only the field itself was changed")), "{told:?}");
+        assert_eq!(told.len(), 1, "what was known of the save before is not told again: {told:?}");
+        assert!(shown_texts(&mut ui).contains("only the field itself was changed"));
+
+        ui.save_editor_stage_address("player_info.money", "7");
+        assert!(shown_texts(&mut ui).contains("only the field itself was changed"), "still there while more is edited");
+        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        assert_eq!(notes(&ui), Vec::<String>::new());
+        assert!(!shown_texts(&mut ui).contains("only the field itself was changed"));
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_opened_leaves_the_save_open_without_its_edits()
+    {
+        let root = fixture_root("editor-unread-copy");
+        let (mut ui, save) = editor_on_sample(&root);
+        ui.save_editor_stage_address("player_info.money", "7");
+        // The package tells its saves by the end of their name.
+        let copy = root.join("backup.sav");
+        ui.save_editor_handle_action(Some(SaveEditorAction::SaveAs(copy.clone())));
+        assert!(copy.is_file());
+        assert_eq!(place(&ui), Some(SavePlace::File(save.clone())));
+        assert!(ui.save_editor.edits.is_empty(), "they are in the copy already");
+        assert_eq!(ui.save_editor.error, None, "one message says it all");
+        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change(s)"));
+        let told = notes(&ui).join("\n");
+        assert!(told.contains("the copy has the edits, and it cannot be opened here") && told.contains("is still open"), "{told}");
+        assert_eq!(ui.save_editor.path_input, save.display().to_string());
+        ui.save_editor_handle_action(Some(SaveEditorAction::Undo));
+        assert_eq!(ui.save_editor.edits.get("player_info.money"), Some("7"), "and can be staged again");
+
+        // One that can be opened is the save to go on with.
+        let copy = root.join("GTASAsf3.b");
+        ui.save_editor_handle_action(Some(SaveEditorAction::SaveAs(copy.clone())));
+        assert_eq!(place(&ui), Some(SavePlace::File(copy)));
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

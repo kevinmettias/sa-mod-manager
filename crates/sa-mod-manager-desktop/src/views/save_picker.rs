@@ -3,7 +3,7 @@
 //! saves by number is no help there, so such a save goes by its time.
 
 use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Sense, pos2, vec2};
-use super::super::window::{ManagerWindow, SaveLabel, SavePlace};
+use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle};
 use super::cards::overline;
 use crate::prelude::local_datetime;
 use super::icons::{ICON_SIDE, Icon, icon_button};
@@ -46,6 +46,8 @@ pub(super) struct PickerStatus<'a>
 struct OfferedSave
 {
     name: String,
+    /// What the game calls it and how far it is, once that was read.
+    title: Option<String>,
     /// When it was written, in seconds since 1970; 0 when nobody knows.
     unix: u64,
     place: SavePlace,
@@ -57,7 +59,8 @@ impl OfferedSave
     fn line(&self) -> [String; 2]
     {
         let time = if self.unix == 0 { String::new() } else { ago(self.unix) };
-        return match readable_name(&self.name)
+        let name = self.title.as_deref().or_else(|| return readable_name(&self.name));
+        return match name
         {
             Some(name) => [name.to_string(), if self.unix == 0 { time } else { local_datetime(self.unix) }],
             None if self.unix == 0 => [self.name.clone(), time],
@@ -78,12 +81,21 @@ pub(super) fn readable_name(name: &str) -> Option<&str>
 
 impl ManagerWindow
 {
+    /// The save with what the game calls it. Only what is drawn asks for that:
+    /// it takes reading the save.
+    fn titled(&self, save: OfferedSave) -> OfferedSave
+    {
+        let title = self.save_titles.of(&save.place, save.unix).and_then(SaveTitle::line);
+        return OfferedSave { title, ..save };
+    }
+
     /// The saves in the game's own folder.
     fn folder_saves(&self) -> Vec<OfferedSave>
     {
         let files = self.save_panel.files.iter();
         let offered = files.map(|save| {
-            return OfferedSave { name: save.name.clone(), unix: save.mtime_unix, place: SavePlace::File(PathBuf::from(&save.path)) };
+            let place = SavePlace::File(PathBuf::from(&save.path));
+            return OfferedSave { name: save.name.clone(), title: None, unix: save.mtime_unix, place };
         });
         return offered.collect();
     }
@@ -99,7 +111,8 @@ impl ManagerWindow
         let saves = history.revisions.iter().flat_map(|revision| return revision.saves.iter().map(move |save| return (revision, save)));
         let offered = saves.take(LISTED_SET_SAVES).map(|(revision, save)| {
             let unix = if save.written_unix == 0 { revision.captured_unix } else { save.written_unix };
-            return OfferedSave { name: save.save.file_name().to_string(), unix, place: SavePlace::InSet(save.save.clone()) };
+            let place = SavePlace::InSet(save.save.clone());
+            return OfferedSave { name: save.save.file_name().to_string(), title: None, unix, place };
         });
         return Some((history.set.clone(), offered.collect()));
     }
@@ -112,6 +125,7 @@ impl ManagerWindow
             let set_saves = self.set_saves().map(|(_, saves)| return saves).unwrap_or_default();
             return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
         });
+        let offered = offered.map(|save| return self.titled(save));
         ui.horizontal(|ui| {
             let name = offered.as_ref().map_or_else(|| return picked_text(self.save_source.picked(), status.shown), |save| {
                 let [name, _] = save.line();
@@ -137,6 +151,7 @@ impl ManagerWindow
                 ui.add(egui::Label::new(theme::muted(ui, told.join(" \u{b7} "))).truncate()).on_hover_text(save.place.describe());
             }
         });
+        self.save_titles.read_wanted(ui.ctx(), &self.game_root());
         match choice
         {
             None => {}
@@ -176,6 +191,7 @@ impl ManagerWindow
                 overline(ui, &name);
                 for save in saves
                 {
+                    let save = self.titled(save);
                     let [name, when] = save.line();
                     if save_line(ui, &name, &when, picked == Some(&save.place)).on_hover_text(&save.name).clicked()
                     {
@@ -246,7 +262,7 @@ mod tests
 
     fn line(name: &str, unix: u64) -> [String; 2]
     {
-        return OfferedSave { name: name.to_string(), unix, place: SavePlace::File(PathBuf::from(name)) }.line();
+        return OfferedSave { name: name.to_string(), title: None, unix, place: SavePlace::File(PathBuf::from(name)) }.line();
     }
 
     #[test]
@@ -259,5 +275,8 @@ mod tests
         assert_eq!(name, time, "thirty digits say nothing");
         assert_eq!(line(&digits, 0), [digits.clone(), String::new()], "until nothing else is known");
         assert_eq!(line("GTASAsf1.b", 0), ["GTASAsf1.b".to_string(), String::new()]);
+        let place = SavePlace::File(PathBuf::from(&digits));
+        let known = OfferedSave { name: digits, title: Some("50%".to_string()), unix: 1_800_000_000, place };
+        assert_eq!(known.line(), ["50%".to_string(), time], "what the game calls it says more than the file");
     }
 }

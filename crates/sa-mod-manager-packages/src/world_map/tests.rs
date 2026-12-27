@@ -4,7 +4,7 @@ mod marker_states;
 use super::calibration;
 use super::MarkerPosition;
 use super::model::{
-    MapMarker, MarkerState, apply_user_calibration, outside_picture,
+    MapMarker, MarkerState, apply_user_calibration, codecs_of_package, outside_picture, package_has_category,
 };
 use crate::progress::common_name;
 use crate::world_map::places::place_items;
@@ -173,6 +173,24 @@ position = { codec = "demo.positions" }
     assert!(error.to_string().contains("degenerate"), "{error}");
 }
 
+#[test]
+fn world_map_transform_refuses_pixels_that_would_draw_the_map_as_a_line()
+{
+    let pair = |world: [f64; 2], pixel: [f64; 2]| return CalibrationPoint { world, pixel };
+    let refused = |pairs: &[CalibrationPoint]| return MapTransform::from_pairs(pairs).expect_err("the map would be a line").to_string();
+    let too_close = refused(&[pair([0.0, 0.0], [10.0, 20.0]), pair([0.0, 50.0], [30.0, 40.0])]);
+    let same_column = refused(&[pair([0.0, 0.0], [10.0, 20.0]), pair([90.0, 50.0], [10.0, 40.0])]);
+    let same_row = refused(&[pair([0.0, 0.0], [10.0, 20.0]), pair([90.0, 50.0], [30.0, 20.0])]);
+    assert_eq!([&same_column, &same_row], [&too_close; 2], "the user reads the same for each");
+
+    let worlds = [[-2911.7, 1834.9], [1200.3, 900.1], [310.8, -2750.4]];
+    for pixels in [[[512.0, 90.0], [512.0, 700.0], [512.0, 1311.0]], [[100.0, 100.0], [200.0, 200.0], [700.0, 700.0]]]
+    {
+        let pairs: Vec<CalibrationPoint> = worlds.into_iter().zip(pixels).map(|(world, pixel)| return pair(world, pixel)).collect();
+        assert!(refused(&pairs).contains("degenerate"), "{pixels:?}");
+    }
+}
+
 /// The layout of a map calibrated with three places, each with its pixel.
 fn calibrated_layout(pairs: [([f64; 2], [f64; 2]); 3]) -> String
 {
@@ -213,7 +231,7 @@ fn world_map_transform_refuses_places_on_one_line_at_any_scale()
 }
 
 #[test]
-fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
+fn world_map_calibration_store_round_trips_beside_the_pins_and_clears()
 {
     let root = temp_root("calibration");
     let points = vec![
@@ -229,7 +247,7 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
     const PICTURE: [u32; 2] = [1536, 1536];
     let path = calibration::store(&root, PICTURE, &points).expect("store calibration");
     assert_eq!(path, calibration::calibration_path(&root));
-    assert!(path.starts_with(root.join(".sa-mod-manager").join("cache").join("map")));
+    assert!(path.starts_with(root.join(".sa-mod-manager").join("map")));
     assert_eq!(calibration::load(&root, PICTURE), points);
 
     let parsed: toml::Value = fs::read_to_string(&path)
@@ -255,7 +273,7 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
         [CalibrationPoint { world: [1.5, 2.5], pixel: [9.0, 9.0] }]
     );
 
-    calibration::clear(&root).expect("clear calibration");
+    calibration::forget(&root, PICTURE).expect("clear calibration");
     assert!(!path.exists());
     assert!(calibration::load(&root, PICTURE).is_empty());
 
@@ -277,6 +295,80 @@ fn world_map_calibration_store_round_trips_under_the_game_cache_and_clears()
             pixel: [3.0, 4.0],
         }]
     );
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn world_map_calibration_of_another_picture_stays_and_comes_back_with_it()
+{
+    let root = temp_root("two-pictures");
+    let (own, shipped) = ([4096, 4096], [2048, 2048]);
+    let pair = |place: f64| return CalibrationPoint { world: [place, -place], pixel: [place, place] };
+    calibration::store(&root, own, &[pair(1.0), pair(2.0)]).expect("store the pairs of the user's picture");
+    calibration::store(&root, shipped, &[pair(3.0)]).expect("store one of the game's own picture");
+    assert_eq!(calibration::load(&root, own), [pair(1.0), pair(2.0)]);
+    assert_eq!(calibration::load(&root, shipped), [pair(3.0)]);
+
+    calibration::forget(&root, shipped).expect("forget those of the game's own");
+    assert!(calibration::load(&root, shipped).is_empty());
+    assert_eq!(calibration::load(&root, own).len(), 2);
+    calibration::forget(&root, own).expect("forget the last");
+    assert!(!calibration::calibration_path(&root).exists());
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn world_map_calibration_that_is_damaged_is_refused_and_not_written_over()
+{
+    let root = temp_root("damaged-pairs");
+    let path = calibration::calibration_path(&root);
+    fs::create_dir_all(path.parent().expect("the file has a folder")).expect("create the folder");
+    let point = CalibrationPoint { world: [1.0, 2.0], pixel: [3.0, 4.0] };
+    for damaged in ["[[pair]\n", "[[pair]]\nworld = [1.0, 2.0]\n", "[[pair]]\nworld = [nan, 2.0]\npixel = [3.0, 4.0]\n"]
+    {
+        fs::write(&path, damaged).expect("damage the file");
+        let reason = calibration::placed_on(&root, [64, 64]).expect_err("a damaged file is no empty list").to_string();
+        assert!(reason.contains("calibration.toml"), "{reason}");
+        assert_eq!(calibration::store(&root, [64, 64], &[point]).expect_err("nothing is written").to_string(), reason);
+        assert!(calibration::forget(&root, [64, 64]).is_err());
+        assert_eq!(fs::read_to_string(&path).expect("the file is there"), damaged);
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
+fn world_map_calibration_moves_out_of_the_cache_once()
+{
+    const PICTURE: [u32; 2] = [1536, 1536];
+    let root = temp_root("cached-pairs");
+    let cached = root.join(".sa-mod-manager").join("cache").join("map").join("calibration.toml");
+    let write_cached = |place: f64| {
+        fs::create_dir_all(cached.parent().expect("the file has a folder")).expect("create the old folder");
+        let text = format!("picture = [1536, 1536]\n\n[[pair]]\nworld = [{place:?}, 2.0]\npixel = [3.0, 4.0]\n");
+        fs::write(&cached, text).expect("write a file as it was before");
+    };
+    write_cached(1.0);
+    let moved = [CalibrationPoint { world: [1.0, 2.0], pixel: [3.0, 4.0] }];
+    assert_eq!(calibration::load(&root, PICTURE), moved);
+    assert!(calibration::load(&root, [64, 64]).is_empty(), "the size stood once for all of them");
+    assert!(calibration::calibration_path(&root).is_file() && !cached.exists(), "a backup of the state has it now");
+
+    write_cached(9.0);
+    assert_eq!(calibration::load(&root, PICTURE), moved, "the new place counts");
+    calibration::forget(&root, PICTURE).expect("forget them");
+    assert!(calibration::load(&root, PICTURE).is_empty(), "the old file does not come back");
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+/// The checklists of the episodes are in one package, and a map file of the
+/// user's may well give places for all of them.
+#[test]
+fn a_category_of_another_game_of_the_package_is_known_and_a_typing_error_is_not()
+{
+    let codecs = codecs_of_package(ADAPTER_IV).expect("the package is loaded");
+    let root = temp_root("categories");
+    let known = |category: &str| return package_has_category(ADAPTER_IV, &codecs, &root, category);
+    assert_eq!(["pigeons", "tlad_seagulls", "seaguls"].map(known), [true, true, false]);
     fs::remove_dir_all(&root).expect("remove test root");
 }
 

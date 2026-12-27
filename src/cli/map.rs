@@ -613,6 +613,8 @@ position = { codec = "demo.positions" }
             progress: crate::capabilities::progress::ProgressReport {
                 package: None,
                 game_percent: None,
+                save_name: None,
+                played_seconds: None,
                 true_percent_by_item: 0.0,
                 true_percent_by_category: 0.0,
                 categories: Vec::new(),

@@ -82,8 +82,7 @@ fn read(bytes: &[u8; 11]) -> (Territories, Explored)
     let square = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
     let outlines = [NamedArea { name: "dock".to_string(), outline: square }];
     let territories = map.territories.as_ref().and_then(|spec| return territories_in(spec, &outlines, &progress, &report, &annotated));
-    let explored = map.explored.as_ref().zip(map.transform.bounds);
-    let explored = explored.and_then(|(spec, bounds)| return explored_in(spec, bounds, &annotated));
+    let explored = map.explored.as_ref().and_then(|spec| return explored_in(spec, &annotated));
     return (territories.expect("the package names the gangs"), explored.expect("the save has the squares"));
 }
 

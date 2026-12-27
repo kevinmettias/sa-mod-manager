@@ -123,6 +123,10 @@ pub struct SkillStanding
     pub good_for: Option<String>,
     /// The next levels that have a name or that something asks for.
     pub goals: Vec<SkillGoal>,
+    /// Why nobody can train it now: the story opens it later, for the first time
+    /// or again, or it is missed. No way is open then.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shut: Option<Availability>,
     /// The seconds to the highest level with the ways that are open; nothing
     /// when none leads there yet or its pace is not known, and none at the highest
     /// level.
@@ -233,13 +237,21 @@ impl ProgressLayout
     fn standing_of(&self, skill: &Skill, level: Option<f64>, saved: &SavedItems<'_>) -> SkillStanding
     {
         let level = level.map(|level| return level.clamp(0.0, skill.max));
+        let shut = saved.availability(&skill.item).filter(|own| return own.is_shut());
+        // Each way waits for what the skill itself waits for, and a missed skill has none.
+        let after_that = if let Some(Availability::Later(waiting)) = shut { waiting.after.as_slice() } else { &[] };
+        let is_missed = matches!(shut, Some(Availability::Missed { .. }));
         // What the save does not tell is no reason to hide a way.
         let missing = |way: &Way| -> Vec<String> {
-            return way.after.iter().filter(|item| return saved.is_done(item) == Some(false)).map(|item| return self.name_of(item)).collect();
+            let own = way.after.iter().filter(|item| return saved.is_done(item) == Some(false)).map(|item| return self.name_of(item));
+            return after_that.iter().cloned().chain(own.filter(|name| return !after_that.contains(name))).collect();
         };
-        let is_closed = |way: &Way| return way.until.iter().any(|item| return saved.is_done(item) == Some(true));
-        let (open, waiting): (Vec<&Way>, Vec<&Way>) =
-            skill.ways.iter().filter(|way| return !is_closed(way)).partition(|way| return missing(way).is_empty());
+        let is_closed = |way: &Way| return is_missed || way.until.iter().any(|item| return saved.is_done(item) == Some(true));
+        let (open, waiting): (Vec<&Way>, Vec<&Way>) = skill
+            .ways
+            .iter()
+            .filter(|way| return !is_closed(way))
+            .partition(|way| return shut.is_none() && missing(way).is_empty());
         let from = level.unwrap_or(0.0);
         let to = |target: f64| return quickest_plan(&open, from, target);
         let whole = to(skill.max);
@@ -270,6 +282,7 @@ impl ProgressLayout
             rank: skill.ranks.iter().rfind(|rank| return level.is_some_and(|level| return level >= rank.at)).map(|rank| return rank.name.clone()),
             good_for: skill.good_for.clone(),
             goals,
+            shut: shut.cloned(),
             seconds_left: if is_at_max { None } else { whole.seconds },
             now: if is_at_max { None } else { now },
             later: if is_at_max { None } else { later },
@@ -327,7 +340,8 @@ impl SavedItems<'_>
 }
 
 /// The skills to train next, at most `limit`: first what something waits for that
-/// could be done now, then what reaches its highest level soonest.
+/// could be done now, then what reaches its highest level soonest. A skill that
+/// the story shuts has no way to go on with now, so it is none of them.
 pub fn train_next(skills: &[SkillStanding], limit: usize) -> Vec<&SkillStanding>
 {
     let mut left: Vec<&SkillStanding> = skills.iter().filter(|skill| return skill.now.is_some() && !skill.is_done()).collect();

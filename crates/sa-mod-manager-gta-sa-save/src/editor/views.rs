@@ -108,7 +108,7 @@ pub struct PlayerView
 pub struct PlayerInfoView
 {
     pub money: i64,
-    pub money_on_screen: u32,
+    pub money_on_screen: i64,
     pub wasted_or_busted: bool,
     pub infinite_run: bool,
     pub fast_reload: bool,
@@ -129,7 +129,7 @@ impl PlayerInfoView
         let byte = |offset: usize| payload.get(offset).copied().unwrap_or_default() != 0;
         return Some(Self {
             money,
-            money_on_screen: read_u32(payload, 0x10)?,
+            money_on_screen: i64::from(read_u32(payload, 0x10)? as i32),
             wasted_or_busted: byte(0x0A),
             infinite_run: byte(0x20),
             fast_reload: byte(0x21),

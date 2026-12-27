@@ -70,6 +70,18 @@ impl SaveReading
     {
         return self.report.game_percent_text();
     }
+
+    /// How long the game was played up to the save, when its package says.
+    pub fn played_text(&self) -> Option<String>
+    {
+        return self.report.played_text();
+    }
+
+    /// What the game calls the save, when its package says.
+    pub fn save_name(&self) -> Option<&str>
+    {
+        return self.report.save_name.as_deref();
+    }
 }
 
 /// A save of the set with its checklist.

@@ -90,13 +90,14 @@ impl UiPreferences
     /// broken preferences file can never block the UI from opening.
     pub(super) fn load() -> Self
     {
-        let Some(path) = ui_state_path() else {
-            return Self::default();
-        };
-        let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
-            return Self::default();
-        };
-        return serde_json::from_str(&text).unwrap_or_default();
+        return Self::load_written().unwrap_or_default();
+    }
+
+    /// What the file has, or `None` without one that can be read.
+    pub(super) fn load_written() -> Option<Self>
+    {
+        let text = read_capped(&ui_state_path()?, MAX_CONTROL_FILE_BYTES).ok()?;
+        return serde_json::from_str(&text).ok();
     }
 
     /// Best-effort save; a write failure is intentionally ignored, since losing a

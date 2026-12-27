@@ -35,6 +35,12 @@ state = { count_field = "counters.snapshots" }
 /// The checklist of a save with this percentage, these tags and these jumps.
 fn report_of(percent: u8, tags: [bool; 4], jumps: [bool; 2], text: &str) -> (ProgressLayout, ProgressReport)
 {
+    return report_in(None, percent, tags, jumps, text);
+}
+
+/// The same for a package that tells when its items open.
+fn report_in(story: Option<&str>, percent: u8, tags: [bool; 4], jumps: [bool; 2], text: &str) -> (ProgressLayout, ProgressReport)
+{
     let mut bytes = vec![0u8; 32];
     let sprayed = tags.map(|tag| return if tag { 255 } else { 0 });
     let completed = jumps.map(u8::from);
@@ -45,7 +51,8 @@ fn report_of(percent: u8, tags: [bool; 4], jumps: [bool; 2], text: &str) -> (Pro
     }
     let layout = parse_save_layout(SAVE_LAYOUT).expect("the layout parses");
     let annotated = layout.match_file("demo.sav", 32).expect("the format fits").interpret(&bytes).expect("the save reads");
-    let progress = parse_progress(text).expect("the checklist parses");
+    let mut progress = parse_progress(text).expect("the checklist parses");
+    progress.story = story.map(|story| return crate::progress::story::parse_story(story, &progress).expect("the story parses"));
     let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
     return (progress, report);
 }
@@ -82,6 +89,40 @@ fn parts_of_a_category_are_added_one_by_one()
     let (progress, report) = report_of(20, [false; 4], [false, true], &in_parts);
     let jumps = progress.game_gains(&report).into_iter().nth(1).flatten().expect("the jumps add to it");
     assert_eq!((jumps.reached, words(Some(&jumps)).as_deref()), (20.0, Some("1 more adds 20%")));
+}
+
+/// The rule that opens these items after the fourth tag.
+fn after_the_last_tag(items: &str) -> String
+{
+    return format!("[[available]]\nitems = [{items}]\nafter = [\"tags/tag-3\"]\n");
+}
+
+#[test]
+fn a_part_is_a_step_only_when_all_that_is_left_of_it_is_open()
+{
+    let west = "    { id = \"ben-west\", name = \"West\", state = { field = \"jumps[0].found\" } },\n]\n\n[[category]]\nid = \"snapshots\"";
+    let in_parts = DECLARED
+        .replace("together = true", "together = [\"ann-\", \"ben-\"]")
+        .replace("]\n\n[[category]]\nid = \"snapshots\"", west);
+    let steps = |story: &str, last_tag: bool| {
+        let (progress, report) = report_in(Some(story), 0, [false, false, false, last_tag], [false; 2], &in_parts);
+        return progress.best_gains_in_words(&report).expect("there are steps");
+    };
+    let ann = after_the_last_tag("\"jumps/ann-*\"");
+    assert_eq!(steps(&ann, false), "Tags, each adds 15%; Jumps, 2 more add 20%", "the nearer part is shut");
+    assert_eq!(steps(&ann, true), "Jumps, 1 more adds 20%; Tags, each adds 15%");
+    let one_of_each = after_the_last_tag("\"jumps/ann-*\", \"jumps/ben-west\"");
+    assert_eq!(steps(&one_of_each, false), "Tags, each adds 15%", "no part can be completed now");
+}
+
+#[test]
+fn an_open_extra_does_not_stand_in_for_a_needed_item_that_is_shut()
+{
+    let extra = "    { id = \"cid-east\", name = \"East\", needed_for_game_percent = false, state = { field = \"jumps[0].found\" } },\n]\n\n[[category]]\nid = \"snapshots\"";
+    let with_extra = DECLARED.replace("]\n\n[[category]]\nid = \"snapshots\"", extra);
+    let story = after_the_last_tag("\"jumps/ann-*\"");
+    let (progress, report) = report_in(Some(&story), 0, [false; 4], [false; 2], &with_extra);
+    assert_eq!(progress.best_gains_in_words(&report).as_deref(), Some("Tags, each adds 15%"));
 }
 
 #[test]

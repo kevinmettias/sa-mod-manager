@@ -2,7 +2,7 @@
 
 use crate::prelude::FixtureValue;
 use crate::reporting::local_day;
-use crate::workspace::saves_reconstruction::{SnapshotOrigin, list_save_snapshots, restore_save_snapshot};
+use crate::workspace::saves_reconstruction::{SnapshotOrigin, list_save_snapshots, newest_saves_in_snapshots, restore_save_snapshot};
 use super::super::snapshot::write_snapshot_manifest;
 use super::*;
 
@@ -43,6 +43,10 @@ fn snapshots_are_copied_and_pruned_to_retention()
     let listed = list_save_snapshots(&backup_root, Some(&save_root));
     assert_eq!(listed.len(), 1, "retention leaves one snapshot to list");
     assert_eq!(listed.first().expect("one listed snapshot").id, second.id);
+    let held = newest_saves_in_snapshots(&root, &policy).expect("what the snapshots hold");
+    let newest = held.get(&second.id).expect("a snapshot has a newest save");
+    assert_eq!(newest.name, "GTASAsf1.b");
+    assert!(PathBuf::from(&newest.path).starts_with(&second.directory), "it is read from the snapshot");
 
     fs::remove_dir_all(&root).expect("remove the test fixture");
 }

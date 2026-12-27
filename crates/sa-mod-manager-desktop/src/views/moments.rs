@@ -1,5 +1,6 @@
 //! How long ago something was and how long it took, in words.
 
+use crate::prelude::local_datetime;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const MINUTE: u64 = 60;
@@ -14,6 +15,15 @@ pub(super) fn ago(unix: u64) -> String
 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| return time.as_secs());
     return between(unix, now);
+}
+
+/// `3 days ago, 24 Dec 2026, 00:38`: the exact time as well, once several things
+/// of a list can have the same age.
+pub(super) fn when(unix: u64) -> String
+{
+    let age = ago(unix);
+    let is_coarse = unix != 0 && !age.ends_with("minutes ago") && !age.ends_with("minute ago") && age != "just now";
+    return if is_coarse { format!("{age}, {}", local_datetime(unix)) } else { age };
 }
 
 fn between(then: u64, now: u64) -> String

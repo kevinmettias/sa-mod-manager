@@ -33,12 +33,13 @@ pub(super) fn print_regions(model: &WorldMapModel, save: &str, is_json: bool) ->
     {
         let regions = tallies.regions().into_iter().map(|region| {
             let categories = categories_in(region).into_iter().map(|(id, _, tally)| {
-                return serde_json::json!({ "category": id, "done": tally.done, "total": tally.total });
+                return serde_json::json!({ "category": id, "done": tally.done, "unsure": tally.unsure, "total": tally.total });
             });
             let all = tallies.region(region);
             return serde_json::json!({
                 "region": region,
                 "done": all.done,
+                "unsure": all.unsure,
                 "total": all.total,
                 "categories": categories.collect::<Vec<_>>(),
             });
@@ -63,10 +64,11 @@ pub(super) fn print_regions(model: &WorldMapModel, save: &str, is_json: bool) ->
 
 fn in_words(tally: Tally) -> String
 {
-    return match tally.left()
+    return match (tally.left(), tally.unsure)
     {
-        0 => format!("all {} done", tally.total),
-        left => format!("{} of {} done, {left} left", tally.done, tally.total),
+        (0, _) => format!("all {} done", tally.total),
+        (left, 0) => format!("{}, {left} left", tally.in_words()),
+        _ => tally.in_words(),
     };
 }
 
@@ -78,7 +80,8 @@ mod tests
     #[test]
     fn a_region_says_what_is_left_or_that_it_is_done()
     {
-        assert_eq!(in_words(Tally { done: 4, total: 10 }), "4 of 10 done, 6 left");
-        assert_eq!(in_words(Tally { done: 3, total: 3 }), "all 3 done");
+        assert_eq!(in_words(Tally { done: 4, missing: 6, unsure: 0, total: 10 }), "4 of 10 done, 6 left");
+        assert_eq!(in_words(Tally { done: 3, missing: 0, unsure: 0, total: 3 }), "all 3 done");
+        assert_eq!(in_words(Tally { done: 0, missing: 0, unsure: 5, total: 5 }), "nobody can tell which of these 5 are done");
     }
 }

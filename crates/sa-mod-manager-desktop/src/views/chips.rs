@@ -169,7 +169,7 @@ fn picker_row(ui: &mut egui::Ui, name: &str, tally: Option<&Tally>, is_picked: b
     if let Some(tally) = tally
     {
         let ink = if tally.is_complete() { colors.done } else { colors.muted };
-        let figures = format!("{} / {}", tally.done, tally.total);
+        let figures = tally.figures().replace('/', " / ");
         let figures = painter.layout_no_wrap(figures, egui::FontId::proportional(theme::SMALL_SIZE), ink);
         right -= figures.size().x;
         painter.galley(pos2(right, middle - figures.size().y / 2.0), figures, ink);

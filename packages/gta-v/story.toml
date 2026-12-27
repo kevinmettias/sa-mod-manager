@@ -5,9 +5,10 @@
 # Little can be lost for good. Two of the three endings take Michael or Trevor away with everything only he can do,
 # and one random event closes early. Nothing that the 100 % needs is ever lost: whoever is left can do all of it.
 #
-# Two stretches of the story close things for a while, and they open again:
+# Three stretches of the story close things for a while, and they open again:
 #   Mr. Philips to Friends Reunited: only Trevor can be played.
 #   Caida Libre to Monkey Business: Michael and Trevor may not enter the city.
+#   Bury the Hatchet to Fresh Meat: Michael cannot be played.
 
 # ----------------------
 # The parts of the story
@@ -602,6 +603,11 @@ until = ["missions/m_mar1"]
 [[available]]
 items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
 after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_ba1", "gold-strangers/gold-rc_barry_1"]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 
 [[available]]
@@ -623,6 +629,12 @@ note = "She runs only between 7:00 and 20:00."
 [[available]]
 items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
 after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "She runs only between 7:00 and 20:00."
+
+[[available]]
+items = ["optional-strangers/sc_rc_fan1", "gold-strangers/gold-rc_fanatic_1"]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "She runs only between 7:00 and 20:00."
 
@@ -639,6 +651,12 @@ note = "Take the test on the Epsilon website as Michael; the marker comes afterw
 [[available]]
 items = ["optional-strangers/sc_rc_eps1"]
 after = ["missions/m_trv3"]
+until = ["missions/m_mic1"]
+note = "Take the test on the Epsilon website as Michael; the marker comes afterwards."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps1"]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Take the test on the Epsilon website as Michael; the marker comes afterwards."
 
@@ -657,6 +675,12 @@ note = "It takes a donation of 500 dollars and some hours of waiting."
 [[available]]
 items = ["optional-strangers/sc_rc_eps2"]
 after = ["optional-strangers/sc_rc_eps1", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "It takes a donation of 500 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps2"]
+after = ["optional-strangers/sc_rc_eps1", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "It takes a donation of 500 dollars and some hours of waiting."
 
@@ -669,6 +693,12 @@ note = "It takes a donation of 5,000 dollars and some hours of waiting."
 [[available]]
 items = ["optional-strangers/sc_rc_eps3"]
 after = ["optional-strangers/sc_rc_eps2", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+note = "It takes a donation of 5,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps3"]
+after = ["optional-strangers/sc_rc_eps2", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "It takes a donation of 5,000 dollars and some hours of waiting."
 
@@ -681,6 +711,12 @@ note = "Bring the cars that the mission before asks for."
 [[available]]
 items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
 after = ["optional-strangers/sc_rc_eps3", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+note = "Bring the cars that the mission before asks for."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps4", "gold-strangers/gold-rc_epsilon_4"]
+after = ["optional-strangers/sc_rc_eps3", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Bring the cars that the mission before asks for."
 
@@ -703,6 +739,12 @@ note = "It takes a donation of 10,000 dollars and some hours of waiting."
 [[available]]
 items = ["optional-strangers/sc_rc_eps5"]
 after = ["optional-strangers/sc_rc_eps4", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "It takes a donation of 10,000 dollars and some hours of waiting."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps5"]
+after = ["optional-strangers/sc_rc_eps4", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "It takes a donation of 10,000 dollars and some hours of waiting."
 
@@ -715,6 +757,12 @@ note = "Buy the robes and wear them for ten days of the game first."
 [[available]]
 items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
 after = ["optional-strangers/sc_rc_eps5", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+note = "Buy the robes and wear them for ten days of the game first."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps6", "gold-strangers/gold-rc_epsilon_6"]
+after = ["optional-strangers/sc_rc_eps5", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Buy the robes and wear them for ten days of the game first."
 
@@ -730,6 +778,11 @@ until = ["missions/m_trv1"]
 [[available]]
 items = ["optional-strangers/sc_rc_eps7"]
 after = ["optional-strangers/sc_rc_eps6", "missions/m_trv3"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps7"]
+after = ["optional-strangers/sc_rc_eps6", "missions/m_mic2"]
 until = ["event/michael-gone"]
 
 [[available]]
@@ -747,6 +800,12 @@ note = "Walk five miles in the desert first, then come in the robes with 50,000 
 [[available]]
 items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps7", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "Walk five miles in the desert first, then come in the robes with 50,000 dollars."
+
+[[available]]
+items = ["optional-strangers/sc_rc_eps8", "gold-strangers/gold-rc_epsilon_8"]
+after = ["optional-strangers/sc_rc_eps7", "missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Walk five miles in the desert first, then come in the robes with 50,000 dollars."
 
@@ -754,7 +813,7 @@ note = "Walk five miles in the desert first, then come in the robes with 50,000 
 items = ["gold-strangers/gold-rc_epsilon_8"]
 after = ["optional-strangers/sc_rc_eps8"]
 
-# Three more missions are far enough into the story that the exile is their only gap.
+# These missions are far enough into the story that Mr. Philips is behind them.
 
 [[available]]
 items = ["optional-strangers/sc_rc_abi1"]
@@ -764,6 +823,11 @@ until = ["missions/m_mar1"]
 [[available]]
 items = ["optional-strangers/sc_rc_abi1"]
 after = ["properties/property-sonar-collections", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["optional-strangers/sc_rc_abi1"]
+after = ["properties/property-sonar-collections", "missions/m_mic2"]
 until = ["event/michael-gone"]
 
 [[available]]
@@ -774,6 +838,11 @@ until = ["missions/m_mar1"]
 [[available]]
 items = ["optional-strangers/rc_abigail_2"]
 after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*", "missions/m_fib5"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["optional-strangers/rc_abigail_2"]
+after = ["optional-strangers/sc_rc_abi1", "submarine-pieces/*", "missions/m_mic2"]
 until = ["event/michael-gone"]
 
 # ----------------------------
@@ -1231,6 +1300,12 @@ after = ["missions/m_trv1"]
 [[available]]
 items = ["optional-activities/sc_msc_yog"]
 after = ["missions/m_fam5"]
+until = ["missions/m_mic1"]
+note = "Only Michael does yoga."
+
+[[available]]
+items = ["optional-activities/sc_msc_yog"]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Only Michael does yoga."
 
@@ -1281,6 +1356,15 @@ items = [
     "properties/property-cinema-morningwood",
 ]
 after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "Only Michael can buy it."
+
+[[available]]
+items = [
+    "properties/property-cinema-vinewood", "properties/property-cinema-downtown",
+    "properties/property-cinema-morningwood",
+]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Only Michael can buy it."
 
@@ -1352,19 +1436,37 @@ until = ["event/trevor-gone"]
 # ------
 # Skills
 # ------
-# As soon as each of the three can walk about freely. `skills.toml` holds the ways to train.
+# As soon as each of the three can walk about freely, and only while he can be played. `skills.toml` holds the
+# ways to train. Most of them work outside the city too, so the exile is no gap.
 
 [[available]]
 items = ["skills/michael-*"]
 after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["skills/michael-*"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mic1"]
+
+[[available]]
+items = ["skills/michael-*"]
+after = ["missions/m_mic2"]
+until = ["event/michael-gone"]
 
 [[available]]
 items = ["skills/franklin-*"]
 after = ["missions/m_arm1"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["skills/franklin-*"]
+after = ["missions/m_trv3"]
 
 [[available]]
 items = ["skills/trevor-*"]
 after = ["missions/m_trv1"]
+until = ["event/trevor-gone"]
 
 # --------------
 # Things to find
@@ -1445,6 +1547,16 @@ items = [
     "murder-mystery/murder-mystery-drowned",
 ]
 after = ["missions/m_fib5"]
+until = ["missions/m_mic1"]
+note = "Only Michael finds it; it began as an extra for players of the older consoles."
+
+[[available]]
+items = [
+    "murder-mystery/murder-mystery-clue-1", "murder-mystery/murder-mystery-clue-2",
+    "murder-mystery/murder-mystery-clue-3", "murder-mystery/murder-mystery-clue-4",
+    "murder-mystery/murder-mystery-drowned",
+]
+after = ["missions/m_mic2"]
 until = ["event/michael-gone"]
 note = "Only Michael finds it; it began as an extra for players of the older consoles."
 
@@ -1511,7 +1623,7 @@ note = "Save Taliana and she drives for the heist crews; do it before a crew is 
 
 [[available]]
 items = ["random-events/re66", "random-events/re32a"]
-after = ["missions/m_trv1"]
+after = ["missions/m_trv3"]
 note = "Only Michael and Franklin meet it."
 
 [[available]]

@@ -6,7 +6,7 @@
 use crate::capabilities::SaveMatcher;
 use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf, log_warn, sha256_file};
 use crate::workspace::save_editing::taking_back::is_taking_back;
-use crate::workspace::save_sets::{DatedSave, SaveRecency, file_mtime_nanos};
+use crate::workspace::save_sets::{DatedSave, SaveRecency, are_written_together, file_mtime_nanos};
 use crate::workspace::save_write::edit_log::{KeptEdit, edits_in};
 use crate::workspace::saves_reconstruction::{restore_history, snapshots_of_folder};
 use super::save_place::SavePlace;
@@ -194,7 +194,7 @@ impl SaveHistory
         let mut seen = BTreeSet::new();
         let mut saves: Vec<KeptSave> = found.into_iter().filter(|save| return seen.insert(save.content.clone())).collect();
         saves.sort_by_key(|save| return save.written_unix);
-        order_equal_times(&mut saves, &SaveRecency::for_game(game_root));
+        order_written_together(&mut saves, &SaveRecency::for_game(game_root));
         return Self { source, saves, contents, went_back: Vec::new() };
     }
 
@@ -283,11 +283,11 @@ fn taken_back(edits: &[KeptEdit]) -> BTreeSet<&str>
     return taken_back;
 }
 
-/// Put saves of the same second in the game's own order, the oldest first. The
+/// Put saves written together in the game's own order, the oldest first. The
 /// others stay in the order of their times.
-fn order_equal_times(saves: &mut [KeptSave], recency: &SaveRecency)
+fn order_written_together(saves: &mut [KeptSave], recency: &SaveRecency)
 {
-    for tied in saves.chunk_by_mut(|left, right| return left.written_unix == right.written_unix)
+    for tied in saves.chunk_by_mut(|left, right| return are_written_together(left.written_unix, right.written_unix))
     {
         let mut left = tied.len();
         while left > 1

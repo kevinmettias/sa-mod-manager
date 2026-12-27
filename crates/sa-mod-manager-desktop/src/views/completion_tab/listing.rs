@@ -283,9 +283,10 @@ pub(super) fn region_tallies(checklist: &Checklist, counted_only: bool) -> (Regi
     seen.retain(|item| return !counted_only || item.is_needed == Some(true));
     let placeless = seen.iter().filter(|item| return item.place.is_none()).count();
     let placed = seen.iter().filter_map(|item| return Some((item.place?, item)));
-    let tallies = RegionTallies::of(placed.map(|(place, item)| {
-        return (place.region.as_deref(), item.category_id, item.state == MarkerState::Done);
-    }));
+    let tallies = RegionTallies::told_by(
+        &checklist.report,
+        placed.map(|(place, item)| return (place.region.as_deref(), item.category_id, item.state)),
+    );
     return (tallies, placeless);
 }
 
@@ -652,7 +653,7 @@ fn enough_in_words(part: &NeededPart) -> String
     return match part.any_of
     {
         None => String::new(),
-        Some(_) if part.is_complete() => format!(", the {} the game asks for are done", part.total),
+        Some(_) if part.is_complete() => format!(", the game's {} are done", part.total),
         Some(_) => format!(", the game asks for {}", part.total),
     };
 }
@@ -703,6 +704,7 @@ mod tests
             missing_items: Vec::new(),
             unknown_items: Vec::new(),
             left_out_items: Vec::new(),
+            marked_by_hand: Vec::new(),
             item_states: Vec::new(),
         };
         assert_eq!(left_for_the_game(&part(12, Some(50)), &report), "any 13 more of 50");
@@ -710,7 +712,7 @@ mod tests
         assert_eq!(left_for_the_game(&part(12, None), &report), "11 missing, 2 not recorded in the save");
         assert_eq!(enough_in_words(&part(12, None)), "");
         assert_eq!(enough_in_words(&part(12, Some(50))), ", the game asks for 25");
-        assert_eq!(enough_in_words(&part(25, Some(50))), ", the 25 the game asks for are done");
+        assert_eq!(enough_in_words(&part(25, Some(50))), ", the game's 25 are done");
     }
 
     fn known(area: Option<&str>, distance: f64) -> KnownPlace

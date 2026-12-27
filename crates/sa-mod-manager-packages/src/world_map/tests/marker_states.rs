@@ -6,6 +6,7 @@ use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, World
 use crate::world_map::route::{StopOrder, Ways, stops_through};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
+use crate::world_map::tally::Tally;
 use crate::world_map::{ClosedArea, Danger, Opening};
 use std::sync::Arc;
 
@@ -131,6 +132,35 @@ fn what_a_save_only_counts_stays_open_until_all_of_it_is_done()
 
     let (_, progress, report) = read(&[3, 1, 1, 1]);
     assert!(open_ids(&markers(&progress, &report)).is_empty());
+}
+
+/// The figures of the whole map, of a region and of a place are the same wherever
+/// all of a category is, and none of them says that nothing is done.
+#[test]
+fn what_a_save_only_counts_has_one_figure_everywhere()
+{
+    let (_, progress, report) = read(&[1, 1, 0, 0]);
+    let mut together = markers(&progress, &report);
+    for car in together.iter_mut().take(3)
+    {
+        (car.world, car.region) = (Some([5.0, 5.0]), Some("Harbour".to_string()));
+    }
+    let map = model(report.clone(), together.clone());
+    let one_of_three = Tally { done: 1, missing: 2, unsure: 0, total: 3 };
+    assert_eq!(map.regions().cell("Harbour", "cars"), one_of_three);
+    assert_eq!(map.regions().region("Harbour"), one_of_three);
+    assert_eq!(map.tally(map.markers.iter().filter(|marker| return marker.world == Some([5.0, 5.0]))), one_of_three);
+
+    if let Some(car) = together.first_mut()
+    {
+        car.region = Some("Old Town".to_string());
+    }
+    let map = model(report, together);
+    let tallies = map.regions();
+    assert_eq!(tallies.cell("Old Town", "cars").in_words(), "nobody can tell whether it is done");
+    assert_eq!(tallies.cell("Harbour", "cars"), Tally { done: 0, missing: 1, unsure: 1, total: 2 }, "one of the two is missing for certain");
+    assert_eq!(tallies.category("cars"), one_of_three, "all regions together have all of them");
+    assert_eq!(tallies.category("homes"), one_of_three);
 }
 
 #[test]

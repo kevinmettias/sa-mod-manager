@@ -2,6 +2,11 @@
 //! in, and how much of each category is done there.
 
 use std::collections::BTreeMap;
+use crate::progress::ProgressReport;
+use super::model::MarkerState;
+use super::tally::tallies;
+
+pub use super::tally::Tally;
 
 /// The name for what lies in no region, such as something out at sea.
 pub const ELSEWHERE: &str = "Elsewhere";
@@ -13,41 +18,14 @@ pub fn region_name(region: Option<&str>) -> &str
     return region.unwrap_or(ELSEWHERE);
 }
 
-/// How much of something is done.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
-pub struct Tally
-{
-    pub done: usize,
-    pub total: usize,
-}
-
-impl Tally
-{
-    pub fn count(&mut self, is_done: bool)
-    {
-        self.total = self.total.saturating_add(1);
-        self.done = self.done.saturating_add(usize::from(is_done));
-    }
-
-    #[must_use]
-    pub fn left(&self) -> usize
-    {
-        return self.total.saturating_sub(self.done);
-    }
-
-    /// Whether there is something and all of it is done.
-    #[must_use]
-    pub fn is_complete(&self) -> bool
-    {
-        return self.total > 0 && self.done >= self.total;
-    }
-}
-
 /// What is done in each region, category by category.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegionTallies<'a>
 {
     by_region: BTreeMap<&'a str, BTreeMap<&'a str, Tally>>,
+    /// The same without the regions. What the save only counts can be told of
+    /// all regions together, and not of each.
+    everywhere: BTreeMap<&'a str, Tally>,
 }
 
 impl<'a> RegionTallies<'a>
@@ -60,8 +38,24 @@ impl<'a> RegionTallies<'a>
         {
             let categories = tallies.by_region.entry(region_name(region)).or_default();
             categories.entry(category).or_default().count(is_done);
+            tallies.everywhere.entry(category).or_default().count(is_done);
         }
         return tallies;
+    }
+
+    /// The same from the state of each item. A category that the save only counts
+    /// is told by that count where one region has all of it.
+    pub fn told_by(report: &ProgressReport, items: impl IntoIterator<Item = (Option<&'a str>, &'a str, MarkerState)>) -> Self
+    {
+        let mut by_region: BTreeMap<&str, Vec<(&str, MarkerState)>> = BTreeMap::new();
+        for (region, category, state) in items
+        {
+            by_region.entry(region_name(region)).or_default().push((category, state));
+        }
+        return Self {
+            everywhere: tallies(report, by_region.values().flatten().copied()),
+            by_region: by_region.into_iter().map(|(region, items)| return (region, tallies(report, items))).collect(),
+        };
     }
 
     /// The regions, the one with the most items first and what lies in none last.
@@ -85,7 +79,7 @@ impl<'a> RegionTallies<'a>
     #[must_use]
     pub fn category(&self, category: &str) -> Tally
     {
-        return sum(self.by_region.values().filter_map(|categories| return categories.get(category)));
+        return self.everywhere.get(category).copied().unwrap_or_default();
     }
 
     #[must_use]
@@ -97,15 +91,13 @@ impl<'a> RegionTallies<'a>
     #[must_use]
     pub fn all(&self) -> Tally
     {
-        return sum(self.by_region.values().flat_map(BTreeMap::values));
+        return sum(self.everywhere.values());
     }
 }
 
 fn sum<'t>(tallies: impl Iterator<Item = &'t Tally>) -> Tally
 {
-    return tallies.fold(Tally::default(), |all, tally| {
-        return Tally { done: all.done.saturating_add(tally.done), total: all.total.saturating_add(tally.total) };
-    });
+    return tallies.copied().fold(Tally::default(), Tally::and);
 }
 
 #[cfg(test)]
@@ -139,10 +131,10 @@ mod tests
     {
         let tallies = sample();
         assert!(tallies.cell("Old Town", "tags").is_complete());
-        assert_eq!(tallies.category("tags"), Tally { done: 2, total: 4 });
-        assert_eq!(tallies.region("Old Town"), Tally { done: 2, total: 3 });
+        assert_eq!(tallies.category("tags"), Tally { done: 2, missing: 2, unsure: 0, total: 4 });
+        assert_eq!(tallies.region("Old Town"), Tally { done: 2, missing: 1, unsure: 0, total: 3 });
         assert_eq!(tallies.region("Old Town").left(), 1);
-        assert_eq!(tallies.all(), Tally { done: 3, total: 8 });
+        assert_eq!(tallies.all(), Tally { done: 3, missing: 5, unsure: 0, total: 8 });
         assert_eq!(tallies.cell("Harbour", "tags"), Tally::default(), "nothing of it lies there");
         assert!(!tallies.cell("Harbour", "tags").is_complete());
     }

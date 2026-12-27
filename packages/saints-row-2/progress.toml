@@ -15,6 +15,10 @@
 
 mark_note = "The game gives no cash, respect or unlocks for what is marked done here. It works out its percentage at its next save."
 
+[play_time]
+field = "progress.play_time"
+unit = "s"
+
 # The game computes this figure when it saves: missions 40, strongholds 15,
 # activity levels 35, CDs 5 and tags 5.
 # `needed_for_game_percent` stands on those five; the rest is extra content.

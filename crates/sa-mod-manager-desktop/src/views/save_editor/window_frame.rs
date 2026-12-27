@@ -18,6 +18,8 @@ use crate::theme::{self, colors};
 const SHEET_SIZE: egui::Vec2 = vec2(1060.0, 760.0);
 const FOOT_HEIGHT: f32 = 30.0;
 const PATH_WIDTH: f32 = 420.0;
+/// The notes of one write scroll beyond this height.
+const NOTES_HEIGHT: f32 = 110.0;
 
 /// Names the window, and with it the layer it is drawn in.
 pub(super) fn window_id() -> egui::Id
@@ -146,10 +148,36 @@ fn notices(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<
     {
         notice(ui, Icon::Warning, warning, text);
     }
+    write_report(ui, editor);
     save_editor_warnings(ui, &editor.review);
     if editor.edits.is_empty()
     {
         way_back(ui, editor, action);
+    }
+}
+
+/// What was written last, when there is something to know of it.
+fn write_report(ui: &mut egui::Ui, editor: &mut SaveEditorState)
+{
+    let Some(report) = &editor.write_report else
+    {
+        return;
+    };
+    let mut is_read = false;
+    let color = colors(ui).warning;
+    notice_with(ui, Icon::Text, color, |ui| {
+        ui.add(egui::Label::new(begun(&report.summary)).wrap());
+        egui::ScrollArea::vertical().id_salt("write-notes").max_height(NOTES_HEIGHT).show(ui, |ui| {
+            for note in &report.notes
+            {
+                ui.add(egui::Label::new(begun(note)).wrap());
+            }
+        });
+        is_read = labeled_button(ui, Icon::Close, "Put this away", Weight::Plain).clicked();
+    });
+    if is_read
+    {
+        editor.write_report = None;
     }
 }
 

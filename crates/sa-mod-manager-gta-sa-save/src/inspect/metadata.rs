@@ -181,11 +181,6 @@ fn save_name_at(bytes: &[u8], block_0: usize) -> String
     return String::from_utf8_lossy(name).trim().to_string();
 }
 
-pub(super) fn slot_from_name(path: &Path) -> Option<u8>
-{
-    return slot_from_file_name(path.file_name()?.to_str()?);
-}
-
 fn slot_from_file_name(name: &str) -> Option<u8>
 {
     let slot = name.strip_prefix("GTASAsf")?.strip_suffix(".b")?;

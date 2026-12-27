@@ -412,7 +412,7 @@ pub use save_sets::{
 pub(crate) use saves::DocumentsAt;
 pub use saves::{
     SavePolicyOverrides, observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
-    DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save, scan_saves_for_rules, set_profile_save_policy,
+    DefaultSave, DefaultSaveOrigin, is_in_running_session, order_newest_first, resolve_default_save, scan_saves_for_rules, set_profile_save_policy,
     HistoryProgress, HistorySource, KeptSave, LeftOutSave, ProgressAtSave, SaveHistory, SavePlace, SaveReading, ShownSave,
     play_history, play_history_with, save_before,
     snapshot_saves,
@@ -425,7 +425,7 @@ pub use saves_reconstruction::{
     SaveProfileRecord, SnapshotOrigin, profile_for_save, record_current_saves, save_history,
     reconstruct_save, restore_history, restore_save_snapshot,
 };
-pub use saves_reconstruction::{SaveReconstruction, SaveSnapshotSummary, list_save_snapshots};
+pub use saves_reconstruction::{SaveReconstruction, SaveSnapshotSummary, list_save_snapshots, newest_saves_in_snapshots};
 pub use scan::scan_roots;
 pub use separators::{Separator, read_separators, write_separators};
 pub use state::init_state;

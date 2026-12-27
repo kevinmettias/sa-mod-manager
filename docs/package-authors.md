@@ -1690,6 +1690,10 @@ An unknown field is an error in this file.
 | `[game_percent] field` | field path | **required** in the table | The game's own percentage in the save. Write `[[game_percent]]` for several, each with a `when`. |
 | `[game_percent] total_field` | field path | – | `field` holds points, and this field how many are 100%. |
 | `[game_percent] extract` | `"percent"` | – | Take the number out of a text. Not together with `total_field`. |
+| `[save_name] field` | field path | **required** in the table | The text by which the game's own load menu tells its saves apart. Lists of saves show it. |
+| `[save_name] before` | text | – | The name ends before the last place of this text, where the field goes on with something else. |
+| `[play_time] field` | field path | **required** in the table | How long the game was played up to the save. |
+| `[play_time] unit` | `"s"` or `"ms"` | **required** in the table | What the field counts. |
 | `[game_percent] when`, `[[category]] when` | `{ field = "…", equals = 1 }` | – | Only for such saves. For a category, other saves count as another game's. |
 | `[[category]] id`, `name` | string | **required** | The id is used once. |
 | `[[category]] weight` | number, 0 or more | 1.0 | How much it counts in the true percentage. |
@@ -1738,9 +1742,20 @@ item's own field needs `edit` in `save-layout.toml`. `mark` is for what the stat
 | Key of `mark` | Meaning |
 |---|---|
 | `done`, `undone` | The value to write for each. Not with a `contains` state. |
-| `with` | A list of other fields that change along with the item. Each is `{ field = "…" }`, `{ sibling = "…" }` (in the same record) or `{ array = "…", where = { field = "…", equals = 5 }, field = "…" }`, together with `done` and `undone`, or with `add = 1` (added when done, taken off again when not). |
+| `with` | A list of other fields that change along with the item. Each is `{ field = "…" }`, `{ sibling = "…" }` (in the same record) or `{ array = "…", where = { field = "…", equals = 5 }, field = "…" }`, together with `done` and `undone`, with `add = 1` (added when done, taken off again when not), or with `same = true` (it holds the number of the item's own field a second time). |
+| `min`, `max`, `otherwise` beside `same` | For a field that can hold something else than how far the item is: `same = true, min = 0, max = 100, otherwise = "she has left for good"`. While it holds a number outside of them, the item is not marked, neither of the two fields follows an edit of the other, and `otherwise` is the reason the user reads. The three stand together. |
+| `needs` | What has to be so before the item can be marked done: `{ field = "…", equals = 3, reason = "…" }`, or with `at_least` or `bit`. A number that is kept twice is not carried over before that either. |
 | `list` | For a `contains` state: `{ slots = "…", count = "…" }`, the places of the list and the field with their number. |
 | `never` | A sentence that says why the item cannot be marked. Stands alone. |
+
+`same` needs an item whose state is the value of one field, and not a bit of it.
+
+An edit of a single field in the save editor takes the same fields along, as far as the user did not edit them
+too. With `same` that goes both ways: the field that was not edited gets the number that was typed. An item
+whose fields cannot follow goes without them, the others do not, and a note says which and why. The totals of
+`verify_count` and `[game_percent] field` come last and follow the items as they are then. A total that was
+typed beside edited items stays only when they can add up to it; one that was edited alone stays, with a note
+when the items say something else.
 
 ```toml
 # progress.toml
@@ -1812,6 +1827,9 @@ An entry of `after` and `after_any` is an item, an event, or a number of several
 An item that is in no table counts as one the save says nothing about. An item that this save's checklist
 does not list, such as one of another episode, stands in nobody's way and closes nothing; a number of
 several asks for at most as many as are listed.
+
+`until` closes a table with the first of its things. When an item only ends once two things are both done, give
+it two tables that are alike but for `until`: it can be done while one of them is open.
 
 What closes an item for good is shown to the user as a deadline, with the number of missions before it. If
 a later table can still open the item after that, it is a pause and no deadline until the last of its times
@@ -1885,6 +1903,10 @@ An unknown field is an error in this file, and so is a reference that names no i
 
 A way without any pace is shown without a time. The program adds the quickest ways that are open up to the
 maximum, and names a way that is still closed when it would take less than two thirds of the time.
+
+The rules that `story.toml` has for the skill's own item hold for all of its ways. While the story shuts it, no
+way is open, the skill is not set as a task, and its level says why: "can be trained after “Storm”". So a
+character who is away for a while, or gone for good, needs no `after` or `until` at each way.
 
 ```toml
 # skills.toml
@@ -2596,7 +2618,8 @@ for what it cannot describe.
 
 - With `name` alone: is this the name of a save? Answer: `{"is_save_name": true}`.
 - With `name` and `path`, and the save's folder open: `{"key": [12, 5]}` or null. The larger key is the
-  newer save; the first number counts most. Asked only when several saves have the same date.
+  newer save; the first number counts most. Asked only when several saves were written within a few seconds
+  of each other, as a cloud client or a restore does; when every one of them has a key, the key decides.
 - Invalid: logged.
 
 #### `save_codec`

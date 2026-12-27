@@ -360,6 +360,16 @@ pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<
 /// field.
 type ValuesOfBoth = BTreeMap<String, (Option<String>, Option<String>)>;
 
+/// What to say of two saves that no one layout describes.
+pub(super) fn not_comparable(left: &Path, right: &Path) -> AppError
+{
+    return AppError::Usage(format!(
+        "{} and {} are saves of different games or formats, so they have no fields to compare",
+        left.display(),
+        right.display()
+    ));
+}
+
 /// Read both saves with the package of their game. Two saves that are not read
 /// alike have no fields to compare.
 fn values_of_both(left: &Path, right: &Path, game: Option<&Path>) -> Result<ValuesOfBoth, AppError>
@@ -385,14 +395,7 @@ fn values_of_both(left: &Path, right: &Path, game: Option<&Path>) -> Result<Valu
             };
             (listed(left, codec.clone())?, listed(right, codec)?)
         }
-        _ =>
-        {
-            return Err(AppError::Usage(format!(
-                "{} and {} are saves of different games or formats, so they have no fields to compare",
-                left.display(),
-                right.display()
-            )));
-        }
+        _ => return Err(not_comparable(left, right)),
     };
     let mut values = ValuesOfBoth::new();
     for (address, value) in left_values

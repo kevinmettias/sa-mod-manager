@@ -140,6 +140,8 @@ fn progress_evaluates_categories_unknown_items_and_manual_marks()
     assert_eq!(tags.done, 2);
     assert_eq!(tags.unknown, 1);
     assert_eq!(tags.missing, 1);
+    // The save has its own word on the other one, and that goes before the mark.
+    assert_eq!(["tag-02", "tag-00"].map(|item| return marked.is_marked_by_hand("tags", item)), [true, false]);
 }
 
 #[test]
@@ -211,13 +213,24 @@ path = "header.title"
 at = 0
 type = "utf16le"
 length = 128
+
+[[format.field]]
+path = "header.played"
+at = 124
+type = "u32"
 "#;
     let progress_text = r#"
 [game_percent]
 field = "header.title"
 extract = "percent"
+[save_name]
+field = "header.title"
+before = " ("
+[play_time]
+field = "header.played"
+unit = "ms"
 "#;
-    let title = "Target Practice (20.5%) - 12/12/26 00:27:47";
+    let title = "(Autosave) Target Practice (20.5%) - 12/12/26 00:27:47";
     let mut bytes = vec![0u8; 128];
     for (index, unit) in title.encode_utf16().enumerate()
     {
@@ -228,6 +241,7 @@ extract = "percent"
             .expect("test buffer range")
             .copy_from_slice(&unit.to_le_bytes());
     }
+    bytes.get_mut(124..).expect("test buffer range").copy_from_slice(&27_681_757_u32.to_be_bytes());
     let layout = parse_save_layout(layout_text).expect("layout parses");
     let save_format = layout.match_file("save.v", 128).expect("format matches");
     let annotated = save_format.interpret(&bytes).expect("interpret");
@@ -236,6 +250,9 @@ extract = "percent"
     let report = evaluate_progress(&progress, &annotated, &ManualMarks::default());
     assert_eq!(report.game_percent, Some(serde_json::json!(20.5)));
     assert!(parse_progress("[game_percent]\nfield = \"x\"\nextract = \"bogus\"").is_err());
+    assert!(parse_progress("[play_time]\nfield = \"x\"\nunit = \"h\"").is_err());
+    assert_eq!(report.save_name.as_deref(), Some("(Autosave) Target Practice"));
+    assert_eq!(report.played_text().as_deref(), Some("7 h 41 min"));
 }
 
 #[test]

@@ -104,6 +104,12 @@ pub fn own_map_path(game_root: &Path) -> PathBuf
     return game_root.join(".sa-mod-manager").join("map").join("map.toml");
 }
 
+/// What is said of a layer whose category no checklist of the package has.
+pub(super) fn unknown_category_note(category: &str) -> String
+{
+    return format!("Your own map file gives places for `{category}`, but the checklist of this game has no category with that id.");
+}
+
 /// Put the user's own picture and places in place of the package's. A file that
 /// cannot be used changes nothing and leaves a note with the reason.
 pub(super) fn apply_own_files(game_root: &Path, layout: &mut WorldMapLayout)
