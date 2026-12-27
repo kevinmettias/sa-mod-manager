@@ -239,7 +239,8 @@ pub(super) fn tells_when(map: &ShownMap) -> bool
 }
 
 /// How much of a category is done: its name, a count such as `3 now`, the figures,
-/// and below them a bar on this `ground`.
+/// and below them a bar on this `ground`. The figures go before the name is cut:
+/// the bar says about the same.
 pub(super) fn tally_line(
     ui: &egui::Ui,
     painter: &egui::Painter,
@@ -252,18 +253,22 @@ pub(super) fn tally_line(
 {
     let colors = colors(ui);
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
-    let figure = painter.layout_no_wrap(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+    let small = |text: String, font: egui::FontId, ink: Color32| return painter.layout_no_wrap(text, font, ink);
+    let accent = theme::ink(ui, colors.accent);
+    let count = counted.map(|(count, word)| return small(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), accent));
+    let figure = small(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+    let whole_name = shortened_line(ui, name, f32::INFINITY, colors.text).size().x;
+    let beside = |galley: &std::sync::Arc<egui::Galley>| return galley.size().x + 12.0;
+    let has_figure = count.as_ref().is_none_or(|count| return whole_name + beside(count) + beside(&figure) <= room.width());
     let text_middle = room.top() + room.height() * 0.38;
-    let mut figure_left = room.right() - figure.size().x;
-    painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
-    if let Some((count, word)) = counted
+    let mut left = room.right();
+    for (galley, ink) in [has_figure.then_some((figure, ink)), count.map(|count| return (count, accent))].into_iter().flatten()
     {
-        let ink = theme::ink(ui, colors.accent);
-        let counted = painter.layout_no_wrap(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
-        figure_left -= counted.size().x + 12.0;
-        painter.galley(pos2(figure_left, text_middle - counted.size().y / 2.0), counted, ink);
+        left -= galley.size().x;
+        painter.galley(pos2(left, text_middle - galley.size().y / 2.0), galley, ink);
+        left -= 12.0;
     }
-    let name = shortened_line(ui, name, figure_left - 8.0 - room.left(), colors.text);
+    let name = shortened_line(ui, name, left - room.left(), colors.text);
     painter.galley(pos2(room.left(), text_middle - name.size().y / 2.0), name, colors.text);
     let bar = Rect::from_min_max(pos2(room.left(), room.bottom() - 11.0), pos2(room.right(), room.bottom() - 7.0));
     paint_bar(painter, bar, share_of(tally.done, tally.total), [colors.done, ground]);
