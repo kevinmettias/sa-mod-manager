@@ -611,3 +611,20 @@ fn places_for_a_category_that_the_game_does_not_have_are_told()
     assert!(map.model.notes().iter().any(|note| return note.contains("`schols`")), "{:?}", map.model.notes());
     fs::remove_dir_all(&root).expect("remove the scratch game folder");
 }
+
+#[test]
+fn another_page_can_ask_for_one_category_alone_before_the_map_is_there()
+{
+    let mut panel = MapPanelState { region: Some("Los Santos".to_string()), only_now: true, ..MapPanelState::default() };
+    panel.show_alone("tags".to_string(), true);
+    let map = sample_map();
+    let (canvas, picture) = (egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(400.0, 400.0)), vec2(200.0, 200.0));
+    panel.fit_if_wanted(&map, canvas, picture);
+    assert_eq!(panel.hidden_categories, BTreeSet::from(["jumps".to_string()]));
+    assert_eq!((panel.region.as_ref(), panel.only_missing, panel.only_now), (None, true, false));
+    // It is a wish for once: what the user shows again stays.
+    panel.hidden_categories.clear();
+    panel.fit_wanted = true;
+    panel.fit_if_wanted(&map, canvas, picture);
+    assert!(panel.hidden_categories.is_empty());
+}

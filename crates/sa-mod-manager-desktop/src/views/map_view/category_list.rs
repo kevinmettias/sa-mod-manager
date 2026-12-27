@@ -2,7 +2,6 @@
 //! are drawn.
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
-use std::collections::BTreeSet;
 use super::MapAction;
 use super::hover_card::hint_beside;
 use super::markers::look_of;
@@ -205,7 +204,7 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
 
     if is_near && only_button(ui, only).clicked()
     {
-        panel.hidden_categories = all_but(map, category);
+        panel.hidden_categories = map.categories_but(category);
         return;
     }
     // The card would lie over the map, where the places of this category are to be
@@ -308,12 +307,6 @@ fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color
     });
 }
 
-fn all_but(map: &ShownMap, category: &str) -> BTreeSet<String>
-{
-    let others = map.model.layout.layers.iter().filter(|layer| return layer.category != category);
-    return others.map(|layer| return layer.category.clone()).collect();
-}
-
 fn row_hint(ui: &mut egui::Ui, report: &CategoryProgress, is_shown: bool, has_positions: bool)
 {
     ui.label(theme::strong(ui, report.name.as_str(), theme::BODY_SIZE));
@@ -352,13 +345,6 @@ pub(super) mod tests
         assert_eq!(in_room(20), "Sweet \u{b7} Ganton");
         assert_eq!(in_room(3), "Sweet", "the end of it is cut off when it is drawn");
         assert_eq!(as_many_as_fit(&[], |_| return true), "");
-    }
-
-    #[test]
-    fn one_category_can_be_shown_alone()
-    {
-        let map = sample_map();
-        assert_eq!(all_but(&map, "tags"), BTreeSet::from(["jumps".to_string()]));
     }
 
     #[test]
