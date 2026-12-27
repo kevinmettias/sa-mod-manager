@@ -225,7 +225,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
     let LayoutPatchRequest { route, opened, edits, marks, .. } = *request;
     let original = opened.bytes;
     let annotated = route.interpret(original)?;
-    if annotated.checksum.as_ref().is_some_and(|checksum| !checksum.verified)
+    if annotated.doubt().is_some()
     {
         return Err(damaged_save_error(opened.path));
     }

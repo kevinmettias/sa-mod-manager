@@ -8,6 +8,8 @@ id = "pc-save"
 match = { name_glob = "SGTA4??" }
 route = true
 endian = "little"
+# The checksum is a plain sum of the bytes, so it does not miss zeros that are gone.
+size_in = "header.save_size"
 
 [[format.anchor]]
 id = "block"

@@ -181,12 +181,12 @@ pub(crate) fn edit_reason<'e>(package: Option<&str>, addresses: impl Iterator<It
     return if more == 0 { format!("edited: {named}") } else { format!("edited: {named} and {more} more") };
 }
 
-/// The error for editing a save whose own checksum is already wrong. Writing it
+/// The error for editing a save that already does not match itself. Writing it
 /// would sign the damage as good.
 pub(crate) fn damaged_save_error(path: &Path) -> AppError
 {
     return AppError::Usage(format!(
-        "{} does not match its own checksum, so it is damaged or was changed by another program; \
+        "{} does not match its own checksum or length, so it is damaged or was changed by another program; \
          nothing was written. Restore a good copy from its history or a backup and edit that",
         path.display()
     ));

@@ -65,7 +65,7 @@ ammunition, and with "Every field" all of them. A weapon that both saves carry i
 wherever each save keeps it. "Take" stages the other save's value. It is offered
 only where the value means the same in both saves: not for a record that is about another weapon or
 person there, and not for counts, handles and running scripts. `saves diff` says the same on the command line.
-A save that does not match its own checksum is still shown, and "Completion" and "Map" say beside its name
+A save that does not match its own checksum or length is still shown, and "Completion" and "Map" say beside its name
 that it is damaged or was changed by another program. The save of a running session is not
 written, as on the command line.
 

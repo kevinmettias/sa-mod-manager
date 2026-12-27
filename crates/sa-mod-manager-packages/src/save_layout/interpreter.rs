@@ -96,8 +96,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         &regions,
         checksum_report.as_ref(),
     );
-    let value_of = |path: &str| return output.fields.iter().find(|field| return field.path == path).map(|field| return &field.value);
-    let is_not_whole = format.whole_when_same.as_ref().is_some_and(|[left, right]| return value_of(left) != value_of(right));
+    let is_not_whole = !is_whole(format, &output, bytes.len());
     return Ok(AnnotatedLayout {
         format: format.id.clone(),
         endian: format.endian,
@@ -113,6 +112,22 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         lists_every_field: format.route,
         is_not_whole,
     });
+}
+
+/// Whether the save agrees with what it says of itself. A field that is not in the
+/// file agrees with nothing: the end of a save that was cut off holds its sum.
+fn is_whole(format: &FormatSchema, output: &Interpretation, length: usize) -> bool
+{
+    let value_of = |path: &str| return output.fields.iter().find(|field| return field.path == path).map(|field| return &field.value);
+    let sums_agree = format
+        .whole_when_same
+        .as_ref()
+        .is_none_or(|[left, right]| return value_of(left).is_some_and(|value| return Some(value) == value_of(right)));
+    let is_as_long = format
+        .size_in
+        .as_ref()
+        .is_none_or(|path| return output.integers.get(path).and_then(|size| return usize::try_from(*size).ok()) == Some(length));
+    return sums_agree && is_as_long;
 }
 
 fn interpret_array(

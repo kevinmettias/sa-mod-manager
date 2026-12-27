@@ -109,11 +109,12 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             ));
         }
     }
-    for path in format.whole_when_same.iter().flatten()
+    let same = format.whole_when_same.iter().flatten().map(|path| return ("whole_when_same", path));
+    for (key, path) in same.chain(format.size_in.iter().map(|path| return ("size_in", path)))
     {
         if !format.field.iter().any(|field| return field.path == *path)
         {
-            return Err(format_error(format, &format!("whole_when_same names `{path}`, which is no field")));
+            return Err(format_error(format, &format!("{key} names `{path}`, which is no field")));
         }
     }
     if let Some(codec) = &format.decode

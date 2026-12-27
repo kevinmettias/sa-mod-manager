@@ -1525,7 +1525,8 @@ An unknown field is an error in this file.
 | `encode` | codec id | – | The codec that encrypts it again. Needs `decode`. Without it nothing in a decoded save can be edited. |
 | `[[format.anchor]] id`, `marker`, `position` | string, text, `after`/`before` | **required** in the table | A text in the file from which places are counted. Every occurrence is numbered from 0. If it is not in the file, that is an error. |
 | `[format.checksum]` | table | – | See below. |
-| `whole_when_same` | list of two field paths | – | Two fields with the same value in every save that is whole, for a save whose codec checks it: the checksum the save has and the one that was computed. Where they differ, the user reads that the save is damaged. |
+| `whole_when_same` | list of two field paths | – | Two fields with the same value in every save that is whole, for a save whose codec checks it: the checksum the save has and the one that was computed. Where they differ, or one is not in the save, the user reads that the save is damaged and cannot edit it. |
+| `size_in` | field path | – | The field in which the save says how long it is. For a save whose checksum does not notice a missing part, such as a plain sum of its bytes. With another length the save counts as damaged. |
 | `[[format.field]]` | tables | – | Single values. |
 | `[[format.array]]` | tables | – | Repeated values or records. |
 | `[[format.preset]] id`, `name`, `description`, `set` | strings, tables | **required** in the table | Edits offered under one name in the save editor and by `saves patch --preset`. `set` holds `{ field = "stores.owned[*].*", to = true }` entries; `to` is a value or `"max"`, and `at_least` raises only a lower value. Optional `when`, as on a field. See [Save layouts](plans/save-progress-map.md#save-layouts-save-layouttoml). |

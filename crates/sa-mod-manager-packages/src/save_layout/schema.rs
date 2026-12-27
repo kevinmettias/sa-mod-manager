@@ -123,6 +123,9 @@ pub(super) struct FormatSchema
     /// Two fields with the same value in every save that is whole, such as the
     /// checksum of the save and the one that the codec computed.
     pub(super) whole_when_same: Option<[String; 2]>,
+    /// The field in which a save says how long its file is. A file of another
+    /// length was cut off, or lost a part that a sum of its bytes does not miss.
+    pub(super) size_in: Option<String>,
     #[serde(default)]
     pub(super) field: Vec<FieldSchema>,
     #[serde(default)]

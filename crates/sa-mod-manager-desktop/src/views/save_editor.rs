@@ -558,6 +558,10 @@ mod tests
             let payload_len = if index == 13 { 0x1800 } else { 0x1000 };
             bytes.resize(payload_start + payload_len, 0);
         }
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(b"END\0");
+        let length = u32::try_from(bytes.len()).expect("the length fits");
+        bytes[0x04..0x08].copy_from_slice(&length.to_le_bytes());
         if let Some(offset) = checksum_offset
         {
             let sum = bytes[..offset]
@@ -565,8 +569,6 @@ mod tests
                 .fold(0u32, |sum, byte| return sum.wrapping_add(u32::from(*byte)));
             bytes[offset..offset + 4].copy_from_slice(&sum.to_le_bytes());
         }
-        bytes.extend_from_slice(&0u32.to_le_bytes());
-        bytes.extend_from_slice(b"END\0");
         return bytes;
     }
 

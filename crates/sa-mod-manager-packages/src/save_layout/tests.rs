@@ -771,3 +771,44 @@ field = [{ path = "stored", at = 0, type = "u8" }, { path = "computed", at = 1, 
     let refused = parse_save_layout(&text.replace("\"computed\"]", "\"other\"]")).expect_err("there is no such field").to_string();
     assert!(refused.contains("whole_when_same names `other`"), "{refused}");
 }
+
+/// A save that was cut off has lost the sum that stands at its end.
+#[test]
+fn a_save_without_its_sums_is_doubted()
+{
+    let layout = parse_layout(
+        r#"
+[[format]]
+id = "sums"
+match = { name_glob = "save" }
+endian = "little"
+whole_when_same = ["stored", "computed"]
+field = [
+    { path = "has_sums", at = 0, type = "u8" },
+    { path = "stored", at = 1, type = "u8", when = { field = "has_sums", equals = 1 } },
+    { path = "computed", at = 2, type = "u8", when = { field = "has_sums", equals = 1 } },
+]
+"#,
+    );
+    let doubted = |bytes: [u8; 3]| return layout.match_file("save", 3).expect("it matches").interpret(&bytes).expect("it reads").doubt().is_some();
+    assert_eq!([[1, 7, 7], [1, 7, 8], [0, 7, 7]].map(doubted), [false, true, true]);
+}
+
+/// A plain sum of the bytes does not miss zeros that are gone; the length does.
+#[test]
+fn a_save_of_another_length_than_it_says_is_doubted()
+{
+    let text = r#"
+[[format]]
+id = "sized"
+match = { name_glob = "save" }
+endian = "little"
+size_in = "size"
+field = [{ path = "size", at = 0, type = "u8" }]
+"#;
+    let layout = parse_layout(text);
+    let doubted = |bytes: &[u8]| return layout.match_file("save", bytes.len() as u64).expect("it matches").interpret(bytes).expect("it reads").doubt().is_some();
+    assert_eq!([&[4, 0, 0, 0][..], &[4, 0, 0], &[4, 0, 0, 0, 0]].map(doubted), [false, true, true]);
+    let refused = parse_save_layout(&text.replace("size_in = \"size\"", "size_in = \"length\"")).expect_err("there is no such field").to_string();
+    assert!(refused.contains("size_in names `length`"), "{refused}");
+}

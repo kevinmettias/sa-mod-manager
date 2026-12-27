@@ -390,6 +390,7 @@ source = "progress table written by the gta-v.save codec"
 
 [[format.field]]
 path = "container.checksum_stored"
+when = { field = "table.status", equals = 1 }
 at = { anchor = "table", plus = 0x8 }
 type = "u32"
 category = "checksum"
@@ -399,6 +400,7 @@ source = "container schema names; docs/formats/gta-v-save.md; owner saves 2026-1
 
 [[format.field]]
 path = "container.checksum_computed"
+when = { field = "table.status", equals = 1 }
 at = { anchor = "table", plus = 0xc }
 type = "u32"
 category = "checksum"
