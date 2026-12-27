@@ -234,9 +234,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         "policy" => print_saves_policy(&profile, &policy),
 
         other => {
-            return Err(AppError::Usage(format!(
-                "unknown saves subcommand `{other}`; expected discover, snapshot, history, record, restore, prune, or policy"
-            )));
+            return Err(super::unknown_subcommand::unknown_subcommand("saves", other));
         }
     };
 }

@@ -41,9 +41,7 @@ pub(super) fn handle_mod_command(arguments: Vec<String>) -> Result<(), AppError>
         "refresh-metadata" => return handle_mod_refresh_metadata_command(iter.collect()),
         "remove" => {}
         other => {
-            return Err(usage_error(&format!(
-                "unknown mod subcommand `{other}`; expected list, info, or remove"
-            )));
+            return Err(super::unknown_subcommand::unknown_subcommand("mod", other));
         }
     }
     let mut id: Option<String> = None;

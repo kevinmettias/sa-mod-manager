@@ -1,6 +1,7 @@
 mod global_options;
 mod dispatch;
 mod usage_text;
+mod unknown_subcommand;
 mod arguments;
 mod game_root;
 mod output_mode;
