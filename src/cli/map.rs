@@ -675,6 +675,7 @@ position = { codec = "demo.positions" }
                 end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
+                is_needed: None,
             }],
             players: Vec::new(),
             unmarkable: Default::default(),

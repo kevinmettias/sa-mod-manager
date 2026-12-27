@@ -91,6 +91,7 @@ fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
                 end: None,
                 is_left_out: false,
                 is_perhaps_missing: false,
+                is_needed: None,
             };
             marker.restate(progress, report);
             markers.push(marker);
@@ -314,4 +315,20 @@ fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
     assert_eq!(first.area.as_deref(), Some("Harbour"), "one that was picked stands for it");
     assert!(!first.begin_at([1.0, 1.0]), "a place it does not have changes nothing");
     assert_eq!(first.world, Some([0.0, 0.0]));
+}
+
+#[test]
+fn a_marker_says_whether_the_whole_game_still_needs_it()
+{
+    let needed = |checklist: &str, bytes: &[u8; 4]| -> Vec<Option<bool>> {
+        let (annotated, ..) = read(bytes);
+        let progress = parse_progress(checklist).expect("the checklist parses");
+        let report = evaluate_progress(&progress, &annotated, &Default::default());
+        return markers(&progress, &report).iter().skip(3).map(|marker| return marker.is_needed).collect();
+    };
+    assert_eq!(needed(CHECKLIST, &[0, 1, 0, 0]), [None; 3], "this package does not say what the game needs");
+    let one_home = CHECKLIST.replace("name = \"Safe houses\"", "name = \"Safe houses\"\nneeded_for_game_percent = 1");
+    let one_home = format!("{one_home}\n[[game_percent]]\nfield = \"delivered\"\n");
+    assert_eq!(needed(&one_home, &[0, 0, 0, 0]), [Some(true); 3], "each of them can be the one");
+    assert_eq!(needed(&one_home, &[0, 1, 0, 0]), [Some(true), Some(false), Some(false)]);
 }

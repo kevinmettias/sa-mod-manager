@@ -18,7 +18,7 @@ use crate::capabilities::world_map::MapMarker;
 pub(super) const ROW_HEIGHT: f32 = 42.0;
 
 /// Half the size of the badge before a name.
-const BADGE: f32 = 11.0;
+pub(super) const BADGE: f32 = 11.0;
 
 /// Between what is said of a marker and where it is, and the least room worth
 /// saying the latter in.

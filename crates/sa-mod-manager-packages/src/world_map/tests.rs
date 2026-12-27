@@ -961,6 +961,7 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             end: None,
             is_left_out: false,
             is_perhaps_missing: false,
+            is_needed: None,
         };
     };
     let markers = [marker("home-1", [1.0, 1.0]), marker("home-2", [3.0, 4.0])];
@@ -1003,6 +1004,7 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             end: None,
             is_left_out: false,
             is_perhaps_missing: false,
+            is_needed: None,
         };
     };
     let mut markers = vec![

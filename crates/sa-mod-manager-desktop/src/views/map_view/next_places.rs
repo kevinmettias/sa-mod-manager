@@ -4,14 +4,17 @@
 
 use eframe::egui::{self, pos2, vec2};
 use super::MapAction;
-use super::category_list::shortened_line;
-use super::marker_list::{ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
+use super::category_list::{shortened_line, whole_words};
+use super::marker_list::{BADGE, ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
+use super::markers::look_of_marker;
 use super::route_line::way_to;
 use super::super::cards::heading;
-use super::super::first_of_kind::{first_of_each_kind, is_within_reach};
+use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::Icon;
+use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapListing, MapPanelState, MarkerKey, ShownMap};
+use crate::capabilities::world_map::MapMarker;
 
 /// The gap above the heading.
 const GAP: f32 = 18.0;
@@ -51,7 +54,7 @@ impl NextPlaces
         nearest.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return marker.world.is_some()));
         sort_by_distance(map, &mut nearest);
         let markers = nearest.iter().filter_map(|index| return map.model.markers.get(*index));
-        let firsts = first_of_each_kind(markers.map(|marker| return (marker.category.as_str(), marker.standing.as_ref())));
+        let firsts = first_of_each_kind(markers.map(|marker| return (marker.category.as_str(), turn_of(marker))));
         let is_by_kind = firsts.len() >= LEAST_ROWS;
         if is_by_kind
         {
@@ -59,13 +62,16 @@ impl NextPlaces
         }
         else
         {
-            // What needs more money or skill comes after the rest here as well.
-            nearest.sort_by_key(|index| {
-                return !map.model.markers.get(*index).is_some_and(|marker| return is_within_reach(marker.standing.as_ref()));
-            });
+            // Each waits for its turn here as well.
+            nearest.sort_by_key(|index| return map.model.markers.get(*index).map(turn_of));
         }
         return Self { rows: nearest, all, is_by_kind };
     }
+}
+
+fn turn_of(marker: &MapMarker) -> Turn
+{
+    return Turn::of(marker.standing.as_ref(), marker.is_needed);
 }
 
 /// Less than this is too little for the categories with the block over them, and with
@@ -73,8 +79,8 @@ impl NextPlaces
 const ROOM_FOR_LIST: f32 = 440.0;
 const ROOM_FOR_SHORT_LIST: f32 = 220.0;
 
-/// The one line, where there is no room for more.
-const LINE_ROOM: f32 = 34.0;
+/// The one row, where there is no room for more.
+const LINE_ROOM: f32 = 42.0;
 
 /// Where the next places stand in the list of the categories.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,16 +136,19 @@ pub(super) fn next_in_one_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map
             panel.pointed = Some(MarkerKey::of(marker));
         }
         let middle = row.center().y;
-        Icon::Locate.paint(ui.painter(), pos2(row.left() + 16.0, middle), 16.0, inks.accent);
-        let small = egui::FontId::proportional(theme::SMALL_SIZE);
-        let title = ui.painter().layout_no_wrap("Next up".to_string(), small.clone(), inks.muted);
-        let far = ui.painter().layout_no_wrap(way_to(map, marker).unwrap_or_default(), small, inks.muted);
-        let (from, to) = (row.left() + 32.0 + title.size().x + 8.0, row.right() - far.size().x - 8.0);
+        let mark = pos2(row.left() + 8.0 + BADGE, middle);
+        look_of_marker(map, marker).paint_marker(ui.painter(), mark, BADGE, Standing::of(marker));
+        let far = theme::strong_font(ui.style(), theme::SMALL_SIZE);
+        let far = ui.painter().layout_no_wrap(way_to(map, marker).unwrap_or_default(), far, inks.muted);
+        let (from, to) = (mark.x + BADGE + 10.0, row.right() - far.size().x - 10.0);
+        // A mission and its medal have one name, and only the category tells them apart.
+        let title = whole_words(ui, &["Next up", map.category_name(&marker.category)], to - from - 8.0, inks.muted);
         let name = shortened_line(ui, &marker.item_name, to - from - 8.0, inks.text);
-        for (galley, left) in [(title, row.left() + 32.0), (far, to), (name, from)]
+        for (galley, at) in [(title, pos2(from, row.top() + 4.0)), (name, pos2(from, middle - 2.0))]
         {
-            ui.painter().galley(pos2(left, middle - galley.size().y / 2.0), galley, inks.text);
+            ui.painter().galley(at, galley, inks.text);
         }
+        ui.painter().galley(pos2(to, middle - far.size().y / 2.0), far, inks.text);
         if response.on_hover_text("Go to the nearest thing that you can do now").clicked()
         {
             action = Some(MapAction::GoTo(index));
@@ -213,12 +222,24 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
     let mut action = None;
     // The gap of these rows is not that of what comes after them.
     let spacing = std::mem::replace(&mut ui.spacing_mut().item_spacing.y, ROW_GAP);
-    for index in next.rows.iter().take(most)
+    let listed = || return next.rows.iter().take(most).filter_map(|index| return Some((*index, map.model.markers.get(*index)?)));
+    let mut words = TurnWords::of(listed().map(|(_, marker)| return (turn_of(marker), marker.standing.as_ref())));
+    let mut room = most;
+    for (index, marker) in listed()
     {
-        let Some(marker) = map.model.markers.get(*index) else
+        // The words between the rows take the room of one, and never stand last.
+        let words = words.before(turn_of(marker));
+        let taken = if words.is_some() { 2 } else { 1 };
+        if room < taken
         {
-            continue;
-        };
+            break;
+        }
+        room = room.saturating_sub(taken);
+        if let Some(words) = words
+        {
+            ui.add_space(4.0);
+            ui.label(theme::muted(ui, words));
+        }
         let distance = way_to(map, marker);
         let look = RowLook {
             is_selected: panel.selected.as_ref().is_some_and(|key| return key.is(marker)),
@@ -232,7 +253,7 @@ fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (mo
         }
         if row.clicked()
         {
-            action = Some(MapAction::GoTo(*index));
+            action = Some(MapAction::GoTo(index));
         }
     }
     ui.spacing_mut().item_spacing.y = spacing;
@@ -298,6 +319,17 @@ mod tests
         // The nearest of the sample.
         map.model.markers.get_mut(2).expect("the sample has it").standing = Some(too_hard());
         assert_eq!(NextPlaces::of(&MapPanelState::default(), &map).rows, [0, 1, 2]);
+    }
+
+    #[test]
+    fn what_the_whole_game_does_not_need_comes_last()
+    {
+        let mut map = map_with_a_player();
+        for (marker, is_needed) in map.model.markers.iter_mut().zip([true, true, false])
+        {
+            marker.is_needed = Some(is_needed);
+        }
+        assert_eq!(NextPlaces::of(&MapPanelState::default(), &map).rows, [0, 1, 2], "the last of them is the nearest");
     }
 
     #[test]

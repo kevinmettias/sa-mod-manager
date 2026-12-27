@@ -107,7 +107,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
   mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; what needs more money or
-  training than you have stands last, under words that say so. A click shows an item on the map,
+  training than you have comes after that, and what the game's own 100% does not need stands last, both under
+  words that say so. A click shows an item on the map,
   and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
 - **Map:** the same items where they are in the world, with the place where you saved, read from

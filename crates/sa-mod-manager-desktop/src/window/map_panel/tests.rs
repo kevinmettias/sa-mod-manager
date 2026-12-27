@@ -41,6 +41,7 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         end: None,
         is_left_out: false,
         is_perhaps_missing: false,
+        is_needed: None,
     };
 }
 

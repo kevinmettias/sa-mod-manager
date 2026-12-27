@@ -88,6 +88,10 @@ pub struct MapMarker
     /// The save only counts the items of the category, and some are missing.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub is_perhaps_missing: bool,
+    /// Whether the game's own 100% needs it in this save; `None` when the package does
+    /// not say what that needs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_needed: Option<bool>,
 }
 
 impl MapMarker
@@ -98,9 +102,8 @@ impl MapMarker
     {
         let definition = progress.categories.iter().find(|category| return category.id == self.category);
         let category = report.categories.iter().find(|category| return category.id == self.category);
-        let state = definition
-            .and_then(|definition| return definition.items.iter().position(|item| return item.id == self.item_id))
-            .and_then(|index| return category?.item_states.get(index).copied().flatten());
+        let index = definition.and_then(|definition| return definition.items.iter().position(|item| return item.id == self.item_id));
+        let state = index.and_then(|index| return category?.item_states.get(index).copied().flatten());
         self.state = match state
         {
             Some(true) => MarkerState::Done,
@@ -110,6 +113,8 @@ impl MapMarker
         self.is_left_out =
             definition.zip(category).is_some_and(|(definition, category)| return !definition.is_listed(category, &self.item_id));
         self.is_perhaps_missing = self.state == MarkerState::Unknown && !self.is_left_out && category.is_some_and(leaves_some_open);
+        let needed = definition.zip(category).map(|(definition, category)| return definition.needed_items(category));
+        self.is_needed = progress.tells_needed().then(|| return needed?.get(index?).copied()).flatten();
         let story = report.story.as_ref();
         self.standing = story.and_then(|story| return story.of(&self.category, &self.item_id)).cloned();
         self.person = story.and_then(|story| return story.giver_of(&self.category, &self.item_id)).map(str::to_string);
@@ -639,6 +644,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
                 end: place.and_then(|place| return place.end),
                 is_left_out: false,
                 is_perhaps_missing: false,
+                is_needed: None,
             };
             marker.restate(context.progress, context.report);
             markers.push(marker);

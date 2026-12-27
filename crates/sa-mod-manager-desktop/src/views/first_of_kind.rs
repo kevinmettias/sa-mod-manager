@@ -1,7 +1,27 @@
 //! Of a list of things to do the first of each kind: what is named where there is
-//! no room for all of them.
+//! no room for all of them, and which kind comes before which.
 
 use crate::capabilities::progress::ItemStanding;
+
+/// When it is the turn of a thing that can be done now. The game's own 100% comes before
+/// what it does not need, and in both what lacks nothing before what needs more money or
+/// skill than the save has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct Turn
+{
+    /// Known not to count for the game's own 100%.
+    pub(super) is_extra: bool,
+    /// Money or skill is missing for it.
+    pub(super) is_short: bool,
+}
+
+impl Turn
+{
+    pub(super) fn of(standing: Option<&ItemStanding>, is_needed: Option<bool>) -> Self
+    {
+        return Self { is_extra: is_needed == Some(false), is_short: !standing.is_none_or(ItemStanding::is_within_reach) };
+    }
+}
 
 /// The first thing of one kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,40 +31,75 @@ pub(super) struct FirstOfKind
     pub(super) at: usize,
     /// How many others of its kind are in the list.
     pub(super) others: usize,
-    /// Neither money nor skill is missing for it.
-    pub(super) is_within_reach: bool,
+    pub(super) turn: Turn,
 }
 
-/// Whether neither money nor skill is missing for a thing.
-pub(super) fn is_within_reach(standing: Option<&ItemStanding>) -> bool
-{
-    return standing.is_none_or(ItemStanding::is_within_reach);
-}
-
-/// The first of each kind, in the order of the list. A thing that needs more money
-/// or skill than the save has gives way to one that does not, and a kind without
-/// any such thing stands at the end.
-pub(super) fn first_of_each_kind<'l>(things: impl Iterator<Item = (&'l str, Option<&'l ItemStanding>)>) -> Vec<FirstOfKind>
+/// The first of each kind, in the order of the list. A thing gives way to another of its
+/// kind whose turn comes sooner, and the kinds stand in the order of their turns.
+pub(super) fn first_of_each_kind<'l>(things: impl Iterator<Item = (&'l str, Turn)>) -> Vec<FirstOfKind>
 {
     let mut firsts: Vec<(&str, FirstOfKind)> = Vec::new();
-    for (at, (kind, standing)) in things.enumerate()
+    for (at, (kind, turn)) in things.enumerate()
     {
-        let is_within_reach = is_within_reach(standing);
         let Some((_, first)) = firsts.iter_mut().find(|(known, _)| return *known == kind)
         else
         {
-            firsts.push((kind, FirstOfKind { at, others: 0, is_within_reach }));
+            firsts.push((kind, FirstOfKind { at, others: 0, turn }));
             continue;
         };
         first.others = first.others.saturating_add(1);
-        if !first.is_within_reach && is_within_reach
+        if turn < first.turn
         {
-            (first.at, first.is_within_reach) = (at, true);
+            (first.at, first.turn) = (at, turn);
         }
     }
     let mut firsts: Vec<FirstOfKind> = firsts.into_iter().map(|(_, first)| return first).collect();
-    firsts.sort_by_key(|first| return (!first.is_within_reach, first.at));
+    firsts.sort_by_key(|first| return (first.turn, first.at));
     return firsts;
+}
+
+/// The words over what the game's own 100% does not need.
+const EXTRA_WORDS: &str = "Extra content, not needed for 100%";
+
+/// The words that stand between the kinds, where the distances begin anew. Each is said once.
+pub(super) struct TurnWords
+{
+    short: Option<&'static str>,
+    extra: Option<&'static str>,
+}
+
+impl TurnWords
+{
+    /// For a list of these things.
+    pub(super) fn of<'s>(listed: impl Iterator<Item = (Turn, Option<&'s ItemStanding>)>) -> Self
+    {
+        let needed = listed.filter(|(turn, _)| return !turn.is_extra);
+        return Self { short: what_is_short(needed.filter_map(|(_, standing)| return standing)), extra: Some(EXTRA_WORDS) };
+    }
+
+    /// What has to be said before a thing with this turn.
+    pub(super) fn before(&mut self, turn: Turn) -> Option<&'static str>
+    {
+        return if turn.is_extra { self.extra.take() } else { self.short.take_if(|_| return turn.is_short) };
+    }
+}
+
+/// What has to come before some of these things.
+fn what_is_short<'s>(standings: impl Iterator<Item = &'s ItemStanding>) -> Option<&'static str>
+{
+    let (mut needs_training, mut needs_money) = (false, false);
+    for standing in standings.filter(|standing| return !standing.is_within_reach())
+    {
+        needs_training |= !standing.facts.training.is_empty();
+        needs_money |= standing.facts.price.as_ref().is_some_and(|price| return price.missing().is_some());
+    }
+    return match (needs_training, needs_money)
+    {
+        (true, true) => Some("After some training or money"),
+        (true, false) => Some("After some training"),
+        (false, true) => Some("With more money"),
+        (false, false) => None,
+    };
 }
 
 #[cfg(test)]
@@ -64,7 +119,7 @@ pub(super) mod tests
     #[test]
     fn each_kind_is_named_once_with_its_first_thing()
     {
-        let firsts = first_of_each_kind(["jumps", "races", "jumps", "jumps"].into_iter().map(|kind| return (kind, None)));
+        let firsts = first_of_each_kind(["jumps", "races", "jumps", "jumps"].into_iter().map(|kind| return (kind, Turn::of(None, None))));
         let told: Vec<(usize, usize)> = firsts.iter().map(|first| return (first.at, first.others)).collect();
         assert_eq!(told, [(0, 2), (1, 0)]);
     }
@@ -74,7 +129,38 @@ pub(super) mod tests
     {
         let hard = too_hard();
         let things = [("races", Some(&hard)), ("schools", Some(&hard)), ("jumps", None), ("races", None)];
-        let told: Vec<(usize, usize)> = first_of_each_kind(things.into_iter()).iter().map(|first| return (first.at, first.others)).collect();
+        let things = things.into_iter().map(|(kind, standing)| return (kind, Turn::of(standing, None)));
+        let told: Vec<(usize, usize)> = first_of_each_kind(things).iter().map(|first| return (first.at, first.others)).collect();
         assert_eq!(told, [(2, 0), (3, 1), (1, 0)]);
+    }
+
+    #[test]
+    fn what_counts_for_the_whole_game_comes_before_what_does_not()
+    {
+        let hard = too_hard();
+        let things = [("medals", None, Some(false)), ("jumps", None, Some(false)), ("races", Some(&hard), Some(true)), ("jumps", None, Some(true))];
+        let things = things.into_iter().map(|(kind, standing, is_needed)| return (kind, Turn::of(standing, is_needed)));
+        let told: Vec<usize> = first_of_each_kind(things).iter().map(|first| return first.at).collect();
+        assert_eq!(told, [3, 2, 0], "the needed jump stands for the jumps, though the other is nearer");
+    }
+
+    #[test]
+    fn each_part_of_the_list_says_once_what_it_is()
+    {
+        let hard = too_hard();
+        let listed = [(Some(&hard), Some(true)), (Some(&hard), Some(true)), (None, Some(false)), (Some(&hard), Some(false))];
+        let listed = listed.map(|(standing, is_needed)| return (Turn::of(standing, is_needed), standing));
+        let mut words = TurnWords::of(listed.into_iter());
+        assert_eq!(words.before(Turn::of(None, Some(true))), None, "what can simply be done says nothing");
+        assert_eq!(listed.map(|(turn, _)| return words.before(turn)), [Some("After some training"), None, Some(EXTRA_WORDS), None]);
+    }
+
+    #[test]
+    fn what_has_to_be_trained_for_stands_under_words_that_say_so()
+    {
+        let hard = too_hard();
+        let easy = ItemStanding { facts: Facts::default(), ..too_hard() };
+        assert_eq!(what_is_short([&easy, &hard].into_iter()), Some("After some training"));
+        assert_eq!(what_is_short([&easy].into_iter()), None, "nothing is missing, so nothing is said");
     }
 }

@@ -8,7 +8,7 @@ use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
 use super::super::compact_text::{Piece, distance_in_words, fits_in, line_of_pieces, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
-use super::super::first_of_kind::first_of_each_kind;
+use super::super::first_of_kind::{Turn, TurnWords, first_of_each_kind};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
 use super::super::super::theme::{self, colors};
@@ -33,34 +33,14 @@ struct NextItem<'a>
     item: &'a ListedItem,
     /// How many others of its category can be done now.
     others: usize,
-    /// Neither money nor skill is missing for it.
-    is_within_reach: bool,
+    turn: Turn,
 }
 
 fn next_items(nearest: &[ListedItem]) -> Vec<NextItem<'_>>
 {
-    let things = nearest.iter().map(|item| return (item.category_id.as_str(), item.standing.as_ref()));
+    let things = nearest.iter().map(|item| return (item.category_id.as_str(), Turn::of(item.standing.as_ref(), item.is_needed)));
     let firsts = first_of_each_kind(things).into_iter();
-    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others, is_within_reach: first.is_within_reach })).collect();
-}
-
-/// The words over the kinds that nothing can be done of yet. They stand at the end
-/// of the list, where the distances begin anew.
-fn what_is_short<'s>(standings: impl Iterator<Item = &'s ItemStanding>) -> Option<&'static str>
-{
-    let (mut needs_training, mut needs_money) = (false, false);
-    for standing in standings.filter(|standing| return !standing.is_within_reach())
-    {
-        needs_training |= !standing.facts.training.is_empty();
-        needs_money |= standing.facts.price.as_ref().is_some_and(|price| return price.missing().is_some());
-    }
-    return match (needs_training, needs_money)
-    {
-        (true, true) => Some("After some training or money"),
-        (true, false) => Some("After some training"),
-        (false, true) => Some("With more money"),
-        (false, false) => None,
-    };
+    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others, turn: first.turn })).collect();
 }
 
 /// How much money or which skill is missing, where the hint tells an ending instead.
@@ -120,10 +100,10 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         let is_start = checklist.players.iter().all(|player| return player.is_start);
         let from = if is_start { "where the game goes on" } else { "where you saved" };
         ui.label(theme::muted(ui, format!("Nearest of its kind to {from}")));
-        let mut short = what_is_short(kinds.iter().take(most).filter_map(|next| return next.item.standing.as_ref()));
+        let mut words = TurnWords::of(kinds.iter().take(most).map(|next| return (next.turn, next.item.standing.as_ref())));
         for next in kinds.iter().take(most)
         {
-            if let Some(words) = short.take_if(|_| return !next.is_within_reach)
+            if let Some(words) = words.before(next.turn)
             {
                 ui.add_space(6.0);
                 ui.label(theme::muted(ui, words));
@@ -247,15 +227,6 @@ mod tests
             again_after: Vec::new(),
             then: None,
         };
-    }
-
-    #[test]
-    fn what_has_to_be_trained_for_stands_under_words_that_say_so()
-    {
-        let hard = too_hard();
-        let easy = ItemStanding { facts: crate::capabilities::progress::Facts::default(), ..too_hard() };
-        assert_eq!(what_is_short([&easy, &hard].into_iter()), Some("After some training"));
-        assert_eq!(what_is_short([&easy].into_iter()), None, "nothing is missing, so nothing is said");
     }
 
     #[test]

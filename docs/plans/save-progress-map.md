@@ -619,6 +619,9 @@ map, routes and the command line alike. An item that this save leaves out has a 
 with `is_left_out`, which is neither shown nor counted. Where the save only counts a
 category, such as the exports of GTA IV, no item is known to be missing; as long as some
 are, all of them have `is_perhaps_missing`, and "Only missing" and routes keep them.
+`is_needed` says whether the game's own 100% still needs the item, for a package that says
+what that needs. "Next up" names what it needs first, then what lacks money or skill, and
+the extra content last (`first_of_kind.rs`).
 
 **How much is done.** `world_map/tally.rs` counts for the whole map, a region, a place and
 a bubble, so that they agree. Where the save only counts a category, that count is the
