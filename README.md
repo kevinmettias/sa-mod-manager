@@ -136,6 +136,9 @@ The current development branch adds SA-specific capabilities on top of the exist
 cargo run -- doctor --game "F:\SteamLibrary\steamapps\common\Grand Theft Auto San Andreas"
 cargo run -- doctor --json --strict
 cargo run -- last-run
+cargo run -- crash-report --within 60        # report the game's latest crash: where, what it touched, its dump, its logs
+cargo run -- crash-dumps                     # does Windows save the game's whole memory when it crashes?
+cargo run -- crash-dumps enable              # have it do so (asks for administrator rights once)
 cargo run -- config show
 cargo run -- preflight save-july-2026
 cargo run -- preflight save-july-2026 --verify

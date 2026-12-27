@@ -186,6 +186,8 @@ impl ManagerWindow
     pub(in crate::actions) fn after_play_started(&mut self, active: ActiveRun, child: std::process::Child)
     {
         let journal = active.journal.clone();
+        // Who has the screen while the game runs, for the report of a crash.
+        crate::game_launch::watch_game_focus(&self.game_root());
         self.pending_journal = Some(journal.clone());
         self.active_run = Some(active);
         self.game_child = Some(child);

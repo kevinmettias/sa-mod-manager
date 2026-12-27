@@ -166,17 +166,26 @@ impl ManagerWindow
             return;
         }
         self.record_run_exit_outcome(status);
-        // A crash or hang: say so, and name an injector that ran in it.
+        // A crash or hang: say so, where it crashed and where the report is,
+        // and name an injector that ran in it.
         let failure = (!status.success()).then(|| {
             let note = self
                 .active_run
                 .as_ref()
                 .and_then(|active| crate::workspace::special_k_session_note(&game_root, active.started_unix));
-            return match note
+            let crash = self.active_run.as_ref().and_then(|active| {
+                crate::game_launch::report_crash_since(&game_root, &game_root, &active.profile, active.started_unix)
+            });
+            let mut failure = match crash
             {
-                Some(note) => format!("; the game exited with {status}; {note}"),
+                Some(crash) => format!("; {}; crash report: {}", crash.headline, crash.report.display()),
                 None => format!("; the game exited with {status}"),
             };
+            if let Some(note) = note
+            {
+                failure.push_str(&format!("; {note}"));
+            }
+            return failure;
         });
         if let Some(journal) = journal
         {

@@ -7,6 +7,9 @@ mod launcher_handoff;
 mod external_tool;
 mod launcher_exit;
 mod hang_capture;
+mod crash_dumps;
+mod crash_report;
+mod focus_watch;
 
 pub use self::install_guard::ensure_supported_install;
 pub use self::executable_resolution::{game_executable_path, game_executable_path_for_launch, game_executable_path_for_variant};
@@ -17,6 +20,11 @@ pub(crate) use self::launcher_handoff::{quick_exit_for, quick_exit_window};
 pub use self::external_tool::launch_external_tool_from_arguments;
 pub use self::launcher_exit::{STOP_WITH_PID_VARIABLE, end_game_when_launcher_exits, has_launcher_exited};
 pub use self::hang_capture::capture_hung_game;
+pub use self::crash_dumps::{
+    CrashDumpSetting, crash_dump_folder, crash_dump_settings, disable_crash_dumps, enable_crash_dumps, game_program_names,
+};
+pub use self::crash_report::{CrashSummary, report_crash_since};
+pub use self::focus_watch::watch_game_focus;
 
 /// Launch with an explicit launcher preference (profile > CLI > config is
 /// resolved by the caller). The launcher may be an absolute path or a name under

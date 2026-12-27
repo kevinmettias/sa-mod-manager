@@ -104,6 +104,10 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
     // A game that freezes is dumped while it is stuck, so the freeze can be
     // diagnosed: otherwise it leaves no record at all.
     crate::game_launch::capture_hung_game(&game_root);
+    // Who has the screen while the game runs, for the report of a crash: a
+    // game in exclusive fullscreen that loses the screen can break mid-scene.
+    crate::game_launch::watch_game_focus(&game_root);
+    let started_unix = crate::prelude::unix_now();
     // As the UI's Play does: an environment never built is built, and one the
     // profile or the game changed since is rebuilt, before it launches.
     if matches!(mode, DeploymentMode::Environment)
@@ -127,6 +131,20 @@ pub(super) fn handle_launch_active_command(arguments: Vec<String>) -> Result<(),
     let status = command
         .status()
         .with_context(|| format!("launch active profile `{profile}`"))?;
+    if !status.success()
+    {
+        // The child said the game failed; say where it crashed and where the
+        // evidence is, below its error, where the Steam launch shows it.
+        let runtime_root = match mode
+        {
+            DeploymentMode::Environment => crate::workspace::active_environment_root(&game_root),
+            DeploymentMode::Native | DeploymentMode::Vfs => game_root.clone(),
+        };
+        if let Some(summary) = crate::game_launch::report_crash_since(&game_root, &runtime_root, &profile, started_unix)
+        {
+            eprintln!("{}", summary.message());
+        }
+    }
     std::process::exit(status.code().unwrap_or(1));
 }
 
