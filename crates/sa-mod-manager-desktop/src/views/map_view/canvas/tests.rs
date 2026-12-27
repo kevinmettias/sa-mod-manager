@@ -271,12 +271,12 @@ fn clicking_a_name_shows_its_boundary_and_clicking_it_again_takes_it_away()
     };
     panel.outline(outlined.clone());
     frame(&context, &mut panel, &map, Vec::new());
-    let shown = panel.outlined.as_ref().expect("its boundary is shown");
+    let shown = panel.outlined.first().expect("its boundary is shown");
     assert_eq!((shown.name.as_str(), panel.camera), ("Harbour", camera), "all of it is in sight already");
 
     panel.outline(outlined);
     frame(&context, &mut panel, &map, Vec::new());
-    assert!(panel.outlined.is_none());
+    assert!(panel.outlined.is_empty());
 }
 
 #[test]
@@ -291,7 +291,7 @@ fn a_boundary_that_is_partly_out_of_sight_is_brought_into_view()
     panel.outline("Harbour".to_string());
     frame(&context, &mut panel, &map, Vec::new());
     let placed = panel.camera.placed(SCREEN, PICTURE);
-    let part = panel.outlined.as_ref().expect("its boundary is shown").part();
+    let part = panel.outlined.first().expect("its boundary is shown").part();
     let seen = Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
     assert!(SCREEN.contains_rect(seen), "{seen:?}");
 }
@@ -308,4 +308,86 @@ fn a_name_is_not_clicked_while_a_marker_is_placed_or_when_it_is_hidden()
     panel.calibrating = false;
     panel.names_hidden = true;
     assert!(matches!(click(&context, &mut panel, &map, name), Some(MapAction::Deselect)));
+}
+
+/// Click there with Ctrl held.
+fn pick(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, position: Pos2) -> Option<MapAction>
+{
+    let mut action = None;
+    for events in [vec![egui::Event::PointerMoved(position)], vec![press(position, true)], vec![press(position, false)]]
+    {
+        let input = egui::RawInput { screen_rect: Some(SCREEN), events, modifiers: egui::Modifiers::COMMAND, ..Default::default() };
+        let _ = context.run(input, |context| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| action = map_canvas(ui, panel, map));
+        });
+    }
+    return action;
+}
+
+#[test]
+fn a_name_clicked_with_ctrl_is_shown_beside_the_others_until_it_is_clicked_again()
+{
+    let context = egui::Context::default();
+    let mut map = sample_map();
+    let named = |name: &str, middle: Pos2| return DistrictLabel { name: name.to_string(), middle, size: vec2(0.24, 0.1), is_region: false };
+    map.districts = std::sync::Arc::new(vec![named("Harbour", pos2(0.4, 0.62)), named("Market", pos2(0.6, 0.4))]);
+    for (marker, area) in map.model.markers.iter_mut().zip(["Harbour", "Market"])
+    {
+        marker.area = Some(area.to_string());
+    }
+    let mut panel = MapPanelState::default();
+    let harbour = on_screen(&context, &mut panel, &map, pos2(0.4, 0.62));
+    let market = on_screen(&context, &mut panel, &map, pos2(0.6, 0.4));
+    for (place, shown) in [(harbour, vec!["Harbour"]), (market, vec!["Harbour", "Market"]), (harbour, vec!["Market"])]
+    {
+        let Some(MapAction::OutlineToo(name)) = pick(&context, &mut panel, &map, place) else
+        {
+            panic!("the click picks the name at {place:?}");
+        };
+        panel.outline_too(&map, &name);
+        assert_eq!(panel.outlined.iter().map(|area| return area.name.as_str()).collect::<Vec<_>>(), shown);
+    }
+    // Without Ctrl it is the only one, however many were shown.
+    panel.outline_too(&map, "Harbour");
+    panel.outline("Harbour".to_string());
+    frame(&context, &mut panel, &map, Vec::new());
+    assert_eq!(panel.outlined.len(), 1);
+}
+
+#[test]
+fn with_ctrl_held_a_marker_is_not_selected()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    let marker = on_screen(&context, &mut panel, &map, SECOND_MARKER);
+    assert!(pick(&context, &mut panel, &map, marker).is_none(), "nothing there has a name");
+}
+
+#[test]
+fn resting_on_a_place_with_several_items_lets_one_be_picked()
+{
+    let context = egui::Context::default();
+    let mut map = sample_map();
+    let world = map.model.markers.get(1).expect("the sample has markers").world;
+    map.model.markers.first_mut().expect("the sample has markers").world = world;
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    (panel.camera.center, panel.camera.zoom) = (SECOND_MARKER, 4.0);
+    for _ in 0..60
+    {
+        frame(&context, &mut panel, &map, Vec::new());
+    }
+    let place = on_screen(&context, &mut panel, &map, SECOND_MARKER);
+    frame(&context, &mut panel, &map, vec![egui::Event::PointerMoved(place)]);
+    // The first of two icons stands straight above the mark.
+    let above = pos2(place.x, place.y - 40.0);
+    assert!(!matches!(click(&context, &mut panel, &map, above), Some(MapAction::SelectAlone(_))), "no ring is open yet");
+    frame(&context, &mut panel, &map, vec![egui::Event::PointerMoved(place)]);
+    for _ in 0..60
+    {
+        frame(&context, &mut panel, &map, Vec::new());
+    }
+    assert!(matches!(click(&context, &mut panel, &map, above), Some(MapAction::SelectAlone(0))));
+    assert!(matches!(click(&context, &mut panel, &map, place), Some(MapAction::Select(_))), "the mark still opens all of them");
 }

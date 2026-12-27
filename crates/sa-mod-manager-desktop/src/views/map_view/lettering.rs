@@ -167,8 +167,8 @@ fn whole_on(canvas: Rect, middle: Pos2, letters: egui::Vec2) -> Pos2
 #[derive(Clone, Copy, Default)]
 pub(super) struct NameChoice<'n>
 {
-    /// The place whose boundary is shown. Its name is always written.
-    pub(super) outlined: Option<&'n str>,
+    /// The places that were picked. Their names are always written.
+    pub(super) outlined: &'n [&'n str],
     /// Where the pointer is, when a click there would be one on a name.
     pub(super) pointer: Option<Pos2>,
     pub(super) only_outlined: bool,
@@ -191,7 +191,7 @@ pub(super) fn draw_district_names<'d>(
     let style = painter.ctx().style();
     let mut taken: Vec<Rect> = Vec::new();
     let mut pointed = None;
-    let is_outlined = |district: &&DistrictLabel| return choice.outlined == Some(district.name.as_str());
+    let is_outlined = |district: &&DistrictLabel| return choice.outlined.contains(&district.name.as_str());
     let others = districts.iter().filter(|district| return !choice.only_outlined && !is_outlined(district));
     for district in districts.iter().filter(is_outlined).chain(others)
     {

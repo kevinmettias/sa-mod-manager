@@ -31,6 +31,13 @@ impl<'a> Place<'a>
         return Self { items, tally };
     }
 
+    /// `marker` by itself, whatever else is at its place.
+    pub(super) fn alone(map: &'a ShownMap, marker: &'a MapMarker) -> Self
+    {
+        let items = map.model.markers.iter().enumerate().filter(|(_, other)| return std::ptr::eq(*other, marker)).collect();
+        return Self { items, tally: map.model.tally(std::iter::once(marker)) };
+    }
+
     /// What the items' names have in common, or who gives all of them, or the
     /// name of `marker`.
     pub(super) fn name(&self, marker: &'a MapMarker) -> &'a str

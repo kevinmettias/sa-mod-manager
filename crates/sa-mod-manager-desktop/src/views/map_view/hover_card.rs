@@ -74,7 +74,23 @@ fn card_corner(mark: Rect, size: egui::Vec2, window: Rect) -> egui::Pos2
 /// One item with its state, or a place with what is missing there.
 pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
-    let place = Place::of(map, marker);
+    place_hint(ui, map, marker, (&Place::of(map, marker), true), note);
+}
+
+/// The same for a place whose items are all named beside it already.
+pub(super) fn named_place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
+{
+    place_hint(ui, map, marker, (&Place::of(map, marker), false), note);
+}
+
+/// One item with its state, however many are at its place.
+pub(super) fn item_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
+{
+    place_hint(ui, map, marker, (&Place::alone(map, marker), false), note);
+}
+
+fn place_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, (place, is_listed): (&Place<'_>, bool), note: Option<&str>)
+{
     let name = if place.is_shared() { place.name(marker) } else { marker.item_name.as_str() };
     ui.horizontal(|ui| {
         look_of(map, &marker.category).tile(ui, TILE_SIDE);
@@ -94,7 +110,7 @@ pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
         let words = [given, Some(category), marker.area.as_deref()];
         ui.label(theme::muted(ui, words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")));
     });
-    if place.is_shared()
+    if place.is_shared() && is_listed
     {
         let missing = place.items.iter().filter(|(_, item)| return item.state == MarkerState::Missing);
         let (named, unnamed) = named_and_more(place.count(MarkerState::Missing), NAMED_MISSING);
@@ -107,7 +123,7 @@ pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
             ui.label(theme::muted(ui, format!("and {unnamed} more")));
         }
     }
-    else if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.says_more())
+    else if let Some(standing) = marker.standing.as_ref().filter(|standing| return !place.is_shared() && standing.says_more())
     {
         ui.set_width(HINT_WIDTH);
         ui.separator();
@@ -213,7 +229,7 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
 
 /// How many of `all` a card names when it names about `most`, and how many it only
 /// counts. The line that counts takes the room of one: it never stands for one alone.
-fn named_and_more(all: usize, most: usize) -> (usize, usize)
+pub(super) fn named_and_more(all: usize, most: usize) -> (usize, usize)
 {
     let named = if all <= most.saturating_add(1) { all } else { most };
     return (named, all.saturating_sub(named));

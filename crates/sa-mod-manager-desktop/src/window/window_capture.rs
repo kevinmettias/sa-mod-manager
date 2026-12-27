@@ -135,6 +135,9 @@ fn apply_view(
         "save" => ui.save_source.pick(PathBuf::from(value)),
         "marker" => ui.open_map_marker(value.to_string()),
         "place" => ui.map_panel.go_to_district(value.to_string()),
+        // Several places at once: `Ganton+Idlewood`.
+        "places" => ui.map_panel.outline_all(value.split('+').map(str::to_string).collect()),
+        "boundaries" => ui.map_panel.boundaries_shown = value == "true",
         "search" =>
         {
             ui.map_panel.search = value.to_string();

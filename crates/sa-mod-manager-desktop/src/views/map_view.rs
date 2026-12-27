@@ -19,6 +19,7 @@ mod floating_windows;
 mod ground_overlays;
 mod hidden_list;
 mod hover_card;
+mod item_ring;
 mod keys;
 pub(super) mod land_around;
 mod lettering;
@@ -60,9 +61,13 @@ enum MapAction
     GoTo(usize),
     /// Select it where it is.
     Select(usize),
+    /// The same for one item of several at a place.
+    SelectAlone(usize),
     Deselect,
     /// Show the boundary of the city or district with this name, or take it away.
     Outline(String),
+    /// Show it beside the others that are shown, or take it out from among them.
+    OutlineToo(String),
     /// The selected marker belongs at this picture point, 0 to 1 on both axes.
     PlaceSelected(egui::Pos2),
     ClearCalibration,
@@ -194,7 +199,8 @@ impl ManagerWindow
                 let is_open = marker.state == MarkerState::Unknown || map.model.progress.is_marked_by_hand(category, item);
                 let by_hand = self.completion.marks.get(category, item).filter(|_| return is_open);
                 let refused = self.marks_refused(&map.save);
-                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding };
+                let is_alone = self.map_panel.is_alone;
+                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding, is_alone };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
             if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)
@@ -227,18 +233,26 @@ impl ManagerWindow
                     self.map_panel.select(marker);
                 }
             }
+            MapAction::SelectAlone(index) =>
+            {
+                if let Some(marker) = map.model.markers.get(index)
+                {
+                    self.map_panel.select_alone(marker);
+                }
+            }
             MapAction::Deselect =>
             {
-                // The card goes first, and the boundary with the next click.
+                // The card goes first, and the boundaries with the next click.
                 if self.map_panel.selected.is_none() && self.map_panel.pins.selected.is_none()
                 {
-                    self.map_panel.outlined = None;
+                    self.map_panel.outlined.clear();
                 }
                 self.map_panel.selected = None;
                 self.map_panel.pins.selected = None;
                 self.map_panel.notice = None;
             }
             MapAction::Outline(name) => self.map_panel.outline(name),
+            MapAction::OutlineToo(name) => self.map_panel.outline_too(map, &name),
             MapAction::SelectPin(id) =>
             {
                 self.map_panel.select_pin(id);

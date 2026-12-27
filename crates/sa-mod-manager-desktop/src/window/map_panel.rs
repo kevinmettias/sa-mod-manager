@@ -23,7 +23,7 @@ use crate::capabilities::world_map::{
 use crate::capabilities::world_map::pins::Hiding;
 use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
 use crate::workspace::other_installs_with;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// How close a marker opened from a link or the list is shown.
 const MARKER_ZOOM: f32 = 3.0;
@@ -109,6 +109,8 @@ pub(crate) struct ShownMap
     /// Who holds which part of the city, in the same way.
     pub(crate) turf: Arc<Vec<TurfShape>>,
     pub(crate) unseen: Arc<UnseenGround>,
+    /// See [`ShownMap::boundaries`]. They stay the same in every save.
+    pub(super) all_boundaries: Arc<OnceLock<Vec<OutlinedArea>>>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
 }
@@ -194,6 +196,7 @@ impl ShownMap
             closed: Arc::default(),
             turf: Arc::default(),
             unseen: Arc::default(),
+            all_boundaries: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -230,6 +233,7 @@ impl ShownMap
             return WHOLE_PICTURE.contains(middle).then(|| return DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
+        self.all_boundaries = Arc::default();
         let districts = self.districts.iter().map(|district| return egui::Rect::from_center_size(district.middle, district.size));
         let markers = self.model.markers.iter().filter_map(|marker| return self.place(marker)).map(|place| return egui::Rect::from_min_max(place, place));
         let land = districts.chain(markers).reduce(|one, other| return one.union(other));
@@ -289,6 +293,7 @@ impl ShownMap
             closed: Arc::default(),
             turf: Arc::default(),
             unseen: Arc::default(),
+            all_boundaries: Arc::clone(&self.all_boundaries),
             files_root: self.files_root.clone(),
         };
         map.lay_overlays();
@@ -455,6 +460,8 @@ pub(crate) struct MapPanelState
     pub(crate) selected: Option<MarkerKey>,
     /// A card has opened since the map was last moved out from under one.
     card_opened: bool,
+    /// It was picked out of the items at its place, and its card is about it alone.
+    pub(crate) is_alone: bool,
     /// What the pointer is on in the list beside the map.
     pub(crate) pointed: Option<MarkerKey>,
     /// The category that the pointer is on there.
@@ -490,12 +497,14 @@ pub(crate) struct MapPanelState
     pub(crate) turf_hidden: bool,
     /// What the player has not been to is covered, as on the game's own map.
     pub(crate) unseen_covered: bool,
+    /// The boundaries of all districts are drawn, not only of those that were picked.
+    pub(crate) boundaries_shown: bool,
     /// Bring every shown marker into view when the map is next drawn.
     pub(crate) fit_wanted: bool,
-    /// Show the boundary of this place when the map is next drawn.
-    pub(super) area_wanted: Option<(String, Approach)>,
-    /// The place whose boundary is shown.
-    pub(crate) outlined: Option<OutlinedArea>,
+    /// Show the boundaries of these places when the map is next drawn.
+    pub(super) area_wanted: Option<(Vec<String>, Approach)>,
+    /// The places that were picked, whose boundaries are shown.
+    pub(crate) outlined: Vec<OutlinedArea>,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
     /// Where that route starts, when that is not where the game goes on.
@@ -582,7 +591,9 @@ impl MapPanelState
             Ok(map) =>
             {
                 self.follow_route(&map);
-                self.map = Some(Arc::new(map));
+                let map = Arc::new(map);
+                ShownMap::find_boundaries(&map);
+                self.map = Some(map);
                 self.last_read = self.map.clone();
                 self.error = None;
             }
@@ -733,7 +744,7 @@ impl MapPanelState
         self.menu_place = None;
         self.menu_marker = None;
         self.link = None;
-        (self.outlined, self.area_wanted) = (None, None);
+        (self.outlined, self.area_wanted) = (Vec::new(), None);
         self.fit_wanted = false;
         (self.route_wanted, self.route_start) = (false, None);
         self.forget_view();
@@ -902,9 +913,17 @@ impl MapPanelState
         return self.pins.hidden().find(|(hidden, _)| return hidden == key).map(|(_, hiding)| return hiding);
     }
 
+    /// Open the card of this item and of no other at its place.
+    pub(crate) fn select_alone(&mut self, marker: &MapMarker)
+    {
+        self.select(marker);
+        self.is_alone = true;
+    }
+
     pub(crate) fn select(&mut self, marker: &MapMarker)
     {
         self.selected = Some(MarkerKey::of(marker));
+        self.is_alone = false;
         self.pins.selected = None;
         self.card_opened = true;
         self.notice = None;
@@ -1009,27 +1028,25 @@ impl MapPanelState
     /// Go to a district or a region as soon as the map is loaded.
     pub(crate) fn go_to_district(&mut self, name: String)
     {
-        self.area_wanted = Some((name, Approach::Go));
-        self.outlined = None;
+        self.outline_all(vec![name]);
         self.selected = None;
         self.pins.selected = None;
     }
 
-    /// Show the boundary that was asked for, and bring it into view.
+    /// Show the boundaries that were asked for, and bring them into view.
     pub(crate) fn outline_if_wanted(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
     {
-        let Some((name, approach)) = self.area_wanted.take() else
+        let Some((names, approach)) = self.area_wanted.take() else
         {
             return;
         };
-        self.outlined = map.outlined(&name);
-        let Some(area) = &self.outlined else
+        self.outlined = names.iter().filter_map(|name| return map.outlined(name)).collect();
+        let is_missing = |name: &&String| return !self.outlined.iter().any(|area| return area.name == **name);
+        self.notice = names.iter().find(is_missing).map(|name| return format!("{name} has no place on the map."));
+        let Some(part) = self.outlined.iter().map(OutlinedArea::part).reduce(|one, other| return one.union(other)) else
         {
-            self.notice = Some(format!("{name} has no place on the map."));
             return;
         };
-        self.notice = None;
-        let part = area.part();
         let placed = self.camera.placed(canvas, picture);
         let seen = egui::Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
         if approach == Approach::Go || !canvas.contains_rect(seen)

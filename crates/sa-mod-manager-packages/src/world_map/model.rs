@@ -187,6 +187,12 @@ impl WorldMapModel
         return self.landmarks.districts.name_at(world);
     }
 
+    /// The city, county or borough that a place of the world is in.
+    pub fn region_at(&self, world: [f64; 2]) -> Option<&str>
+    {
+        return self.landmarks.districts.region_at(world);
+    }
+
     /// The names of the districts and where they are, the largest first.
     pub fn districts(&self) -> Vec<DistrictPlace>
     {

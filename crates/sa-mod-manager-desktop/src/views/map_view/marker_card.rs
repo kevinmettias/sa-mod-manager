@@ -50,6 +50,8 @@ pub(super) struct CardFacts<'a>
     pub(super) edition: u32,
     /// How the user hid the item.
     pub(super) hiding: Option<Hiding>,
+    /// It is about this item alone, not about all at its place.
+    pub(super) is_alone: bool,
 }
 
 pub(super) fn marker_card(
@@ -105,9 +107,11 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding } = *card;
+    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding, is_alone } = *card;
     let mut action = None;
-    let place = Place::of(map, marker);
+    let whole = Place::of(map, marker);
+    let beside = whole.items.len().saturating_sub(1);
+    let place = if is_alone { Place::alone(map, marker) } else { whole };
     let look = look_of(map, &marker.category);
     let tile = |ui: &mut egui::Ui| {
         look.tile(ui, TILE_SIDE);
@@ -127,6 +131,10 @@ fn card_rows(
         action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE).or(action.take());
         ui.separator();
         ui.add(egui::Label::new(theme::strong(ui, marker.item_name.as_str(), theme::BODY_SIZE)).wrap());
+    }
+    else if beside > 0 && ui.link(format!("and {beside} more at this place")).on_hover_text("Show all of them in this card").clicked()
+    {
+        action = place.items.first().map(|(index, _)| return MapAction::Select(*index));
     }
     let standing = Standing::of(marker);
     ui.horizontal(|ui| {

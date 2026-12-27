@@ -6,7 +6,7 @@ use std::sync::Arc;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, turf_color};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
-use crate::capabilities::world_map::{Gang, Territories};
+use crate::capabilities::world_map::Territories;
 
 /// How much of a gang's colour lies over its ground. The player's own stands out.
 const RIVAL_TINT: f32 = 0.30;
@@ -230,6 +230,7 @@ pub(super) fn turf_note(map: &ShownMap, place: [f64; 2]) -> Option<(Option<Color
 mod tests
 {
     use super::*;
+    use crate::capabilities::world_map::Gang;
 
     const CANVAS: Rect = Rect { min: Pos2::ZERO, max: pos2(1000.0, 800.0) };
 

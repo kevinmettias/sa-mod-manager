@@ -602,6 +602,11 @@ is what has the place on one side only. Sides that miss each other by less than 
 thousandth of the area are brought together first, since the games' boxes often do. A
 neighbourhood ends where a smaller one begins; a region that is named by its districts is
 all of them together, so a city ends at its shore and not at a box in the sea.
+`Ctrl` with a click outlines several places at once (`window/outlined_area.rs`): the ground
+under the pointer counts, not only a name, and `Ctrl+Shift` takes the region it lies in. The
+tint of a region and that of a district in it add up. The boundaries of all places are worked
+out once for each map, on a thread of their own, since a map with many districts takes a
+while.
 
 `inside` is for a save made in
 a building, whose coordinates lie outside the world: the field names the door the player
@@ -736,6 +741,14 @@ item whose card is open. A faded marker can be seen through and clicked, but is 
 bubbles and not on routes. "Hidden" in the sidebar lists all of these and brings them back.
 They are kept in `pins.json` like the pins.
 
+**Several items at one place.** A mark with a figure stands for all items there, and for places
+that lie more than half under each other. Once the pointer has rested on it, a ring opens with
+an icon for each item (`views/map_view/item_ring.rs`): up to 14 with their names beside them, up
+to 24 in two rings without. The ring stays while the pointer is on it or on a name, moves
+inwards where it would leave the map, and closes shortly after the pointer has left. A click on
+an icon opens the card of that item alone, with a link to the others; a click on the mark opens
+the card of the whole place. More than 24 make no ring, and a click on them goes closer.
+
 **Pins and notes.** "Set a pin here" in the menu of a right-click marks a place. The pin's
 card takes its name, a note and whether it is done, and removes it; the sidebar lists all
 pins. "Add a note" on a marker's card keeps a note on that item. The marker then has a
@@ -748,7 +761,7 @@ says why, and pins can be set again once it is repaired.
 
 **Keys.** The arrow keys move the map, `+` and `-` zoom, `0` shows the whole map, `N` and
 `P` go to the next and the previous stop of a route, `L` folds the list away or brings it
-back, as the button in the corner of the map does, and `Escape` closes the card. They rest
+back, as the button in the corner of the map does, `B` draws all boundaries, and `Escape` closes the card. They rest
 while a text field has the keyboard or another window of the app lies over the map.
 `Ctrl+F` goes to the search.
 

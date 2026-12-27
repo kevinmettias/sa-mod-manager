@@ -45,6 +45,9 @@ pub(crate) struct GameView
     /// What the player has not been to is covered.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     unseen_covered: bool,
+    /// The boundaries of all districts are drawn.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    boundaries_shown: bool,
     /// Routes lead into closed areas as well.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     through_closed: bool,
@@ -230,6 +233,7 @@ impl ManagerWindow
             closed_hidden: map.closed_hidden,
             turf_hidden: map.turf_hidden,
             unseen_covered: map.unseen_covered,
+            boundaries_shown: map.boundaries_shown,
             through_closed: map.through_closed,
             travel: if map.travel == Travel::default() { String::new() } else { map.travel.id().to_string() },
             order: if map.order == StopOrder::default() { String::new() } else { map.order.id().to_string() },
@@ -256,6 +260,7 @@ impl ManagerWindow
         self.map_panel.closed_hidden = view.closed_hidden;
         self.map_panel.turf_hidden = view.turf_hidden;
         self.map_panel.unseen_covered = view.unseen_covered;
+        self.map_panel.boundaries_shown = view.boundaries_shown;
         self.map_panel.through_closed = view.through_closed;
         self.map_panel.travel = Travel::from_id(&view.travel).unwrap_or_default();
         self.map_panel.order = StopOrder::from_id(&view.order).unwrap_or_default();

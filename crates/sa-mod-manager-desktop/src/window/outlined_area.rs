@@ -1,16 +1,20 @@
-//! The city or district whose boundary the map shows, as it lies on the picture.
+//! The cities and districts whose boundaries the map shows, as they lie on the
+//! picture.
 
 use super::egui::{Pos2, Rect};
 use super::map_panel::{MapPanelState, ShownMap};
+use std::sync::Arc;
 
 /// The room round the marks of a place whose outline no file gives.
 const FRAME_ROOM: f32 = 0.008;
 
 /// All places are 0 to 1 on both axes of the picture.
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct OutlinedArea
 {
     pub(crate) name: String,
+    /// A city, a county or a borough, and no part of one.
+    pub(crate) is_region: bool,
     /// The lines around it and around what is cut out of it. Each ends where it
     /// begins.
     pub(crate) lines: Vec<Vec<Pos2>>,
@@ -43,6 +47,10 @@ impl ShownMap
     /// tell of gets a frame around them.
     pub(crate) fn outlined(&self, name: &str) -> Option<OutlinedArea>
     {
+        if let Some(area) = self.boundaries().iter().find(|area| return area.name == name)
+        {
+            return Some(area.clone());
+        }
         let ground = self.model.ground_of(name).and_then(|ground| {
             let line = |line: &Vec<[f64; 2]>| return line.iter().map(|corner| return self.place_of(*corner)).collect::<Option<Vec<_>>>();
             let lines = ground.lines.iter().map(line).collect::<Option<Vec<_>>>()?;
@@ -59,24 +67,78 @@ impl ShownMap
             let line = corners.iter().chain(corners.first()).copied().collect();
             return Some((vec![line], vec![corners]));
         })?;
-        return Some(OutlinedArea { name: name.to_string(), lines, pieces });
+        let is_region = self.districts.iter().any(|district| return district.is_region && district.name == name);
+        return Some(OutlinedArea { name: name.to_string(), is_region, lines, pieces });
+    }
+
+    /// The boundaries of everything that has a name on the map, the regions first.
+    /// There are none until [`Self::find_boundaries`] is through.
+    pub(crate) fn boundaries(&self) -> &[OutlinedArea]
+    {
+        return self.all_boundaries.get().map_or(&[], Vec::as_slice);
+    }
+
+    pub(crate) fn has_all_boundaries(&self) -> bool
+    {
+        return self.all_boundaries.get().is_some();
+    }
+
+    /// Work out all boundaries beside the window: those of a large map take longer
+    /// than a frame may.
+    pub(super) fn find_boundaries(map: &Arc<Self>)
+    {
+        if map.has_all_boundaries()
+        {
+            return;
+        }
+        let map = Arc::clone(map);
+        std::thread::spawn(move || {
+            let all = map.districts.iter().filter_map(|district| return map.outlined(&district.name)).collect();
+            // Only a second search of the same map would have been faster.
+            let _ = map.all_boundaries.set(all);
+        });
     }
 }
 
 impl MapPanelState
 {
-    /// Show the boundary of the place whose name was clicked, or take it away
-    /// when it is shown already.
+    /// Show the boundary of the place whose name was clicked and no other, or take
+    /// it away when that is so already.
     pub(crate) fn outline(&mut self, name: String)
     {
-        let is_shown = self.outlined.as_ref().is_some_and(|area| return area.name == name);
-        (self.outlined, self.area_wanted) = if is_shown { (None, None) } else { (None, Some((name, Approach::Look))) };
+        let is_shown = self.outlined.iter().map(|area| return &area.name).eq([&name]);
+        self.outlined.clear();
+        self.area_wanted = (!is_shown).then(|| return (vec![name], Approach::Look));
+    }
+
+    /// Show the boundary of this place beside those that are shown, or take it out
+    /// from among them. The map stays where it is.
+    pub(crate) fn outline_too(&mut self, map: &ShownMap, name: &str)
+    {
+        self.notice = None;
+        if let Some(index) = self.outlined.iter().position(|area| return area.name == name)
+        {
+            self.outlined.remove(index);
+            return;
+        }
+        match map.outlined(name)
+        {
+            Some(area) => self.outlined.push(area),
+            None => self.notice = Some(format!("{name} has no place on the map.")),
+        }
+    }
+
+    /// Show the boundaries of these places as soon as the map is there, all in view.
+    pub(crate) fn outline_all(&mut self, names: Vec<String>)
+    {
+        self.outlined.clear();
+        self.area_wanted = Some((names, Approach::Go));
     }
 
     /// Bring the boundary of the chosen city or region onto the map, or take the
     /// one before away. What the map shows is up to the marks there.
     pub(crate) fn outline_region(&mut self, map: &ShownMap)
     {
-        self.outlined = self.region.as_deref().and_then(|region| return map.outlined(region));
+        self.outlined = self.region.as_deref().and_then(|region| return map.outlined(region)).into_iter().collect();
     }
 }

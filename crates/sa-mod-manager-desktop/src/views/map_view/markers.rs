@@ -280,6 +280,69 @@ impl Marks
         return self.placed.lerp_inside(at.to_vec2());
     }
 
+    /// How large the whole picture is on the screen.
+    pub(super) fn size(&self) -> Vec2
+    {
+        return self.placed.size();
+    }
+
+    /// The items of a mark, in the order of the checklist. Single places that lie
+    /// half under each other are one to the pointer. In a bubble what can be done
+    /// now comes first.
+    pub(super) fn items_at(&self, mark: Hit) -> Vec<usize>
+    {
+        match mark
+        {
+            Hit::Marker(front) =>
+            {
+                let Some(place) = self.spots.iter().find(|spot| return spot.front == front).map(|spot| return self.on_screen(spot.at)) else
+                {
+                    return Vec::new();
+                };
+                let here = self.spots.iter().filter(|spot| return self.on_screen(spot.at).distance(place) < self.radius);
+                let mut items: Vec<usize> = here.flat_map(|spot| return spot.items.iter().copied()).collect();
+                items.sort_unstable();
+                return items;
+            }
+            Hit::Bubble(index) =>
+            {
+                let mut spots: Vec<&Spot> = self.bubbles.get(index).map_or_else(Vec::new, |bubble| return bubble.spots.iter().collect());
+                spots.sort_by_key(|spot| return (std::cmp::Reverse(spot.missing.min(1)), spot.front));
+                return spots.into_iter().flat_map(|spot| return spot.items.iter().copied()).collect();
+            }
+        }
+    }
+
+    /// One mark by itself at another place, as large as under the pointer.
+    pub(super) fn draw_mark(&self, painter: &egui::Painter, map: &ShownMap, mark: Hit, point: Pos2)
+    {
+        match mark
+        {
+            Hit::Marker(front) =>
+            {
+                let Some(marker) = map.model.markers.get(front) else
+                {
+                    return;
+                };
+                let radius = self.radius + HOVER_GROWTH;
+                draw_marker(painter, map, marker, point, radius);
+                let items = self.items_at(mark).into_iter().filter_map(|item| return map.model.markers.get(item));
+                let open = items.filter(|item| return item.is_open()).count();
+                if open > 1
+                {
+                    draw_count(painter, pos2(point.x + radius * 0.8, point.y - radius * 0.8), open);
+                }
+            }
+            Hit::Bubble(index) =>
+            {
+                if let Some(bubble) = self.bubbles.get(index)
+                {
+                    draw_bubble(painter, map, bubble, point, [1.0, 1.0]);
+                }
+            }
+        }
+    }
+
     /// Where a mark that was hit is on the screen.
     pub(super) fn room_of(&self, hit: Hit) -> Option<Rect>
     {

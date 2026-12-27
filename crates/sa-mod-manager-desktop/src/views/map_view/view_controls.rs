@@ -131,11 +131,16 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
 {
     let turf = map.model.territories.as_ref().filter(|_| return !map.turf.is_empty());
     let explored = map.model.explored.as_ref();
-    if turf.is_none() && explored.is_none() && map.closed.is_empty()
+    if turf.is_none() && explored.is_none() && map.closed.is_empty() && map.districts.is_empty()
     {
         return;
     }
     overline(ui, "Over the map");
+    if !map.districts.is_empty()
+    {
+        switch_line(ui, &mut panel.boundaries_shown, "Boundaries of all districts")
+            .on_hover_text("Key: B. To see only some of them, hold Ctrl and click each on the map");
+    }
     if let Some(territories) = turf
     {
         let mut is_drawn = !panel.turf_hidden;

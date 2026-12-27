@@ -3,11 +3,12 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Vec2, pos2, vec2};
 use super::MapAction;
-use super::area_boundary::{boundary_note, draw_boundary};
+use super::area_boundary::{BoundaryChoice, boundary_note, draw_boundaries};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
-use super::hover_card::{bubble_hint, hint_at_mark, marker_hint};
+use super::hover_card::{bubble_hint, hint_at_mark, item_hint, marker_hint, named_place_hint};
+use super::item_ring::{Held, ItemRing, Pointing};
 use super::keys::map_keys;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::markers::{Hit, Marks};
@@ -36,8 +37,12 @@ enum Under
 {
     Pin(u32, String),
     Mark(Hit),
+    /// Something of the ring that is open around a mark.
+    Ring(Held),
     /// The name of a city or a district.
     Name(String),
+    /// The ground of one, which a click adds to those that are picked.
+    Ground(String),
 }
 
 pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
@@ -94,27 +99,42 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         obstacles.marks.extend(barrier_marks(&map.closed, placed));
     }
-    if let Some(area) = &panel.outlined
-    {
-        draw_boundary(&painter, area, placed, look);
-    }
     let pointer = response.hover_pos();
-    let under = pointer.and_then(|pointer| {
+    // With Ctrl held the pointer picks ground, whatever lies on it.
+    let held_keys = ui.input(|input| return input.modifiers);
+    let is_picking = held_keys.command && !panel.calibrating && !response.dragged();
+    let ground = pointer.and_then(|pointer| return ground_at(map, picture_point(placed, pointer), held_keys.shift));
+    let is_shown = panel.boundaries_shown;
+    let pointed_ground = ground.as_deref().filter(|_| return is_picking || is_shown);
+    draw_boundaries(&painter, map, &panel.outlined, (placed, look), BoundaryChoice { is_all: is_shown, pointed: pointed_ground });
+    let under = pointer.filter(|_| return !is_picking).and_then(|pointer| {
         return match pin_at(map, &panel.pins, placed, pointer)
         {
             Some(pin) => Some(Under::Pin(pin.id, pin_text(pin))),
             None => marks.at(pointer).map(Under::Mark),
         };
     });
+    let on = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
+    let is_busy = is_picking || panel.calibrating || response.dragged();
+    let (ring, is_ring_coming) = ItemRing::follow(&painter, &marks, map, &Pointing { at: pointer, on, is_busy });
+    let held = ring.as_ref().zip(pointer).and_then(|(ring, pointer)| return ring.held(pointer));
+    let under = held.map(Under::Ring).or(under);
+    let picked: Vec<&str> = panel.outlined.iter().map(|area| return area.name.as_str()).collect();
     let choice = NameChoice {
-        outlined: panel.outlined.as_ref().map(|area| return area.name.as_str()),
+        outlined: &picked,
         pointer: pointer.filter(|_| return under.is_none() && !panel.calibrating),
         only_outlined: panel.names_hidden,
     };
-    let hovered = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
+    let hovered = if held.is_some() { None } else { on };
     marks.draw_done(&painter, panel, map, hovered);
     let name = draw_district_names(&painter, &map.districts, placed, &obstacles, look, choice);
     let under = under.or_else(|| return name.map(|name| return Under::Name(name.to_string())));
+    let under = match under
+    {
+        Some(Under::Name(name)) if is_picking => Some(Under::Ground(name)),
+        None if is_picking => ground.map(Under::Ground),
+        under => under,
+    };
     if !panel.closed_hidden
     {
         draw_closed_labels(&painter, &map.closed, placed, closed_words);
@@ -124,7 +144,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         draw_route(&painter, map, route, placed);
     }
-    let player = players.draw(&painter, pointer);
+    let player = players.draw(&painter, pointer.filter(|_| return held.is_none()));
     marks.draw(&painter, panel, map, hovered);
     players.draw_names(&painter);
     draw_pointed(&painter, panel, map, placed, marks.radius());
@@ -133,12 +153,20 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         draw_stop_numbers(&painter, map, route, placed, marks.radius());
     }
     draw_pins(&painter, map, &panel.pins, placed);
+    if let Some(ring) = &ring
+    {
+        ring.draw(&painter, panel, map, &marks, held);
+    }
 
     if response.secondary_clicked()
     {
         let pointer = response.interact_pointer_pos();
         panel.menu_place = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)));
-        let hit = if let Some(Under::Mark(Hit::Marker(index))) = &under { map.model.markers.get(*index) } else { None };
+        let hit = match &under
+        {
+            Some(Under::Mark(Hit::Marker(index)) | Under::Ring(Held::Item(index) | Held::Mark(Hit::Marker(index)))) => map.model.markers.get(*index),
+            _ => None,
+        };
         panel.menu_marker = hit.map(MarkerKey::of);
     }
     if let Some(place) = panel.menu_place
@@ -155,7 +183,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if response.clicked()
         && !panel.calibrating
-        && let Some(Under::Mark(Hit::Bubble(index))) = &under
+        && let Some(Under::Mark(Hit::Bubble(index)) | Under::Ring(Held::Mark(Hit::Bubble(index)))) = &under
     {
         if let Some(bubble) = marks.bubbles.get(*index)
         {
@@ -173,13 +201,18 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         }
         else
         {
-            Some(match &under
+            match &under
             {
-                Some(Under::Pin(id, _)) => MapAction::SelectPin(*id),
-                Some(Under::Mark(Hit::Marker(marker))) => MapAction::Select(*marker),
-                Some(Under::Name(name)) => MapAction::Outline(name.clone()),
-                Some(Under::Mark(Hit::Bubble(_))) | None => MapAction::Deselect,
-            })
+                Some(Under::Pin(id, _)) => Some(MapAction::SelectPin(*id)),
+                Some(Under::Mark(Hit::Marker(marker)) | Under::Ring(Held::Mark(Hit::Marker(marker)))) => Some(MapAction::Select(*marker)),
+                Some(Under::Ring(Held::Item(item))) => Some(MapAction::SelectAlone(*item)),
+                Some(Under::Name(name)) => Some(MapAction::Outline(name.clone())),
+                Some(Under::Ground(name)) => Some(MapAction::OutlineToo(name.clone())),
+                // Beside an icon of the ring, or on the sea with Ctrl held, is no wish.
+                Some(Under::Ring(_)) => None,
+                None if is_picking => None,
+                Some(Under::Mark(Hit::Bubble(_))) | None => Some(MapAction::Deselect),
+            }
         };
     }
     if let Some(place) = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)))
@@ -200,7 +233,8 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         faded.multiply_opacity(turf_presence);
         draw_turf_legend(ui, &faded, legend);
     }
-    hover_text(&response, panel, map, &marks, under);
+    let is_told = !is_ring_coming || !matches!(under, Some(Under::Mark(_)));
+    hover_text(&response, panel, map, (&marks, ring.as_ref()), under.filter(|_| return is_told));
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
         action = Some(clicked);
@@ -229,7 +263,15 @@ fn glided_camera(ui: &egui::Ui, panel: &mut MapPanelState) -> MapCamera
     return shown;
 }
 
-fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, marks: &Marks, under: Option<Under>)
+/// The district at a point of the picture, or the city or county around it.
+fn ground_at(map: &ShownMap, point: Pos2, is_whole: bool) -> Option<String>
+{
+    let world = map.world_at(point)?;
+    let name = if is_whole { map.model.region_at(world) } else { map.model.district_at(world) };
+    return name.map(str::to_string);
+}
+
+fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, (marks, ring): (&Marks, Option<&ItemRing>), under: Option<Under>)
 {
     let response = response.clone();
     if panel.calibrating
@@ -247,7 +289,14 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         return;
     };
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let mark = if let Under::Mark(hit) = &under { marks.room_of(*hit) } else { None };
+    // The card of what is in a ring stands beside all of it.
+    let (under, mark) = match under
+    {
+        Under::Ring(Held::Mark(hit)) => (Under::Mark(hit), ring.map(ItemRing::room)),
+        Under::Ring(_) => (under, ring.map(ItemRing::room)),
+        Under::Mark(hit) => (under, marks.room_of(hit)),
+        _ => (under, None),
+    };
     match under
     {
         Under::Pin(_, text) =>
@@ -259,7 +308,8 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
             if let Some((marker, mark)) = map.model.markers.get(index).zip(mark)
             {
                 let note = panel.pins.note(&marker.category, &marker.item_id);
-                hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| marker_hint(ui, map, marker, note));
+                let hint = if ring.is_some_and(ItemRing::names_all) { named_place_hint } else { marker_hint };
+                hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| hint(ui, map, marker, note));
             }
         }
         Under::Mark(Hit::Bubble(index)) =>
@@ -270,8 +320,18 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
                 hint_at_mark(&response, egui::Id::new(("bubble", front)), mark, |ui| bubble_hint(ui, map, bubble));
             }
         }
+        Under::Ring(Held::Item(index)) =>
+        {
+            if let Some((marker, room)) = map.model.markers.get(index).zip(mark)
+            {
+                let note = panel.pins.note(&marker.category, &marker.item_id);
+                hint_at_mark(&response, egui::Id::new(("ring item", index)), room, |ui| item_hint(ui, map, marker, note));
+            }
+        }
+        Under::Ring(_) =>
+        {}
         // With the line under the name, the hand says that it can be clicked.
-        Under::Name(_) =>
+        Under::Name(_) | Under::Ground(_) =>
         {
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
@@ -288,7 +348,8 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
     {
         return;
     };
-    if response.double_clicked()
+    // With Ctrl held two quick clicks pick two places.
+    if response.double_clicked() && !ui.input(|input| return input.modifiers.command)
     {
         panel.camera.zoom_about(canvas, picture, pointer, ZOOM_STEP);
         return;
@@ -382,9 +443,9 @@ impl TopNote
                 |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
             )
         }
-        else if let Some(area) = &panel.outlined
+        else if !panel.outlined.is_empty()
         {
-            boundary_note(map, area)
+            boundary_note(map, &panel.outlined)
         }
         else if !markers.is_empty() && !markers.iter().any(|marker| return marker.world.is_some())
         {
