@@ -11,7 +11,7 @@ save-layout, progress, world-map and codecs). The six game packages load only
 shared engine/developer/runtime packages with version-ranged dependencies
 (`rockstar-update-overlay`, `rockstar-launcher`, `rockstar-profile-saves`,
 `patch-payloads`, `openiv-payloads`, `rage-asset-families`, `volition-vpp`,
-`volition-loose-placement`, `sr3-save-names`), and dependency packages
+`volition-loose-placement`, `saints-row-3-saves`), and dependency packages
 contribute additive capability data through `PackageSet::resolved`. A fictional
 seventh-game package is accepted end-to-end by the compiled binary without host
 changes (`docs/plans/architecture-review-2026-12-18.md`). External executable
@@ -152,8 +152,8 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
   XVPE's content-identity adoption both need the values this repository has
   already written, frozen before anything moves.
   - *Territory:* `tests/fixtures/identity/legacy-identities.json` (new); the
-    existing `#[cfg(test)] mod tests` blocks of `src/game.rs` and
-    `src/workspace/cow.rs`; `crates/sa-mod-manager-content-identity/tests/golden.rs`
+    existing `#[cfg(test)] mod tests` blocks of `crates/sa-mod-manager-engine/src/game.rs` and
+    `crates/sa-mod-manager-engine/src/workspace/cow.rs`; `crates/sa-mod-manager-content-identity/tests/golden.rs`
     (new). `install_id` and `current_game_version` are private, so their tests
     must live in their own modules.
   - *Required:*
@@ -188,7 +188,7 @@ links XVPE crates during Phases 1 and 2. Adapter packages need no XVPE edge
   (MM-D23 to MM-D26), built between 2026-12-14 and 2026-12-25. They need no XVPE
   edge and do not wait on S5: they write `packages/<game>/` in the MM-D18 shape
   with a `contract = "1.0-draft"` envelope that S5 and S6 later replace, and keep
-  the generic engines in `src/capabilities/` for Phase 2 to move.
+  the generic engines in `crates/sa-mod-manager-packages/src/` for Phase 2 to move.
   `docs/plans/save-progress-map.md` says what works, how the data is written, what
   was decided and what is left; the text of the steps is in its git history.
 
@@ -213,11 +213,11 @@ Scope:
 - **content identity:** canonical derivation; retain raw SHA-256 where it is an
   external byte identity (provider hashes, per-file manifests, content-store
   names, path fingerprints, cache keys). Waits on M0.
-- **transaction:** `src/workspace/transaction.rs` (515 lines, no game
+- **transaction:** `crates/sa-mod-manager-engine/src/workspace/transaction.rs` (515 lines, no game
   references, measured 2026-12-10) moves to XVPE.
 - **Not Phase 1:** `save_session.rs` (2,850 lines) carries GTA and Saints Row
   save semantics. It moves after contract family G3.
-- **Subprocess:** `Tool` (`src/platform/process.rs`) stays until XVPE has the
+- **Subprocess:** `Tool` (`crates/sa-mod-manager-engine/src/platform/process.rs`) stays until XVPE has the
   byte-stream process session (MM-D11). Buffered text-output sites may use
   canonical `ProcessLauncherStrategy` earlier.
 
@@ -429,7 +429,7 @@ afterwards, one game or nothing, is the owner's choice.
 
 ## Record
 
-- 2026-12-10: `Tool` moved to `src/platform/process.rs`; its workspace
+- 2026-12-10: `Tool` moved to `crates/sa-mod-manager-engine/src/platform/process.rs`; its workspace
   member/dependency removed; call sites and behavior unchanged. Earlier
   revisions called this "Phase 2a"; it is Phase 1 subprocess work.
 - 2026-12-10, design pass:

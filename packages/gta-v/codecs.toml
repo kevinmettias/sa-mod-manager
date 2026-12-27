@@ -1,13 +1,13 @@
 # Codec modules the GTA V package provides for its own data.
 
-[[builtin]]
+[[codec]]
 id = "gta-v.save"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["decrypt_save", "encrypt_save"]
+operations = ["decrypt_save", "encrypt_save"]
 
-[[builtin]]
+[[codec]]
 id = "gta-v.map-tiles"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "map_image"]
+operations = ["source_identity", "map_image"]

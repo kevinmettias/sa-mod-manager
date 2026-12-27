@@ -3,10 +3,10 @@
 use crate::capabilities::package_store::{PackageOutcome, platform_packages};
 use crate::capabilities::save_layout::{FittedPreset, PresetChange, PresetText, UNPROVEN, parse_save_layout};
 use crate::capabilities::AnnotatedLayout;
-use crate::prelude::{AppError, Path, PathBuf, SaSaveFile, SaveCodec, Serialize, fs, preset_edits};
+use crate::prelude::{AppError, Path, PathBuf, PluginSave, SaveCodec, Serialize, fs, preset_edits};
 use crate::workspace::PresetInfo;
 use super::fields::{PatchWanted, patch_save, print_patch_summary};
-use super::layout::{SaveCommandRoute, SaveRoute, resolve_save_command_route};
+use crate::workspace::save_editing::route::{SaveCommandRoute, SaveRoute, resolve_save_command_route};
 use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 /// One preset in a listing.
@@ -185,16 +185,6 @@ fn presets_of_save(path: &Path, game: Option<&Path>) -> Result<Vec<ListedPreset>
 /// Every preset of one game, or of all games that are supported here.
 fn every_preset(game: Option<&Path>) -> Result<Vec<ListedPreset>, AppError>
 {
-    // The presets a save codec brings itself; most games have none.
-    let mut listed: Vec<ListedPreset> = match SaveCodec::for_game(game)
-    {
-        Ok(codec) => codec.presets()?.into_iter().map(ListedPreset::from).collect(),
-        Err(err) =>
-        {
-            crate::logging::log_debug!("no save codec to ask for presets: {err}");
-            Vec::new()
-        }
-    };
     let packages = platform_packages()
         .ok_or_else(|| return AppError::Tool("the package folders cannot be read; `packages` says why".to_string()))?;
     let packages = match game
@@ -202,6 +192,19 @@ fn every_preset(game: Option<&Path>) -> Result<Vec<ListedPreset>, AppError>
         Some(root) => packages.for_game_root(root),
         None => packages,
     };
+    let mut listed: Vec<ListedPreset> = Vec::new();
+    // The presets a save codec brings itself; most games have none.
+    for (package, codec) in SaveCodec::of_packages(&packages)
+    {
+        match codec.presets()
+        {
+            Ok(presets) => listed.extend(presets.into_iter().map(|preset| {
+                return ListedPreset { package: Some(package.clone()), ..ListedPreset::from(preset) };
+            })),
+            // The other packages still have theirs.
+            Err(err) => eprintln!("package {package}: its save codec does not list presets: {err}"),
+        }
+    }
     for record in packages.records()
     {
         let layout_path = record.directory.join("save-layout.toml");
@@ -287,7 +290,7 @@ pub(super) fn edits_of_builtin_presets(
     {
         return Ok(Vec::new());
     }
-    let save = SaSaveFile::parse(codec.clone(), bytes.to_vec())?;
+    let save = PluginSave::parse(codec.clone(), bytes.to_vec())?;
     let mut edits = Vec::new();
     for name in names
     {

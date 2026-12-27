@@ -14,8 +14,11 @@ This file says where to look and what to run. It does not repeat the documents i
 | JSON the commands print | `docs/api/` |
 | Which code belongs in XVPE and which stays here | `docs/plans/xvpe-migration.md`, `docs/plans/xvpe-boundary-inventory.md` |
 
-The code is one binary, `src/`, over the crates in `crates/`. The command line is `src/cli`, the window
-is `src/ui`, and both call the same functions in `src/workspace` and `src/planning`.
+The programs are thin: `src/` holds the command line and the Steam shim. The window is
+`crates/sa-mod-manager-desktop`, and both call the same functions in `crates/sa-mod-manager-engine`, which
+does everything that touches a game folder. Below it, `crates/sa-mod-manager-packages` finds, checks and
+reads packages, and `crates/sa-mod-manager-foundation` holds errors, paths and safe writes. A crate can only
+use the ones below it.
 
 ## Rules
 
@@ -24,15 +27,17 @@ is `src/ui`, and both call the same functions in `src/workspace` and `src/planni
 - **What is specific to one game goes in that game's package**, as data where data can express it:
   launch, deployment, save locations and formats, editors, checklists, maps. Adding a game should not
   need a change to the program. Do not start a second plugin mechanism beside the packages.
-- **The engine does not know its front ends.** `src/workspace`, `src/planning`, `src/parsing` and
-  `src/model` never import the UI or the CLI. `tests/architecture.rs` fails when they do.
+- **The program names no game.** No code of the program, only comments and tests, may write a game's id,
+  loader or file down: it reads them from packages, and a missing package is an error that says so.
+  `tests/architecture.rs` checks this and which crate may use which.
 - **Name a module for what it holds.** When a file grows too large, extract a real `mod` with a name of
   its own. Never `include!`, and never `part_01`, `sections/` or another name that is only a position.
 - **Do not run `cargo fmt`.** Braces stand on their own line here, and functions end in an explicit
   `return`; rustfmt undoes the first.
 - **A real game folder and real saves belong to somebody.** Try things out on a copy of `test-game/`, a
   temporary folder, or a dry run (`gc --dry-run`, `mod remove <id> --dry-run`). `preflight`, `last-run`,
-  `steam status`, `doctor` without `--fix` and `games` without `--register` or `--forget` only read. Do not
+  `steam status`, `doctor` without `--fix` and `games` without `--register` or `--forget` change no game and no
+  save; they only write a line in a log of the manager or refresh what it remembers. Do not
   commit a save, an image or a screenshot.
 
 ## Checking a change
@@ -49,7 +54,7 @@ Once, when it lands, what `.github/workflows/ci.yml` runs:
 
 ```powershell
 cargo build --locked --workspace --all-targets
-cargo check --locked --no-default-features --all-targets
+cargo check --locked --workspace --lib --bins
 cargo test --locked --workspace --all-targets
 cargo clippy --locked --workspace --all-targets -- -D clippy::correctness -A clippy::style -A clippy::complexity
 ```

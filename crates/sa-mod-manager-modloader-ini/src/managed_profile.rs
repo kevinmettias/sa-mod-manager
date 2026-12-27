@@ -1,7 +1,8 @@
 //! The manager-owned `ModLoader` profile: its name and parent, and its rendered `Config`, `IgnoreMods` and `IgnoreFiles` sections.
 
+use crate::ini_reading::with_line_ends_of;
 use crate::{
-    FolderConfigEdit, modloader_priority_limit, render_modloader_priority_ini,
+    FolderConfigEdit, LoaderFacts, modloader_priority_limit, render_modloader_priority_ini,
     set_folder_config_value,
 };
 use sa_mod_manager_content_identity::safe_name;
@@ -14,26 +15,10 @@ use std::collections::BTreeMap;
 /// exactly three parts, so a dot a profile name keeps (`v1.2`) left the whole
 /// managed profile unread. A dot becomes `~`, which `safe_name` never produces,
 /// so two manager profiles cannot share one ModLoader profile.
-pub fn modloader_managed_profile_name(profile_name: &str) -> String
+pub fn modloader_managed_profile_name(profile_name: &str, loader: &LoaderFacts) -> String
 {
-    return format!("SAMM_{}", safe_name(profile_name).replace('.', "~"));
+    return format!("{}{}", loader.managed_prefix, safe_name(profile_name).replace('.', "~"));
 }
-
-/// The profile a managed ModLoader profile inherits from: the user's own
-/// active profile, so their hand-set priorities and ignore lists still apply,
-/// but never a managed one. ModLoader adds a parent's IgnoreMods to its
-/// child's, so inheriting another manager profile (left active by
-/// `--activate` and `cleanup-run --keep-ini`) ignored every mod it disabled.
-pub fn modloader_managed_parent(active: &str) -> String
-{
-    let managed = active
-        .get(..MANAGED_PROFILE_PREFIX.len())
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(MANAGED_PROFILE_PREFIX));
-    return if managed { "Default".to_string() } else { active.to_string() };
-}
-
-/// The prefix of every manager-owned ModLoader profile name.
-pub const MANAGED_PROFILE_PREFIX: &str = "SAMM_";
 
 pub fn render_modloader_managed_profile(
     request: ModLoaderManagedProfileRender<'_>,
@@ -60,11 +45,11 @@ pub fn render_modloader_managed_profile(
     let mods_changed = mods_result.changed;
     let files_result = set_profile_list_section(ProfileListSectionEdit { text: &after_ignore_mods, profile: request.profile, section: "IgnoreFiles", entries: request.ignore_files });
     let files_changed = files_result.changed;
-    let limit_result = raise_priority_limit(&files_result.text, request.limit);
+    let limit_result = raise_priority_limit(&files_result.text, request.limit, request.loader);
     // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
     return if config_changed || priority.is_some() || mods_changed || files_changed || limit_result.changed
     {
-        Some(limit_result.text)
+        Some(with_line_ends_of(base, limit_result.text))
     }
     else
     {
@@ -82,6 +67,7 @@ pub fn render_modloader_managed_profile(
 /// is activated per launch with `-modprof`. Returns `None` when nothing changes.
 pub struct ModLoaderManagedProfileRender<'a>
 {
+    pub loader: &'a LoaderFacts,
     pub existing: Option<&'a str>,
     pub profile: &'a str,
     pub parent: &'a str,
@@ -147,9 +133,9 @@ pub struct ProfileListSectionEdit<'a>
 /// profile spreading more folders than the limit allows collapsed neighbours
 /// into ties, which ModLoader breaks by folder name instead of load order. A
 /// higher limit the user set is kept.
-pub fn raise_priority_limit(text: &str, limit: i32) -> RenderedProfileSection
+pub fn raise_priority_limit(text: &str, limit: i32, loader: &LoaderFacts) -> RenderedProfileSection
 {
-    if modloader_priority_limit(text) >= limit
+    if modloader_priority_limit(text, loader) >= limit
     {
         return RenderedProfileSection { text: text.to_string(), changed: false };
     }

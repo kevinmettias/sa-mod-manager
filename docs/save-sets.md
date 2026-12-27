@@ -209,14 +209,17 @@ an exact checksum and byte-identical untouched round trip, validates the bounded
 fields, recalculates the additive checksum, writes a new file atomically, and
 reopens it and confirms the edited values and the source's unchanged hash. It
 refuses to overwrite an existing output or the source. `saves artifact inspect`
-exposes the same format validation without linking. IMG transformations are the
-same shape: `asset extract`, `asset replace` and `asset remove` write derived
-archives, verify that every untouched entry's bytes are preserved, and never
-open the source for writing. `asset verify` reports every structural problem in
-a VER2 directory — out-of-bounds ranges, empty or duplicate names, and
-overlapping data ranges — rather than stopping at the first.
+exposes the same format validation without linking. Archives work
+the same way, for every game whose package reads its archives: `asset extract`
+writes one entry to a new file, `asset replace` and `asset remove` write a
+changed copy, check that every other entry has the bytes it had, and never open
+the source for writing. `asset verify` reports every problem the game's package
+finds in an archive, such as entries outside the file, empty or duplicate names
+and overlapping data, rather than stopping at the first. A package refuses an
+archive it cannot take apart: most archives that Grand Theft Auto IV and V and
+the Saints Row games ship are encrypted or packed as one block.
 
-Every provider declares a contract (`src/workspace/capture_bridge.rs`) for what
+Every provider declares a contract (`crates/sa-mod-manager-engine/src/workspace/capture_bridge.rs`) for what
 the artifact actually represents: `save-file` is persistent file state and
 restorable; `runtime` adds transient state but still carries save files;
 `emulator` and `xvpe` add guest machine state and are import-only, not save-file

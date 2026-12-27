@@ -1707,7 +1707,7 @@ unchanged. A unit test pins the lists. Tests 479 unit + 42 smoke; gate held at
 400 blocking findings.
 
 The accumulated adapter strategies now live in their own module,
-`src/game_strategies.rs` (placement, overlay recognition, unknown-folder
+`crates/sa-mod-manager-engine/src/game_strategies.rs` (placement, overlay recognition, unknown-folder
 placement, save locations/scans/snapshots), split out of `game.rs` when the
 migrations pushed it past the 1500-line gate trigger. `game.rs` re-exports the
 three save strategy types so existing `crate::game::…` paths and the game
@@ -4886,7 +4886,7 @@ module (typed journal, process-aware lock set, staged recovery), an incremental
 conversion order starting with the lock set and update batches, and the
 interruption test matrix. It changes no on-disk schema.
 
-Step 1 is implemented: `src/workspace/transaction.rs` now owns the durable lock
+Step 1 is implemented: `crates/sa-mod-manager-engine/src/workspace/transaction.rs` now owns the durable lock
 record, legacy-aware parsing, process-alive check, journal-aware staleness and
 resource-overlap detection, with save sessions as the first consumer passing a
 journal-state lookup. Behavior and lock formats are unchanged; the lock tests
@@ -5039,7 +5039,7 @@ local crates are now explicitly project-local. Adopting canonical contracts is
 a later migration with a real backend, not a rename; see the XVPE boundary in
 `docs/architecture.md`.
 
-P2 content storage has a shared `ContentStore` (`src/workspace/content_store.rs`):
+P2 content storage has a shared `ContentStore` (`crates/sa-mod-manager-engine/src/workspace/content_store.rs`):
 one verified file per SHA-256, idempotent, with the same on-disk object names
 as before. Save sets are its first consumer (object capture, materialize
 lookup, GC enumeration). The deployment backup store now writes through the
@@ -5106,7 +5106,7 @@ object refuses the restore and leaves the live saves (including files the
 restore would otherwise prune) untouched (tested by corrupting a stored
 object).
 
-P3 experiment contracts: `src/workspace/capture_bridge.rs` declares what each
+P3 experiment contracts: `crates/sa-mod-manager-engine/src/workspace/capture_bridge.rs` declares what each
 provider's artifact represents — file state, transient state, guest machine
 state, and whether the manager can restore it — so a runtime checkpoint or
 emulator save state cannot be mistaken for a plain, restorable save. Unknown
@@ -5284,3 +5284,34 @@ imported as single-file machine-state revisions. `asset verify` reports every
 VER2 structural problem, and the live `gta3.img` (16,316 entries) verifies.
 Doctor fixture cleanup retries Windows scanner races so a passing check is not
 reported as a failed test at teardown.
+
+### 2026-12-26 — game support lives in packages (extensibility review)
+
+The program knows what a game is and not which games exist. A test for each
+promise is listed in `docs/architecture.md`.
+
+- The code is a stack of crates, and the compiler keeps the direction:
+  `foundation`, `packages`, `engine`, `desktop`, then the two programs. The
+  engine cannot reach the window or the command line.
+- No game is built in. Without a package the program reports that game support
+  is missing; a refused package, an operation no plugin has and another contract
+  version each have their own message. An environment is no longer built for a
+  folder no package knows.
+- Codecs come from plugins only. An id that is malformed, declared twice or
+  claimed by two packages is refused when the packages are loaded.
+- One archive operation, `archive_format`, serves deployment and the `asset`
+  commands, for every game whose package has it. The San Andreas one is gone.
+  A new entry or a removal is planned by the plugin, written by the program and
+  compared with the original byte for byte.
+- Every capability file refuses a field nothing reads, `infrastructure.toml`
+  included.
+- Saints Row: The Third and its Remastered share `saints-row-3-saves`: how saves
+  are named and laid out, the checklist and the map. The saves of the Remastered
+  had no layout once the game folder was known, because all of that lay in the
+  original game's package.
+
+What stays as it was: the published mechanism names `modloader`,
+`modloader-virtual` and `modloader-priority` and the command `modloader`, because
+profiles and packages name them. Archives that Grand Theft Auto IV and V and the
+Saints Row games ship are mostly encrypted or packed as one block; their
+packages refuse those.

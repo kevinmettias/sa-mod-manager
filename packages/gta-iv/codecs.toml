@@ -1,21 +1,21 @@
 # Codecs the GTA IV package provides for its own data. They are in the module
 # its plugins use.
 
-[[builtin]]
+[[codec]]
 id = "gta-iv.pause-map"
 module = "domain.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "map_image"]
+operations = ["source_identity", "map_image"]
 
-[[builtin]]
+[[codec]]
 id = "gta-iv.areas"
 module = "domain.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "areas"]
+operations = ["source_identity", "areas"]
 
-[[builtin]]
+[[codec]]
 namespace = "gta-iv"
 suffix = "-positions"
 module = "domain.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "marker_positions"]
+operations = ["source_identity", "marker_positions"]

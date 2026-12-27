@@ -17,12 +17,9 @@ mod session;
 mod fields;
 mod copy;
 mod presets;
-pub(crate) mod beside;
-pub(crate) mod layout;
-pub(crate) mod layout_edit;
-pub(crate) mod mark;
+mod layout;
+mod mark;
 mod raw;
-pub(crate) mod running_session;
 #[cfg(test)]
 mod layout_tests;
 
@@ -195,7 +192,22 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
             match snapshot
             {
                 Some(snapshot) => println!("snapshot: {}", snapshot.directory),
-                None => println!("snapshot: none (disabled or no save files)"),
+                None =>
+                {
+                    // Nothing says where such a game keeps its saves, so "no
+                    // save files" would be a guess.
+                    let unknown = policy
+                        .package_saves
+                        .is_none()
+                        .then(|| return crate::workspace::package_problems::missing_support_for(&game_root))
+                        .flatten()
+                        .filter(|_| return policy.save_root.as_ref().is_none());
+                    if let Some(problem) = unknown
+                    {
+                        return Err(AppError::Usage(format!("no save snapshot was made: {problem}")));
+                    }
+                    println!("snapshot: none (disabled or no save files)");
+                }
             }
             return Ok(());
         }

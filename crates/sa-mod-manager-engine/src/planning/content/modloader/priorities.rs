@@ -1,0 +1,84 @@
+//! The priorities of the loader's mod folders, read through its config plugin.
+
+use super::{LoaderRules, Path, read_modloader_ini};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Default, serde::Deserialize)]
+pub struct ModLoaderPriorities
+{
+    pub default: i32,
+    pub(crate) by_folder: BTreeMap<String, i32>,
+}
+
+impl ModLoaderPriorities
+{
+    pub fn for_folder(&self, folder: &str) -> i32
+    {
+        return self
+            .by_folder
+            .get(&folder.to_ascii_lowercase())
+            .copied()
+            .unwrap_or(self.default);
+    }
+}
+
+impl LoaderRules
+{
+    /// The priorities `text` gives in the profile it puts in use.
+    pub(crate) fn parse_priorities(&self, text: &str) -> ModLoaderPriorities
+    {
+        return self.priorities_answered("parse_priorities", serde_json::json!({ "text": text }));
+    }
+
+    /// The priorities `text` gives in `profile`.
+    pub(crate) fn parse_priorities_for(&self, text: &str, profile: &str) -> ModLoaderPriorities
+    {
+        return self.priorities_answered(
+            "parse_priorities_for",
+            serde_json::json!({ "text": text, "profile": profile }),
+        );
+    }
+
+    fn priorities_answered(&self, action: &str, payload: serde_json::Value) -> ModLoaderPriorities
+    {
+        return self
+            .ask(action, payload)
+            .and_then(|response| return serde_json::from_value(response.get("priorities")?.clone()).ok())
+            .unwrap_or_else(|| {
+                return ModLoaderPriorities { default: self.scale().default, by_folder: BTreeMap::new() };
+            });
+    }
+}
+
+/// The priorities the game applies when it is started without the program: those
+/// of the profile its loader config puts in use. `None` without such a config.
+pub fn read_modloader_priorities(game_root: &Path) -> Option<ModLoaderPriorities>
+{
+    let text = read_modloader_ini(game_root)?;
+    return Some(LoaderRules::of_game(game_root).parse_priorities(&text));
+}
+
+/// The priorities a manager profile's runs see: those of its own profile in the
+/// loader config, once a run wrote one, otherwise those of the profile in use.
+pub fn read_modloader_priorities_for_profile(
+    game_root: &Path,
+    profile_name: &str,
+) -> Option<ModLoaderPriorities>
+{
+    let text = read_modloader_ini(game_root)?;
+    let rules = LoaderRules::of_game(game_root);
+    let written = rules.profiles().and_then(|profiles| {
+        let managed = profiles.managed_name(profile_name);
+        let prefix = profiles.section_prefix_of(&managed).to_ascii_lowercase();
+        return rules
+            .ini_sections(&text)
+            .iter()
+            .any(|section| return section.name.to_ascii_lowercase().starts_with(&prefix))
+            .then_some(managed);
+    });
+    return Some(match written
+    {
+        Some(managed) => rules.parse_priorities_for(&text, &managed),
+        None => rules.parse_priorities(&text),
+    });
+}

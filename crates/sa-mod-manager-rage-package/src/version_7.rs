@@ -43,6 +43,7 @@ fn listing_of(contents: &Contents) -> ArchiveListing
                 name: file.path.clone(),
                 offset: file.offset,
                 length: file.length,
+                packed: file.packed,
             };
         })
         .collect();

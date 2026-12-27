@@ -2302,7 +2302,7 @@ fn removing_all_packages_leaves_no_compiled_gta_behavior()
     );
     assert!(
         inspected_archive_text
-            .contains("no loaded package enables the IMG archive plugin"),
+            .contains("no loaded package enables a reader for this archive"),
         "package-less asset inspection reports the missing package capability: {inspected_archive_text}"
     );
     let special_k_local = run_failing_with_env(
@@ -2506,7 +2506,7 @@ fn removing_gta_sa_package_leaves_no_compiled_save_or_archive_support()
     );
     assert!(
         inspected_archive_text
-            .contains("no loaded package enables the IMG archive plugin"),
+            .contains("no loaded package with a reader for this archive recognises"),
         "removing the gta-sa package removes compiled archive support even while other packages load: {inspected_archive_text}"
     );
     fs::remove_dir_all(&root).expect("remove fixture");

@@ -1,0 +1,8 @@
+# The codec for the city map both editions of Saints Row: The Third keep in
+# their interface archive.
+
+[[codec]]
+id = "saints-row-3-saves.vbm-pc"
+module = "codecs.wasm"
+contract = "1.0"
+operations = ["source_identity", "map_image"]

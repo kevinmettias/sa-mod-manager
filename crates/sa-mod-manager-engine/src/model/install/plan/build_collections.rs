@@ -1,0 +1,7 @@
+use crate::prelude::*;
+
+pub(crate) struct BuildCollections<'a>
+{
+    pub operations: &'a mut Vec<InstallOperation>,
+    pub warnings: &'a mut Vec<String>,
+}

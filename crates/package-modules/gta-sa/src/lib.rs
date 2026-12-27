@@ -4,7 +4,6 @@ mod archives;
 mod areas;
 mod cleo;
 mod game_version;
-mod img_archive;
 mod positions;
 mod radar_tiles;
 mod readme;
@@ -28,11 +27,10 @@ fn answer(request: &Value) -> Value
     {
         "readme_compatibility" => readme::readme_compatibility(request),
         "detect_game_version" => game_version::detect_game_version(request),
-        "cleo_runtime" => cleo::cleo_runtime(request),
+        "script_runtime" => cleo::cleo_runtime(request),
         "special_k" => special_k::special_k(request),
         "save_metadata" => save_metadata::save_metadata(request),
         "save_codec" => save_codec::handle(request),
-        "img_archive" => img_archive::handle(request),
         "archive_format" => archives::answer(request),
         "diagnose" => games::grand_theft_auto_san_andreas(request),
         "map_image" if text(request, "codec_id") == RADAR_CODEC => radar_tiles::map_image(radar_grid(request)),

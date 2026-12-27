@@ -2,7 +2,7 @@
 id = "runtime-loaders.modloader-ini"
 module = "modloader-ini.wasm"
 contract = "1.0"
-operations = ["modloader_ini"]
+operations = ["loader_config"]
 
 [[plugin]]
 id = "runtime-loaders.game-doctors"

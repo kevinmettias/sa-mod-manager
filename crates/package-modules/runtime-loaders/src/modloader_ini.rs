@@ -1,5 +1,7 @@
-//! The `modloader_ini` operation: reading and writing ModLoader's settings.
+//! The `loader_config` operation: reading and writing ModLoader's settings.
 
+use sa_mod_manager_modloader_ini::LoaderFacts;
+use sa_mod_manager_plugin_contract::loader::LOADER;
 use sa_mod_manager_wasm_codec_guest::request::text as request_text;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -61,18 +63,22 @@ fn sections_json(sections: Vec<sa_mod_manager_modloader_ini::IniSection>) -> Val
 pub(crate) fn handle(request: &Value) -> Value
 {
     let action = request_text(request, "action");
-    return match action
+    if let Some(answer) = about_the_text(request, action)
     {
-        "active_profile" =>
-        {
-            let profile = sa_mod_manager_modloader_ini::modloader_active_profile(request_text(request, "text"));
-            json!({ "profile": profile })
-        }
-        "priority_limit" =>
-        {
-            let limit = sa_mod_manager_modloader_ini::modloader_priority_limit(request_text(request, "text"));
-            json!({ "limit": limit })
-        }
+        return answer;
+    }
+    let Some(loader) = LoaderFacts::of_request(request) else
+    {
+        return json!({ "error": format!("loader_config action `{action}` without `{LOADER}`, what the package declares") });
+    };
+    return about_the_loader(request, action, &loader);
+}
+
+/// The actions the text of a file, or a path, answers alone.
+fn about_the_text(request: &Value, action: &str) -> Option<Value>
+{
+    let answer = match action
+    {
         "set_profile" =>
         {
             let text = sa_mod_manager_modloader_ini::set_folder_config_profile(
@@ -81,31 +87,9 @@ pub(crate) fn handle(request: &Value) -> Value
             );
             json!({ "text": text })
         }
-        "set_value" =>
-        {
-            let text = sa_mod_manager_modloader_ini::set_folder_config_value(
-                sa_mod_manager_modloader_ini::FolderConfigEdit {
-                    text: request_text(request, "text"),
-                    key: request_text(request, "key"),
-                    value: request_text(request, "value"),
-                },
-            );
-            json!({ "text": text })
-        }
         "ini_sections" =>
         {
             json!({ "sections": sections_json(sa_mod_manager_modloader_ini::ini_sections(request_text(request, "text"))) })
-        }
-        "ini_value" =>
-        {
-            let value = sa_mod_manager_modloader_ini::ini_value_in_section(
-                sa_mod_manager_modloader_ini::IniLookup {
-                    ini: request_text(request, "text"),
-                    section: request_text(request, "section"),
-                    key: request_text(request, "key"),
-                },
-            );
-            json!({ "value": value })
         }
         "parse_log" =>
         {
@@ -119,82 +103,25 @@ pub(crate) fn handle(request: &Value) -> Value
                 }
             })
         }
-        "managed_profile_name" =>
+        "load_rules" =>
         {
-            let name = sa_mod_manager_modloader_ini::modloader_managed_profile_name(request_text(request, "profile"));
-            json!({ "name": name })
-        }
-        "managed_parent" =>
-        {
-            let parent = sa_mod_manager_modloader_ini::modloader_managed_parent(request_text(request, "active"));
-            json!({ "parent": parent })
-        }
-        "render_managed_profile" =>
-        {
-            let existing = request.get("existing").and_then(Value::as_str);
-            let priorities = request_priorities(request);
-            let ignore_folders = request_strings(request, "ignore_folders");
-            let ignore_files = request_strings(request, "ignore_files");
-            let limit = request
-                .get("limit")
-                .and_then(Value::as_i64)
-                .and_then(|value| i32::try_from(value).ok())
-                .unwrap_or(100);
-            let rendered = sa_mod_manager_modloader_ini::render_modloader_managed_profile(
-                sa_mod_manager_modloader_ini::ModLoaderManagedProfileRender {
-                    existing,
-                    profile: request_text(request, "profile"),
-                    parent: request_text(request, "parent"),
-                    limit,
-                    folder_priorities: &priorities,
-                    ignore_folders: &ignore_folders,
-                    ignore_files: &ignore_files,
-                },
-            );
-            json!({ "rendered": rendered })
-        }
-        "parse_priorities" =>
-        {
-            json!({ "priorities": priorities_json(sa_mod_manager_modloader_ini::parse_modloader_priorities(request_text(request, "text"))) })
-        }
-        "parse_priorities_for" =>
-        {
-            json!({ "priorities": priorities_json(sa_mod_manager_modloader_ini::parse_modloader_priorities_for(
-                request_text(request, "text"),
-                request_text(request, "profile"),
-            )) })
-        }
-        "spread_priority" =>
-        {
-            let rank = request.get("rank").and_then(Value::as_u64).and_then(|value| usize::try_from(value).ok()).unwrap_or(0);
-            let count = request.get("count").and_then(Value::as_u64).and_then(|value| usize::try_from(value).ok()).unwrap_or(0);
-            let limit = request.get("limit").and_then(Value::as_i64).and_then(|value| i32::try_from(value).ok()).unwrap_or(100);
-            json!({ "value": sa_mod_manager_modloader_ini::spread_priority(rank, count, limit) })
-        }
-        "render_priority_ini" =>
-        {
-            let existing = request.get("existing").and_then(Value::as_str);
-            let priorities = request_priorities(request);
-            let limit = request
-                .get("limit")
-                .and_then(Value::as_i64)
-                .and_then(|value| i32::try_from(value).ok())
-                .unwrap_or(100);
-            let rendered = sa_mod_manager_modloader_ini::render_modloader_priority_ini(
-                existing,
-                request_text(request, "profile"),
-                limit,
-                &priorities,
-            );
-            json!({ "rendered": rendered })
-        }
-        "sandbox_folder" =>
-        {
-            let folder = sa_mod_manager_modloader_ini::sandbox_folder_for(
-                request_text(request, "target"),
-                &request_strings(request, "loader_words"),
-            );
-            json!({ "folder": folder })
+            let folders = request_strings(request, "folders");
+            let profile = request_text(request, "profile");
+            let rules = sa_mod_manager_modloader_ini::load_rules(&sa_mod_manager_modloader_ini::LoadRulesQuery {
+                ini: request_text(request, "text"),
+                profile,
+                as_parent: request.get("as_parent").and_then(Value::as_bool).unwrap_or(false),
+                folders: &folders,
+            });
+            json!({
+                "excluding": rules.excluding,
+                "skipped": rules.skipped,
+                "ignoring_entries": rules.ignoring_entries,
+                "ignore_files": rules.ignore_files,
+                "exclusion_setting": sa_mod_manager_modloader_ini::EXCLUSION_SETTING,
+                "include_section": sa_mod_manager_modloader_ini::include_section(profile),
+                "ignore_section": sa_mod_manager_modloader_ini::ignore_section(profile),
+            })
         }
         "is_reserved_sandbox" =>
         {
@@ -211,58 +138,84 @@ pub(crate) fn handle(request: &Value) -> Value
             );
             json!({ "asset": asset })
         }
-        "sandbox_folder_from_target" =>
+        _ => return None,
+    };
+    return Some(answer);
+}
+
+/// The actions that fall back to what the package declares about its loader.
+fn about_the_loader(request: &Value, action: &str, loader: &LoaderFacts) -> Value
+{
+    return match action
+    {
+        "active_profile" =>
         {
-            let folder = sa_mod_manager_modloader_ini::sandbox_folder_from_target_for(
-                request_text(request, "target"),
-                &request_strings(request, "loader_words"),
-            );
-            json!({ "folder": folder })
+            let profile = sa_mod_manager_modloader_ini::modloader_active_profile(request_text(request, "text"), loader);
+            json!({ "profile": profile })
         }
-        "solve_folder_order" =>
+        "priority_limit" =>
         {
-            let folders: Vec<BTreeSet<String>> = request
-                .get("mods_folders")
-                .and_then(Value::as_array)
-                .map(|groups| {
-                    groups
-                        .iter()
-                        .map(|group| {
-                            return group
-                                .as_array()
-                                .map(|items| {
-                                    return items
-                                        .iter()
-                                        .filter_map(Value::as_str)
-                                        .map(str::to_string)
-                                        .collect::<BTreeSet<String>>();
-                                })
-                                .unwrap_or_default();
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            let constraints: Vec<sa_mod_manager_modloader_ini::PriorityConstraint> = request
-                .get("constraints")
-                .and_then(Value::as_array)
-                .map(|items| {
-                    items
-                        .iter()
-                        .map(|item| {
-                            return sa_mod_manager_modloader_ini::PriorityConstraint {
-                                id: request_text(item, "id").to_string(),
-                                above_contains: request_text(item, "above_contains").to_string(),
-                                below_contains: request_text(item, "below_contains").to_string(),
-                            };
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
-            match sa_mod_manager_modloader_ini::solve_folder_order_with(&folders, &constraints)
-            {
-                Ok(order) => json!({ "order": order }),
-                Err(error) => json!({ "error": error }),
-            }
+            let limit = sa_mod_manager_modloader_ini::modloader_priority_limit(request_text(request, "text"), loader);
+            json!({ "limit": limit })
+        }
+        "managed_profile_name" =>
+        {
+            let name = sa_mod_manager_modloader_ini::modloader_managed_profile_name(request_text(request, "profile"), loader);
+            json!({ "name": name })
+        }
+        "render_managed_profile" =>
+        {
+            let existing = request.get("existing").and_then(Value::as_str);
+            let priorities = request_priorities(request);
+            let ignore_folders = request_strings(request, "ignore_folders");
+            let ignore_files = request_strings(request, "ignore_files");
+            let limit = request
+                .get("limit")
+                .and_then(Value::as_i64)
+                .and_then(|value| i32::try_from(value).ok())
+                .unwrap_or(loader.priority_limit);
+            let rendered = sa_mod_manager_modloader_ini::render_modloader_managed_profile(
+                sa_mod_manager_modloader_ini::ModLoaderManagedProfileRender {
+                    loader,
+                    existing,
+                    profile: request_text(request, "profile"),
+                    parent: request_text(request, "parent"),
+                    limit,
+                    folder_priorities: &priorities,
+                    ignore_folders: &ignore_folders,
+                    ignore_files: &ignore_files,
+                },
+            );
+            json!({ "rendered": rendered })
+        }
+        "parse_priorities" =>
+        {
+            json!({ "priorities": priorities_json(sa_mod_manager_modloader_ini::parse_modloader_priorities(request_text(request, "text"), loader)) })
+        }
+        "parse_priorities_for" =>
+        {
+            json!({ "priorities": priorities_json(sa_mod_manager_modloader_ini::parse_modloader_priorities_for(
+                request_text(request, "text"),
+                request_text(request, "profile"),
+                loader,
+            )) })
+        }
+        "render_priority_ini" =>
+        {
+            let existing = request.get("existing").and_then(Value::as_str);
+            let priorities = request_priorities(request);
+            let limit = request
+                .get("limit")
+                .and_then(Value::as_i64)
+                .and_then(|value| i32::try_from(value).ok())
+                .unwrap_or(loader.priority_limit);
+            let rendered = sa_mod_manager_modloader_ini::render_modloader_priority_ini(
+                existing,
+                request_text(request, "profile"),
+                limit,
+                &priorities,
+            );
+            json!({ "rendered": rendered })
         }
         "prune_stale_profiles" =>
         {
@@ -273,6 +226,7 @@ pub(crate) fn handle(request: &Value) -> Value
             let pruned = sa_mod_manager_modloader_ini::prune_stale_managed_profiles_text(
                 request_text(request, "text"),
                 &live,
+                loader,
             );
             json!({
                 "rendered": pruned.rendered,
@@ -280,6 +234,6 @@ pub(crate) fn handle(request: &Value) -> Value
                 "reset_active_profile": pruned.reset_active_profile,
             })
         }
-        _ => json!({ "error": format!("unknown modloader_ini action `{action}`") }),
+        _ => json!({ "error": format!("unknown loader_config action `{action}`") }),
     };
 }

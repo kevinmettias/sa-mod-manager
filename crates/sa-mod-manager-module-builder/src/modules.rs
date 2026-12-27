@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 /// The folder of the crates that build package modules, one per package.
 pub const MODULE_CRATES: &str = "crates/package-modules";
 /// A package's manifests that name module files, with the table each uses.
-const MANIFESTS: [(&str, &str); 2] = [("plugins.toml", "plugin"), ("codecs.toml", "builtin")];
+const MANIFESTS: [(&str, &str); 2] = [("plugins.toml", "plugin"), ("codecs.toml", "codec")];
 
 /// One package and every file its module is installed as.
 pub struct PackageModule

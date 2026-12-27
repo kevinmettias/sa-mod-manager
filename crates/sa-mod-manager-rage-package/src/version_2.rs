@@ -117,12 +117,14 @@ fn stored_file(name: String, size: u32, place: u32, flags: u32) -> ArchiveEntry
             name,
             offset: u64::from(place & RESOURCE_OFFSET_MASK),
             length: u64::from(size),
+            packed: false,
         };
     }
     return ArchiveEntry {
         name,
         offset: u64::from(place),
         length: u64::from(flags & !COMPRESSED_BIT),
+        packed: flags & COMPRESSED_BIT != 0,
     };
 }
 
@@ -204,8 +206,8 @@ mod tests
         assert_eq!(
             listing.entries,
             vec![
-                ArchiveEntry { name: "b.wtd".to_string(), offset: 0x1800, length: 16 },
-                ArchiveEntry { name: "common/a.txt".to_string(), offset: 0x1000, length: 5 },
+                ArchiveEntry { name: "b.wtd".to_string(), offset: 0x1800, length: 16, packed: false },
+                ArchiveEntry { name: "common/a.txt".to_string(), offset: 0x1000, length: 5, packed: false },
             ]
         );
         let replacement = Replacement { entry: "common/a.txt", length: 3, head: b"new" };

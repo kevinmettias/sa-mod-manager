@@ -1,0 +1,205 @@
+//! The generic progress engine (G8): package checklist data evaluated against
+//! one annotated save into per-category counts and true completion figures.
+
+mod applies;
+mod changes;
+mod companions;
+mod element_state;
+mod export;
+mod item_counts;
+mod item_fields;
+mod items;
+mod known_places;
+mod mark_schema;
+mod marking;
+mod marks;
+mod needed;
+mod report;
+mod save_fields;
+mod save_states;
+mod schema;
+mod state;
+mod state_schema;
+#[cfg(test)]
+mod tests;
+
+use crate::adapter_codecs::CodecSet;
+use crate::AnnotatedLayout;
+use crate::package_store::{PackageOutcome, PackageRecord, platform_packages};
+use crate::save_layout::{UsedPackage, unique_package_layout};
+use crate::prelude::{AppError, Path, fs};
+
+pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
+pub(crate) use self::companions::ReadBeside;
+pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
+pub use self::item_counts::count_changes;
+pub use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
+pub use self::known_places::{KnownPlace, PlacedItems};
+pub use self::marking::{CategoryMarks, FieldWrite, ItemMark, MarkOutcome, check_marks, marks_of_category, plan_marks, unmarkable_items};
+pub use self::marks::ManualMarks;
+pub use self::needed::NeededPart;
+pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
+#[cfg(any(test, feature = "test-support"))]
+pub use self::schema::parse_progress;
+pub use self::schema::{ProgressCategory, ProgressLayout, parse_progress_with_codecs};
+
+/// One save to check, with the place its companion files are read from.
+pub struct SaveToCheck<'a>
+{
+    pub path: &'a Path,
+    pub bytes: &'a [u8],
+    pub beside: &'a ReadBeside<'a>,
+}
+
+/// One save's checklist data: the save and the files beside it as the game's
+/// package describes them, and the package's checklist.
+#[derive(Debug)]
+pub struct SaveChecklist
+{
+    pub annotated: AnnotatedLayout,
+    pub progress: ProgressLayout,
+    companions: self::companions::Companions,
+}
+
+impl SaveChecklist
+{
+    /// The checklist report, with `marks` for the items the save leaves unknown.
+    pub fn report(&self, marks: &ManualMarks) -> ProgressReport
+    {
+        return self::report::evaluate_with_companions(
+            &self.progress,
+            &self.annotated,
+            &self.companions,
+            marks,
+        );
+    }
+}
+
+/// Load the package layouts and progress data matching one save file, without
+/// the files beside it: the items those hold stay unknown.
+pub(crate) fn load_progress_for_save(
+    path: &Path,
+    bytes: &[u8],
+    install_root: &Path,
+) -> Result<Option<(AnnotatedLayout, ProgressLayout)>, AppError>
+{
+    let save = SaveToCheck {
+        path,
+        bytes,
+        beside: &|_| return Ok(None),
+    };
+    let checklist = load_checklist(&save, install_root)?;
+    return Ok(checklist.map(|checklist| return (checklist.annotated, checklist.progress)));
+}
+
+/// Load the checklist of one save: the save and the files beside it, read with
+/// the layouts and progress data of the package that knows the save.
+// multi-match-resolution: package save layout routing
+pub fn load_checklist(
+    save: &SaveToCheck<'_>,
+    install_root: &Path,
+) -> Result<Option<SaveChecklist>, AppError>
+{
+    let bytes = save.bytes;
+    let file_name = save
+        .path
+        .file_name()
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+    let size = u64::try_from(bytes.len())
+        .map_err(|_| AppError::Usage("save file is too large".to_string()))?;
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let Some((record, layout)) = unique_package_layout(&packages, &file_name, size)? else
+    {
+        return Ok(None);
+    };
+    let PackageOutcome::Loaded(package) = &record.outcome else
+    {
+        return Ok(None);
+    };
+    let codecs = &packages.codecs_of(&record.id);
+    let Some(save_format) = layout.match_file(&file_name, size) else
+    {
+        return Ok(None);
+    };
+    let Some(progress) = read_progress(record, codecs, install_root)? else
+    {
+        return Err(AppError::Usage(format!(
+            "package `{}` has no progress.toml",
+            record.id
+        )));
+    };
+    let is_companion = progress.categories.iter().any(|category| {
+        return category
+            .companion
+            .as_ref()
+            .is_some_and(|name| return name.eq_ignore_ascii_case(&file_name));
+    });
+    if is_companion
+    {
+        return Err(AppError::Usage(format!(
+            "`{file_name}` is kept beside the saves and is read with each of them; choose one of the saves"
+        )));
+    }
+    let mut annotated = save_format
+        .interpret_with_codecs(bytes, codecs, install_root)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)))?;
+    annotated.package = Some(UsedPackage {
+        id: record.id.clone(),
+        version: package.version.clone(),
+        content_identity: package.content_identity.clone(),
+    });
+    let progress = progress.for_save(&annotated);
+    let companions = self::companions::CompanionReader {
+        layout: &layout,
+        codecs,
+        install_root,
+        beside: save.beside,
+    }
+    .read_all(&progress);
+    return Ok(Some(SaveChecklist {
+        annotated,
+        progress,
+        companions,
+    }));
+}
+
+/// The checklist of one package, or nothing when it has none.
+fn read_progress(
+    record: &PackageRecord,
+    codecs: &CodecSet,
+    install_root: &Path,
+) -> Result<Option<ProgressLayout>, AppError>
+{
+    let path = record.directory.join("progress.toml");
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path)
+        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_progress_with_codecs(&text, Some(codecs), Some(install_root))
+        .map(Some)
+        .map_err(|err| AppError::Usage(format!("package `{}`: {err}", record.id)));
+}
+
+/// The checklist of the package that an interpreted save was read with, as it
+/// applies to that save; nothing when the package has none.
+pub fn load_progress_of(
+    annotated: &AnnotatedLayout,
+    install_root: &Path,
+) -> Result<Option<ProgressLayout>, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let record = annotated
+        .package
+        .as_ref()
+        .and_then(|used| return packages.records().iter().find(|record| return record.id == used.id));
+    let Some(record) = record else
+    {
+        return Ok(None);
+    };
+    let progress = read_progress(record, &packages.codecs_of(&record.id), install_root)?;
+    return Ok(progress.map(|progress| return progress.for_save(annotated)));
+}

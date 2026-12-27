@@ -44,7 +44,7 @@ covered by tests, so they are the stable base to extract.
 
 ## Proposed module
 
-`src/workspace/transaction.rs`:
+`crates/sa-mod-manager-engine/src/workspace/transaction.rs`:
 
 - `TransactionState` vocabulary shared by all four journals (the current
   strings stay on disk; the type parses/validates them and rejects unknown
@@ -60,7 +60,7 @@ covered by tests, so they are the stable base to extract.
 
 ## Incremental extraction order
 
-1. **[done]** Move the lock implementation into `src/workspace/transaction.rs`
+1. **[done]** Move the lock implementation into `crates/sa-mod-manager-engine/src/workspace/transaction.rs`
    and make save sessions its first consumer (no behavior change): the durable
    lock record, parse (including legacy formats), process-alive check,
    journal-aware staleness, and resource-overlap checks live there now, with

@@ -62,6 +62,23 @@ pub mod request
     pub const ERROR: &str = "error";
 }
 
+/// The names in the `loader` object of a `loader_config` request: what the
+/// package declares about its priority loader. The module that reads the
+/// loader's config holds no copy of these values.
+pub mod loader
+{
+    pub const LOADER: &str = "loader";
+    /// The priority of a folder the config gives none.
+    pub const DEFAULT_PRIORITY: &str = "default_priority";
+    /// The highest priority while the config sets no other.
+    pub const PRIORITY_LIMIT: &str = "priority_limit";
+    /// The profile in use while the config names none; null for a loader
+    /// without profiles, as is the next one.
+    pub const DEFAULT_PROFILE: &str = "default_profile";
+    /// How the names of the manager's own profiles begin.
+    pub const MANAGED_PREFIX: &str = "managed_prefix";
+}
+
 /// The calls a module may import to read the game folder.
 ///
 /// Every path is relative to the folder the host opened for the operation, and

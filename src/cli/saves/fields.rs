@@ -1,8 +1,9 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare the fields of saves by address.
 
 use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, read_save_with, resolve};
-use super::layout::{SaveCommandRoute, display_field, resolve_save_command_route};
-use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
+use crate::workspace::save_editing::route::{SaveCommandRoute, resolve_save_command_route};
+use crate::workspace::save_editing::display::display_field;
+use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use super::presets::{edits_of_builtin_presets, edits_of_presets};
 use super::{default_game_root_path, GAME_FLAG, game_flag_value, usage_error, print_json_report};
 use crate::prelude::Path;
@@ -264,11 +265,11 @@ pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Opt
     {
         DefaultSaveOrigin::Vault(stored) => Ok((save.path, save.bytes, Some(stored))),
         DefaultSaveOrigin::LiveRoot => Ok((save.path, save.bytes, None)),
-        DefaultSaveOrigin::LiveSession { .. } => Err(super::running_session::running_session_error(&save.path)),
+        DefaultSaveOrigin::LiveSession { .. } => Err(crate::workspace::save_editing::running_session::running_session_error(&save.path)),
     };
 }
 
-pub(super) fn summarize_layout_report(report: super::layout_edit::LayoutEditReport) -> PatchSummary
+pub(super) fn summarize_layout_report(report: crate::workspace::save_editing::edit::LayoutEditReport) -> PatchSummary
 {
     return PatchSummary {
         source: report.source,

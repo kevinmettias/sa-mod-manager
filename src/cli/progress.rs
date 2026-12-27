@@ -9,7 +9,7 @@ use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
 use crate::prelude::{AppError, Path, PathBuf, fs};
 use crate::workspace::{DefaultSaveOrigin, SetSave};
-use super::saves::beside::{read_beside_default_save, read_beside_file};
+use crate::workspace::save_editing::beside::{read_beside_default_save, read_beside_file};
 use super::{default_game_root_path, usage_error};
 
 /// What the command line asks for.

@@ -1,6 +1,5 @@
-//! The `cleo_runtime` operation: CLEO, its scripts and its plugins.
+//! The `script_runtime` operation: CLEO, its scripts and its plugins.
 
-use sa_mod_manager_wasm_codec_guest::answers::path_strings;
 use sa_mod_manager_wasm_codec_guest::request::text as request_text;
 use serde_json::{Value, json};
 
@@ -34,79 +33,20 @@ pub(crate) fn cleo_runtime(request: &Value) -> Value
         {
             json!({ "legacy": sa_mod_manager_cleo_runtime::is_legacy_cleo_runtime(layout.as_ref()) })
         }
-        "scripts" | "plugins" | "text_key_conflicts" | "diagnostics" | "script_inventory" =>
+        "diagnostics" =>
         {
-            let Some(layout) = layout else
-            {
-                return match action
-                {
-                    "scripts" | "plugins" => json!({ "paths": [] }),
-                    "text_key_conflicts" => json!({ "conflicts": [] }),
-                    "diagnostics" => json!({
-                        "blacklisted_plugins": [],
-                        "fxt_conflicts": [],
-                        "script_issues": [],
-                    }),
-                    _ => json!({ "text": "" }),
-                };
-            };
-            match action
-            {
-                "scripts" => json!({
-                    "paths": path_strings(sa_mod_manager_cleo_runtime::collect_cleo_scripts(Some(&layout))),
-                }),
-                "plugins" => json!({
-                    "paths": path_strings(sa_mod_manager_cleo_runtime::collect_cleo_plugins(Some(&layout))),
-                }),
-                "text_key_conflicts" => json!({
-                    "conflicts": sa_mod_manager_cleo_runtime::collect_text_key_conflicts(Some(&layout)),
-                }),
-                "diagnostics" => json!({
-                    "diagnostics": sa_mod_manager_cleo_runtime::collect_cleo_diagnostics(Some(&layout)),
-                }),
-                "script_inventory" => json!({
-                    "text": sa_mod_manager_cleo_runtime::script_inventory::render_game_script_inventory(
-                        &layout.game_root,
-                        Some(&layout),
-                    ),
-                }),
-                _ => json!({}),
-            }
+            json!({ "diagnostics": sa_mod_manager_cleo_runtime::collect_cleo_diagnostics(layout.as_ref()) })
         }
-        "blacklisted_paths" =>
+        "script_inventory" =>
         {
-            let plugins: Vec<std::path::PathBuf> = request
-                .get("plugins")
-                .and_then(Value::as_array)
-                .map(|items| {
-                    return items
-                        .iter()
-                        .filter_map(Value::as_str)
-                        .map(std::path::PathBuf::from)
-                        .collect();
-                })
-                .unwrap_or_default();
-            let paths = sa_mod_manager_cleo_runtime::blacklisted_plugin_paths(
-                layout.as_ref(),
-                &plugins,
-            );
-            json!({ "paths": path_strings(paths) })
+            let text = layout.as_ref().map_or_else(String::new, |layout| {
+                return sa_mod_manager_cleo_runtime::script_inventory::render_game_script_inventory(
+                    &layout.game_root,
+                    Some(layout),
+                );
+            });
+            json!({ "text": text })
         }
-        "is_cleo_module" | "is_pe_image" =>
-        {
-            let root = request_text(request, "root");
-            let path = request_text(request, "path");
-            sa_mod_manager_file_system::sandbox_fs::configure_root(std::path::Path::new(root));
-            let path = std::path::Path::new(path);
-            if action == "is_cleo_module"
-            {
-                json!({ "result": sa_mod_manager_cleo_runtime::script_inventory::is_cleo_module(path) })
-            }
-            else
-            {
-                json!({ "result": sa_mod_manager_cleo_runtime::script_inventory::is_pe_image(path) })
-            }
-        }
-        _ => json!({ "error": format!("unknown cleo_runtime action `{action}`") }),
+        _ => json!({ "error": format!("unknown script_runtime action `{action}`") }),
     };
 }

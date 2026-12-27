@@ -19,7 +19,7 @@
 - **Saves** — `GTA San Andreas User Files` with `GTASAsf*.b`; snapshots are
   explicit, never auto-restored.
 
-Compatibility rules live in `src/workspace/compat.rs`: Proper Fixes above RoSA,
+Compatibility rules live in `crates/sa-mod-manager-engine/src/workspace/compat.rs`: Proper Fixes above RoSA,
 Immersive Weapons vs RoSA `weapon.dat`, Storyline vs Proper Fixes, First Person
 and HD CJ notes. Unknown rules stay warnings, not silent actions.
 

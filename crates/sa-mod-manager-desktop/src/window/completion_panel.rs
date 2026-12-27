@@ -1,0 +1,540 @@
+//! The Completion panel's state: the checklist read from the chosen save, the
+//! view filters, and manual marks for items the save does not record, kept
+//! apart from save-derived state.
+
+use eframe::egui;
+use super::{BTreeMap, BTreeSet, PathBuf};
+use super::panel_load::PanelLoad;
+use super::save_history::HistoryPanelState;
+use super::save_marks::SaveMarks;
+use super::save_since::SincePanelState;
+use super::save_source::{SaveLabel, SaveRequest, SaveSource};
+use crate::capabilities::package_store::platform_packages;
+pub(crate) use crate::capabilities::progress::KnownPlace;
+use crate::capabilities::progress::{
+    ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
+};
+use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
+use crate::capabilities::world_map::model::load_map_layout;
+use crate::workspace::SaveReading;
+use std::path::Path;
+
+/// One save's checklist, with what is needed to evaluate it again after a mark.
+pub(crate) struct Checklist
+{
+    pub(crate) save: SaveLabel,
+    pub(crate) report: ProgressReport,
+    /// The report counts marks of the user that no save holds.
+    pub(crate) has_own_marks: bool,
+    /// The categories whose items the package also puts on its map.
+    pub(crate) mapped: BTreeSet<String>,
+    pub(crate) data: SaveChecklist,
+    /// Why an item cannot be marked in the save; one that is missing here can.
+    pub(crate) unmarkable: BTreeMap<(String, String), String>,
+    /// Where each item is, category by category, once the game's files were read.
+    pub(crate) places: Vec<Vec<Option<KnownPlace>>>,
+    pub(crate) players: Vec<PlayerPlace>,
+}
+
+impl Checklist
+{
+    /// Read the requested save against the loaded packages' checklists.
+    pub(crate) fn read(request: &SaveRequest, marks: &ManualMarks) -> Result<Self, String>
+    {
+        let opened = request.read()?;
+        let codec_root = crate::workspace::active_environment_root(&request.install_root);
+        let beside = |name: &str| return opened.read_beside(name);
+        let save = SaveToCheck { path: &opened.label.path, bytes: &opened.bytes, beside: &beside };
+        let loaded = load_checklist(&save, &codec_root).map_err(|err| return err.to_string())?;
+        let Some(data) = loaded else
+        {
+            return Err(no_package_reads(&opened.label));
+        };
+        let report = data.report(marks);
+        let has_own_marks = has_own_marks(&data, &report, marks);
+        let mapped = data
+            .annotated
+            .package
+            .as_ref()
+            .map(|package| return mapped_categories(&package.id, &request.install_root))
+            .unwrap_or_default();
+        let unmarkable = unmarkable_items(&data.progress, &data.annotated);
+        return Ok(Self {
+            save: opened.label,
+            report,
+            has_own_marks,
+            mapped,
+            data,
+            unmarkable,
+            places: Vec::new(),
+            players: Vec::new(),
+        });
+    }
+
+    /// Put the items where the game's files say they are.
+    fn take_places(&mut self, places: &ChecklistPlaces)
+    {
+        let placed = PlacedItems::of(places, &self.data.progress, &self.data.annotated);
+        (self.places, self.players) = (placed.places, placed.players);
+    }
+
+    pub(crate) fn place(&self, category: usize, item: usize) -> Option<&KnownPlace>
+    {
+        return self.places.get(category)?.get(item)?.as_ref();
+    }
+
+    /// Which items' places these are: another package or game lists others.
+    fn places_key(&self) -> PlacesKey
+    {
+        return PlacesKey {
+            package: self.report.package.as_ref().map(|package| return package.content_identity.clone()),
+            categories: self.data.progress.categories.iter().map(|category| return category.id.clone()).collect(),
+        };
+    }
+
+    fn evaluate_again(&mut self, marks: &ManualMarks)
+    {
+        self.report = self.data.report(marks);
+        self.has_own_marks = has_own_marks(&self.data, &self.report, marks);
+    }
+
+    /// What the save itself says, to be held against other saves.
+    pub(super) fn reading(&self) -> SaveReading
+    {
+        if self.has_own_marks
+        {
+            return SaveReading::of_shown(&self.data, &self.data.report(&ManualMarks::default()));
+        }
+        return SaveReading::of_shown(&self.data, &self.report);
+    }
+}
+
+/// Whether the user's own marks change what the save alone says.
+fn has_own_marks(data: &SaveChecklist, report: &ProgressReport, marks: &ManualMarks) -> bool
+{
+    if marks.is_empty()
+    {
+        return false;
+    }
+    let unmarked = data.report(&ManualMarks::default());
+    let both = report.categories.iter().zip(&unmarked.categories);
+    return both.into_iter().any(|(marked, unmarked)| return marked.item_states != unmarked.item_states);
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PlacesKey
+{
+    package: Option<String>,
+    categories: Vec<String>,
+}
+
+/// The refusal for a save no loaded package knows.
+pub(crate) fn no_package_reads(save: &SaveLabel) -> String
+{
+    return format!("No loaded game package can read the save {}.", save.path.display());
+}
+
+/// The map layers of one loaded package and of the user's own map file; none
+/// when the package has no map.
+fn mapped_categories(package_id: &str, install_root: &Path) -> BTreeSet<String>
+{
+    return load_map_layout(package_id, install_root)
+        .map(|layout| return layout.layers.into_iter().map(|layer| return layer.category).collect())
+        .unwrap_or_default();
+}
+
+/// One data file of a loaded package, when it has it.
+pub(crate) fn package_file(package_id: &str, name: &str) -> Option<PathBuf>
+{
+    let packages = platform_packages()?;
+    let record = packages.records().iter().find(|record| return record.id == package_id)?;
+    let path = record.directory.join(name);
+    return path.is_file().then_some(path);
+}
+
+/// Which items the checklist lists.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ChecklistFilter
+{
+    /// Everything that is not done yet, unknown items included.
+    #[default]
+    ToDo,
+    All,
+    Done,
+}
+
+/// How the checklist's items are put together.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ChecklistGrouping
+{
+    #[default]
+    Category,
+    /// By the district they are in.
+    Area,
+    /// One list, starting from where the player saved.
+    Nearest,
+}
+
+#[derive(Default)]
+pub(crate) struct CompletionPanelState
+{
+    pub(crate) checklist: Option<Checklist>,
+    pub(crate) error: Option<String>,
+    pub(crate) marks: ManualMarks,
+    /// The game folder the marks are kept in, once one is open.
+    marks_home: Option<PathBuf>,
+    /// Why the marks kept there cannot be read. New ones do not replace them.
+    marks_problem: Option<String>,
+    pub(crate) search: String,
+    pub(crate) filter: ChecklistFilter,
+    pub(crate) grouping: ChecklistGrouping,
+    /// List only what the game's own 100% needs, where the package says that.
+    pub(crate) counted_only: bool,
+    pub(crate) save_marks: SaveMarks,
+    pub(crate) since: SincePanelState,
+    pub(crate) history: HistoryPanelState,
+    places: Option<(PlacesKey, ChecklistPlaces)>,
+    places_load: PanelLoad<(PlacesKey, ChecklistPlaces)>,
+    /// What the running read of places is for, or the last one was.
+    places_asked: Option<PlacesKey>,
+    /// The categories whose items are listed.
+    pub(crate) expanded: BTreeSet<String>,
+    load: PanelLoad<Checklist>,
+    /// An item was marked while a read runs that does not know of it.
+    is_read_behind_marks: bool,
+}
+
+impl CompletionPanelState
+{
+    /// Take a finished read and start the next one when the save source moved on.
+    pub(crate) fn follow(&mut self, context: &egui::Context, source: &SaveSource, install_root: &Path)
+    {
+        if let Some(result) = self.load.take_finished()
+        {
+            self.show(result);
+        }
+        let request = source.request(install_root);
+        let marks = self.marks.clone();
+        let was_running = self.load.is_running();
+        self.load
+            .start_if_behind(context, source.revision(), move || return Checklist::read(&request, &marks));
+        if !was_running
+        {
+            self.is_read_behind_marks = false;
+        }
+        self.follow_places(context, install_root);
+        let request = source.request(install_root);
+        self.since.follow(context, self.checklist.as_ref(), &request);
+        // The chart is about the save on screen: a read of it that runs comes first.
+        let checklist = self.checklist.as_ref().filter(|_| return !self.load.is_running());
+        self.history.follow(context, checklist, &request, source.revision());
+    }
+
+    /// Read where the items are once per game: it takes the game's own files,
+    /// and the checklist does not wait for them.
+    fn follow_places(&mut self, context: &egui::Context, install_root: &Path)
+    {
+        if let Some(result) = self.places_load.take_finished()
+        {
+            // A game without a map has no places; the checklist is whole without.
+            self.places = result.ok();
+            self.place_items();
+        }
+        let Some(checklist) = &self.checklist else
+        {
+            return;
+        };
+        let key = checklist.places_key();
+        if self.places_asked.as_ref() == Some(&key) || checklist.mapped.is_empty()
+        {
+            return;
+        }
+        self.places_asked = Some(key.clone());
+        self.places_load.abandon();
+        let package_id = checklist.report.package.as_ref().map(|package| return package.id.clone()).unwrap_or_default();
+        let (progress, report) = (checklist.data.progress.clone(), checklist.report.clone());
+        let install_root = install_root.to_path_buf();
+        self.places_load.start_if_behind(context, 0, move || {
+            let places = ChecklistPlaces::load(&ChecklistPlacesRequest {
+                package_id: &package_id,
+                progress: &progress,
+                report: &report,
+                game_root: &install_root,
+                install_root: &crate::workspace::active_environment_root(&install_root),
+            });
+            return places.map(|places| return (key, places)).map_err(|err| return err.to_string());
+        });
+    }
+
+    fn place_items(&mut self)
+    {
+        if let (Some(checklist), Some((key, places))) = (&mut self.checklist, &self.places)
+            && checklist.places_key() == *key
+        {
+            checklist.take_places(places);
+        }
+    }
+
+    pub(crate) fn is_placing(&self) -> bool
+    {
+        return self.places_load.is_running();
+    }
+
+    pub(crate) fn is_loading(&self) -> bool
+    {
+        return self.load.is_running();
+    }
+
+    /// Show what a read returned. A refused save shows no figures at all:
+    /// those on screen would belong to an older one.
+    pub(crate) fn show(&mut self, result: Result<Checklist, String>)
+    {
+        match result
+        {
+            Ok(mut checklist) =>
+            {
+                if self.is_read_behind_marks
+                {
+                    checklist.evaluate_again(&self.marks);
+                }
+                self.save_marks.follow(&checklist.save, &checklist.data.progress, &checklist.report);
+                self.checklist = Some(checklist);
+                self.error = None;
+                self.place_items();
+            }
+            Err(message) =>
+            {
+                self.checklist = None;
+                self.error = Some(message);
+            }
+        }
+    }
+
+    /// Drop everything read for the previous game and take up this one's marks.
+    pub(crate) fn open_game(&mut self, game_root: &Path)
+    {
+        self.load.abandon();
+        self.checklist = None;
+        self.error = None;
+        self.expanded.clear();
+        self.search.clear();
+        self.save_marks.clear();
+        self.since = SincePanelState::default();
+        self.history.forget();
+        self.places = None;
+        self.places_asked = None;
+        self.places_load.abandon();
+        self.marks_home = game_root.is_dir().then(|| return game_root.to_path_buf());
+        (self.marks, self.marks_problem) = match ManualMarks::load(game_root)
+        {
+            Ok(marks) => (marks, None),
+            Err(err) => (ManualMarks::default(), Some(err.to_string())),
+        };
+    }
+
+    /// Mark an item by hand. The mark counts at once; the error says why it
+    /// will be gone when the window closes.
+    pub(crate) fn mark(&mut self, category: &str, item: &str, done: bool) -> Result<(), String>
+    {
+        self.marks.mark(category, item, done);
+        self.is_read_behind_marks = self.load.is_running();
+        if let Some(checklist) = &mut self.checklist
+        {
+            checklist.evaluate_again(&self.marks);
+        }
+        let kept = match (&self.marks_problem, &self.marks_home)
+        {
+            (Some(reason), _) => Err(reason.clone()),
+            (None, Some(game_root)) => self.marks.store(game_root).map_err(|err| return err.to_string()),
+            (None, None) => Err("no game folder is open".to_string()),
+        };
+        return kept.map_err(|reason| return format!("This mark is gone when the window closes: {reason}"));
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use crate::prelude::fs;
+
+    /// The package fixture's checklist, read the way the panel's worker does.
+    fn fixture_checklist(marks: &ManualMarks) -> Checklist
+    {
+        let save = crate::test_support::repository_root()
+            .join("packages")
+            .join("gta-sa")
+            .join("fixtures")
+            .join("progress_fixture.b");
+        let mut source = SaveSource::default();
+        source.pick(save);
+        let request = source.request(Path::new("X:/no-such-game"));
+        return Checklist::read(&request, marks).expect("the package fixture has a checklist");
+    }
+
+    #[test]
+    fn the_checklist_shows_the_package_fixtures_figures()
+    {
+        let checklist = fixture_checklist(&ManualMarks::default());
+        assert!(checklist.report.game_percent.is_some());
+        assert_eq!(checklist.report.categories.len(), checklist.data.progress.categories.len());
+        let tags = checklist
+            .report
+            .categories
+            .iter()
+            .find(|category| return category.id == "tags")
+            .expect("the fixture's package lists tags");
+        assert_eq!(tags.total, 100);
+        assert_eq!(tags.done, 3);
+        assert!(checklist.mapped.contains("tags"), "the package maps its tags: {:?}", checklist.mapped);
+        assert!(checklist.save.origin.contains("picked"));
+    }
+
+    #[test]
+    fn a_picked_save_is_read_with_the_file_beside_it()
+    {
+        let folder = crate::test_support::test_fixture_root("panel-companion");
+        fs::create_dir_all(&folder).expect("folder");
+        let fixtures = crate::test_support::repository_root()
+            .join("packages")
+            .join("saints-row-2")
+            .join("fixtures");
+        let save = folder.join("progress_fixture.bbsave");
+        fs::copy(fixtures.join("progress_fixture.bbsave"), &save).expect("copy the save");
+        let mut source = SaveSource::default();
+        source.pick(save);
+        let request = source.request(Path::new("X:/no-such-game"));
+        let opened = request.read().expect("the save opens");
+        let beside = |name: &str| return opened.read_beside(name).expect("read");
+        assert_eq!(beside("profile.dat"), None);
+        fs::write(folder.join("profile.dat"), b"levels").expect("write the companion");
+        assert_eq!(beside("profile.dat").as_deref(), Some(b"levels".as_slice()));
+        fs::remove_dir_all(&folder).expect("clean up");
+    }
+
+    #[test]
+    fn a_refused_save_leaves_no_older_figures_on_screen()
+    {
+        let mut panel = CompletionPanelState::default();
+        panel.show(Ok(fixture_checklist(&ManualMarks::default())));
+        assert!(panel.checklist.is_some());
+        panel.show(Err("refused".to_string()));
+        assert!(panel.checklist.is_none());
+        assert_eq!(panel.error.as_deref(), Some("refused"));
+    }
+
+    #[test]
+    fn hand_marks_are_still_there_when_the_game_is_opened_again()
+    {
+        let game = std::env::temp_dir().join(format!("sa-mod-manager-hand-marks-{}", std::process::id()));
+        fs::create_dir_all(&game).expect("create the game folder");
+        let mut panel = CompletionPanelState::default();
+        assert!(panel.mark("bridges", "bridge-01", true).is_err(), "no game is open yet");
+        panel.open_game(&game);
+        assert_eq!(panel.marks.get("bridges", "bridge-01"), None, "each game has its own marks");
+        panel.mark("bridges", "bridge-02", true).expect("the mark is kept");
+
+        let mut again = CompletionPanelState::default();
+        again.open_game(&game);
+        assert_eq!(again.marks.get("bridges", "bridge-02"), Some(true));
+        fs::remove_dir_all(&game).expect("remove the game folder");
+    }
+
+    /// The Saints Row 2 fixture without the file the game keeps beside it, so
+    /// some items are unknown.
+    fn checklist_with_unknown_items(marks: &ManualMarks) -> Checklist
+    {
+        let folder = crate::test_support::test_fixture_root("panel-unknown-items");
+        fs::create_dir_all(&folder).expect("folder");
+        let save = folder.join("progress_fixture.bbsave");
+        fs::copy(
+            crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave"),
+            &save,
+        )
+        .expect("copy the save");
+        let mut source = SaveSource::default();
+        source.pick(save);
+        let checklist = Checklist::read(&source.request(Path::new("X:/no-such-game")), marks);
+        fs::remove_dir_all(&folder).expect("clean up");
+        return checklist.expect("the fixture has a checklist");
+    }
+
+    fn state_of(checklist: &Checklist, category: usize, item: usize) -> Option<bool>
+    {
+        return *checklist.report.categories.get(category)?.item_states.get(item)?;
+    }
+
+    #[test]
+    fn a_mark_made_while_a_save_is_read_still_counts_after_it()
+    {
+        let context = egui::Context::default();
+        let read = checklist_with_unknown_items(&ManualMarks::default());
+        let (category, item) = read
+            .report
+            .categories
+            .iter()
+            .enumerate()
+            .find_map(|(index, report)| {
+                return report.item_states.iter().position(Option::is_none).map(|item| return (index, item));
+            })
+            .expect("an item the save does not record");
+        let definition = read.data.progress.categories.get(category).expect("its category");
+        let (category_id, item_id) = (definition.id.clone(), definition.items.get(item).expect("the item").id.clone());
+
+        let mut panel = CompletionPanelState::default();
+        panel.load.start_if_behind(&context, 1, move || return Ok(read));
+        let _ = panel.mark(&category_id, &item_id, true);
+        let started = std::time::Instant::now();
+        while panel.checklist.is_none()
+        {
+            assert!(started.elapsed() < std::time::Duration::from_secs(20), "the read never ended");
+            if let Some(result) = panel.load.take_finished()
+            {
+                panel.show(result);
+            }
+        }
+        let shown = panel.checklist.as_ref().expect("the checklist");
+        assert_eq!(state_of(shown, category, item), Some(true), "{category_id}/{item_id}");
+    }
+
+    #[test]
+    fn opening_another_game_drops_the_read_that_still_runs()
+    {
+        let context = egui::Context::default();
+        let mut panel = CompletionPanelState::default();
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        panel.load.start_if_behind(&context, 1, move || {
+            let _ = wait.recv_timeout(std::time::Duration::from_secs(20));
+            return Err("the first game's answer".to_string());
+        });
+        panel.open_game(Path::new("X:/second-game"));
+        let _ = release.send(());
+        assert!(!panel.is_loading());
+        assert!(panel.load.take_finished().is_none());
+    }
+
+    #[test]
+    fn a_category_of_the_users_own_map_file_leads_to_the_map()
+    {
+        let game = crate::test_support::test_fixture_root("panel-own-map-layer");
+        let path = crate::capabilities::world_map::own_files::own_map_path(&game);
+        fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
+        fs::write(&path, "[[layer]]\ncategory = \"schools\"\npositions = [[1.0, 2.0]]\n").expect("write the map file");
+        let mapped = mapped_categories("gta-sa", &game);
+        assert!(mapped.contains("schools") && mapped.contains("tags"), "{mapped:?}");
+        fs::remove_dir_all(&game).expect("clean up");
+    }
+
+    #[test]
+    fn a_file_no_package_reads_is_refused_with_its_name()
+    {
+        let mut source = SaveSource::default();
+        source.pick(crate::test_support::repository_root().join("Cargo.toml"));
+        let refused = Checklist::read(
+            &source.request(Path::new("X:/no-such-game")),
+            &ManualMarks::default(),
+        );
+        let message = refused.err().expect("a file that is no save is refused");
+        assert!(message.contains("Cargo.toml"), "{message}");
+    }
+}

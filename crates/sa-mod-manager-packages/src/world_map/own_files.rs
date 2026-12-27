@@ -1,0 +1,249 @@
+//! A user's own map files: `<game>/.sa-mod-manager/map/map.toml`, with the
+//! picture it names beside it. They supply what the installed game cannot, a
+//! sharper picture or the places of items, and stay on the user's PC: they are
+//! never package data.
+
+use std::path::Component;
+
+use crate::prelude::*;
+use super::{MapImage, MarkerPosition, NamedArea};
+use super::schema::{AreaSource, ImageSource, LayerSpec, PositionSource, WorldMapLayout};
+
+/// The longest side of a picture that is loaded: 256 MiB of pixels when square.
+const LONGEST_SIDE: u32 = 8192;
+
+/// The corners an area needs at least.
+const LEAST_CORNERS: usize = 3;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnMapFile
+{
+    picture: Option<OwnPicture>,
+    #[serde(default, rename = "layer")]
+    layers: Vec<OwnLayer>,
+    #[serde(default, rename = "area")]
+    areas: Vec<OwnArea>,
+}
+
+/// A named district, for a game whose files do not give them.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnArea
+{
+    name: String,
+    outline: Vec<[f64; 2]>,
+}
+
+impl OwnArea
+{
+    fn checked(self) -> Result<NamedArea, String>
+    {
+        let is_polygon = self.outline.len() >= LEAST_CORNERS;
+        if self.name.trim().is_empty() || !is_polygon || self.outline.iter().flatten().any(|number| return !number.is_finite())
+        {
+            return Err(format!("area `{}` needs a name and an outline of {LEAST_CORNERS} corners or more", self.name));
+        }
+        return Ok(NamedArea { name: self.name, outline: self.outline });
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnPicture
+{
+    /// The name of a PNG or JPEG file in the same folder.
+    file: String,
+    /// The area it shows, when that is not the area of the game's own map.
+    world_min: Option<[f64; 2]>,
+    world_max: Option<[f64; 2]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OwnLayer
+{
+    category: String,
+    /// One place for each item of the category, in checklist order.
+    positions: Option<Vec<[f64; 2]>>,
+    /// Or the places of the items named here by their checklist id.
+    places: Option<BTreeMap<String, [f64; 2]>>,
+    /// A place also stands for every item whose id is its own, a dash and a
+    /// number.
+    #[serde(default)]
+    shared: bool,
+}
+
+impl OwnLayer
+{
+    fn checked(self) -> Result<LayerSpec, String>
+    {
+        let category = self.category;
+        let positions: Vec<MarkerPosition> = match (self.positions, self.places)
+        {
+            (Some(positions), None) =>
+            {
+                positions.into_iter().map(|world| return MarkerPosition { id: None, world }).collect()
+            }
+            (None, Some(places)) =>
+            {
+                places.into_iter().map(|(id, world)| return MarkerPosition { id: Some(id), world }).collect()
+            }
+            _ => return Err(format!("layer `{category}` needs either `positions` or `places`")),
+        };
+        if positions.iter().flat_map(|position| return position.world).any(|number| return !number.is_finite())
+        {
+            return Err(format!("layer `{category}` has a place that is no number"));
+        }
+        return Ok(LayerSpec { category, positions: PositionSource::Own(positions), is_shared: self.shared });
+    }
+}
+
+pub fn own_map_path(game_root: &Path) -> PathBuf
+{
+    return game_root.join(".sa-mod-manager").join("map").join("map.toml");
+}
+
+/// Put the user's own picture and places in place of the package's. A file that
+/// cannot be used changes nothing and leaves a note with the reason.
+pub(super) fn apply_own_files(game_root: &Path, layout: &mut WorldMapLayout)
+{
+    let path = own_map_path(game_root);
+    if !path.is_file()
+    {
+        return;
+    }
+    let read = fs::read_to_string(&path)
+        .map_err(|err| return err.to_string())
+        .and_then(|text| return apply_text(&text, &path, layout));
+    if let Err(reason) = read
+    {
+        layout.notes.push(format!("Your own map file {} was not used: {reason}", path.display()));
+    }
+}
+
+fn apply_text(text: &str, path: &Path, layout: &mut WorldMapLayout) -> Result<(), String>
+{
+    let own: OwnMapFile = toml::from_str(text).map_err(|err| return err.to_string())?;
+    let mut layers: Vec<LayerSpec> = Vec::new();
+    for layer in own.layers
+    {
+        let layer = layer.checked()?;
+        if layers.iter().any(|other| return other.category == layer.category)
+        {
+            return Err(format!("layer `{}` is there twice", layer.category));
+        }
+        layers.push(layer);
+    }
+    let areas: Vec<NamedArea> = own.areas.into_iter().map(OwnArea::checked).collect::<Result<_, _>>()?;
+    let picture = own.picture.map(|picture| return checked_picture(picture, path)).transpose()?;
+
+    if !areas.is_empty()
+    {
+        layout.areas = Some(AreaSource::Own(areas));
+    }
+
+    if !layers.is_empty()
+    {
+        // The package said why it has no markers; now there are some.
+        layout.notes.clear();
+    }
+    let picture = picture.and_then(|(file, area)| {
+        // A picture that will not load leaves the game's own in place, and the
+        // places of the same file still count.
+        match check_picture_header(&file)
+        {
+            Ok(()) => return Some((file, area)),
+            Err(err) =>
+            {
+                layout.notes.push(format!("The map keeps the game's own picture: {err}"));
+                return None;
+            }
+        }
+    });
+    if let Some((file, area)) = picture
+    {
+        layout.image = ImageSource::OwnerFile(Some(file));
+        // Calibration pairs name pixels of the package's picture.
+        layout.transform.calibration.clear();
+        layout.transform.image_y_down = true;
+        layout.transform.bounds = area.or(layout.transform.bounds);
+    }
+    for own in layers
+    {
+        match layout.layers.iter_mut().find(|layer| return layer.category == own.category)
+        {
+            Some(layer) => *layer = own,
+            None => layout.layers.push(own),
+        }
+    }
+    return Ok(());
+}
+
+type Area = ([f64; 2], [f64; 2]);
+
+fn checked_picture(picture: OwnPicture, map_file: &Path) -> Result<(PathBuf, Option<Area>), String>
+{
+    let mut parts = Path::new(&picture.file).components();
+    let (Some(Component::Normal(name)), None) = (parts.next(), parts.next()) else
+    {
+        return Err(format!("`{}` must be the name of a file in the same folder", picture.file));
+    };
+    let area = match (picture.world_min, picture.world_max)
+    {
+        (None, None) => None,
+        (Some(min), Some(max)) if min[0] < max[0] && min[1] < max[1] => Some((min, max)),
+        _ => return Err("the picture needs both `world_min` and `world_max`, the smaller first".to_string()),
+    };
+    return Ok((map_file.with_file_name(name), area));
+}
+
+fn picture_error(path: &Path, reason: &str) -> AppError
+{
+    return AppError::Usage(format!(
+        "your picture {} cannot be used ({reason}); it must be a PNG or JPEG of at most {LONGEST_SIDE} pixels a side",
+        path.display()
+    ));
+}
+
+/// Read the size of a picture from its header, without decoding it.
+fn check_picture_header(path: &Path) -> Result<(), AppError>
+{
+    let (width, height) = image::ImageReader::open(path)
+        .and_then(image::ImageReader::with_guessed_format)
+        .map_err(|err| return picture_error(path, &err.to_string()))?
+        .into_dimensions()
+        .map_err(|err| return picture_error(path, &err.to_string()))?;
+    if width.max(height) > LONGEST_SIDE
+    {
+        return Err(picture_error(path, &format!("it is {width} by {height}")));
+    }
+    return Ok(());
+}
+
+/// Decode the user's picture. The identity is that of the file's bytes.
+pub(super) fn load_own_picture(path: &Path) -> Result<(MapImage, String), AppError>
+{
+    let named = |reason: String| return picture_error(path, &reason);
+    let bytes = fs::read(path).map_err(|err| return named(err.to_string()))?;
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(&bytes))
+        .with_guessed_format()
+        .map_err(|err| return named(err.to_string()))?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(LONGEST_SIDE);
+    limits.max_image_height = Some(LONGEST_SIDE);
+    reader.limits(limits);
+    let picture = reader
+        .decode()
+        .map_err(|err| return named(err.to_string()))?
+        .into_rgba8();
+    let image = MapImage {
+        width: picture.width(),
+        height: picture.height(),
+        rgba: picture.into_raw(),
+    };
+    return Ok((image, sa_mod_manager_content_identity::sha256_bytes(&bytes)));
+}
+
+#[cfg(test)]
+mod tests;

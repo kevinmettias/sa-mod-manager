@@ -36,8 +36,9 @@ jobs:
       - name: Build
         run: cargo build --locked --workspace --all-targets
 
-      - name: Check generic core
-        run: cargo check --locked --no-default-features --all-targets
+      # The other steps build with the helpers for tests in every crate; what is released has none.
+      - name: Check the programs without the test helpers
+        run: cargo check --locked --workspace --lib --bins
 
       - name: Test
         run: cargo test --locked --workspace --all-targets

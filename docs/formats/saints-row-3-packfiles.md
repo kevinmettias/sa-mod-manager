@@ -1,6 +1,6 @@
 # Saints Row: The Third packfiles and the pause-map texture
 
-The facts the `saints-row-3.vbm-pc` codec relies on. **Observed** means measured
+The facts the `saints-row-3-saves.vbm-pc` codec relies on. **Observed** means measured
 read-only on the owner's Steam install of Saints Row: The Third Remastered on
 2026-12-23. Nothing from the game is committed (OD3); tests build synthetic files
 in these layouts.

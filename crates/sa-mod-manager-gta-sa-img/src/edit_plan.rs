@@ -47,8 +47,6 @@ pub struct EditPlan
     pub segments: Vec<EditSegment>,
     /// One for each file, in the request's order.
     pub edited: Vec<EditedEntry>,
-    /// How many entries the new archive has.
-    pub entries: u32,
 }
 
 /// The new archive's directory and data, while they are laid out in order.
@@ -57,10 +55,53 @@ struct ArchiveLayout
     directory: Vec<u8>,
     segments: Vec<EditSegment>,
     next_sector: u64,
+    /// The sector the first entry starts at, after the directory.
+    data_start: u64,
+    /// How many entries the new archive has.
+    count: usize,
 }
 
 impl ArchiveLayout
 {
+    fn for_entries(count: usize) -> Result<Self, AppError>
+    {
+        let directory_bytes = count
+            .checked_mul(ENTRY_BYTES)
+            .and_then(|table| return table.checked_add(HEADER_BYTES))
+            .ok_or_else(|| return AppError::Usage("IMG directory size overflow".to_string()))?;
+        let data_start = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
+        return Ok(Self {
+            directory: Vec::with_capacity(directory_bytes),
+            segments: Vec::with_capacity(count),
+            next_sector: data_start,
+            data_start,
+            count,
+        });
+    }
+
+    /// The archive laid out: its header and directory, then the data.
+    fn finish(self, edited: Vec<EditedEntry>) -> Result<EditPlan, AppError>
+    {
+        let entries = u32::try_from(self.count)
+            .map_err(|err| return AppError::Usage(format!("derived IMG entry count exceeds 32 bits: {err}")))?;
+        let padding_bytes = directory_padding(self.data_start, self.directory.len())
+            .ok_or_else(|| return AppError::Usage("derived IMG size overflow".to_string()))?;
+        let mut prefix = Vec::new();
+        prefix.extend_from_slice(VER2_MAGIC);
+        prefix.extend_from_slice(&entries.to_le_bytes());
+        prefix.extend_from_slice(&self.directory);
+        prefix.resize(prefix.len().saturating_add(usize::try_from(padding_bytes).unwrap_or(0)), 0);
+        return Ok(EditPlan { prefix, segments: self.segments, edited });
+    }
+
+    /// An entry of the old archive, as it is.
+    fn keep(&mut self, entry: &DirectoryEntry) -> Result<(), AppError>
+    {
+        self.add(entry.raw, entry.sectors())?;
+        self.segments.push(EditSegment::Source { offset: entry.data_offset(), length: entry.bytes() });
+        return Ok(());
+    }
+
     /// Give the next sectors to an entry whose directory record is `raw`.
     fn add(&mut self, mut raw: [u8; ENTRY_BYTES], sectors: u64) -> Result<(), AppError>
     {
@@ -180,16 +221,7 @@ pub fn plan_edits(source: &Path, files: &[EntryFile<'_>]) -> Result<EditPlan, Ap
     }
     let added = edited.iter().filter(|entry| return !entry.replaced).count();
     let count = entries.len().saturating_add(added);
-    let directory_bytes = count
-        .checked_mul(ENTRY_BYTES)
-        .and_then(|table| return table.checked_add(HEADER_BYTES))
-        .ok_or_else(|| return AppError::Usage("IMG directory size overflow".to_string()))?;
-    let data_start_sectors = (directory_bytes as u64).div_ceil(SECTOR_BYTES);
-    let mut layout = ArchiveLayout {
-        directory: Vec::with_capacity(directory_bytes),
-        segments: Vec::with_capacity(count),
-        next_sector: data_start_sectors,
-    };
+    let mut layout = ArchiveLayout::for_entries(count)?;
     for entry in &entries
     {
         if let Some(&(file, bytes, sectors)) = asked_for.get(&entry.name.to_ascii_lowercase())
@@ -198,8 +230,7 @@ pub fn plan_edits(source: &Path, files: &[EntryFile<'_>]) -> Result<EditPlan, Ap
             layout.add_file(file, bytes, sectors);
             continue;
         }
-        layout.add(entry.raw, entry.sectors())?;
-        layout.segments.push(EditSegment::Source { offset: entry.data_offset(), length: entry.bytes() });
+        layout.keep(entry)?;
     }
     for (index, (file, entry)) in files.iter().zip(&edited).enumerate()
     {
@@ -209,16 +240,36 @@ pub fn plan_edits(source: &Path, files: &[EntryFile<'_>]) -> Result<EditPlan, Ap
             layout.add_file(index, file.bytes, entry.sectors);
         }
     }
-    let entries = u32::try_from(count)
-        .map_err(|err| return AppError::Usage(format!("derived IMG entry count exceeds 32 bits: {err}")))?;
-    let padding_bytes = directory_padding(data_start_sectors, layout.directory.len())
-        .ok_or_else(|| return AppError::Usage("derived IMG size overflow".to_string()))?;
-    let mut prefix = Vec::with_capacity(directory_bytes.saturating_add(padding_bytes as usize));
-    prefix.extend_from_slice(VER2_MAGIC);
-    prefix.extend_from_slice(&entries.to_le_bytes());
-    prefix.extend_from_slice(&layout.directory);
-    prefix.resize(prefix.len().saturating_add(usize::try_from(padding_bytes).unwrap_or(0)), 0);
-    return Ok(EditPlan { prefix, segments: layout.segments, edited, entries });
+    return layout.finish(edited);
+}
+
+/// How to write the archive without the entry called `name`.
+///
+/// # Errors
+/// When the archive is damaged, or does not hold exactly one entry of that name.
+pub fn plan_without(source: &Path, name: &str) -> Result<EditPlan, AppError>
+{
+    let (_, entries) = read_directory(source)?;
+    let (gone, kept): (Vec<&DirectoryEntry>, Vec<&DirectoryEntry>) =
+        entries.iter().partition(|entry| return entry.name.eq_ignore_ascii_case(name));
+    match gone.len()
+    {
+        0 => return Err(AppError::Usage(format!("IMG archive holds no entry `{name}`"))),
+        1 =>
+        {}
+        _ =>
+        {
+            return Err(AppError::Usage(format!(
+                "IMG directory contains more than one entry named `{name}`; refusing an ambiguous transform"
+            )));
+        }
+    }
+    let mut layout = ArchiveLayout::for_entries(kept.len())?;
+    for entry in kept
+    {
+        layout.keep(entry)?;
+    }
+    return layout.finish(Vec::new());
 }
 
 fn validate_new_name(name: &str) -> Result<(), AppError>

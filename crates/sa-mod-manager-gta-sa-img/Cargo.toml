@@ -2,14 +2,11 @@
 name = "sa-mod-manager-gta-sa-img"
 version = "0.1.0"
 edition = "2024"
-description = "GTA San Andreas VER2 IMG archive inspection, verification and derived transformations"
+description = "Reading GTA San Andreas VER2 IMG archives and planning changed copies"
 
 [lints]
 workspace = true
 
 [dependencies]
-sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.10"

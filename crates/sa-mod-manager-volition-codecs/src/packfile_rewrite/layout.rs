@@ -131,7 +131,7 @@ fn refuse_unwritable(version: &FormatVersion, header: &[u8]) -> Result<(), Strin
     if flags & FLAG_CONDENSED != 0
     {
         return Err(
-            "the packfile is condensed (its entries are packed without 2048-byte boundaries); rewriting a condensed packfile is not supported"
+            "the packfile is condensed (its entries are packed without 2048-byte boundaries); a condensed packfile is neither listed nor rewritten"
                 .to_string(),
         );
     }

@@ -1,7 +1,8 @@
-//! `saves inspect`: read-only GTA SA save metadata (size, checksum, version, name, money, missions).
+//! `saves inspect`: what the game's plugin says about a save, without changing it.
 
 use crate::prelude::fs;
-use super::layout::{SaveCommandRoute, print_layout, resolve_save_command_route};
+use crate::workspace::save_editing::route::{SaveCommandRoute, resolve_save_command_route};
+use super::layout::print_layout;
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, inspect_save_file, print_json_report};
 
 pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -69,18 +70,9 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
         info.bytes,
         if info.checksum_ok { "ok" } else { "mismatch" }
     );
-    println!("version: {:#010x}", info.version);
-    if let Some(money) = info.money
+    for (label, value) in info.facts.lines()
     {
-        println!("money: ${money}");
-    }
-    if let Some(missions) = info.mission_count
-    {
-        println!("missions: {missions}");
-    }
-    if let Some(address) = info.on_mission_address
-    {
-        println!("on-mission variable address: {address:#010x}");
+        println!("{label}: {value}");
     }
     for note in &info.confidence
     {

@@ -1,0 +1,57 @@
+//! Where the checklist's items are in the game's world, by the game's own files.
+
+use crate::save_layout::AnnotatedLayout;
+use crate::world_map::{ChecklistPlaces, PlayerPlace};
+use super::schema::ProgressLayout;
+
+/// Where an item is in the game's world.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KnownPlace
+{
+    /// The district, by the name the game shows.
+    pub area: Option<String>,
+    /// How far it is from where the player saved.
+    pub distance: Option<f64>,
+}
+
+/// The items of a checklist where the game's files put them.
+#[derive(Clone, Debug, Default)]
+pub struct PlacedItems
+{
+    /// Category by category, one entry for each item.
+    pub places: Vec<Vec<Option<KnownPlace>>>,
+    /// Where the player goes on in the save.
+    pub players: Vec<PlayerPlace>,
+}
+
+impl PlacedItems
+{
+    pub fn of(places: &ChecklistPlaces, progress: &ProgressLayout, annotated: &AnnotatedLayout) -> Self
+    {
+        let players = places.players(progress, annotated);
+        let by_item = places.by_item();
+        let of_category = |category: &super::schema::ProgressCategory| {
+            return category
+                .items
+                .iter()
+                .map(|item| {
+                    let marker = by_item.get(&(category.id.as_str(), item.id.as_str()))?;
+                    let distance = marker.world.and_then(|world| return distance_to_nearest(&players, world));
+                    return Some(KnownPlace { area: marker.area.clone(), distance });
+                })
+                .collect();
+        };
+        return Self { places: progress.categories.iter().map(of_category).collect(), players };
+    }
+}
+
+fn distance_to_nearest(players: &[PlayerPlace], [x, y]: [f64; 2]) -> Option<f64>
+{
+    return players
+        .iter()
+        .map(|player| {
+            let [across, along] = player.world;
+            return (x - across).hypot(y - along);
+        })
+        .min_by(f64::total_cmp);
+}

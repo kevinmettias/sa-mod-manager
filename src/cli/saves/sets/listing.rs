@@ -148,26 +148,12 @@ pub(in crate::cli) fn show_save_set(game_root: &std::path::Path, name: &str, jso
         }
         if let Some(metadata) = &revision.save_metadata
         {
+            let described: Vec<String> =
+                metadata.name.clone().into_iter().chain([metadata.facts.summary()]).filter(|part| return !part.is_empty()).collect();
             println!(
-                "    save: {}{}{}{}",
-                metadata
-                    .name
-                    .as_deref()
-                    .map(|name| format!("{name}, "))
-                    .unwrap_or_default(),
-                metadata
-                    .money
-                    .map(|money| format!("${money}, "))
-                    .unwrap_or_default(),
-                metadata
-                    .missions
-                    .map(|missions| format!("{missions} mission(s)"))
-                    .unwrap_or_default(),
-                if metadata.checksum_ok {
-                    ""
-                } else {
-                    " (checksum mismatch)"
-                }
+                "    save: {}{}",
+                described.join(", "),
+                if metadata.checksum_ok { "" } else { " (checksum mismatch)" }
             );
         }
     }

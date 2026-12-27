@@ -8,6 +8,7 @@ const FORMATS: &[ArchiveFormat] = &[ArchiveFormat {
     recognises: is_packfile,
     list: |archive| return list_packfile(&mut archive.reader),
     plan: |archive, edits| return plan_packfile_edits(&mut archive.reader, edits),
+    remove: None,
 }];
 
 pub(super) fn answer(request: &Value) -> Value

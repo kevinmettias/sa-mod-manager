@@ -1,5 +1,6 @@
 //! `saves dump`: print a save file's blocks, as fields or hex.
 
+use crate::workspace::shown_save_value;
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, read_save, print_json_report, dump_save};
 
 pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -85,52 +86,9 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
         dump.size,
         if dump.checksum_ok { "ok" } else { "mismatch" }
     );
-    if let Some(header) = &dump.header
+    for (section, value) in dump.sections.entries()
     {
-        println!(
-            "version: {:#010x} ({}), name: {}",
-            header.version, header.version_bytes, header.save_name
-        );
-        println!(
-            "clock: month {} day {} {:02}:{:02}, weather {}",
-            header.month, header.day, header.hour, header.minute, header.weather
-        );
-    }
-    if let Some(info) = &dump.player_info
-    {
-        println!("money: ${}", info.money);
-    }
-    if let Some(script) = &dump.script
-    {
-        println!(
-            "script: {} mission(s), {} thread(s), {} global(s)",
-            script.mission_count, script.thread_count, script.global_count
-        );
-    }
-    if let Some(stats) = &dump.stats
-    {
-        println!(
-            "stats: {} float, {} int, last mission {}",
-            stats.float_stats.len(),
-            stats.int_stats.len(),
-            stats.last_mission
-        );
-    }
-    if let Some(tags) = &dump.tags
-    {
-        println!(
-            "tags: {} total, {} fully painted, {} unpainted",
-            tags.count, tags.fully_painted, tags.unpainted
-        );
-    }
-    if let Some(jumps) = &dump.stunt_jumps
-    {
-        println!(
-            "stunt jumps: {}/{} completed, {} found",
-            jumps.completed.len(),
-            jumps.count,
-            jumps.found.len()
-        );
+        print_section(section, value);
     }
     println!("blocks:");
     for entry in &dump.blocks
@@ -149,4 +107,19 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
         println!("  note: {note}");
     }
     return Ok(());
+}
+
+/// Print one section: a value on its line, an object as its values in words.
+fn print_section(name: &str, value: &serde_json::Value)
+{
+    let Some(fields) = value.as_object() else
+    {
+        println!("{name}: {}", shown_save_value(value));
+        return;
+    };
+    let shown: Vec<String> = fields
+        .iter()
+        .map(|(field, value)| return format!("{field} {}", shown_save_value(value)))
+        .collect();
+    println!("{name}: {}", shown.join(", "));
 }

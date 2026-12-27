@@ -27,7 +27,6 @@ pub(super) const NAME_BYTES: usize = 24;
 /// Bound the directory read so a corrupt count cannot allocate unbounded memory.
 pub(super) const MAX_ENTRIES: u32 = 1_000_000;
 
-pub(super) const COPY_BUFFER_BYTES: usize = 1024 * 1024;
 
 /// `None` when the field runs past the end of `bytes`.
 pub(super) fn u16_le(bytes: &[u8], offset: usize) -> Option<u16>

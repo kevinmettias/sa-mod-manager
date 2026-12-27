@@ -71,3 +71,6 @@ fn render_inventory(game_root: &Path, layout: Option<&CleoLayout>)
     print_cleo_config(layout);
     print_cleo_log_diagnostics(layout);
 }
+
+#[cfg(test)]
+mod tests;

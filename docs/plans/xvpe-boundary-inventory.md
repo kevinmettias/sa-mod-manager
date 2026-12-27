@@ -13,16 +13,16 @@ out.
 
 | Area | Why it stays |
 |---|---|
-| `src/game.rs`, `src/game/`, game adapter strategy modules | Executable names, variants, install detection, game-version detection |
-| `src/workspace/game/` | Per-adapter launch/save/placement strategies |
-| `src/workspace/save_inspect.rs` | GTA SA save layout, checksum, semantic fields |
-| `src/workspace/asset_inspect.rs` | GTA SA VER2 IMG layout and transformations |
-| `src/workspace/bootstrap*.rs` game data | ModLoader/CLEO/runtime-layer file conventions |
-| `src/workspace/cleo_deps/`, `special_k.rs` | CLEO and SA ecosystem diagnostics |
-| `src/workspace/modloader_priority.rs`, `modloader*` | ModLoader ecosystem conventions |
-| `src/workspace/game_compat.rs`, `src/workspace/compatibility*` | Per-game compatibility and catalogs |
-| `src/planning` game rules | Placement, load order and conflict semantics per adapter |
-| Ecosystem manifest readers in `src/parsing/package_metadata.rs` (Fabric, Forge/NeoForge, Fluffy `modinfo.ini`) and Bethesda plugin headers | A game's or engine's mod-ecosystem format (MM-D7); registered through G1's reader contract. The XVPE copies landed early are frozen (C4) |
+| `crates/sa-mod-manager-engine/src/game.rs`, `crates/sa-mod-manager-engine/src/game/`, game adapter strategy modules | Executable names, variants, install detection, game-version detection |
+| `crates/sa-mod-manager-engine/src/workspace/game/` | Per-adapter launch/save/placement strategies |
+| `crates/sa-mod-manager-engine/src/workspace/save_inspect.rs` | GTA SA save layout, checksum, semantic fields |
+| `packages/<package>` with the `archive_format` operation | Archive layouts (IMG, RPF, VPP) and how a changed archive is put together |
+| `crates/sa-mod-manager-engine/src/workspace/bootstrap*.rs` game data | ModLoader/CLEO/runtime-layer file conventions |
+| `crates/sa-mod-manager-engine/src/workspace/cleo_deps/`, `special_k.rs` | CLEO and SA ecosystem diagnostics |
+| `crates/sa-mod-manager-engine/src/workspace/modloader_priority.rs`, `modloader*` | ModLoader ecosystem conventions |
+| `crates/sa-mod-manager-engine/src/workspace/game_compat.rs`, `crates/sa-mod-manager-engine/src/workspace/compatibility*` | Per-game compatibility and catalogs |
+| `crates/sa-mod-manager-engine/src/planning` game rules | Placement, load order and conflict semantics per adapter |
+| Ecosystem manifest readers in `crates/sa-mod-manager-engine/src/parsing/package_metadata.rs` (Fabric, Forge/NeoForge, Fluffy `modinfo.ini`) and Bethesda plugin headers | A game's or engine's mod-ecosystem format (MM-D7); registered through G1's reader contract. The XVPE copies landed early are frozen (C4) |
 | Engine/developer crates (for example RAGE for GTA IV and V) | Logic two games share, written once (MM-D7, step M4) |
 | Game-specific fixtures/tests | Saves, IMG/RPF/VPP, profiles, bootstrap, versions, legacy identities (M0) |
 | Game-specific UI content/actions | Only the content rendered through the host's adapter surface |
@@ -32,31 +32,31 @@ out.
 | Area | Target |
 |---|---|
 | `crates/sa-mod-manager-{content-identity,file-system,record-log}` | Existing XVPE contracts/backends; the whole-record journal is `xvpe-record-journal` |
-| `src/platform/process.rs` (`Tool`) | XVPE byte-stream process session, once it exists (MM-D11); deleted, never moved into an adapter |
-| `src/reporting/atomic.rs`, `files.rs`, JSON/text helpers | XVPE file-system/content mechanisms |
-| `src/workspace/transaction.rs` | XVPE transaction/journal/locking mechanism (Phase 1; no game references) |
-| `src/parsing/documents.rs`, `readme_markers.rs`, `src/workspace/readme_scan.rs` | XVPE document reading (MM-D8); per-game phrases and paths are G2 data |
-| `src/workspace/import.rs`, `foreign.rs`, `external_order.rs`, `vortex.rs`, `src/parsing/loot.rs` | XVPE importers of other tools' state (MM-D9); `vortex.rs`'s game references become G1/G2 data |
-| `src/workspace/emulator.rs` | XVPE runtime bridge (Phase 2.6; no game references) |
-| `src/workspace/content_identity.rs`, `content_store.rs`, `provenance.rs` | XVPE identity/content-store mechanisms (raw SHA retained where external) |
-| `src/workspace/save_sets.rs` | XVPE generic save-history/content-store domain, with game metadata via adapter |
-| `src/workspace/experiment.rs` | XVPE research contracts (environment/experiment/execution/evidence) |
-| `src/workspace/operation.rs` | XVPE typed-operation lifecycle |
-| `src/workspace/runtime_bridge.rs` | XVPE cooperative runtime-bridge mechanism; game save roots stay adapter-side |
-| `src/workspace/storefront.rs`, `update_*`, `dependencies.rs` | XVPE provider/storefront contracts; game domains/metadata adapter-side |
-| `src/workspace/cow.rs`, `vfs_*`, deployment engines | XVPE deployment mechanisms; game placement rules adapter-side |
-| `src/workspace/preflight.rs`, `completion_gate.rs`, `doctor.rs` frameworks | XVPE generic gates/diagnostics; game checks adapter-side |
-| `src/workspace/trash.rs`, `gc.rs`, retention | XVPE generic state retention |
-| `src/workspace/profiles/`, profile bundle/patch machinery | XVPE profile/config mechanism; game config targets adapter-side |
-| `src/model/{profile,package,install,rules}` generic types | XVPE contracts; game-specific target kinds remain adapter |
-| `src/parsing/{archive*,package*,config,version,text_encoding}` generic parsing | XVPE package/format mechanisms; game formats and ecosystem manifest readers stay adapter-side |
+| `crates/sa-mod-manager-engine/src/platform/process.rs` (`Tool`) | XVPE byte-stream process session, once it exists (MM-D11); deleted, never moved into an adapter |
+| `crates/sa-mod-manager-engine/src/reporting/atomic.rs`, `files.rs`, JSON/text helpers | XVPE file-system/content mechanisms |
+| `crates/sa-mod-manager-engine/src/workspace/transaction.rs` | XVPE transaction/journal/locking mechanism (Phase 1; no game references) |
+| `crates/sa-mod-manager-engine/src/parsing/documents.rs`, `readme_markers.rs`, `crates/sa-mod-manager-engine/src/workspace/readme_scan.rs` | XVPE document reading (MM-D8); per-game phrases and paths are G2 data |
+| `crates/sa-mod-manager-engine/src/workspace/import.rs`, `foreign.rs`, `external_order.rs`, `vortex.rs`, `crates/sa-mod-manager-engine/src/parsing/loot.rs` | XVPE importers of other tools' state (MM-D9); `vortex.rs`'s game references become G1/G2 data |
+| `crates/sa-mod-manager-engine/src/workspace/emulator.rs` | XVPE runtime bridge (Phase 2.6; no game references) |
+| `crates/sa-mod-manager-engine/src/workspace/content_identity.rs`, `content_store.rs`, `provenance.rs` | XVPE identity/content-store mechanisms (raw SHA retained where external) |
+| `crates/sa-mod-manager-engine/src/workspace/save_sets.rs` | XVPE generic save-history/content-store domain, with game metadata via adapter |
+| `crates/sa-mod-manager-engine/src/workspace/experiment.rs` | XVPE research contracts (environment/experiment/execution/evidence) |
+| `crates/sa-mod-manager-engine/src/workspace/operation.rs` | XVPE typed-operation lifecycle |
+| `crates/sa-mod-manager-engine/src/workspace/runtime_bridge.rs` | XVPE cooperative runtime-bridge mechanism; game save roots stay adapter-side |
+| `crates/sa-mod-manager-engine/src/workspace/storefront.rs`, `update_*`, `dependencies.rs` | XVPE provider/storefront contracts; game domains/metadata adapter-side |
+| `crates/sa-mod-manager-engine/src/workspace/cow.rs`, `vfs_*`, deployment engines | XVPE deployment mechanisms; game placement rules adapter-side |
+| `crates/sa-mod-manager-engine/src/workspace/preflight.rs`, `completion_gate.rs`, `doctor.rs` frameworks | XVPE generic gates/diagnostics; game checks adapter-side |
+| `crates/sa-mod-manager-engine/src/workspace/trash.rs`, `gc.rs`, retention | XVPE generic state retention |
+| `crates/sa-mod-manager-engine/src/workspace/profiles/`, profile bundle/patch machinery | XVPE profile/config mechanism; game config targets adapter-side |
+| `crates/sa-mod-manager-engine/src/model/{profile,package,install,rules}` generic types | XVPE contracts; game-specific target kinds remain adapter |
+| `crates/sa-mod-manager-engine/src/parsing/{archive*,package*,config,version,text_encoding}` generic parsing | XVPE package/format mechanisms; game formats and ecosystem manifest readers stay adapter-side |
 
 ## Moves to the XVPE product host
 
 | Area | Target |
 |---|---|
-| `src/main.rs`, `src/lib.rs` composition, `src/cli/`, `src/ui/` shell | XVPE mod-manager host (CLI/UI/orchestration) |
-| `src/settings/` generic settings UI/CLI | Host, unless a setting names a game |
+| `src/main.rs`, `src/lib.rs` composition, `src/cli/`, `crates/sa-mod-manager-desktop/src/` shell | XVPE mod-manager host (CLI/UI/orchestration) |
+| `crates/sa-mod-manager-engine/src/settings/` generic settings UI/CLI | Host, unless a setting names a game |
 | Generic support-bundle/reporting/status presentation | Host |
 | Adapter registry/composition | Host consumes adapter crates via a contract |
 

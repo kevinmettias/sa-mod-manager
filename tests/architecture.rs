@@ -1,12 +1,15 @@
-//! Architectural boundaries that are easy to erode and cheap to check:
-//! the engine modules must not depend on the UI or CLI layers, the
-//! extracted XVPE crates must not depend on the application, no two tests
-//! share a fixture folder, and no module is spliced together from fragments
-//! named by their position.
+//! Architectural boundaries that are easy to erode and cheap to check: which
+//! crate may use which, that no code names a game, that no two tests share a
+//! fixture folder, and that no module is spliced together from fragments named
+//! by their position.
+
+#[path = "architecture/program_layers.rs"]
+mod program_layers;
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use self::program_layers::{lines_of_the_program, words_of_code};
 
 fn files_under(root: &Path) -> Vec<PathBuf>
 {
@@ -39,183 +42,31 @@ fn rust_files(root: &Path) -> Vec<PathBuf>
         .collect();
 }
 
-fn assert_no_token(directory: &str, token: &str)
+/// Every source file of the program by its path below `root`: the command line
+/// in `src`, and the crates it stands on. The crates of single games and tools
+/// are built into the packages' modules and are not among them.
+fn program_files(root: &Path) -> BTreeMap<String, PathBuf>
 {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    for file in rust_files(&root.join(directory))
-    {
-        let text = fs::read_to_string(&file).expect("read source file");
-        assert!(
-            !text.contains(token),
-            "{} references `{token}`; engine code must not depend on that layer",
-            file.display()
-        );
-    }
+    let crates = ["foundation", "packages", "engine", "desktop"];
+    return crates
+        .iter()
+        .map(|part| return root.join(format!("crates/sa-mod-manager-{part}/src")))
+        .chain(std::iter::once(root.join("src")))
+        .flat_map(|folder| return rust_files(&folder))
+        .map(|file| {
+            let relative = file.strip_prefix(root).expect("a file under the repository");
+            return (relative.to_string_lossy().replace('\\', "/"), file);
+        })
+        .collect();
 }
 
-
-#[test]
-fn engine_modules_do_not_depend_on_the_ui()
+/// Whether only a test build has the file.
+fn is_test_file(path: &str) -> bool
 {
-    for directory in engine_modules_do_not_depend_on_the_ui_cases()
-    {
-        assert_no_token(directory, "crate::ui");
-        assert_no_token(directory, "use eframe");
-        assert_no_token(directory, "eframe::");
-        assert_no_token(directory, "use egui");
-        assert_no_token(directory, "egui::");
-    }
-}
-
-
-
-/// Cases for `engine_modules_do_not_depend_on_the_ui`, declared apart from the logic that reads them.
-fn engine_modules_do_not_depend_on_the_ui_cases() -> Vec<&'static str>
-{
-    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
-}
-#[test]
-fn engine_modules_do_not_depend_on_the_cli()
-{
-    for directory in engine_modules_do_not_depend_on_the_cli_cases()
-    {
-        assert_no_token(directory, "crate::cli");
-    }
-}
-
-
-/// Cases for `engine_modules_do_not_depend_on_the_cli`, declared apart from the logic that reads them.
-fn engine_modules_do_not_depend_on_the_cli_cases() -> Vec<&'static str>
-{
-    return vec!["src/workspace", "src/planning", "src/parsing", "src/model"];
-}
-
-#[test]
-fn project_local_crates_do_not_depend_on_the_application()
-{
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let workspace = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo.toml");
-    for name in project_local_crates_do_not_depend_on_the_application_cases()
-    {
-        let member = format!("crates/{name}");
-        assert!(
-            workspace.contains(&member),
-            "{member} is not a workspace member"
-        );
-        let manifest = fs::read_to_string(root.join(&member).join("Cargo.toml"))
-            .expect("read crate manifest");
-        assert!(
-            !manifest.lines().any(|line| {
-                let line = line.trim_start();
-                line == "sa-mod-manager"
-                    || line == "[dependencies.sa-mod-manager]"
-                    || line.starts_with("sa-mod-manager = ")
-            }),
-            "{name} must not depend on the application crate"
-        );
-    }
-    assert!(
-        !workspace.contains("sa-mod-manager-subprocess-execution"),
-        "the subprocess primitive moved into src/platform/process.rs and must not remain a workspace dependency"
-    );
-}
-
-
-/// Workspace crates the core may depend on unconditionally: generic engines and
-/// primitives that name no game, tool or official codec.
-const GENERIC_WORKSPACE_DEPENDENCIES: [&str; 5] = [
-    "sa-mod-manager-content-identity",
-    "sa-mod-manager-file-system",
-    "sa-mod-manager-record-log",
-    "sa-mod-manager-plugin-contract",
-    "sa-mod-manager-plugin-host",
-];
-
-/// Game/tool-specific workspace crates bound to an opt-out Cargo feature. The
-/// manifest itself is the boundary: a generic core build can leave every one
-/// of these out, so the core source must stay compilable without them.
-#[test]
-fn game_specific_host_crates_are_optional_and_feature_bound()
-{
-    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let manifest_text = fs::read_to_string(root.join("Cargo.toml")).expect("read Cargo.toml");
-    let manifest: toml::Table = toml::from_str(&manifest_text).expect("parse Cargo.toml");
-    let dependencies = manifest
-        .get("dependencies")
-        .and_then(toml::Value::as_table)
-        .expect("dependencies table");
-    let features = manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .expect("features table");
-    let default = features
-        .get("default")
-        .and_then(toml::Value::as_array)
-        .expect("default feature list");
-    let mut feature_dep_names: Vec<&str> = Vec::new();
-    for (_name, value) in features
-    {
-        let Some(entries) = value.as_array() else
-        {
-            continue;
-        };
-        for entry in entries
-        {
-            if let Some(dep) = entry.as_str().and_then(|text| text.strip_prefix("dep:"))
-            {
-                feature_dep_names.push(dep);
-            }
-        }
-    }
-    for (crate_name, dependency) in dependencies
-    {
-        let path = dependency
-            .get("path")
-            .and_then(toml::Value::as_str)
-            .unwrap_or("");
-        if path != format!("crates/{crate_name}")
-        {
-            continue;
-        }
-        let optional = dependency
-            .get("optional")
-            .and_then(toml::Value::as_bool)
-            .unwrap_or(false);
-        if optional
-        {
-            assert!(
-                feature_dep_names.contains(&crate_name.as_str()),
-                "{crate_name} is optional but no feature binds `dep:{crate_name}`"
-            );
-        }
-        else
-        {
-            assert!(
-                GENERIC_WORKSPACE_DEPENDENCIES.contains(&crate_name.as_str()),
-                "{crate_name} is a game/tool-specific workspace crate but is an unconditional dependency"
-            );
-        }
-    }
-    assert!(
-        default.is_empty(),
-        "default features must stay empty; package data and plugin modules own domain behavior"
-    );
-    for package_driven in [
-        "cleo-runtime",
-        "game-doctors",
-        "game-support",
-        "gta-sa-save",
-        "special-k",
-    ]
-    {
-        assert!(
-            !default
-                .iter()
-                .filter_map(toml::Value::as_str)
-                .any(|feature| feature == package_driven),
-            "default features must not compile `{package_driven}`; package modules and data own it"
-        );
-    }
+    return path.contains("/tests/")
+        || path.contains("/test_support")
+        || path.ends_with("/tests.rs")
+        || path.ends_with("_tests.rs");
 }
 
 /// Compiled fallback options are explicit package manifest declarations; only
@@ -257,11 +108,6 @@ fn compiled_fallback_flags_live_in_package_manifests()
     }
 }
 
-/// Cases for `project_local_crates_do_not_depend_on_the_application`, declared apart from the logic that reads them.
-fn project_local_crates_do_not_depend_on_the_application_cases() -> Vec<&'static str>
-{
-    return vec!["sa-mod-manager-content-identity", "sa-mod-manager-file-system", "sa-mod-manager-record-log", "sa-mod-manager-archive-plan", "sa-mod-manager-rage-package", "sa-mod-manager-gta-v-codec", "sa-mod-manager-gta-sa-codec", "sa-mod-manager-volition-codecs", "sa-mod-manager-plugin-host", "sa-mod-manager-cleo-deps", "sa-mod-manager-cleo-diagnostics", "sa-mod-manager-cleo-runtime", "sa-mod-manager-modloader-ini", "sa-mod-manager-gta-sa-version", "sa-mod-manager-gta-sa-img", "sa-mod-manager-gta-sa-save", "sa-mod-manager-gta-iv-save", "sa-mod-manager-script-logs", "sa-mod-manager-game-doctors", "sa-mod-manager-gta-sa-readme", "sa-mod-manager-special-k", "sa-mod-manager-wasm-codec-guest",];
-}
 #[test]
 fn no_two_tests_share_a_fixture_folder_name()
 {
@@ -271,7 +117,7 @@ fn no_two_tests_share_a_fixture_folder_name()
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut first_use: BTreeMap<String, PathBuf> = BTreeMap::new();
     let mut shared = Vec::new();
-    for file in rust_files(&root.join("src")).into_iter().chain(rust_files(&root.join("tests")))
+    for file in program_files(root).into_values().chain(rust_files(&root.join("tests")))
     {
         let text = fs::read_to_string(&file).expect("read source file");
         for name in fixture_folder_names(&text)
@@ -362,11 +208,11 @@ fn no_source_text_is_double_encoded()
 fn deliberate_double_encoded_cases() -> Vec<(&'static str, &'static str)>
 {
     return vec![
-        ("src/workspace/package_repair.rs", "\u{c3}\u{a7}"),
-        ("src/workspace/package_repair.rs", "\u{c3}\u{a3}"),
-        ("src/workspace/display_meta.rs", "\u{c3}\u{90}"),
-        ("src/workspace/display_meta.rs", "\u{c3}\u{2018}"),
-        ("src/workspace/display_meta.rs", "\u{c3}\u{192}"),
+        ("crates/sa-mod-manager-engine/src/workspace/package_repair.rs", "\u{c3}\u{a7}"),
+        ("crates/sa-mod-manager-engine/src/workspace/package_repair.rs", "\u{c3}\u{a3}"),
+        ("crates/sa-mod-manager-engine/src/workspace/display_meta.rs", "\u{c3}\u{90}"),
+        ("crates/sa-mod-manager-engine/src/workspace/display_meta.rs", "\u{c3}\u{2018}"),
+        ("crates/sa-mod-manager-engine/src/workspace/display_meta.rs", "\u{c3}\u{192}"),
     ];
 }
 
@@ -466,12 +312,22 @@ const CAPABILITY_FORBIDDEN_TOKENS: [&str; 11] = [
     "volition",
 ];
 
+/// The tests of the codecs and packages this repository ships, and the word list a checker
+/// of vocabulary reads.
+const FILES_THAT_NAME_A_GAME: [&str; 3] = ["adapter_codecs", "declared_names.rs", "test_support"];
+
 /// Names of one game's loaders, which only package data and plugins hold.
 const CAPABILITY_LOADER_TOKENS: [&str; 3] = ["cleo", "modloader", "mod loader"];
 
-/// Files that still spell one: a field or value of a published package file,
-/// or an example of what a package may write there.
-const FILES_WITH_LOADER_TOKENS: [&str; 3] = ["adopt.rs", "compatibility.rs", "placement.rs"];
+/// Files that still spell one: a field or value of a published package file.
+const FILES_WITH_LOADER_TOKENS: [&str; 6] = [
+    "model/kinds.rs",
+    "package_store/adopt.rs",
+    "package_store/compatibility.rs",
+    "package_store/placement.rs",
+    "strategies/conflict.rs",
+    "strategies/load_order.rs",
+];
 
 /// Lowercase text with every run of punctuation or whitespace folded to one
 /// space and padded at both ends, so whole-word tokens can be matched.
@@ -507,15 +363,15 @@ fn normalized_words(text: &str) -> String
 fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut files = rust_files(&root.join("src").join("capabilities"));
-    let facade = root.join("src").join("capabilities.rs");
-    if facade.is_file()
-    {
-        files.push(facade);
-    }
+    let files = rust_files(&root.join("crates/sa-mod-manager-packages/src"));
     assert!(!files.is_empty(), "capability engine sources were not found");
     for file in files
     {
+        let path = file.to_string_lossy().replace('\\', "/");
+        if FILES_THAT_NAME_A_GAME.iter().any(|name| return path.contains(name))
+        {
+            continue;
+        }
         let text = fs::read_to_string(&file).expect("read capability source");
         let normalized = normalized_words(&text);
         for token in CAPABILITY_FORBIDDEN_TOKENS
@@ -529,7 +385,7 @@ fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
         }
         for (index, line) in text.lines().enumerate()
         {
-            if line.contains("adapter_codecs") && !line.contains("CodecSet")
+            if line.contains("adapter_codecs") && !line.contains("CodecSet") && !line.contains("mod adapter_codecs")
             {
                 panic!(
                     "{}:{} reaches adapter_codecs outside the registry type",
@@ -544,23 +400,26 @@ fn capability_engines_name_no_game_and_reach_codecs_only_through_the_registry()
 #[test]
 fn capability_engines_leave_loader_names_to_packages()
 {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src").join("capabilities");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/sa-mod-manager-packages/src");
     for file in rust_files(&root)
     {
         let path = file.to_string_lossy().replace('\\', "/");
-        let is_listed = FILES_WITH_LOADER_TOKENS.iter().any(|name| path.ends_with(&format!("/package_store/{name}")));
-        if is_listed || path.contains("/tests/") || path.ends_with("/tests.rs")
+        let is_listed = FILES_WITH_LOADER_TOKENS.iter().any(|name| path.ends_with(&format!("/src/{name}")));
+        if is_listed || is_test_file(&path)
         {
             continue;
         }
         let text = fs::read_to_string(&file).expect("read capability source");
-        let normalized = normalized_words(&text);
-        for token in CAPABILITY_LOADER_TOKENS
+        for (number, line) in lines_of_the_program(&text)
         {
-            assert!(
-                !normalized.contains(&format!(" {token} ")),
-                "{path} names `{token}`; a loader's name belongs in its game's package"
-            );
+            let words = words_of_code(line);
+            for token in CAPABILITY_LOADER_TOKENS
+            {
+                assert!(
+                    !words.contains(&format!(" {token} ")),
+                    "{path}:{number} names `{token}`; a loader's name belongs in its game's package"
+                );
+            }
         }
     }
 }
@@ -843,7 +702,7 @@ fn bundled_package_plugins_use_checked_in_wasm_modules()
     package_dirs.sort();
     for directory in &package_dirs
     {
-        for (manifest_name, section_name) in [("plugins.toml", "plugin"), ("codecs.toml", "builtin"), ("codecs.toml", "codec")]
+        for (manifest_name, section_name) in [("plugins.toml", "plugin"), ("codecs.toml", "codec")]
         {
             let manifest_path = directory.join(manifest_name);
             if !manifest_path.is_file()
@@ -898,7 +757,6 @@ fn bundled_package_plugins_use_checked_in_wasm_modules()
                 {
                     let capabilities = table
                         .get("operations")
-                        .or_else(|| return table.get("capabilities"))
                         .and_then(toml::Value::as_array)
                         .expect("codec entry has operations");
                     assert!(!capabilities.is_empty(), "codec entry in {} has no operations", manifest_path.display());
@@ -929,7 +787,8 @@ fn strategy_selection_types_stay_package_extensible()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for relative in [
-        "src/game_strategies",
+        "crates/sa-mod-manager-engine/src/game_strategies",
+        "crates/sa-mod-manager-packages/src/strategies",
     ]
     {
         for file in rust_files(&root.join(relative))
@@ -991,14 +850,9 @@ fn every_plugin_operation_is_dispatched_by_production_source()
     }
     assert!(!variants.is_empty(), "the plugin operation enum declares no variants");
     let mut dispatched: Vec<String> = Vec::new();
-    for file in rust_files(&root.join("src"))
+    for (relative, file) in program_files(root)
     {
-        let relative = file
-            .strip_prefix(root)
-            .expect("source under repository")
-            .to_string_lossy()
-            .replace('\\', "/");
-        if relative == "src/capabilities/plugin_operations.rs"
+        if relative == "crates/sa-mod-manager-packages/src/plugin_operations.rs"
             || relative.ends_with("/tests.rs")
             || relative.ends_with("_tests.rs")
             || relative.contains("/tests/")
@@ -1034,31 +888,31 @@ fn every_plugin_operation_is_dispatched_by_production_source()
 }
 
 /// The code that decides a deployment's entry order and winners.
-const DEPLOYMENT_AUTHORITY: &str = "src/planning/profile_deployment";
+const DEPLOYMENT_AUTHORITY: &str = "crates/sa-mod-manager-engine/src/planning/profile_deployment";
 
 /// Files that compare the stored load-order numbers to list, edit, export or
 /// hash the user's own order. What a run deploys comes from the authority.
 const USER_ORDER_FILES: [&str; 13] = [
-    "src/ui/widgets.rs",
-    "src/workspace/compat/manual_steps/path_collisions.rs",
-    "src/workspace/declared_dependencies/satisfy.rs",
-    "src/workspace/external_order/profile_export.rs",
-    "src/workspace/external_order/profile_import.rs",
-    "src/workspace/integrity.rs",
-    "src/workspace/membership.rs",
-    "src/workspace/profile_diff/membership.rs",
-    "src/workspace/profile_diff/relative_order.rs",
-    "src/workspace/profiles/mod_addition.rs",
-    "src/workspace/profiles/show.rs",
-    "src/workspace/separators.rs",
-    "src/workspace/state_report.rs",
+    "crates/sa-mod-manager-desktop/src/widgets.rs",
+    "crates/sa-mod-manager-engine/src/workspace/compat/manual_steps/path_collisions.rs",
+    "crates/sa-mod-manager-engine/src/workspace/declared_dependencies/satisfy.rs",
+    "crates/sa-mod-manager-engine/src/workspace/external_order/profile_export.rs",
+    "crates/sa-mod-manager-engine/src/workspace/external_order/profile_import.rs",
+    "crates/sa-mod-manager-engine/src/workspace/integrity.rs",
+    "crates/sa-mod-manager-engine/src/workspace/membership.rs",
+    "crates/sa-mod-manager-engine/src/workspace/profile_diff/membership.rs",
+    "crates/sa-mod-manager-engine/src/workspace/profile_diff/relative_order.rs",
+    "crates/sa-mod-manager-engine/src/workspace/profiles/mod_addition.rs",
+    "crates/sa-mod-manager-engine/src/workspace/profiles/show.rs",
+    "crates/sa-mod-manager-engine/src/workspace/separators.rs",
+    "crates/sa-mod-manager-engine/src/workspace/state_report.rs",
 ];
 
 /// Files that read the stored winner rules to show or check what the user wrote.
 const STORED_RULE_FILES: [&str; 3] = [
-    "src/ui/views/run_tab/file_winners.rs",
-    "src/workspace/preflight/profile_pass.rs",
-    "src/workspace/profiles/show.rs",
+    "crates/sa-mod-manager-desktop/src/views/run_tab/file_winners.rs",
+    "crates/sa-mod-manager-engine/src/workspace/preflight/profile_pass.rs",
+    "crates/sa-mod-manager-engine/src/workspace/profiles/show.rs",
 ];
 
 /// One authority answers which entries a profile deploys, in what order, and
@@ -1070,13 +924,8 @@ fn only_the_deployment_authority_orders_entries_and_reads_stored_winners()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut strays = Vec::new();
-    for file in rust_files(&root.join("src"))
+    for (relative, file) in program_files(root)
     {
-        let relative = file
-            .strip_prefix(root)
-            .expect("source under repository")
-            .to_string_lossy()
-            .replace('\\', "/");
         let is_test = relative.contains("/tests/") || relative.ends_with("/tests.rs") || relative.ends_with("_tests.rs");
         if is_test || relative.starts_with(DEPLOYMENT_AUTHORITY)
         {
@@ -1103,20 +952,20 @@ fn only_the_deployment_authority_orders_entries_and_reads_stored_winners()
 /// The operations that change files or decide what a launch shows the game,
 /// with the function each starts in.
 const OPERATIONS_ON_ONE_PACKAGE_SET: [(&str, &str); 13] = [
-    ("src/planning/apply.rs", "apply_install_plan_with_overrides"),
-    ("src/planning/manual_edit.rs", "rewrite_game_file_journaled"),
-    ("src/planning/rollback.rs", "rollback_journal_with_options"),
-    ("src/planning/run/materialization.rs", "materialize_profile_for_run_preflighted_with_force"),
-    ("src/planning/run/materialization.rs", "materialize_profile_for_run_inner"),
-    ("src/planning/run/prepare.rs", "prepare_run"),
-    ("src/workspace/preflight.rs", "preflight_profile"),
-    ("src/workspace/cow/build.rs", "build_environment_with_options_and_progress"),
-    ("src/workspace/cow/rebuild.rs", "rebuild_environment_with_options_and_progress"),
-    ("src/workspace/cow/modloader_refresh.rs", "refresh_environment_modloader"),
-    ("src/workspace/vfs_plan/profile_mounts.rs", "collect_vfs_mount_plan"),
-    ("src/workspace/vfs_engine/profile_launch.rs", "launch_profile_via_vfs"),
+    ("crates/sa-mod-manager-engine/src/planning/apply.rs", "apply_install_plan_with_overrides"),
+    ("crates/sa-mod-manager-engine/src/planning/manual_edit.rs", "rewrite_game_file_journaled"),
+    ("crates/sa-mod-manager-engine/src/planning/rollback.rs", "rollback_journal_with_options"),
+    ("crates/sa-mod-manager-engine/src/planning/run/materialization.rs", "materialize_profile_for_run_preflighted_with_force"),
+    ("crates/sa-mod-manager-engine/src/planning/run/materialization.rs", "materialize_profile_for_run_inner"),
+    ("crates/sa-mod-manager-engine/src/planning/run/prepare.rs", "prepare_run"),
+    ("crates/sa-mod-manager-engine/src/workspace/preflight.rs", "preflight_profile"),
+    ("crates/sa-mod-manager-engine/src/workspace/cow/build.rs", "build_environment_with_options_and_progress"),
+    ("crates/sa-mod-manager-engine/src/workspace/cow/rebuild.rs", "rebuild_environment_with_options_and_progress"),
+    ("crates/sa-mod-manager-engine/src/workspace/cow/modloader_refresh.rs", "refresh_environment_modloader"),
+    ("crates/sa-mod-manager-engine/src/workspace/vfs_plan/profile_mounts.rs", "collect_vfs_mount_plan"),
+    ("crates/sa-mod-manager-engine/src/workspace/vfs_engine/profile_launch.rs", "launch_profile_via_vfs"),
     // Its worker threads each hold the set of the thread that starts them.
-    ("src/planning/copy_journal/tree_copy.rs", "copy_files"),
+    ("crates/sa-mod-manager-engine/src/planning/copy_journal/tree_copy.rs", "copy_files"),
 ];
 
 /// The text of a function that starts at the margin, up to its closing brace.
@@ -1153,14 +1002,13 @@ fn an_operation_that_changes_files_works_from_one_package_set()
 
 /// Files that load the packages for themselves: the shared snapshot, commands
 /// that report on the packages, and the settings, which the snapshot needs.
-const PACKAGE_LOADERS: [&str; 7] = [
-    "src/capabilities/package_store/package_set.rs",
-    "src/capabilities/package_store/snapshot.rs",
-    "src/capabilities/raw_view.rs",
+const PACKAGE_LOADERS: [&str; 6] = [
+    "crates/sa-mod-manager-packages/src/package_store/package_set.rs",
+    "crates/sa-mod-manager-packages/src/package_store/snapshot.rs",
+    "crates/sa-mod-manager-packages/src/raw_view.rs",
     "src/cli/games.rs",
     "src/cli/packages.rs",
-    "src/cli/saves/layout.rs",
-    "src/settings/resolution.rs",
+    "crates/sa-mod-manager-engine/src/settings/resolution.rs",
 ];
 
 /// Code that loads the packages for itself sees another set than the operation
@@ -1170,17 +1018,12 @@ fn lookups_read_the_shared_package_snapshot()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut strays = Vec::new();
-    for file in rust_files(&root.join("src"))
+    for (relative, file) in program_files(root)
     {
-        let relative = file
-            .strip_prefix(root)
-            .expect("source under repository")
-            .to_string_lossy()
-            .replace('\\', "/");
         let is_test = relative.contains("/tests/")
             || relative.ends_with("/tests.rs")
             || relative.ends_with("_tests.rs")
-            || relative.starts_with("src/test_support");
+            || relative.contains("/test_support");
         if is_test || PACKAGE_LOADERS.contains(&relative.as_str())
         {
             continue;
@@ -1206,10 +1049,10 @@ fn lookups_read_the_shared_package_snapshot()
 /// Files that write what the manager itself renders, which no mod provides and
 /// no package strategy places.
 const GENERATED_FILE_WRITERS: [&str; 4] = [
-    "src/planning/copy_journal/deployment.rs",
-    "src/planning/run/modloader/managed_profile.rs",
-    "src/planning/run/profile_patches.rs",
-    "src/planning/run/semantic_merges.rs",
+    "crates/sa-mod-manager-engine/src/planning/copy_journal/deployment.rs",
+    "crates/sa-mod-manager-engine/src/planning/run/modloader/managed_profile.rs",
+    "crates/sa-mod-manager-engine/src/planning/run/profile_patches.rs",
+    "crates/sa-mod-manager-engine/src/planning/run/semantic_merges.rs",
 ];
 
 /// `DeploymentExecution::for_generated_files` always copies. Used for a mod's
@@ -1220,13 +1063,8 @@ fn only_generated_files_bypass_the_deployment_strategy()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut strays = Vec::new();
-    for file in rust_files(&root.join("src"))
+    for (relative, file) in program_files(root)
     {
-        let relative = file
-            .strip_prefix(root)
-            .expect("source under repository")
-            .to_string_lossy()
-            .replace('\\', "/");
         if relative.contains("/tests/")
             || relative.ends_with("/tests.rs")
             || GENERATED_FILE_WRITERS.contains(&relative.as_str())
@@ -1249,7 +1087,7 @@ fn only_generated_files_bypass_the_deployment_strategy()
 fn ui_uses_ambiguity_aware_resolution_not_first_match_discovery()
 {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    for file in rust_files(&root.join("src/ui"))
+    for file in rust_files(&root.join("crates/sa-mod-manager-desktop/src"))
     {
         let relative = file
             .strip_prefix(root)
@@ -1279,45 +1117,45 @@ fn critical_resolution_entry_points_keep_ambiguity_guards()
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let requirements: [(&str, &[&str]); 8] = [
         (
-            "src/game/resolution.rs",
+            "crates/sa-mod-manager-engine/src/game/resolution.rs",
             &[
                 "// resolution-context: GameContext",
                 "// resolution-outcome: GameResolution",
                 "// ambiguity-guard: ensure_unambiguous_root",
-                "pub(crate) fn ambiguity_error",
-                "pub(crate) fn ensure_unambiguous",
+                "fn ambiguity_error",
+                "fn ensure_unambiguous",
             ],
         ),
         (
-            "src/ui/san_andreas_mod_ui/action_status.rs",
+            "crates/sa-mod-manager-desktop/src/window/action_status.rs",
             &[
                 "// ambiguity-entry: UI action runner",
                 "ensure_unambiguous_root",
             ],
         ),
         (
-            "src/ui/state.rs",
+            "crates/sa-mod-manager-desktop/src/state.rs",
             &[
                 "// ambiguity-entry: UI state reload",
                 "ensure_unambiguous_root",
             ],
         ),
         (
-            "src/workspace/state.rs",
+            "crates/sa-mod-manager-engine/src/workspace/state.rs",
             &[
                 "// ambiguity-entry: workspace state setup",
                 "ensure_unambiguous_root",
             ],
         ),
         (
-            "src/workspace/instances.rs",
+            "crates/sa-mod-manager-engine/src/workspace/instances.rs",
             &[
                 "// ambiguity-entry: instance root resolution",
                 "ensure_unambiguous_root",
             ],
         ),
         (
-            "src/game_launch/install_guard.rs",
+            "crates/sa-mod-manager-engine/src/game_launch/install_guard.rs",
             &[
                 "// ambiguity-entry: supported install guard",
                 "ensure_unambiguous_root",
@@ -1364,7 +1202,7 @@ fn the_package_guide_names_everything_a_package_can_use()
     let guide = read("docs/package-authors.md");
     let operations = read("crates/sa-mod-manager-plugin-contract/src/operations.rs");
     let host_calls = read("crates/sa-mod-manager-plugin-contract/src/lib.rs");
-    let capability_files = read("src/capabilities/package_store/capability_files.rs");
+    let capability_files = read("crates/sa-mod-manager-packages/src/package_store/capability_files.rs");
     let mut missing: Vec<String> = Vec::new();
     let mut names = 0usize;
     let quoted = |line: &str| -> Vec<String> {

@@ -63,7 +63,7 @@ mod map;
 mod engine_inspect;
 mod runtime_hook;
 mod storefront;
-mod img_archive;
+mod archive_entries;
 mod dev_links;
 mod mod_option;
 
@@ -91,7 +91,7 @@ use self::usage_text::print_version;
 use self::usage_text::print_command_help;
 use self::arguments::PROFILE_FLAG;
 use self::arguments::PROFILE_FLAG_REQUIRES_NAME;
-pub(crate) use self::arguments::usage_error;
+pub(crate) use sa_mod_manager_foundation::app_error::usage_error;
 use self::arguments::CliArguments;
 use self::game_root::GAME_FLAG;
 use self::game_root::GAME_FLAG_REQUIRES_PATH;
@@ -232,7 +232,7 @@ use self::map::handle_map_command;
 use self::engine_inspect::handle_engine_command;
 use self::runtime_hook::handle_runtime_hook_command;
 use self::storefront::handle_storefront_command;
-use self::img_archive::handle_asset_command;
+use self::archive_entries::handle_asset_command;
 use self::dev_links::handle_dev_unlink_command;
 use self::dev_links::handle_dev_link_command;
 use self::dev_links::handle_dev_status_command;
@@ -242,7 +242,9 @@ use crate::prelude::*;
 
 pub(crate) fn main()
 {
+    sa_mod_manager_engine::platform::user_folders::use_the_persons_folders();
     crate::logging::install_panic_recorder();
+    crate::logging::record_package_warnings();
     let result = run();
     if let Err(err) = result
     {

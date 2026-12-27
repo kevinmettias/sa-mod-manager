@@ -11,21 +11,6 @@ fn is_loader_segment(segment: &str, loader_words: &[String]) -> bool
         .any(|word| return word.eq_ignore_ascii_case(&lower));
 }
 
-/// The sandbox mod folder a target lives in: the segment right after a declared
-/// loader path segment. Falls back to `(root)` when a target has no named subfolder.
-pub fn sandbox_folder_for(target: &str, loader_words: &[String]) -> String
-{
-    let mut segments = target.split('/');
-    while let Some(segment) = segments.next()
-    {
-        if is_loader_segment(segment, loader_words)
-        {
-            return segments.next().unwrap_or("(root)").to_string();
-        }
-    }
-    return "(root)".to_string();
-}
-
 /// Loader-reserved folder names inside a loader root — its own state, never a
 /// user mod. Dot-prefixed entries are skipped by the loader's scan, so a folder
 /// like `.data` or `.profiles` must never be treated as a mod.
@@ -93,31 +78,4 @@ pub fn sandbox_virtual_asset_for(
     {
         Some(tail.join("/").to_ascii_lowercase())
     };
-}
-
-/// The sandbox folder an install-root target lands in: the segment right after
-/// a declared loader segment. Returns `None` for a target outside a named
-/// sandbox or under a reserved dot-folder the loader would never treat as a mod.
-pub fn sandbox_folder_from_target_for(target: &str, loader_words: &[String]) -> Option<String>
-{
-    let mut segments = target.split('/').filter(|segment| return !segment.is_empty());
-    let mut found_root = false;
-    for segment in segments.by_ref()
-    {
-        if is_loader_segment(segment, loader_words)
-        {
-            found_root = true;
-            break;
-        }
-    }
-    if !found_root
-    {
-        return None;
-    }
-    let folder = segments.next()?.to_string();
-    if is_reserved_sandbox_folder(&folder)
-    {
-        return None;
-    }
-    return Some(folder);
 }

@@ -8,6 +8,7 @@ const FORMATS: &[ArchiveFormat] = &[ArchiveFormat {
     recognises: is_rage_package,
     list: |archive| return list_rage_package(&mut archive.reader),
     plan: |archive, edits| return plan_rage_package_edits(&mut archive.reader, edits),
+    remove: None,
 }];
 
 pub(super) fn answer(request: &Value) -> Value

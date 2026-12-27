@@ -1,7 +1,7 @@
 # Saints Row: The Third (original PC) save format
 
-Facts used by the `saints-row-3` package (`packages/saints-row-3/`) and its
-layout. Observed facts were measured read-only on the owner's saves on
+Facts used by the `saints-row-3-saves` package (`packages/saints-row-3-saves/`)
+and its layout. The original game and the Remastered both depend on it. Observed facts were measured read-only on the owner's saves on
 2026-12-15. No save files or game data are committed (OD3).
 
 Sources:
@@ -102,7 +102,7 @@ the package does not claim its fields.
   `0x00200000` at `0x0c`, width `2048` at `0x20`, height `2048` at `0x22`,
   pixel format `400` (DXT1) at `0x24`, source name
   `ui_map_world_city.tga` at the tail. The data is DXT1 as in SR2.
-  The `saints-row-3.vbm-pc` codec decodes it to a 2048x2048 RGBA image.
+  The `saints-row-3-saves.vbm-pc` codec decodes it to a 2048x2048 RGBA image.
   *Confidence: observed; verified by decoding the owner install.*
 - The world-to-image transform is not yet located; the map is uncalibrated
   pending calibration pairs or decompiled engine code. *Confidence: unknown.*

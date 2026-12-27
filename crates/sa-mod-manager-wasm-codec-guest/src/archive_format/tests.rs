@@ -9,7 +9,7 @@ const WHOLE_FILE: ArchiveFormat = ArchiveFormat {
     list: |archive| {
         let length = archive.path.metadata().map_err(|error| return error.to_string())?.len();
         return Ok(ArchiveListing {
-            entries: vec![ArchiveEntry { name: "only.bin".to_string(), offset: 4, length: length.saturating_sub(4) }],
+            entries: vec![ArchiveEntry { name: "only.bin".to_string(), offset: 4, length: length.saturating_sub(4), packed: false }],
             problems: Vec::new(),
         });
     },
@@ -22,6 +22,7 @@ const WHOLE_FILE: ArchiveFormat = ArchiveFormat {
             entries: vec![EditedEntry { name: "only.bin".to_string(), replaced: true }],
         });
     },
+    remove: None,
 };
 
 struct Fixture
@@ -67,7 +68,7 @@ fn an_archive_is_listed_and_planned_by_the_format_its_head_names()
 {
     let fixture = Fixture::new("known", b"WHOLdata");
     let listing = fixture.ask(json!({ "action": "verify" }));
-    let entries = json!([{ "name": "only.bin", "offset": 4, "length": 4 }]);
+    let entries = json!([{ "name": "only.bin", "offset": 4, "length": 4, "packed": false }]);
     assert_eq!(listing.get("entries"), Some(&entries), "{listing}");
     let plan = fixture.ask(json!({
         "action": "plan_replace",

@@ -32,7 +32,7 @@ impl SaintsRow3Codecs
         let Some(name) = name else
         {
             return Err(AppError::Usage(
-                "image codec `saints-row-3.vbm-pc` needs a `name` in world-map.toml".to_string(),
+                "image codec `saints-row-3-saves.vbm-pc` needs a `name` in world-map.toml".to_string(),
             ));
         };
         return peg::map_image(install_root, name);
@@ -47,7 +47,7 @@ impl SaintsRow3Codecs
         let Some(name) = name else
         {
             return Err(AppError::Usage(
-                "image codec `saints-row-3.vbm-pc` needs a `name` in world-map.toml".to_string(),
+                "image codec `saints-row-3-saves.vbm-pc` needs a `name` in world-map.toml".to_string(),
             ));
         };
         return peg::texture_source_identity(install_root, name);

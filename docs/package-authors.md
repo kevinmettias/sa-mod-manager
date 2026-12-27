@@ -238,6 +238,9 @@ anybody. Two packages from the same source are **both refused**.
   the one it shadows. It keeps the claims of the package it replaces, and may not take over those of another.
 - To **extend** a package, give yours an `id` and an `adapter` of its own, and `depends` on the first.
   Yours recognises the same game folder, and speaks for it from then on.
+- When **two games share something**, two editions that write the same saves for instance, put it in a third
+  package that has no `discovery`, and let both depend on that one. A save layout, a checklist, a map and the
+  codecs they name work from there. It counts for the games that depend on it, and for no other.
 
 Two packages that recognise the same folder, and do not depend on each other, leave the program with two
 games in one folder. It then refuses to work on that folder, whatever the source of the packages.
@@ -555,7 +558,6 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-  In `infrastructure.toml` only the fields of `[[runtime]]` are checked in this way.
 - `save-layout.toml`, `progress.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
@@ -1181,7 +1183,7 @@ A runtime with the capability `script-inventory` can also have the following. Al
 | `[[runtime.generation]] plugins_destination` | destination id | – | Where it loads plugins from, if that is another folder. |
 | `[[runtime.generation]] legacy` | true/false | false | Taken when nothing proves another generation. At most one. |
 
-They are handed to the tool operation [`cleo_runtime`](#cleo_runtime).
+They are handed to the tool operation [`script_runtime`](#cleo_runtime).
 
 ```toml
 # infrastructure.toml
@@ -2108,7 +2110,7 @@ A package with this operation is the package of a game even without executables 
 *Which version is installed?*
 
 - Request: `path`, the executable, relative to the game root.
-- Answer: `{"version": {"id": "1.2", "display": "Skylark 1.2", "supported"?: true}, "variant": {"id": "steam", "numeric"?: 2, "display": "Steam"}}`.
+- Answer: `{"version": {"display": "Skylark 1.2", "supported"?: true}, "variant": {"id": "steam", "numeric"?: 2, "display": "Steam"}}`.
   `supported` is false if missing.
 - Invalid or missing: the version counts as unknown.
 
@@ -2314,7 +2316,7 @@ refuses. The `action` is one of these:
 
 | `action` | Further fields | Answer |
 |---|---|---|
-| `parse_save` | `bytes_hex` | `{"blocks": [{"number", "name", "payload_offset", "length", "gap_after"?: […]}], "padding_start", "notes": […], "checksum_ok", "stored_checksum"}`. Blocks have to lie inside the save. |
+| `parse_save` | `bytes_hex` | `{"blocks": [{"number", "name", "payload_offset", "length", "gap_after"?: […]}], "notes": […], "checksum_ok"}`. Blocks have to lie inside the save. |
 | `verify_bytes` | `bytes_hex` | `{"checksum_ok", "notes": […]}` |
 | `list_fields` | `bytes_hex` | `{"fields": "…"}`, a text with one line for every value that has a name: `address`, `block`, `offset`, `kind` and `text_len` with a tab between them. `kind` is one of `U8`, `U16`, `U32`, `I32`, `F32`, `Bool`, `Text`. The program reads the values from the save itself. |
 | `resolve` | `bytes_hex`, `address` | One such field: `{"address", "block", "offset", "kind", "text_len"}`. |
@@ -2328,7 +2330,7 @@ refuses. The `action` is one of these:
 
 **A plugin for saves or archives is also asked about files of other games.** When the user names a file
 and no game, the host goes through the packages with `save_codec`, `save_metadata`, `save_recency` and
-`img_archive` and takes the one that knows the file. So refuse with `{"error": "…"}` whatever is not yours;
+`archive_format` and takes the one that knows the file. So refuse with `{"error": "…"}` whatever is not yours;
 do not guess.
 
 ### Archives
@@ -2342,14 +2344,16 @@ contents.
 
 #### `archive_format`
 
-*The format of the archives named in `archive_extensions`.* Take this one for a new game. The folder of the
+*The format of the archives named in `archive_extensions`.* A deployment that puts a mod file into an archive
+asks it, and so do the `asset` commands (`inspect`, `verify`, `extract`, `replace`, `remove`). The folder of the
 archive is open. `root` and `path` in the request are full paths with `/`: take `root` off `path` to get
 what the host functions accept. `{"error": "…"}` refuses.
 
 | `action` | Further fields | Answer |
 |---|---|---|
-| `verify` | `root`, `path` | `{"valid": true, "problems": [], "entries": [{"name", "offset", "length"}]}` |
+| `verify` | `root`, `path` | `{"valid": true, "problems": [], "entries": [{"name", "offset", "length", "packed"?}]}`. `packed` is true when the bytes in the archive are compressed or encrypted; such an entry is not extracted. |
 | `plan_replace` | `root`, `path`, `edits`: `[{entry, payload_bytes, payload_head_hex}]` (the last one is the first 256 bytes of the new file) | `{"prefix_hex", "segments": […], "edits": [{"entry", "replaced"}]}`, with one entry in `edits` for each edit, in the same order |
+| `plan_remove` | `root`, `path`, `entry` | `{"prefix_hex", "segments": […]}`: the archive without that entry. A format that needs all its entries refuses with `{"error": "…"}`. |
 
 A segment is `{"kind": "source", "offset", "length"}`, `{"kind": "payload", "edit": 0, "offset", "length"}`
 with the number of the edit, or `{"kind": "zero", "length"}`.
@@ -2359,21 +2363,6 @@ Invalid: `valid` false or any entry in `problems`; an entry with an empty name, 
 larger than prefix, old archive and new files together plus 1 MiB and 64 KiB for each edit. Then the host
 writes the file, asks `verify` about it, and compares every other entry with the old archive byte for byte.
 The new entry may have zeros after its end.
-
-#### `img_archive`
-
-*The IMG archives of older Rockstar games.* The requests are built for that format; for another one use
-`archive_format`. Full paths and `{"error": "…"}` as above.
-
-| `action` | Further fields | Answer |
-|---|---|---|
-| `inspect` | `root`, `path`, `limit`, `filter` or null | `{"file", "file_bytes", "entries", "total_entry_bytes", "out_of_bounds", "matched", "listed", "filter"?, "sample": [{"name", "offset_sectors", "streaming_sectors", "archive_sectors", "bytes", "out_of_bounds"}]}` |
-| `plan_extract` | `root`, `path`, `entry` | `{"offset", "length", "entry"}` |
-| `plan_replace` | `root`, `path`, `entry`, `payload_bytes` | `{"entry", "entries", "replaced"?, "sectors"?, "prefix_hex", "segments": [{"kind", "offset", "length"}]}`. Here `offset` is needed for `zero` too. |
-| `verify_replace` | `root`, `source`, `output`, `entry`, `payload_bytes`, `payload_sha256` | Any answer but `{"error": "…"}` is a yes. |
-| `plan_remove` | `root`, `path`, `entry` | As `plan_replace`, without `payload` segments. |
-| `verify_remove` | `root`, `source`, `output`, `entry` | As `verify_replace`. |
-| `verify` | `root`, `path` | `{"file", "file_bytes", "entries", "valid", "out_of_bounds": […], "empty_names": […], "duplicate_names": […], "overlaps": […], "notes": […]}` |
 
 ### Diagnosis
 
@@ -2429,9 +2418,10 @@ Paths in the requests are full paths with `/`. `{"error": "…"}` refuses.
 | `render_status`, `render_logs` | `status`; `games` | `{"text"}` |
 | `injected_log` | `special_k_root`, `instances`, `launched_unix` | `{"log"}`, a path or null |
 
-#### `modloader_ini`
+#### `loader_config`
 
-*The settings file of Mod Loader for the GTA games.* Most requests also have `loader`:
+*The settings file of Mod Loader for the GTA games.* Requests whose answer can depend on
+what the package declares also have `loader`:
 `{default_priority, priority_limit, default_profile, managed_prefix}`, from `[runtime.priorities]` and
 `[runtime.profiles]` in [`infrastructure.toml`](#infrastructuretoml); the last two can be null. A failure or an
 answer of the wrong form falls back to what the package says there.
@@ -2444,6 +2434,7 @@ answer of the wrong form falls back to what the package says there.
 | `ini_sections` | `text` | `{"sections": [{"name", "entries": [[key, value], …]}]}` |
 | `parse_log` | `text` | `{"summary": {"version"?, "errors": […], "warnings": […], "truncated"}}` |
 | `managed_profile_name` | `profile` | `{"name"}`, which has to begin with `managed_prefix` |
+| `load_rules` | `text`, `profile`, `as_parent`, `folders` | `{"excluding", "skipped": […], "ignoring_entries": […], "ignore_files": […], "exclusion_setting", "include_section", "ignore_section"}`: which of the folders the loader skips, and the settings and sections behind it, as the config spells them. With `as_parent`, for a profile that inherits this one and gives every folder a priority of its own |
 | `render_managed_profile` | `existing` or null, `profile`, `parent`, `limit`, `folder_priorities`, `ignore_folders`, `ignore_files` | `{"rendered"}` |
 | `render_priority_ini` | `existing` or null, `profile`, `limit`, `folder_priorities` | `{"rendered"}` |
 | `parse_priorities`, `parse_priorities_for` | `text`; also `profile` for the second | `{"priorities": {"default", "by_folder": {…}}}` |
@@ -2451,7 +2442,7 @@ answer of the wrong form falls back to what the package says there.
 | `is_reserved_sandbox` | `folder` | `{"reserved"}` |
 | `prune_stale_profiles` | `text`, `live_managed_profiles` | `{"removed_profiles": […], "reset_active_profile", "rendered"?}` |
 
-#### `cleo_runtime`
+#### `script_runtime`
 
 *CLEO*, a script library for the GTA games. Asked for a runtime with the capability `script-inventory`.
 Every request has `layout`, an object with full paths (`game_root`, `folder`, `plugins`, `modules`, `text`,
@@ -2464,9 +2455,6 @@ it has `<id>_markers`, `<id>_plugin_prefix` and `<id>_plugin_extension`. A failu
 |---|---|---|
 | `detect` | – | `{"runtime"}`: `absent`, the id of a generation, or `present` if the generation is not known. |
 | `legacy` | – | `{"legacy"}`, true or false: whether the `legacy` generation should be assumed. |
-| `scripts`, `plugins` | – | `{"paths": […]}` |
-| `blacklisted_paths` | `plugins` | `{"paths": […]}` |
-| `text_key_conflicts` | – | `{"conflicts": [{"key", "files": […]}]}` |
 | `diagnostics` | – | `{"diagnostics": {"blacklisted_plugins": […], "fxt_conflicts": [{"key", "files": […]}], "script_issues": [{"script", "missing_plugins": […], "capabilities": […]}]}}` |
 
 #### `game_doctors`

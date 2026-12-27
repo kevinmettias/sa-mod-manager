@@ -458,7 +458,7 @@ fn only_installed_packages_can_be_removed_and_the_bundled_one_takes_over_again()
 }
 
 #[test]
-fn a_host_without_packages_still_answers_about_profiles_order_and_snapshots()
+fn a_host_without_packages_still_answers_about_profiles_order_and_backups()
 {
     let user = User::new("package-none-loaded");
     let game = user.game_argument();
@@ -478,7 +478,6 @@ fn a_host_without_packages_still_answers_about_profiles_order_and_snapshots()
         vec!["backup", "list", "--game", &game],
         vec!["mod", "list", "--game", &game],
         vec!["preflight", "default", "--game", &game],
-        vec!["saves", "snapshot", "--game", &game],
     ]
     {
         let said = user.works_without_packages(&arguments);
@@ -490,6 +489,7 @@ fn a_host_without_packages_still_answers_about_profiles_order_and_snapshots()
         vec!["prepare-run", "default", "--launch", "--game", &game],
         vec!["environment", "launch", "default", "--game", &game],
         vec!["launch-active", "--game", &game, "--dry-run"],
+        vec!["saves", "snapshot", "--game", &game],
     ]
     {
         let said = user.fails_without_packages(&arguments);

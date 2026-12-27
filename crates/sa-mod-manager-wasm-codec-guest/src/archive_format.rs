@@ -1,12 +1,13 @@
 //! The `archive_format` operation: what an archive holds and how to write it
-//! with entries replaced, whatever its format.
+//! with entries replaced or without one, whatever its format.
 //!
 //! The host names no format. It asks the module whose package claims the
 //! archive's extension, and that module hands [`answer`] the formats its game
 //! uses; the archive's first bytes choose among them.
 //!
 //! - `verify` `{root, path}` answers `{valid, problems, entries}`, each entry
-//!   with the name, offset and length of its stored bytes.
+//!   with the name, offset and length of its stored bytes, and `packed` when
+//!   they are compressed or encrypted.
 //! - `plan_replace` `{root, path, edits}`, each edit
 //!   `{entry, payload_bytes, payload_head_hex}`, answers
 //!   `{prefix_hex, segments, edits}`: the new archive is the prefix, then
@@ -14,6 +15,8 @@
 //!   the edit whose place in the request it names (`payload`, `edit`), or
 //!   zeroes. `edits` says for each edit, in the same order, `{entry,
 //!   replaced}`: the entry as the archive spells it, and whether it was there.
+//! - `plan_remove` `{root, path, entry}` answers `{prefix_hex, segments}`, the
+//!   archive without that entry.
 //!
 //! An archive that cannot be written correctly, and two edits of one entry,
 //! answer `{error}`.
@@ -41,6 +44,9 @@ pub struct ArchiveFormat
     pub recognises: fn(&[u8]) -> bool,
     pub list: fn(&mut OpenArchive) -> Result<ArchiveListing, String>,
     pub plan: fn(&mut OpenArchive, &[EntryEdit<'_>]) -> Result<EditPlan, String>,
+    /// The archive without the entry of this name, for a format an entry can be
+    /// taken out of.
+    pub remove: Option<fn(&mut OpenArchive, &str) -> Result<EditPlan, String>>,
 }
 
 /// Answer the request with the format the archive is of.
@@ -54,6 +60,11 @@ pub fn answer(request: &Value, formats: &[ArchiveFormat]) -> Value
         {
             "verify" => (format.list)(&mut archive).map(|listing| return listing_json(&listing)),
             "plan_replace" => plan(format, &mut archive, request).map(|plan| return plan_json(&plan)),
+            "plan_remove" => match format.remove
+            {
+                Some(remove) => remove(&mut archive, text(request, "entry")).map(|plan| return plan_json(&plan)),
+                None => Err("this package does not take entries out of archives of this format".to_string()),
+            },
             other => Err(format!("unknown archive_format action `{other}`")),
         };
     });
@@ -118,7 +129,12 @@ fn listing_json(listing: &ArchiveListing) -> Value
         .entries
         .iter()
         .map(|entry| {
-            return json!({ "name": entry.name, "offset": entry.offset, "length": entry.length });
+            return json!({
+                "name": entry.name,
+                "offset": entry.offset,
+                "length": entry.length,
+                "packed": entry.packed,
+            });
         })
         .collect();
     return json!({

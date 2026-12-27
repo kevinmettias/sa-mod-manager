@@ -242,7 +242,7 @@ cargo run -- launch-active --game "F:\...\Game" --dry-run --json
 cargo run -- support-bundle --output "F:\Diag\bundle"  # state, doctor, environment, logs (read-only)
 cargo run -- report gate stress-test           # measured per-game completion checklist
 cargo run -- report provenance                # import identity, release/source metadata, captured versions
-cargo run -- asset inspect "F:\...\models\gta3.img" --filter infernus  # read-only IMG directory listing
+cargo run -- asset inspect "F:\...\models\gta3.img" --filter infernus  # what an archive holds (read-only)
 cargo run -- sk status                           # read Special K blacklist/whitelist and profiles (read-only)
 cargo run -- sk logs                             # per-game Special K log inventory and crash tail (read-only)
 cargo run -- sk local install save-july-2026     # local Special K d3d9 proxy + tuned config in the environment
@@ -426,7 +426,7 @@ in [docs/environment-storage.md](docs/environment-storage.md).
 
 Per-game behaviour (placement, overlays, saves, adoption, bootstrap, runtime
 logs, hazards) lives behind `GameAdapterId` strategies in
-`src/game_strategies.rs`; policy modules must not match game ids, and a test
+`crates/sa-mod-manager-engine/src/game_strategies.rs`; policy modules must not match game ids, and a test
 enforces that boundary. `docs/plans/expanded-scope.md` carries the adapter
 checklist for adding a game.
 

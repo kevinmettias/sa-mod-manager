@@ -14,6 +14,7 @@ const FORMATS: &[ArchiveFormat] = &[ArchiveFormat {
     recognises: |head| return head.starts_with(MAGIC),
     list,
     plan,
+    remove: Some(remove),
 }];
 
 pub(super) fn answer(request: &Value) -> Value
@@ -34,6 +35,7 @@ fn list(archive: &mut OpenArchive) -> Result<ArchiveListing, String>
             return ArchiveEntry {
                 offset: u64::from(entry.offset_sectors).saturating_mul(SECTOR_BYTES),
                 length: entry.bytes,
+                packed: false,
                 name: entry.name,
             };
         })
@@ -56,7 +58,20 @@ fn plan(archive: &mut OpenArchive, edits: &[EntryEdit<'_>]) -> Result<EditPlan, 
         .iter()
         .map(|edit| return sector_archive::EntryFile { entry: edit.entry, bytes: edit.length })
         .collect();
-    let planned = sector_archive::plan_edits(&archive.path, &files).map_err(|error| return error.to_string())?;
+    return sector_archive::plan_edits(&archive.path, &files)
+        .map(plan_of)
+        .map_err(|error| return error.to_string());
+}
+
+fn remove(archive: &mut OpenArchive, entry: &str) -> Result<EditPlan, String>
+{
+    return sector_archive::plan_without(&archive.path, entry)
+        .map(plan_of)
+        .map_err(|error| return error.to_string());
+}
+
+fn plan_of(planned: sector_archive::EditPlan) -> EditPlan
+{
     let mut plan = EditPlan {
         prefix: planned.prefix,
         segments: Vec::with_capacity(planned.segments.len()),
@@ -75,5 +90,5 @@ fn plan(archive: &mut OpenArchive, edits: &[EntryEdit<'_>]) -> Result<EditPlan, 
             sector_archive::EditSegment::Zero { length } => EditSegment::Zero { length },
         });
     }
-    return Ok(plan);
+    return plan;
 }

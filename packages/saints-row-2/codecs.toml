@@ -1,26 +1,26 @@
 # Codec modules the Saints Row 2 package provides for its own data.
 
-[[builtin]]
+[[codec]]
 id = "saints-row-2.cts-navpoints"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["item_names", "source_identity"]
+operations = ["item_names", "source_identity"]
 
-[[builtin]]
+[[codec]]
 namespace = "saints-row-2"
 suffix = "-positions"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "marker_positions"]
+operations = ["source_identity", "marker_positions"]
 
-[[builtin]]
+[[codec]]
 id = "saints-row-2.areas"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "areas"]
+operations = ["source_identity", "areas"]
 
-[[builtin]]
+[[codec]]
 id = "saints-row-2.peg-pc"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "map_image"]
+operations = ["source_identity", "map_image"]

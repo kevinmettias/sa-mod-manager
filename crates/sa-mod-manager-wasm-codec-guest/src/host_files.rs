@@ -8,11 +8,13 @@
 use serde_json::Value;
 
 #[cfg(target_arch = "wasm32")]
-const READ_FILE_BUFFER_TOO_SMALL: i32 = -4;
+use sa_mod_manager_plugin_contract::host_files::{BUFFER_TOO_SMALL, MAX_FILE_BYTES};
+
 #[cfg(target_arch = "wasm32")]
 const INITIAL_READ_CAPACITY: usize = 1024 * 1024;
+/// The host reads no larger file.
 #[cfg(target_arch = "wasm32")]
-const MAX_READ_CAPACITY: usize = 64 * 1024 * 1024;
+const MAX_READ_CAPACITY: usize = MAX_FILE_BYTES as usize;
 
 #[cfg(target_arch = "wasm32")]
 #[link(wasm_import_module = "host")]
@@ -94,7 +96,7 @@ pub fn read_relative_file(relative: &str) -> Option<Vec<u8>>
             buffer.truncate(length);
             return Some(buffer);
         }
-        if result == READ_FILE_BUFFER_TOO_SMALL
+        if result == BUFFER_TOO_SMALL
         {
             capacity = capacity.checked_mul(2)?;
             continue;
@@ -194,7 +196,7 @@ pub fn contained_directory_entries(relative: &str) -> Option<Vec<(String, bool)>
             }
             return Some(names);
         }
-        if result == READ_FILE_BUFFER_TOO_SMALL
+        if result == BUFFER_TOO_SMALL
         {
             capacity = capacity.checked_mul(2)?;
             continue;

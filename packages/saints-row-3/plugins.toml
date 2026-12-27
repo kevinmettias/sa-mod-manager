@@ -1,6 +1,6 @@
 [[plugin]]
 id = "saints-row-3.diagnose"
-module = "codecs.wasm"
+module = "domain.wasm"
 contract = "1.0"
 operations = ["diagnose"]
 
@@ -8,7 +8,7 @@ operations = ["diagnose"]
 # refused by name of the reason.
 [[plugin]]
 id = "saints-row-3.archive-format"
-module = "codecs.wasm"
+module = "domain.wasm"
 contract = "1.0"
 operations = ["archive_format"]
 archive_extensions = ["vpp_pc"]

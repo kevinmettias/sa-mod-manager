@@ -1,0 +1,39 @@
+[package]
+name = "sa-mod-manager-engine"
+version = "0.1.0"
+edition = "2024"
+description = "What the mod manager does to a game folder, below its command line and its window"
+
+[features]
+default = []
+# Made-up games and temporary folders, for the tests of the crates above this one.
+test-support = ["sa-mod-manager-packages/test-support", "sa-mod-manager-foundation/test-support"]
+
+[lints]
+workspace = true
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+toml = "0.8"
+ureq = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
+sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation" }
+sa-mod-manager-packages = { path = "../sa-mod-manager-packages" }
+sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
+sa-mod-manager-plugin-host = { path = "../sa-mod-manager-plugin-host" }
+sa-mod-manager-record-log = { path = "../sa-mod-manager-record-log" }
+
+[dev-dependencies]
+wat = "1"
+sa-mod-manager-foundation = { path = "../sa-mod-manager-foundation", features = ["test-support"] }
+sa-mod-manager-packages = { path = "../sa-mod-manager-packages", features = ["test-support"] }
+sa-mod-manager-game-doctors = { path = "../sa-mod-manager-game-doctors" }
+sa-mod-manager-gta-iv-save = { path = "../sa-mod-manager-gta-iv-save" }
+sa-mod-manager-gta-sa-save = { path = "../sa-mod-manager-gta-sa-save" }
+sa-mod-manager-gta-v-codec = { path = "../sa-mod-manager-gta-v-codec" }
+sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }

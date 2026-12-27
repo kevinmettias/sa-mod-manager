@@ -1,27 +1,26 @@
 //! Reading and editing the [Folder.Config] section: the active profile and the priority limit.
 
-use super::{ini_value_in_section, IniLookup, MODLOADER_PRIORITY_PAIR_DIVISOR_I32};
+use super::{IniLookup, LoaderFacts, MODLOADER_LEAST_LIMIT, ini_value_in_section};
+use crate::ini_reading::with_line_ends_of;
 
-/// ModLoader's default upper bound for folder priorities (`PriorityLimit`).
-pub const MODLOADER_DEFAULT_PRIORITY_LIMIT: i32 = 100;
-
-/// The active ModLoader profile named in `[Folder.Config] Profile = …`,
-/// defaulting to `Default` (ModLoader's own default) when unset. This is the
+/// The active ModLoader profile named in `[Folder.Config] Profile = …`, or the
+/// loader's own default when unset. This is the
 /// profile whose `Priority` section actually governs load order, so the manager
 /// writes into it rather than assuming `Default`.
-pub fn modloader_active_profile(ini: &str) -> String
+pub fn modloader_active_profile(ini: &str, loader: &LoaderFacts) -> String
 {
-    return ini_value_in_section(IniLookup { ini, section: "folder.config", key: "profile" }).unwrap_or_else(|| "Default".to_string());
+    return ini_value_in_section(IniLookup { ini, section: "folder.config", key: "profile" })
+        .unwrap_or_else(|| return loader.default_profile.clone());
 }
 
-/// The `PriorityLimit` from `[Folder.Config]`, defaulting to 100 and floored at
+/// The `PriorityLimit` from `[Folder.Config]`, else the loader's own, floored at
 /// 2 so a spread of distinct priorities is always possible.
-pub fn modloader_priority_limit(ini: &str) -> i32
+pub fn modloader_priority_limit(ini: &str, loader: &LoaderFacts) -> i32
 {
     return ini_value_in_section(IniLookup { ini, section: "folder.config", key: "prioritylimit" })
         .and_then(|value| value.parse::<i32>().ok())
-        .unwrap_or(MODLOADER_DEFAULT_PRIORITY_LIMIT)
-        .max(MODLOADER_PRIORITY_PAIR_DIVISOR_I32);
+        .unwrap_or(loader.priority_limit)
+        .max(MODLOADER_LEAST_LIMIT);
 }
 
 /// Point `[Folder.Config] Profile` at `profile`, leaving every other line
@@ -94,5 +93,5 @@ pub fn set_folder_config_value(edit: FolderConfigEdit<'_>) -> String
         result.push_str(&line_text);
     }
     result.push('\n');
-    return result;
+    return with_line_ends_of(text, result);
 }

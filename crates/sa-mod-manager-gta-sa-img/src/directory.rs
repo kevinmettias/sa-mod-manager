@@ -66,29 +66,6 @@ impl BoundsCheck
     }
 }
 
-pub(super) fn find_entry<'a>(
-    entries: &'a [DirectoryEntry],
-    name: &str,
-) -> Result<Option<&'a DirectoryEntry>, AppError>
-{
-    let wanted = name.to_ascii_lowercase();
-    let matches = entries
-        .iter()
-        .filter(|entry| entry.name.to_ascii_lowercase() == wanted)
-        .collect::<Vec<_>>();
-    return match matches.as_slice()
-    {
-        [] => Ok(None),
-        [entry] => Ok(Some(*entry)),
-        _ =>
-        {
-            Err(AppError::Usage(format!(
-                "IMG directory contains more than one entry named `{name}`; refusing an ambiguous transform"
-            )))
-        }
-    };
-}
-
 pub(super) fn read_directory_inner(
     path: &Path,
     bounds: BoundsCheck,

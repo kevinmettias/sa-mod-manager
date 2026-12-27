@@ -167,6 +167,9 @@ fn the_san_andreas_doctor_joins_install_and_loader_findings()
                 "config_file": format!("{folder}/modloader.ini"),
                 "library_names": ["modloader.asi"],
                 "folder_priorities": {
+                    "loader": {
+                        "default_priority": 50, "priority_limit": 100, "default_profile": "Default", "managed_prefix": "SAMM_",
+                    },
                     "config_text": "[Folder.Config]\nProfile = SAMM_other\n",
                     "log": { "version": "0.3.9", "errors": [], "warnings": [], "truncated": false },
                     "managed_profile": "SAMM_stress",

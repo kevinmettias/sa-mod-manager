@@ -6,12 +6,6 @@ pub(super) const PROFILE_FLAG: &str = "--profile";
 
 pub(super) const PROFILE_FLAG_REQUIRES_NAME: &str = "--profile requires a name";
 
-pub(crate) fn usage_error(message: &str) -> AppError
-{
-    let owned_message = message.to_owned();
-    return AppError::Usage(owned_message);
-}
-
 pub(super) struct CliArguments
 {
     pub(super) values: VecDeque<String>,

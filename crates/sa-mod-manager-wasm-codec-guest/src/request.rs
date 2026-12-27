@@ -1,7 +1,10 @@
 //! What a request holds: its fields, and bytes written as hexadecimal.
 
 use crate::failure::refuse;
+use sa_mod_manager_plugin_contract::request::{CODEC_ID, OPERATION};
 use serde_json::Value;
+
+pub use sa_mod_manager_plugin_contract::encode_hex;
 
 /// A text field, empty when it is absent.
 pub fn text<'a>(request: &'a Value, key: &str) -> &'a str
@@ -12,14 +15,14 @@ pub fn text<'a>(request: &'a Value, key: &str) -> &'a str
 /// The operation the host asks for.
 pub fn operation(request: &Value) -> &str
 {
-    return text(request, "operation");
+    return text(request, OPERATION);
 }
 
 /// Refuse an operation the module does not have.
 pub fn refuse_operation(request: &Value) -> !
 {
     let operation = operation(request);
-    let codec_id = text(request, "codec_id");
+    let codec_id = text(request, CODEC_ID);
     if codec_id.is_empty()
     {
         refuse(format!("this module has no operation `{operation}`"));
@@ -56,46 +59,9 @@ pub fn grid(request: &Value) -> Option<[usize; 2]>
     return Some([columns, rows]);
 }
 
+/// The bytes a hexadecimal text stands for; `None` when it is not one.
+#[must_use]
 pub fn decode_hex(text: &str) -> Option<Vec<u8>>
 {
-    let bytes = text.as_bytes();
-    if bytes.len().rem_euclid(2) != 0
-    {
-        return None;
-    }
-    let nibble = |byte: u8| -> Option<u8>
-    {
-        return match byte
-        {
-            b'0'..=b'9' => Some(byte.saturating_sub(b'0')),
-            b'a'..=b'f' => Some(byte.saturating_sub(b'a').saturating_add(10)),
-            b'A'..=b'F' => Some(byte.saturating_sub(b'A').saturating_add(10)),
-            _ => None,
-        };
-    };
-    let mut out = Vec::with_capacity(bytes.len().checked_div(2)?);
-    for pair in bytes.chunks_exact(2)
-    {
-        let high = nibble(*pair.first()?)?;
-        let low = nibble(*pair.get(1)?)?;
-        out.push(high.checked_shl(4)? | low);
-    }
-    return Some(out);
-}
-
-pub fn encode_hex(bytes: &[u8]) -> String
-{
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len().saturating_mul(2));
-    for byte in bytes
-    {
-        let high = usize::from(byte >> 4);
-        let low = usize::from(byte & 0x0f);
-        if let (Some(&high_char), Some(&low_char)) = (DIGITS.get(high), DIGITS.get(low))
-        {
-            text.push(char::from(high_char));
-            text.push(char::from(low_char));
-        }
-    }
-    return text;
+    return sa_mod_manager_plugin_contract::decode_hex(text).ok();
 }

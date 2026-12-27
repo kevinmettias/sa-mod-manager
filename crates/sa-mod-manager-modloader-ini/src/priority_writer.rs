@@ -1,35 +1,13 @@
-//! Writing folder priorities into modloader.ini: spreading load order over the priority limit and rendering the priority list.
+//! Writing folder priorities into modloader.ini.
 
 use super::BTreeMap;
+use crate::ini_reading::with_line_ends_of;
 
-pub const MODLOADER_PRIORITY_MIN: i32 = 1;
+/// The least priority: a folder with it does not load at all.
+const SWITCHED_OFF: i32 = 0;
 
-pub const MODLOADER_PRIORITY_PAIR_DIVISOR_I32: i32 = 2;
-
-pub const MODLOADER_PRIORITY_PAIR_DIVISOR_I64: i64 = 2;
-
-/// Map a mod's rank among the modloader mods (0 = applied first / lowest
-/// priority) to a distinct ModLoader priority spread across `[1, limit]` and
-/// centered on 50, so managed mods straddle ModLoader's default for unlisted
-/// mods and preserve the profile's relative order. A lone mod gets ~50.
-pub fn spread_priority(rank: usize, count: usize, limit: i32) -> i32
-{
-    let limit = limit.max(MODLOADER_PRIORITY_PAIR_DIVISOR_I32);
-    if count <= 1
-    {
-        return (limit / MODLOADER_PRIORITY_PAIR_DIVISOR_I32).clamp(1, limit);
-    }
-    // Saturating steps keep an out-of-range rank at the top of the range.
-    let rank = i64::try_from(rank).unwrap_or(i64::MAX);
-    let denom = i64::try_from(count.saturating_sub(1)).unwrap_or(i64::MAX);
-    let numer = rank.saturating_mul(i64::from(limit).saturating_sub(1));
-    let step = numer
-        .saturating_add(denom / MODLOADER_PRIORITY_PAIR_DIVISOR_I64)
-        .checked_div(denom)
-        .unwrap_or(0);
-    let value = i32::try_from(step).unwrap_or(i32::MAX).saturating_add(1);
-    return value.clamp(1, limit);
-}
+/// The lowest limit that leaves room for two folders in an order.
+pub const MODLOADER_LEAST_LIMIT: i32 = 2;
 
 /// Produce a `modloader.ini` that reflects `folder_priorities` (folder name →
 /// priority) in the `[Profiles.<profile>.Priority]` section, preserving every
@@ -53,10 +31,7 @@ pub fn render_modloader_priority_ini(
                 folder.to_ascii_lowercase(),
                 (
                     folder.clone(),
-                    (*priority).clamp(
-                        MODLOADER_PRIORITY_MIN,
-                        limit.max(MODLOADER_PRIORITY_PAIR_DIVISOR_I32),
-                    ),
+                    (*priority).clamp(SWITCHED_OFF, limit.max(MODLOADER_LEAST_LIMIT)),
                 ),
             )
         })
@@ -122,7 +97,7 @@ pub fn render_modloader_priority_ini(
     }
     let mut joined = out.join("\n");
     joined.push('\n');
-    return Some(joined);
+    return Some(with_line_ends_of(text, joined));
 }
 
 /// A minimal `modloader.ini` created when none exists, pointing the active

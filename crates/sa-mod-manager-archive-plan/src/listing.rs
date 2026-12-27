@@ -10,6 +10,9 @@ pub struct ArchiveEntry
     pub name: String,
     pub offset: u64,
     pub length: u64,
+    /// Whether the stored bytes are compressed or encrypted, and not the file
+    /// itself.
+    pub packed: bool,
 }
 
 /// Everything an archive holds.
@@ -76,7 +79,7 @@ mod tests
 
     fn entry(name: &str, offset: u64, length: u64) -> ArchiveEntry
     {
-        return ArchiveEntry { name: name.to_string(), offset, length };
+        return ArchiveEntry { name: name.to_string(), offset, length, packed: false };
     }
 
     #[test]

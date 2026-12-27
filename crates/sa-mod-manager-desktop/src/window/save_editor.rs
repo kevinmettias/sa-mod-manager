@@ -1,0 +1,184 @@
+//! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
+
+use super::{BTreeMap, PathBuf, PluginSave, SavePlace, FieldKind};
+use crate::capabilities::progress::FieldItem;
+use crate::capabilities::raw_view::RawView;
+use crate::capabilities::save_layout::{FittedPreset, Transfer};
+
+mod comparison;
+mod staged_edits;
+
+pub(crate) use self::comparison::{ComparedSave, FieldDifference, SaveCandidate, SaveComparison};
+pub(crate) use self::staged_edits::StagedEdits;
+
+/// The Save Editor's views: typed fields to edit, the differences from another
+/// save, and raw bytes to read.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum SaveEditorTab
+{
+    #[default]
+    Fields,
+    Compare,
+    Raw,
+}
+
+/// The Save Editor window: the save currently loaded for browsing, the visible
+/// rows after filtering, and the edits staged until the owner applies them.
+#[derive(Default)]
+pub(crate) struct SaveEditorState
+{
+    pub(crate) open: bool,
+    pub(crate) tab: SaveEditorTab,
+    pub(crate) path_input: String,
+    pub(crate) loaded: Option<SaveEditorLoaded>,
+    /// A save to open once the user has decided about the staged edits.
+    pub(crate) waiting: Option<WaitingSave>,
+    pub(crate) raw_search: String,
+    pub(crate) raw_selected_field: Option<usize>,
+    pub(crate) raw_selected_byte: Option<usize>,
+    pub(crate) search: String,
+    pub(crate) only_editable: bool,
+    pub(crate) only_changed: bool,
+    pub(crate) block_filter: Option<usize>,
+    pub(crate) filtered: Vec<usize>,
+    pub(crate) filter_signature: String,
+    pub(crate) edits: StagedEdits,
+    pub(crate) review: EditReview,
+    pub(crate) comparison: SaveComparison,
+    pub(crate) new_address: String,
+    pub(crate) new_value: String,
+    pub(crate) preset_choice: Option<usize>,
+    pub(crate) message: Option<String>,
+    pub(crate) error: Option<String>,
+}
+
+/// A save that was asked for while the open one has staged edits.
+pub(crate) struct WaitingSave
+{
+    pub(crate) place: SavePlace,
+    pub(crate) shown: PathBuf,
+}
+
+/// What there is to say about the staged edits, worked out once for each change.
+#[derive(Default)]
+pub(crate) struct EditReview
+{
+    /// The revision of the edits this is about.
+    pub(crate) revision: Option<u64>,
+    /// Why a field does not take its staged value, by address.
+    pub(crate) problems: BTreeMap<String, String>,
+    /// The edited fields whose meaning is documented, and not verified.
+    pub(crate) unproven: Vec<String>,
+}
+
+/// One opened save in the Save Editor: its bytes, typed field rows, and the
+/// parser's summary and notes.
+pub(crate) struct SaveEditorLoaded
+{
+    /// Where it was read from and an edit in place goes.
+    pub(crate) place: SavePlace,
+    /// The path that names it: for a save of a save set, where it lies while
+    /// the set is played.
+    pub(crate) path: PathBuf,
+    pub(crate) save: Option<PluginSave>,
+    /// Who reads it: a package and its format.
+    pub(crate) reader: String,
+    /// The edits offered by name, also when the save itself has all of one.
+    pub(crate) presets: Vec<FittedPreset>,
+    pub(crate) package: Option<SaveEditorPackage>,
+    pub(crate) rows: Vec<SaveEditorRow>,
+    /// Where each address is in `rows`.
+    pub(crate) positions: BTreeMap<String, usize>,
+    /// The save's blocks, or a package layout's field categories, by the number
+    /// a row's `block` holds.
+    pub(crate) groups: Vec<(usize, String)>,
+    pub(crate) raw: RawView,
+    /// The raw view's field tree, one line per node, so only the lines in sight
+    /// are drawn.
+    pub(crate) raw_tree: Vec<RawTreeLine>,
+    pub(crate) summary: String,
+    /// Why less can be done with the save than its game allows.
+    pub(crate) warning: Option<String>,
+    pub(crate) notes: Vec<String>,
+    pub(crate) regions: Vec<String>,
+}
+
+impl SaveEditorLoaded
+{
+    pub(crate) fn row(&self, address: &str) -> Option<&SaveEditorRow>
+    {
+        return self.positions.get(address).and_then(|index| return self.rows.get(*index));
+    }
+
+    pub(crate) fn add_row(&mut self, row: SaveEditorRow)
+    {
+        self.positions.insert(row.address.clone(), self.rows.len());
+        self.rows.push(row);
+    }
+}
+
+/// One line of the raw view's field tree.
+pub(crate) struct RawTreeLine
+{
+    pub(crate) depth: usize,
+    pub(crate) label: String,
+    /// The annotated field this line shows; `None` for a heading.
+    pub(crate) field: Option<usize>,
+}
+
+pub(crate) struct SaveEditorPackage
+{
+    pub(crate) route: crate::workspace::save_editing::route::SaveRoute,
+    pub(crate) annotated: crate::capabilities::AnnotatedLayout,
+    pub(crate) original: Vec<u8>,
+}
+
+/// One addressable field row in the Save Editor.
+#[derive(Clone)]
+pub(crate) struct SaveEditorRow
+{
+    pub(crate) address: String,
+    pub(crate) value: String,
+    pub(crate) block: usize,
+    pub(crate) kind: FieldKind,
+    /// What the field is, in a few words; empty when nobody described it.
+    pub(crate) note: String,
+    /// Type, place, confidence and source, shown on request.
+    pub(crate) details: String,
+    /// The checklist items the field holds.
+    pub(crate) items: Vec<FieldItem>,
+    pub(crate) editable: bool,
+    /// The meaning of an editable field is documented, and not verified.
+    pub(crate) is_unproven: bool,
+    pub(crate) text_input: bool,
+    /// The user typed the address in; the reader does not list it.
+    pub(crate) is_added: bool,
+    /// When the value means the same in another save.
+    pub(crate) transfer: Transfer,
+    /// The save holds a number that no edit may write: it stands for something
+    /// else, such as "not recorded".
+    pub(crate) is_out_of_bounds: bool,
+}
+
+impl SaveEditorRow
+{
+    /// A field of the built-in reader, of which nothing more is said.
+    pub(crate) fn plain(address: String, value: String, block: usize, kind: FieldKind) -> Self
+    {
+        return Self {
+            address,
+            value,
+            block,
+            kind,
+            note: String::new(),
+            details: String::new(),
+            items: Vec::new(),
+            editable: true,
+            is_unproven: false,
+            text_input: false,
+            is_added: false,
+            transfer: Transfer::Free,
+            is_out_of_bounds: false,
+        };
+    }
+}

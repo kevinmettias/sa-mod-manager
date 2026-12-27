@@ -1,0 +1,263 @@
+//! The Map tab: a category sidebar with counts, the zoomable map with its
+//! markers, the selected marker's card, and the user's own calibration.
+
+use eframe::egui;
+use super::super::window::{MapReading, ManagerWindow, ShownMap, Wish};
+use crate::capabilities::world_map::MarkerState;
+use crate::capabilities::world_map::pins::MapPin;
+use super::save_editor::WantedItem;
+use super::save_picker::PickerStatus;
+
+mod canvas;
+mod keys;
+mod marker_card;
+mod own_pins;
+mod place;
+mod route_line;
+mod sidebar;
+
+use self::canvas::map_canvas;
+use self::marker_card::{CardFacts, marker_card};
+use self::own_pins::pin_card;
+use self::route_line::route_bar;
+use self::sidebar::map_sidebar;
+
+const SIDEBAR_WIDTH: f32 = 290.0;
+const NARROWEST_SIDEBAR: f32 = 220.0;
+
+/// What the user did on the map, applied after it is drawn.
+enum MapAction
+{
+    /// Select the marker at this place in the model's list and go to it.
+    GoTo(usize),
+    /// Select it where it is.
+    Select(usize),
+    Deselect,
+    /// The selected marker belongs at this picture point, 0 to 1 on both axes.
+    PlaceSelected(egui::Pos2),
+    ClearCalibration,
+    /// Mark the selected item by hand; the save does not record it.
+    MarkSelected(bool),
+    /// Ask for the selected item to be done, or not, in the save.
+    WantSelected(bool),
+    /// Go to where one of the player's characters was when the game was saved.
+    GoToPlayer(usize),
+    /// Open the save editor on the selected item's record.
+    EditSelected,
+    /// Keep this note on the selected item; an empty one takes it away.
+    NoteSelected(String),
+    /// Set a pin at a place of the world.
+    AddPin([f64; 2]),
+    SelectPin(u32),
+    GoToPin(u32),
+    ChangePin(MapPin),
+    RemovePin(u32),
+    /// Plan the way from here through every shown marker that is missing.
+    PlanRoute([f64; 2]),
+    /// Go to the stop after this one, or before it.
+    StepRoute(bool),
+    ShowStop,
+    SkipStop,
+    EndRoute,
+    CopyText(String),
+}
+
+impl ManagerWindow
+{
+    pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)
+    {
+        if self.package_notice(ui)
+        {
+            return;
+        }
+        let install_root = self.game_root();
+        self.map_panel.follow(ui.ctx(), &self.save_source, MapReading {
+            install_root: &install_root,
+            marks: &self.completion.marks,
+        });
+        let map = self.map_panel.map.clone();
+        self.save_picker(ui, &PickerStatus {
+            shown: map.as_ref().map(|map| return &map.save),
+            is_loading: self.map_panel.is_loading(),
+            reading: if map.is_some() { "Reading the save..." } else { "Reading the save and the game's map..." },
+        });
+        if let Some(map) = map.as_ref().filter(|_| return !self.map_panel.is_loading())
+        {
+            self.completion.save_marks.follow_save(&map.save);
+        }
+        self.save_marks_bar(ui);
+        ui.separator();
+        if let Some(error) = &self.map_panel.error
+        {
+            ui.colored_label(ui.visuals().error_fg_color, error);
+        }
+        let Some(map) = map else
+        {
+            return;
+        };
+        let mut action = None;
+        // Without a picture the list is all there is, and it says why.
+        if !self.map_panel.list_folded || map.picture.is_none()
+        {
+            egui::SidePanel::left("map_sidebar")
+                .resizable(true)
+                .default_width(SIDEBAR_WIDTH)
+                .min_width(NARROWEST_SIDEBAR)
+                .show_inside(ui, |ui| {
+                    action = map_sidebar(ui, &mut self.map_panel, &map, &install_root);
+                });
+        }
+        egui::CentralPanel::default().frame(egui::Frame::NONE).show_inside(ui, |ui| {
+            let canvas = ui.available_rect_before_wrap();
+            self.map_panel.is_covered = self.save_editor.open || self.mod_info.is_some();
+            if let Some(clicked) = map_canvas(ui, &mut self.map_panel, &map)
+            {
+                action = Some(clicked);
+            }
+            if let Some(pin) = self.map_panel.pins.selected_pin()
+            {
+                action = pin_card(ui, canvas, &map, pin, self.map_panel.pins.edition()).or(action.take());
+            }
+            else if let Some(marker) = self.map_panel.selected_marker(&map)
+            {
+                let wanted = self.completion.save_marks.wanted(&marker.category, &marker.item_id);
+                let note = self.map_panel.pins.note(&marker.category, &marker.item_id).unwrap_or_default();
+                let edition = self.map_panel.pins.edition();
+                let facts = CardFacts { game_root: &install_root, wanted, note, edition };
+                action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
+            }
+            if let Some(route) = &self.map_panel.route
+            {
+                action = route_bar(ui, canvas, &map, route).or(action.take());
+            }
+        });
+        if let Some(action) = action
+        {
+            self.apply_map_action(&map, action, ui.ctx());
+        }
+    }
+
+    fn apply_map_action(&mut self, map: &ShownMap, action: MapAction, context: &egui::Context)
+    {
+        match action
+        {
+            MapAction::GoTo(index) =>
+            {
+                if let Some(marker) = map.model.markers.get(index)
+                {
+                    self.map_panel.look_at(map, marker);
+                }
+            }
+            MapAction::Select(index) =>
+            {
+                if let Some(marker) = map.model.markers.get(index)
+                {
+                    self.map_panel.select(marker);
+                }
+            }
+            MapAction::Deselect =>
+            {
+                self.map_panel.selected = None;
+                self.map_panel.pins.selected = None;
+                self.map_panel.notice = None;
+            }
+            MapAction::SelectPin(id) =>
+            {
+                self.map_panel.selected = None;
+                self.map_panel.pins.selected = Some(id);
+            }
+            MapAction::GoToPin(id) => self.map_panel.look_at_pin(map, id),
+            MapAction::AddPin(place) =>
+            {
+                self.map_panel.selected = None;
+                let kept = self.map_panel.pins.add(place);
+                self.report_unkept(kept);
+            }
+            MapAction::ChangePin(pin) => self.map_panel.pins.change(pin),
+            MapAction::RemovePin(id) =>
+            {
+                let kept = self.map_panel.pins.remove(id);
+                self.report_unkept(kept);
+            }
+            MapAction::NoteSelected(note) =>
+            {
+                if let Some(key) = self.map_panel.selected.clone()
+                {
+                    self.map_panel.pins.set_note(&key.category, &key.item, &note);
+                }
+            }
+            MapAction::PlanRoute(start) => self.map_panel.plan_route(map, start),
+            MapAction::StepRoute(forward) =>
+            {
+                if let Some(route) = &mut self.map_panel.route
+                {
+                    route.step(forward);
+                }
+                self.map_panel.look_at_stop(map);
+            }
+            MapAction::ShowStop => self.map_panel.look_at_stop(map),
+            MapAction::SkipStop =>
+            {
+                if let Some(route) = &mut self.map_panel.route
+                {
+                    route.skip();
+                }
+                self.map_panel.route = self.map_panel.route.take().filter(|route| return !route.stops().is_empty());
+                self.map_panel.look_at_stop(map);
+            }
+            MapAction::EndRoute =>
+            {
+                self.map_panel.route = None;
+                self.map_panel.notice = None;
+            }
+            MapAction::CopyText(text) => context.copy_text(text),
+            MapAction::GoToPlayer(player) => self.map_panel.look_at_player(map, player),
+            MapAction::WantSelected(done) =>
+            {
+                if let Some(marker) = self.map_panel.selected_marker(map)
+                {
+                    let wish = Wish { done, is_done: marker.state == MarkerState::Done };
+                    self.completion.save_marks.want(&map.save, &marker.category, &marker.item_id, wish);
+                }
+            }
+            MapAction::PlaceSelected(point) =>
+            {
+                let game_root = self.game_root();
+                self.map_panel.add_calibration_pair(&game_root, point);
+            }
+            MapAction::ClearCalibration =>
+            {
+                let game_root = self.game_root();
+                self.map_panel.clear_calibration(&game_root);
+            }
+            MapAction::EditSelected =>
+            {
+                if let Some(key) = self.map_panel.selected.clone()
+                {
+                    let wanted = WantedItem { category: &key.category, id: &key.item };
+                    self.open_save_editor_at(&map.save.place, &map.save.path, &wanted);
+                }
+            }
+            MapAction::MarkSelected(done) =>
+            {
+                if let Some(key) = self.map_panel.selected.clone()
+                {
+                    if let Err(reason) = self.completion.mark(&key.category, &key.item, done)
+                    {
+                        self.last_error = Some(reason);
+                    }
+                    self.map_panel.marks_changed();
+                }
+            }
+        }
+    }
+
+    /// Say so when a pin or a note could not be written.
+    pub(crate) fn report_unkept(&mut self, kept: Result<(), String>)
+    {
+        if let Err(reason) = kept
+        {
+            self.last_error = Some(reason);
+        }
+    }
+}

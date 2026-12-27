@@ -1,0 +1,215 @@
+// check-test-coverage: allow-untested The tests in this file exercise these units and are named for the behavior they guarantee, not for each function they touch.
+use crate::prelude::*;
+
+/// Fixture values: the window size under judgment is what this names.
+#[cfg(test)]
+const SAMPLE_LARGE_HEIGHT: f32 = 999_999.0;
+
+use super::window::GameView;
+use super::state::UiTab;
+
+const UI_STATE_FILE: &str = "ui-state.json";
+const DEFAULT_WIDTH: f32 = 1180.0;
+const DEFAULT_HEIGHT: f32 = 760.0;
+/// Guard against a corrupt or hostile state file resizing the window to something
+/// unusable; clamp restored dimensions into a sane range.
+const MIN_WINDOW_SIDE: f32 = 480.0;
+const MAX_WINDOW_SIDE: f32 = 8192.0;
+const WINDOW_SIZE_DIMENSIONS: usize = 2;
+
+/// UI-only session state persisted between runs: last game folder, profile,
+/// open tab, dark-mode choice, and window size. Kept separate from the settings
+/// config so it can be rewritten freely without touching user-authored rules.
+#[derive(Serialize, Deserialize)]
+pub(super) struct UiPreferences
+{
+    #[serde(default)]
+    pub(super) game_root: String,
+    #[serde(default)]
+    pub(super) profile: String,
+    #[serde(default)]
+    pub(super) tab: String,
+    #[serde(default = "is_default_dark_mode")]
+    pub(super) dark_mode: bool,
+    #[serde(default = "default_width")]
+    pub(super) width: f32,
+    #[serde(default = "default_height")]
+    pub(super) height: f32,
+    /// How the map and the checklist of each game were left, by its folder.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "readable_views")]
+    pub(super) views: BTreeMap<String, GameView>,
+}
+
+/// A view that another version wrote differently is left out; the rest of the
+/// preferences do not depend on it.
+fn readable_views<'d, D>(deserializer: D) -> Result<BTreeMap<String, GameView>, D::Error>
+where
+    D: serde::Deserializer<'d>,
+{
+    let written = BTreeMap::<String, serde_json::Value>::deserialize(deserializer)?;
+    let read = written.into_iter().filter_map(|(game, view)| {
+        return serde_json::from_value(view).ok().map(|view| return (game, view));
+    });
+    return Ok(read.collect());
+}
+
+fn is_default_dark_mode() -> bool
+{
+    return true;
+}
+
+fn default_width() -> f32
+{
+    return DEFAULT_WIDTH;
+}
+
+fn default_height() -> f32
+{
+    return DEFAULT_HEIGHT;
+}
+
+impl Default for UiPreferences
+{
+    fn default() -> Self
+    {
+        return Self {
+            game_root: String::new(),
+            profile: String::new(),
+            tab: String::new(),
+            dark_mode: is_default_dark_mode(),
+            width: DEFAULT_WIDTH,
+            height: DEFAULT_HEIGHT,
+            views: BTreeMap::new(),
+        };
+    }
+}
+
+impl UiPreferences
+{
+    /// Best-effort load; any missing/unreadable/corrupt file yields defaults so a
+    /// broken preferences file can never block the UI from opening.
+    pub(super) fn load() -> Self
+    {
+        let Some(path) = ui_state_path() else {
+            return Self::default();
+        };
+        let Ok(text) = read_capped(&path, MAX_CONTROL_FILE_BYTES) else {
+            return Self::default();
+        };
+        return serde_json::from_str(&text).unwrap_or_default();
+    }
+
+    /// Best-effort save; a write failure is intentionally ignored, since losing a
+    /// UI preference is never worth surfacing an error over the actual work.
+    pub(super) fn save(&self)
+    {
+        let Some(path) = ui_state_path() else {
+            return;
+        };
+        if let Some(parent) = path.parent()
+        {
+            if let Err(err) = fs::create_dir_all(parent)
+            {
+                log_warn!("could not create UI state directory {}: {err}", parent.display());
+                return;
+            }
+        }
+        if let Ok(text) = serde_json::to_string_pretty(self)
+        {
+            if let Err(err) = write_text_atomic(&path, &format!("{text}\n"))
+            {
+                log_warn!("could not save UI preferences {}: {err}", path.display());
+            }
+        }
+    }
+
+    /// The restored window size, clamped so a bad file cannot open an unusable
+    /// window.
+    pub(super) fn window_size(&self) -> [f32; WINDOW_SIZE_DIMENSIONS]
+    {
+        // literal: allow UI tuning threshold is local to this control
+        return [
+            self.width.clamp(MIN_WINDOW_SIDE, MAX_WINDOW_SIDE),
+            self.height.clamp(MIN_WINDOW_SIDE, MAX_WINDOW_SIDE),
+        ];
+    }
+
+    /// The saved tab, or Home when nothing valid was persisted.
+    pub(super) fn tab(&self) -> UiTab
+    {
+        return UiTab::from_key(&self.tab).unwrap_or(UiTab::Home);
+    }
+
+    /// A cheap signature used to detect changes worth writing to disk.
+    pub(super) fn signature(&self) -> String
+    {
+        return format!(
+            "{}|{}|{}|{}|{}x{}|{:?}",
+            self.game_root,
+            self.profile,
+            self.tab,
+            self.dark_mode,
+            self.width.round(),
+            self.height.round(),
+            self.views
+        );
+    }
+}
+
+/// A sibling of the settings config file, so both live in the same per-user
+/// directory and honor the same `SA_MOD_MANAGER_CONFIG` override location.
+fn ui_state_path() -> Option<PathBuf>
+{
+    return crate::settings::config_file_path().map(|path| path.with_file_name(UI_STATE_FILE));
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn defaults_and_corrupt_input_round_trip_to_safe_values()
+    {
+        // Missing fields fall back to defaults rather than failing to parse.
+        let partial: UiPreferences = serde_json::from_str("{\"tab\":\"run\"}")
+            .expect("the test fixture is created before this assertion reads it");
+        assert_eq!(partial.tab, "run");
+        assert!(partial.dark_mode);
+        assert_eq!(partial.window_size(), [DEFAULT_WIDTH, DEFAULT_HEIGHT]);
+        assert!(matches!(partial.tab(), UiTab::Run));
+
+        // One unreadable view costs that view and nothing else.
+        let later: UiPreferences =
+            serde_json::from_str(r#"{"tab":"run","views":{"a":{"looked_at":"here"},"b":{"only_missing":true}}}"#)
+                .expect("a later version's file reads");
+        assert_eq!(later.tab, "run");
+        assert_eq!(later.views.keys().collect::<Vec<_>>(), ["b"]);
+
+        // Out-of-range or malformed sizes are clamped into a usable window.
+        let hostile = UiPreferences {
+            width: 1.0,
+            height: SAMPLE_LARGE_HEIGHT,
+            ..UiPreferences::default()
+        };
+        assert_eq!(hostile.window_size(), [MIN_WINDOW_SIDE, MAX_WINDOW_SIDE]);
+
+        // Unknown tab keys degrade to Home instead of panicking.
+        let unknown = UiPreferences {
+            tab: "does-not-exist".to_string(),
+            ..UiPreferences::default()
+        };
+        assert!(matches!(unknown.tab(), UiTab::Home));
+    }
+
+    #[test]
+    fn signature_tracks_meaningful_changes()
+    {
+        let base = UiPreferences::default();
+        let changed = UiPreferences {
+            profile: "vanilla-plus".to_string(),
+            ..Default::default()
+        };
+        assert_ne!(base.signature(), changed.signature());
+    }
+}

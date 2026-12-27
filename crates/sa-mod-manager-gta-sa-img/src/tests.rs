@@ -1,5 +1,6 @@
 use super::*;
-use crate::edit_plan::{EditSegment, EntryFile, plan_edits};
+use std::path::PathBuf;
+use crate::edit_plan::{EditPlan, EditSegment, EntryFile, plan_edits, plan_without};
 
 /// Unwrap a fixture value or fail the test with the fixture context.
 trait FixtureValue<Unwrapped>
@@ -39,125 +40,20 @@ const SAMPLE_ARCHIVE_SECTORS: usize = 4;
 const SAMPLE_PAYLOAD_BYTES: usize = 10;
 const SAMPLE_LIMIT: usize = 10;
 const SAMPLE_NAME_BYTES: usize = 9;
-const REPLACEMENT_BYTES: usize = 19;
-const ADDED_ENTRY_COUNT: u32 = 3;
 const SAMPLE_ENTRY_BYTES: u64 = 2 * SECTOR_BYTES;
 const FIRST_SECTOR_START: usize = SECTOR_BYTES as usize;
 const SECOND_SECTOR_START: usize = 2 * SECTOR_BYTES as usize;
-const SECOND_ENTRY_END: usize = SECOND_SECTOR_START + SAMPLE_ENTRY_BYTES as usize;
 const SAMPLE_ARCHIVE_BYTES: usize = SAMPLE_ARCHIVE_SECTORS * SECTOR_BYTES as usize;
 /// Where the second directory entry, and its name field, start.
 const SECOND_ENTRY_AT: usize = HEADER_BYTES + ENTRY_BYTES;
 const SECOND_NAME_AT: usize = SECOND_ENTRY_AT + ENTRY_NAME_AT;
 
 #[test]
-fn transforms_a_derived_img_and_preserves_every_other_entry()
-{
-    let root = std::env::temp_dir().join(format!(
-        "sa-mod-manager-img-transform-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    fs::create_dir_all(&root).fixture("fixture");
-    let source = root.join("gta3.img");
-    let original = sample_img();
-    fs::write(&source, &original).fixture("write img");
-
-    let extracted = root.join("alpha.bin");
-    let report = extract_img_entry(&source, "ALPHA.DFF", &extracted)
-        .fixture("extract entry");
-    assert_eq!(report.bytes, SECTOR_BYTES);
-    let alpha = fs::read(&extracted).fixture("read extracted");
-    let (alpha_payload, alpha_padding) = alpha
-        .split_at_checked(SAMPLE_PAYLOAD_BYTES)
-        .fixture("the extracted entry holds the sample payload");
-    assert_eq!(alpha_payload, b"alpha-data");
-    assert!(alpha_padding.iter().all(|byte| *byte == 0));
-
-    let payload = root.join("replacement.bin");
-    fs::write(&payload, b"replacement-payload").fixture("payload");
-    let output = root.join("derived.img");
-    let report = replace_img_entry(&source, "alpha.dff", &payload, &output)
-        .fixture("replace entry");
-    assert!(report.replaced);
-    assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
-    assert_eq!(report.sectors, 1);
-    assert_eq!(
-        fs::read(&source).fixture("source"),
-        original,
-        "the source archive is never modified"
-    );
-    let info = inspect_img_archive(&output, SAMPLE_LIMIT, None).fixture("inspect derived");
-    assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
-    assert_eq!(info.out_of_bounds, 0);
-    let beta = extract_img_entry(&output, "beta.txd", &root.join("beta.bin"))
-        .fixture("extract beta");
-    assert_eq!(
-        fs::read(root.join("beta.bin")).fixture("beta"),
-        original
-            .get(SECOND_SECTOR_START..SECOND_ENTRY_END)
-            .fixture("the sample archive holds the second entry")
-            .to_vec(),
-        "the untouched entry's bytes are preserved"
-    );
-    assert!(beta.bytes > 0);
-    let transformed = extract_img_entry(&output, "alpha.dff", &root.join("new-alpha.bin"))
-        .fixture("extract new alpha");
-    assert!(transformed.bytes > 0);
-    let new_alpha = fs::read(root.join("new-alpha.bin")).fixture("new alpha");
-    assert_eq!(
-        new_alpha.get(..REPLACEMENT_BYTES).fixture("the new entry holds the replacement"),
-        b"replacement-payload"
-    );
-
-    // Adding a new entry appends it without disturbing the existing two.
-    let added = root.join("added.img");
-    let report = replace_img_entry(&output, "gamma.txd", &payload, &added)
-        .fixture("add entry");
-    assert!(!report.replaced);
-    assert_eq!(report.entries, ADDED_ENTRY_COUNT);
-    let info = inspect_img_archive(&added, SAMPLE_LIMIT, None).fixture("inspect added");
-    assert_eq!(info.entries, ADDED_ENTRY_COUNT);
-    extract_img_entry(&added, "beta.txd", &root.join("added-beta.bin"))
-        .fixture("beta still present");
-
-    // Removing an entry rebuilds the archive and preserves the others.
-    let removed = root.join("removed.img");
-    let report = remove_img_entry(&added, "beta.txd", &removed)
-        .fixture("remove entry");
-    assert_eq!(report.entries, SAMPLE_ENTRY_COUNT);
-    let info = inspect_img_archive(&removed, SAMPLE_LIMIT, None).fixture("inspect removed");
-    assert_eq!(info.entries, SAMPLE_ENTRY_COUNT);
-    assert!(
-        info.sample
-            .iter()
-            .all(|entry| !entry.name.eq_ignore_ascii_case("beta.txd"))
-    );
-    extract_img_entry(&removed, "alpha.dff", &root.join("removed-alpha.bin"))
-        .fixture("alpha still present");
-    assert!(extract_img_entry(&removed, "beta.txd", &root.join("x.bin")).is_err());
-
-    // Existing outputs are never overwritten, and a corrupt directory is
-    // refused rather than transformed.
-    assert!(replace_img_entry(&source, "alpha.dff", &payload, &output).is_err());
-    let corrupt = root.join("corrupt.img");
-    let mut bytes = sample_img();
-    bytes
-        .get_mut(HEADER_BYTES..HEADER_BYTES + U32_BYTES)
-        .fixture("the first entry's offset field")
-        .copy_from_slice(&u32::MAX.to_le_bytes());
-    fs::write(&corrupt, bytes).fixture("corrupt img");
-    assert!(replace_img_entry(&corrupt, "alpha.dff", &payload, &root.join("x.img")).is_err());
-    fs::remove_dir_all(&root).fixture("remove fixture");
-}
-
-#[test]
 fn verifies_structure_and_reports_every_problem()
 {
     let root = std::env::temp_dir().join(format!(
-        "sa-mod-manager-img-verify-{}-{}",
-        std::process::id(),
-        unix_now()
+        "sa-mod-manager-img-verify-{}",
+        std::process::id()
     ));
     fs::create_dir_all(&root).fixture("fixture");
     let path = root.join("gta3.img");
@@ -202,9 +98,8 @@ fn verifies_structure_and_reports_every_problem()
 fn lists_entries_and_filters_names()
 {
     let root = std::env::temp_dir().join(format!(
-        "sa-mod-manager-img-{}-{}",
-        std::process::id(),
-        unix_now()
+        "sa-mod-manager-img-list-{}",
+        std::process::id()
     ));
     fs::create_dir_all(&root).fixture("fixture");
     let path = root.join("gta3.img");
@@ -237,139 +132,167 @@ fn lists_entries_and_filters_names()
     fs::remove_dir_all(&root).fixture("remove fixture");
 }
 
+/// A folder for one test, removed when the test ends.
+struct Folder(PathBuf);
+
+impl Folder
+{
+    fn new(tag: &str) -> Self
+    {
+        let path = std::env::temp_dir().join(format!("sa-mod-manager-img-{tag}-{}", std::process::id()));
+        fs::create_dir_all(&path).fixture("create the folder");
+        return Self(path);
+    }
+
+    fn holding(&self, name: &str, bytes: &[u8]) -> PathBuf
+    {
+        let path = self.0.join(name);
+        fs::write(&path, bytes).fixture("write the file");
+        return path;
+    }
+}
+
+impl Drop for Folder
+{
+    fn drop(&mut self)
+    {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 /// Carry a plan out the way the host does.
-fn carried_out(plan: &plan::ArchivePlan, source: &[u8], payload: &[u8]) -> Vec<u8>
+fn carried_out(plan: &EditPlan, source: &[u8], files: &[Vec<u8>]) -> Vec<u8>
 {
     let mut bytes = plan.prefix.clone();
     for segment in &plan.segments
-    {
-        let start = usize::try_from(segment.offset).fixture("a segment offset");
-        let length = usize::try_from(segment.length).fixture("a segment length");
-        let from = match segment.kind
-        {
-            "source" => source,
-            "payload" => payload,
-            _ =>
-            {
-                bytes.resize(bytes.len().saturating_add(length), 0);
-                continue;
-            }
-        };
-        let end = start.saturating_add(length);
-        bytes.extend_from_slice(from.get(start..end).fixture("a segment inside its file"));
-    }
-    return bytes;
-}
-
-#[test]
-fn a_planned_replacement_is_the_archive_the_native_writer_makes()
-{
-    let root = std::env::temp_dir().join(format!(
-        "sa-mod-manager-img-plan-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    fs::create_dir_all(&root).fixture("fixture");
-    let source = root.join("gta3.img");
-    let original = sample_img();
-    fs::write(&source, &original).fixture("write img");
-    let alpha = original.get(FIRST_SECTOR_START..SECOND_SECTOR_START).fixture("the first entry");
-    let two_sectors = SAMPLE_ENTRY_BYTES as usize;
-
-    // Smaller, equal and larger than the entry's two sectors, and a new one.
-    for (index, (entry, size, sectors)) in [
-        ("BETA.txd", 700, 1),
-        ("beta.txd", two_sectors, SAMPLE_SECTORS),
-        ("beta.txd", two_sectors + 1, SAMPLE_SECTORS + 1),
-        ("gamma.dff", 3000, SAMPLE_SECTORS),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let payload = root.join("payload.bin");
-        let bytes = vec![0xA5u8; size];
-        fs::write(&payload, &bytes).fixture("write payload");
-        let written = root.join(format!("written-{index}.img"));
-        replace_img_entry(&source, entry, &payload, &written).fixture("replace natively");
-        let planned = plan::plan_replace(&source, entry, size as u64).fixture("plan");
-        let derived = carried_out(&planned, &original, &bytes);
-        assert_eq!(derived, fs::read(&written).fixture("read written"), "{entry} of {size} bytes");
-
-        let info = inspect_img_archive(&written, SAMPLE_LIMIT, None).fixture("inspect");
-        assert_eq!(info.out_of_bounds, 0);
-        let changed = info
-            .sample
-            .iter()
-            .find(|listed| return listed.name.eq_ignore_ascii_case(entry))
-            .fixture("the entry is listed");
-        assert_eq!((changed.streaming_sectors, changed.archive_sectors), (sectors, 0), "{entry}");
-        extract_img_entry(&written, "alpha.dff", &root.join(format!("alpha-{index}.bin")))
-            .fixture("extract alpha");
-        assert_eq!(fs::read(root.join(format!("alpha-{index}.bin"))).fixture("read alpha"), alpha);
-    }
-    fs::remove_dir_all(&root).fixture("clean up");
-}
-
-#[test]
-fn entries_written_in_one_plan_are_the_archive_one_write_after_another_makes()
-{
-    let root = std::env::temp_dir().join(format!(
-        "sa-mod-manager-img-edits-{}-{}",
-        std::process::id(),
-        unix_now()
-    ));
-    fs::create_dir_all(&root).fixture("fixture");
-    let source = root.join("gta3.img");
-    let original = sample_img();
-    fs::write(&source, &original).fixture("write img");
-    let files: [(&str, Vec<u8>); 4] = [
-        ("gamma.dff", vec![0x31; 3000]),
-        ("BETA.txd", vec![0x32; SAMPLE_ENTRY_BYTES as usize + 1]),
-        ("delta.dff", vec![0x33; 10]),
-        ("alpha.dff", vec![0x34; 5]),
-    ];
-    let mut written = source.clone();
-    for (index, (entry, bytes)) in files.iter().enumerate()
-    {
-        let payload = root.join("payload.bin");
-        fs::write(&payload, bytes).fixture("write payload");
-        let next = root.join(format!("written-{index}.img"));
-        replace_img_entry(&written, entry, &payload, &next).fixture("replace natively");
-        written = next;
-    }
-
-    let asked_for: Vec<EntryFile<'_>> = files
-        .iter()
-        .map(|(entry, bytes)| return EntryFile { entry, bytes: bytes.len() as u64 })
-        .collect();
-    let planned = plan_edits(&source, &asked_for).fixture("plan");
-    let mut derived = planned.prefix.clone();
-    for segment in &planned.segments
     {
         match *segment
         {
             EditSegment::Source { offset, length } =>
             {
                 let range = offset as usize..offset.saturating_add(length) as usize;
-                derived.extend_from_slice(original.get(range).fixture("the segment lies in the source"));
+                bytes.extend_from_slice(source.get(range).fixture("the segment lies in the source"));
             }
             EditSegment::File { file, .. } =>
             {
-                let (_, bytes) = files.get(file).fixture("the segment names an edited file");
-                derived.extend_from_slice(bytes);
+                bytes.extend_from_slice(files.get(file).fixture("the segment names an edited file"));
             }
-            EditSegment::Zero { length } => derived.resize(derived.len() + length as usize, 0),
+            EditSegment::Zero { length } => bytes.resize(bytes.len().saturating_add(length as usize), 0),
         }
     }
-    assert!(derived == fs::read(&written).fixture("read written"), "the archives differ");
+    return bytes;
+}
+
+/// The name, size in sectors and stored bytes of every entry of an archive.
+fn held(folder: &Folder, archive: &[u8]) -> Vec<(String, u16, Vec<u8>)>
+{
+    let path = folder.holding("listed.img", archive);
+    let info = inspect_img_archive(&path, usize::MAX, None).fixture("inspect");
+    assert_eq!(info.out_of_bounds, 0);
+    return info
+        .sample
+        .iter()
+        .map(|entry| {
+            let start = u64::from(entry.offset_sectors).saturating_mul(SECTOR_BYTES) as usize;
+            let end = start.saturating_add(entry.bytes as usize);
+            assert_eq!(entry.archive_sectors, 0, "the size is in the field the game uses");
+            let stored = archive.get(start..end).fixture("the entry lies in the archive").to_vec();
+            return (entry.name.clone(), entry.streaming_sectors, stored);
+        })
+        .collect();
+}
+
+/// `bytes` with zeroes up to a whole number of sectors.
+fn padded(bytes: &[u8]) -> Vec<u8>
+{
+    let mut padded = bytes.to_vec();
+    padded.resize(bytes.len().div_ceil(SECTOR_BYTES as usize).saturating_mul(SECTOR_BYTES as usize), 0);
+    return padded;
+}
+
+#[test]
+fn a_replaced_entry_keeps_its_place_and_every_other_entry_its_bytes()
+{
+    let folder = Folder::new("replace");
+    let original = sample_img();
+    let source = folder.holding("gta3.img", &original);
+    let alpha = original.get(FIRST_SECTOR_START..SECOND_SECTOR_START).fixture("the first entry").to_vec();
+    let two_sectors = SAMPLE_ENTRY_BYTES as usize;
+
+    // Smaller, equal and larger than the entry's two sectors.
+    for (size, sectors) in [(700, 1), (two_sectors, SAMPLE_SECTORS), (two_sectors + 1, SAMPLE_SECTORS + 1)]
+    {
+        let files = [vec![0xA5u8; size]];
+        let plan = plan_edits(&source, &[EntryFile { entry: "BETA.txd", bytes: size as u64 }]).fixture("plan");
+        let derived = carried_out(&plan, &original, &files);
+        let expected = vec![
+            ("alpha.dff".to_string(), 1, alpha.clone()),
+            ("beta.txd".to_string(), sectors, padded(&files[0])),
+        ];
+        assert_eq!(held(&folder, &derived), expected, "{size} bytes");
+    }
+    assert_eq!(fs::read(&source).fixture("read the source"), original);
+}
+
+#[test]
+fn many_entries_are_written_in_one_plan()
+{
+    let folder = Folder::new("edits");
+    let original = sample_img();
+    let source = folder.holding("gta3.img", &original);
+    let names = ["gamma.dff", "BETA.txd", "delta.dff", "alpha.dff"];
+    let files = [vec![0x31; 3000], vec![0x32; SAMPLE_ENTRY_BYTES as usize + 1], vec![0x33; 10], vec![0x34; 5]];
+    let asked_for: Vec<EntryFile<'_>> = names
+        .iter()
+        .zip(&files)
+        .map(|(entry, bytes)| return EntryFile { entry, bytes: bytes.len() as u64 })
+        .collect();
+    let plan = plan_edits(&source, &asked_for).fixture("plan");
     let edited: Vec<(&str, bool)> =
-        planned.edited.iter().map(|entry| return (entry.name.as_str(), entry.replaced)).collect();
+        plan.edited.iter().map(|entry| return (entry.name.as_str(), entry.replaced)).collect();
     assert_eq!(edited, [("gamma.dff", false), ("beta.txd", true), ("delta.dff", false), ("alpha.dff", true)]);
+
+    let [gamma, beta, delta, alpha] = &files;
+    let expected = vec![
+        ("alpha.dff".to_string(), 1, padded(alpha)),
+        ("beta.txd".to_string(), 3, padded(beta)),
+        ("gamma.dff".to_string(), 2, padded(gamma)),
+        ("delta.dff".to_string(), 1, padded(delta)),
+    ];
+    assert_eq!(held(&folder, &carried_out(&plan, &original, &files)), expected);
 
     let twice = [EntryFile { entry: "new.dff", bytes: 1 }, EntryFile { entry: "NEW.dff", bytes: 1 }];
     let refused = plan_edits(&source, &twice).expect_err("one entry twice").to_string();
     assert!(refused.contains("twice"), "{refused}");
-    fs::remove_dir_all(&root).fixture("clean up");
+}
+
+#[test]
+fn an_archive_without_an_entry_keeps_the_others()
+{
+    let folder = Folder::new("remove");
+    let original = sample_img();
+    let source = folder.holding("gta3.img", &original);
+    let alpha = original.get(FIRST_SECTOR_START..SECOND_SECTOR_START).fixture("the first entry").to_vec();
+    let plan = plan_without(&source, "BETA.txd").fixture("plan");
+    let derived = carried_out(&plan, &original, &[]);
+    assert_eq!(held(&folder, &derived), vec![("alpha.dff".to_string(), 1, alpha)]);
+
+    let refused = plan_without(&source, "gamma.dff").expect_err("no such entry").to_string();
+    assert!(refused.contains("gamma.dff"), "{refused}");
+}
+
+#[test]
+fn a_damaged_directory_is_refused_rather_than_carried_on()
+{
+    let folder = Folder::new("damaged");
+    let mut bytes = sample_img();
+    bytes
+        .get_mut(HEADER_BYTES..HEADER_BYTES + U32_BYTES)
+        .fixture("the first entry's offset field")
+        .copy_from_slice(&u32::MAX.to_le_bytes());
+    let source = folder.holding("gta3.img", &bytes);
+    assert!(plan_edits(&source, &[EntryFile { entry: "alpha.dff", bytes: 1 }]).is_err());
+    assert!(plan_without(&source, "beta.txd").is_err());
 }
 
 fn sample_img() -> Vec<u8>

@@ -1,21 +1,42 @@
 # Architecture
 
-`sa-mod-manager` is a single Rust binary. It began as a GTA San Andreas manager
-and now selects a **game adapter** and a set of **strategies** per discovered
-install. This document records the seams so new games can be added without
-rewriting the install engine.
+`sa-mod-manager` manages mods for any game a **package** describes. The program
+knows what a game is; it does not know which games exist. Everything about one
+game (how it is recognised, deployed, started and saved, its file formats, its
+checklists and maps) comes from files under a package folder. The packages that
+come with the program load through the same code as a package somebody else
+wrote, and [the package guide](package-authors.md) covers both.
+
+This document records who owns what.
 
 ## Layers
 
-| Layer | Modules | Responsibility |
+Each layer is a crate, and a crate can only use the ones below it. The compiler
+enforces that: a lower layer cannot name a higher one.
+
+| Crate | Folder | What it holds |
 |---|---|---|
-| CLI | `src/cli.rs`, `src/cli/` | Argument parsing, global flags, dispatch, usage text |
-| UI | `src/ui` | `eframe` desktop front end; calls the same domain functions as the CLI |
-| Planning | `src/planning` | Package analysis, option families, install plans, journals, rollback, ephemeral runs, content index, compatibility rules, load-order solver, line/key patch engine |
-| Parsing | `src/parsing` | Archive backends (native zip, 7-Zip), listings, extraction, config readers, documentation (RTF/HTML) extraction, manual-payload classification, external-tool formats (LOOT) |
-| Model | `src/model` | Plain data: package reports/shapes, profiles, install plans, save policy, load-order constraints |
-| Workspace | `src/workspace` | Longer-lived behaviour: import, profiles, doctor, bootstrap, saves, adopt, instances, dependencies (catalog and declared), patches (edit/preview/portable), load-order import, state report |
-| Game | `src/game.rs`, `src/game_launch.rs` | Install/variant discovery, strategy selection ids, executable resolution |
+| `sa-mod-manager` | `src/` | The programs: the command line (`src/cli`), the entry points and the Steam shim |
+| `sa-mod-manager-desktop` | `crates/sa-mod-manager-desktop` | The window. It calls the same engine functions as the command line |
+| `sa-mod-manager-engine` | `crates/sa-mod-manager-engine` | What the program does to a game folder: importing, profiles, planning, deployment, rollback, saves, starting games |
+| `sa-mod-manager-packages` | `crates/sa-mod-manager-packages` | Finding, loading, checking and combining packages, recognising installs, and the readers of what packages declare: save layouts, progress, maps, viewers, codecs |
+| `sa-mod-manager-plugin-host` | `crates/sa-mod-manager-plugin-host` | Running a package's WebAssembly module in a sandbox |
+| `sa-mod-manager-plugin-contract` | `crates/sa-mod-manager-plugin-contract` | What the program and a module say to each other, and the contract versions. The kit for writing modules uses the same crate |
+| `sa-mod-manager-foundation` | `crates/sa-mod-manager-foundation` | Errors, contained paths, file names, dates and atomic writes |
+
+Crates for one format or one game (`sa-mod-manager-gta-sa-save`,
+`sa-mod-manager-volition-codecs`, ...) are compiled into the modules under
+`crates/package-modules`. No layer above depends on them, except in tests.
+
+Inside the engine:
+
+| Module | What it does |
+|---|---|
+| `planning` | Analyses a mod package, plans and journals an install, rolls back, prepares a run, solves load order and compatibility |
+| `parsing` | Archives (zip, 7-Zip), listings, extraction, config files, readmes, the formats of other tools (LOOT) |
+| `model` | Plain data: reports, profiles, install plans, save policy |
+| `workspace` | What lasts longer than one command: the library, profiles, doctor, saves, adopting an existing folder, dependencies, patches, reports |
+| `game`, `game_launch`, `game_strategies` | The package and variant a folder resolves to, the strategies it selects, and how it is started |
 
 ## Module layout
 
@@ -88,7 +109,7 @@ change which copy wins in existing GTA IV and GTA V profiles.
 
 ### Who deploys what, and in what order
 
-`src/planning/profile_deployment.rs` is the one authority for which enabled
+`crates/sa-mod-manager-engine/src/planning/profile_deployment.rs` is the one authority for which enabled
 entries a profile deploys, in what order, and which mod wins each shared
 target. The journaled run, the run preview and the environment build made from
 it, the VFS mount plan, ModLoader's rendered priorities, the order planner, the
@@ -121,7 +142,7 @@ deployment.
   with `planning::hold_packages()`: every lookup it makes, on its copy workers
   too, then answers from the packages it began with.
 - **Where each file goes.** `DeploymentExecution::resolve_action`
-  (`src/planning/copy_journal/deployment.rs`) is the one place that asks the
+  (`crates/sa-mod-manager-engine/src/planning/copy_journal/deployment.rs`) is the one place that asks the
   package's deployment strategy: copy, link, skip, or replace an entry of an
   archive. The run, a permanent install, the environment build and the VFS mount
   plan follow the same answer, and a strategy that fails refuses all of them.
@@ -146,7 +167,7 @@ deployment.
   put into an archive would not be loaded.
 
 Save classification has one predicate: `SaveMatcher::recognise`
-(`src/capabilities/save_matching.rs`), asked by scanning, snapshots, the
+(`crates/sa-mod-manager-packages/src/save_matching.rs`), asked by scanning, snapshots, the
 stored-revision lookup, package content classification, copy protection and
 session capture. A `SaveSpec` is data and cannot be asked about a file name:
 `SaveMatcher::resolve` first finds what its `SaveStrategy` names, the declared
@@ -157,7 +178,7 @@ carries. A second hand-written list in any of these callers is a defect.
 
 Packages for several games are loaded side by side, so
 `PluginOperation::owner()` says for every operation whether one game owns it.
-`src/capabilities/package_store/plugin_scope.rs` resolves them:
+`crates/sa-mod-manager-packages/src/package_store/plugin_scope.rs` resolves them:
 
 - **A game's operation** is resolved for a scope. `GameRoot` takes the plugin of
   the game installed there (its package and that package's dependencies), then
@@ -428,25 +449,39 @@ appears for a game whose package has a runtime with the capability
 
 ## Crate shape
 
-The package builds a library (`src/lib.rs`, crate `sa_mod_manager`) plus a thin
-binary (`src/main.rs`) that calls `sa_mod_manager::run()`. The library holds the
-engine, CLI and UI modules; `run` is the application entry point. Integration
-tests and future hosts can therefore depend on the package without duplicating
-the entry point.
+The root package builds a library (`src/lib.rs`, crate `sa_mod_manager`) and thin
+binaries that call it. `sa_mod_manager::run()` is the application entry point.
+Tests and other hosts can depend on the engine or the package crate alone.
 
-`sa_mod_manager::api` is the narrow embedding boundary, returning JSON text
+`sa_mod_manager_engine::api`, which the root crate offers as
+`sa_mod_manager::api`, is the narrow embedding boundary, returning JSON text
 rather than internal types: the portable experiment record and its
 verification, comparison of two saved records, library provenance, a save
 set's revision index, a save revision diff, and environment status/verification. Research harnesses, scripts and XVPE-side
-consumers can use these without linking the CLI or UI.
+consumers can use these from the engine crate, without the command line or the window.
 
 ## Layer boundaries
 
-`tests/architecture.rs` enforces the boundaries that make extraction possible:
-`src/workspace`, `src/planning`, `src/parsing` and `src/model` must not import
-the UI (`crate::ui`, eframe, egui) or the CLI, and the extracted `xvpe-*` crates
-must not depend on the application crate. A UI/CLI dependency added to the
-engine fails the suite.
+The compiler enforces the order of the layers. `tests/architecture.rs` enforces
+what the compiler cannot see: which crate may appear in which manifest, that the
+package layer names no game, that a codec is reached only through the package
+that declares it, and that the window's libraries stay out of the engine.
+
+What the design promises, and the test that shows it:
+
+| Promise | Test |
+|---|---|
+| The program works without any package | `a_host_without_packages_still_answers_about_profiles_order_and_backups` |
+| A new game needs no change to the program | `a_new_games_package_is_checked_installed_and_used_without_a_configured_folder` |
+| A profile of a game nobody knows is kept | `a_profile_outlives_the_package_of_its_game` |
+| A game from an outside package can be started | `an_external_package_game_can_be_launched_through_its_package` |
+| A codec from an outside package runs in the sandbox | `a_codec_a_package_declares_runs_in_the_sandbox` |
+| Removing a package leaves its profiles, and the program says what is missing | `a_profile_outlives_the_package_of_its_game`, `a_registered_game_without_its_package_names_what_is_missing` |
+| Two codecs with one id are refused | `two_codecs_of_a_package_for_the_same_id_are_refused`, `a_package_and_what_it_depends_on_share_one_owner_per_id` |
+| A module reads nothing outside what it was given | `an_executable_plugin_cannot_read_outside_the_install_through_the_binary`, `a_codec_reads_only_contained_install_files` |
+| A module cannot have a file placed where its package does not allow it | `a_proposal_outside_the_package_or_the_declared_destinations_is_refused` |
+| A package or module for a newer contract is refused | `a_host_accepts_what_was_written_for_it_or_for_an_older_minor_version`, `package_store_refuses_newer_contract_as_skew_naming_both_versions` |
+| The program's own packages use the public contract | `bundled_package_plugins_use_checked_in_wasm_modules`, `tests/shipped_modules.rs` |
 
 ## XVPE boundary
 
@@ -455,7 +490,7 @@ remaining **project-local** crates are named `sa-mod-manager-*`, not XVPE
 contracts: canonical XVPE defines crates with the same concerns under different
 APIs, and maintaining incompatible implementations under the same crate names
 would make it impossible to tell which contract a consumer meant. The
-subprocess builder has moved into `src/platform/process.rs` as the first
+subprocess builder has moved into `crates/sa-mod-manager-engine/src/platform/process.rs` as the first
 dependency-free migration step; see `docs/plans/xvpe-migration.md` for the
 gated repo-split plan (XVPE owns generic infrastructure and the host; this
 repository retains game adapters).
@@ -463,7 +498,7 @@ repository retains game adapters).
 - `sa-mod-manager-content-identity` — SHA-256 file/tree identity
   (`crates/sa-mod-manager-content-identity`, serde + sha2 only; no manager
   types). The manager keeps its reparse-point check and file selection in
-  `src/workspace/content_identity.rs` and delegates hashing and the canonical
+  `crates/sa-mod-manager-engine/src/workspace/content_identity.rs` and delegates hashing and the canonical
   tree digest to the crate.
 - `sa-mod-manager-file-system` — containment and atomic copy primitives
   (`crates/sa-mod-manager-file-system`, std only): staged, fsynced, atomic
@@ -474,7 +509,7 @@ repository retains game adapters).
   and explicit IO/serialize/invalid errors. The manager's `transaction::Journal`
   wrapper maps those errors to its own vocabulary.
 - `Tool` — bounded tool invocation (7-Zip) now lives in
-  `src/platform/process.rs`, not a workspace crate. It pipes stdout/stderr,
+  `crates/sa-mod-manager-engine/src/platform/process.rs`, not a workspace crate. It pipes stdout/stderr,
   optionally discards stderr, and starts children with `CREATE_NO_WINDOW` on
   Windows. Callers keep their own byte budgets while streaming stdout; all 7-Zip
   call sites use it. Canonical XVPE subprocess adoption keeps this for raw

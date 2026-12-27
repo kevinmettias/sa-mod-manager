@@ -144,11 +144,10 @@ pub enum PluginOperation
     SaveRecency,
     SaveMetadata,
     SaveCodec,
-    ImgArchive,
     ArchiveFormat,
     SpecialK,
-    ModloaderIni,
-    CleoRuntime,
+    LoaderConfig,
+    ScriptRuntime,
     GameDoctors,
     Diagnose,
 }
@@ -156,7 +155,7 @@ pub enum PluginOperation
 impl PluginOperation
 {
     /// Every operation.
-    pub const ALL: [PluginOperation; 42] = [
+    pub const ALL: [PluginOperation; 41] = [
         PluginOperation::ValidateProposal,
         PluginOperation::ValidateLaunch,
         PluginOperation::ClassifyEntry,
@@ -192,11 +191,10 @@ impl PluginOperation
         PluginOperation::SaveRecency,
         PluginOperation::SaveMetadata,
         PluginOperation::SaveCodec,
-        PluginOperation::ImgArchive,
         PluginOperation::ArchiveFormat,
         PluginOperation::SpecialK,
-        PluginOperation::ModloaderIni,
-        PluginOperation::CleoRuntime,
+        PluginOperation::LoaderConfig,
+        PluginOperation::ScriptRuntime,
         PluginOperation::GameDoctors,
         PluginOperation::Diagnose,
     ];
@@ -242,11 +240,10 @@ impl PluginOperation
             PluginOperation::SaveRecency => "save_recency",
             PluginOperation::SaveMetadata => "save_metadata",
             PluginOperation::SaveCodec => "save_codec",
-            PluginOperation::ImgArchive => "img_archive",
             PluginOperation::ArchiveFormat => "archive_format",
             PluginOperation::SpecialK => "special_k",
-            PluginOperation::ModloaderIni => "modloader_ini", // domain-vocabulary: allow: stable plugin operation id
-            PluginOperation::CleoRuntime => "cleo_runtime", // domain-vocabulary: allow: stable plugin operation id
+            PluginOperation::LoaderConfig => "loader_config",
+            PluginOperation::ScriptRuntime => "script_runtime",
             PluginOperation::GameDoctors => "game_doctors",
             PluginOperation::Diagnose => "diagnose",
         };
@@ -324,13 +321,12 @@ impl PluginOperation
             PluginOperation::SaveRecency
             | PluginOperation::SaveMetadata
             | PluginOperation::SaveCodec
-            | PluginOperation::ImgArchive
             | PluginOperation::ArchiveFormat => OperationOwner::Game,
             // A graphics tool, two script runtimes that several games use, and
             // findings about the tools around any game.
             PluginOperation::SpecialK
-            | PluginOperation::ModloaderIni
-            | PluginOperation::CleoRuntime
+            | PluginOperation::LoaderConfig
+            | PluginOperation::ScriptRuntime
             | PluginOperation::GameDoctors => OperationOwner::Tool,
         };
     }

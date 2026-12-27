@@ -1,4 +1,4 @@
-//! `saves edit`: write a checksum-recalculated derived GTA SA save; the original is never modified.
+//! `saves edit`: write an edited copy of a save with its checksum recalculated; the original is never modified.
 
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, open_save_document, print_json_report};
 
@@ -7,8 +7,7 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
     let mut path: Option<PathBuf> = None;
     let mut game: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
-    let mut name: Option<String> = None;
-    let mut money: Option<i64> = None;
+    let mut edits: Vec<(String, String)> = Vec::new();
     let mut json = false;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
@@ -27,15 +26,20 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves edit --name requires a value"));
                 };
-                name = Some(value);
+                edits.push(("name".to_string(), value));
             }
             "--money" => {
                 let Some(value) = iter.next() else {
                     return Err(usage_error("saves edit --money requires a value"));
                 };
-                money = Some(value.parse::<i64>().map_err(|err| {
-                    usage_error(&format!("saves edit --money requires an integer: {err}"))
-                })?);
+                edits.push(("money".to_string(), value));
+            }
+            "--set" => {
+                let assignment = iter.next().unwrap_or_default();
+                let Some((field, value)) = assignment.split_once('=') else {
+                    return Err(usage_error("saves edit --set requires FIELD=VALUE"));
+                };
+                edits.push((field.trim().to_string(), value.to_string()));
             }
             other if other.starts_with('-') =>
             {
@@ -59,18 +63,15 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
             "saves edit needs --output <new-file>; the original save is never modified",
         )
     })?;
-    if name.is_none() && money.is_none()
+    if edits.is_empty()
     {
-        return Err(usage_error("saves edit needs --name and/or --money"));
+        return Err(usage_error("saves edit needs at least one --set FIELD=VALUE"));
     }
     let mut document = open_save_document(&path, game.as_deref())?;
-    if let Some(name) = name.as_deref()
+    for (field, text) in &edits
     {
-        document.set_name(name)?;
-    }
-    if let Some(money) = money
-    {
-        document.set_money(money)?;
+        let value = document.typed_value(field, text);
+        document.set(field, value)?;
     }
     let report = document.write_derived(&output)?;
     if json

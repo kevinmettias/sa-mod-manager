@@ -45,7 +45,8 @@ fn a_mod_rollback_rebuilds_the_default_profiles_environment_when_none_was_chosen
     crate::workspace::add_mod_to_profile_json(&game_root, "default", &config).fixture("add to profile");
     fs::write(&payload, b"two").fixture("version two");
     import();
-    let built = crate::workspace::build_environment(&game_root, "default").fixture("build");
+    let built = crate::workspace::build_environment_with_options(&game_root, "default", crate::workspace::CowBuildOptions::default())
+        .fixture("build");
     // The environment names ModLoader folders by priority (`100_pack`).
     let deployed = crate::prelude::collect_files_recursive(std::path::Path::new(&built.environment_root))
         .fixture("list the environment")

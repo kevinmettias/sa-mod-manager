@@ -36,6 +36,9 @@ pub(super) struct StoredFile
     pub(super) offset: u64,
     /// The bytes stored, compressed or not.
     pub(super) length: u64,
+    /// Whether those bytes are compressed or encrypted. A resource file is its
+    /// own format, so its bytes are the file.
+    pub(super) packed: bool,
     row: usize,
 }
 
@@ -236,7 +239,7 @@ impl FolderWalk<'_>
         let offset = (place & !RESOURCE_BIT).saturating_mul(BLOCK);
         if place & RESOURCE_BIT != 0
         {
-            return Ok(StoredFile { path, kind: StoredKind::Resource, offset, length: stored, row });
+            return Ok(StoredFile { path, kind: StoredKind::Resource, offset, length: stored, packed: false, row });
         }
         let encryption = read_u32(self.table, row_at.saturating_add(12))?;
         if encryption > 1
@@ -245,7 +248,8 @@ impl FolderWalk<'_>
         }
         let plain_bytes = u64::from(read_u32(self.table, row_at.saturating_add(8))?);
         let length = if stored == 0 { plain_bytes } else { stored };
-        return Ok(StoredFile { path, kind: StoredKind::Plain, offset, length, row });
+        let packed = stored != 0 || encryption != 0;
+        return Ok(StoredFile { path, kind: StoredKind::Plain, offset, length, packed, row });
     }
 
     fn name(&self, offset: u32) -> Result<String, String>

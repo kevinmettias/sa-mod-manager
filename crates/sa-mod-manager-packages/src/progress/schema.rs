@@ -1,0 +1,479 @@
+//! The `progress.toml` schema (G8): categories, item definitions and the
+//! game's own percentage, strictly parsed with no game knowledge.
+
+use crate::adapter_codecs::CodecSet;
+use crate::prelude::*;
+use super::applies::AppliesWhen;
+use super::mark_schema::{MarkRule, MarkSchema};
+use super::needed::{Needed, NeededSchema};
+use super::state::StateSpec;
+use super::state_schema::{StateSchema, resolve_states};
+
+/// Optional numeric category weight.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Weight(pub(crate) f64);
+
+impl<'de> Deserialize<'de> for Weight
+{
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = toml::Value::deserialize(deserializer)?;
+        if let Some(integer) = value.as_integer()
+        {
+            let parsed = integer.to_string().parse::<f64>().map_err(serde::de::Error::custom)?;
+            return Ok(Weight(parsed));
+        }
+        if let Some(float) = value.as_float()
+        {
+            return Ok(Weight(float));
+        }
+        return Err(serde::de::Error::custom("weight must be a number"));
+    }
+}
+
+/// One checklist item, with its stable id and display name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ProgressItem
+{
+    pub id: String,
+    pub name: String,
+}
+
+/// One validated progress category.
+#[derive(Clone, Debug)]
+pub struct ProgressCategory
+{
+    pub id: String,
+    pub name: String,
+    pub items: Vec<ProgressItem>,
+    pub state: StateSpec,
+    pub weight: f64,
+    /// Each done item is one unit of the game's own progress field, so the
+    /// done items of all such categories must add up to it.
+    pub counts_toward_game_percent: bool,
+    /// What the game's own 100% needs of the items.
+    pub(super) needed: Needed,
+    /// The file beside the save that holds the states, when it is not the save.
+    pub companion: Option<String>,
+    /// The items, by index, that a game may not have. They are left out of the
+    /// checklist of a save that has no record of them.
+    pub optional: BTreeSet<usize>,
+    /// The saves the category is for, when several games share the format.
+    pub when: Option<AppliesWhen>,
+    /// How its items are marked in the save.
+    pub(super) mark: MarkRule,
+    /// The items, by index, that are marked in a way of their own.
+    pub(super) item_marks: BTreeMap<usize, MarkRule>,
+}
+
+impl ProgressCategory
+{
+    pub(super) fn mark_rule(&self, index: usize) -> &MarkRule
+    {
+        return self.item_marks.get(&index).unwrap_or(&self.mark);
+    }
+
+    pub(super) fn mark_rules(&self) -> impl Iterator<Item = &MarkRule>
+    {
+        return std::iter::once(&self.mark).chain(self.item_marks.values());
+    }
+}
+
+/// The validated progress data for one package.
+#[derive(Clone, Debug)]
+pub struct ProgressLayout
+{
+    pub game_percent_field: Option<String>,
+    pub game_percent_total_field: Option<String>,
+    pub game_percent_extract: Option<GamePercentExtract>,
+    pub categories: Vec<ProgressCategory>,
+    /// What an item marked done does not bring with it, for the user to read.
+    pub mark_note: Option<String>,
+    /// Every declared completion figure. The three fields above hold the first
+    /// one until [`ProgressLayout::for_save`] picks the save's own.
+    pub(super) game_percents: Vec<GamePercent>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GamePercentExtract
+{
+    Percent,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ProgressFile
+{
+    /// One table, or an array of tables whose `when` tells them apart.
+    game_percent: Option<toml::Value>,
+    mark_note: Option<String>,
+    #[serde(default, rename = "category")]
+    categories: Vec<CategorySchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GamePercentSchema
+{
+    field: String,
+    /// The figure that means 100%, when `field` holds points and not a percentage.
+    total_field: Option<String>,
+    #[serde(default)]
+    extract: Option<String>,
+    when: Option<AppliesWhen>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CategorySchema
+{
+    id: String,
+    name: String,
+    items: Option<ItemsSchema>,
+    #[serde(default, rename = "item")]
+    listed_items: Vec<ItemSchema>,
+    state: Option<StateSchema>,
+    weight: Option<Weight>,
+    #[serde(default)]
+    counts_toward_game_percent: bool,
+    needed_for_game_percent: Option<NeededSchema>,
+    companion: Option<String>,
+    when: Option<AppliesWhen>,
+    mark: Option<MarkSchema>,
+}
+
+/// One item listed by hand, with its own state when the category's state does
+/// not place it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ItemSchema
+{
+    id: String,
+    name: String,
+    state: Option<StateSchema>,
+    #[serde(default)]
+    optional: bool,
+    /// Whether the game's own 100% needs it, when that is not as the category says.
+    needed_for_game_percent: Option<bool>,
+    mark: Option<MarkSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ItemsSchema
+{
+    pub(super) count: Option<usize>,
+    pub(super) id_format: Option<String>,
+    pub(super) name_format: Option<String>,
+    pub(super) from: Option<String>,
+    pub(super) codec: Option<String>,
+    pub(super) file: Option<String>,
+    pub(super) prefix: Option<String>,
+}
+
+#[cfg(any(test, feature = "test-support"))]
+pub fn parse_progress(text: &str) -> Result<ProgressLayout, AppError>
+{
+    return parse_progress_with_codecs(text, None, None);
+}
+
+pub fn parse_progress_with_codecs(
+    text: &str,
+    codecs: Option<&CodecSet>,
+    install_root: Option<&Path>,
+) -> Result<ProgressLayout, AppError>
+{
+    let parsed: ProgressFile = toml::from_str(text)
+        .map_err(|err| AppError::Usage(format!("invalid progress.toml: {err}")))?;
+    if parsed.categories.is_empty() && parsed.game_percent.is_none()
+    {
+        return Err(AppError::Usage(
+            "progress.toml declares no [[category]] entries".to_string(),
+        ));
+    }
+    let game_percents = match parsed.game_percent
+    {
+        Some(declared) => validate_game_percents(declared)?,
+        None => Vec::new(),
+    };
+    let mut seen_ids = BTreeSet::new();
+    let mut categories = Vec::with_capacity(parsed.categories.len());
+    for schema in parsed.categories
+    {
+        let category = validate_category(&schema, &mut seen_ids, codecs, install_root)?;
+        if category.counts_toward_game_percent && game_percents.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` counts toward a `game_percent` that is not declared",
+                category.id
+            )));
+        }
+        if category.needed.names_any() && game_percents.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` is needed for a `game_percent` that is not declared",
+                category.id
+            )));
+        }
+        categories.push(category);
+    }
+    let first = game_percents.first().cloned();
+    let mut layout = ProgressLayout {
+        game_percent_field: None,
+        game_percent_total_field: None,
+        game_percent_extract: None,
+        categories,
+        mark_note: parsed.mark_note,
+        game_percents,
+    };
+    layout.use_game_percent(first);
+    return Ok(layout);
+}
+
+/// One validated completion figure of the game's own.
+#[derive(Clone, Debug)]
+pub(super) struct GamePercent
+{
+    pub(super) field: String,
+    pub(super) total_field: Option<String>,
+    pub(super) extract: Option<GamePercentExtract>,
+    pub(super) when: Option<AppliesWhen>,
+}
+
+fn validate_game_percents(declared: toml::Value) -> Result<Vec<GamePercent>, AppError>
+{
+    let entries = match declared
+    {
+        toml::Value::Array(entries) => entries,
+        single => vec![single],
+    };
+    return entries
+        .into_iter()
+        .map(|entry| {
+            let schema = GamePercentSchema::deserialize(entry)
+                .map_err(|err| return AppError::Usage(format!("invalid progress.toml: game_percent: {err}")))?;
+            return validate_game_percent(schema);
+        })
+        .collect();
+}
+
+fn validate_game_percent(schema: GamePercentSchema) -> Result<GamePercent, AppError>
+{
+    if schema.field.is_empty()
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent.field` is empty".to_string(),
+        ));
+    }
+    if schema.total_field.as_ref().is_some_and(String::is_empty)
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent.total_field` is empty".to_string(),
+        ));
+    }
+    let extract = match schema.extract.as_deref()
+    {
+        None => None,
+        Some("percent") => Some(GamePercentExtract::Percent),
+        Some(other) =>
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml `game_percent.extract` has unsupported value `{other}`"
+            )));
+        }
+    };
+    if extract.is_some() && schema.total_field.is_some()
+    {
+        return Err(AppError::Usage(
+            "progress.toml `game_percent` cannot set both `extract` and `total_field`".to_string(),
+        ));
+    }
+    return Ok(GamePercent {
+        field: schema.field,
+        total_field: schema.total_field,
+        extract,
+        when: schema.when,
+    });
+}
+
+fn validate_category(
+    schema: &CategorySchema,
+    seen_ids: &mut BTreeSet<String>,
+    codecs: Option<&CodecSet>,
+    install_root: Option<&Path>,
+) -> Result<ProgressCategory, AppError>
+{
+    if schema.id.is_empty() || schema.name.is_empty()
+    {
+        return Err(AppError::Usage(
+            "progress.toml category needs a non-empty id and name".to_string(),
+        ));
+    }
+    if !seen_ids.insert(schema.id.clone())
+    {
+        return Err(AppError::Usage(format!(
+            "progress.toml duplicate category id `{}`",
+            schema.id
+        )));
+    }
+    let items = match (&schema.items, schema.listed_items.is_empty())
+    {
+        (Some(items), true) =>
+        {
+            super::items::build_items(&schema.id, items, codecs, install_root)?
+        }
+        (None, false) => listed_items(schema)?,
+        _ =>
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` needs either `items` or [[category.item]] entries",
+                schema.id
+            )));
+        }
+    };
+    let item_states = if schema.listed_items.is_empty()
+    {
+        vec![None; items.len()]
+    }
+    else
+    {
+        schema.listed_items.iter().map(|item| item.state.clone()).collect()
+    };
+    let state = resolve_states(&schema.id, schema.state.as_ref(), &item_states)?;
+    let optional = optional_items(schema, &state)?;
+    let (mark, item_marks) = mark_rules(schema, &state)?;
+    if let Some(companion) = &schema.companion
+        && !is_plain_file_name(companion)
+    {
+        return Err(AppError::Usage(format!(
+            "progress.toml category `{}` needs a plain file name as `companion`, not `{companion}`",
+            schema.id
+        )));
+    }
+    let own_needs: Vec<Option<bool>> = if schema.listed_items.is_empty()
+    {
+        vec![None; items.len()]
+    }
+    else
+    {
+        schema.listed_items.iter().map(|item| return item.needed_for_game_percent).collect()
+    };
+    let needed = Needed::resolve(schema.needed_for_game_percent, schema.counts_toward_game_percent, &own_needs)
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
+    let weight = schema.weight.map_or(1.0, |weight| weight.0);
+    if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
+    {
+        return Err(AppError::Usage(format!(
+            "progress.toml category `{}` has a negative weight",
+            schema.id
+        )));
+    }
+    return Ok(ProgressCategory {
+        id: schema.id.clone(),
+        name: schema.name.clone(),
+        items,
+        state,
+        weight,
+        counts_toward_game_percent: schema.counts_toward_game_percent,
+        needed,
+        companion: schema.companion.clone(),
+        when: schema.when.clone(),
+        optional,
+        mark,
+        item_marks,
+    });
+}
+
+/// How the items are marked: the category's rule, and the items with their own.
+fn mark_rules(
+    schema: &CategorySchema,
+    state: &StateSpec,
+) -> Result<(MarkRule, BTreeMap<usize, MarkRule>), AppError>
+{
+    let states = match state
+    {
+        StateSpec::PerItem { states, .. } => states.as_slice(),
+        StateSpec::Count { .. } => &[],
+    };
+    let mut item_marks = BTreeMap::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        if let Some(mark) = &item.mark
+        {
+            let rule = mark.resolve(&schema.id)?;
+            rule.check(&schema.id, states.get(index))?;
+            item_marks.insert(index, rule);
+        }
+    }
+    let Some(mark) = &schema.mark else
+    {
+        return Ok((MarkRule::default(), item_marks));
+    };
+    let rule = mark.resolve(&schema.id)?;
+    if states.is_empty()
+    {
+        rule.check(&schema.id, None)?;
+    }
+    for (index, state) in states.iter().enumerate()
+    {
+        if !item_marks.contains_key(&index)
+        {
+            rule.check(&schema.id, Some(state))?;
+        }
+    }
+    return Ok((rule, item_marks));
+}
+
+/// The items marked `optional`. Only a search by value can tell that a save
+/// has no record of an item, so any other state is refused.
+fn optional_items(
+    schema: &CategorySchema,
+    state: &StateSpec,
+) -> Result<BTreeSet<usize>, AppError>
+{
+    let mut optional = BTreeSet::new();
+    for (index, item) in schema.listed_items.iter().enumerate()
+    {
+        if !item.optional
+        {
+            continue;
+        }
+        if !state.can_lack_record(index)
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` item `{}` is `optional`, which needs a `where` state without `gone`",
+                schema.id, item.id
+            )));
+        }
+        optional.insert(index);
+    }
+    return Ok(optional);
+}
+
+/// Whether a declared name stays inside the folder it is looked up in.
+fn is_plain_file_name(name: &str) -> bool
+{
+    return !name.trim_matches(['.', ' ']).is_empty() && !name.contains(['/', '\\', ':']);
+}
+
+fn listed_items(schema: &CategorySchema) -> Result<Vec<ProgressItem>, AppError>
+{
+    let mut items = Vec::with_capacity(schema.listed_items.len());
+    for item in &schema.listed_items
+    {
+        if item.id.is_empty() || item.name.is_empty()
+        {
+            return Err(AppError::Usage(format!(
+                "progress.toml category `{}` has an item without an id or name",
+                schema.id
+            )));
+        }
+        items.push(ProgressItem {
+            id: item.id.clone(),
+            name: item.name.clone(),
+        });
+    }
+    return super::items::validate_items(&schema.id, items);
+}

@@ -2,7 +2,7 @@
 //! sections.
 
 use crate::finding::{Finding, FindingDraft, Severity};
-use sa_mod_manager_modloader_ini::{modloader_active_profile, parse_modloader_priorities_for};
+use sa_mod_manager_modloader_ini::{LoaderFacts, modloader_active_profile, parse_modloader_priorities_for};
 use sa_mod_manager_file_system::sandbox_fs as fs;
 use std::path::Path;
 
@@ -17,6 +17,8 @@ pub struct StalePruneInput
 /// Package- and manager-resolved inputs for ModLoader ini findings.
 pub struct ModloaderIniContext<'a>
 {
+    /// What the package declares about the loader.
+    pub declared: &'a LoaderFacts,
     pub modloader_folder: &'a Path,
     pub config_file: &'a Path,
     pub asi_names: &'a [String],
@@ -29,7 +31,7 @@ pub struct ModloaderIniContext<'a>
     pub managed_profile: &'a str,
 }
 
-/// Stale `[Profiles.SAMM_*]` sections for profiles that no longer exist.
+/// The program's own sections for profiles that no longer exist.
 pub fn collect_modloader_stale_findings(prune: &StalePruneInput) -> Vec<Finding>
 {
     let mut findings = Vec::new();
@@ -77,13 +79,13 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
         }
         return (findings, None);
     };
-    let active = modloader_active_profile(text);
+    let active = modloader_active_profile(text, context.declared);
     let managed = context.managed_profile;
     let has_managed_section = text.contains(&format!("[Profiles.{managed}.Priority]"));
-    // Any profile this manager owns (`SAMM_*`) left active is a mismatch worth
+    // Any profile this manager owns left active is a mismatch worth
     // reporting, even when the intended profile was never materialized: the
     // game would load a managed tree the manager is not driving.
-    let foreign_managed = active.starts_with("SAMM_");
+    let foreign_managed = context.declared.is_managed(&active);
     let differs = !active.eq_ignore_ascii_case(managed);
     let manager_tree_involved = has_managed_section || foreign_managed;
     if differs && manager_tree_involved
@@ -114,7 +116,7 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
             "modloader.ini activates `{active}`, while the manager profile is `{managed}`.{pending}"
         ))
         .evidence(vec![ini_path.display().to_string()])
-        .fix("Launch with `-modprof SAMM_<profile>` or run `prepare-run --activate`.")
+        .fix(format!("Launch with `-modprof {managed}` or run `prepare-run --activate`."))
         .push(&mut findings);
     }
     // The game runs the manager profile's ModLoader profile (`-modprof`). Read
@@ -130,6 +132,7 @@ pub fn collect_modloader_ini_findings(context: &ModloaderIniContext<'_>) -> (Vec
         {
             &active
         },
+        context.declared,
     );
     let proper = priorities.by_folder.get("proper fixes");
     let rosa = priorities.by_folder.get("rosa project evolved");

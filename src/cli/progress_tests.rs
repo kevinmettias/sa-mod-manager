@@ -4,7 +4,7 @@ use crate::capabilities::progress::{
     parse_progress,
 };
 use crate::prelude::*;
-use super::saves::beside::read_beside_file;
+use crate::workspace::save_editing::beside::read_beside_file;
 
 fn repo_path(parts: &[&str]) -> PathBuf
 {

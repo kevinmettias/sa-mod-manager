@@ -1,0 +1,5 @@
+# How the save files of both editions of Saints Row: The Third are named.
+[saves]
+strategy = "rule-scan"
+recursive = false
+suffixes = [".sr3s_pc", ".sr3s"]

@@ -7,6 +7,7 @@ use crate::finding::Finding;
 use crate::gta_sa::{
     BaselineDrift, DependencyInput, GtaSaContext, InfrastructureCheck, collect_gta_sa_findings,
 };
+use sa_mod_manager_modloader_ini::LoaderFacts;
 use crate::modloader_ini::{
     ModloaderIniContext, StalePruneInput, collect_modloader_ini_findings,
     collect_modloader_stale_findings,
@@ -159,7 +160,9 @@ fn config_findings(
 ) -> Option<String>
 {
     let config_file = optional_text(loader, "config_file")?;
+    let declared = LoaderFacts::of_request(state)?;
     let (raw, active) = collect_modloader_ini_findings(&ModloaderIniContext {
+        declared: &declared,
         modloader_folder: Path::new(text(loader, "folder")),
         config_file: Path::new(config_file),
         asi_names: &strings(loader, "library_names"),

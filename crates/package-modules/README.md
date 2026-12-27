@@ -10,8 +10,9 @@ codecs and doctor.
 | `gta-iv` | `packages/gta-iv/domain.wasm` |
 | `gta-v` | `packages/gta-v/codecs.wasm` |
 | `saints-row-2` | `packages/saints-row-2/codecs.wasm` |
-| `saints-row-3` | `packages/saints-row-3/codecs.wasm` |
+| `saints-row-3` | `packages/saints-row-3/domain.wasm` |
 | `saints-row-3-remastered` | `packages/saints-row-3-remastered/domain.wasm` |
+| `saints-row-3-saves` | `packages/saints-row-3-saves/codecs.wasm` |
 | `runtime-loaders` | `packages/runtime-loaders/modloader-ini.wasm`, `packages/runtime-loaders/game-doctors.wasm` |
 
 The files are those the package's `plugins.toml` and `codecs.toml` name.

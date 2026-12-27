@@ -13,7 +13,7 @@ fn answer(request: &Value) -> Value
 {
     return match operation(request)
     {
-        "modloader_ini" => modloader_ini::handle(request),
+        "loader_config" => modloader_ini::handle(request),
         "game_doctors" => game_doctors::handle(request),
         _ => refuse_operation(request),
     };

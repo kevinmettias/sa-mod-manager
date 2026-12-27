@@ -2,12 +2,10 @@ use crate::capabilities::parse_save_layout;
 use crate::capabilities::save_layout::UsedPackage;
 use crate::capabilities::save_layout::annotated::{AnnotatedField, AnnotatedLayout, Confidence, Endian};
 use crate::prelude::*;
-use super::layout::{
-    SaveCommandRoute, SaveRoute, display_field, load_route, resolve_save_command_route,
-    route_from_layout,
-};
+use crate::workspace::save_editing::route::{SaveCommandRoute, SaveRoute, load_route, resolve_save_command_route, route_from_layout};
+use crate::workspace::save_editing::display::display_field;
 use crate::workspace::save_write::OpenedSave;
-use super::layout_edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
+use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 
 fn repo_path(parts: &[&str]) -> PathBuf
 {

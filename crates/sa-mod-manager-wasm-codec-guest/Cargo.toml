@@ -16,6 +16,7 @@ workspace = true
 sa-mod-manager-archive-plan = { path = "../sa-mod-manager-archive-plan" }
 sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
 sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }
+sa-mod-manager-plugin-contract = { path = "../sa-mod-manager-plugin-contract" }
 sa-mod-manager-rage-codecs = { path = "../sa-mod-manager-rage-codecs", optional = true }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs", optional = true }
 serde_json = "1"

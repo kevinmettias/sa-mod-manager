@@ -2668,25 +2668,19 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 name = "sa-mod-manager"
 version = "0.1.0"
 dependencies = [
- "eframe",
- "image",
- "rfd",
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-desktop",
+ "sa-mod-manager-engine",
  "sa-mod-manager-file-system",
- "sa-mod-manager-game-doctors",
- "sa-mod-manager-gta-iv-save",
- "sa-mod-manager-gta-sa-save",
+ "sa-mod-manager-foundation",
  "sa-mod-manager-gta-v-codec",
  "sa-mod-manager-module-builder",
- "sa-mod-manager-plugin-contract",
  "sa-mod-manager-plugin-host",
  "sa-mod-manager-record-log",
  "sa-mod-manager-volition-codecs",
  "serde",
  "serde_json",
- "sha2",
  "toml",
- "ureq",
  "wat",
  "zip",
 ]
@@ -2725,9 +2719,59 @@ dependencies = [
 ]
 
 [[package]]
+name = "sa-mod-manager-desktop"
+version = "0.1.0"
+dependencies = [
+ "eframe",
+ "image",
+ "rfd",
+ "sa-mod-manager-engine",
+ "sa-mod-manager-gta-sa-save",
+ "sa-mod-manager-gta-v-codec",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-engine"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "sa-mod-manager-foundation",
+ "sa-mod-manager-game-doctors",
+ "sa-mod-manager-gta-iv-save",
+ "sa-mod-manager-gta-sa-save",
+ "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-packages",
+ "sa-mod-manager-plugin-contract",
+ "sa-mod-manager-plugin-host",
+ "sa-mod-manager-record-log",
+ "sa-mod-manager-volition-codecs",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+ "ureq",
+ "wat",
+ "zip",
+]
+
+[[package]]
 name = "sa-mod-manager-file-system"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-foundation"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-file-system",
+ "serde",
  "serde_json",
 ]
 
@@ -2758,11 +2802,8 @@ dependencies = [
 name = "sa-mod-manager-gta-sa-img"
 version = "0.1.0"
 dependencies = [
- "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
  "serde",
- "serde_json",
- "sha2",
 ]
 
 [[package]]
@@ -2795,6 +2836,8 @@ name = "sa-mod-manager-modloader-ini"
 version = "0.1.0"
 dependencies = [
  "sa-mod-manager-content-identity",
+ "sa-mod-manager-plugin-contract",
+ "serde_json",
 ]
 
 [[package]]
@@ -2857,6 +2900,7 @@ version = "0.1.0"
 dependencies = [
  "sa-mod-manager-game-doctors",
  "sa-mod-manager-modloader-ini",
+ "sa-mod-manager-plugin-contract",
  "sa-mod-manager-wasm-codec-guest",
  "serde_json",
 ]
@@ -2893,6 +2937,32 @@ dependencies = [
  "sa-mod-manager-game-doctors",
  "sa-mod-manager-wasm-codec-guest",
  "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-package-saints-row-3-saves"
+version = "0.1.0"
+dependencies = [
+ "sa-mod-manager-volition-codecs",
+ "sa-mod-manager-wasm-codec-guest",
+ "serde_json",
+]
+
+[[package]]
+name = "sa-mod-manager-packages"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "sa-mod-manager-content-identity",
+ "sa-mod-manager-foundation",
+ "sa-mod-manager-gta-v-codec",
+ "sa-mod-manager-plugin-contract",
+ "sa-mod-manager-plugin-host",
+ "sa-mod-manager-volition-codecs",
+ "serde",
+ "serde_json",
+ "toml",
+ "wat",
 ]
 
 [[package]]
@@ -2970,6 +3040,7 @@ dependencies = [
  "sa-mod-manager-archive-plan",
  "sa-mod-manager-content-identity",
  "sa-mod-manager-file-system",
+ "sa-mod-manager-plugin-contract",
  "sa-mod-manager-rage-codecs",
  "sa-mod-manager-volition-codecs",
  "serde_json",

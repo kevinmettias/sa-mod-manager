@@ -1,9 +1,7 @@
 //! `ModLoader`'s per-folder priorities as a profile and the profiles it inherits from apply them.
 
-use crate::{IniSection, ini_sections, modloader_active_profile};
+use crate::{IniSection, LoaderFacts, ini_sections, modloader_active_profile};
 use std::collections::BTreeMap;
-
-pub const MODLOADER_BUILTIN_DEFAULT_PRIORITY: i32 = 50;
 
 /// ModLoader's own per-folder load-order priorities, read from
 /// `modloader/modloader.ini`. ModLoader loads folders in ascending priority so
@@ -31,10 +29,10 @@ impl ModLoaderPriorities
 }
 
 /// Parse ModLoader's priority config for the active profile (`[Folder.Config]
-/// Profile`, `Default` when unset). See [`parse_modloader_priorities_for`].
-pub fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
+/// Profile`). See [`parse_modloader_priorities_for`].
+pub fn parse_modloader_priorities(text: &str, loader: &LoaderFacts) -> ModLoaderPriorities
 {
-    return parse_modloader_priorities_for(text, &modloader_active_profile(text));
+    return parse_modloader_priorities_for(text, &modloader_active_profile(text, loader), loader);
 }
 
 /// Parse ModLoader's priority config as it applies to `profile`. Every
@@ -43,12 +41,12 @@ pub fn parse_modloader_priorities(text: &str) -> ModLoaderPriorities
 /// of the profiles its `Parents` names (nearest first), which override any
 /// priority section outside a profile (older layouts such as
 /// `[Config.Priority]`). A `DefaultPriority` key (anywhere) or a `default` key
-/// in an applying priority section sets the fallback (ModLoader's built-in
-/// default is 50).
-pub fn parse_modloader_priorities_for(text: &str, profile: &str) -> ModLoaderPriorities
+/// in an applying priority section sets the fallback, else it is the loader's
+/// own.
+pub fn parse_modloader_priorities_for(text: &str, profile: &str, loader: &LoaderFacts) -> ModLoaderPriorities
 {
     let mut priorities = ModLoaderPriorities {
-        default: MODLOADER_BUILTIN_DEFAULT_PRIORITY,
+        default: loader.default_priority,
         by_folder: BTreeMap::new(),
     };
     let sections = ini_sections(text);

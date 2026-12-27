@@ -1,0 +1,19 @@
+[package]
+name = "sa-mod-manager-foundation"
+version = "0.1.0"
+edition = "2024"
+description = "What every layer of the mod manager shares: errors, contained paths, file names, dates and atomic writes"
+
+[features]
+default = []
+# Temporary folders for the tests of the crates above this one.
+test-support = []
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sa-mod-manager-content-identity = { path = "../sa-mod-manager-content-identity" }
+sa-mod-manager-file-system = { path = "../sa-mod-manager-file-system" }

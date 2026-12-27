@@ -14,19 +14,13 @@ operations = ["detect_game_version"]
 id = "gta-sa.cleo-runtime"
 module = "domain.wasm"
 contract = "1.0"
-operations = ["cleo_runtime"]
+operations = ["script_runtime"]
 
 [[plugin]]
 id = "gta-sa.save-codec"
 module = "domain.wasm"
 contract = "1.0"
 operations = ["save_metadata", "save_codec"]
-
-[[plugin]]
-id = "gta-sa.img-archive"
-module = "domain.wasm"
-contract = "1.0"
-operations = ["img_archive"]
 
 [[plugin]]
 id = "gta-sa.special-k"
@@ -40,7 +34,8 @@ module = "domain.wasm"
 contract = "1.0"
 operations = ["diagnose"]
 
-# Puts a mod file into the game's archives, for a deployment strategy that asks.
+# Reads the game's archives and plans changed copies: for a deployment strategy
+# that puts a mod file into one, and for the `asset` commands.
 [[plugin]]
 id = "gta-sa.archive-format"
 module = "domain.wasm"

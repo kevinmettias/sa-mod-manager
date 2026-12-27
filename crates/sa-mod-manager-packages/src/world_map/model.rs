@@ -1,0 +1,578 @@
+//! Markers for the world map: progress item state joined with codec positions.
+
+use crate::adapter_codecs::CodecSet;
+use crate::package_store::platform_packages;
+use crate::progress::{
+    ItemFields, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
+};
+use crate::save_layout::{AnnotatedLayout, UsedPackage};
+use crate::prelude::*;
+use super::areas::Districts;
+use super::places::{ItemPlaces, first_names, place_items};
+use super::schema::{
+    AreaSource, ImageSource, PlayerAt, PlayerSpec, PositionSource, TransformSpec, WorldMapLayout, parse_world_map,
+};
+use super::transform::MapTransform;
+use super::{MapImage, MarkerPosition};
+use std::sync::Arc;
+
+/// The marker's state from the progress engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MarkerState
+{
+    Done,
+    Missing,
+    Unknown,
+}
+
+/// One map marker: a progress item plus its world position when known.
+#[derive(Clone, Debug, Serialize)]
+pub struct MapMarker
+{
+    pub package: String,
+    pub category: String,
+    pub item_id: String,
+    pub item_name: String,
+    pub state: MarkerState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub world: Option<[f64; 2]>,
+    /// The district it is in, by the name the game shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+}
+
+/// Where a character of the player was when the game was saved.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct PlayerPlace
+{
+    /// The character, in a game with more than one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub world: [f64; 2],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub area: Option<String>,
+    /// The save names a place the game goes on from, not where the player was.
+    pub is_start: bool,
+}
+
+/// The whole map model for one save and package.
+#[derive(Clone, Debug)]
+pub struct WorldMapModel
+{
+    pub package: UsedPackage,
+    pub layout: WorldMapLayout,
+    pub progress: ProgressReport,
+    pub markers: Vec<MapMarker>,
+    pub players: Vec<PlayerPlace>,
+    /// Why an item cannot be marked in this save, by category and item; an item
+    /// that is not here can be.
+    pub unmarkable: BTreeMap<(String, String), String>,
+    pub landmarks: Arc<Landmarks>,
+    pub image: Option<MapImage>,
+    pub image_source_identity: Option<String>,
+}
+
+impl WorldMapModel
+{
+    /// Find one marker by package, category and item id.
+    pub fn find_marker(&self, package: &str, category: &str, item: &str) -> Option<&MapMarker>
+    {
+        return self.markers.iter().find(|marker| {
+            marker.package == package && marker.category == category && marker.item_id == item
+        });
+    }
+
+    /// The district that a place of the world is in.
+    pub fn district_at(&self, world: [f64; 2]) -> Option<&str>
+    {
+        return self.landmarks.districts.name_at(world);
+    }
+
+    /// What the map lacks and why, in sentences for the user.
+    pub fn notes(&self) -> &[String]
+    {
+        return &self.layout.notes;
+    }
+
+    /// Marker counts (total, done and missing) of every category on the map.
+    /// A checklist category without a layer has no markers and is left out.
+    pub fn category_counts(&self) -> Vec<(&str, usize, usize, usize)>
+    {
+        let mut counts = Vec::new();
+        for category in &self.progress.categories
+        {
+            let mut total = 0usize;
+            let mut done = 0usize;
+            let mut missing = 0usize;
+            for marker in &self.markers
+            {
+                if marker.category != category.id
+                {
+                    continue;
+                }
+                total = total.saturating_add(1);
+                if marker.state == MarkerState::Done
+                {
+                    done = done.saturating_add(1);
+                }
+                else if marker.state == MarkerState::Missing
+                {
+                    missing = missing.saturating_add(1);
+                }
+            }
+            if total > 0
+            {
+                counts.push((category.id.as_str(), total, done, missing));
+            }
+        }
+        return counts;
+    }
+}
+
+/// One world-map load request.
+pub struct WorldMapLoadRequest<'a>
+{
+    pub path: &'a Path,
+    pub game_root: &'a Path,
+    pub bytes: &'a [u8],
+    pub install_root: &'a Path,
+    pub marks: &'a ManualMarks,
+    /// The size of the picture the caller already holds from an earlier load of
+    /// this game's map. It is then not read again, and the model has none.
+    pub held_picture: Option<[u32; 2]>,
+}
+
+fn codecs_of_package(id: &str) -> Result<CodecSet, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    return Ok(packages.codecs_of(id));
+}
+
+/// Load the package world-map and progress data matching one save file.
+pub fn load_world_map_model(
+    request: &WorldMapLoadRequest<'_>,
+) -> Result<Option<WorldMapModel>, AppError>
+{
+    let install_root = request.install_root;
+    let loaded = load_progress_for_save(request.path, request.bytes, install_root)?;
+    let Some((annotated, progress)) = loaded else
+    {
+        return Ok(None);
+    };
+    let Some(used) = annotated.package.clone() else
+    {
+        return Ok(None);
+    };
+    let mut world_map = load_map_layout(&used.id, request.game_root)?;
+    let report = evaluate_progress(&progress, &annotated, request.marks);
+    let context = MarkerContext {
+        package_id: &used.id,
+        layout: &world_map,
+        progress: &progress,
+        report: &report,
+        codecs: &codecs_of_package(&used.id)?,
+        install_root,
+    };
+    let Ground { markers, landmarks, mut notes } = read_ground(&context);
+    let ground = Grounded { markers: &markers, landmarks: &landmarks };
+    let players = player_places(&world_map.players, &annotated, &progress, &ground);
+    let unmarkable = unmarkable_items(&progress, &annotated);
+    let (image, image_source_identity) = if request.held_picture.is_some()
+    {
+        (None, None)
+    }
+    else
+    {
+        load_picture(&context).unwrap_or_else(|reason| {
+            notes.push(format!("No map picture: {reason}"));
+            return (None, None);
+        })
+    };
+    let size = request.held_picture.or_else(|| return image.as_ref().map(|image| return [image.width, image.height]));
+    if let Some(size) = size
+    {
+        let user_pairs = super::calibration::load(request.game_root, size);
+        apply_user_calibration(&mut world_map, &user_pairs);
+        notes.extend(outside_picture(&world_map.transform, &markers, size));
+    }
+    world_map.notes.extend(notes);
+    return Ok(Some(WorldMapModel {
+        package: used,
+        layout: world_map,
+        progress: report,
+        markers,
+        players,
+        unmarkable,
+        landmarks: Arc::new(landmarks),
+        image,
+        image_source_identity,
+    }));
+}
+
+/// Replace the package calibration with the user's saved pairs once at least
+/// two have been recorded; a single pair is not enough to fit a transform.
+/// Pairs that fit none leave the package's own in place.
+pub fn apply_user_calibration(
+    layout: &mut super::schema::WorldMapLayout,
+    user_pairs: &[super::schema::CalibrationPoint],
+)
+{
+    if user_pairs.len() < 2
+    {
+        return;
+    }
+    match MapTransform::from_pairs(user_pairs)
+    {
+        Ok(_) => layout.transform.calibration = user_pairs.to_vec(),
+        Err(reason) => layout.notes.push(format!("The markers you placed were not used: {reason}")),
+    }
+}
+
+/// The map data of the loaded package `package_id`, with the user's own map
+/// file for the game folder on top.
+pub fn load_map_layout(package_id: &str, game_root: &Path) -> Result<WorldMapLayout, AppError>
+{
+    let mut layout = package_world_map(package_id)?;
+    super::own_files::apply_own_files(game_root, &mut layout);
+    return Ok(layout);
+}
+
+/// The map data of the loaded package `package_id`.
+fn package_world_map(package_id: &str) -> Result<WorldMapLayout, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| AppError::Usage("the package folders cannot be read".to_string()))?;
+    let path = packages
+        .records()
+        .iter()
+        .find(|record| record.id == package_id)
+        .map(|record| record.directory.join("world-map.toml"))
+        .filter(|path| path.is_file())
+        .ok_or_else(|| AppError::Usage(format!("package `{package_id}` has no world-map.toml")))?;
+    let text = fs::read_to_string(&path)
+        .map_err(|err| AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_world_map(&text)
+        .map_err(|err| AppError::Usage(format!("package `{package_id}`: {err}")));
+}
+
+struct MarkerContext<'a>
+{
+    package_id: &'a str,
+    layout: &'a WorldMapLayout,
+    progress: &'a ProgressLayout,
+    report: &'a ProgressReport,
+    codecs: &'a CodecSet,
+    install_root: &'a Path,
+}
+
+/// The map picture and the identity of the files it comes from.
+fn load_picture(context: &MarkerContext<'_>)
+-> Result<(Option<MapImage>, Option<String>), AppError>
+{
+    let (codec, grid, name) = match &context.layout.image
+    {
+        ImageSource::Codec { codec, grid, name } => (codec, grid, name),
+        ImageSource::OwnerFile(Some(path)) =>
+        {
+            let (image, identity) = super::own_files::load_own_picture(path)?;
+            return Ok((Some(image), Some(identity)));
+        }
+        ImageSource::OwnerFile(None) =>
+        {
+            return Err(AppError::Usage(
+                "this game's map needs a picture of yours in its `.sa-mod-manager\\map` folder".to_string(),
+            ));
+        }
+    };
+    let name = name.as_deref();
+    let Some(image) = context.codecs.map_image(codec, context.install_root, *grid, name)? else
+    {
+        return Err(AppError::Usage(format!("codec `{codec}` gives none for this install")));
+    };
+    let identity = context.codecs.source_identity(codec, context.install_root, *grid, name)?;
+    return Ok((Some(image), identity));
+}
+
+/// One marker for every checklist item that has a layer. A layer whose
+/// positions cannot be read keeps its markers and adds a note with the reason.
+fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
+{
+    let mut markers = Vec::new();
+    let mut absent = Vec::new();
+    for layer in &context.layout.layers
+    {
+        let definition = context
+            .progress
+            .categories
+            .iter()
+            .find(|category| category.id == layer.category);
+        let report = context
+            .report
+            .categories
+            .iter()
+            .find(|category| category.id == layer.category);
+        let (Some(definition), Some(report)) = (definition, report) else
+        {
+            absent.push(format!("`{}`", layer.category));
+            continue;
+        };
+        let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
+        let places = match read_positions(context, &layer.positions)
+        {
+            Ok(positions) => place_items(&ids, &positions, layer.is_shared),
+            Err(reason) => ItemPlaces::unknown(reason.to_string()),
+        };
+        if let Some(reason) = places.gap
+        {
+            notes.push(format!("{}: {reason}", definition.name));
+        }
+        for (index, item) in definition.items.iter().enumerate()
+        {
+            let state = match report.item_states.get(index).copied().flatten()
+            {
+                Some(true) => MarkerState::Done,
+                Some(false) => MarkerState::Missing,
+                None => MarkerState::Unknown,
+            };
+            markers.push(MapMarker {
+                package: context.package_id.to_string(),
+                category: layer.category.clone(),
+                item_id: item.id.clone(),
+                item_name: item.name.clone(),
+                state,
+                world: places.worlds.get(index).copied().flatten(),
+                area: None,
+            });
+        }
+    }
+    if !absent.is_empty()
+    {
+        // Games that share a package and a map do not share every category.
+        notes.push(format!(
+            "No markers for {}: the checklist of this save has no such category",
+            absent.join(", ")
+        ));
+    }
+    return markers;
+}
+
+fn read_districts(context: &MarkerContext<'_>) -> Result<Districts, AppError>
+{
+    let areas = match &context.layout.areas
+    {
+        None => return Ok(Districts::default()),
+        Some(AreaSource::Own(areas)) => areas.clone(),
+        Some(AreaSource::Codec(codec)) => context
+            .codecs
+            .areas(codec, context.install_root)?
+            .ok_or_else(|| return AppError::Usage(format!("codec `{codec}` gives none")))?,
+    };
+    return Ok(Districts::new(areas));
+}
+
+/// What the game's own files say: where the items are, and in which district.
+struct Ground
+{
+    markers: Vec<MapMarker>,
+    landmarks: Landmarks,
+    notes: Vec<String>,
+}
+
+/// What a place of a save is looked up in.
+#[derive(Debug, Default)]
+pub struct Landmarks
+{
+    pub(super) districts: Districts,
+    /// The doors by the codec that gives them, in the order of their numbers.
+    pub(super) doors: BTreeMap<String, Vec<MarkerPosition>>,
+}
+
+fn read_ground(context: &MarkerContext<'_>) -> Ground
+{
+    let mut notes = Vec::new();
+    let mut markers = build_markers(context, &mut notes);
+    let districts = read_districts(context).unwrap_or_else(|reason| {
+        notes.push(format!("No names of districts: {reason}"));
+        return Districts::default();
+    });
+    for marker in &mut markers
+    {
+        marker.area = marker.world.and_then(|world| return districts.name_at(world)).map(str::to_string);
+    }
+    let mut doors = BTreeMap::new();
+    for door in context.layout.players.iter().filter_map(|player| return player.inside.as_ref())
+    {
+        match read_positions(context, &PositionSource::Codec(door.codec.clone()))
+        {
+            Ok(positions) =>
+            {
+                doors.insert(door.codec.clone(), positions);
+            }
+            Err(reason) => notes.push(format!("A save made indoors shows no door: {reason}")),
+        }
+    }
+    return Ground { markers, landmarks: Landmarks { districts, doors }, notes };
+}
+
+/// The places of a map that a save's own places are looked up in.
+#[derive(Clone, Copy)]
+pub struct Grounded<'a>
+{
+    pub markers: &'a [MapMarker],
+    pub landmarks: &'a Landmarks,
+}
+
+/// Where the save says the player is. A character the save has no place for,
+/// or has at the very origin, was not in the world yet and is left out.
+pub fn player_places(
+    players: &[PlayerSpec],
+    annotated: &AnnotatedLayout,
+    progress: &ProgressLayout,
+    ground: &Grounded<'_>,
+) -> Vec<PlayerPlace>
+{
+    let number = |path: &str| {
+        return annotated
+            .fields
+            .iter()
+            .find(|field| return field.path == path)
+            .and_then(|field| return field.value.as_f64())
+            .filter(|number| return number.is_finite());
+    };
+    let door = |player: &PlayerSpec| {
+        let inside = player.inside.as_ref()?;
+        let number = annotated.fields.iter().find(|field| return field.path == inside.field)?.value.as_u64()?;
+        let doors = ground.landmarks.doors.get(&inside.codec)?;
+        return doors.get(usize::try_from(number).ok()?).map(|door| return door.world);
+    };
+    let place = |player: &PlayerSpec| {
+        return Some(match &player.at
+        {
+            PlayerAt::Position([across, along]) => [number(across)?, number(along)?],
+            PlayerAt::Item { category, array, index } =>
+            {
+                let record = format!("{array}[{}]", number(index)?);
+                let items = ItemFields::read(progress, annotated);
+                let item = items.at(&record).iter().find(|item| return item.category_id == *category)?;
+                let marker = ground
+                    .markers
+                    .iter()
+                    .find(|marker| return marker.category == *category && marker.item_id == item.id);
+                marker?.world?
+            }
+        });
+    };
+    return players
+        .iter()
+        .filter_map(|player| {
+            let world = door(player).or_else(|| return place(player))?;
+            let area = ground.landmarks.districts.name_at(world).map(str::to_string);
+            let is_start = matches!(player.at, PlayerAt::Item { .. });
+            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start });
+        })
+        .filter(|place| return place.world.iter().any(|number| return number.abs() > f64::EPSILON))
+        .collect();
+}
+
+/// Where the items of a checklist are, for a list of them without the map.
+#[derive(Clone, Debug, Default)]
+pub struct ChecklistPlaces
+{
+    markers: Vec<MapMarker>,
+    landmarks: Arc<Landmarks>,
+    players: Vec<PlayerSpec>,
+}
+
+/// What the places of one checklist are read from.
+pub struct ChecklistPlacesRequest<'a>
+{
+    pub package_id: &'a str,
+    pub progress: &'a ProgressLayout,
+    pub report: &'a ProgressReport,
+    pub game_root: &'a Path,
+    pub install_root: &'a Path,
+}
+
+impl ChecklistPlaces
+{
+    pub fn load(request: &ChecklistPlacesRequest<'_>) -> Result<Self, AppError>
+    {
+        let layout = load_map_layout(request.package_id, request.game_root)?;
+        let ground = read_ground(&MarkerContext {
+            package_id: request.package_id,
+            layout: &layout,
+            progress: request.progress,
+            report: request.report,
+            codecs: &codecs_of_package(request.package_id)?,
+            install_root: request.install_root,
+        });
+        return Ok(Self { markers: ground.markers, landmarks: Arc::new(ground.landmarks), players: layout.players });
+    }
+
+    /// The place of every item that has one, by category and item.
+    pub fn by_item(&self) -> BTreeMap<(&str, &str), &MapMarker>
+    {
+        return self
+            .markers
+            .iter()
+            .filter(|marker| return marker.world.is_some())
+            .map(|marker| return ((marker.category.as_str(), marker.item_id.as_str()), marker))
+            .collect();
+    }
+
+    /// Where the player goes on in one save.
+    pub fn players(&self, progress: &ProgressLayout, annotated: &AnnotatedLayout) -> Vec<PlayerPlace>
+    {
+        let ground = Grounded { markers: &self.markers, landmarks: &self.landmarks };
+        return player_places(&self.players, annotated, progress, &ground);
+    }
+}
+
+fn read_positions(
+    context: &MarkerContext<'_>,
+    source: &PositionSource,
+) -> Result<Vec<MarkerPosition>, AppError>
+{
+    let codec = match source
+    {
+        PositionSource::Codec(codec) => codec,
+        PositionSource::Own(places) => return Ok(places.clone()),
+    };
+    return context
+        .codecs
+        .marker_positions(codec, context.install_root)?
+        .ok_or_else(|| AppError::Usage(format!("codec `{codec}` gives no positions")));
+}
+
+/// The markers whose place the picture does not show, such as islands beyond
+/// the edge of the game's own map.
+pub(super) fn outside_picture(
+    transform: &TransformSpec,
+    markers: &[MapMarker],
+    [width, height]: [u32; 2],
+) -> Option<String>
+{
+    let [width, height] = [f64::from(width), f64::from(height)];
+    let transform = MapTransform::fit(transform, width, height).ok()?;
+    let outside: Vec<&str> = markers
+        .iter()
+        .filter(|marker| {
+            return marker.world.is_some_and(|world| {
+                let [x, y] = transform.world_to_pixel(world);
+                return !(0.0..=width).contains(&x) || !(0.0..=height).contains(&y);
+            });
+        })
+        .map(|marker| marker.item_name.as_str())
+        .collect();
+    if outside.is_empty()
+    {
+        return None;
+    }
+    return Some(format!(
+        "{} marker(s) lie beyond the edge of the map picture ({})",
+        outside.len(),
+        first_names(&outside)
+    ));
+}

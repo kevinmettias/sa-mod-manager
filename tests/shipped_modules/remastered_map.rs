@@ -15,7 +15,7 @@ const FIRST_ROW_COMPRESSED_LENGTH: usize = ALIGN + 32;
 
 fn map(install: &Install) -> Result<Option<MapImage>, PluginError>
 {
-    return shipped_codec("saints-row-3.vbm-pc").of(install).map_image(None, Some(TEXTURE));
+    return shipped_codec("saints-row-3-saves.vbm-pc").of(install).map_image(None, Some(TEXTURE));
 }
 
 fn put_u64(bytes: &mut [u8], offset: usize, value: usize)

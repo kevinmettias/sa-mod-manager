@@ -1,11 +1,9 @@
-//! Removing manager-owned `[Profiles.SAMM_*]` sections for profiles that no
+//! Removing manager-owned `[Profiles.<prefix>*]` sections for profiles that no
 //! longer exist, and resetting an active profile that vanished.
 
+use crate::LoaderFacts;
+use crate::ini_reading::with_line_ends_of;
 use std::collections::BTreeSet;
-
-/// A managed profile folder is named `<prefix>_<profile>`; the prefix is five
-/// bytes and the path has a root plus one component.
-const MANAGED_PREFIX_BYTES: usize = 5;
 
 /// The sections ModLoader keeps under one `[Profiles.<name>]`.
 const PROFILE_SUBSECTIONS: [&str; 6] =
@@ -21,18 +19,19 @@ pub struct StaleManagedProfilePrune
 }
 
 /// Prune stale managed profile sections from `text`. `live_managed_profiles`
-/// holds each live profile's lowercased managed name (`samm_<name>`), as a run
+/// holds each live profile's lowercased managed name (`<prefix><name>`), as a run
 /// writes it into the ini.
 pub fn prune_stale_managed_profiles_text(
     text: &str,
     live_managed_profiles: &BTreeSet<String>,
+    loader: &LoaderFacts,
 ) -> StaleManagedProfilePrune
 {
     let mut result = StaleManagedProfilePrune::default();
     // A section belongs to a live profile when it is that profile's own
-    // `[Profiles.SAMM_<name>]` or one of its subsections. Matching whole
+    // `[Profiles.<prefix><name>]` or one of its subsections. Matching whole
     // managed names keeps the dotted spelling earlier runs wrote
-    // (`SAMM_v1.2`, now `SAMM_v1~2`) from passing for a live profile.
+    // (`<prefix>v1.2`, now `<prefix>v1~2`) from passing for a live profile.
     let is_live = |section: &str| {
         let section = section.to_ascii_lowercase();
         return live_managed_profiles
@@ -49,7 +48,7 @@ pub fn prune_stale_managed_profiles_text(
         {
             // Every header starts a new section: only a stale managed one is
             // dropped, and dropping ends at the next header.
-            match managed_section(trimmed)
+            match managed_section(trimmed, loader)
             {
                 Some(section) if !is_live(section) =>
                 {
@@ -64,11 +63,11 @@ pub fn prune_stale_managed_profiles_text(
         {
             continue;
         }
-        if let Some(profile) = managed_active_profile(trimmed)
+        if let Some(profile) = managed_active_profile(trimmed, loader)
         {
-            if !is_live(&format!("SAMM_{profile}"))
+            if !is_live(profile)
             {
-                out.push("Profile = Default".to_string());
+                out.push(format!("Profile = {}", loader.default_profile));
                 result.reset_active_profile = true;
                 continue;
             }
@@ -82,19 +81,17 @@ pub fn prune_stale_managed_profiles_text(
     result.removed_profiles = removed.into_iter().collect();
     let mut rendered = out.join("\n");
     rendered.push('\n');
-    result.rendered = Some(rendered);
+    result.rendered = Some(with_line_ends_of(text, rendered));
     return result;
 }
 
-/// What follows `Profiles.` in a managed `[Profiles.SAMM_<name>...]` header:
+/// What follows `Profiles.` in a managed `[Profiles.<prefix><name>...]` header:
 /// the profile's managed name, then a subsection such as `.Priority`.
-fn managed_section(line: &str) -> Option<&str>
+fn managed_section<'line>(line: &'line str, loader: &LoaderFacts) -> Option<&'line str>
 {
     let inner = line.strip_prefix('[')?.strip_suffix(']')?;
     let (root, rest) = inner.split_once('.')?;
-    if !root.eq_ignore_ascii_case("Profiles")
-        // condition-operand: allow: the chain is one yes-or-no question about the value it names; lifting it into a predicate would keep the identical chain with one more call between the reader and the answer
-        || !rest.to_ascii_lowercase().starts_with("samm_")
+    if !root.eq_ignore_ascii_case("Profiles") || !loader.is_managed(rest)
     {
         return None;
     }
@@ -103,7 +100,7 @@ fn managed_section(line: &str) -> Option<&str>
 
 /// The managed profile name a section belongs to, for reporting: the header
 /// without the ModLoader subsection it ends in. A stale section from before
-/// dots became `~` may name a dotted profile (`SAMM_v1.2`), so only a known
+/// dots became `~` may name a dotted profile (`<prefix>v1.2`), so only a known
 /// subsection is removed.
 fn managed_profile_of(section: &str) -> &str
 {
@@ -118,8 +115,8 @@ fn managed_profile_of(section: &str) -> &str
     };
 }
 
-/// The profile a `Profile = samm_<name>` line activates.
-fn managed_active_profile(line: &str) -> Option<&str>
+/// The managed profile a `Profile = <prefix><name>` line activates.
+fn managed_active_profile<'line>(line: &'line str, loader: &LoaderFacts) -> Option<&'line str>
 {
     let (key, value) = line.split_once('=')?;
     if !key.trim().eq_ignore_ascii_case("Profile")
@@ -128,9 +125,5 @@ fn managed_active_profile(line: &str) -> Option<&str>
     }
     // ModLoader writes inline `; comments` after values.
     let value = value.split(';').next().unwrap_or(value).trim();
-    if !value.to_ascii_lowercase().starts_with("samm_")
-    {
-        return None;
-    }
-    return Some(&value[MANAGED_PREFIX_BYTES..]);
+    return loader.is_managed(value).then_some(value);
 }

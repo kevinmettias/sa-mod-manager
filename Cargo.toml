@@ -1,5 +1,9 @@
 [workspace]
 members = [
+    "crates/sa-mod-manager-desktop",
+    "crates/sa-mod-manager-engine",
+    "crates/sa-mod-manager-foundation",
+    "crates/sa-mod-manager-packages",
     "crates/sa-mod-manager-content-identity",
     "crates/sa-mod-manager-file-system",
     "crates/sa-mod-manager-record-log",
@@ -32,6 +36,7 @@ members = [
     "crates/package-modules/saints-row-2",
     "crates/package-modules/saints-row-3",
     "crates/package-modules/saints-row-3-remastered",
+    "crates/package-modules/saints-row-3-saves",
 ]
 resolver = "3"
 
@@ -75,30 +80,24 @@ private_bounds = "deny"
 workspace = true
 
 [dependencies]
-eframe = { version = "0.31", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
-rfd = "0.15"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
-toml = "0.8"
-ureq = "2"
-# `packages validate` compiles a package's modules the way the plugin host does.
-zip = { version = "2", default-features = false, features = ["deflate"] }
-sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
-sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
-sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
-sa-mod-manager-plugin-contract = { path = "crates/sa-mod-manager-plugin-contract" }
-sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
+sa-mod-manager-desktop = { path = "crates/sa-mod-manager-desktop" }
+sa-mod-manager-engine = { path = "crates/sa-mod-manager-engine" }
+sa-mod-manager-foundation = { path = "crates/sa-mod-manager-foundation" }
 
 [dev-dependencies]
+toml = "0.8"
 wat = "1"
-sa-mod-manager-module-builder = { path = "crates/sa-mod-manager-module-builder" }
-sa-mod-manager-gta-iv-save = { path = "crates/sa-mod-manager-gta-iv-save" }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+sa-mod-manager-content-identity = { path = "crates/sa-mod-manager-content-identity" }
+sa-mod-manager-engine = { path = "crates/sa-mod-manager-engine", features = ["test-support"] }
+sa-mod-manager-file-system = { path = "crates/sa-mod-manager-file-system" }
 sa-mod-manager-gta-v-codec = { path = "crates/sa-mod-manager-gta-v-codec" }
+sa-mod-manager-module-builder = { path = "crates/sa-mod-manager-module-builder" }
+sa-mod-manager-plugin-host = { path = "crates/sa-mod-manager-plugin-host" }
+sa-mod-manager-record-log = { path = "crates/sa-mod-manager-record-log" }
 sa-mod-manager-volition-codecs = { path = "crates/sa-mod-manager-volition-codecs" }
-sa-mod-manager-gta-sa-save = { path = "crates/sa-mod-manager-gta-sa-save" }
-sa-mod-manager-game-doctors = { path = "crates/sa-mod-manager-game-doctors" }
 
 # The packages' plugin modules, see crates/package-modules/README.md. The host
 # compiles a module before it can ask it anything, so a smaller one answers sooner.

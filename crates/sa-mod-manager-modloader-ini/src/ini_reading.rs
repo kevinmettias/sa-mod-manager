@@ -71,3 +71,15 @@ pub fn ini_value_in_section(lookup: IniLookup<'_>) -> Option<String>
     }
     return None;
 }
+
+/// `rendered`, whose lines end in a line feed, with the line ends of
+/// `original`: a file from a Windows editor stays one, and only the lines that
+/// changed differ in it.
+pub(crate) fn with_line_ends_of(original: &str, rendered: String) -> String
+{
+    if !original.contains("\r\n")
+    {
+        return rendered;
+    }
+    return rendered.replace("\r\n", "\n").replace('\n', "\r\n");
+}

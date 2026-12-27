@@ -1,20 +1,20 @@
 # Codec modules the GTA San Andreas package provides for its own data.
 
-[[builtin]]
+[[codec]]
 id = "gta-sa.radar-tiles"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "map_image"]
+operations = ["source_identity", "map_image"]
 
-[[builtin]]
+[[codec]]
 namespace = "gta-sa"
 suffix = "-positions"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "marker_positions"]
+operations = ["source_identity", "marker_positions"]
 
-[[builtin]]
+[[codec]]
 id = "gta-sa.areas"
 module = "codecs.wasm"
 contract = "1.0"
-capabilities = ["source_identity", "areas"]
+operations = ["source_identity", "areas"]

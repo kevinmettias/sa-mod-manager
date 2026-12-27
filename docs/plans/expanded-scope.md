@@ -497,7 +497,7 @@ runtime collector (IV, V, Saints Row, SA), `runtime_executable` and
 `packfiles/pc`, `cache/`, ...), and the large-address-aware presentation
 (id/label/missing-detail and which executables to inspect) is adapter data;
 `bootstrap.rs` keeps only the filesystem probing. The strategies live in
-`src/game_strategies.rs` (inherent `impl GameAdapterId` blocks plus private
+`crates/sa-mod-manager-engine/src/game_strategies.rs` (inherent `impl GameAdapterId` blocks plus private
 helpers) so `game.rs` stays under the file-size limit while `crate::game::…`
 paths keep working through a re-export. Package-content rules joined them:
 `has_scripts_folder` (IV/V), `mods_folder_is_mod_root` (Saints Row),

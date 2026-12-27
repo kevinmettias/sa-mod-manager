@@ -49,6 +49,8 @@ fn listing_of(layout: &PackfileLayout) -> ArchiveListing
                 name: entry.name.clone(),
                 offset: layout.data_offset.saturating_add(entry.offset),
                 length: entry.length,
+                // An archive with packed entries is not listed at all.
+                packed: false,
             };
         })
         .collect();

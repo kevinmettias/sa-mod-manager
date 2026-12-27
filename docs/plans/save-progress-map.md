@@ -90,16 +90,16 @@ On the command line:
 | Path | Holds |
 |---|---|
 | `packages/<id>/` | one game: `package.toml`, its data files, codec modules and synthetic fixtures |
-| `src/capabilities/package_store*` | finds, checks and loads packages |
-| `src/capabilities/save_layout*` | interprets a save with its layout data and produces the **annotated layout** that everything else reads |
-| `src/capabilities/raw_view*` | rows, colours, search, comparison and HTML |
-| `src/capabilities/progress*` | the checklist engine |
-| `src/capabilities/world_map*` | map data, transform, markers, routes, the user's pins and notes, calibration, save watcher |
-| `src/workspace/saves/default_save.rs` | the one rule for which save is read when none is named |
-| `src/workspace/saves/set_history.rs`, `set_progress.rs` | the saves of a save set in their order, and the checklist in each of them |
-| `src/adapter_codecs.rs`, `crates/sa-mod-manager-plugin-host` | run codec modules in a WebAssembly sandbox with fuel and memory limits |
+| `crates/sa-mod-manager-packages/src/package_store*` | finds, checks and loads packages |
+| `crates/sa-mod-manager-packages/src/save_layout*` | interprets a save with its layout data and produces the **annotated layout** that everything else reads |
+| `crates/sa-mod-manager-packages/src/raw_view*` | rows, colours, search, comparison and HTML |
+| `crates/sa-mod-manager-packages/src/progress*` | the checklist engine |
+| `crates/sa-mod-manager-packages/src/world_map*` | map data, transform, markers, routes, the user's pins and notes, calibration, save watcher |
+| `crates/sa-mod-manager-engine/src/workspace/saves/default_save.rs` | the one rule for which save is read when none is named |
+| `crates/sa-mod-manager-engine/src/workspace/saves/set_history.rs`, `set_progress.rs` | the saves of a save set in their order, and the checklist in each of them |
+| `crates/sa-mod-manager-packages/src/adapter_codecs.rs`, `crates/sa-mod-manager-plugin-host` | run codec modules in a WebAssembly sandbox with fuel and memory limits |
 | `crates/package-modules/<package>`, with the format crates it links | the source of a package's codecs: archives, textures, encrypted saves, positions |
-| `src/ui/san_andreas_mod_ui/`, `src/ui/views/` | the three tabs; they call `src/capabilities` |
+| `crates/sa-mod-manager-desktop/src/window/`, `crates/sa-mod-manager-desktop/src/views/` | the three tabs; they call `crates/sa-mod-manager-packages/src` |
 
 `tests/architecture.rs` enforces the boundaries: the engines name no game and reach
 codecs only through the registry, every official codec is sandboxed WebAssembly,
@@ -133,9 +133,9 @@ depends = ["volition-vpp >= 0.1.0"]
   build that runs from `target/<profile>/` with no root configured uses the
   repository's `packages/`.
 
-`codecs.toml` declares the package's modules. A `[[builtin]]` entry has `module`,
-`contract`, `capabilities` and either one `id` or a family, `namespace` and
-`suffix`, such as every `gta-sa.…-positions`. The capabilities are `item_names`,
+`codecs.toml` declares the package's modules. A `[[codec]]` entry has `module`,
+`contract`, `operations` and either one `id` or a family, `namespace` and
+`suffix`, such as every `gta-sa.…-positions`. The operations are `item_names`,
 `source_identity`, `map_image`, `marker_positions`, `decrypt_save` and `encrypt_save`.
 
 ### Save layouts (`save-layout.toml`)
