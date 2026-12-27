@@ -291,11 +291,11 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
     {
         [] =>
         {}
-        [player] =>
+        [_] =>
         {
             if labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain).on_hover_text(hint).clicked()
             {
-                action = Some(MapAction::PlanRoute(player.world));
+                action = Some(MapAction::PlanRoute(None));
             }
         }
         players =>
@@ -306,7 +306,7 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
                     let name = player.name.as_deref().unwrap_or("where you saved");
                     if ui.button(format!("From {name}")).clicked()
                     {
-                        action = Some(MapAction::PlanRoute(player.world));
+                        action = Some(MapAction::PlanRoute(Some(player.world)));
                         ui.close_menu();
                     }
                 }

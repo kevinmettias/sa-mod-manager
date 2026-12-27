@@ -79,7 +79,8 @@ enum MapAction
     ChangePin(MapPin),
     RemovePin(u32),
     /// Plan the way from here through every shown marker that is missing.
-    PlanRoute([f64; 2]),
+    /// From this place, or from where the game goes on.
+    PlanRoute(Option<[f64; 2]>),
     /// Go to the stop after this one, or before it.
     StepRoute(bool),
     ShowStop,
@@ -185,7 +186,8 @@ impl ManagerWindow
                 let (category, item) = (marker.category.as_str(), marker.item_id.as_str());
                 let is_open = marker.state == MarkerState::Unknown || map.model.progress.is_marked_by_hand(category, item);
                 let by_hand = self.completion.marks.get(category, item).filter(|_| return is_open);
-                let facts = CardFacts { game_root: &install_root, wanted, by_hand, note, edition, hiding };
+                let refused = self.marks_refused(&map.save);
+                let facts = CardFacts { game_root: &install_root, wanted, refused, by_hand, note, edition, hiding };
                 action = marker_card(ui, canvas, &map, marker, &facts).or(action.take());
             }
             if let Some(card) = card_over_map(ui.ctx(), &self.map_panel, &map)
@@ -248,7 +250,7 @@ impl ManagerWindow
                     self.map_panel.pins.set_note(&key.category, &key.item, &note);
                 }
             }
-            MapAction::PlanRoute(start) => self.map_panel.plan_route(map, start),
+            MapAction::PlanRoute(start) => self.map_panel.want_route(start),
             MapAction::StepRoute(forward) =>
             {
                 if let Some(route) = &mut self.map_panel.route

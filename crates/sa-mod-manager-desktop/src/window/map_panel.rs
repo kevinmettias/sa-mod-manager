@@ -487,6 +487,8 @@ pub(crate) struct MapPanelState
     pub(crate) district_visits: usize,
     /// Plan a route from where the player saved as soon as the map is read.
     pub(crate) route_wanted: bool,
+    /// Where that route starts, when that is not where the game goes on.
+    route_start: Option<[f64; 2]>,
     /// Another window of the program lies over the map and gets the keys.
     pub(crate) is_covered: bool,
     /// The place of the world that the open context menu is about, and the
@@ -532,17 +534,25 @@ impl MapPanelState
         self.plan_wanted_route();
     }
 
-    /// Plan the route that was asked for elsewhere, from where the game goes on. The
-    /// save being read may have other things left, and another place to start from.
+    /// Plan a route from this place, or from where the game goes on: now, or as
+    /// soon as the save is read.
+    pub(crate) fn want_route(&mut self, start: Option<[f64; 2]>)
+    {
+        (self.route_wanted, self.route_start) = (true, start);
+        self.plan_wanted_route();
+    }
+
+    /// Plan the route that was asked for. The save being read may have other things
+    /// left, and another place to start from.
     fn plan_wanted_route(&mut self)
     {
         let is_settled = !self.load.is_running();
         if let Some(map) = self.map.clone().filter(|_| return self.route_wanted && is_settled)
         {
             self.route_wanted = false;
-            if let Some(player) = map.model.players.first()
+            if let Some(start) = self.route_start.take().or(map.model.players.first().map(|player| return player.world))
             {
-                self.plan_route(&map, player.world);
+                self.plan_route(&map, start);
             }
         }
     }
@@ -710,7 +720,7 @@ impl MapPanelState
         self.menu_marker = None;
         self.link = None;
         self.fit_wanted = false;
-        self.route_wanted = false;
+        (self.route_wanted, self.route_start) = (false, None);
         self.forget_view();
         self.glide.arrive();
         self.calibrating = false;

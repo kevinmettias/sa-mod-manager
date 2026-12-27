@@ -61,6 +61,13 @@ impl SaveSource
         return self.picked.as_ref();
     }
 
+    /// Whether this is the save that was asked for. Another one stays on the pages
+    /// while the chosen one is read, and where it cannot be read.
+    pub(crate) fn is_chosen(&self, save: &SaveLabel) -> bool
+    {
+        return self.picked.as_ref().map_or(!save.is_picked, |place| return *place == save.place);
+    }
+
     pub(crate) fn revision(&self) -> u64
     {
         return self.revision;

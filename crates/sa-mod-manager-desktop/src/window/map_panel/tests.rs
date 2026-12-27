@@ -494,8 +494,7 @@ fn a_route_asked_for_while_a_save_is_read_starts_from_that_save()
         let _ = wait.recv_timeout(std::time::Duration::from_secs(20));
         return Ok(read);
     });
-    panel.route_wanted = true;
-    panel.plan_wanted_route();
+    panel.want_route(None);
     assert!(panel.route.is_none() && panel.route_wanted, "the save is still being read");
     let _ = release.send(());
     let result = loop

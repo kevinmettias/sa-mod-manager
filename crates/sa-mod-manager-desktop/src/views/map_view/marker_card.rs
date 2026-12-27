@@ -40,6 +40,8 @@ pub(super) struct CardFacts<'a>
     pub(super) game_root: &'a Path,
     /// What the user asked the item to be in the save, not written yet.
     pub(super) wanted: Option<bool>,
+    /// Why nothing can be marked in the save now.
+    pub(super) refused: Option<&'static str>,
     /// What the user said of an item the save does not record.
     pub(super) by_hand: Option<bool>,
     /// The user's note on the item; empty without one.
@@ -103,7 +105,7 @@ fn card_rows(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let CardFacts { game_root, wanted, by_hand, note, edition, hiding } = *card;
+    let CardFacts { game_root, wanted, refused, by_hand, note, edition, hiding } = *card;
     let mut action = None;
     let place = Place::of(map, marker);
     let look = look_of(map, &marker.category);
@@ -177,7 +179,7 @@ fn card_rows(
             }
         });
     }
-    else if let Some(clicked) = mark_in_save(ui, map, marker, wanted)
+    else if let Some(clicked) = mark_in_save(ui, map, marker, (wanted, refused))
     {
         action = Some(clicked);
     }
@@ -187,7 +189,7 @@ fn card_rows(
                 .on_hover_text("Through every shown marker that is missing")
                 .clicked()
         {
-            action = Some(MapAction::PlanRoute(world));
+            action = Some(MapAction::PlanRoute(Some(world)));
         }
         if icon_button(ui, Icon::Edit, "Find it in the save editor").clicked()
         {
@@ -267,9 +269,15 @@ fn note_field(ui: &mut egui::Ui, marker: &MapMarker, note: &str, edition: u32) -
 }
 
 /// The button that marks the item in the save, or why there is none.
-fn mark_in_save(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, wanted: Option<bool>) -> Option<MapAction>
+fn mark_in_save(
+    ui: &mut egui::Ui,
+    map: &ShownMap,
+    marker: &MapMarker,
+    (wanted, refused): (Option<bool>, Option<&'static str>),
+) -> Option<MapAction>
 {
-    if let Some(reason) = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()))
+    let unmarkable = map.model.unmarkable.get(&(marker.category.clone(), marker.item_id.clone()));
+    if let Some(reason) = unmarkable.map(String::as_str).or(refused)
     {
         row(ui, "Save", |ui| {
             let text = egui::RichText::new("Cannot be marked in it").size(theme::SMALL_SIZE + 0.5).color(colors(ui).muted);

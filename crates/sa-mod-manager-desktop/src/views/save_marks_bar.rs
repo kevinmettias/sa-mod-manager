@@ -5,11 +5,26 @@
 use eframe::egui::{self, CornerRadius, Margin, Stroke};
 use super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use crate::theme::{self, colors};
-use super::super::window::{ManagerWindow, SavePlace};
+use super::super::window::{ManagerWindow, SaveLabel, SavePlace};
 use super::super::state::UiTab;
 
 impl ManagerWindow
 {
+    /// Why nothing can be marked in this save as things are.
+    pub(crate) fn marks_refused(&self, save: &SaveLabel) -> Option<&'static str>
+    {
+        if !self.save_source.is_chosen(save)
+        {
+            return Some("another save was chosen, and this is still the one before");
+        }
+        let (SavePlace::InSet(stored), Some(Ok(Some(history)))) = (&save.place, &self.save_panel.set) else
+        {
+            return None;
+        };
+        let is_earlier = history.set == stored.set && history.others().any(|revision| return revision.id == stored.revision);
+        return is_earlier.then_some("it is in an earlier revision of the save set, and only the one the set goes on from can change");
+    }
+
     pub(super) fn save_marks_bar(&mut self, ui: &mut egui::Ui)
     {
         let marks = &self.completion.save_marks;
@@ -29,6 +44,7 @@ impl ManagerWindow
             ),
         };
         let name = save.file_name();
+        let refused = self.marks_refused(save);
         let note = self.completion.checklist.as_ref().and_then(|checklist| return checklist.data.progress.mark_note.as_ref());
         let (mut write, mut discard) = (false, false);
         let colors = colors(ui);
@@ -38,14 +54,19 @@ impl ManagerWindow
                 Icon::Edit.show(ui, ICON_SIDE, colors.accent);
                 let text = if count == 1 { "1 item to mark".to_string() } else { format!("{count} items to mark") };
                 ui.label(theme::strong(ui, text, theme::BODY_SIZE));
-                write = labeled_button(ui, Icon::Saves, &format!("Write to {name}"), Weight::Main).on_hover_text(hint).clicked();
+                let button = ui.add_enabled_ui(refused.is_none(), |ui| return labeled_button(ui, Icon::Saves, &format!("Write to {name}"), Weight::Main));
+                write = button.inner.on_hover_text(hint).clicked();
                 discard = labeled_button(ui, Icon::Close, "Discard", Weight::Plain).clicked();
                 if matches!(self.tab, UiTab::Map)
                 {
                     ui.label(theme::muted(ui, "The Completion page lists them all."));
                 }
             });
-            if let Some(note) = note
+            if refused.is_some()
+            {
+                ui.label(theme::muted(ui, format!("These marks are for {name}, which is not the save that is chosen now.")));
+            }
+            else if let Some(note) = note
             {
                 ui.label(theme::muted(ui, note.as_str()));
             }

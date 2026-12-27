@@ -17,6 +17,11 @@ impl ManagerWindow
         {
             return;
         };
+        if let Some(reason) = self.marks_refused(&save)
+        {
+            self.record_error(AppError::Usage(format!("nothing was marked in {}: {reason}", save.file_name())));
+            return;
+        }
         let marks = self.completion.save_marks.as_marks();
         let game_root = self.game_root();
         let written = save.place.read().and_then(|bytes| {
@@ -140,7 +145,8 @@ mod tests
         let path = root.join("played.bbsave");
         let fixture = crate::test_support::repository_root().join("packages/saints-row-2/fixtures/progress_fixture.bbsave");
         std::fs::copy(fixture, &path).expect("copy a save");
-        let ui = ManagerWindow::new(root.to_path_buf(), crate::preferences::UiPreferences::default());
+        let mut ui = ManagerWindow::new(root.to_path_buf(), crate::preferences::UiPreferences::default());
+        ui.save_source.pick(path.clone());
         return (ui, SaveLabel { place: path.clone().into(), path, origin: String::new(), is_picked: true, doubt: None });
     }
 
@@ -149,6 +155,27 @@ mod tests
         ui.completion.save_marks.want(save, "tags", item, Wish { done: true, is_done: false });
         ui.write_save_marks();
         assert!(ui.last_error.is_none(), "{:?}", ui.last_error);
+    }
+
+    #[test]
+    fn marks_for_a_save_that_is_no_longer_chosen_are_not_written()
+    {
+        let root = std::env::temp_dir().join(format!("sa-mod-manager-marks-other-{}", std::process::id()));
+        let (mut ui, save) = window_on_sample(&root);
+        let before = std::fs::read(&save.path).expect("read the save");
+        ui.completion.save_marks.want(&save, "tags", "tagging_spots_spot01", Wish { done: true, is_done: false });
+        // The checklist still shows the first one while this one is read.
+        ui.save_source.pick(root.join("another.bbsave"));
+        ui.write_save_marks();
+        assert_eq!(std::fs::read(&save.path).expect("read the save"), before);
+        assert!(format!("{:?}", ui.last_error).contains("another save was chosen"), "{:?}", ui.last_error);
+        assert_eq!(ui.completion.save_marks.count(), 1, "they are there again with the save");
+        // The newest save is not the one that was picked either.
+        ui.save_source.follow_newest();
+        assert!(ui.marks_refused(&save).is_some());
+        ui.save_source.pick(save.path.clone());
+        assert_eq!(ui.marks_refused(&save), None);
+        std::fs::remove_dir_all(&root).expect("remove the fixture");
     }
 
     #[test]

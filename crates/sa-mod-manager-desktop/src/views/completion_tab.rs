@@ -598,7 +598,10 @@ impl ManagerWindow
         return match checklist.unmarkable.get(&(category.to_string(), item.to_string()))
         {
             Some(reason) => Marking::Refused(reason),
-            None => Marking::InSave { wanted: self.completion.save_marks.wanted(category, item) },
+            None => self.marks_refused(&checklist.save).map_or_else(
+                || return Marking::InSave { wanted: self.completion.save_marks.wanted(category, item) },
+                Marking::Refused,
+            ),
         };
     }
 }
