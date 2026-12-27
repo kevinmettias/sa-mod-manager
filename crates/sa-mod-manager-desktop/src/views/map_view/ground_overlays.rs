@@ -2,10 +2,11 @@
 //! which part of the city, and where the player has not been yet.
 
 use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Stroke, pos2, vec2};
+use std::sync::Arc;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ShownMap, TurfShape, UnseenGround, gang_color};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE};
-use crate::capabilities::world_map::Territories;
+use crate::capabilities::world_map::{Gang, Territories};
 
 /// How much of a gang's colour lies over its ground. The player's own stands out.
 const RIVAL_TINT: f32 = 0.30;
@@ -97,9 +98,17 @@ pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed
     }
 }
 
-/// How many territories each gang has, on a plate at the foot of the map. A
-/// narrow map has no room for it; the list of what is drawn has the same.
-pub(super) fn turf_legend(ui: &egui::Ui, painter: &egui::Painter, territories: &Territories, canvas: Rect)
+/// How many territories each gang has, on a plate at the foot of the map.
+pub(super) struct TurfLegend<'m>
+{
+    pub(super) plate: Rect,
+    /// Each gang with its number; the last words may be about none.
+    words: Vec<(Option<&'m Gang>, Arc<egui::Galley>)>,
+}
+
+/// Lay the legend out. A narrow map has no room for it; the list of what is
+/// drawn has the same.
+pub(super) fn turf_legend<'m>(ui: &egui::Ui, painter: &egui::Painter, territories: &'m Territories, canvas: Rect) -> Option<TurfLegend<'m>>
 {
     let style = ui.style();
     let words: Vec<_> = territories
@@ -118,10 +127,16 @@ pub(super) fn turf_legend(ui: &egui::Ui, painter: &egui::Painter, territories: &
     let room = canvas.width() - 2.0 * (PLATE_SIDE + 2.0 * OVERLAY_MARGIN);
     if width > room
     {
-        return;
+        return None;
     }
     let middle = pos2(canvas.center().x, canvas.bottom() - OVERLAY_MARGIN - LEGEND_HEIGHT / 2.0);
-    let plate = Rect::from_center_size(middle, vec2(width, LEGEND_HEIGHT));
+    return Some(TurfLegend { plate: Rect::from_center_size(middle, vec2(width, LEGEND_HEIGHT)), words });
+}
+
+pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: TurfLegend<'_>)
+{
+    let TurfLegend { plate, words } = legend;
+    let middle = plate.center();
     painter.rect(plate, CornerRadius::same(theme::CARD_CORNER), colors(ui).surface, Stroke::new(1.0_f32, colors(ui).line), egui::StrokeKind::Inside);
     let mut left = plate.left() + LEGEND_GAP * 0.75;
     for (gang, letters) in words

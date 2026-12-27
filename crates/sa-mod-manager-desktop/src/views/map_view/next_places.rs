@@ -6,7 +6,7 @@ use eframe::egui;
 use std::collections::BTreeSet;
 use super::MapAction;
 use super::marker_list::{ROW_HEIGHT, RowLook, marker_row, sort_by_distance};
-use super::route_line::length_in_words;
+use super::route_line::way_to;
 use super::super::cards::heading;
 use super::super::icons::Icon;
 use super::super::super::theme;
@@ -17,7 +17,7 @@ const GAP: f32 = 18.0;
 
 /// The room of the heading and the line under it, with the gap above and what
 /// is left free below the rows.
-const HEAD_HEIGHT: f32 = GAP + 66.0;
+const HEAD_HEIGHT: f32 = GAP + 70.0;
 
 const ROW_GAP: f32 = 1.0;
 
@@ -29,7 +29,8 @@ const MOST_ROWS: usize = 10;
 struct NextPlaces
 {
     rows: Vec<usize>,
-    /// How many places can be gone to now, listed here or not.
+    /// How much can be done now, listed here or not, and with a place or
+    /// without: what the whole list then shows.
     all: usize,
     /// One of each kind, and not simply the nearest.
     is_by_kind: bool,
@@ -42,11 +43,12 @@ impl NextPlaces
     fn of(panel: &MapPanelState, map: &ShownMap) -> Self
     {
         let open = map.model.markers.iter().enumerate().filter(|(_, marker)| {
-            return marker.can_be_done_now() && marker.world.is_some() && panel.shows(map, marker);
+            return marker.can_be_done_now() && panel.shows(map, marker);
         });
         let mut nearest: Vec<usize> = open.map(|(index, _)| return index).collect();
-        sort_by_distance(map, &mut nearest);
         let all = nearest.len();
+        nearest.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return marker.world.is_some()));
+        sort_by_distance(map, &mut nearest);
         let mut kinds = BTreeSet::new();
         let mut firsts = nearest.clone();
         firsts.retain(|index| return map.model.markers.get(*index).is_some_and(|marker| return kinds.insert(marker.category.as_str())));
@@ -81,10 +83,10 @@ pub(super) fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
     ui.horizontal(|ui| {
         heading(ui, Icon::Locate, "Next up");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let whole_list = ui.small_button(format!("All {}", next.all)).on_hover_text("List everything that can be done now by its distance");
+            let whole_list = ui.button(format!("All {}", next.all)).on_hover_text("List everything that can be done now by its distance");
             if whole_list.clicked()
             {
-                (panel.listing, panel.nearest_first) = (MapListing::Markers, true);
+                (panel.listing, panel.nearest_first, panel.only_now) = (MapListing::Markers, true, true);
             }
         });
     });
@@ -101,7 +103,7 @@ pub(super) fn next_places(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         {
             continue;
         };
-        let distance = map.distance(marker).map(|distance| return length_in_words(map, distance));
+        let distance = way_to(map, marker);
         let look = RowLook {
             is_selected: panel.selected.as_ref().is_some_and(|key| return key.is(marker)),
             is_faded: panel.pins.hiding(marker).is_some(),
@@ -143,7 +145,8 @@ mod tests
     {
         let next = NextPlaces::of(&MapPanelState::default(), &map_with_a_player());
         assert!(!next.is_by_kind);
-        assert_eq!((next.rows, next.all), (vec![2, 0, 1], 3));
+        // The last of the sample can be done as well, and lies nowhere.
+        assert_eq!((next.rows, next.all), (vec![2, 0, 1], 4));
     }
 
     #[test]

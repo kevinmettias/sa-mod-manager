@@ -56,6 +56,19 @@ const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
 const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
 const PLATE_TEXT: Color32 = Color32::from_rgb(232, 237, 244);
 
+/// The room a name keeps from the edge of the map and from a plate.
+const PLATE_ROOM: f32 = 6.0;
+
+/// What lies on the map where a name would go.
+#[derive(Default)]
+pub(super) struct Obstacles
+{
+    /// Markers may cover a little of a name.
+    pub(super) marks: Vec<Rect>,
+    /// Buttons, legends and other words on plates cover nothing of it.
+    pub(super) plates: Vec<Rect>,
+}
+
 /// How much of `area` the marks cover, about.
 pub(super) fn covered_share(area: Rect, covered: &[Rect]) -> f32
 {
@@ -66,8 +79,9 @@ pub(super) fn covered_share(area: Rect, covered: &[Rect]) -> f32
 /// Where a name of `letters` size stands best in a district of `size`: in the
 /// middle, or as near to it as marks leave room. A district whose middle is under
 /// another name has none: it is a part of the place that is named there.
-fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], covered: &[Rect], most: f32) -> Option<Rect>
+fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect], obstacles: &Obstacles, most: f32) -> Option<Rect>
 {
+    let is_under_plate = |area: Rect| return obstacles.plates.iter().any(|plate| return plate.intersects(area.expand(PLATE_ROOM)));
     let is_free = |area: Rect| return !taken.iter().any(|other| return other.intersects(area.expand(NAME_ROOM)));
     if !is_free(Align2::CENTER_CENTER.anchor_size(middle, letters))
     {
@@ -80,11 +94,11 @@ fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect
         {
             let is_inside = aside.abs() <= size.x * NAME_REACH && down.abs() <= size.y * NAME_REACH;
             let area = Align2::CENTER_CENTER.anchor_size(pos2(middle.x + aside, middle.y + down), letters);
-            if !is_inside || !is_free(area)
+            if !is_inside || !is_free(area) || is_under_plate(area)
             {
                 continue;
             }
-            let share = covered_share(area.expand(2.0), covered);
+            let share = covered_share(area.expand(2.0), &obstacles.marks);
             if share <= 0.0
             {
                 return Some(area);
@@ -98,9 +112,25 @@ fn free_place(middle: Pos2, size: egui::Vec2, letters: egui::Vec2, taken: &[Rect
     return best.filter(|(share, _)| return *share <= most).map(|(_, area)| return area);
 }
 
+/// The middle of a name that is whole on the canvas: near an edge it slides
+/// along with the map, and is not cut off.
+fn whole_on(canvas: Rect, middle: Pos2, letters: egui::Vec2) -> Pos2
+{
+    let room = canvas.shrink(PLATE_ROOM).shrink2(vec2(letters.x / 2.0, letters.y / 2.0));
+    // A canvas narrower than the name has no such place.
+    let along = |middle: f32, room: egui::Rangef| return if room.min <= room.max { room.clamp(middle) } else { middle };
+    return pos2(along(middle.x, room.x_range()), along(middle.y, room.y_range()));
+}
+
 /// Name the districts that are large enough on the screen, the larger ones
 /// first, no two over each other, and beside the marks where there is room.
-pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[DistrictLabel], placed: Rect, covered: &[Rect], look: MapLook)
+pub(super) fn draw_district_names(
+    painter: &egui::Painter,
+    districts: &[DistrictLabel],
+    placed: Rect,
+    obstacles: &Obstacles,
+    look: MapLook,
+)
 {
     let [ink, halo] = name_inks(look);
     let canvas = painter.clip_rect();
@@ -129,7 +159,8 @@ pub(super) fn draw_district_names(painter: &egui::Painter, districts: &[District
             continue;
         }
         let most = if district.is_region { MOST_COVERED_REGION } else { MOST_COVERED };
-        let Some(area) = free_place(middle, size, galley.size(), &taken, covered, most) else
+        let middle = whole_on(canvas, middle, galley.size());
+        let Some(area) = free_place(middle, size, galley.size(), &taken, obstacles, most) else
         {
             continue;
         };
@@ -164,15 +195,15 @@ mod tests
         return DistrictLabel { name: name.to_string(), middle, size: vec2(width, width), is_region: name == "Town" };
     }
 
-    /// The names that are written when the picture lies at `placed` and marks
-    /// cover these parts of it, each with where it stands.
-    fn written_around(districts: &[DistrictLabel], placed: Rect, covered: &[Rect]) -> Vec<(String, Rect)>
+    /// The names that are written when the picture lies at `placed` with these
+    /// obstacles on it, each with where it stands.
+    fn written_around(districts: &[DistrictLabel], placed: Rect, obstacles: &Obstacles) -> Vec<(String, Rect)>
     {
         let context = egui::Context::default();
         let input = egui::RawInput { screen_rect: Some(SCREEN), ..Default::default() };
         let output = context.run(input, |context| {
             let painter = egui::Painter::new(context.clone(), egui::LayerId::background(), SCREEN);
-            draw_district_names(&painter, districts, placed, covered, MapLook::CalmDark);
+            draw_district_names(&painter, districts, placed, obstacles, MapLook::CalmDark);
         });
         let mut names: Vec<(String, Rect)> = Vec::new();
         for shape in &output.shapes
@@ -188,7 +219,7 @@ mod tests
 
     fn written(districts: &[DistrictLabel], placed: Rect) -> Vec<String>
     {
-        return written_around(districts, placed, &[]).into_iter().map(|(name, _)| return name).collect();
+        return written_around(districts, placed, &Obstacles::default()).into_iter().map(|(name, _)| return name).collect();
     }
 
     #[test]
@@ -196,13 +227,30 @@ mod tests
     {
         let districts = [district("Town", pos2(0.5, 0.5), 0.6)];
         let mark = Rect::from_center_size(SCREEN.center(), vec2(30.0, 16.0));
-        let moved = written_around(&districts, SCREEN, &[mark]);
+        let marks = |marks: Vec<Rect>| return Obstacles { marks, plates: Vec::new() };
+        let moved = written_around(&districts, SCREEN, &marks(vec![mark]));
         let [(_, area)] = moved.as_slice() else
         {
             panic!("one name, not {}", moved.len());
         };
         assert!(!area.shrink(2.0).intersects(mark), "{area:?} lies on {mark:?}");
-        assert!(written_around(&districts, SCREEN, &[SCREEN]).is_empty());
+        assert!(written_around(&districts, SCREEN, &marks(vec![SCREEN])).is_empty());
+    }
+
+    #[test]
+    fn a_name_is_not_cut_off_at_the_edge_and_not_under_a_button()
+    {
+        let at_the_edge = [district("Town", pos2(0.01, 0.5), 0.6)];
+        let names = written_around(&at_the_edge, SCREEN, &Obstacles::default());
+        let [(_, area)] = names.as_slice() else
+        {
+            panic!("one name, not {}", names.len());
+        };
+        assert!(SCREEN.contains_rect(*area), "{area:?} is cut off");
+        let button = Rect::from_center_size(area.center(), vec2(36.0, 36.0));
+        let beside = written_around(&at_the_edge, SCREEN, &Obstacles { marks: Vec::new(), plates: vec![button] });
+        assert!(beside.iter().all(|(_, area)| return !area.intersects(button)), "{beside:?} is under {button:?}");
+        assert_eq!(beside.len(), 1, "there is room beside the button");
     }
 
     #[test]
@@ -219,7 +267,7 @@ mod tests
     fn a_part_is_not_written_as_large_as_its_region()
     {
         let districts = [district("Town", pos2(0.5, 0.3), 0.6), district("Quay", pos2(0.5, 0.8), 0.6)];
-        let names = written_around(&districts, SCREEN, &[]);
+        let names = written_around(&districts, SCREEN, &Obstacles::default());
         let height = |wanted: &str| return names.iter().find(|(name, _)| return name == wanted).map(|(_, area)| return area.height());
         assert!(height("Quay").expect("it is written") < height("Town").expect("it is written"));
     }

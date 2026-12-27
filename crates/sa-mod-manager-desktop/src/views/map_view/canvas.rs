@@ -4,17 +4,17 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels};
-use super::ground_overlays::{draw_turf, draw_unseen, is_turf_in_view, turf_legend, turf_note};
+use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
-use super::lettering::{draw_district_names, note};
+use super::lettering::{Obstacles, draw_district_names, note};
 use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::pointed::{draw_district, draw_pointed};
 use super::route_line::{draw_route, draw_stop_numbers};
-use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
+use super::view_controls::{OVERLAY_MARGIN, ControlPlates, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
@@ -53,6 +53,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let [width, height] = picture.size();
     // cast: allow a picture side is far below what an f32 holds exactly
     let picture_size = vec2(width as f32, height as f32);
+    panel.stay_home(map, canvas, picture_size);
     let mut action = if panel.is_covered { None } else { map_keys(ui, panel, canvas, picture_size) };
     move_camera(ui, panel, &response, canvas, picture_size);
     panel.fit_if_wanted(map, canvas, picture_size);
@@ -74,12 +75,18 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         draw_closed_areas(&painter, &map.closed, placed);
     }
-    let mut covered = marks.covered(canvas);
-    let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &covered) };
-    covered.extend(closed_words.iter().map(|label| return label.plate));
+    let controls = ControlPlates::on(canvas, map);
+    // Away from the gangs' ground their numbers would only cover the map.
+    let turf = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden);
+    let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
+    let legend = turf.filter(|_| return turf_presence > 0.0).and_then(|turf| return turf_legend(ui, &painter, turf, canvas));
+    let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
+    obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
+    let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &obstacles) };
+    obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
     if !panel.names_hidden
     {
-        draw_district_names(&painter, &map.districts, placed, &covered, look);
+        draw_district_names(&painter, &map.districts, placed, &obstacles, look);
     }
     if !panel.closed_hidden
     {
@@ -165,23 +172,18 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
     }
     top_note(&painter, panel, map, canvas);
-    if let Some(territories) = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden)
+    if let Some(legend) = legend
     {
-        // Away from the gangs' ground their names only cover the map.
-        let presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), is_turf_in_view(&map.turf, placed, canvas));
-        if presence > 0.0
-        {
-            let mut faded = painter.clone();
-            faded.multiply_opacity(presence);
-            turf_legend(ui, &faded, territories, canvas);
-        }
+        let mut faded = painter.clone();
+        faded.multiply_opacity(turf_presence);
+        draw_turf_legend(ui, &faded, legend);
     }
     hover_text(&response, panel, map, &marks, under);
-    if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)])
+    if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)], &controls)
     {
         action = Some(clicked);
     }
-    fold_button(ui, panel, canvas);
+    fold_button(ui, panel, &controls);
     return action;
 }
 

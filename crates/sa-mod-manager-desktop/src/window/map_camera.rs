@@ -17,6 +17,9 @@ const CLOSEST_PIXEL: f32 = 8.0;
 /// lies on its edge.
 const PART_SHARE: f32 = 0.85;
 
+/// The same for all the land there is: around it is only the sea.
+const LAND_SHARE: f32 = 0.95;
+
 const MIDDLE: Pos2 = pos2(0.5, 0.5);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,13 +89,20 @@ impl MapCamera
     /// canvas has room for, but not closer than `closest`.
     pub(crate) fn show_part(&mut self, canvas: Rect, picture: Vec2, part: Rect, closest: f32)
     {
-        let whole = Self::default().placed(canvas, picture).size();
-        let room = Vec2::new(canvas.width() * PART_SHARE, canvas.height() * PART_SHARE);
-        // A part without width or height sets no limit on that axis.
-        let wide = room.x / (part.width() * whole.x);
-        let high = room.y / (part.height() * whole.y);
-        self.zoom = wide.min(high).min(closest).max(WHOLE_MAP);
+        self.zoom = zoom_for(canvas, picture, part, PART_SHARE).min(closest).max(WHOLE_MAP);
         self.set_center(part.center());
+    }
+
+    /// The view a map opens with: its land as large as the canvas has room for.
+    /// Land that reaches the edges of the picture shows the whole of it.
+    pub(crate) fn on_land(canvas: Rect, picture: Vec2, land: Rect) -> Self
+    {
+        let zoom = zoom_for(canvas, picture, land, LAND_SHARE);
+        if zoom <= WHOLE_MAP || !zoom.is_finite()
+        {
+            return Self::default();
+        }
+        return Self { zoom, center: land.center().clamp(pos2(0.0, 0.0), pos2(1.0, 1.0)) };
     }
 
     /// The middle of the canvas always stays on the picture, so the map cannot
@@ -164,6 +174,17 @@ fn has_arrived(shown: MapCamera, wanted: MapCamera) -> bool
     return is_near && (shown.zoom / wanted.zoom - 1.0).abs() < ARRIVED * 4.0;
 }
 
+/// How close a part of the picture takes `share` of the canvas, on the axis on
+/// which it needs more of it.
+fn zoom_for(canvas: Rect, picture: Vec2, part: Rect, share: f32) -> f32
+{
+    let whole = MapCamera::default().placed(canvas, picture).size();
+    // A part without width or height sets no limit on that axis.
+    let wide = canvas.width() * share / (part.width() * whole.x);
+    let high = canvas.height() * share / (part.height() * whole.y);
+    return wide.min(high);
+}
+
 /// Screen points per picture pixel when the whole picture just fits.
 fn fit_scale(canvas: Rect, picture: Vec2) -> f32
 {
@@ -178,6 +199,19 @@ mod tests
 
     const CANVAS: Rect = Rect { min: pos2(100.0, 50.0), max: pos2(900.0, 450.0) };
     const PICTURE: Vec2 = vec2(2048.0, 3072.0);
+
+    #[test]
+    fn a_map_opens_on_its_land_and_leaves_the_empty_sea_out()
+    {
+        let island = Rect::from_min_max(pos2(0.4, 0.3), pos2(0.6, 0.7));
+        let placed = MapCamera::on_land(CANVAS, PICTURE, island).placed(CANVAS, PICTURE);
+        let shown = Rect::from_min_max(placed.lerp_inside(island.min.to_vec2()), placed.lerp_inside(island.max.to_vec2()));
+        assert!(CANVAS.contains_rect(shown), "{shown:?} is all on the canvas");
+        assert!(shown.height() > CANVAS.height() * 0.9, "{shown:?} fills the canvas");
+        let everything = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        assert_eq!(MapCamera::on_land(CANVAS, PICTURE, everything), MapCamera::default());
+        assert_eq!(MapCamera::on_land(CANVAS, PICTURE, Rect::from_min_max(MIDDLE, MIDDLE)), MapCamera::default(), "one place is no land");
+    }
 
     fn assert_near(left: Pos2, right: Pos2)
     {

@@ -6,7 +6,7 @@ use super::MapAction;
 use super::category_list::shortened_line;
 use super::hover_card::hint_beside;
 use super::markers::look_of;
-use super::route_line::length_in_words;
+use super::route_line::{length_in_words, way_to};
 use super::super::icons::Icon;
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
@@ -58,8 +58,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
             let is_faded = panel.pins.hiding(marker).is_some();
             // The order is read off the distances, so they are shown with it.
-            let distance = map.distance(marker).filter(|_| return panel.nearest_first);
-            let distance = distance.map(|distance| return length_in_words(map, distance));
+            let distance = if panel.nearest_first { way_to(map, marker) } else { None };
             let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, distance: distance.as_deref() });
             if row.hovered()
             {

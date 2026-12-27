@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, pos2, vec2};
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::ground_overlays::tint_part;
-use super::lettering::covered_share;
+use super::lettering::{Obstacles, covered_share};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{AreaPart, ClosedShape};
 use crate::capabilities::world_map::{ClosedArea, Danger};
@@ -95,7 +95,7 @@ pub(super) struct ClosedLabel
 
 /// A word for every closed part that is large enough, beside what the marks
 /// cover where there is room.
-pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect, covered: &[Rect]) -> Vec<ClosedLabel>
+pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], placed: Rect, obstacles: &Obstacles) -> Vec<ClosedLabel>
 {
     let font = theme::strong_font(&painter.ctx().style(), theme::SMALL_SIZE);
     let mut labels: Vec<ClosedLabel> = Vec::new();
@@ -105,8 +105,8 @@ pub(super) fn closed_labels(painter: &egui::Painter, shapes: &[ClosedShape], pla
         {
             let letters = painter.layout_no_wrap(label_of(&shape.area), font.clone(), LABEL_TEXT);
             let size = vec2(letters.size().x + 38.0, letters.size().y + 10.0);
-            let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).collect();
-            if let Some(plate) = label_place(part, placed, painter.clip_rect().shrink(LABEL_ROOM), size, &taken, covered)
+            let taken: Vec<Rect> = labels.iter().map(|label| return label.plate).chain(obstacles.plates.iter().copied()).collect();
+            if let Some(plate) = label_place(part, placed, painter.clip_rect().shrink(LABEL_ROOM), size, &taken, &obstacles.marks)
             {
                 labels.push(ClosedLabel { plate, letters, color: closed_color(&shape.area) });
             }

@@ -70,7 +70,7 @@ pub(super) fn map_keys(ui: &egui::Ui, panel: &mut MapPanelState, canvas: Rect, p
     }
     if pressed(Key::Num0)
     {
-        panel.camera = Default::default();
+        panel.go_home();
     }
     if pressed(Key::L)
     {

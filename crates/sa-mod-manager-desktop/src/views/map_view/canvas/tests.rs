@@ -21,6 +21,19 @@ fn frame(
     return action;
 }
 
+/// The sample's picture is a square.
+const PICTURE: Vec2 = vec2(200.0, 200.0);
+
+/// The sample's second marker lies at three quarters across, one quarter down.
+const SECOND_MARKER: Pos2 = pos2(0.75, 0.25);
+
+/// Where a point of the picture is on the screen, once the map has opened.
+fn on_screen(context: &egui::Context, panel: &mut MapPanelState, map: &ShownMap, point: Pos2) -> Pos2
+{
+    frame(context, panel, map, Vec::new());
+    return panel.camera.placed(SCREEN, PICTURE).lerp_inside(point.to_vec2());
+}
+
 fn press(position: Pos2, pressed: bool) -> egui::Event
 {
     return egui::Event::PointerButton {
@@ -50,10 +63,11 @@ fn clicking_a_marker_selects_it_and_clicking_the_sea_deselects()
     let context = egui::Context::default();
     let map = sample_map();
     let mut panel = MapPanelState::default();
-    // The sample's second marker lies at three quarters across, one quarter down.
-    let action = click(&context, &mut panel, &map, pos2(300.0, 100.0));
+    let marker = on_screen(&context, &mut panel, &map, SECOND_MARKER);
+    let action = click(&context, &mut panel, &map, marker);
     assert!(matches!(action, Some(MapAction::Select(1))));
-    let action = click(&context, &mut panel, &map, pos2(20.0, 390.0));
+    let sea = on_screen(&context, &mut panel, &map, pos2(0.4, 0.6));
+    let action = click(&context, &mut panel, &map, sea);
     assert!(matches!(action, Some(MapAction::Deselect)));
 }
 
@@ -64,7 +78,8 @@ fn a_hidden_marker_cannot_be_clicked()
     let map = sample_map();
     let mut panel = MapPanelState::default();
     panel.hidden_categories.insert("tags".to_string());
-    let action = click(&context, &mut panel, &map, pos2(300.0, 100.0));
+    let marker = on_screen(&context, &mut panel, &map, SECOND_MARKER);
+    let action = click(&context, &mut panel, &map, marker);
     assert!(matches!(action, Some(MapAction::Deselect)));
 }
 
@@ -75,12 +90,33 @@ fn a_click_while_calibrating_says_where_on_the_picture_it_was()
     let map = sample_map();
     let mut panel = MapPanelState::default();
     panel.calibrating = true;
-    let action = click(&context, &mut panel, &map, pos2(100.0, 300.0));
+    let place = on_screen(&context, &mut panel, &map, pos2(0.4, 0.6));
+    let action = click(&context, &mut panel, &map, place);
     let Some(MapAction::PlaceSelected(point)) = action else
     {
         panic!("the click places the selected marker");
     };
-    assert!((point - pos2(0.25, 0.75)).length() < 0.001, "{point:?}");
+    assert!((point - pos2(0.4, 0.6)).length() < 0.001, "{point:?}");
+}
+
+#[test]
+fn the_map_opens_on_its_land_and_goes_back_there()
+{
+    let context = egui::Context::default();
+    let map = sample_map();
+    let mut panel = MapPanelState::default();
+    assert!(SCREEN.contains(on_screen(&context, &mut panel, &map, SECOND_MARKER)));
+    let opened = panel.camera;
+    assert!(opened.zoom > 1.5 && panel.is_home(), "the empty rim of the picture is left out: {opened:?}");
+
+    frame(&context, &mut panel, &map, vec![key(egui::Key::Plus)]);
+    assert!(!panel.is_home());
+    let moved = panel.camera;
+    frame(&context, &mut panel, &map, Vec::new());
+    assert_eq!(panel.camera, moved, "it stays where it was moved to");
+
+    frame(&context, &mut panel, &map, vec![key(egui::Key::Num0)]);
+    assert_eq!(panel.camera, opened);
 }
 
 #[test]
@@ -159,8 +195,7 @@ fn enter_in_the_search_brings_every_hit_into_view()
     frame(&context, &mut panel, &map, Vec::new());
     assert!(!panel.fit_wanted);
     assert!(panel.camera.zoom > 1.0);
-    // The sample's second marker lies at three quarters across, one quarter down.
-    assert!((panel.camera.center - pos2(0.75, 0.25)).length() < 0.001, "{:?}", panel.camera);
+    assert!((panel.camera.center - SECOND_MARKER).length() < 0.001, "{:?}", panel.camera);
 }
 
 #[test]
@@ -169,7 +204,7 @@ fn a_right_click_opens_the_menu_of_that_place_and_selects_nothing()
     let context = egui::Context::default();
     let map = sample_map();
     let mut panel = MapPanelState::default();
-    let place = pos2(300.0, 100.0);
+    let place = on_screen(&context, &mut panel, &map, SECOND_MARKER);
     let press = |pressed: bool| {
         let button = egui::PointerButton::Secondary;
         return egui::Event::PointerButton { pos: place, button, pressed, modifiers: egui::Modifiers::NONE };

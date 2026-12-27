@@ -29,6 +29,8 @@ const MARKER_ZOOM: f32 = 3.0;
 /// How close a district is shown, however small it is.
 const DISTRICT_ZOOM: f32 = 6.0;
 
+const WHOLE_PICTURE: egui::Rect = egui::Rect { min: egui::Pos2::ZERO, max: egui::pos2(1.0, 1.0) };
+
 /// The parts of a marker link: package, category and item.
 const LINK_PARTS: usize = 3;
 
@@ -97,6 +99,9 @@ pub(crate) struct ShownMap
     transform: Option<MapTransform>,
     /// Where the names of the districts go, the largest district first.
     pub(crate) districts: Arc<Vec<DistrictLabel>>,
+    /// The part of the picture the districts and the markers are on, 0 to 1 on
+    /// both axes.
+    land: egui::Rect,
     /// What is closed in this save, as it lies on the picture.
     pub(crate) closed: Arc<Vec<ClosedShape>>,
     /// Who holds which part of the city, in the same way.
@@ -160,6 +165,7 @@ impl ShownMap
             picture,
             transform: None,
             districts: Arc::default(),
+            land: WHOLE_PICTURE,
             closed: Arc::default(),
             turf: Arc::default(),
             unseen: Arc::default(),
@@ -198,6 +204,10 @@ impl ShownMap
             return Some(DistrictLabel { name: district.name, middle, size: size.abs(), is_region: district.is_region });
         });
         self.districts = Arc::new(labels.collect());
+        let districts = self.districts.iter().map(|district| return egui::Rect::from_center_size(district.middle, district.size));
+        let markers = self.model.markers.iter().filter_map(|marker| return self.place(marker)).map(|place| return egui::Rect::from_min_max(place, place));
+        let land = districts.chain(markers).reduce(|one, other| return one.union(other));
+        self.land = land.map_or(WHOLE_PICTURE, |land| return land.intersect(WHOLE_PICTURE));
         self.lay_overlays();
     }
 
@@ -249,6 +259,7 @@ impl ShownMap
             picture: self.picture.clone(),
             transform: self.transform,
             districts: self.districts.clone(),
+            land: self.land,
             closed: Arc::default(),
             turf: Arc::default(),
             unseen: Arc::default(),
@@ -407,6 +418,8 @@ pub(crate) struct MapPanelState
     pub(crate) pointed: Option<MarkerKey>,
     /// Where the map was sent, and what is seen on the way there.
     pub(crate) camera: MapCamera,
+    /// The view the map opens with, in a window of this size.
+    home: Option<MapCamera>,
     pub(crate) glide: Glide,
     pub(crate) listing: MapListing,
     /// Markers that crowd each other are drawn one by one all the same.
@@ -668,10 +681,43 @@ impl MapPanelState
         self.link = None;
         self.fit_wanted = false;
         self.route_wanted = false;
-        self.camera = MapCamera::default();
+        self.forget_view();
         self.glide.arrive();
         self.calibrating = false;
         self.from_files = true;
+    }
+
+    /// Open the next map with the view it opens with.
+    pub(crate) fn forget_view(&mut self)
+    {
+        (self.camera, self.home) = (MapCamera::default(), None);
+    }
+
+    /// Whether nobody moved the map away from the view it opens with.
+    pub(crate) fn is_home(&self) -> bool
+    {
+        return self.camera == self.home.unwrap_or_default();
+    }
+
+    pub(crate) fn go_home(&mut self)
+    {
+        self.camera = self.home.unwrap_or_default();
+    }
+
+    /// Keep all the land in view while the size of the canvas changes, unless
+    /// the map was moved.
+    pub(crate) fn stay_home(&mut self, map: &ShownMap, canvas: egui::Rect, picture: egui::Vec2)
+    {
+        let home = MapCamera::on_land(canvas, picture, map.land);
+        if self.home == Some(home)
+        {
+            return;
+        }
+        if self.is_home()
+        {
+            self.glide.by_hand(&mut self.camera, |camera| *camera = home);
+        }
+        self.home = Some(home);
     }
 
     /// Read the image, the positions and the save again.

@@ -47,14 +47,41 @@ fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
     });
 }
 
-/// Folds the list away and brings it back.
-pub(super) fn fold_button(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect)
+/// Where the plates with the buttons lie on the map.
+pub(super) struct ControlPlates
 {
-    let area = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
+    fold: Rect,
+    places: Rect,
+    zoom: Rect,
+}
+
+impl ControlPlates
+{
+    pub(super) fn on(canvas: Rect, map: &ShownMap) -> Self
+    {
+        let fold = Rect::from_min_size(pos2(canvas.left() + OVERLAY_MARGIN, canvas.top() + OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
+        let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
+        let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
+        let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
+        let count: f32 = if map.model.players.is_empty() { 2.0 } else { 3.0 };
+        let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
+        let places = Rect::from_min_size(pos2(right, zoom.top() - 8.0 - height), vec2(PLATE_SIDE, height));
+        return Self { fold, places, zoom };
+    }
+
+    pub(super) fn all(&self) -> [Rect; 3]
+    {
+        return [self.fold, self.places, self.zoom];
+    }
+}
+
+/// Folds the list away and brings it back.
+pub(super) fn fold_button(ui: &mut egui::Ui, panel: &mut MapPanelState, plates: &ControlPlates)
+{
     let hint = if panel.list_folded { "Show the list (L)" } else { "Give the map the whole width (L)" };
     let is_open = !panel.list_folded;
     let mut is_clicked = false;
-    plate(ui, area, |ui| is_clicked = icon_toggle(ui, Icon::Sidebar, hint, is_open).clicked());
+    plate(ui, plates.fold, |ui| is_clicked = icon_toggle(ui, Icon::Sidebar, hint, is_open).clicked());
     if is_clicked
     {
         panel.list_folded = is_open;
@@ -67,15 +94,12 @@ pub(super) fn corner_buttons(
     panel: &mut MapPanelState,
     map: &ShownMap,
     [canvas, picture]: [Rect; 2],
+    plates: &ControlPlates,
 ) -> Option<MapAction>
 {
     let mut action = None;
     let has_player = !map.model.players.is_empty();
-    let count: f32 = if has_player { 3.0 } else { 2.0 };
-    let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
-    let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
-    let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
-    plate(ui, zoom, |ui| {
+    plate(ui, plates.zoom, |ui| {
         for (icon, hint, factor) in [(Icon::Plus, "Zoom in (+)", ZOOM_STEP), (Icon::Minus, "Zoom out (-)", 1.0 / ZOOM_STEP)]
         {
             if icon_button(ui, icon, hint).clicked()
@@ -84,16 +108,14 @@ pub(super) fn corner_buttons(
             }
         }
     });
-    let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
-    let places = Rect::from_min_size(pos2(right, zoom.top() - 8.0 - height), vec2(PLATE_SIDE, height));
-    plate(ui, places, |ui| {
+    plate(ui, plates.places, |ui| {
         if has_player && icon_button(ui, Icon::Locate, "Go to where you saved").clicked()
         {
             action = Some(MapAction::GoToPlayer(0));
         }
         if icon_button(ui, Icon::WholeMap, &format!("Show the whole map (0)\n\n{KEYS_HINT}")).clicked()
         {
-            panel.camera = Default::default();
+            panel.go_home();
         }
         draw_options(ui, panel, map);
     });

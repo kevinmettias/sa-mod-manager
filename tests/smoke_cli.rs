@@ -50,7 +50,8 @@ fn a_program_of_version_1_0_us() -> Vec<u8>
     const CONTENT: usize = 0x400;
     let mut bytes = vec![0u8; CONTENT + 0x1000];
     let mut put = |at: usize, value: &[u8]| {
-        bytes[at..at + value.len()].copy_from_slice(value);
+        let part = bytes.get_mut(at..at.saturating_add(value.len())).expect("a place in the program");
+        part.copy_from_slice(value);
     };
     put(0, b"MZ");
     put(0x3C, &(HEADER as u32).to_le_bytes());
@@ -79,7 +80,7 @@ fn doctor_knows_a_san_andreas_program_of_version_1_0_us()
     let output = run_failing(&root, &["doctor", "--json", "--game", &game.display().to_string()]);
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("parse doctor json");
 
-    let findings = report["findings"].as_array().expect("doctor findings");
+    let findings = report.get("findings").and_then(serde_json::Value::as_array).expect("doctor findings");
     let version = findings
         .iter()
         .find(|finding| finding["id"] == "bootstrap.exe_version")

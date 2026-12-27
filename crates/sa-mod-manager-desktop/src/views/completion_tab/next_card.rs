@@ -70,7 +70,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         ui.horizontal(|ui| {
             heading(ui, Icon::Locate, "Next up");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let whole_list = ui.small_button(format!("All {all}")).on_hover_text("List everything that can be done now by its distance");
+                let whole_list = ui.button(format!("All {all}")).on_hover_text("List everything that can be done now by its distance");
                 if whole_list.clicked()
                 {
                     action = Some(ChecklistAction::ListNearest);

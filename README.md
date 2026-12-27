@@ -102,10 +102,11 @@ checklist instead. Without a word typed, the search offers what you opened with 
   and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
-  your own game files.
+  your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
   Where the list beside the map has room, "Next up" under the categories names the nearest place of each
-  kind and how far away it is, out of what the filters and the shown categories leave.
+  kind, and how far away it is where the package knows that, out of what the filters and the shown
+  categories leave.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
   has it done; "Remove route" takes its lines off the map. The list "Stops" beside the map names them in
   their order, each with the length and the time of the way to it: a click goes on from there, the cross

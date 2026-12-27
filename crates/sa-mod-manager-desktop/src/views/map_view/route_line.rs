@@ -10,6 +10,7 @@ use super::super::compact_text::distance_in_words;
 use super::super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
+use crate::capabilities::world_map::MapMarker;
 use crate::capabilities::world_map::roads::{Aim, Leg};
 use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
 use crate::capabilities::world_map::schema::RoadsSpec;
@@ -409,12 +410,25 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     return action;
 }
 
-/// A length as people say it, where the package says how fast its world is
-/// travelled and so that its units are metres. Else it is only a number.
-pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
+/// Whether the package says how fast its world is travelled, and so that its
+/// units are metres.
+fn is_in_metres(map: &ShownMap) -> bool
 {
     let routes = &map.model.layout.routes;
-    return distance_in_words(length, routes.air_speed.is_some() || routes.roads.is_some());
+    return routes.air_speed.is_some() || routes.roads.is_some();
+}
+
+/// A length as people say it where it is in metres. Else it is only a number.
+pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
+{
+    return distance_in_words(length, is_in_metres(map));
+}
+
+/// How far a marker is from where the player saved, for a list of them. A
+/// number without a unit says nothing there.
+pub(super) fn way_to(map: &ShownMap, marker: &MapMarker) -> Option<String>
+{
+    return map.distance(marker).filter(|_| return is_in_metres(map)).map(|distance| return length_in_words(map, distance));
 }
 
 /// `45 s`, `12 min` or `1 h 5 min`.

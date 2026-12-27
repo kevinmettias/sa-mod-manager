@@ -235,7 +235,7 @@ impl ManagerWindow
             order: if map.order == StopOrder::default() { String::new() } else { map.order.id().to_string() },
             map_region: map.region.clone(),
             listed_region: self.completion.region.clone(),
-            looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
+            looked_at: (!map.is_home()).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
             grouped: grouping_name(self.completion.grouping).to_string(),
@@ -261,7 +261,7 @@ impl ManagerWindow
         self.map_panel.order = StopOrder::from_id(&view.order).unwrap_or_default();
         self.map_panel.region = view.map_region;
         self.completion.region = view.listed_region;
-        self.map_panel.camera = Default::default();
+        self.map_panel.forget_view();
         if let Some((zoom, [x, y])) = view.looked_at
         {
             self.map_panel.camera.look_at(pos2(x, y), zoom.min(CLOSEST_KEPT));
