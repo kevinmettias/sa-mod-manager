@@ -281,38 +281,42 @@ fn closed_choice(ui: &mut egui::Ui, panel: &mut MapPanelState) -> Option<MapActi
 /// Plan a route through what is shown and missing.
 fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 {
-    let mut action = None;
     let hint = "A way through every marker that is shown, missing and can be done now. \
                 What needs more money or skill than you have stays out, unless there is nothing else. \
                 Hide categories or search first to leave the others out. \
                 By land or by air, and in which order, is chosen beside the route. \
                 Right-click the map to start from another place.";
-    match map.model.players.as_slice()
+    if map.model.players.is_empty()
     {
-        [] =>
-        {}
-        [_] =>
-        {
-            if labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain).on_hover_text(hint).clicked()
+        return None;
+    }
+    let button = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
+    if let [_] = map.model.players.as_slice()
+    {
+        return button.on_hover_text(hint).clicked().then_some(MapAction::PlanRoute(None));
+    }
+    // More than one person can set out: the menu asks which.
+    let menu = ui.id().with("route_from");
+    if button.clicked()
+    {
+        ui.memory_mut(|memory| memory.toggle_popup(menu));
+    }
+    let mut action = None;
+    egui::popup_below_widget(ui, menu, &button, egui::PopupCloseBehavior::CloseOnClick, |ui| {
+        ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| {
+            for player in &map.model.players
             {
-                action = Some(MapAction::PlanRoute(None));
-            }
-        }
-        players =>
-        {
-            let menu = ui.menu_button("Plan a route", |ui| {
-                for player in players
+                let name = player.name.as_deref().unwrap_or("where you saved");
+                if ui.add(egui::Button::new(format!("From {name}")).frame(false).min_size(egui::vec2(0.0, 28.0))).clicked()
                 {
-                    let name = player.name.as_deref().unwrap_or("where you saved");
-                    if ui.button(format!("From {name}")).clicked()
-                    {
-                        action = Some(MapAction::PlanRoute(Some(player.world)));
-                        ui.close_menu();
-                    }
+                    action = Some(MapAction::PlanRoute(Some(player.world)));
                 }
-            });
-            menu.response.on_hover_text(hint);
-        }
+            }
+        });
+    });
+    if !ui.memory(|memory| return memory.is_popup_open(menu))
+    {
+        button.on_hover_text(hint);
     }
     return action;
 }

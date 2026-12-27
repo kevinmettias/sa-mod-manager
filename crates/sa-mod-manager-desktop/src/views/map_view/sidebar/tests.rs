@@ -1,6 +1,7 @@
 use super::*;
 use eframe::egui::{Rect, pos2};
 use super::super::super::super::window::sample_map;
+use crate::capabilities::world_map::model::PlayerPlace;
 
 /// The room the Map tab has in the smallest window, 640 by 480.
 const LOW: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(290.0, 230.0) };
@@ -74,4 +75,50 @@ fn the_controls_at_the_bottom_grow_when_they_are_opened()
         let open = drawn(&mut panel, room).controls.height();
         assert!(open > closed + 2.0 * LINE_HEIGHT, "{room:?}: {closed} closed, {open} open");
     }
+}
+
+/// Click where these words stand, and give what the route button answers and the
+/// words that were drawn last.
+fn click_words(context: &egui::Context, map: &ShownMap, words: &str) -> (Option<MapAction>, Vec<String>)
+{
+    let mut answer = None;
+    // Large enough for the hint of the button to stand beside it.
+    let mut run = |events: Vec<egui::Event>| -> Vec<(String, Rect)> {
+        let screen = Rect::from_min_max(pos2(0.0, 0.0), pos2(1200.0, 800.0));
+        let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let output = context.run(input, |context| {
+            egui::CentralPanel::default().show(context, |ui| answer = route_button(ui, map).or(answer.take()));
+        });
+        let texts = output.shapes.iter().filter_map(|shape| {
+            return if let egui::Shape::Text(text) = &shape.shape { Some((text.galley.text().to_string(), text.visual_bounding_rect())) } else { None };
+        });
+        return texts.collect();
+    };
+    let at = run(Vec::new()).into_iter().find(|(text, _)| return text == words).expect("the words are drawn").1.center();
+    let press = |pressed: bool| {
+        return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::default() };
+    };
+    run(vec![egui::Event::PointerMoved(at)]);
+    run(vec![press(true)]);
+    run(vec![press(false)]);
+    // A menu that has just opened finds its size first, and then fades in.
+    let drawn = (0..20).map(|_| return run(Vec::new())).last().unwrap_or_default();
+    return (answer, drawn.into_iter().map(|(text, _)| return text).collect());
+}
+
+#[test]
+fn with_more_than_one_person_the_route_button_asks_who_sets_out()
+{
+    let mut map = sample_map();
+    let person = |name: &str, x: f64| {
+        return PlayerPlace { name: Some(name.to_string()), world: [x, 0.0], area: None, is_start: false, is_played: false };
+    };
+    map.model.players = vec![person("Ann", 1.0), person("Ben", 2.0)];
+    let context = egui::Context::default();
+    let (answer, drawn) = click_words(&context, &map, "Plan a route");
+    assert!(answer.is_none(), "the button only opens the menu");
+    assert!(["From Ann", "From Ben"].iter().all(|choice| return drawn.iter().any(|text| return text == choice)), "{drawn:?}");
+    let (answer, drawn) = click_words(&context, &map, "From Ben");
+    assert!(matches!(answer, Some(MapAction::PlanRoute(Some([x, _]))) if x > 1.5), "the route starts with Ben");
+    assert!(!drawn.iter().any(|text| return text == "From Ann"), "the menu closes with the choice: {drawn:?}");
 }
