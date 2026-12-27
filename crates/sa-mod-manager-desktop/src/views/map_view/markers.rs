@@ -269,6 +269,17 @@ impl Marks
         return self.placed.lerp_inside(at.to_vec2());
     }
 
+    /// Where a mark that was hit is on the screen.
+    pub(super) fn room_of(&self, hit: Hit) -> Option<Rect>
+    {
+        let (at, radius) = match hit
+        {
+            Hit::Marker(front) => (self.spots.iter().find(|spot| return spot.front == front)?.at, self.radius),
+            Hit::Bubble(index) => self.bubbles.get(index).map(|bubble| return (bubble.middle, bubble_radius(bubble)))?,
+        };
+        return Some(Rect::from_center_size(self.on_screen(at), Vec2::splat(radius * 2.0)));
+    }
+
     /// What is under the pointer. Of two places it is the nearer one, and a
     /// place comes before a bubble.
     pub(super) fn at(&self, pointer: Pos2) -> Option<Hit>

@@ -36,6 +36,41 @@ pub(super) fn hint_beside(row: &egui::Response, add_contents: impl FnOnce(&mut e
     beside.on_hover_ui(add_contents);
 }
 
+/// How far a card on the map is from its mark, and from the edge of the window.
+const FROM_MARK: f32 = 8.0;
+const FROM_EDGE: f32 = 10.0;
+
+/// How far below the top of its card a mark is.
+const BELOW_TOP: f32 = 22.0;
+
+/// What egui leaves between a card and what it belongs to.
+const LEFT_BY_EGUI: f32 = 4.0;
+
+/// Say more of a mark on the map. The card stands still beside the mark while the
+/// pointer moves on it, whole in the window. `which` tells the marks apart: each
+/// has a card of its own, which comes in at its place.
+pub(super) fn hint_at_mark(map: &egui::Response, which: egui::Id, mark: Rect, add_contents: impl FnOnce(&mut egui::Ui))
+{
+    let mut beside = map.clone();
+    beside.id = map.id.with(which);
+    let size = egui::AreaState::load(&map.ctx, egui::popup::tooltip_id(beside.id, 0)).and_then(|card| return card.size);
+    let window = map.ctx.screen_rect().shrink(FROM_EDGE);
+    let corner = card_corner(mark, size.unwrap_or(vec2(HINT_WIDTH, 0.0)), window);
+    beside.rect = Rect::from_min_size(pos2(corner.x, corner.y - LEFT_BY_EGUI), egui::Vec2::ZERO);
+    beside.on_hover_ui(add_contents);
+}
+
+/// Where a card of `size` goes: to the right of the mark, or to its left where
+/// only that side has room.
+fn card_corner(mark: Rect, size: egui::Vec2, window: Rect) -> egui::Pos2
+{
+    let right = mark.right() + FROM_MARK;
+    let left = mark.left() - FROM_MARK - size.x;
+    let along = if right + size.x > window.right() && left >= window.left() { left } else { right.min(window.right() - size.x) };
+    let down = (mark.center().y - BELOW_TOP).min(window.bottom() - size.y);
+    return pos2(along.max(window.left()), down.max(window.top()));
+}
+
 /// One item with its state, or a place with what is missing there.
 pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
@@ -62,11 +97,11 @@ pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker,
     if place.is_shared()
     {
         let missing = place.items.iter().filter(|(_, item)| return item.state == MarkerState::Missing);
-        for (_, item) in missing.take(NAMED_MISSING)
+        let (named, unnamed) = named_and_more(place.count(MarkerState::Missing), NAMED_MISSING);
+        for (_, item) in missing.take(named)
         {
             ui.label(own_part(&item.item_name, name));
         }
-        let unnamed = place.count(MarkerState::Missing).saturating_sub(NAMED_MISSING);
         if unnamed > 0
         {
             ui.label(theme::muted(ui, format!("and {unnamed} more")));
@@ -158,7 +193,8 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
         ui.label(theme::muted(ui, districts));
     }
     ui.spacing_mut().item_spacing.y = 0.0;
-    for share in shares.iter().take(NAMED_CATEGORIES)
+    let (named, unnamed) = named_and_more(shares.len(), NAMED_CATEGORIES);
+    for share in shares.iter().take(named)
     {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), SHARE_HEIGHT), egui::Sense::hover());
         let tile = Rect::from_center_size(pos2(row.left() + TILE_SIDE / 2.0, row.center().y), vec2(TILE_SIDE, TILE_SIDE));
@@ -168,12 +204,19 @@ pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
         tally_line(ui, ui.painter(), room, map.category_name(&share.id), &share.tally, now, colors(ui).line);
     }
     ui.add_space(4.0);
-    let unnamed = shares.len().saturating_sub(NAMED_CATEGORIES);
     if unnamed > 0
     {
         ui.label(theme::muted(ui, format!("and {unnamed} more categories")));
     }
     ui.label(theme::muted(ui, "Click to zoom in"));
+}
+
+/// How many of `all` a card names when it names about `most`, and how many it only
+/// counts. The line that counts takes the room of one: it never stands for one alone.
+fn named_and_more(all: usize, most: usize) -> (usize, usize)
+{
+    let named = if all <= most.saturating_add(1) { all } else { most };
+    return (named, all.saturating_sub(named));
 }
 
 /// What an item's name says beyond the name of its place.
@@ -190,6 +233,38 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn a_card_on_the_map_stands_beside_its_mark_and_whole_in_the_window()
+    {
+        let window = Rect::from_min_max(pos2(10.0, 10.0), pos2(990.0, 690.0));
+        let size = vec2(300.0, 200.0);
+        let card_of = |x: f32, y: f32| {
+            let mark = Rect::from_center_size(pos2(x, y), vec2(20.0, 20.0));
+            let card = Rect::from_min_size(card_corner(mark, size, window), size);
+            assert!(window.expand(0.01).contains_rect(card), "{card:?} is cut off");
+            assert!(!card.intersects(mark), "{card:?} covers its mark {mark:?}");
+            return (card, mark);
+        };
+        let (card, mark) = card_of(400.0, 300.0);
+        assert!(card.left() > mark.right() && card.y_range().contains(mark.center().y));
+        let (card, mark) = card_of(900.0, 680.0);
+        assert!(card.right() < mark.left(), "it changes sides where the window ends");
+        card_of(30.0, 12.0);
+
+        // Wider than either side has room: it is whole, and covers what it must.
+        let narrow = Rect::from_min_max(pos2(10.0, 10.0), pos2(390.0, 690.0));
+        let mark = Rect::from_center_size(pos2(200.0, 300.0), vec2(20.0, 20.0));
+        assert!(narrow.expand(0.01).contains_rect(Rect::from_min_size(card_corner(mark, size, narrow), size)));
+    }
+
+    #[test]
+    fn a_card_never_counts_a_single_one_that_it_could_name()
+    {
+        assert_eq!(named_and_more(3, 7), (3, 0));
+        assert_eq!(named_and_more(8, 7), (8, 0));
+        assert_eq!(named_and_more(9, 7), (7, 2));
+    }
 
     #[test]
     fn a_bubble_names_the_districts_with_the_most_in_it()

@@ -7,7 +7,7 @@ use super::area_boundary::{boundary_note, draw_boundary};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
-use super::hover_card::{bubble_hint, marker_hint};
+use super::hover_card::{bubble_hint, hint_at_mark, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::mark_motion::beat;
@@ -245,6 +245,7 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         return;
     };
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+    let mark = if let Under::Mark(hit) = &under { marks.room_of(*hit) } else { None };
     match under
     {
         Under::Pin(_, text) =>
@@ -253,17 +254,18 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         }
         Under::Mark(Hit::Marker(index)) =>
         {
-            if let Some(marker) = map.model.markers.get(index)
+            if let Some((marker, mark)) = map.model.markers.get(index).zip(mark)
             {
                 let note = panel.pins.note(&marker.category, &marker.item_id);
-                response.on_hover_ui_at_pointer(|ui| marker_hint(ui, map, marker, note));
+                hint_at_mark(&response, egui::Id::new(("marker", index)), mark, |ui| marker_hint(ui, map, marker, note));
             }
         }
         Under::Mark(Hit::Bubble(index)) =>
         {
-            if let Some(bubble) = marks.bubbles.get(index)
+            if let Some((bubble, mark)) = marks.bubbles.get(index).zip(mark)
             {
-                response.on_hover_ui_at_pointer(|ui| bubble_hint(ui, map, bubble));
+                let front = bubble.spots.first().map(|spot| return spot.front);
+                hint_at_mark(&response, egui::Id::new(("bubble", front)), mark, |ui| bubble_hint(ui, map, bubble));
             }
         }
         // With the line under the name, the hand says that it can be clicked.
