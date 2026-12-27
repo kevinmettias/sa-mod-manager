@@ -2,7 +2,7 @@
 
 use super::super::save_sets::{
     CaptureOptions, CaptureRequest, FolderHolder, HoldingSet, SaveRootManifest, SaveRootSource, SaveSetIndex,
-    capture_save_set_with_options, manifest_for_roots, read_save_set_index, write_save_set_index,
+    capture_save_set_with_options, manifest_for_roots, read_save_set_index, write_save_set_index, SetLock,
     apply_manifest_timestamps,
 };
 use super::super::transaction::is_process_alive_with_identity;
@@ -218,6 +218,7 @@ pub fn end_save_session(
     // what changed outside the manager and which set that belongs to. That is
     // what was captured: a save written since is such a change. A folder that
     // got its pre-session saves back is as its record says.
+    let changing = SetLock::wait_for(game_root, &session.save_set)?;
     let mut index = read_save_set_index(game_root, &session.save_set)?;
     if live_restored
     {
@@ -230,6 +231,7 @@ pub fn end_save_session(
         index.last_live = Some(captured.roots.clone());
     }
     write_save_set_index(game_root, &index)?;
+    drop(changing);
 
     session.pending_capture_id = None;
     session.transition(SessionState::Finalized)?;

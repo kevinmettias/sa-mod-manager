@@ -1,6 +1,6 @@
 //! Making a stored revision the set's active one: what the set's next session begins from.
 
-use super::{SaveRevisionTarget, SaveSetRevision, AppError, read_save_set_index, write_save_set_index, is_revision_present};
+use super::{SaveRevisionTarget, SaveSetRevision, AppError, read_save_set_index, SetLock, write_save_set_index, is_revision_present};
 
 /// Make `revision_id` the set's active revision, so the set's next session
 /// begins from it: going back to a revision the set kept but moved past (a
@@ -35,6 +35,7 @@ pub fn activate_save_revision(target: &SaveRevisionTarget<'_>) -> Result<SaveSet
         )));
     }
     super::super::save_session::keep_play_before_moving(game_root, set)?;
+    let _changing = SetLock::wait_for(game_root, set)?;
     let mut index = read_save_set_index(game_root, set)?;
     index.active = Some(revision.id.clone());
     write_save_set_index(game_root, &index)?;

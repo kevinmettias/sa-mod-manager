@@ -1,6 +1,6 @@
 //! Capturing the live save roots as a new revision, idempotent under a journaled revision id.
 
-use super::{Path, SaveRootSource, SaveSetRevision, AppError, read_save_set_index, manifest_for_roots, revision_from_roots, save_metadata_from_roots, safe_name, store_revision, RevisionStore, write_save_set_index, read_meta, unix_now, write_meta, manifests_content_equal};
+use super::{Path, SaveRootSource, SaveSetRevision, AppError, read_save_set_index, SetLock, manifest_for_roots, revision_from_roots, save_metadata_from_roots, safe_name, store_revision, RevisionStore, write_save_set_index, read_meta, unix_now, write_meta, manifests_content_equal};
 
 /// How a capture identifies itself. `revision_id` makes a journaled capture
 /// idempotent: a session records the id before capturing, so a crash between
@@ -49,6 +49,7 @@ pub(crate) fn capture_save_set_with_options(
         make_active,
         options,
     } = request;
+    let _changing = SetLock::wait_for(game_root, name)?;
     let mut index = read_save_set_index(game_root, name)?;
     let manifests = manifest_for_roots(game_root, roots)?;
     let parent = options

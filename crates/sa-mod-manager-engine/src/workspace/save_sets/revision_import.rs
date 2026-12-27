@@ -1,6 +1,6 @@
 //! Importing a directory or a single machine-state file as a revision, after its capture provider validates it.
 
-use super::{Path, SaveSetRevision, AppError, PathBuf, inspect_artifact, state_directory, unix_now, fs, copy_file_atomic, SaveRootSource, read_save_set_index, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, write_save_set_index, read_meta, write_meta};
+use super::{Path, SaveSetRevision, AppError, PathBuf, inspect_artifact, state_directory, unix_now, fs, copy_file_atomic, SaveRootSource, read_save_set_index, SetLock, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, write_save_set_index, read_meta, write_meta};
 
 /// Import a directory (for example a snapshot produced by a runtime hook, an
 /// emulator save state or a manual export) as a revision of a set. The source
@@ -155,6 +155,7 @@ pub(super) fn import_save_revision_from(
     {
         super::super::save_session::keep_play_before_moving(request.game_root, request.save_set)?;
     }
+    let _changing = SetLock::wait_for(request.game_root, request.save_set)?;
     let mut index = read_save_set_index(request.game_root, request.save_set)?;
     let manifests = manifest_for_roots(request.game_root, &roots)?;
     let parent = index.active.clone();

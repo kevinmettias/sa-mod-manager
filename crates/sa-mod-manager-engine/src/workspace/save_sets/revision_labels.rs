@@ -1,6 +1,6 @@
 //! A revision's manual label and tags, kept in the index and the revision's own copy.
 
-use super::{SaveRevisionTarget, SaveSetRevision, AppError, read_save_set_index, write_save_set_index, revision_directory, write_text_atomic};
+use super::{SaveRevisionTarget, SaveSetRevision, AppError, read_save_set_index, SetLock, write_save_set_index, revision_directory, write_text_atomic};
 
 /// A revision's manual label and tags; `clear` removes both.
 pub struct RevisionLabel<'a>
@@ -21,6 +21,7 @@ pub fn label_save_revision(
         revision_id,
     } = *target;
     let RevisionLabel { label, tags, clear } = *changes;
+    let _changing = SetLock::wait_for(game_root, set)?;
     let mut index = read_save_set_index(game_root, set)?;
     let Some(revision) = index
         .revisions

@@ -1,6 +1,6 @@
 //! Linking and unlinking external artifacts (recordings, machine states) on a revision without copying them.
 
-use super::{Path, SaveRevisionTarget, LinkedArtifact, AppError, inspect_artifact, hash_tree, sha256_file, fs, read_save_set_index, write_save_set_index, revision_directory, write_text_atomic};
+use super::{Path, SaveRevisionTarget, LinkedArtifact, AppError, inspect_artifact, hash_tree, sha256_file, fs, read_save_set_index, SetLock, write_save_set_index, revision_directory, write_text_atomic};
 
 /// An external artifact to link: its provider, optional format, and path.
 pub struct SaveArtifactLink<'a>
@@ -82,6 +82,7 @@ pub fn link_save_artifact(
             .to_string(),
         sha256,
     };
+    let _changing = SetLock::wait_for(game_root, set)?;
     let mut index = read_save_set_index(game_root, set)?;
     let Some(revision) = index
         .revisions
@@ -158,6 +159,7 @@ pub fn unlink_save_artifact(
         .unwrap_or_else(|_| path.to_path_buf())
         .display()
         .to_string();
+    let _changing = SetLock::wait_for(game_root, set)?;
     let mut index = read_save_set_index(game_root, set)?;
     let Some(revision) = index
         .revisions

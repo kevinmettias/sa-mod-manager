@@ -3,7 +3,7 @@
 use super::super::save_sets::{
     CaptureOptions, CaptureRequest, FolderHolder, HoldingSet, NewSaveSetSource, SaveRootManifest,
     capture_save_set_with_options, create_save_set, is_save_set_present,
-    manifest_for_roots, read_save_set_index, write_save_set_index,
+    manifest_for_roots, read_save_set_index, write_save_set_index, SetLock,
     apply_manifest_timestamps,
 };
 use super::super::transaction::{is_process_alive, is_process_alive_with_identity};
@@ -382,12 +382,14 @@ fn keep_session_saves(
         }
     }
     let roots = session_folders(session);
+    let changing = SetLock::wait_for(game_root, &session.save_set)?;
     let mut index = read_save_set_index(game_root, &session.save_set)?;
     let set = HoldingSet::new(game_root, &session.save_set);
     let revision = session.revisions.result.as_deref().unwrap_or(&session.revision);
     FolderHolder::record(game_root, &source_roots(&roots), Some(&set), Some(revision), live)?;
     index.last_live = Some(live.to_vec());
     write_save_set_index(game_root, &index)?;
+    drop(changing);
     return finalize(game_root, session, "recovered: left the session's saves in place".to_string());
 }
 
@@ -530,11 +532,13 @@ fn restore_pre_session_saves(
         Ok(done) => done,
         Err(err) => return record_restore_failure(game_root, session, report, &err),
     };
+    let changing = SetLock::wait_for(game_root, &session.save_set)?;
     if let Ok(mut index) = read_save_set_index(game_root, &session.save_set)
     {
         index.last_live = Some(manifests_for_session_roots(session));
         write_save_set_index(game_root, &index)?;
     }
+    drop(changing);
     if !done.later.is_empty()
     {
         report.notes.push(done.note());

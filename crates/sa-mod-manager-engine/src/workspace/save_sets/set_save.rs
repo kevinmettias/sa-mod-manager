@@ -2,7 +2,7 @@
 //! an edited one in its place as a revision of its own.
 
 use super::{
-    AppError, Path, PathBuf, RevisionStore, SaveFileManifest, SaveRootManifest, SaveRootSource, SaveSetRevision,
+    AppError, Path, PathBuf, RevisionStore, SaveFileManifest, SetLock, SaveRootManifest, SaveRootSource, SaveSetRevision,
     fs, is_manifest_path_safe, read_meta, read_save_set_index, revision_directory, revision_from_roots,
     save_content_store, save_metadata_from_roots, store_revision, unix_now, write_meta, write_save_set_index,
 };
@@ -71,6 +71,9 @@ impl SetSave
     {
         self.refuse_while_played()?;
         super::super::save_session::keep_play_before_moving(&self.game_root, &self.set)?;
+        let _changing = SetLock::wait_for(&self.game_root, &self.set)?;
+        // The game may have been started while this waited.
+        self.refuse_while_played()?;
         let mut index = read_save_set_index(&self.game_root, &self.set)?;
         if index.active.as_deref() != Some(self.revision.as_str())
         {

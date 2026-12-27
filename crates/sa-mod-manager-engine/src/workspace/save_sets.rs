@@ -19,6 +19,7 @@ mod profile_binding;
 mod set_save;
 mod folder_holder;
 mod save_times;
+mod set_lock;
 
 pub(crate) use self::directory_layout::{save_sets_root, revision_directory};
 use self::directory_layout::{index_path, meta_path};
@@ -29,6 +30,7 @@ use self::object_store::{ensure_objects_from_manifest, save_content_store};
 pub use self::index_files::{read_save_set_index, is_save_set_present, list_save_sets};
 pub(crate) use self::index_files::{write_save_set_index, find_revision};
 use self::index_files::{write_meta, read_meta, read_summary};
+pub(crate) use self::set_lock::SetLock;
 pub(crate) use self::manifests::{is_cloud_sync_path, is_unowned_save_path, manifest_for_root, manifest_for_roots, copy_manifest_files, manifest_differences, manifests_content_equal};
 pub(crate) use self::save_times::{apply_manifest_timestamps, file_mtime_nanos, set_file_mtime_nanos};
 pub(crate) use self::save_times::{DatedSave, SaveRecency, effective_mtimes};

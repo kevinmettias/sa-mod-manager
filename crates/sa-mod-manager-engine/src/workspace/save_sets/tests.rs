@@ -13,6 +13,7 @@ mod branching;
 mod profile_binding;
 mod revision_diff;
 mod save_times;
+mod set_lock;
 
 use self::fixtures::SAMPLE_FILE_COUNT;
 use self::fixtures::fixture;

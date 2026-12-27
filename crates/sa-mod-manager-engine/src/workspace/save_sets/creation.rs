@@ -1,6 +1,6 @@
 //! Creating a save set from live saves, empty roots or another set's revision, and branching a set from one revision.
 
-use super::{FolderHolder, HoldingSet, Path, SaveRootSource, SaveSetIndex, AppError, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, SaveRootManifest, read_save_set_index, find_revision, revision_directory, revision_id, unix_now, SaveSetSummary, safe_name, is_save_set_present, ensure_state, write_save_set_index, write_meta, SaveSetMeta, read_summary};
+use super::{FolderHolder, HoldingSet, Path, SaveRootSource, SaveSetIndex, AppError, manifest_for_roots, revision_from_roots, save_metadata_from_roots, store_revision, RevisionStore, SaveRootManifest, read_save_set_index, SetLock, find_revision, revision_directory, revision_id, unix_now, SaveSetSummary, safe_name, is_save_set_present, ensure_state, write_save_set_index, write_meta, SaveSetMeta, read_summary};
 
 /// Create the first revision of a set from the live save folders.
 pub(super) fn create_live_revision(
@@ -154,13 +154,14 @@ pub fn create_save_set(
             "`objects` is reserved for the shared save object store".to_string(),
         ));
     }
+    ensure_state(game_root)?;
+    let _changing = SetLock::wait_for(game_root, &name)?;
     if is_save_set_present(game_root, &name)
     {
         return Err(AppError::Usage(format!(
             "save set `{name}` already exists"
         )));
     }
-    ensure_state(game_root)?;
     // A set of this name that was removed held its own saves, not this one's.
     FolderHolder::release(game_root, &name)?;
     let mut index = SaveSetIndex {
