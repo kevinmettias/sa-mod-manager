@@ -59,7 +59,7 @@ impl ManagerWindow
         if let Some(report) = &self.doctor
         {
             is_interrupted = report.findings.iter().any(|finding| return finding.id == "install.interrupted");
-            about = format!("Profile {}", report.profile);
+            about = format!("Profile {}", self.profile_label(&report.profile));
             if let Some(activated) = &report.activated_profile
             {
                 about = format!("{about}  ·  {loader_label} profile {activated}");

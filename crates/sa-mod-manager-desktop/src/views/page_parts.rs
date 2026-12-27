@@ -240,6 +240,22 @@ impl ListLine<'_>
     }
 }
 
+/// A count with a comma between its groups of three.
+pub(super) fn thousands(count: usize) -> String
+{
+    let figures = count.to_string();
+    let mut told = String::new();
+    for (place, figure) in figures.chars().enumerate()
+    {
+        if place > 0 && figures.len().saturating_sub(place).is_multiple_of(3)
+        {
+            told.push(',');
+        }
+        told.push(figure);
+    }
+    return told;
+}
+
 /// Something to know now, on a ground of its colour.
 pub(super) fn notice(ui: &mut egui::Ui, icon: Icon, color: Color32, text: &str) -> Response
 {
@@ -496,6 +512,15 @@ mod tests
             page_head(ui, "Play", "How it is launched", |_| {});
             assert!(ui.cursor().top() - top >= HEAD_HEIGHT);
         });
+    }
+
+    #[test]
+    fn a_long_count_is_told_in_groups_of_three()
+    {
+        for (count, told) in [(0, "0"), (999, "999"), (1000, "1,000"), (45_541, "45,541"), (1_234_567, "1,234,567")]
+        {
+            assert_eq!(thousands(count), told);
+        }
     }
 
     #[test]

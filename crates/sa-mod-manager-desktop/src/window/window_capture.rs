@@ -243,7 +243,8 @@ fn apply_view(
             let (category, item) = category_and_item(key, value)?;
             ui.show_item_in_editor(category, item);
         }
-        "editor-raw" => ui.save_editor.tab = SaveEditorTab::Raw,
+        "editor-raw" if value == "true" => ui.save_editor.tab = SaveEditorTab::Raw,
+        "editor-raw" => ui.save_editor.show_in_bytes(value),
         // Staged and not written, as with `tick`.
         "editor-set" => ui.stage_in_editor(value)?,
         "editor-preset" => ui.stage_preset_in_editor(value)?,

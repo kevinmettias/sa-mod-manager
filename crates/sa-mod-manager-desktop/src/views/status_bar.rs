@@ -136,10 +136,13 @@ impl ManagerWindow
                 }
             }
 
-            ui.separator();
-            // Status message last, truncated so a long line can't push the chips
-            // off-screen.
-            ui.add(egui::Label::new(egui::RichText::new(&self.status).color(colors.muted)).truncate());
+            // "Ready" stands at the start of the line already.
+            if self.status != "ready"
+            {
+                ui.separator();
+                // Last and cut short, so that a long one takes no room from the rest.
+                ui.add(egui::Label::new(egui::RichText::new(&self.status).color(colors.muted)).truncate()).on_hover_text(&self.status);
+            }
         });
     }
 }

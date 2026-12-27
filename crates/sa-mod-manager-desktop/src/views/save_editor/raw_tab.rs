@@ -1,8 +1,8 @@
 //! The Save Editor's Raw tab: read-only bytes with field colours, field tree,
 //! search, numeric inspection and tooltips from the generic raw view.
 
-use eframe::egui;
-use super::super::super::window::{RawTreeLine, SaveEditorState};
+use eframe::egui::{self, Color32};
+use super::super::super::window::{RawSought, RawTreeLine, SaveEditorState};
 use super::super::cards::{card_frame, overline};
 use super::super::chips::Chip;
 use super::super::icons::Icon;
@@ -15,7 +15,10 @@ use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::theme::{self, colors};
 
 /// The height of one line of the field tree and of the byte list.
-const RAW_ROW_HEIGHT: f32 = 18.0;
+const RAW_ROW_HEIGHT: f32 = 20.0;
+
+/// The room between two lines.
+const RAW_ROW_GAP: f32 = 2.0;
 
 const RAW_TREE_WIDTH: f32 = 330.0;
 
@@ -34,13 +37,31 @@ const NOTES_HEIGHT: f32 = 320.0;
 const INSPECTOR_NAME: f32 = 110.0;
 
 /// How much of the colour of a field its bytes have for a ground.
-const BYTE_GROUND: f32 = 0.42;
+const BYTE_GROUND: f32 = 0.34;
+
+/// The same for the bytes of the chosen field.
+const CHOSEN_GROUND: f32 = 0.78;
+
+/// The colours of fields that no kind is told of, one after the other: equally
+/// light, and far apart in hue from one to the next.
+const FIELD_COLORS: [Color32; 7] = [
+    Color32::from_rgb(92, 158, 255),
+    Color32::from_rgb(240, 146, 84),
+    Color32::from_rgb(86, 190, 140),
+    Color32::from_rgb(222, 122, 190),
+    Color32::from_rgb(196, 176, 74),
+    Color32::from_rgb(160, 138, 246),
+    Color32::from_rgb(74, 186, 204),
+];
 
 #[derive(Clone, Copy, Default)]
 struct RawSelection
 {
     field: Option<usize>,
     byte: Option<usize>,
+    /// Which list goes to what was chosen elsewhere than in it.
+    sought: RawSought,
+    is_byte_clicked: bool,
 }
 
 pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut SaveEditorState)
@@ -53,6 +74,8 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
     let mut selection = RawSelection {
         field: editor.raw_selected_field,
         byte: editor.raw_selected_byte,
+        sought: std::mem::take(&mut editor.raw_sought),
+        is_byte_clicked: false,
     };
     ui.horizontal(|ui| {
         search_field(ui, &mut editor.raw_search, SEARCH_WIDTH, ["Search the bytes", "A name, a value, or bytes as hexadecimal digits. Escape empties it"]);
@@ -72,7 +95,7 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
     }
     if let Some(offset) = selection.byte
     {
-        render_inspector(ui, view, offset);
+        render_inspector(ui, view, offset, selection.field);
     }
     let room = ui.available_rect_before_wrap();
     let (fields, bytes) = room.split_left_right_at_x(room.left() + RAW_TREE_WIDTH);
@@ -82,8 +105,11 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
         let mut side = ui.new_child(egui::UiBuilder::new().max_rect(area).layout(egui::Layout::top_down(egui::Align::Min)));
         card_frame(&side).inner_margin(egui::Margin::same(8)).show(&mut side, |ui| {
             ui.set_min_size(ui.available_size());
-            ui.spacing_mut().item_spacing.y = 4.0;
+            ui.spacing_mut().item_spacing.y = RAW_ROW_GAP;
+            // A line is never taller than the lists count with.
+            ui.spacing_mut().interact_size.y = RAW_ROW_HEIGHT;
             overline(ui, if is_tree { "Fields" } else { "Bytes" });
+            ui.add_space(5.0);
             if is_tree
             {
                 render_tree(ui, view, &loaded.raw_tree, &mut selection);
@@ -96,6 +122,12 @@ pub(in crate::views) fn save_editor_raw_tab(ui: &mut egui::Ui, editor: &mut Save
     }
     editor.raw_selected_field = selection.field;
     editor.raw_selected_byte = selection.byte;
+    // The fields are drawn before the bytes, so they follow a frame later.
+    if selection.is_byte_clicked
+    {
+        editor.raw_sought.fields = true;
+        ui.ctx().request_repaint();
+    }
 }
 
 /// Lines that wrap inside a list of their own height.
@@ -110,17 +142,21 @@ fn note_list(ui: &mut egui::Ui, id: &str, lines: &[String])
     });
 }
 
-/// What the bytes from `offset` on are as each kind of number.
-fn render_inspector(ui: &mut egui::Ui, view: &RawView, offset: usize)
+/// The chosen field, and what the bytes from `offset` on are as each kind of
+/// number.
+fn render_inspector(ui: &mut egui::Ui, view: &RawView, offset: usize, field: Option<usize>)
 {
+    let field = field.and_then(|index| return view.annotated.fields.get(index));
     let info = view.inspect_numeric(offset);
     let color = colors(ui).accent;
     notice_with(ui, Icon::Locate, color, |ui| {
         ui.spacing_mut().item_spacing.y = 3.0;
+        let title = field.map_or_else(|| return "No known field".to_string(), |field| return format!("{}  =  {}", field.path, value_text(&field.value)));
+        ui.add(egui::Label::new(theme::strong(ui, title, theme::BODY_SIZE)).truncate());
         inspector_line(ui, &format!("Byte {:#08x}", info.offset), &[("u8", said(info.u8)), ("i8", said(info.i8))]);
         for (name, order) in [("Low byte first", &info.little), ("High byte first", &info.big)]
         {
-            let numbers = [("u16", said(order.u16)), ("i16", said(order.i16)), ("u32", said(order.u32)), ("i32", said(order.i32)), ("f32", said(order.f32))];
+            let numbers = [("u16", said(order.u16)), ("i16", said(order.i16)), ("u32", said(order.u32)), ("i32", said(order.i32)), ("f32", order.f32.map_or_else(|| return "–".to_string(), decimal))];
             inspector_line(ui, name, &numbers);
         }
     });
@@ -137,6 +173,14 @@ fn inspector_line(ui: &mut egui::Ui, name: &str, numbers: &[(&str, String)])
             ui.add_space(6.0);
         }
     });
+}
+
+/// A number with a point. One that is far too large or small to be meant so is
+/// told by its power of ten, not by thirty zeros.
+fn decimal(number: f32) -> String
+{
+    let size = number.abs();
+    return if size > 0.0 && !(1e-4..1e9).contains(&size) { format!("{number:.3e}") } else { number.to_string() };
 }
 
 /// A number, or a dash where the save ends before it does.
@@ -167,6 +211,7 @@ fn render_search_hits(
             if Chip::new(&label, selection.byte == Some(hit.offset)).show(ui).clicked()
             {
                 selection.byte = Some(hit.offset);
+                selection.sought = RawSought { fields: true, bytes: true };
                 selection.field = hit
                     .field_path
                     .as_ref()
@@ -183,11 +228,14 @@ fn render_tree(
     selection: &mut RawSelection,
 )
 {
-    egui::ScrollArea::vertical()
-        .id_salt("save_editor_raw_fields")
-        .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
-        .auto_shrink([false, true])
-        .show_rows(ui, RAW_ROW_HEIGHT, lines.len(), |ui, range| {
+    let height = ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT);
+    let mut list = egui::ScrollArea::vertical().id_salt("save_editor_raw_fields").max_height(height).auto_shrink([false, true]);
+    let chosen = selection.field.filter(|_| return selection.sought.fields);
+    if let Some(line) = chosen.and_then(|index| return lines.iter().position(|line| return line.field == Some(index)))
+    {
+        list = list.vertical_scroll_offset(way_to_line(line, height));
+    }
+    list.show_rows(ui, RAW_ROW_HEIGHT, lines.len(), |ui, range| {
             for line in lines.get(range).unwrap_or_default()
             {
                 ui.horizontal(|ui| {
@@ -216,7 +264,7 @@ fn render_leaf(ui: &mut egui::Ui, view: &RawView, leaf: (usize, &str), selection
         return;
     };
     let style = view.style_at(field.offset);
-    let color = egui::Color32::from_rgb(style.color.0, style.color.1, style.color.2);
+    let color = field_color(&style.category, style.color, index);
     let area = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(ui.available_width(), RAW_ROW_HEIGHT));
     let response = ui.allocate_rect(area, egui::Sense::click()).on_hover_text(field_hint(field));
     let is_chosen = selection.field == Some(index);
@@ -237,17 +285,21 @@ fn render_leaf(ui: &mut egui::Ui, view: &RawView, leaf: (usize, &str), selection
     {
         selection.field = Some(index);
         selection.byte = Some(field.offset);
+        selection.sought.bytes = true;
     }
 }
 
 fn render_rows(ui: &mut egui::Ui, view: &RawView, selection: &mut RawSelection)
 {
     let quiet = colors(ui).faint;
-    egui::ScrollArea::both()
-        .id_salt("save_editor_raw_rows")
-        .max_height(ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT))
-        .auto_shrink([false, true])
-        .show_rows(ui, RAW_ROW_HEIGHT, view.rows.len(), |ui, range| {
+    let height = ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT);
+    let mut list = egui::ScrollArea::both().id_salt("save_editor_raw_rows").max_height(height).auto_shrink([false, true]);
+    if let Some(offset) = selection.byte.filter(|_| return selection.sought.bytes)
+    {
+        let row = view.rows.partition_point(|row| return row.offset <= offset).saturating_sub(1);
+        list = list.vertical_scroll_offset(way_to_line(row, height));
+    }
+    list.show_rows(ui, RAW_ROW_HEIGHT, view.rows.len(), |ui, range| {
             for row_index in range
             {
                 let Some(row) = view.rows.get(row_index) else
@@ -273,6 +325,26 @@ fn render_rows(ui: &mut egui::Ui, view: &RawView, selection: &mut RawSelection)
         });
 }
 
+/// How far a list of this height is to be scrolled for a line to stand a third
+/// down in it.
+fn way_to_line(line: usize, height: f32) -> f32
+{
+    // cast: allow a save has far fewer lines than a float counts exactly
+    return (line as f32 * (RAW_ROW_HEIGHT + RAW_ROW_GAP) - height / 3.0).max(0.0);
+}
+
+/// The colour of a field: that of its kind, or one of its own where its kind is
+/// not known.
+fn field_color(kind: &str, color: (u8, u8, u8), index: usize) -> Color32
+{
+    if kind.is_empty()
+    {
+        let own = index.checked_rem(FIELD_COLORS.len()).and_then(|place| return FIELD_COLORS.get(place));
+        return own.copied().unwrap_or(Color32::GRAY);
+    }
+    return Color32::from_rgb(color.0, color.1, color.2);
+}
+
 #[derive(Clone, Copy)]
 struct RawByteCell
 {
@@ -288,11 +360,13 @@ fn render_byte(
 )
 {
     let style = view.style_at(cell.offset);
-    let color = egui::Color32::from_rgb(style.color.0, style.color.1, style.color.2);
     let colors = colors(ui);
     let is_chosen = selection.byte == Some(cell.offset);
     // Bytes of no known field stay on the ground of the list.
-    let ground = if style.field_index.is_some() { theme::mixed(colors.surface, color, BYTE_GROUND) } else { colors.surface };
+    let ground = style.field_index.map_or(colors.surface, |index| {
+        let share = if selection.field == Some(index) { CHOSEN_GROUND } else { BYTE_GROUND };
+        return theme::mixed(colors.surface, field_color(&style.category, style.color, index), share);
+    });
     let (ground, ink) = if is_chosen { (colors.accent, colors.on_accent) } else { (ground, colors.text) };
     let rich = egui::RichText::new(format!("{:02x}", cell.byte)).monospace().color(ink).background_color(ground);
     let response = ui.add(egui::Label::new(rich).sense(egui::Sense::click()));
@@ -300,6 +374,7 @@ fn render_byte(
     {
         selection.byte = Some(cell.offset);
         selection.field = style.field_index;
+        selection.is_byte_clicked = true;
     }
     if let Some(field) = style.field_index.and_then(|index| return view.annotated.fields.get(index))
     {
@@ -322,4 +397,42 @@ fn value_text(value: &serde_json::Value) -> String
         serde_json::Value::String(text) => text.clone(),
         other => other.to_string(),
     };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn a_chosen_line_comes_into_sight()
+    {
+        let pitch = RAW_ROW_HEIGHT + RAW_ROW_GAP;
+        for line in [0_u16, 1, 9, 10_000]
+        {
+            let top = way_to_line(usize::from(line), 300.0);
+            let at = f32::from(line) * pitch;
+            assert!(top <= at && at + pitch <= top + 300.0, "line {line} at {at}, list from {top}");
+        }
+    }
+
+    #[test]
+    fn a_decimal_is_never_a_row_of_zeros()
+    {
+        for (number, told) in [(0.0, "0"), (2494.8364, "2494.8364"), (-0.5, "-0.5"), (8.212e-42, "8.212e-42"), (-1.106_804_6e23, "-1.107e23")]
+        {
+            assert_eq!(decimal(number), told);
+        }
+    }
+
+    #[test]
+    fn fields_next_to_each_other_are_told_apart()
+    {
+        let grey = (148, 148, 148);
+        for index in 0..20_usize
+        {
+            assert_ne!(field_color("", grey, index), field_color("", grey, index.saturating_add(1)));
+        }
+        assert_eq!(field_color("money", (1, 2, 3), 0), field_color("money", (1, 2, 3), 9), "fields of one kind have its color");
+    }
 }

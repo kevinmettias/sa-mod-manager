@@ -14,7 +14,7 @@ mod imported_mod;
 mod install_locations;
 
 const HEAD_HEIGHT: f32 = 44.0;
-const SEARCH_WIDTH: f32 = 240.0;
+const SEARCH_MARGIN: f32 = 58.0;
 
 /// The most the list takes of a wide window.
 const WIDEST_LIST: f32 = 1100.0;
@@ -43,9 +43,11 @@ impl ManagerWindow
             nothing_here(ui, "Nothing is imported yet", "Drop a package on the window, or choose one with Import.");
             return;
         }
+        // The field draws its margin outside of the width it is given.
+        let width = ui.available_width() - SEARCH_MARGIN;
+        search_field(ui, &mut self.library.search, width, ["Search the library", "Name, author, summary or id"]);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
-            search_field(ui, &mut self.library.search, SEARCH_WIDTH, ["Search the library", "Name, author, summary or id"]);
             let side = &mut self.library.side;
             choice(ui, side, LibrarySide::All, "All", Some(all));
             choice(ui, side, LibrarySide::InProfile, "In the profile", Some(inside));

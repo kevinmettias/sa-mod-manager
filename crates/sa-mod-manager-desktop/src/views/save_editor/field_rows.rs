@@ -4,6 +4,7 @@ use eframe::egui::{self, Color32, CornerRadius, FontId, Margin, Sense, vec2};
 use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
 use super::super::cards::card_frame;
 use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::page_parts::thousands;
 use super::super::switch::switch;
 use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, save_editor_stage_value, SAVE_EDITOR_VALUE_WIDTH};
 use crate::theme::{self, colors};
@@ -38,12 +39,13 @@ pub(in crate::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEdi
         (true, 0) => Some("The search and the group leave none of the changed fields.".to_string()),
         (false, 0) => Some("No field fits.".to_string()),
         _ if total == all => None,
-        _ => Some(format!("{total} of {all} fields")),
+        _ => Some(format!("{} of {} fields", thousands(total), thousands(all))),
     };
     if let Some(told) = told
     {
         ui.label(theme::muted(ui, told));
     }
+    let mut sought = None;
     save_editor_list(ui, "save_editor_rows", total, |ui, range| {
         for row_index in range
         {
@@ -55,10 +57,17 @@ pub(in crate::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEdi
             if let Some(row) = row
             {
                 let problem = editor.review.problems.get(&row.address).map(String::as_str);
-                save_editor_row(ui, &row, &mut editor.edits, problem);
+                if save_editor_row(ui, &row, &mut editor.edits, problem)
+                {
+                    sought = Some(row.address);
+                }
             }
         }
     });
+    if let Some(address) = sought
+    {
+        editor.show_in_bytes(&address);
+    }
 }
 
 /// A list of lines on a plate, that fills what is left of the window. Only the
@@ -90,6 +99,22 @@ pub(super) fn save_editor_line(ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::U
     draw(&mut line);
 }
 
+/// A number that looks like the fields for text: on their ground, and with its
+/// first figure where their first letter stands.
+fn number_field(ui: &mut egui::Ui, number: egui::DragValue<'_>) -> egui::Response
+{
+    let layout = egui::Layout::left_to_right(egui::Align::Center).with_main_align(egui::Align::Min).with_main_justify(true);
+    let size = vec2(ui.available_width(), CONTROL_HEIGHT);
+    let shown = ui.allocate_ui_with_layout(size, layout, |ui| {
+        ui.spacing_mut().interact_size.y = CONTROL_HEIGHT;
+        ui.spacing_mut().button_padding.x = 8.0;
+        let ground = ui.visuals().extreme_bg_color;
+        ui.visuals_mut().widgets.inactive.weak_bg_fill = ground;
+        return ui.add(number);
+    });
+    return shown.inner;
+}
+
 /// An address in the letters of code. The groups it lies in are quieter than its
 /// own name.
 pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<Color32>) -> egui::Response
@@ -103,7 +128,7 @@ pub(super) fn save_editor_address(ui: &mut egui::Ui, address: &str, ink: Option<
     words.append(name, 0.0, format(ink.unwrap_or(colors.text)));
     words.wrap = egui::text::TextWrapping::truncate_at_width(SAVE_EDITOR_ADDRESS_WIDTH);
     let words = ui.fonts(|fonts| return fonts.layout_job(words));
-    let (area, response) = ui.allocate_exact_size(vec2(SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT), Sense::hover());
+    let (area, response) = ui.allocate_exact_size(vec2(SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT), Sense::click());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, address));
     let top = area.center().y - words.size().y / 2.0;
     ui.painter().galley(egui::pos2(area.left(), top), words, colors.text);
@@ -146,18 +171,44 @@ pub(in crate::views) fn save_editor_refilter(editor: &mut SaveEditorState, signa
     editor.filter_signature = signature.to_string();
 }
 
-/// `problem` is why the field does not take the value staged for it.
+/// What a right click on the address of a field offers. Says whether its bytes
+/// are asked for.
+fn address_menu(address: &egui::Response, row: &SaveEditorRow) -> bool
+{
+    let mut is_asked = false;
+    address.context_menu(|ui| {
+        if ui.button("Show its bytes").clicked()
+        {
+            is_asked = true;
+            ui.close_menu();
+        }
+        for (label, words) in [("Copy the address", &row.address), ("Copy the value in the save", &row.value)]
+        {
+            if ui.button(label).clicked()
+            {
+                ui.ctx().copy_text(words.clone());
+                ui.close_menu();
+            }
+        }
+    });
+    return is_asked;
+}
+
+/// `problem` is why the field does not take the value staged for it. Says whether
+/// the bytes of the field are asked for.
 pub(in crate::views) fn save_editor_row(
     ui: &mut egui::Ui,
     row: &SaveEditorRow,
     edits: &mut StagedEdits,
     problem: Option<&str>,
-)
+) -> bool
 {
+    let mut is_asked = false;
     save_editor_line(ui, |ui| {
         // What is changed stands out in a long list.
         let ink = edits.contains(&row.address).then(|| return colors(ui).accent);
         let address = save_editor_address(ui, &row.address, ink);
+        is_asked = address_menu(&address, row);
         if !row.details.is_empty()
         {
             address.on_hover_text(&row.details);
@@ -184,6 +235,7 @@ pub(in crate::views) fn save_editor_row(
         save_editor_reset(ui, row, edits);
         save_editor_note(ui, row);
     });
+    return is_asked;
 }
 
 /// The place of a field's control, with ids of its own. egui numbers controls
@@ -223,8 +275,7 @@ fn save_editor_value(
     };
     if let Some((range, mut number)) = numbers.zip(effective.parse::<i64>().ok())
     {
-        let size = [ui.available_width(), CONTROL_HEIGHT];
-        let response = ui.add_sized(size, egui::DragValue::new(&mut number).range(range).speed(1.0));
+        let response = number_field(ui, egui::DragValue::new(&mut number).range(range).speed(1.0));
         if response.changed()
         {
             save_editor_stage_value(edits, row, &number.to_string());

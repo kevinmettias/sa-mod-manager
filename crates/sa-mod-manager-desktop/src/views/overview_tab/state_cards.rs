@@ -64,7 +64,9 @@ impl ManagerWindow
     fn notices(&self) -> Vec<Notice>
     {
         let newer = self.content.updates.as_ref().map_or(0, |badges| return badges.values().filter(|badge| return badge.own).count());
+        let last_run = self.telemetry.recent_events.iter().find(|event| return event.kind == "run");
         let told = [
+            (last_run.is_some_and(|run| return run.has_failed), "The last run ended badly".to_string(), UiTab::Telemetry),
             (!self.pending_runs.is_empty(), counted(self.pending_runs.len(), "run to clean up", "runs to clean up"), UiTab::Run),
             (
                 !self.readme_proposals.is_empty(),
@@ -155,6 +157,7 @@ impl ManagerWindow
     fn game_card(&mut self, ui: &mut egui::Ui)
     {
         let context = crate::game::GameContext::resolve(&self.game_root());
+        let mut is_asked = false;
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             ui.horizontal(|ui| heading(ui, Icon::Game, "Game"));
@@ -169,21 +172,21 @@ impl ManagerWindow
             for variant in &install.variants
             {
                 ui.add_space(4.0);
-                ui.label(format!("{} ({})", variant.display_name, variant.id));
-                let strategies = &variant.strategies;
-                let facts = [
-                    ("Mods are placed", strategies.placement.to_string()),
-                    ("Launch", strategies.launch.to_string()),
-                    ("Saves", strategies.saves.to_string()),
-                    ("Preparation", strategies.bootstrap.to_string()),
-                    ("Episodes", variant.episodes.join(", ")),
-                ];
-                for (name, value) in facts.iter().filter(|(_, value)| return !value.is_empty())
+                fact_line(ui, "Version", &variant.display_name);
+                if !variant.episodes.is_empty()
                 {
-                    fact_line(ui, name, value);
+                    fact_line(ui, "Episodes", &variant.episodes.join(", "));
                 }
             }
+            ui.add_space(4.0);
+            is_asked = labeled_button(ui, Icon::Game, "All about the game", Weight::Plain)
+                .on_hover_text("Its folders, how mods get into it, and other copies of it")
+                .clicked();
         });
+        if is_asked
+        {
+            self.tab = UiTab::Game;
+        }
     }
 }
 

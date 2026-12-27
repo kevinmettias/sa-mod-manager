@@ -109,12 +109,14 @@ pub(in crate::window) fn load_journal_telemetry(
             summary.run_journals = summary.run_journals.saturating_add(1);
             add_run_mod_telemetry(summary, &text, created_unix);
             accumulate_journal_file_counts(summary, &text);
+            let has_failed = outcome.as_ref().is_some_and(|record| return record.result != RUN_RESULT_SUCCESS && record.exit_code.is_some());
+            summary.bad_ends = summary.bad_ends.saturating_add(usize::from(has_failed));
             summary.recent_events.push(TelemetryEvent {
                 created_unix,
                 kind: "run".to_string(),
                 title,
                 detail: run_event_detail(&text, outcome.as_ref()),
-                has_failed: outcome.as_ref().is_some_and(|record| return record.result != RUN_RESULT_SUCCESS && record.exit_code.is_some()),
+                has_failed,
             });
         }
         else
@@ -218,15 +220,13 @@ pub(in crate::window) fn accumulate_journal_file_counts(summary: &mut TelemetryS
     summary.missing_sources = summary.missing_sources.saturating_add(line_count(TelemetryLinePattern { text, pattern: "missing_source=" }));
 }
 
-/// Append the recorded exit status and duration to a run's event detail, when an
-/// outcome was captured. Runs launched before outcome tracking (or from another
-/// manager session) simply show the file-operation summary.
+/// How a run ended, where that was recorded, and then what was done with files.
 pub(in crate::window) fn run_event_detail(text: &str, outcome: Option<&RunOutcome>) -> String
 {
     let base = journal_event_detail(text);
     return match outcome
     {
-        Some(record) => format!("{base}; {}", outcome_status_phrase(record)),
+        Some(record) => format!("{}  ·  {base}", outcome_status_phrase(record)),
         None => base,
     };
 }
@@ -250,20 +250,25 @@ pub(in crate::window) fn add_install_mod_telemetry(summary: &mut TelemetrySummar
     });
 }
 
-/// A short human phrase for a run's exit status and duration, e.g.
-/// "exited 0 after 42s" or "exited with code 3 after 5s".
+/// How long a run lasted and how it ended: `Played 29 min`, `Crashed with an
+/// access violation (0xc0000005) after 7s`, `Ended with code 3 after 5s`.
 pub(in crate::window) fn outcome_status_phrase(outcome: &RunOutcome) -> String
 {
-    let status = match (outcome.result.as_str(), outcome.exit_code) {
-        (RUN_RESULT_SUCCESS, _) => "exited 0".to_string(),
-        (_, Some(code)) => crate::game_launch::crash_in_words(code).unwrap_or_else(|| return format!("exited with code {code}")),
-        (_, None) => "exit status unknown".to_string(),
-    };
-    return match outcome.duration_ms
+    let lasted = outcome.duration_ms.map(|length| return lasting(length / MILLIS_PER_SECOND));
+    let ended = match (outcome.result.as_str(), outcome.exit_code)
     {
-        Some(ms) => format!("{status} after {}", lasting(ms / MILLIS_PER_SECOND)),
-        None => status,
+        (RUN_RESULT_SUCCESS, _) => return lasted.map_or_else(|| return "Played".to_string(), |lasted| return format!("Played {lasted}")),
+        (_, Some(code)) => crate::game_launch::crash_in_words(code).map_or_else(|| return format!("Ended with code {code}"), |words| return begun(&words)),
+        (_, None) => "It is not known how it ended".to_string(),
     };
+    return lasted.map_or_else(|| return ended.clone(), |lasted| return format!("{ended} after {lasted}"));
+}
+
+/// The words with a capital at the start.
+fn begun(words: &str) -> String
+{
+    let mut letters = words.chars();
+    return letters.next().map(|first| return first.to_uppercase().chain(letters).collect()).unwrap_or_default();
 }
 
 pub(in crate::window) struct TelemetryLinePattern<'a>
@@ -299,14 +304,17 @@ pub(in crate::window) fn upsert_mod_telemetry(
 
 pub(in crate::window) fn journal_event_detail(text: &str) -> String
 {
-    let copies = deployed_file_count(text);
-    let new_files = line_count(TelemetryLinePattern { text, pattern: "new=" });
-    let backups = line_count(TelemetryLinePattern { text, pattern: "backup=" });
-    let blocked = line_count(TelemetryLinePattern { text, pattern: "blocked_bootstrap=" });
-    let missing = line_count(TelemetryLinePattern { text, pattern: "missing_source=" });
-    return format!(
-        "{copies} copied, {new_files} new, {backups} overwritten, {blocked} blocked, {missing} missing"
-    );
+    let copies = match deployed_file_count(text)
+    {
+        0 => "no file copied".to_string(),
+        1 => "1 file copied".to_string(),
+        count => format!("{count} files copied"),
+    };
+    // Only what there was any of: a line of noughts hides the one that matters.
+    let others = [("backup=", "overwritten"), ("blocked_bootstrap=", "held back"), ("missing_source=", "missing")];
+    let counts = others.map(|(pattern, name)| return (line_count(TelemetryLinePattern { text, pattern }), name));
+    let told = counts.iter().filter(|(count, _)| return *count > 0).map(|(count, name)| return format!("{count} {name}"));
+    return std::iter::once(copies).chain(told).collect::<Vec<String>>().join(", ");
 }
 
 /// The files a transaction put into the game, loose or into an archive. The copy

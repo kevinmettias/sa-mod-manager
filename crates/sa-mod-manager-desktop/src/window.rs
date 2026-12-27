@@ -54,7 +54,7 @@ pub(super) use self::content_view::{UiContentView, UiUpdateBadge};
 pub(super) use self::managed_launch::{ManagedBackend, NativeLaunchSettings, ManagedLaunchRequest, ManagedLaunchOutcome, ManagedLaunchReport, LaunchState};
 pub(super) use self::save_panel::{LaunchSaveSet, VaultBackend, PendingVaultChoice, SavePanelState};
 pub(super) use self::save_editor::{
-    ComparedSave, EditReview, FieldDifference, RawTreeLine, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorPackage,
+    ComparedSave, EditReview, FieldDifference, RawSought, RawTreeLine, SaveCandidate, SaveComparison, SaveEditorLoaded, SaveEditorPackage,
     SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits, WaitingSave,
 };
 pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGrouping, CompletionPanelState, KnownPlace};

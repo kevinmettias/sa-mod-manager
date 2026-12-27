@@ -2,7 +2,7 @@
 //! which one is chosen, and the list to pick one of many names from.
 
 use eframe::egui::{self, Color32, CornerRadius, Stroke, pos2, vec2};
-use crate::views::page_parts::picker;
+use super::page_parts::{picker, thousands};
 use super::super::theme::{self, colors};
 use super::icons::Icon;
 use crate::capabilities::world_map::regions::Tally;
@@ -94,7 +94,7 @@ impl<'a> Chip<'a>
 pub(super) fn choice<Value: PartialEq>(ui: &mut egui::Ui, value: &mut Value, own: Value, text: &str, count: Option<usize>) -> egui::Response
 {
     let mut chip = Chip::new(text, *value == own);
-    chip.count = count.map(|count| return count.to_string());
+    chip.count = count.map(thousands);
     let response = chip.show(ui);
     if response.clicked()
     {

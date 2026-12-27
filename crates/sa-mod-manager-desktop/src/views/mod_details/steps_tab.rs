@@ -8,7 +8,11 @@ use super::super::chips::{Chip, badge};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{ListLine, list_lines, titled_card, told};
 use super::ManualStepTarget;
-use crate::theme::colors;
+use super::super::compact_text::as_sentence;
+use crate::theme::{self, colors};
+
+/// The reason stands below the name, not below the mark.
+const REASON_INDENT: f32 = 32.0;
 
 /// Fewer mods than this leave nothing to choose.
 const LEAST_TO_CHOOSE: usize = 2;
@@ -71,7 +75,7 @@ impl ManagerWindow
                 for step in &item.config.manual_payloads
                 {
                     let name = step.path.rsplit('/').next().unwrap_or(&step.path);
-                    let about = format!("With {}  ·  {}", step.tool, step.reason);
+                    let about = format!("With {}", step.tool);
                     let line = ListLine { icon: Icon::Edit, color: colors(ui).accent, title: name, told: &about, is_chosen: false };
                     let others: Vec<&str> = peers
                         .and_then(|peers| return peers.get(&step.path.to_ascii_lowercase()))
@@ -92,6 +96,10 @@ impl ManagerWindow
                     });
                     let evidence = step.readme_evidence.as_ref().map(|evidence| return format!("\n{evidence}")).unwrap_or_default();
                     response.on_hover_text(format!("{}{evidence}", step.path));
+                    ui.horizontal(|ui| {
+                        ui.add_space(REASON_INDENT);
+                        ui.add(egui::Label::new(theme::muted(ui, as_sentence(&step.reason))).wrap());
+                    });
                 }
             });
         });

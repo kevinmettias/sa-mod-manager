@@ -75,7 +75,8 @@ Third has a small checklist and a picture of its map.
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are saved, and "Compare" takes single values over from another save.
-  The raw view shows the bytes coloured by field.
+  "Bytes" shows the raw save with a colour for each field; a right click on the name of a field leads to
+  its bytes, and a click on a byte to its field.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
    district, or from where you saved outwards, and what changed since the save before. `progress` also
    says how much each category adds to the game's own percentage and which step adds the most now.

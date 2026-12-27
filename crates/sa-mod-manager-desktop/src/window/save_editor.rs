@@ -36,6 +36,7 @@ pub(crate) struct SaveEditorState
     pub(crate) raw_search: String,
     pub(crate) raw_selected_field: Option<usize>,
     pub(crate) raw_selected_byte: Option<usize>,
+    pub(crate) raw_sought: RawSought,
     pub(crate) search: String,
     pub(crate) only_editable: bool,
     pub(crate) only_changed: bool,
@@ -50,6 +51,36 @@ pub(crate) struct SaveEditorState
     pub(crate) preset_choice: Option<usize>,
     pub(crate) message: Option<String>,
     pub(crate) error: Option<String>,
+}
+
+/// Which list of the page with the bytes goes to what is chosen, in the frame
+/// that comes.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct RawSought
+{
+    pub(crate) fields: bool,
+    pub(crate) bytes: bool,
+}
+
+impl SaveEditorState
+{
+    /// Turn to the bytes of the field at `address`. A field that no byte is known
+    /// of leaves a message instead.
+    pub(crate) fn show_in_bytes(&mut self, address: &str)
+    {
+        let fields = self.loaded.iter().flat_map(|loaded| return loaded.raw.annotated.fields.iter());
+        let found = fields.enumerate().find(|(_, field)| return field.path == address).map(|(index, field)| return (index, field.offset));
+        let Some((index, offset)) = found else
+        {
+            self.message = Some(format!("It is not known which bytes hold {address}"));
+            return;
+        };
+        self.tab = SaveEditorTab::Raw;
+        self.raw_search.clear();
+        self.raw_selected_field = Some(index);
+        self.raw_selected_byte = Some(offset);
+        self.raw_sought = RawSought { fields: true, bytes: true };
+    }
 }
 
 /// A save that was asked for while the open one has staged edits.

@@ -16,6 +16,8 @@ pub(crate) struct TelemetrySummary
     pub(crate) journals: usize,
     pub(crate) run_journals: usize,
     pub(crate) failed_launches: usize,
+    /// Runs in which the game started and then crashed or ended with an error.
+    pub(crate) bad_ends: usize,
     pub(crate) install_journals: usize,
     pub(crate) copied_files: usize,
     pub(crate) new_files: usize,

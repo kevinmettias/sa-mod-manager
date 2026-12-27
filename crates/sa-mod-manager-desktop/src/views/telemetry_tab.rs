@@ -65,15 +65,15 @@ impl ManagerWindow
         let told = &self.telemetry;
         figure_tiles(ui, &[
             Figure::new("Runs", told.run_journals),
-            Figure::new("Failed launches", told.failed_launches).colored_if(told.failed_launches > 0, danger),
+            Figure::new("Ended badly", told.bad_ends).colored_if(told.bad_ends > 0, danger),
+            Figure::new("Did not start", told.failed_launches).colored_if(told.failed_launches > 0, danger),
             Figure::new("Imports", told.imports),
             Figure::new("Installs", told.install_journals),
             Figure::new("Files copied", told.copied_files),
-            Figure::new("New files", told.new_files),
             Figure::new("Files overwritten", told.overwritten_files),
             Figure::new("Runs to clean up", told.pending_cleanup).colored_if(told.pending_cleanup > 0, warning),
-            Figure::new("Blocked bootstrap", told.blocked_bootstrap),
-            Figure::new("Missing sources", told.missing_sources).colored_if(told.missing_sources > 0, warning),
+            Figure::new("Files held back", told.blocked_bootstrap),
+            Figure::new("Files missing", told.missing_sources).colored_if(told.missing_sources > 0, warning),
         ]);
     }
 
@@ -104,7 +104,7 @@ impl ManagerWindow
     fn event_line(&self, ui: &mut egui::Ui, event: &TelemetryEvent)
     {
         let (icon, color) = if event.has_failed { (Icon::Warning, colors(ui).danger) } else { (kind_icon(&event.kind), colors(ui).muted) };
-        let title = if event.kind == "import" { event.title.clone() } else { self.profile_label(&event.title) };
+        let title = if event.kind == "import" { self.name_of_mod(&event.title) } else { self.profile_label(&event.title) };
         let line = ListLine { icon, color, title: &title, told: &event.detail, is_chosen: false };
         let response = line.show(ui, |ui| {
             ui.label(theme::muted(ui, ago(event.created_unix)));
@@ -112,9 +112,20 @@ impl ManagerWindow
         response.on_hover_text(format!("{}, {}\n{}", event.kind, human_datetime(event.created_unix), event.detail));
     }
 
+    /// The name a mod is shown by. One that is no longer here has only its id.
+    fn name_of_mod(&self, id: &str) -> String
+    {
+        let title = self.mod_display(id).title;
+        return if title.is_empty() { id.to_string() } else { title };
+    }
+
     fn history_of_mods(&self, ui: &mut egui::Ui)
     {
-        let rows = filtered_mod_history(&self.telemetry.mod_history, &self.telemetry_search);
+        let needle = self.telemetry_search.trim().to_lowercase();
+        let is_found = |row: &&ModTelemetry| {
+            return needle.is_empty() || row.id.to_lowercase().contains(&needle) || self.name_of_mod(&row.id).to_lowercase().contains(&needle);
+        };
+        let rows: Vec<&ModTelemetry> = self.telemetry.mod_history.iter().filter(is_found).collect();
         titled_card(ui, Icon::Content, "By mod", |ui| {
             if rows.is_empty()
             {
@@ -134,7 +145,7 @@ impl ManagerWindow
                     ui.end_row();
                     for row in rows.iter().take(shown)
                     {
-                        ui.label(&row.id);
+                        ui.label(self.name_of_mod(&row.id)).on_hover_text(&row.id);
                         let issues = row.missing_sources.saturating_add(row.blocked_bootstrap);
                         for count in [row.imports, row.runs, row.installs, row.copied_files, row.overwritten_files, issues]
                         {
@@ -180,15 +191,6 @@ pub(super) fn filtered_telemetry_events(filter: TelemetryEventFilter<'_>) -> Vec
                 || event.detail.to_ascii_lowercase().contains(&needle)
                 || event.kind.to_ascii_lowercase().contains(&needle)
         })
-        .cloned()
-        .collect();
-}
-
-pub(super) fn filtered_mod_history(rows: &[ModTelemetry], search: &str) -> Vec<ModTelemetry>
-{
-    let needle = search.trim().to_ascii_lowercase();
-    return rows.iter()
-        .filter(|row| needle.is_empty() || row.id.to_ascii_lowercase().contains(&needle))
         .cloned()
         .collect();
 }
