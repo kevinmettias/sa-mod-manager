@@ -6,7 +6,7 @@ use eframe::egui::{self, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::ChecklistAction;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
-use super::super::compact_text::distance_in_words;
+use super::super::compact_text::{distance_in_words, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
@@ -171,7 +171,9 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     let format = |font: &egui::FontId, color: egui::Color32| return egui::TextFormat::simple(font.clone(), color);
 
     let mut name = egui::text::LayoutJob::default();
-    name.append(&item.name, 0.0, format(&egui::TextStyle::Body.resolve(ui.style()), colors.text));
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let words = ui.fonts(|fonts| return with_its_end(&item.name, right - left - 10.0, |letter| return fonts.glyph_width(&font, letter)));
+    name.append(&words, 0.0, format(&font, colors.text));
     if let Some(person) = &item.person
     {
         name.append(person, 8.0, format(&small, colors.muted));
