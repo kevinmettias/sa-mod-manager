@@ -1,0 +1,8 @@
+[package]
+name = "sa-mod-manager-road-network"
+version = "0.1.0"
+edition = "2024"
+description = "Roads from crossing to crossing, joined from the nodes and links that a game's traffic drives by"
+
+[lints]
+workspace = true

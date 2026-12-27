@@ -4,6 +4,7 @@ mod archives;
 mod areas;
 mod pause_map;
 mod positions;
+mod roads;
 mod saves;
 
 use sa_mod_manager_game_doctors::games;
@@ -13,6 +14,7 @@ use serde_json::Value;
 
 const MAP_CODEC: &str = "gta-iv.pause-map";
 const AREAS_CODEC: &str = "gta-iv.areas";
+const ROADS_CODEC: &str = "gta-iv.roads";
 
 export_plugin!(answer);
 
@@ -27,9 +29,11 @@ fn answer(request: &Value) -> Value
         "map_image" if codec_id == MAP_CODEC => pause_map::map_image(),
         "source_identity" if codec_id == MAP_CODEC => pause_map::source_identity(),
         "source_identity" if codec_id == AREAS_CODEC => areas::source_identity(),
+        "source_identity" if codec_id == ROADS_CODEC => roads::source_identity(),
         "source_identity" => positions::source_identity(codec_id),
         "marker_positions" => positions::marker_positions(codec_id),
         "areas" if codec_id == AREAS_CODEC => areas::areas(),
+        "roads" if codec_id == ROADS_CODEC => roads::roads(),
         _ => refuse_operation(request),
     };
 }

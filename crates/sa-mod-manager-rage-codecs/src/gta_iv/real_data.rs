@@ -193,6 +193,12 @@ fn a_real_install_gives_the_map_and_every_marker()
     eprintln!("areas: {in_an_area} of {} pigeons inside one", pigeons.len());
     assert!(in_an_area * 100 >= pigeons.len() * 95, "{in_an_area} pigeons");
 
+    let roads = roads::roads(&files).expect("read the roads");
+    let corners: Vec<[f64; 2]> = roads.iter().flat_map(|road| return road.line.clone()).collect();
+    let on_drawn_land = corners.iter().filter(|corner| return on_land(corner)).count();
+    eprintln!("roads: {} with {} corners, {on_drawn_land} on drawn land", roads.len(), corners.len());
+    assert!(roads.len() > 2000 && on_drawn_land * 100 >= corners.len() * 98, "{} roads", roads.len());
+
     let without_tiles = WithoutTiles(HostFileSource::new(&root));
     let map = PauseMap::open(&without_tiles).expect("read the quarters").expect("quarters");
     let quarters = map.decode(&without_tiles, 4096).expect("decode the quarters");

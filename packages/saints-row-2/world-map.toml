@@ -20,10 +20,10 @@ calibration = [
 
 # The game measures in metres: its own tables say so of the range of a weapon
 # (weapons.xtbl, "in meters"), the speed of a projectile ("in meters/second") and
-# the highest a vehicle flies (gameplay_constants.xtbl). How fast Stilwater is
-# crossed is not known, so routes have a length and no time.
+# the highest a vehicle flies (gameplay_constants.xtbl). The speed is that of a
+# helicopter in km/h, and assumed.
 [routes]
-unit = "metre"
+air_speed = 150
 
 # The hoods as the pause map names them, with their borders from the city file
 # ("Hoods as areas" on the same page).

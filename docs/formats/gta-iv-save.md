@@ -630,9 +630,32 @@ brightest pixels under the nodes gives a middle of (-1, -1) and half spans of 30
 and 2999. Half spans 20 units larger or smaller already lose a fifth of the
 score.* No published source for the bounds was found.
 
-A `nodesNN.nod` file has a 16-byte header (`u32` counts of nodes, car nodes, other
-nodes and links) and then 32-byte nodes, car nodes first, with x and y as `i16`
-eighths of a unit at `0x14`. *Observed.*
+### Roads
+
+`gta-iv.roads` reads the 64 files `nodesN.nod` of `pc/data/cdimages/paths.img`, which
+the game's traffic drives by. The map is cut into 8 by 8 squares with a file for each:
+
+| Part | Size | What is read |
+|---|---|---|
+| header | 16 bytes | the numbers of all nodes, of those for vehicles (they come first), of the others, and of links |
+| nodes | 32 bytes each | at 18 the first link, at 20 and 22 x and y in eighths of a metre, at 28 flags |
+| links | 8 bytes each | the file and the number of the node a link leads to, at 5 its lanes: bits 0 to 2 lead there, bits 3 to 5 back |
+
+The flags of a node: the number of its links in bits 16 to 19; bit 21, an expressway;
+bit 23, a yard, an alley, a parking lot or the airfield; bit 25, for boats, which is
+left out. A link between two expressway nodes is a highway, one with a node of bit 23 a
+lane, any other a street. A node without links is a place to park or to stand.
+
+*Source of the layout: GTAMods, "Paths (GTA4)", which calls it incomplete, gives no
+meaning for the lanes, and counts the flags from a place four bits further on. Observed
+in the files of all three games:* the number of links agrees with the first link of the
+next node for every vehicle node; all 45,376 pairs of links say the same number of lanes
+from both sides; of 121 pieces of expressway with an opposite carriageway beside them,
+all 121 have it on the left when bits 0 to 2 lead there, as right-hand traffic wants;
+drawn by flag, bit 25 is the water around the islands and bit 23 the airport and yards.
+
+The episodes have files of their own with 5 % more links, nearly all of bit 23. The map
+uses those of the base game for all three.
 
 ### Marker positions from the scripts
 

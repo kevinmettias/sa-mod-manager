@@ -20,8 +20,14 @@ source = { codec = "gta-iv.areas" }
 # The game measures in metres: its own common/data/handling.dat ("dimensions in
 # metres") and Scenarios.dat ("range metres") say so. How fast Liberty City is
 # crossed is not known, so routes have a length and no time.
+# How long a way takes. The roads are the game's own paths for cars, those of the base
+# game for the episodes too, whose files only add yards and alleys. The speeds (in km/h)
+# are assumed: what a quick driver holds on such a road with its corners and its traffic,
+# and a helicopter from one place to the other.
 [routes]
-unit = "metre"
+air_speed = 160
+roads = { codec = "gta-iv.roads" }
+speeds = { highway = 110, street = 65, lane = 35, off_road = 25 }
 
 # Where the game was saved. After loading, the player stands at the safehouse.
 [[player]]

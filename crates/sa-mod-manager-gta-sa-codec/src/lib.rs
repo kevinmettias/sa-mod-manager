@@ -23,7 +23,7 @@ pub use barriers::{barrier_file, barrier_positions, is_barrier_codec};
 pub use closed_areas::{closed_area_sources, closed_areas};
 pub use positions::{MarkerPositions, marker_positions, position_sources};
 pub use radar::RadarMap;
-pub use roads::{Road, RoadKind, road_sources, roads};
+pub use roads::{road_sources, roads};
 
 /// A decoded, fully opaque RGBA image.
 #[derive(Clone, Debug, PartialEq, Eq)]

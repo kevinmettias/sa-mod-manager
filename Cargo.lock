@@ -2795,6 +2795,7 @@ version = "0.1.0"
 name = "sa-mod-manager-gta-sa-codec"
 version = "0.1.0"
 dependencies = [
+ "sa-mod-manager-road-network",
  "sa-mod-manager-volition-codecs",
 ]
 
@@ -2996,6 +2997,7 @@ version = "0.1.0"
 dependencies = [
  "aes",
  "miniz_oxide",
+ "sa-mod-manager-road-network",
  "sha2",
 ]
 
@@ -3014,6 +3016,10 @@ dependencies = [
  "serde",
  "serde_json",
 ]
+
+[[package]]
+name = "sa-mod-manager-road-network"
+version = "0.1.0"
 
 [[package]]
 name = "sa-mod-manager-script-logs"
@@ -3050,6 +3056,7 @@ dependencies = [
  "sa-mod-manager-file-system",
  "sa-mod-manager-plugin-contract",
  "sa-mod-manager-rage-codecs",
+ "sa-mod-manager-road-network",
  "sa-mod-manager-volition-codecs",
  "serde_json",
 ]

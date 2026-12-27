@@ -8,4 +8,5 @@ description = "GTA San Andreas codecs: the radar map from gta3.img and checklist
 workspace = true
 
 [dependencies]
+sa-mod-manager-road-network = { path = "../sa-mod-manager-road-network" }
 sa-mod-manager-volition-codecs = { path = "../sa-mod-manager-volition-codecs" }

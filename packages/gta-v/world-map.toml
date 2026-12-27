@@ -13,10 +13,11 @@ world_max = [4860.0, 8400.0]
 image_y_down = true
 
 # The game measures in metres: its scripts (main.c of the public decompiled ones)
-# divide the way that was driven by 1609.344 to get miles. How fast Los Santos is
-# crossed is not known, so routes have a length and no time.
+# divide the way that was driven by 1609.344 to get miles. The speed is that of a
+# helicopter in km/h, and assumed. The roads are in archives that this program does not
+# read, so a route goes in straight lines.
 [routes]
-unit = "metre"
+air_speed = 200
 
 # What the city and the two counties are made of, by the names the game shows for its
 # zones. Its files do not say it. The city is the list of neighbourhoods and Blaine

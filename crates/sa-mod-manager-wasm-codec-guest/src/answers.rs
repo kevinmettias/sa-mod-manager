@@ -3,6 +3,7 @@
 
 use crate::failure::refuse;
 use crate::host_files::contained_file_sha256;
+use sa_mod_manager_road_network::Road;
 use serde_json::{Value, json};
 
 /// Leave bytes in this module's memory for the host to read and return their
@@ -33,6 +34,13 @@ pub fn image_response(width: u32, height: u32, rgba: Vec<u8>) -> Value
             "rgba_len": packed & u64::from(u32::MAX),
         }
     });
+}
+
+/// Answer `roads`.
+pub fn roads_response(roads: Vec<Road>) -> Value
+{
+    let listed = roads.into_iter().map(|road| return json!({ "ends": road.ends, "kind": road.kind.id(), "one_way": road.one_way, "line": road.line }));
+    return json!({ "roads": listed.collect::<Vec<Value>>() });
 }
 
 pub fn file_identity(path: &str) -> Value
