@@ -2,8 +2,9 @@
 //! items on a plate below its row, so no card moves when it is opened.
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, Stroke, Vec2, pos2, vec2};
-use super::listing::{EXTRA_CONTENT, ItemGroup};
+use super::listing::{EXTRA_CONTENT, EXTRA_SHORT, ItemGroup};
 use super::super::cards::CARD_GAP;
+use super::super::compact_text::{Piece, line_of_pieces};
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, paint_tile, share_of};
 use super::super::state_marks::CategoryLook;
@@ -29,6 +30,9 @@ const LEAST_CARD: f32 = 300.0;
 
 /// A card is not made wider than this to have its name in full.
 const MOST_CARD: f32 = 420.0;
+
+/// From this width on, a card has room for its share in per cent.
+const WITH_PERCENT: f32 = 330.0;
 
 /// The sign on the tile of a group.
 #[derive(Clone)]
@@ -195,7 +199,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let arrow = pos2(card.right() - PADDING - 5.0, first_line);
     let turned = if is_open { Icon::ChevronUp } else { Icon::ChevronDown };
     turned.paint(&painter, arrow, 14.0, if is_open { colors.accent } else { colors.faint });
-    let right = arrow.x - 13.0;
+    let (name_right, right) = (arrow.x - 13.0, card.right() - PADDING);
     let line = |text: &str, font: egui::FontId, color: Color32, room: f32| {
         let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, color);
         job.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
@@ -204,36 +208,38 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let ink = if is_complete { colors.done } else { colors.text };
     let small = egui::FontId::proportional(theme::SMALL_SIZE);
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
-    let percent = line(&format!("{:.0}%", group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
+    // The name has its line for itself, so that it is seen whole on a narrow card.
     let left = tile.right() + 11.0;
-    let name = line(&group.name, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, right - count.size().x - 10.0 - left);
-    let words = {
-        let mut job = egui::text::LayoutJob::default();
-        job.append(&group.left, 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
-        if let Some(now) = group.open.now_in_words()
-        {
-            // Where something waits to be done, the eye finds it first.
-            let format = match group.open.now
-            {
-                0 => egui::TextFormat::simple(small.clone(), theme::mixed(colors.muted, colors.faint, 0.6)),
-                _ => egui::TextFormat::simple(theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.accent)),
-            };
-            job.append(&now, WORDS_GAP, format);
-        }
-        if let Some(ending) = group.open.ending_in_words()
-        {
-            let format = egui::TextFormat::simple(theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.warning));
-            job.append(&ending, WORDS_GAP, format);
-        }
-        if group.is_extra
-        {
-            job.append(EXTRA_CONTENT, WORDS_GAP, egui::TextFormat::simple(small.clone(), colors.faint));
-        }
-        job.wrap = egui::text::TextWrapping::truncate_at_width((card.right() - PADDING - percent.size().x - 10.0 - left).max(0.0));
-        ui.fonts(|fonts| return fonts.layout_job(job))
+    let name = line(&group.name, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, name_right - left);
+    let mut words_right = right - count.size().x;
+    painter.galley(pos2(words_right, second_line - count.size().y / 2.0), count, ink);
+    if width >= WITH_PERCENT
+    {
+        let percent = line(&format!("{:.0}%", group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
+        words_right -= percent.size().x + 10.0;
+        painter.galley(pos2(words_right, second_line - percent.size().y / 2.0), percent, colors.muted);
+    }
+    let strong = theme::strong_font(ui.style(), theme::SMALL_SIZE);
+    // How much the game itself asks for is said after what can be done.
+    let (left_over, asked_for) = match group.left.split_once(", ")
+    {
+        Some((left_over, asked_for)) => (left_over, Some(asked_for)),
+        None => (group.left.as_str(), None),
     };
-    painter.galley(pos2(right - count.size().x, first_line - count.size().y / 2.0), count, ink);
-    painter.galley(pos2(card.right() - PADDING - percent.size().x, second_line - percent.size().y / 2.0), percent, colors.muted);
+    let mut pieces = vec![Piece::new(left_over, &small, colors.muted)];
+    pieces.extend(group.open.now_in_words().map(|now| match group.open.now
+    {
+        0 => return Piece::new(now, &small, theme::mixed(colors.muted, colors.faint, 0.6)),
+        // Where something waits to be done, the eye finds it first.
+        _ => return Piece::new(now, &strong, theme::ink(ui, colors.accent)),
+    }));
+    pieces.extend(group.open.ending_in_words().map(|ending| return Piece::new(ending, &strong, theme::ink(ui, colors.warning))));
+    pieces.extend(asked_for.map(|words| return Piece::new(words, &small, colors.faint)));
+    pieces.extend(group.is_extra.then(|| return Piece::new(EXTRA_CONTENT, &small, colors.faint).or_shorter(EXTRA_SHORT)));
+    let words = ui.fonts(|fonts| {
+        let line = line_of_pieces(fonts, words_right - 10.0 - left, WORDS_GAP, &pieces);
+        return fonts.layout_job(line);
+    });
     painter.galley(pos2(left, first_line - name.size().y / 2.0), name, colors.text);
     painter.galley(pos2(left, second_line - words.size().y / 2.0), words, colors.muted);
 

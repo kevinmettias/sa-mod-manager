@@ -3,6 +3,7 @@
 use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
+use super::super::compact_text::{Piece, line_of_pieces};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::state_marks::{availability_color, checklist_box};
 use super::super::super::theme::{self, colors};
@@ -89,7 +90,7 @@ impl ItemCell<'_>
                     {
                         ui.set_min_width(room);
                     }
-                    return ui.add(self.label(ui));
+                    return ui.add(self.label(ui, room));
                 })
                 .inner;
             let name = match &self.item.standing
@@ -179,31 +180,34 @@ impl ItemCell<'_>
         return (can_mark && shown.clicked()).then(|| return self.want(state != MarkerState::Done));
     }
 
-    fn label(&self, ui: &egui::Ui) -> egui::Label
+    fn label(&self, ui: &egui::Ui, room: f32) -> egui::Label
     {
         let style = ui.style();
-        let mut text = egui::text::LayoutJob::default();
         let font = egui::TextStyle::Body.resolve(style);
-        let format = |color: egui::Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
         let colors = colors(ui);
         let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
         let is_done = self.item.state == MarkerState::Done;
-        text.append(&self.item.name, 0.0, format(if is_done { colors.muted } else { colors.text }));
-        if let Some(person) = &self.item.person
-        {
-            text.append(person, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(colors.muted) });
-        }
-        // Until when it can be done comes first: the end of a long line is cut off.
+        let mut pieces = vec![Piece::new(&self.item.name, &font, if is_done { colors.muted } else { colors.text })];
+        pieces.extend(self.item.person.as_ref().map(|person| return Piece::new(person, &quiet, colors.muted)));
+        // Until when it can be done comes first; what does not fit after it is left out.
         if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
             && let Some(when) = standing.hint()
         {
             let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
-            text.append(&when, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(color) });
+            pieces.push(Piece::new(when, &quiet, color));
         }
         if !self.item.hint.is_empty()
         {
-            text.append(&self.item.hint, 8.0, egui::TextFormat { font_id: quiet, ..format(colors.faint) });
+            // Without the room for all of it, its first part has to do.
+            let whole = Piece::new(&self.item.hint, &quiet, colors.faint);
+            let first = self.item.hint.split_once(", ").map(|(first, _)| return first);
+            pieces.push(match first
+            {
+                Some(first) => whole.or_shorter(first),
+                None => whole,
+            });
         }
+        let text = ui.fonts(|fonts| return line_of_pieces(fonts, room - 1.0, 8.0, &pieces));
         return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
     }
 

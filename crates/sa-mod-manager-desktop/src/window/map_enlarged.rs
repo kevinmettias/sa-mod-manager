@@ -4,7 +4,7 @@
 //! lie on, and never beyond the colours around them.
 //!
 //! The way of weighing the neighbours is that of the upscaling pass of AMD's
-//! FidelityFX Super Resolution 1.0, written anew for the processor.
+//! `FidelityFX` Super Resolution 1.0, written anew for the processor.
 
 use eframe::egui::{Color32, ColorImage};
 

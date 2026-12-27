@@ -735,6 +735,8 @@ fn left_over(missing: usize, unknown: usize, unknown_reason: Option<&str>) -> St
 
 /// Behind the figures of a category that the game's own 100% does not need.
 pub(super) const EXTRA_CONTENT: &str = "extra content";
+/// The same where there is little room.
+pub(super) const EXTRA_SHORT: &str = "extra";
 
 /// What the game still needs of a category, in words.
 fn left_for_the_game(part: &NeededPart, needed: &CategoryProgress) -> String

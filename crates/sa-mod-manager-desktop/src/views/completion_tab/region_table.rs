@@ -14,14 +14,17 @@ use crate::capabilities::world_map::regions::Tally;
 /// With more regions than this, a table is a wall of figures.
 const MOST_COLUMNS: usize = 14;
 
-/// The room of the names: at least this, and more where the columns leave some.
-const LEAST_NAMES: f32 = 210.0;
+/// The room of the names: as much as the longest one takes, up to this, and more
+/// where the columns leave some.
 const WIDEST_NAMES: f32 = 330.0;
 const LEAST_COLUMN: f32 = 68.0;
 const WIDEST_COLUMN: f32 = 132.0;
 const HEAD_HEIGHT: f32 = 70.0;
 const ROW_HEIGHT: f32 = 38.0;
 const TILE_SIDE: f32 = 22.0;
+/// Between a tile and its name, and after the name.
+const NAME_GAP: f32 = 9.0;
+const NAME_END: f32 = 6.0;
 const CELL_BAR: f32 = 3.0;
 /// Between a figure and the count of what can be done now, and beside them.
 const NOW_GAP: f32 = 8.0;
@@ -66,8 +69,9 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
         // cast: allow a table has a handful of columns
         let count = columns.len() as f32;
         let width = ui.available_width();
-        let column = ((width - LEAST_NAMES) / count).clamp(LEAST_COLUMN, WIDEST_COLUMN);
-        let names = (width - column * count).clamp(LEAST_NAMES, WIDEST_NAMES);
+        let longest = longest_name(ui, listed_categories(checklist, figures).map(|(_, _, name)| return name));
+        let column = ((width - longest) / count).clamp(LEAST_COLUMN, WIDEST_COLUMN);
+        let names = (width - column * count).clamp(longest, WIDEST_NAMES);
         let table = Table { figures, columns, column, names };
         let wanted = egui::ScrollArea::horizontal().id_salt("region_table").show(ui, |ui| return table.show(ui, checklist)).inner;
         if placeless > 0
@@ -82,6 +86,25 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &R
         }
         return wanted;
     });
+}
+
+/// The categories with something in a region: which each is, its id and its name.
+fn listed_categories<'c>(checklist: &'c Checklist, figures: &'c RegionFigures<'_>) -> impl Iterator<Item = (usize, &'c str, &'c str)>
+{
+    let all = checklist.report.categories.iter().enumerate();
+    let listed = all.filter(|(_, category)| return figures.tallies.category(&category.id).total > 0);
+    return listed.map(|(index, category)| return (index, category.id.as_str(), category.name.as_str()));
+}
+
+/// The room that the longest of these names takes, with its tile.
+fn longest_name<'n>(ui: &egui::Ui, names: impl Iterator<Item = &'n str>) -> f32
+{
+    let widest = ui.fonts(|fonts| {
+        let font = egui::FontId::proportional(theme::BODY_SIZE);
+        let wide = |name: &str| return fonts.layout_no_wrap(name.to_string(), font.clone(), egui::Color32::PLACEHOLDER).size().x;
+        return names.map(wide).fold(0.0, f32::max);
+    });
+    return (TILE_SIDE + NAME_GAP + widest.ceil() + NAME_END).min(WIDEST_NAMES);
 }
 
 struct Table<'t>
@@ -99,14 +122,10 @@ impl Table<'_>
     {
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let mut wanted = self.head(ui);
-        for (index, category) in checklist.report.categories.iter().enumerate()
+        for (index, id, name) in listed_categories(checklist, self.figures)
         {
-            if self.figures.tallies.category(&category.id).total == 0
-            {
-                continue;
-            }
-            let look = CategoryLook::new(index, checklist.symbols.get(&category.id).map(String::as_str));
-            wanted = self.line(ui, &category.id, &category.name, look).or(wanted);
+            let look = CategoryLook::new(index, checklist.symbols.get(id).map(String::as_str));
+            wanted = self.line(ui, id, name, look).or(wanted);
         }
         return wanted;
     }
@@ -179,9 +198,9 @@ impl Table<'_>
         painter.hline(names.left()..=cells.last().map_or(names.right(), |cell| return cell.right()), names.top(), (1.0_f32, colors.line));
         let tile = Rect::from_center_size(pos2(names.left() + TILE_SIDE / 2.0, names.center().y), Vec2::splat(TILE_SIDE));
         look.paint_tile(&painter, tile);
-        let left = tile.right() + 9.0;
+        let left = tile.right() + NAME_GAP;
         let mut job = egui::text::LayoutJob::simple_singleline(name.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.text);
-        job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - 6.0 - left);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(names.right() - NAME_END - left);
         let text = ui.fonts(|fonts| return fonts.layout_job(job));
         painter.galley(pos2(left, names.center().y - text.size().y / 2.0), text, colors.text);
         for (region, cell) in self.columns.iter().zip(cells)

@@ -60,10 +60,87 @@ pub(super) fn fits_in(fonts: &egui::text::Fonts, font: &egui::FontId, room: f32)
     };
 }
 
+/// A piece of a line: its words, then shorter ones for a line without the room.
+pub(super) struct Piece
+{
+    wordings: Vec<String>,
+    font: egui::FontId,
+    color: egui::Color32,
+}
+
+impl Piece
+{
+    pub(super) fn new(words: impl Into<String>, font: &egui::FontId, color: egui::Color32) -> Self
+    {
+        return Self { wordings: vec![words.into()], font: font.clone(), color };
+    }
+
+    pub(super) fn or_shorter(mut self, words: impl Into<String>) -> Self
+    {
+        self.wordings.push(words.into());
+        return self;
+    }
+}
+
+/// One line of pieces with a gap between them, the most important first. What
+/// does not fit is left out whole, for half a word says nothing; only the first
+/// piece is cut off at its end.
+pub(super) fn line_of_pieces(fonts: &egui::text::Fonts, room: f32, gap: f32, pieces: &[Piece]) -> egui::text::LayoutJob
+{
+    let mut line = egui::text::LayoutJob::default();
+    let mut taken = 0.0_f32;
+    for piece in pieces
+    {
+        let before = if line.is_empty() { 0.0 } else { gap };
+        let wide = |words: &String| return fonts.layout_no_wrap(words.clone(), piece.font.clone(), piece.color).size().x;
+        let fitting = piece.wordings.iter().map(|words| return (words, wide(words))).find(|(_, wide)| return taken + before + wide <= room);
+        let format = egui::TextFormat::simple(piece.font.clone(), piece.color);
+        match (fitting, piece.wordings.last())
+        {
+            (Some((words, wide)), _) =>
+            {
+                line.append(words, before, format);
+                taken += before + wide;
+            }
+            (None, Some(shortest)) if line.is_empty() =>
+            {
+                line.append(shortest, 0.0, format);
+                line.wrap = egui::text::TextWrapping::truncate_at_width(room.max(0.0));
+                break;
+            }
+            (None, _) => {}
+        }
+    }
+    return line;
+}
+
 #[cfg(test)]
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_piece_without_room_is_left_out_whole()
+    {
+        let context = egui::Context::default();
+        let font = egui::FontId::proportional(12.0);
+        let _frame = context.run(egui::RawInput::default(), |context| {
+            context.fonts(|fonts| {
+                let piece = |words: &str| return Piece::new(words, &font, egui::Color32::WHITE);
+                let wide = |words: &str| return fonts.layout_no_wrap(words.to_string(), font.clone(), egui::Color32::WHITE).size().x;
+                let pieces = [piece("6 missing"), piece("1 now"), piece("extra content").or_shorter("extra"), piece("!")];
+                let line = |room: f32| return line_of_pieces(fonts, room, 9.0, &pieces);
+
+                assert_eq!(line(500.0).text, "6 missing1 nowextra content!");
+                let short = wide("6 missing") + wide("1 now") + wide("extra") + 18.5;
+                assert_eq!(line(short).text, "6 missing1 nowextra");
+                assert_eq!(line(wide("6 missing") + wide("!") + 9.5).text, "6 missing!", "a later piece that fits stays");
+                let cut = line(wide("6 mi"));
+                assert_eq!(cut.text, "6 missing");
+                assert_eq!(cut.wrap.max_rows, 1, "nothing but the first is cut off");
+            });
+        });
+    }
 
     #[test]
     fn a_long_name_keeps_the_brackets_at_its_end()

@@ -6,7 +6,7 @@ use eframe::egui::{self, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::ChecklistAction;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
-use super::super::compact_text::{distance_in_words, fits_in, with_its_end};
+use super::super::compact_text::{Piece, distance_in_words, fits_in, line_of_pieces, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::first_of_kind::first_of_each_kind;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -154,21 +154,21 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
     }
     let name = line(name, right - 10.0 - left);
 
-    let mut below = egui::text::LayoutJob::default();
-    // What presses comes first: the end of a long line is cut off.
-    if let Some(standing) = &item.standing
-        && let Some(hint) = standing.hint()
-    {
+    // What presses comes first; what does not fit beside it is left out.
+    let hint = item.standing.as_ref().and_then(|standing| {
         let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));
-        below.append(&hint, 0.0, format(&small, color));
-    }
-    let gap = if below.is_empty() { 0.0 } else { 9.0 };
-    below.append(&item.category, gap, format(&small, colors.muted));
+        return Some(Piece::new(standing.hint()?, &small, color));
+    });
+    let mut pieces: Vec<Piece> = hint.into_iter().collect();
+    pieces.push(Piece::new(&item.category, &small, colors.muted));
     if next.others > 0
     {
-        below.append(&format!("{} more", next.others), 9.0, format(&small, colors.faint));
+        pieces.push(Piece::new(format!("{} more", next.others), &small, colors.faint));
     }
-    let below = line(below, row.right() - left);
+    let below = ui.fonts(|fonts| {
+        let line = line_of_pieces(fonts, row.right() - left, 9.0, &pieces);
+        return fonts.layout_job(line);
+    });
 
     let painter = ui.painter();
     painter.galley(pos2(left, row.center().y - 1.0 - name.size().y), name, colors.text);
