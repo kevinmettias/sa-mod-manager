@@ -8,7 +8,7 @@ use sa_mod_manager_gta_sa_codec::MarkerPositions;
 use sa_mod_manager_wasm_codec_guest::answers::files_identity;
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::host_files::read_relative_file;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 pub(crate) fn source_identity(codec_id: &str) -> Value
 {
@@ -27,14 +27,14 @@ pub(crate) fn marker_positions(codec_id: &str) -> Value
 /// The answer of a position codec. What the items do not have is left out.
 pub(crate) fn listed(found: MarkerPositions) -> Value
 {
-    let mut answer = json!({ "positions": found.positions });
+    let mut answer = Map::from_iter([("positions".to_string(), json!(found.positions))]);
     if !found.ids.is_empty()
     {
-        answer["ids"] = json!(found.ids);
+        answer.insert("ids".to_string(), json!(found.ids));
     }
     if !found.ends.is_empty()
     {
-        answer["ends"] = json!(found.ends);
+        answer.insert("ends".to_string(), json!(found.ends));
     }
-    return answer;
+    return Value::Object(answer);
 }

@@ -216,7 +216,7 @@ fn a_real_install_gives_the_map_and_every_marker()
     };
     assert_eq!(depot.iter().map(|(_, place)| return region_of(place)).collect::<Vec<_>>(), [Some("Broker")]);
     // The islands that are open from the start come first.
-    assert!(regions[..5].iter().all(|region| return matches!(region, Some("Broker" | "Dukes" | "Bohan"))));
+    assert!(regions.iter().take(5).all(|region| return matches!(region, Some("Broker" | "Dukes" | "Bohan"))));
 
     let roads = roads::roads(&files).expect("read the roads");
     let corners: Vec<[f64; 2]> = roads.iter().flat_map(|road| return road.line.clone()).collect();

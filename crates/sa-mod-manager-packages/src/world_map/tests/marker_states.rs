@@ -302,14 +302,16 @@ fn what_can_be_begun_at_several_places_stands_at_the_one_nearest_to_the_player()
     first.others = vec![StartPlace { world: [50.0, 0.0], area: Some("Airport".to_string()), region: None }];
     let player = |world: [f64; 2]| return PlayerPlace { name: None, world, area: None, is_start: false, is_home: false, is_played: true };
     model.begin_near_the_players();
-    assert_eq!(model.markers[0].world, Some([0.0, 0.0]), "without a player nothing is nearer");
+    let first_of = |model: &WorldMapModel| return model.markers.first().cloned().expect("there is a marker");
+    assert_eq!(first_of(&model).world, Some([0.0, 0.0]), "without a player nothing is nearer");
     model.players = vec![player([60.0, 0.0])];
     model.begin_near_the_players();
-    let first = &model.markers[0];
+    let first = first_of(&model);
     assert_eq!((first.world, first.area.as_deref()), (Some([50.0, 0.0]), Some("Airport")));
     assert_eq!(first.starts().collect::<Vec<_>>(), [[50.0, 0.0], [0.0, 0.0]], "the other one is still there");
     model.begin_at([0.0, 0.0]);
-    assert_eq!(model.markers[0].area.as_deref(), Some("Harbour"), "one that was picked stands for it");
-    assert!(!model.markers[0].begin_at([1.0, 1.0]), "a place it does not have changes nothing");
-    assert_eq!(model.markers[0].world, Some([0.0, 0.0]));
+    let mut first = first_of(&model);
+    assert_eq!(first.area.as_deref(), Some("Harbour"), "one that was picked stands for it");
+    assert!(!first.begin_at([1.0, 1.0]), "a place it does not have changes nothing");
+    assert_eq!(first.world, Some([0.0, 0.0]));
 }

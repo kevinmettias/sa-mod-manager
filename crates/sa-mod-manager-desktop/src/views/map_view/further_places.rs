@@ -89,7 +89,8 @@ pub(super) fn further_text(map: &ShownMap, place: &FurtherPlace) -> String
     {
         return String::new();
     };
-    let there = marker.others.iter().find(|other| return other.world == place.world).and_then(|other| return other.area.as_deref());
+    let is_there = |world: [f64; 2]| return world.map(f64::to_bits) == place.world.map(f64::to_bits);
+    let there = marker.others.iter().find(|other| return is_there(other.world)).and_then(|other| return other.area.as_deref());
     let there = there.map(|area| return format!(", {area}")).unwrap_or_default();
     return format!("{}{there}\nIt can be begun here too. A click takes this place instead of the nearest.", map.category_name(&marker.category));
 }

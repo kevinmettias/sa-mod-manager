@@ -44,19 +44,20 @@ pub(super) fn draw_landings(painter: &egui::Painter, panel: &MapPanelState, map:
 /// A bow from the edge of the mark to the landing, with a ring around that.
 fn draw_way(painter: &egui::Painter, [start, end]: [Pos2; 2], ink: Color32, radius: f32)
 {
-    let way = end - start;
-    if way.length() > radius + RING
+    let way = start.distance(end);
+    if way > radius + RING
     {
-        let along = way.normalized();
-        let (from, to) = (start + along * radius, end - along * RING);
+        let (from, to) = (start.lerp(end, radius / way), end.lerp(start, RING / way));
         // It bends to the side, so the way there and one back are told apart.
-        let top = from.lerp(to, 0.5) + vec2(along.y, -along.x) * (from.distance(to) * 0.14).min(40.0);
+        let bend = (from.distance(to) * 0.14).min(40.0) / way;
+        let middle = from.lerp(to, 0.5);
+        let top = pos2(middle.x + (end.y - start.y) * bend, middle.y - (end.x - start.x) * bend);
         let bow = |stroke: Stroke| {
             return egui::epaint::QuadraticBezierShape::from_points_stroke([from, top, to], false, Color32::TRANSPARENT, stroke);
         };
         painter.add(bow(Stroke::new(4.5_f32, CASING)));
         painter.add(bow(Stroke::new(2.0_f32, ink)));
-        painter.add(arrow_head(to, (to - top).normalized(), ink));
+        painter.add(arrow_head(to, vec2(to.x - top.x, to.y - top.y).normalized(), ink));
     }
     painter.circle_stroke(end, RING, Stroke::new(4.5_f32, CASING));
     painter.circle_stroke(end, RING, Stroke::new(2.0_f32, ink));

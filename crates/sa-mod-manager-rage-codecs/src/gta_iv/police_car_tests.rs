@@ -104,8 +104,9 @@ fn a_cut_off_list_is_refused_and_a_kind_nobody_knows_is_passed_over()
     };
     let whole = placements(1, &station(100.0, 0.0, 3));
     let mut unknown = whole.clone();
-    unknown[8] = 1;
-    let cut_off = whole[..whole.len() - 8].to_vec();
+    *unknown.get_mut(8).expect("the count of another kind") = 1;
+    let mut cut_off = whole.clone();
+    cut_off.truncate(whole.len().saturating_sub(8));
 
     assert_eq!(places(&of(whole)), Ok(vec![[105.0, 0.0]]));
     let error = police_cars(&of(cut_off)).expect_err("the last place is not whole");
