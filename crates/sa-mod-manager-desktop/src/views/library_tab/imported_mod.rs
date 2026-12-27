@@ -5,7 +5,7 @@ use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Margin, Rect, Sens
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::{LibraryEntry, ManagerWindow};
 use super::super::cards::overline;
-use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
+use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
 use super::super::paths::path_line;
 use crate::theme::{self, colors};
@@ -19,6 +19,11 @@ const NAME_AT: f32 = 64.0;
 /// that the profile has it.
 const ADD_ROOM: f32 = 122.0;
 const ADDED_ROOM: f32 = 156.0;
+
+/// A line narrower than this has a sign alone there, so that the name of the mod
+/// is read whole.
+const WITH_WORDS: f32 = 460.0;
+const SIGN_ROOM: f32 = 80.0;
 
 /// A summary longer than this is read in the details.
 const LONGEST_TEXT: usize = 420;
@@ -81,7 +86,13 @@ impl ManagerWindow
 
         let colors = colors(ui);
         let left = area.left() + NAME_AT;
-        let room = if item.in_selected_profile { ADDED_ROOM } else { ADD_ROOM };
+        let has_words = area.width() >= WITH_WORDS;
+        let room = match (has_words, item.in_selected_profile)
+        {
+            (false, _) => SIGN_ROOM,
+            (true, true) => ADDED_ROOM,
+            (true, false) => ADD_ROOM,
+        };
         let width = area.right() - room - left;
         let name = cut(ui, title, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, width);
         let about = cut(ui, &about(entry, item), FontId::proportional(theme::SMALL_SIZE), colors.muted, width);
@@ -97,10 +108,20 @@ impl ManagerWindow
         side.add_space(2.0);
         if item.in_selected_profile
         {
-            side.label(theme::muted(&side, "In the profile"));
-            Icon::Check.show(&mut side, ICON_SIDE, colors.done);
+            if has_words
+            {
+                side.label(theme::muted(&side, "In the profile"));
+            }
+            Icon::Check.show(&mut side, ICON_SIDE, colors.done).on_hover_text("In the profile");
+            return line.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
-        else if labeled_button(&mut side, Icon::Plus, "Add", Weight::Plain).on_hover_text("Put it at the end of the profile's order").clicked()
+        const HINT: &str = "Put it at the end of the profile's order";
+        let add = match has_words
+        {
+            true => labeled_button(&mut side, Icon::Plus, "Add", Weight::Plain).on_hover_text(HINT),
+            false => icon_button(&mut side, Icon::Plus, HINT),
+        };
+        if add.clicked()
         {
             self.add_mod_to_profile(&entry.id);
         }

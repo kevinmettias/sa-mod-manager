@@ -200,6 +200,7 @@ fn apply_view(
         "expand" =>
         {
             ui.completion.expanded.insert(value.to_string());
+            ui.completion.just_opened = Some(value.to_string());
         }
         "show" =>
         {
@@ -339,6 +340,7 @@ impl ManagerWindow
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
             || self.content.scan.is_running()
+            || self.save_titles.is_loading()
             || self.completion.is_loading()
             || self.completion.is_placing()
             || self.completion.history.is_loading()

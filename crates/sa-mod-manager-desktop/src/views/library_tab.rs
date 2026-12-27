@@ -6,6 +6,7 @@ use super::super::state::UiTab;
 use super::super::window::{LibrarySide, ManagerWindow};
 use super::chips::choice;
 use super::icons::{Icon, Weight, labeled_button};
+use super::scroll_fade::show_faded;
 use super::search_field::search_field;
 use super::{ModInstallRootJson, PROFILE_COMBO_WIDTH};
 use crate::theme;
@@ -76,7 +77,7 @@ impl ManagerWindow
             nothing_here(ui, "No mod fits", "Change the words, or look at all of the library.");
             return;
         }
-        egui::ScrollArea::vertical().id_salt("library_list").auto_shrink([false, false]).show(ui, |ui| {
+        show_faded(ui, egui::ScrollArea::vertical().id_salt("library_list").auto_shrink([false, false]), |ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
             for entry in shown
             {

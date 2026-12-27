@@ -60,6 +60,12 @@ impl SaveTitles
         return known;
     }
 
+    /// Whether titles are being read, so that a list still shows names of files.
+    pub(crate) fn is_loading(&self) -> bool
+    {
+        return self.load.is_running();
+    }
+
     /// Read what the lists of this frame asked for.
     pub(crate) fn read_wanted(&mut self, context: &egui::Context, install_root: &Path)
     {

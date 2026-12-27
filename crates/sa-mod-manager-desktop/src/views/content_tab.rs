@@ -153,9 +153,8 @@ impl ManagerWindow
         let priorities = self.folder_priorities.to_owned();
         let loader_log = self.loader_log.to_owned();
         let script_diagnostics = self.script_diagnostics.to_owned();
-        egui::ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| match selected_category
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        super::scroll_fade::show_faded(ui, area, |ui| match selected_category
             {
                 // A specific category is shown the way its package describes.
                 Some(category) => content_group_view(

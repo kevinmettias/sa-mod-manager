@@ -9,6 +9,7 @@ use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_car
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, nearest_of_each_kind, next_card};
+use self::opened_list::bring_into_view;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
@@ -20,6 +21,7 @@ use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::map_view::land_around::LEAST_LAND;
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
+use super::scroll_fade::show_faded;
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
 use crate::workspace::SaveHistory;
@@ -32,6 +34,7 @@ mod history_chart;
 mod item_cell;
 mod listing;
 mod next_card;
+mod opened_list;
 mod region_table;
 mod sections;
 mod since;
@@ -264,7 +267,7 @@ impl ManagerWindow
             let side = egui::SidePanel::left("completion_figures").frame(frame).resizable(false).show_separator_line(false);
             let width = FIGURES_WIDTH.min(ui.available_width() * FIGURES_SHARE);
             side.exact_width(width).show_inside(ui, |ui| {
-                egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                show_faded(ui, egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]), |ui| {
                     action = figures(ui, checklist, (shape, narrowed), history, (&mut since, &mut chart));
                 });
             });
@@ -274,7 +277,7 @@ impl ManagerWindow
             let frame = egui::Frame::new().inner_margin(Margin { left: 14, right: 0, top: 0, bottom: 0 });
             let side = egui::SidePanel::right("completion_next").frame(frame).resizable(false).show_separator_line(false);
             side.exact_width(NEXT_WIDTH).show_inside(ui, |ui| {
-                egui::ScrollArea::vertical().id_salt("completion_next_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                show_faded(ui, egui::ScrollArea::vertical().id_salt("completion_next_scroll").auto_shrink([false, false]), |ui| {
                     ui.spacing_mut().item_spacing.y = CARD_GAP;
                     action = next_card(ui, checklist, narrowed, MOST_KINDS).or(action.take());
                     self::skills_card::skills_card(ui, checklist);
@@ -290,42 +293,40 @@ impl ManagerWindow
         };
         let clicked = controls(ui, settings, &offered, &counts);
         ui.add_space(4.0);
-        let list = egui::ScrollArea::vertical()
-            .id_salt("completion_scroll")
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                // What is searched for comes first.
-                if shape == PageShape::Stacked && search.is_empty()
+        let area = egui::ScrollArea::vertical().id_salt("completion_scroll").auto_shrink([false, false]);
+        let list = show_faded(ui, area, |ui| {
+            // What is searched for comes first.
+            if shape == PageShape::Stacked && search.is_empty()
+            {
+                action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
+                ui.add_space(CARD_GAP);
+            }
+            match &listed
+            {
+                Some((ChecklistGrouping::Region, _)) if search.is_empty() && fits_a_table(offered.regions.len()) =>
                 {
-                    action = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
-                    ui.add_space(CARD_GAP);
+                    action = region_table(ui, checklist, &by_region).map(ChecklistAction::ListRegion).or(action.take());
                 }
-                match &listed
+                Some((grouping, listed)) =>
                 {
-                    Some((ChecklistGrouping::Region, _)) if search.is_empty() && fits_a_table(offered.regions.len()) =>
+                    if let Some((name, tally)) = region.filter(|_| return *grouping != ChecklistGrouping::Region)
                     {
-                        action = region_table(ui, checklist, &by_region).map(ChecklistAction::ListRegion).or(action.take());
-                    }
-                    Some((grouping, listed)) =>
-                    {
-                        if let Some((name, tally)) = region.filter(|_| return *grouping != ChecklistGrouping::Region)
+                        action = match region_head(ui, name, tally)
                         {
-                            action = match region_head(ui, name, tally)
-                            {
-                                Some(RegionClick::ShowOnMap) => Some(ChecklistAction::ShowRegionOnMap),
-                                Some(RegionClick::Leave) => Some(ChecklistAction::ListRegion(WantedList { region: None, category: None })),
-                                None => action.take(),
-                            };
-                            ui.add_space(4.0);
-                        }
-                        action = self.checklist_groups(ui, checklist, listed, counts.of(ChecklistFilter::All)).or(action.take());
+                            Some(RegionClick::ShowOnMap) => Some(ChecklistAction::ShowRegionOnMap),
+                            Some(RegionClick::Leave) => Some(ChecklistAction::ListRegion(WantedList { region: None, category: None })),
+                            None => action.take(),
+                        };
+                        ui.add_space(4.0);
                     }
-                    None =>
-                    {
-                        ui.horizontal(|ui| {
-                            ui.spinner();
-                            ui.weak("Reading from the game's files where the items are...");
-                        });
+                    action = self.checklist_groups(ui, checklist, listed, counts.of(ChecklistFilter::All)).or(action.take());
+                }
+                None =>
+                {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.weak("Reading from the game's files where the items are...");
+                });
                     }
                 }
                 if shape == PageShape::Stacked && search.is_empty()
@@ -344,6 +345,11 @@ impl ManagerWindow
             };
         });
         let title = (!search.is_empty()).then_some("Where they are");
+        // It is in view now, unless the places are still being read.
+        if listed.is_some()
+        {
+            self.completion.just_opened = None;
+        }
         match (clicked, &listed)
         {
             (Some(ControlClick::OpenAll), Some((_, listed))) =>
@@ -367,7 +373,8 @@ impl ManagerWindow
             {
                 if !self.completion.expanded.remove(&category)
                 {
-                    self.completion.expanded.insert(category);
+                    self.completion.expanded.insert(category.clone());
+                    self.completion.just_opened = Some(category);
                 }
             }
             Some(ChecklistAction::List(filter)) =>
@@ -386,6 +393,7 @@ impl ManagerWindow
                 self.completion.region = region;
                 self.completion.grouping = ChecklistGrouping::Category;
                 self.completion.search.clear();
+                self.completion.just_opened.clone_from(&category);
                 self.completion.expanded.extend(category);
             }
             Some(ChecklistAction::ShowRegionOnMap) =>
@@ -476,7 +484,7 @@ impl ManagerWindow
             }
             for row in section.groups.chunks(columns)
             {
-                ui.horizontal(|ui| {
+                let cards = ui.horizontal(|ui| {
                     for group in row
                     {
                         if group_card(ui, width, group, &sign_of(checklist, group), is_open(group))
@@ -487,9 +495,14 @@ impl ManagerWindow
                 });
                 for group in row.iter().filter(|group| return is_open(group))
                 {
+                    let top = ui.cursor().top();
                     if let Some(clicked) = self.group_items(ui, checklist, group)
                     {
                         action = Some(clicked);
+                    }
+                    if self.completion.just_opened.as_ref() == Some(&group.key)
+                    {
+                        bring_into_view(ui, cards.response.rect.y_range(), egui::Rangef::new(top, ui.min_rect().bottom()));
                     }
                 }
             }

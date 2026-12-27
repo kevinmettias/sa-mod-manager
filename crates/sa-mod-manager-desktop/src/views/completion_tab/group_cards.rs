@@ -25,8 +25,13 @@ const KIND_LINE: f32 = 18.0;
 /// Between what is left, what can be done now and what ends.
 const WORDS_GAP: f32 = 9.0;
 
-/// The narrowest card whose name and figures still read well.
-const LEAST_CARD: f32 = 300.0;
+/// The narrowest card whose name and figures still read well. Two of them stand
+/// beside each other in the smallest window.
+const LEAST_CARD: f32 = 270.0;
+
+/// The sizes of a card's name: a long one on a narrow card is written smaller
+/// before any of it is left out.
+const NAME_SIZES: [f32; 3] = [theme::BODY_SIZE, theme::BODY_SIZE - 1.0, theme::BODY_SIZE - 2.0];
 
 /// A card is not made wider than this to have its name in full.
 const MOST_CARD: f32 = 420.0;
@@ -210,7 +215,9 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let count = line(&format!("{} / {}", group.done, group.total), theme::strong_font(ui.style(), theme::BODY_SIZE), ink, 120.0);
     // The name has its line for itself, so that it is seen whole on a narrow card.
     let left = tile.right() + 11.0;
-    let name = line(&group.name, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, name_right - left);
+    let written = |size: f32| return line(&group.name, theme::strong_font(ui.style(), size), colors.text, name_right - left);
+    let whole = NAME_SIZES.into_iter().map(written).find(|name| return !name.elided);
+    let name = whole.unwrap_or_else(|| return written(theme::BODY_SIZE));
     let mut words_right = right - count.size().x;
     painter.galley(pos2(words_right, second_line - count.size().y / 2.0), count, ink);
     if width >= WITH_PERCENT
@@ -305,5 +312,6 @@ mod tests
         let (count, width) = card_columns(vec2(1626.0, 5000.0), 4);
         assert!(count == 4 && width <= MOST_CARD, "a card grows no wider than it needs");
         assert_eq!(card_columns(vec2(200.0, 100.0), 0).0, 1);
+        assert_eq!(card_columns(vec2(587.0, 420.0), 23).0, 2, "the smallest window has two beside each other");
     }
 }

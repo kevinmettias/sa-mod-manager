@@ -356,7 +356,8 @@ impl ManagerWindow
             {
                 self.list_in_checklist(String::new());
                 self.completion.expanded.clear();
-                self.completion.expanded.insert(category);
+                self.completion.expanded.insert(category.clone());
+                self.completion.just_opened = Some(category);
             }
             Goal::Value(address) =>
             {

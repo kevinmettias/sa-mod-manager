@@ -262,6 +262,8 @@ pub(crate) struct CompletionPanelState
     places_asked: Option<PlacesKey>,
     /// The categories whose items are listed.
     pub(crate) expanded: BTreeSet<String>,
+    /// The one that was opened last, until its list was brought into view.
+    pub(crate) just_opened: Option<String>,
     load: PanelLoad<Checklist>,
     /// An item was marked while a read runs that does not know of it.
     is_read_behind_marks: bool,
@@ -380,6 +382,7 @@ impl CompletionPanelState
         self.checklist = None;
         self.error = None;
         self.expanded.clear();
+        self.just_opened = None;
         self.search.clear();
         self.save_marks = SaveMarks::default();
         self.since = SincePanelState::default();

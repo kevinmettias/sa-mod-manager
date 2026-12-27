@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32};
 use super::super::super::window::ManagerWindow;
+use super::super::scroll_fade::show_faded;
 use super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, place_after_move};
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
@@ -67,7 +68,7 @@ impl ManagerWindow
         let enabled: Vec<bool> = entries.iter().map(|entry| return entry.enabled).collect();
         let mut renaming = self.separator_edit.clone();
         let mut landed = None;
-        egui::ScrollArea::vertical().id_salt("mod_order").auto_shrink([false, false]).show(ui, |ui| {
+        show_faded(ui, egui::ScrollArea::vertical().id_salt("mod_order").auto_shrink([false, false]), |ui| {
             ui.spacing_mut().item_spacing.y = ROW_GAP;
             let list_top = ui.cursor().top();
             let mut dividers_at = |ui: &mut egui::Ui, asks: &mut OrderListAsks, is_here: &dyn Fn(usize) -> bool| {

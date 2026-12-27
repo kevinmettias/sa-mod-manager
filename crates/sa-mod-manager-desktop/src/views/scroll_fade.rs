@@ -1,7 +1,7 @@
 //! The soft end of a list that goes on: its rows fade into the page where there is
 //! more above or below, and no row is cut through hard.
 
-use eframe::egui::{self, Color32, Rect, pos2};
+use eframe::egui::{self, Color32, Rect, pos2, vec2};
 use egui::scroll_area::ScrollAreaOutput;
 
 /// How much of the list the fade takes at the most, and it takes no more than is
@@ -25,7 +25,8 @@ pub(super) fn end_exactly(ui: &mut egui::Ui)
 /// Let the rows of a list fade out at the ends where it goes on.
 pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
 {
-    let room = list.inner_rect;
+    // The line around a card lies on the very edge of the list.
+    let room = list.inner_rect.expand2(vec2(1.0, 0.0));
     let page = ui.visuals().panel_fill;
     let [above, below] = fade_heights(list.state.offset.y, list.content_size.y, room.height());
     // The outer edge of each, and where it has faded away.
@@ -36,6 +37,15 @@ pub(super) fn fade_ends<Drawn>(ui: &egui::Ui, list: &ScrollAreaOutput<Drawn>)
             paint_fade(ui.painter(), room, [edge, inner], page);
         }
     }
+}
+
+/// A list that fades out at the ends where it goes on.
+pub(super) fn show_faded<Drawn>(ui: &mut egui::Ui, area: egui::ScrollArea, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> ScrollAreaOutput<Drawn>
+{
+    end_exactly(ui);
+    let list = area.show(ui, draw);
+    fade_ends(ui, &list);
+    return list;
 }
 
 fn paint_fade(painter: &egui::Painter, room: Rect, [edge, inner]: [f32; 2], page: Color32)

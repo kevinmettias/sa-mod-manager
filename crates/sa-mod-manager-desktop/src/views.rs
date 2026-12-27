@@ -116,26 +116,24 @@ impl ManagerWindow
             UiTab::Content => self.content_panel(ui),
             UiTab::Mods => self.mods_panel(ui),
             other => {
-                egui::ScrollArea::vertical()
-                    .id_salt("detail_scroll")
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        // Long lines are hard to read, however wide the window is.
-                        let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Game);
-                        let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
-                        ui.set_max_width(ui.available_width().min(widest));
-                        match other {
-                        UiTab::Loader => self.folder_loader_panel(ui),
-                        UiTab::Import => self.import_panel(ui),
-                        UiTab::Run => self.run_panel(ui),
-                        UiTab::Telemetry => self.telemetry_panel(ui),
-                        UiTab::Health => self.health_panel(ui),
-                        UiTab::Saves => self.saves_panel(ui),
-                        UiTab::Game => self.game_panel(ui),
-                        // Overview, plus the retired Profiles tab, land here.
-                        _ => self.home_panel(ui),
-                        }
-                    });
+                let area = egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]);
+                self::scroll_fade::show_faded(ui, area, |ui| {
+                    // Long lines are hard to read, however wide the window is.
+                    let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Game);
+                    let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
+                    ui.set_max_width(ui.available_width().min(widest));
+                    match other {
+                    UiTab::Loader => self.folder_loader_panel(ui),
+                    UiTab::Import => self.import_panel(ui),
+                    UiTab::Run => self.run_panel(ui),
+                    UiTab::Telemetry => self.telemetry_panel(ui),
+                    UiTab::Health => self.health_panel(ui),
+                    UiTab::Saves => self.saves_panel(ui),
+                    UiTab::Game => self.game_panel(ui),
+                    // Overview, plus the retired Profiles tab, land here.
+                    _ => self.home_panel(ui),
+                    }
+                });
             }
         }
     }
