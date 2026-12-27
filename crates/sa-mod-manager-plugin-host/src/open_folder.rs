@@ -1,0 +1,128 @@
+//! The folder a module may read, with files laid over it that lie elsewhere. A
+//! module then sees a game folder as a run leaves it, and nobody has to copy
+//! the files first.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+/// Files that a module finds in its folder although they lie elsewhere. The
+/// host chooses them, so they need not be inside the folder.
+#[derive(Clone, Debug, Default)]
+pub struct LaidOver
+{
+    /// By their place in lower case: Windows takes both spellings for one file.
+    files: BTreeMap<String, LaidFile>,
+}
+
+#[derive(Clone, Debug)]
+struct LaidFile
+{
+    /// The place as it is written, with `/` between folders.
+    place: String,
+    source: PathBuf,
+}
+
+/// What is laid directly into a folder: a file, or a folder that holds some.
+pub(crate) enum LaidEntry<'a>
+{
+    File(&'a Path),
+    Folder,
+}
+
+impl LaidOver
+{
+    /// Lay a file over `place`, a path below the folder with `/` between its
+    /// parts.
+    pub fn lay(&mut self, place: &str, source: PathBuf)
+    {
+        self.files.insert(place.to_lowercase(), LaidFile { place: place.to_string(), source });
+    }
+
+    pub(crate) fn source_of(&self, place: &str) -> Option<&Path>
+    {
+        return self.files.get(&place.to_lowercase()).map(|file| return file.source.as_path());
+    }
+
+    /// The names laid directly into this folder, each once.
+    pub(crate) fn entries_of(&self, folder: &str) -> Vec<(&str, LaidEntry<'_>)>
+    {
+        let is_root = folder.is_empty() || folder == ".";
+        let within = if is_root { String::new() } else { format!("{}/", folder.to_lowercase()) };
+        let depth = within.matches('/').count();
+        let inside = self.files.range(within.clone()..).take_while(|(place, _)| return place.starts_with(&within));
+        let mut entries: BTreeMap<String, (&str, LaidEntry<'_>)> = BTreeMap::new();
+        for (_, file) in inside
+        {
+            let mut parts = file.place.split('/').skip(depth);
+            let Some(name) = parts.next() else
+            {
+                continue;
+            };
+            let entry = if parts.next().is_some() { LaidEntry::Folder } else { LaidEntry::File(&file.source) };
+            entries.entry(name.to_lowercase()).or_insert((name, entry));
+        }
+        return entries.into_values().collect();
+    }
+}
+
+/// The folder opened for one call.
+#[derive(Clone, Copy, Debug)]
+pub struct ReadableFolder<'a>
+{
+    root: &'a Path,
+    laid_over: Option<&'a LaidOver>,
+}
+
+impl<'a> ReadableFolder<'a>
+{
+    /// The folder as it is.
+    pub fn plain(root: &'a Path) -> Self
+    {
+        return Self { root, laid_over: None };
+    }
+
+    /// The folder with these files in it.
+    pub fn with(root: &'a Path, laid_over: &'a LaidOver) -> Self
+    {
+        return Self { root, laid_over: Some(laid_over) };
+    }
+
+    pub(crate) fn opened(self) -> OpenFolder
+    {
+        return OpenFolder { root: self.root.canonicalize().ok(), laid_over: self.laid_over.cloned().unwrap_or_default() };
+    }
+}
+
+/// The same while a module runs.
+pub(crate) struct OpenFolder
+{
+    /// Nothing for a folder that is not there: a module then finds no file.
+    pub(crate) root: Option<PathBuf>,
+    pub(crate) laid_over: LaidOver,
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn what_is_laid_into_a_folder_is_listed_once_by_the_name_it_has()
+    {
+        let mut laid = LaidOver::default();
+        for place in ["CLEO.asi", "CLEO/fxt/a.fxt", "CLEO/fxt/b.fxt", "cleo/Script.cs", "modloader/x/y.dff"]
+        {
+            laid.lay(place, PathBuf::from("elsewhere").join(place));
+        }
+        let listed = |folder: &str| {
+            let entries = laid.entries_of(folder).into_iter();
+            return entries.map(|(name, entry)| return (name, matches!(entry, LaidEntry::Folder))).collect::<Vec<_>>();
+        };
+        assert_eq!(listed("."), [("CLEO", true), ("CLEO.asi", false), ("modloader", true)]);
+        assert_eq!(listed("cleo"), [("fxt", true), ("Script.cs", false)]);
+        assert_eq!(listed("CLEO/FXT"), [("a.fxt", false), ("b.fxt", false)]);
+        assert!(listed("cle").is_empty(), "the beginning of a name is no folder");
+        assert_eq!(laid.source_of("cleo.ASI"), Some(Path::new("elsewhere").join("CLEO.asi").as_path()));
+        assert_eq!(laid.source_of("CLEO"), None);
+    }
+}

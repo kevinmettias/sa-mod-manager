@@ -43,6 +43,7 @@ impl ManagerWindow
             self.bootstrap_components(ui);
         });
         card_group(ui, "Kept and can be brought back", |ui| {
+            self.loader_files_card(ui);
             fold_card(Icon::Remove, "Trash", "Removed mods, old runs and backups").show(ui, |ui| self.trash_panel(ui));
             fold_card(Icon::Copy, "State backups", "Copies of the manager's own records").show(ui, |ui| self.state_backups_panel(ui));
             self.health_save_sets_panel(ui);
@@ -111,15 +112,15 @@ impl ManagerWindow
         let loader_rules = crate::planning::LoaderRules::of_game(&self.game_root());
         titled_card(ui, Icon::Health, "Look closer", |ui| {
             tool_line(ui, "Game folder", |ui| {
-                if ui.button("Verify bootstrap").on_hover_text("Check the programs and loaders that have to be there").clicked()
+                if ui.button("Check the programs").on_hover_text("Whether the programs and loaders are there that the game needs").clicked()
                 {
                     self.refresh_bootstrap();
                 }
-                if ui.button("Create baseline").on_hover_text("Write down how the game folder looks now").clicked()
+                if ui.button("Remember it as it is").on_hover_text("Write down how the game folder looks now (`baseline create`)").clicked()
                 {
                     self.create_baseline_now();
                 }
-                if ui.button("Check baseline").on_hover_text("Compare the game folder with what was written down").clicked()
+                if ui.button("What changed since").on_hover_text("Compare the game folder with what was written down").clicked()
                 {
                     self.check_baseline_now();
                 }
@@ -130,17 +131,22 @@ impl ManagerWindow
             }
             if let Some(report) = &self.bootstrap_report
             {
-                told(ui, &format!("Bootstrap: {} required missing, {} optional missing", report.errors, report.warnings));
+                told(ui, &match (report.errors, report.warnings)
+                {
+                    (0, 0) => "Every program and loader is there.".to_string(),
+                    (0, optional) => format!("What the game needs is there; {optional} of the optional loaders are not."),
+                    (needed, _) => format!("{needed} of the programs and loaders that the game needs are missing."),
+                });
             }
             tool_line(ui, "Clean up", |ui| {
-                if ui.button("Collect old runs").on_hover_text("Prune old journals/backups into restorable trash").clicked()
+                if ui.button("Old runs").on_hover_text("Move the records and copies of old runs to the trash, from where they can be brought back").clicked()
                 {
                     self.collect_old_runs();
                 }
                 if let Some(profiles) = loader_rules.profiles()
                     && ui
-                        .button(format!("Prune {loader_label} profiles"))
-                        .on_hover_text(format!("Journaled removal of stale {} sections", profiles.managed_sections()))
+                        .button(format!("Unused {loader_label} profiles"))
+                        .on_hover_text(format!("Take out the {} sections that no profile uses any more", profiles.managed_sections()))
                         .clicked()
                 {
                     self.request_prune_folder_loader();
@@ -161,7 +167,7 @@ impl ManagerWindow
             });
             tool_line(ui, "This profile", |ui| {
                 if ui
-                    .button("Export experiment record")
+                    .button("Save a record…")
                     .on_hover_text(
                         "Write a portable record of this profile's identity, environment recipe, \
                          bound save revision and mod source hashes, with a digest",
@@ -171,7 +177,7 @@ impl ManagerWindow
                     self.export_experiment_record();
                 }
                 if ui
-                    .button("Verify experiment record")
+                    .button("Compare with a record…")
                     .on_hover_text("Compare a saved record with the environment currently on disk")
                     .clicked()
                 {
@@ -189,7 +195,7 @@ impl ManagerWindow
             return;
         };
         let state = format!("{} checked", report.checks.len());
-        fold_card(Icon::Game, "Bootstrap components", &state).show(ui, |ui| {
+        fold_card(Icon::Game, "Programs and loaders", &state).show(ui, |ui| {
             let colors = colors(ui);
             for check in &report.checks
             {
@@ -215,9 +221,8 @@ impl ManagerWindow
         };
         if let Some(run) = &report.last_run
         {
-            let seconds = run.duration_ms.unwrap_or(0).checked_div(1000).unwrap_or(0);
             let code = run.exit_code.map(|code| return format!(", exit code {code}")).unwrap_or_default();
-            told(ui, &format!("Last run: {}{code}, {seconds} seconds ({})", run.result, run.txid));
+            told(ui, &format!("Last run: {}{code} ({})", run.result, run.txid));
         }
         if let Some(journal) = &report.latest_journal
         {

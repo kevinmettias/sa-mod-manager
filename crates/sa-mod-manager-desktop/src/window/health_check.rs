@@ -4,7 +4,7 @@
 use eframe::egui;
 use super::ManagerWindow;
 use super::panel_load::PanelLoad;
-use crate::prelude::{DoctorReport, collect_doctor_report};
+use crate::prelude::{BootstrapInstallStatus, DoctorReport, collect_bootstrap_installs, collect_doctor_report};
 
 /// Every check answers the same question, so one revision is enough:
 /// `look_again` is what makes the next one start.
@@ -15,8 +15,10 @@ pub(crate) struct HealthCheck
 {
     /// The game folder and the profile the report is about.
     subject: Option<[String; 2]>,
-    load: PanelLoad<DoctorReport>,
+    load: PanelLoad<(DoctorReport, Vec<BootstrapInstallStatus>)>,
     failure: Option<String>,
+    /// The loader files that were put into the game folder, by their mod.
+    loader_installs: Vec<BootstrapInstallStatus>,
 }
 
 impl HealthCheck
@@ -24,6 +26,11 @@ impl HealthCheck
     pub(crate) fn is_running(&self) -> bool
     {
         return self.load.is_running();
+    }
+
+    pub(crate) fn loader_installs(&self) -> &[BootstrapInstallStatus]
+    {
+        return &self.loader_installs;
     }
 
     /// Why the last check came to nothing.
@@ -59,9 +66,10 @@ impl ManagerWindow
         }
         match self.health_check.load.take_finished()
         {
-            Some(Ok(report)) =>
+            Some(Ok((report, loader_installs))) =>
             {
                 self.doctor = Some(report);
+                self.health_check.loader_installs = loader_installs;
                 self.health_check.failure = None;
             }
             Some(Err(reason)) =>
@@ -73,7 +81,8 @@ impl ManagerWindow
         }
         let game_root = self.game_root();
         self.health_check.load.start_if_behind(context, REVISION, move || {
-            return collect_doctor_report(&game_root).map_err(|error| return error.to_string());
+            let report = collect_doctor_report(&game_root).map_err(|error| return error.to_string())?;
+            return Ok((report, collect_bootstrap_installs(&game_root)));
         });
     }
 }

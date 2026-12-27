@@ -36,6 +36,7 @@ pub(super) fn collect_environment_deployment_findings(
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
+            install_from: None,
             suggested_fix: Some("environment build".to_string()),
         });
         return;
@@ -58,6 +59,7 @@ pub(super) fn collect_environment_deployment_findings(
             .to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
+            install_from: None,
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
@@ -71,6 +73,7 @@ pub(super) fn collect_environment_deployment_findings(
             detail: "the game's large read-only assets (archives, models, audio) are hardlinked to the install rather than copied; files the game writes are copies. `environment rebuild --copy` makes a full copy".to_string(),
             evidence: vec![status.environment_root.clone()],
             suppressed: false,
+            install_from: None,
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
@@ -88,6 +91,7 @@ pub(super) fn collect_environment_deployment_findings(
                 .to_string(),
             evidence: vec![status.environment_root],
             suppressed: false,
+            install_from: None,
             suggested_fix: Some("environment rebuild".to_string()),
         });
     }
@@ -146,6 +150,7 @@ pub(super) fn report_environment_session_as_last_run(report: &mut DoctorReport)
         ),
         evidence: vec![session.session_id.clone()],
         suppressed: false,
+        install_from: None,
         suggested_fix: if succeeded
         {
             None

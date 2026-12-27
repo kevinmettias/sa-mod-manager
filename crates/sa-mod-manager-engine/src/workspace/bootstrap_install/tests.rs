@@ -11,6 +11,7 @@ use crate::prelude::unix_now;
 use std::env;
 
 mod round_trips;
+mod completion;
 mod read_only_files;
 mod protected_files;
 mod destination_conflicts;

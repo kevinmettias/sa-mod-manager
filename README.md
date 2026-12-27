@@ -173,6 +173,11 @@ offers and how a game's package describes its saves, checklist and map.
 
 The current development branch adds SA-specific capabilities on top of the existing install model:
 
+`doctor` and the Health page look at the game as it is while the active profile is played: a file
+that its mods bring counts as there. They also read which libraries each plugin needs, and name a
+plugin that Windows will skip because one is missing. Where a mod in the library has that file, the
+Health page installs it after a question, and takes it out again.
+
 ```powershell
 # Read-only health report (logs, CLEO, bootstrap, ModLoader priorities, last run)
 cargo run -- doctor --game "F:\SteamLibrary\steamapps\common\Grand Theft Auto San Andreas"
@@ -346,7 +351,7 @@ cargo run -- adopt --merge --apply --profile save-july-2026
 cargo run -- bootstrap verify
 cargo run -- bootstrap verify --learn
 cargo run -- bootstrap-plan <profile>            # runtime files a run skips, with source/destination/state
-cargo run -- bootstrap-install <mod-id> --dry-run  # reversible runtime layer install
+cargo run -- bootstrap-install <mod-id> --dry-run  # reversible runtime layer install; run again, it adds what is missing
 cargo run -- bootstrap-uninstall <mod-id>          # restore/remove what it installed
 cargo run -- bootstrap-status                  # recorded runtime installs and their health
 

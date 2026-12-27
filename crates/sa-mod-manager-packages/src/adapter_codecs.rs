@@ -14,6 +14,7 @@ use crate::world_map::{MapImage, MarkerPosition, NamedArea};
 use crate::prelude::{AppError, CodecId, Path};
 use sa_mod_manager_plugin_contract::{CodecOperation, decode_hex, encode_hex};
 use sa_mod_manager_plugin_host::Codec;
+pub use sa_mod_manager_plugin_host::{LaidOver, ReadableFolder};
 
 /// The codecs of one package and of the packages it depends on.
 #[derive(Clone, Debug, Default)]
@@ -159,7 +160,19 @@ impl CodecSet
         payload: &serde_json::Value,
     ) -> Result<serde_json::Value, AppError>
     {
-        return sandbox::invoke_plugin(plugin, install_root, operation, payload);
+        return sandbox::invoke_plugin(plugin, ReadableFolder::plain(install_root), operation, payload);
+    }
+
+    /// The same about a folder that has files laid over it: a game as it is
+    /// during a run.
+    pub fn invoke_plugin_in(
+        plugin: &ExternalPluginSpec,
+        folder: ReadableFolder<'_>,
+        operation: &str,
+        payload: &serde_json::Value,
+    ) -> Result<serde_json::Value, AppError>
+    {
+        return sandbox::invoke_plugin(plugin, folder, operation, payload);
     }
 
     /// Bytes as a plugin's request holds them.

@@ -3,7 +3,7 @@
 use crate::package_store::ExternalPluginSpec;
 use crate::world_map::roads::{Road, RoadKind};
 use crate::world_map::{MapImage, MarkerPosition, NamedArea};
-use crate::prelude::{AppError, Path};
+use crate::prelude::AppError;
 use sa_mod_manager_plugin_host as host;
 
 pub(super) fn failure(error: host::PluginError) -> AppError
@@ -50,16 +50,16 @@ pub(super) fn roads(roads: Vec<host::Road>) -> Vec<Road>
 
 pub(super) fn invoke_plugin(
     plugin: &ExternalPluginSpec,
-    install_root: &Path,
+    folder: host::ReadableFolder<'_>,
     operation: &str,
     payload: &serde_json::Value,
 ) -> Result<serde_json::Value, AppError>
 {
-    return host::invoke_plugin(
+    return host::invoke_plugin_in(
         plugin.id.as_str(),
         &plugin.module_path,
         &plugin.contract,
-        install_root,
+        folder,
         operation,
         &crate::published_names::with_first_request_names(payload),
     )

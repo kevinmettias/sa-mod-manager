@@ -84,6 +84,7 @@ mod provenance;
 pub(crate) mod readme_scan;
 mod review_queue;
 mod rules;
+mod plugin_libraries;
 mod run_plan;
 mod runtime_bridge;
 mod save_facts;
@@ -142,7 +143,7 @@ pub use bootstrap::BootstrapReport;
 pub use bootstrap_plan::collect_bootstrap_plan;
 pub use review_queue::collect_review_queue;
 pub use bootstrap_install::{
-    collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
+    BootstrapInstallReport, BootstrapInstallStatus, collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
 };
 pub use dev_link::{
     DevLinkRequest, collect_local_packages, link_dev_folder,

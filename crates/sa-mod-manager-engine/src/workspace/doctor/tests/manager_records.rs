@@ -74,15 +74,20 @@ fn doctor_warns_about_a_missing_in_place_package_source()
     )
     .expect("write fixture");
 
-    let report = collect_doctor_report(&root).expect("doctor report");
-    let finding = report
-        .findings
-        .iter()
-        .find(|finding| finding.id == "local-packages.devmod.source-missing")
-        .expect("a missing in-place source is reported");
-    assert_eq!(finding.severity, Severity::Warning);
+    let told = || {
+        let report = collect_doctor_report(&root).expect("doctor report");
+        let finding = report.findings.into_iter().find(|finding| finding.id == "local-packages.devmod.source-missing");
+        return finding.expect("a missing in-place source is reported");
+    };
+    let finding = told();
+    assert_eq!(finding.severity, Severity::Info, "the profile does not use it");
     assert!(finding.evidence.iter().any(|evidence| evidence.contains("gone")));
-    assert!(report.summary.warnings >= 1);
+    fs::write(
+        profiles.join("default.json"),
+        r#"{"version":1,"name":"default","mods":[{"id":"devmod","enabled":true,"load_order":100,"config":"x"}]}"#,
+    )
+    .expect("write fixture");
+    assert_eq!(told().severity, Severity::Warning, "a run of the profile goes without it");
     remove_fixture(&root);
 }
 

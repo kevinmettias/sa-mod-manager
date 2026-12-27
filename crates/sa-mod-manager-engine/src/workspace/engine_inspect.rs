@@ -204,13 +204,13 @@ fn inspect_pe(bytes: &[u8], path: &Path, file_bytes: u64) -> Result<EngineImage,
     });
 }
 
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
+pub(super) fn u32_at(bytes: &[u8], offset: usize) -> Option<u32>
 {
     let field = bytes.get(offset..)?.first_chunk::<U32_BYTES>()?;
     return Some(u32::from_le_bytes(*field));
 }
 
-fn u16_at(bytes: &[u8], offset: usize) -> Option<u16>
+pub(super) fn u16_at(bytes: &[u8], offset: usize) -> Option<u16>
 {
     let field = bytes.get(offset..)?.first_chunk::<U16_BYTES>()?;
     return Some(u16::from_le_bytes(*field));

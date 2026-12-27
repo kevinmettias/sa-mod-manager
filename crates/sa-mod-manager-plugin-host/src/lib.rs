@@ -12,7 +12,7 @@
 use sa_mod_manager_plugin_contract::{
     MAX_FAILURE_BYTES, MAX_MODULE_BYTES, MODULE_CONTRACT, module_exports, request, unpack_range,
 };
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use wasmi::{Instance, Linker, Memory, Module, Store, TrapCode, TypedFunc};
 
 mod codec;
@@ -21,11 +21,14 @@ mod host_calls;
 mod limits;
 mod map_image;
 mod module_check;
+mod open_folder;
 
 pub use codec::{Codec, MapImage, MarkerPosition, NamedArea, Road, RoadKind};
 pub use module_check::check_module;
+pub use open_folder::{LaidOver, ReadableFolder};
 
 use limits::{MAX_MEMORY_BYTES, OperationLimits, SandboxLimiter, megabytes};
+use open_folder::OpenFolder;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PluginError
@@ -63,7 +66,7 @@ const FAILURE_FUEL: u64 = 10_000_000;
 
 struct SandboxHost
 {
-    install_root: Option<PathBuf>,
+    folder: OpenFolder,
     limiter: SandboxLimiter,
 }
 
@@ -91,7 +94,7 @@ struct ModuleCall<'a>
 {
     label: &'a str,
     operation: &'a str,
-    install_root: &'a Path,
+    folder: ReadableFolder<'a>,
     input: &'a str,
 }
 
@@ -110,6 +113,23 @@ pub fn invoke_plugin(
     module_path: &Path,
     contract: &str,
     install_root: &Path,
+    operation: &str,
+    payload: &serde_json::Value,
+) -> Result<serde_json::Value, PluginError>
+{
+    return invoke_plugin_in(plugin_id, module_path, contract, ReadableFolder::plain(install_root), operation, payload);
+}
+
+/// The same about a folder that has files laid over it.
+///
+/// # Errors
+///
+/// When the module cannot run, or answers with something that is not JSON.
+pub fn invoke_plugin_in(
+    plugin_id: &str,
+    module_path: &Path,
+    contract: &str,
+    folder: ReadableFolder<'_>,
     operation: &str,
     payload: &serde_json::Value,
 ) -> Result<serde_json::Value, PluginError>
@@ -134,7 +154,7 @@ pub fn invoke_plugin(
         ModuleCall {
             label: &label,
             operation,
-            install_root,
+            folder,
             input: &input,
         },
     )?;
@@ -249,12 +269,12 @@ fn execute_wasm_module_on_stack(
     call: ModuleCall<'_>,
 ) -> Result<ModuleRun, PluginError>
 {
-    let ModuleCall { label, operation, install_root, input } = call;
+    let ModuleCall { label, operation, folder, input } = call;
     let limits = OperationLimits::for_operation(operation);
     let mut store = Store::new(
         module.engine(),
         SandboxHost {
-            install_root: install_root.canonicalize().ok(),
+            folder: folder.opened(),
             limiter: SandboxLimiter::new(limits),
         },
     );

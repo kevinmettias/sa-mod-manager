@@ -84,10 +84,11 @@ pub(super) fn report_unreferenced_library_folders(
         "library",
         "library.unreferenced",
         Severity::Info,
-        &format!(
-            "{} library folder(s) have no import manifest or mod config",
-            incomplete.len()
-        ),
+        &match incomplete.as_slice()
+        {
+            [only] => format!("The library has no record of its folder {only}"),
+            several => format!("The library has no record of {} of its folders", several.len()),
+        },
     )
     .detail("A failed import can leave content here; nothing deploys it. Re-import the package to use it, or remove the folder.")
     .evidence(incomplete.iter().take(EVIDENCE_LIMIT).cloned().collect())
@@ -128,7 +129,7 @@ pub(super) fn report_unreadable_state_files(game_root: &Path, mut unreadable: Ve
         "state",
         "state.unreadable",
         Severity::Warning,
-        &format!("{} profile or mod config file(s) cannot be read", unreadable.len()),
+        &if unreadable.len() == 1 { "A profile or mod file cannot be read".to_string() } else { format!("{} profile or mod files cannot be read", unreadable.len()) },
     )
     .detail("A file that does not parse breaks every command that reads it.")
     .fix("Restore it with `trash list` / `backup list`, or repair the JSON by hand.")

@@ -8,6 +8,7 @@ mod fetch;
 pub(crate) use self::builtin_catalog::builtin_dependencies;
 pub use self::user_catalog::{dependency_catalog, write_catalog_template};
 pub use self::detection::collect_dependency_status;
+pub(crate) use self::detection::collect_dependency_status_with;
 pub use self::fetch::{DependencyFetch, fetch_dependency};
 
 /// A dependency in the catalog: detection rules plus optional fetch source.

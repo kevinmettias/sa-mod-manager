@@ -4,22 +4,26 @@ use eframe::egui;
 use super::super::super::window::ManagerWindow;
 use super::super::chips::{choice, toggle};
 use super::super::icons::{ICON_SIDE, Icon};
-use super::super::page_parts::{fold_card, told};
+use super::super::page_parts::{FoldCommand, fold_card, told};
 use crate::prelude::{Finding, Severity};
 use crate::theme::colors;
 
 /// The severities, the worst first, each with the word for several of them.
 const SEVERITIES: [(Severity, &str); 3] = [(Severity::Error, "Errors"), (Severity::Warning, "Warnings"), (Severity::Info, "Notes")];
 
-/// The findings to list: the worst first, and each kind in the order it was found.
+/// The findings to list: the worst first, of those the ones that can be mended
+/// here, and otherwise in the order they were found.
 fn listed(findings: &[Finding], only: Option<Severity>, with_suppressed: bool) -> Vec<&Finding>
 {
-    return SEVERITIES
+    let mut listed: Vec<&Finding> = SEVERITIES
         .iter()
         .filter(|(severity, _)| return only.is_none_or(|only| return only == *severity))
         .flat_map(|(severity, _)| return findings.iter().filter(|finding| return finding.severity == *severity))
         .filter(|finding| return with_suppressed || !finding.suppressed)
         .collect();
+    let rank = |finding: &Finding| return SEVERITIES.iter().position(|(severity, _)| return *severity == finding.severity);
+    listed.sort_by_key(|finding| return (rank(finding), finding.install_from.is_none()));
+    return listed;
 }
 
 impl ManagerWindow
@@ -55,18 +59,30 @@ impl ManagerWindow
         {
             told(ui, if all == 0 { "Everything looks right." } else { "None of this kind." });
         }
+        let mut installed = None;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             for (place, finding) in findings.into_iter().enumerate()
             {
-                finding_card(ui, finding, &format!("{} {place}", finding.id));
+                let source = finding.install_from.as_deref().map(|mod_id| return self.title_of_mod(mod_id));
+                if finding_card(ui, finding, source.as_deref(), &format!("{} {place}", finding.id))
+                {
+                    installed.clone_from(&finding.install_from);
+                }
             }
         });
+        if let Some(mod_id) = installed
+        {
+            self.request_install_loader_files(&mod_id);
+        }
     }
 }
 
-fn finding_card(ui: &mut egui::Ui, finding: &Finding, key: &str)
+/// Show one finding. `source` names the mod whose files mend it; whether they are
+/// asked for is the answer.
+fn finding_card(ui: &mut egui::Ui, finding: &Finding, source: Option<&str>, key: &str) -> bool
 {
+    let mut is_asked_for = false;
     let colors = colors(ui);
     let (icon, color) = match finding.severity
     {
@@ -74,7 +90,11 @@ fn finding_card(ui: &mut egui::Ui, finding: &Finding, key: &str)
         Severity::Warning => (Icon::Warning, colors.warning),
         Severity::Info => (Icon::Flag, colors.muted),
     };
-    fold_card(icon, &finding.title, &finding.detail).keyed(key).colored(color).show(ui, |ui| {
+    let about = source.map(|source| {
+        return format!("Put what is missing into the game folder, from {source}. You are asked first, and it can be taken out again.");
+    });
+    let command = about.as_deref().map(|about| return FoldCommand { icon: Icon::Import, label: "Install…", about, is_asked: &mut is_asked_for });
+    fold_card(icon, &finding.title, &finding.detail).keyed(key).colored(color).commanded(command).show(ui, |ui| {
         ui.add(egui::Label::new(&finding.detail).wrap());
         for evidence in &finding.evidence
         {
@@ -88,6 +108,7 @@ fn finding_card(ui: &mut egui::Ui, finding: &Finding, key: &str)
             });
         }
     });
+    return is_asked_for;
 }
 
 #[cfg(test)]
@@ -106,6 +127,7 @@ mod tests
             evidence: Vec::new(),
             suppressed,
             suggested_fix: None,
+            install_from: None,
         };
     }
 
@@ -122,5 +144,8 @@ mod tests
         assert_eq!(names(None, false), ["error", "warning", "note"]);
         assert_eq!(names(None, true), ["put aside", "error", "warning", "note"]);
         assert_eq!(names(Some(Severity::Warning), true), ["warning"]);
+        let [first, second] = ["found first", "can be mended"].map(|id| return finding(id, Severity::Warning, false));
+        let findings = [first, Finding { install_from: Some("essentials".to_string()), ..second }];
+        assert_eq!(listed(&findings, None, false).first().map(|finding| return finding.id.as_str()), Some("can be mended"));
     }
 }

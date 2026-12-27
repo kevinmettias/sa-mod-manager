@@ -32,16 +32,15 @@ fn a_runtime_loader_hint_names_bootstrap_install_not_prepare_run()
         &root,
         &[("scripthookv".to_string(), "ScriptHookV.dll".to_string())],
     );
-    assert!(hint.contains("already enabled"), "{hint}");
-    assert!(hint.contains("prepare-run"), "{hint}");
-    assert!(!hint.contains("enable it in the profile"), "{hint}");
+    assert!(hint.contains("is on in this profile"), "{hint}");
+    assert!(!hint.contains("turn that mod on"), "{hint}");
     assert!(!hint.contains("bootstrap-install"), "{hint}");
 
     let hint = provider_hint(
         &root,
         &[("other_mod".to_string(), "ScriptHookV.dll".to_string())],
     );
-    assert!(hint.contains("enable it in the profile"), "{hint}");
+    assert!(hint.contains("turn that mod on in the profile"), "{hint}");
     remove_fixture(&root);
 }
 
@@ -150,13 +149,9 @@ fn doctor_reports_missing_runtime_layer_files_for_the_active_profile()
     crate::prelude::write_profile_json(&root, &profile).fixture("write profile");
 
     let report = collect_doctor_report(&root).fixture("doctor");
-    assert!(
-        report
-            .findings
-            .iter()
-            .any(|finding| finding.id == "runtime-layer-missing"),
-        "a missing runtime file is reported"
-    );
+    let missing = report.findings.iter().find(|finding| finding.id == "runtime-layer-missing").fixture("a missing runtime file is reported");
+    assert_eq!(missing.title, "d3d9.dll is not in the game folder");
+    assert_eq!(missing.install_from.as_deref(), Some("m"), "the window offers to install it from there");
     assert!(
         report.summary.warnings >= 1,
         "the summary counts findings appended after the adapter report: {:?}",
@@ -171,6 +166,7 @@ fn doctor_reports_missing_runtime_layer_files_for_the_active_profile()
         detail: String::new(),
         evidence: Vec::new(),
         suppressed: false,
+        install_from: None,
         suggested_fix: None,
     }];
     collect_runtime_layer_findings(&root, &root, &mut seeded);
@@ -180,6 +176,7 @@ fn doctor_reports_missing_runtime_layer_files_for_the_active_profile()
             .any(|finding| finding.id == "runtime-layer-missing"),
         "a file another finding already names is not repeated"
     );
+    assert_eq!(seeded.first().and_then(|finding| return finding.install_from.as_deref()), Some("m"), "but that finding says where it is");
 
     fs::write(root.join("d3d9.dll"), b"proxy").fixture("install fixture");
     let report = collect_doctor_report(&root).fixture("doctor again");

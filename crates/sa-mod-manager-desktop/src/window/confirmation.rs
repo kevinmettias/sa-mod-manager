@@ -24,6 +24,8 @@ pub(crate) enum ConfirmAction
     RestoreStateBackup(String),
     EmptyTrash,
     RecoverInstall,
+    InstallLoaderFiles(String),
+    TakeOutLoaderFiles(String),
     RollbackMod { mod_id: String, key: String },
     RollbackUpdateBatch(String),
     DetectUpdateSources,
@@ -60,6 +62,8 @@ impl ManagerWindow
             ConfirmAction::RestoreStateBackup(id) => self.restore_state_backup_now(&id),
             ConfirmAction::EmptyTrash => self.empty_trash_now(),
             ConfirmAction::RecoverInstall => self.recover_install_now(),
+            ConfirmAction::InstallLoaderFiles(mod_id) => self.install_loader_files(&mod_id),
+            ConfirmAction::TakeOutLoaderFiles(mod_id) => self.take_out_loader_files(&mod_id),
             ConfirmAction::RollbackMod { mod_id, key } => {
                 self.rollback_mod_now(&mod_id, &key)
             }

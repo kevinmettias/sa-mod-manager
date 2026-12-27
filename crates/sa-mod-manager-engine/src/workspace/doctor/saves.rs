@@ -66,6 +66,7 @@ pub(super) fn collect_bound_save_set_findings(
         ),
         evidence: vec![set, active.to_string()],
         suppressed: false,
+        install_from: None,
         suggested_fix: Some("saves set bind".to_string()),
     });
 }
@@ -155,6 +156,7 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
             ),
             evidence: missing_artifacts,
             suppressed: false,
+            install_from: None,
             suggested_fix: Some("saves set link".to_string()),
         });
     }
@@ -174,6 +176,7 @@ pub(super) fn collect_save_set_findings(game_root: &Path, findings: &mut Vec<Fin
         ),
         evidence: damaged,
         suppressed: false,
+        install_from: None,
         suggested_fix: Some("saves set capture".to_string()),
     });
 }
@@ -273,6 +276,7 @@ pub(super) fn collect_save_session_findings(game_root: &Path, findings: &mut Vec
             .map(|root| root.path.clone())
             .collect(),
         suppressed: false,
+        install_from: None,
         suggested_fix: Some("saves session recover".to_string()),
     });
 }
@@ -345,7 +349,7 @@ pub(super) fn collect_save_findings(game_root: &Path, findings: &mut Vec<Finding
         "saves",
         "saves.found",
         Severity::Info,
-        &format!("{} save file(s) found", saves.len()),
+        &if saves.len() == 1 { "1 save found".to_string() } else { format!("{} saves found", saves.len()) },
     )
     .detail(root.display().to_string())
     .push(findings);

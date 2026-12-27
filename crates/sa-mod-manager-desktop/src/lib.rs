@@ -106,6 +106,7 @@ mod prelude
         single_value_patch_document, clear_step_choice, set_step_choice, apply_step_suggestions,
         suggest_step_choices, ManualStepTarget, ManualStepTargetReport, ProviderDifference, BaselineDiff,
         create_baseline, diff_baseline, protected_target_kind_for_context, is_documentation_target,
+        BootstrapInstallReport, BootstrapInstallStatus, collect_bootstrap_installs, install_bootstrap, uninstall_bootstrap,
         collect_adopt_report, collect_bootstrap_report, collect_doctor_report, copy_profile, apply_load_order,
         LoadOrderReport, AddProfilePatch, add_profile_patch, clear_profile_patches, PatchMerge,
         list_profile_patches, merge_patch_document, create_profile, delete_profile, DifferenceDetail,

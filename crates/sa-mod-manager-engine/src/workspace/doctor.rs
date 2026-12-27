@@ -14,6 +14,7 @@ mod diagnosis;
 mod package_checks;
 mod wire_findings;
 mod last_run;
+mod run_content;
 
 pub use self::report::{Severity, Finding, DoctorReport};
 use self::report::{DoctorReportSeed, summarize_findings};
@@ -56,6 +57,7 @@ use self::package_checks::{
 use self::wire_findings::tool_findings;
 pub use self::last_run::print_last_run;
 use self::last_run::{collect_run_findings, MAX_LOG_TAIL_BYTES};
+use self::run_content::RunContent;
 
 /// How many sample items each kind of finding lists as evidence.
 const EVIDENCE_LIMIT: usize = 5;
@@ -68,7 +70,8 @@ pub fn collect_doctor_report(game_root: &Path) -> Result<DoctorReport, AppError>
 {
     let runtime_root = environment_runtime_root(game_root)
         .unwrap_or_else(|| game_root.to_path_buf());
-    let mut report = collect_adapter_doctor_report(game_root, &runtime_root)?;
+    let run = RunContent::of_active_profile(game_root);
+    let mut report = collect_adapter_doctor_report(game_root, &runtime_root, &run)?;
     // Adapter-independent: a broken in-place package is a health problem for
     // any game, and the development loop depends on the source folder existing.
     let mut findings = Vec::new();
@@ -133,6 +136,7 @@ pub(super) fn imported_provider_hint(game_root: &Path, names: &[&str]) -> Option
 fn collect_adapter_doctor_report(
     game_root: &Path,
     runtime_root: &Path,
+    run: &RunContent,
 ) -> Result<DoctorReport, AppError>
 {
     let context = crate::game::GameContext::resolve(game_root);
@@ -141,14 +145,16 @@ fn collect_adapter_doctor_report(
     let recognized = context.has_resolved_game();
     if recognized
     {
-        let diagnosis = self::diagnosis::diagnose(game_root, runtime_root);
+        let diagnosis = self::diagnosis::diagnose(game_root, runtime_root, run);
         findings.extend(diagnosis.findings);
         activated_profile = diagnosis.activated_profile;
         if let Some(spec) = context.diagnostics_spec()
         {
-            collect_declared_findings(game_root, &spec, &mut findings);
+            collect_declared_findings(game_root, &spec, run, &mut findings);
         }
-        collect_missing_runtime_findings(game_root, runtime_root, &mut findings);
+        collect_missing_runtime_findings(game_root, runtime_root, run, &mut findings);
+        run.report_what_it_brings(runtime_root, &mut findings);
+        run.report_plugins_that_do_not_start(game_root, &mut findings);
     }
     collect_library_findings(game_root, &mut findings);
     collect_winner_findings(game_root, &mut findings);

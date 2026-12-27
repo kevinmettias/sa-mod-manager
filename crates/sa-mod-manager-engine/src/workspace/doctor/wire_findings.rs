@@ -112,6 +112,7 @@ fn parse_one(item: &Value) -> Result<Finding, String>
         detail: raw.detail,
         evidence: raw.evidence,
         suppressed: raw.suppressed,
+        install_from: None,
         suggested_fix: raw.suggested_fix,
     });
 }

@@ -271,7 +271,7 @@ fn cost_of_a_call()
         return ModuleCall {
             label: "timing",
             operation: "readme_compatibility",
-            install_root: Path::new("."),
+            folder: crate::ReadableFolder::plain(Path::new(".")),
             input,
         };
     };

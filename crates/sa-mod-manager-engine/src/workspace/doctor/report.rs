@@ -22,6 +22,10 @@ pub struct Finding
     pub evidence: Vec<String>,
     pub suppressed: bool,
     pub suggested_fix: Option<String>,
+    /// The mod whose loader files mend this when `bootstrap-install` puts them
+    /// into the game folder.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_from: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]

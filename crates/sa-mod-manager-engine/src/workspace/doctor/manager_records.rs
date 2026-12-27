@@ -61,6 +61,7 @@ pub(super) fn collect_version_history_findings(game_root: &Path, findings: &mut 
         ),
         evidence: damaged,
         suppressed: false,
+        install_from: None,
         suggested_fix: Some("update gc".to_string()),
     });
 }
@@ -90,6 +91,7 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                     .map(|file| format!("{}: {}", file.state, file.destination))
                     .collect(),
                 suppressed: false,
+                install_from: None,
                 suggested_fix: Some(format!(
                     "Run `bootstrap-uninstall {}` to restore the originals it recorded, then install again",
                     install.mod_id
@@ -119,6 +121,7 @@ pub(super) fn collect_bootstrap_install_findings(game_root: &Path, findings: &mu
                 .map(|file| format!("{}: {}", file.state, file.destination))
                 .collect(),
             suppressed: false,
+            install_from: None,
             suggested_fix: Some(format!(
                 "Reinstall with `bootstrap-install {}` or restore the files and run `bootstrap-uninstall {}`",
                 install.mod_id, install.mod_id
@@ -154,6 +157,7 @@ pub(super) fn collect_trash_findings(game_root: &Path, findings: &mut Vec<Findin
                 .map(|entry| entry.original.clone())
                 .collect(),
             suppressed: false,
+            install_from: None,
             suggested_fix: Some(format!(
                 "Run `trash restore {}` to move the recorded paths back",
                 batch.name
@@ -192,6 +196,7 @@ pub(super) fn collect_state_backup_findings(game_root: &Path, findings: &mut Vec
             ),
             evidence: vec![backup.id.clone()],
             suppressed: false,
+            install_from: None,
             suggested_fix: Some(
                 "Choose another snapshot with `backup list`, or create a fresh one with `backup create`"
                     .to_string(),
@@ -213,15 +218,19 @@ pub(super) fn collect_local_package_findings(game_root: &Path, findings: &mut Ve
         FindingDraft::new(
             "local-packages",
             &format!("local-packages.{}.source-missing", package.id),
-            Severity::Warning,
-            "In-place package source is missing",
+            if package.enabled { Severity::Warning } else { Severity::Info },
+            &format!("The folder of {} is gone", package.id),
         )
-        .detail(format!(
-            "`{}` ({}) points at a folder that no longer exists, so a run cannot materialize its content.",
-            package.id, package.kind
-        ))
+        .detail(if package.enabled
+        {
+            "This mod is used where it lies, and its folder no longer exists: a run of this profile goes without it."
+        }
+        else
+        {
+            "This mod is used where it lies, and its folder no longer exists. It is off in this profile, so a run does not miss it."
+        })
         .evidence(vec![package.source.clone()])
-        .fix("Re-link or re-import the package, or remove it with `mod remove`.")
+        .fix("Link or import it again, or take it out of the library with `mod remove`.")
         .push(findings);
     }
 }

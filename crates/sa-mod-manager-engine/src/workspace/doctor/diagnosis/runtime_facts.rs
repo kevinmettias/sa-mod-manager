@@ -2,7 +2,7 @@
 //! and presence; what more the host reads follows from the capabilities the
 //! package lists for it.
 
-use super::super::slash_path;
+use super::super::{RunContent, slash_path};
 use super::{Path, mod_targets};
 use crate::capabilities::package_store::{InfrastructureRuntimeSpec, InfrastructureSpec};
 use crate::game::GameContext;
@@ -17,7 +17,7 @@ use crate::workspace::{
 };
 use serde_json::{Map, Value, json};
 
-pub(super) fn collect(game_root: &Path, inspected_root: &Path, inspected: &GameContext) -> Vec<Value>
+pub(super) fn collect(game_root: &Path, inspected_root: &Path, inspected: &GameContext, run: &RunContent) -> Vec<Value>
 {
     let Some(spec) = inspected.infrastructure_spec() else
     {
@@ -26,7 +26,7 @@ pub(super) fn collect(game_root: &Path, inspected_root: &Path, inspected: &GameC
     return spec
         .runtimes
         .iter()
-        .map(|runtime| return runtime_fact(game_root, inspected_root, spec, runtime))
+        .map(|runtime| return runtime_fact(game_root, inspected_root, spec, runtime, run))
         .collect();
 }
 
@@ -35,6 +35,7 @@ fn runtime_fact(
     inspected_root: &Path,
     spec: &InfrastructureSpec,
     runtime: &InfrastructureRuntimeSpec,
+    run: &RunContent,
 ) -> Value
 {
     let folder = inspected_root.join(&runtime.folder);
@@ -43,7 +44,10 @@ fn runtime_fact(
     library_names.dedup();
     let present = runtime_library_folders(spec)
         .iter()
-        .any(|searched| return inspected_root.join(searched).join(&runtime.library).is_file());
+        .any(|searched| {
+            let library = Path::new(searched).join(&runtime.library);
+            return inspected_root.join(&library).is_file() || run.brings(&slash_path(&library));
+        });
     let capabilities: Vec<&str> =
         runtime.capabilities.iter().map(|capability| return capability.id()).collect();
     let mut fact = Map::from_iter([
@@ -63,7 +67,7 @@ fn runtime_fact(
             {
                 ("folder_priorities", folder_priorities(game_root, inspected_root))
             }
-            RuntimeCapability::ScriptInventory => ("script_inventory", script_inventory(inspected_root)),
+            RuntimeCapability::ScriptInventory => ("script_inventory", script_inventory(inspected_root, present)),
         };
         fact.insert(name.to_string(), value);
     }
@@ -109,10 +113,15 @@ fn folder_priorities(game_root: &Path, inspected_root: &Path) -> Value
     });
 }
 
-/// Which script runtime is installed, and what is wrong with its content.
-fn script_inventory(inspected_root: &Path) -> Value
+/// Which script runtime is installed, and what is wrong with its content. One
+/// that only a run brings has no content in the game folder to look at.
+fn script_inventory(inspected_root: &Path, is_present: bool) -> Value
 {
     let runtime = detect_script_runtime(inspected_root);
+    if runtime == ScriptRuntimeState::Absent && is_present
+    {
+        return json!({ "runtime": ScriptRuntimeState::Present.id(), "diagnostics": null });
+    }
     let diagnostics =
         (runtime != ScriptRuntimeState::Absent).then(|| return collect_script_diagnostics(inspected_root));
     return json!({ "runtime": runtime.id(), "diagnostics": diagnostics });

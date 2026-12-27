@@ -2,6 +2,7 @@
 
 use crate::SandboxHost;
 use crate::limits::MAX_MEMORY_BYTES;
+use crate::open_folder::{LaidEntry, OpenFolder};
 use sa_mod_manager_plugin_contract::host_files;
 use sha2::Digest as _;
 use std::fs;
@@ -48,12 +49,12 @@ enum ReadFileError
 }
 
 fn contained_entry_path(
-    install_root: Option<&Path>,
+    folder: &OpenFolder,
     relative: &str,
     allow_root: bool,
 ) -> Result<PathBuf, ReadFileError>
 {
-    let Some(root) = install_root else
+    let Some(root) = folder.root.as_deref() else
     {
         return Err(ReadFileError::NotFound);
     };
@@ -78,6 +79,10 @@ fn contained_entry_path(
     {
         return Err(ReadFileError::Denied);
     }
+    if let Some(source) = folder.laid_over.source_of(relative)
+    {
+        return Ok(source.to_path_buf());
+    }
     let canonical = root
         .join(relative)
         .canonicalize()
@@ -89,9 +94,9 @@ fn contained_entry_path(
     return Ok(canonical);
 }
 
-fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Vec<u8>, ReadFileError>
+fn read_contained_file(folder: &OpenFolder, relative: &str) -> Result<Vec<u8>, ReadFileError>
 {
-    let canonical = contained_entry_path(install_root, relative, false)?;
+    let canonical = contained_entry_path(folder, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -109,9 +114,9 @@ fn read_contained_file(install_root: Option<&Path>, relative: &str) -> Result<Ve
     return Ok(bytes);
 }
 
-fn contained_file_size(install_root: Option<&Path>, relative: &str) -> Result<u64, ReadFileError>
+fn contained_file_size(folder: &OpenFolder, relative: &str) -> Result<u64, ReadFileError>
 {
-    let canonical = contained_entry_path(install_root, relative, false)?;
+    let canonical = contained_entry_path(folder, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -121,11 +126,11 @@ fn contained_file_size(install_root: Option<&Path>, relative: &str) -> Result<u6
 }
 
 fn sha256_contained_file(
-    install_root: Option<&Path>,
+    folder: &OpenFolder,
     relative: &str,
 ) -> Result<String, ReadFileError>
 {
-    let canonical = contained_entry_path(install_root, relative, false)?;
+    let canonical = contained_entry_path(folder, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -136,7 +141,7 @@ fn sha256_contained_file(
 }
 
 fn find_contained_sha256_window(
-    install_root: Option<&Path>,
+    folder: &OpenFolder,
     relative: &str,
     start: u64,
     end: u64,
@@ -148,7 +153,7 @@ fn find_contained_sha256_window(
     {
         return Err(ReadFileError::Denied);
     }
-    let canonical = contained_entry_path(install_root, relative, false)?;
+    let canonical = contained_entry_path(folder, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -199,7 +204,7 @@ fn find_contained_sha256_window(
 }
 
 fn read_contained_range(
-    install_root: Option<&Path>,
+    folder: &OpenFolder,
     relative: &str,
     offset: i64,
     capacity: usize,
@@ -209,7 +214,7 @@ fn read_contained_range(
     {
         return Err(ReadFileError::Denied);
     }
-    let canonical = contained_entry_path(install_root, relative, false)?;
+    let canonical = contained_entry_path(folder, relative, false)?;
     let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
     if !metadata.is_file()
     {
@@ -239,39 +244,42 @@ fn read_contained_range(
 }
 
 fn list_contained_directory(
-    install_root: Option<&Path>,
+    folder: &OpenFolder,
     relative: &str,
 ) -> Result<Vec<u8>, ReadFileError>
 {
-    let canonical = contained_entry_path(install_root, relative, true)?;
-    let metadata = fs::metadata(&canonical).map_err(|_| ReadFileError::NotFound)?;
-    if !metadata.is_dir()
+    let laid = folder.laid_over.entries_of(relative);
+    let listing = match contained_entry_path(folder, relative, true)
     {
-        return Err(ReadFileError::NotFound);
-    }
-    let listing = fs::read_dir(&canonical).map_err(|_| ReadFileError::NotFound)?;
+        Ok(canonical) if canonical.is_dir() => Some(fs::read_dir(&canonical).map_err(|_| ReadFileError::NotFound)?),
+        // A folder that is only laid over the other one.
+        Ok(_) | Err(ReadFileError::NotFound) if !laid.is_empty() => None,
+        Ok(_) => return Err(ReadFileError::NotFound),
+        Err(error) => return Err(error),
+    };
     let mut entries: Vec<serde_json::Value> = Vec::new();
-    for entry in listing
+    for (name, entry) in &laid
+    {
+        let (is_dir, metadata) = match entry
+        {
+            LaidEntry::Folder => (true, None),
+            LaidEntry::File(source) => (false, fs::metadata(source).ok()),
+        };
+        entries.push(listed_entry(name, is_dir, metadata.as_ref()));
+    }
+    for entry in listing.into_iter().flatten()
     {
         let entry = entry.map_err(|_| ReadFileError::NotFound)?;
         let name = entry.file_name().to_string_lossy().to_string();
+        if laid.iter().any(|(laid, _)| return laid.to_lowercase() == name.to_lowercase())
+        {
+            continue;
+        }
         let is_dir = entry
             .file_type()
             .map(|kind| kind.is_dir())
             .unwrap_or(false);
-        let metadata = entry.metadata().ok();
-        let len = metadata.as_ref().map_or(0, |metadata| metadata.len());
-        let modified_unix = metadata
-            .as_ref()
-            .and_then(|metadata| metadata.modified().ok())
-            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-            .map_or(0, |duration| duration.as_secs());
-        entries.push(serde_json::json!({
-            "name": name,
-            "dir": is_dir,
-            "len": len,
-            "modified_unix": modified_unix,
-        }));
+        entries.push(listed_entry(&name, is_dir, entry.metadata().ok().as_ref()));
     }
     entries.sort_by(|left, right| {
         let left = left.get("name").and_then(serde_json::Value::as_str).unwrap_or("");
@@ -281,6 +289,21 @@ fn list_contained_directory(
     let bytes = serde_json::to_vec(&entries)
         .map_err(|_| ReadFileError::NotFound)?;
     return Ok(bytes);
+}
+
+/// One entry of a folder, as a module is told about it.
+fn listed_entry(name: &str, is_dir: bool, metadata: Option<&fs::Metadata>) -> serde_json::Value
+{
+    let modified_unix = metadata
+        .and_then(|metadata| metadata.modified().ok())
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |duration| duration.as_secs());
+    return serde_json::json!({
+        "name": name,
+        "dir": is_dir,
+        "len": metadata.map_or(0, |metadata| metadata.len()),
+        "modified_unix": modified_unix,
+    });
 }
 
 fn host_read_file(
@@ -318,7 +341,7 @@ fn host_read_file(
         };
         text.to_string()
     };
-    let bytes = match read_contained_file(caller.data().install_root.as_deref(), &relative)
+    let bytes = match read_contained_file(&caller.data().folder, &relative)
     {
         Ok(bytes) => bytes,
         Err(ReadFileError::NotFound) => return host_files::NOT_FOUND,
@@ -392,7 +415,7 @@ fn host_file_size(
         };
         text.to_string()
     };
-    return match contained_file_size(caller.data().install_root.as_deref(), &relative)
+    return match contained_file_size(&caller.data().folder, &relative)
     {
         Ok(size) => i64::try_from(size).unwrap_or(i64::MAX),
         Err(error) => i64::from(read_file_error_code(error)),
@@ -444,7 +467,7 @@ fn host_read_file_range(
         return host_files::UNAVAILABLE;
     };
     let bytes = match read_contained_range(
-        caller.data().install_root.as_deref(),
+        &caller.data().folder,
         &relative,
         offset,
         out_capacity,
@@ -505,7 +528,7 @@ fn host_list_directory(
         };
         text.to_string()
     };
-    let bytes = match list_contained_directory(caller.data().install_root.as_deref(), &relative)
+    let bytes = match list_contained_directory(&caller.data().folder, &relative)
     {
         Ok(bytes) => bytes,
         Err(error) => return read_file_error_code(error),
@@ -569,7 +592,7 @@ fn host_sha256_file(
         };
         text.to_string()
     };
-    let digest = match sha256_contained_file(caller.data().install_root.as_deref(), &relative)
+    let digest = match sha256_contained_file(&caller.data().folder, &relative)
     {
         Ok(digest) => digest,
         Err(error) => return read_file_error_code(error),
@@ -668,7 +691,7 @@ fn host_find_sha256_window(
         return i64::from(host_files::DENIED);
     };
     return match find_contained_sha256_window(
-        caller.data().install_root.as_deref(),
+        &caller.data().folder,
         &relative,
         start,
         end,

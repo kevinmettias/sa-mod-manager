@@ -1,6 +1,7 @@
 use crate::prelude::Serialize;
 
 mod manifest;
+mod completion;
 mod install;
 mod uninstall;
 mod status;
@@ -11,7 +12,7 @@ mod relative_paths;
 use self::manifest::{BootstrapManifest, BootstrapManifestFile, BootstrapState, write_manifest};
 pub use self::install::install_bootstrap;
 pub use self::uninstall::uninstall_bootstrap;
-pub use self::status::collect_bootstrap_installs;
+pub use self::status::{BootstrapInstallStatus, collect_bootstrap_installs};
 use self::destination_owners::{normalized_path, recorded_destination_owners};
 use self::rollback::{UndoAction, undo_actions};
 use self::relative_paths::{display_destination, state_relative};

@@ -84,6 +84,19 @@ pub fn collect_run_plan(game_root: &Path, profile_name: &str) -> Result<RunPlan,
     );
 }
 
+/// The files that the mods of a profile add to the game while somebody plays. An
+/// environment has the loader files too, which a run leaves out.
+pub(crate) fn collect_played_files(game_root: &Path, profile_name: &str) -> Result<Vec<RunPlanPlacement>, AppError>
+{
+    let profile = load_profile_for_edit(game_root, profile_name)?;
+    let plan = match profile_deployment(&profile)
+    {
+        DeploymentMode::Environment => collect_run_plan_including_runtime(game_root, profile_name)?,
+        _ => collect_run_plan(game_root, profile_name)?,
+    };
+    return Ok(plan.placements);
+}
+
 /// Per-file tallies for a preview: the total, and each reason a planned file is
 /// not copied (skipped, suppressed, already present, identical, replaced,
 /// runtime, save data, or held back for review).

@@ -1,6 +1,8 @@
 //! Catalog and content-hazard findings, dispatched by each game adapter's strategy.
 
 use super::{PreflightOutcome, Path, AppError, check_profile_compat, push_missing_runtime_warnings, push_duplicate_plugin_warnings, command_word};
+use crate::workspace::plugin_libraries::plugins_without_libraries;
+use crate::workspace::run_plan::collect_played_files;
 
 /// Dispatch package-declared content hazard rules and semantic compatibility
 /// catalog rules for the resolved game, plus package-driven runtime and
@@ -23,7 +25,28 @@ pub(super) fn push_content_hazards(
     push_catalog_hazards(outcome, game_root, profile_name)?;
     push_missing_runtime_warnings(outcome, game_root, profile_name)?;
     push_duplicate_plugin_warnings(outcome, game_root, profile_name);
+    push_silent_plugin_warnings(outcome, game_root, profile_name);
     return Ok(());
+}
+
+/// Name each plugin that Windows will skip because a library it needs is
+/// nowhere: the game starts, and what the plugin does is simply not there.
+fn push_silent_plugin_warnings(outcome: &mut PreflightOutcome, game_root: &Path, profile_name: &str)
+{
+    // A profile that cannot be planned is reported by its own blocker.
+    let Ok(played) = collect_played_files(game_root, profile_name) else
+    {
+        return;
+    };
+    for plugin in plugins_without_libraries(game_root, &played)
+    {
+        outcome.warnings.push(format!(
+            "{} from {} will not start: it needs {}, which is neither in the game folder nor in this run",
+            plugin.name,
+            plugin.mod_id,
+            plugin.missing_in_words()
+        ));
+    }
 }
 
 /// Run a package's `hazards.toml` rules.

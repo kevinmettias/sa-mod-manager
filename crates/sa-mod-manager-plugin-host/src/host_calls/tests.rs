@@ -1,5 +1,11 @@
 use super::*;
-use crate::{ModuleCall, execute_module};
+use crate::{LaidOver, ModuleCall, ReadableFolder, execute_module};
+
+/// The folder as it is, opened for a call.
+fn opened(root: &Path) -> OpenFolder
+{
+    return ReadableFolder::plain(root).opened();
+}
 
 #[test]
 fn sandbox_filesystem_helpers_are_contained_and_bounded()
@@ -17,27 +23,27 @@ fn sandbox_filesystem_helpers_are_contained_and_bounded()
     std::fs::write(root.join("folder").join("b.txt"), b"b").expect("write nested fixture");
     let root = root.canonicalize().expect("canonical fixture root");
     assert_eq!(
-        contained_file_size(Some(&root), "data.bin").expect("fixture size"),
+        contained_file_size(&opened(&root), "data.bin").expect("fixture size"),
         10
     );
     assert_eq!(
-        read_contained_range(Some(&root), "data.bin", 3, 4).expect("fixture range"),
+        read_contained_range(&opened(&root), "data.bin", 3, 4).expect("fixture range"),
         b"3456"
     );
     assert!(
-        read_contained_range(Some(&root), "data.bin", 100, 4)
+        read_contained_range(&opened(&root), "data.bin", 100, 4)
             .expect("range past EOF is empty")
             .is_empty()
     );
     assert!(matches!(
-        read_contained_range(Some(&root), "data.bin", -1, 4),
+        read_contained_range(&opened(&root), "data.bin", -1, 4),
         Err(ReadFileError::Denied)
     ));
     assert!(matches!(
-        contained_file_size(Some(&root), "../outside"),
+        contained_file_size(&opened(&root), "../outside"),
         Err(ReadFileError::Denied) | Err(ReadFileError::NotFound)
     ));
-    let listing = list_contained_directory(Some(&root), ".").expect("fixture listing");
+    let listing = list_contained_directory(&opened(&root), ".").expect("fixture listing");
     let entries: Vec<serde_json::Value> =
         serde_json::from_slice(&listing).expect("listing is JSON");
     assert_eq!(entries.len(), 2);
@@ -111,7 +117,7 @@ fn sandboxed_modules_can_use_range_reads_sizes_and_directory_listing()
         ModuleCall {
             label: "test codec",
             operation: "source_identity",
-            install_root: &root,
+            folder: ReadableFolder::plain(&root),
             input: "{}",
         },
     )
@@ -138,7 +144,7 @@ fn sha256_window_scan_finds_a_step_aligned_preimage()
     let canonical_root = root.canonicalize().expect("canonical root");
     let fingerprint: [u8; 32] = sha2::Sha256::digest(key).into();
     let found = find_contained_sha256_window(
-        Some(&canonical_root),
+        &opened(&canonical_root),
         "game.bin",
         0,
         64,
@@ -149,7 +155,7 @@ fn sha256_window_scan_finds_a_step_aligned_preimage()
     assert_eq!(found, Some(16));
     let missing = [9u8; 32];
     let absent = find_contained_sha256_window(
-        Some(&canonical_root),
+        &opened(&canonical_root),
         "game.bin",
         0,
         64,
@@ -223,7 +229,7 @@ fn sandboxed_modules_can_hash_files_and_scan_sha256_windows()
         ModuleCall {
             label: "test codec",
             operation: "source_identity",
-            install_root: &root,
+            folder: ReadableFolder::plain(&root),
             input: "{}",
         },
     )
@@ -260,7 +266,7 @@ impl Guarded
 
     fn assert_denied(&self, path: &str)
     {
-        let root = Some(self.root.as_path());
+        let root = &opened(&self.root);
         assert!(matches!(read_contained_file(root, path), Err(ReadFileError::Denied)), "read {path}");
         assert!(matches!(contained_file_size(root, path), Err(ReadFileError::Denied)), "size of {path}");
         assert!(matches!(read_contained_range(root, path, 0, 4), Err(ReadFileError::Denied)), "range of {path}");
@@ -281,7 +287,7 @@ impl Drop for Guarded
 fn a_path_that_leaves_the_game_folder_is_denied_by_every_file_call()
 {
     let folder = Guarded::new("paths");
-    assert!(matches!(read_contained_file(Some(&folder.root), "data.bin"), Ok(bytes) if bytes == b"game"));
+    assert!(matches!(read_contained_file(&opened(&folder.root), "data.bin"), Ok(bytes) if bytes == b"game"));
     let absolute = folder.secret.display().to_string();
     for path in [
         "../private/secret.txt",
@@ -302,6 +308,35 @@ fn a_path_that_leaves_the_game_folder_is_denied_by_every_file_call()
     }
 }
 
+/// What the host lays over the folder is read from where it lies, and opens
+/// nothing else beside the folder.
+#[test]
+fn a_file_laid_over_the_folder_is_found_there_and_nothing_beside_it()
+{
+    let guarded = Guarded::new("laid-over");
+    let elsewhere = guarded.outer.join("private").join("run.asi");
+    fs::write(&elsewhere, b"plugin").expect("write a file of a run");
+    let mut laid = LaidOver::default();
+    laid.lay("plugins/Fix.asi", elsewhere.clone());
+    laid.lay("DATA.bin", elsewhere);
+    let folder = ReadableFolder::with(&guarded.root, &laid).opened();
+    assert!(matches!(read_contained_file(&folder, "plugins/fix.asi"), Ok(bytes) if bytes == b"plugin"));
+    assert!(matches!(contained_file_size(&folder, "data.bin"), Ok(6)), "it stands in for the file of the game");
+    let names = |place: &str| {
+        let listing = list_contained_directory(&folder, place).expect("a listing");
+        let entries: Vec<serde_json::Value> = serde_json::from_slice(&listing).expect("listing is JSON");
+        return entries.iter().filter_map(|entry| return Some(entry.get("name")?.as_str()?.to_string())).collect::<Vec<_>>();
+    };
+    assert_eq!(names("."), ["DATA.bin", "plugins"]);
+    assert_eq!(names("plugins"), ["Fix.asi"]);
+    assert!(matches!(list_contained_directory(&folder, "absent"), Err(ReadFileError::NotFound)));
+    for path in ["../private/secret.txt", "../private/run.asi", "../private"]
+    {
+        assert!(matches!(read_contained_file(&folder, path), Err(ReadFileError::Denied)), "read {path}");
+        assert!(matches!(list_contained_directory(&folder, path), Err(ReadFileError::Denied)), "listing of {path}");
+    }
+}
+
 /// A link inside the game folder may point anywhere, so what counts is where it
 /// ends.
 #[test]
@@ -316,10 +351,10 @@ fn a_link_out_of_the_game_folder_is_denied_and_one_inside_it_is_followed()
     link_folder(&inside, &folder.root.join("alias"));
     folder.assert_denied("out/secret.txt");
     assert!(matches!(
-        list_contained_directory(Some(&folder.root), "out"),
+        list_contained_directory(&opened(&folder.root), "out"),
         Err(ReadFileError::Denied)
     ));
-    assert!(matches!(read_contained_file(Some(&folder.root), "alias/map.bin"), Ok(bytes) if bytes == b"map"));
+    assert!(matches!(read_contained_file(&opened(&folder.root), "alias/map.bin"), Ok(bytes) if bytes == b"map"));
 }
 
 /// A junction, which on Windows anybody may create, unlike a symbolic link.

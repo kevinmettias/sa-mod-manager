@@ -11,6 +11,7 @@ pub(super) struct FindingDraft
     pub(super) detail: String,
     pub(super) evidence: Vec<String>,
     pub(super) suggested_fix: Option<String>,
+    pub(super) install_from: Option<String>,
 }
 
 impl FindingDraft
@@ -33,6 +34,13 @@ impl FindingDraft
         return self;
     }
 
+    /// Installing the loader files of this mod mends it.
+    pub(super) fn install_from(mut self, mod_id: Option<String>) -> Self
+    {
+        self.install_from = mod_id;
+        return self;
+    }
+
     pub(super) fn new(category: &str, id: &str, severity: Severity, title: &str) -> Self
     {
         return Self {
@@ -43,6 +51,7 @@ impl FindingDraft
             detail: String::new(),
             evidence: Vec::new(),
             suggested_fix: None,
+            install_from: None,
         };
     }
 
@@ -56,6 +65,7 @@ impl FindingDraft
             detail: self.detail,
             evidence: self.evidence,
             suppressed: false,
+            install_from: self.install_from,
             suggested_fix: self.suggested_fix,
         });
     }

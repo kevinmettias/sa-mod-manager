@@ -269,7 +269,7 @@ impl Codec<'_>
         return execute_module(self.module, self.contract, ModuleCall {
             label: &label,
             operation: operation.id(),
-            install_root: self.install_root,
+            folder: crate::ReadableFolder::plain(self.install_root),
             input: &input,
         });
     }

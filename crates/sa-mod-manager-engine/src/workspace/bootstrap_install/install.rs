@@ -13,6 +13,7 @@ use crate::prelude::fs;
 use crate::prelude::safe_name;
 use crate::prelude::sha256_file;
 use crate::prelude::state_directory;
+use super::completion::{earlier_install, forget_attempt, left_to_install, with_earlier_files};
 use super::{BootstrapInstallReport, recorded_destination_owners, normalized_path, display_destination, write_manifest, BootstrapManifest, UndoAction, BootstrapInstallAction, BootstrapManifestFile, state_relative, undo_actions};
 
 /// Let package-declared executable plugins validate a bootstrap install before
@@ -93,7 +94,8 @@ pub(super) fn validate_bootstrap_install_with_plugins(
     return Ok(());
 }
 
-/// Install one mod's bootstrap roots as a persistent, reversible runtime layer.
+/// Install one mod's bootstrap roots as a persistent, reversible runtime layer,
+/// or put in what an earlier install of it lacks.
 /// The command owns only what it writes: existing destinations are backed up,
 /// the game executable is never touched, and uninstall restores or removes the
 /// exact files it recorded.
@@ -109,12 +111,7 @@ pub fn install_bootstrap(
     let _run_lock = acquire_run_lock(game_root)?;
     let state = state_directory(game_root);
     let manifest_path = state.join("bootstrap-installs").join(format!("{id}.json"));
-    if manifest_path.exists()
-    {
-        return Err(AppError::Usage(format!(
-            "bootstrap install `{id}` already exists; run bootstrap-uninstall first"
-        )));
-    }
+    let earlier = earlier_install(game_root, &manifest_path, &id)?;
     let config_path = state.join("mods").join(&id).join("mod.json");
     let config = read_mod_config_json(&config_path)?;
     let mut skipped = Vec::new();
@@ -141,10 +138,17 @@ pub fn install_bootstrap(
             "mod `{id}` has no bootstrap roots to install"
         )));
     }
+    let planned = left_to_install(earlier.as_ref(), planned);
+    if planned.is_empty()
+    {
+        return Err(AppError::Usage(format!(
+            "every loader file of `{id}` is in the game folder already; `bootstrap-uninstall {id}` takes them out"
+        )));
+    }
     let owners = recorded_destination_owners(&state);
     for file in &planned
     {
-        if let Some(owner) = owners.get(&normalized_path(&file.destination))
+        if let Some(owner) = owners.get(&normalized_path(&file.destination)).filter(|owner| return **owner != id)
         {
             return Err(AppError::Usage(format!(
                 "{} is owned by bootstrap install `{owner}`; uninstall it before installing `{id}`",
@@ -175,7 +179,9 @@ pub fn install_bootstrap(
         actions: Vec::new(),
         skipped,
     };
-    let planned_backups = planned_backup_paths(&state, &id, &planned);
+    // The backups of an earlier install keep their numbers.
+    let first_number = earlier.as_ref().map_or(0, |earlier| return earlier.files.len());
+    let planned_backups = planned_backup_paths(&state, &id, first_number, &planned);
     if !dry_run
     {
         let planned_files: Vec<(String, String)> = planned
@@ -199,7 +205,7 @@ pub fn install_bootstrap(
                 mod_id: id.clone(),
                 installed_unix: unix_now(),
                 in_progress: true,
-                files: planned_manifest_files(game_root, &planned, &planned_backups)?,
+                files: with_earlier_files(earlier.as_ref(), planned_manifest_files(game_root, &planned, &planned_backups)?),
             },
         )?;
     }
@@ -249,8 +255,7 @@ pub fn install_bootstrap(
                 let failures = undo_actions(undo);
                 if failures == 0
                 {
-                    let _ = fs::remove_file(&manifest_path);
-                    let _ = fs::remove_dir_all(state.join("bootstrap-backups").join(&id));
+                    forget_attempt(&manifest_path, earlier, &planned_backups);
                     return Err(err);
                 }
                 return Err(err.context(format!(
@@ -294,7 +299,7 @@ pub fn install_bootstrap(
             mod_id: id,
             installed_unix: unix_now(),
             in_progress: false,
-            files: manifest_files,
+            files: with_earlier_files(earlier.as_ref(), manifest_files),
         },
     )?;
     return Ok(report);
@@ -306,6 +311,7 @@ pub fn install_bootstrap(
 pub(super) fn planned_backup_paths(
     state: &Path,
     id: &str,
+    first_number: usize,
     planned: &[super::super::bootstrap_plan::PlannedBootstrapFile],
 ) -> Vec<Option<PathBuf>>
 {
@@ -318,7 +324,7 @@ pub(super) fn planned_backup_paths(
                 state
                     .join("bootstrap-backups")
                     .join(id)
-                    .join(format!("{index}-{}", file_name(&file.destination))),
+                    .join(format!("{}-{}", first_number.saturating_add(index), file_name(&file.destination))),
             )
         }
         else

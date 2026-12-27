@@ -111,6 +111,21 @@ pub(super) fn print_journal_mods(journal: &str)
     }
 }
 
+/// `48 seconds`, `29 minutes` or `2 hours 5 minutes`.
+fn played_for(milliseconds: u64) -> String
+{
+    let counted = |count: u64, one: &str| return if count == 1 { format!("1 {one}") } else { format!("{count} {one}s") };
+    let seconds = milliseconds / 1000;
+    let minutes = seconds / 60;
+    return match (minutes / 60, minutes % 60)
+    {
+        (0, 0) => counted(seconds, "second"),
+        (0, minutes) => counted(minutes, "minute"),
+        (hours, 0) => counted(hours, "hour"),
+        (hours, minutes) => format!("{} {}", counted(hours, "hour"), counted(minutes, "minute")),
+    };
+}
+
 pub(super) struct RunFindings
 {
     pub(super) latest_journal: Option<String>,
@@ -154,9 +169,10 @@ pub(super) fn collect_run_findings(
                 "run",
                 "run.last_success",
                 Severity::Info,
-                "Last run exited successfully",
+                "The last run ended well",
             )
-            .detail(format!("{} ({} ms)", outcome.txid, outcome.duration_ms.unwrap_or(0)))
+            .detail(format!("The game ran for {}.", played_for(outcome.duration_ms.unwrap_or(0))))
+            .evidence(vec![outcome.txid.clone()])
             .push(findings);
         }
         Some(outcome) =>

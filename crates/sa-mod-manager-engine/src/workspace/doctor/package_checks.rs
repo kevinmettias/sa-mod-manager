@@ -2,7 +2,7 @@
 //! `diagnostics.toml`, and the runtimes of its `infrastructure.toml`. Before
 //! that, the packages that did not load and a folder none of them recognizes.
 
-use super::{Finding, FindingDraft, Path, Severity, fs, imported_provider_hint};
+use super::{Finding, FindingDraft, Path, RunContent, Severity, fs, imported_provider_hint};
 use crate::capabilities::package_store::DiagnosticsSpec;
 use crate::workspace::infrastructure::InfrastructureItem;
 use crate::workspace::package_problems::collect_package_problems;
@@ -41,13 +41,14 @@ pub(super) fn collect_package_problem_findings(game_root: &Path, findings: &mut 
 pub(super) fn collect_declared_findings(
     game_root: &Path,
     spec: &DiagnosticsSpec,
+    run: &RunContent,
     findings: &mut Vec<Finding>,
 )
 {
     for check in &spec.checks
     {
         let path = game_root.join(&check.path);
-        let present = if check.directory { path.is_dir() } else { path.is_file() };
+        let present = run.brings(&check.path) || if check.directory { path.is_dir() } else { path.is_file() };
         let severity = match (present, check.required)
         {
             (true, _) => Severity::Info,
@@ -83,17 +84,18 @@ pub(super) fn collect_declared_findings(
     }
 }
 
-/// Report each declared runtime whose library file is not installed, unless
-/// the package's own doctor already named the file.
+/// Report each declared runtime whose library file is not installed and not
+/// brought by a run, unless the package's own doctor already named the file.
 pub(super) fn collect_missing_runtime_findings(
     game_root: &Path,
     inspected_root: &Path,
+    run: &RunContent,
     findings: &mut Vec<Finding>,
 )
 {
     for item in inspect_infrastructure(inspected_root)
     {
-        let Some(kind) = item.runtime_kind.as_deref().filter(|_| return !item.present) else
+        let Some(kind) = item.runtime_kind.as_deref().filter(|_| return !item.present && !run.brings(&item.relative)) else
         {
             continue;
         };

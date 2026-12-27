@@ -9,7 +9,7 @@ use super::super::cards::{CARD_GAP, card, heading};
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::fact_line;
 use super::super::progress_marks::{progress_bar, share_of};
-use crate::prelude::Severity;
+use crate::prelude::{Finding, Severity};
 use crate::theme::{self, colors};
 
 const LINE_HEIGHT: f32 = 34.0;
@@ -38,8 +38,8 @@ impl ManagerWindow
         self.game_card(ui);
     }
 
-    /// What the last health check found: each error by its name, and how many
-    /// warnings there are.
+    /// What the last health check found: each error and each warning that can be
+    /// mended here by its name, and how many warnings there are besides.
     fn health_notices(&self) -> Vec<Notice>
     {
         let of = |severity: Severity| {
@@ -48,10 +48,12 @@ impl ManagerWindow
         };
         let named = |text: String, is_error: bool| return Notice { text, tab: UiTab::Health, is_error };
         let mut notices: Vec<Notice> = of(Severity::Error).map(|finding| return named(finding.title.clone(), true)).collect();
-        let warnings = of(Severity::Warning).count();
-        if warnings > 0
+        let can_be_mended = |finding: &&Finding| return finding.install_from.is_some();
+        notices.extend(of(Severity::Warning).filter(can_be_mended).map(|finding| return named(finding.title.clone(), false)));
+        let others = of(Severity::Warning).filter(|finding| return !can_be_mended(finding)).count();
+        if others > 0
         {
-            notices.push(named(counted(warnings, "warning about the game", "warnings about the game"), false));
+            notices.push(named(counted(others, "warning about the game", "warnings about the game"), false));
         }
         if self.health_check.failure().is_some()
         {

@@ -126,12 +126,23 @@ pub(super) struct FoldCard<'a>
     told: &'a str,
     key: &'a str,
     color: Option<Color32>,
+    command: Option<FoldCommand<'a>>,
+}
+
+/// A command that stands on the card whether it is open or not.
+pub(super) struct FoldCommand<'a>
+{
+    pub(super) icon: Icon,
+    pub(super) label: &'a str,
+    pub(super) about: &'a str,
+    /// Set when it is clicked.
+    pub(super) is_asked: &'a mut bool,
 }
 
 /// `title` says what the card holds and `told` what it is for or how it stands.
 pub(super) fn fold_card<'a>(icon: Icon, title: &'a str, told: &'a str) -> FoldCard<'a>
 {
-    return FoldCard { icon, title, told, key: title, color: None };
+    return FoldCard { icon, title, told, key: title, color: None, command: None };
 }
 
 impl<'a> FoldCard<'a>
@@ -149,7 +160,13 @@ impl<'a> FoldCard<'a>
         return self;
     }
 
-    pub(super) fn show<Drawn>(self, ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Option<Drawn>
+    pub(super) fn commanded(mut self, command: Option<FoldCommand<'a>>) -> Self
+    {
+        self.command = command;
+        return self;
+    }
+
+    pub(super) fn show<Drawn>(mut self, ui: &mut egui::Ui, draw: impl FnOnce(&mut egui::Ui) -> Drawn) -> Option<Drawn>
     {
         let id = ui.make_persistent_id(("fold_card", self.key));
         let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false);
@@ -177,7 +194,7 @@ impl<'a> FoldCard<'a>
         return shown.inner;
     }
 
-    fn head(&self, ui: &mut egui::Ui, is_open: bool, openness: f32) -> Response
+    fn head(&mut self, ui: &mut egui::Ui, is_open: bool, openness: f32) -> Response
     {
         let (area, response) = ui.allocate_exact_size(vec2(ui.available_width(), FOLD_HEIGHT), Sense::click());
         response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, self.title));
@@ -199,7 +216,14 @@ impl<'a> FoldCard<'a>
         self.icon.paint(ui.painter(), tile.center(), ICON_SIDE, color);
         let mark_at = pos2(area.right() - 20.0, middle);
         paint_fold_mark(ui.painter(), mark_at, openness, if is_near { colors.text } else { colors.muted });
-        let words = Rect::from_min_max(pos2(area.left() + TILE_ROOM, area.top()), pos2(area.right() - 40.0, area.bottom()));
+        let mut words = Rect::from_min_max(pos2(area.left() + TILE_ROOM, area.top()), pos2(area.right() - 40.0, area.bottom()));
+        if let Some(command) = &mut self.command
+        {
+            let place = egui::UiBuilder::new().max_rect(words).layout(Layout::right_to_left(Align::Center));
+            let button = labeled_button(&mut ui.new_child(place), command.icon, command.label, Weight::Main).on_hover_text(command.about);
+            *command.is_asked |= button.clicked();
+            words.max.x = (button.rect.left() - 12.0).max(words.min.x);
+        }
         paint_words(ui, words, [self.title, self.told], theme::BODY_SIZE);
         return response.on_hover_cursor(egui::CursorIcon::PointingHand);
     }

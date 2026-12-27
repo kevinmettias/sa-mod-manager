@@ -864,7 +864,8 @@ fn every_plugin_operation_is_dispatched_by_production_source()
             Ok(text) => text,
             Err(_) => continue,
         };
-        if !text.contains("invoke_plugin(") && !text.contains("invoke_package_plugin(")
+        let dispatches = ["invoke_plugin(", "invoke_plugin_in(", "invoke_package_plugin("];
+        if !dispatches.iter().any(|call| return text.contains(call))
         {
             continue;
         }

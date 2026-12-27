@@ -1,7 +1,8 @@
 //! The game package's own doctor: its `diagnose` plugin inspects the install
 //! from the neutral facts the host sends, and answers with findings.
 
-use super::{Finding, Path, wire_findings};
+use super::{Finding, Path, RunContent, wire_findings};
+use crate::adapter_codecs::{CodecSet, ReadableFolder};
 use crate::capabilities::{PluginOperation, PluginScope, resolve_operation_plugin};
 use crate::prelude::AppError;
 
@@ -25,9 +26,9 @@ pub(super) struct Diagnosis
 /// is the tree the active profile runs from: the game folder itself, or the
 /// profile's built environment. A package without the plugin adds nothing; one
 /// whose plugin fails, or answers something the host cannot use, is reported.
-pub(super) fn diagnose(game_root: &Path, inspected_root: &Path) -> Diagnosis
+pub(super) fn diagnose(game_root: &Path, inspected_root: &Path, content: &RunContent) -> Diagnosis
 {
-    return run(game_root, inspected_root).unwrap_or_else(|error| {
+    return run(game_root, inspected_root, content).unwrap_or_else(|error| {
         return Diagnosis {
             findings: vec![wire_findings::failure_finding(
                 "doctor.diagnose_failed",
@@ -39,7 +40,7 @@ pub(super) fn diagnose(game_root: &Path, inspected_root: &Path) -> Diagnosis
     });
 }
 
-fn run(game_root: &Path, inspected_root: &Path) -> Result<Diagnosis, AppError>
+fn run(game_root: &Path, inspected_root: &Path, content: &RunContent) -> Result<Diagnosis, AppError>
 {
     let Some(plugin) =
         resolve_operation_plugin(PluginScope::GameRoot(game_root), PluginOperation::Diagnose)?
@@ -47,10 +48,11 @@ fn run(game_root: &Path, inspected_root: &Path) -> Result<Diagnosis, AppError>
     {
         return Ok(Diagnosis::default());
     };
-    let request = facts::collect(game_root, inspected_root);
-    let response = crate::adapter_codecs::CodecSet::invoke_plugin(
+    let request = facts::collect(game_root, inspected_root, content);
+    let laid_over = content.laid_over(&request.readable_root);
+    let response = CodecSet::invoke_plugin_in(
         &plugin,
-        &request.readable_root,
+        ReadableFolder::with(&request.readable_root, &laid_over),
         PluginOperation::Diagnose.id(),
         &request.payload,
     )?;

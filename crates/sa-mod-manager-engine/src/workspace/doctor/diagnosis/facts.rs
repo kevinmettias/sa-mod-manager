@@ -2,7 +2,7 @@
 //! its package declares about it, and what the manager knows. None of them
 //! names a game.
 
-use super::super::{MAX_LOG_TAIL_BYTES, imported_provider_hint, slash_path};
+use super::super::{MAX_LOG_TAIL_BYTES, RunContent, imported_provider_hint, slash_path};
 use super::{Path, mod_targets, runtime_facts};
 use crate::game::GameContext;
 use crate::prelude::{MAX_CONTROL_FILE_BYTES, PathBuf, read_active_profile};
@@ -19,12 +19,16 @@ pub(super) struct Request
 }
 
 /// Gather the facts about the game at `game_root`, whose active profile runs
-/// from `inspected_root`.
-pub(super) fn collect(game_root: &Path, inspected_root: &Path) -> Request
+/// from `inspected_root`. What the run of that profile brings counts as there.
+pub(super) fn collect(game_root: &Path, inspected_root: &Path, run: &RunContent) -> Request
 {
     let context = GameContext::resolve(game_root);
     let inspected = GameContext::resolve(inspected_root);
-    let infrastructure = inspect_infrastructure(inspected_root);
+    let mut infrastructure = inspect_infrastructure(inspected_root);
+    for item in &mut infrastructure
+    {
+        item.present |= run.brings(&item.relative);
+    }
     let provider_files = context
         .diagnostics_spec()
         .map(|spec| return spec.provider_files)
@@ -48,10 +52,10 @@ pub(super) fn collect(game_root: &Path, inspected_root: &Path) -> Request
         "bootstrap_executables": inspected.bootstrap_executable_names(),
         "infrastructure": infrastructure.iter().map(infrastructure_fact).collect::<Vec<Value>>(),
         "baseline": baseline(game_root),
-        "dependencies": dependencies(inspected_root),
+        "dependencies": dependencies(inspected_root, run),
         "mods": mod_targets::collect(game_root),
         "hints": provider_hints(game_root, provider_files, &infrastructure),
-        "runtimes": runtime_facts::collect(game_root, inspected_root, &inspected),
+        "runtimes": runtime_facts::collect(game_root, inspected_root, &inspected, run),
     });
     return Request { readable_root, payload };
 }
@@ -135,9 +139,11 @@ fn baseline(game_root: &Path) -> Option<Value>
         .then(|| return json!({ "changed": diff.changed, "missing": diff.missing }));
 }
 
-fn dependencies(inspected_root: &Path) -> Vec<Value>
+fn dependencies(inspected_root: &Path, run: &RunContent) -> Vec<Value>
 {
-    return crate::workspace::dependencies::collect_dependency_status(inspected_root)
+    let name_of = |place: &str| return Path::new(place).file_name().map(|name| return name.to_string_lossy().to_string());
+    let is_brought = |place: &str| return run.brings(place) || name_of(place).is_some_and(|name| return run.brings_somewhere(&name));
+    return crate::workspace::dependencies::collect_dependency_status_with(inspected_root, &is_brought)
         .into_iter()
         .map(|status| {
             return json!({
