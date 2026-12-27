@@ -17,6 +17,12 @@ calibration = []
 [areas]
 source = { codec = "gta-iv.areas" }
 
+# The game measures in metres: its own common/data/handling.dat ("dimensions in
+# metres") and Scenarios.dat ("range metres") say so. How fast Liberty City is
+# crossed is not known, so routes have a length and no time.
+[routes]
+unit = "metre"
+
 # Where the game was saved. After loading, the player stands at the safehouse.
 [[player]]
 position = ["player.coords.x", "player.coords.y"]

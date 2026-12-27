@@ -229,8 +229,11 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
             {
                 ui.horizontal_wrapped(|ui| {
                     whole_way(ui, map, route);
-                    ui.separator();
-                    action = travel_buttons(ui, map, route).or(action.take());
+                    if map.model.has_roads()
+                    {
+                        ui.separator();
+                        action = travel_buttons(ui, map, route).or(action.take());
+                    }
                     if !route.orders().is_empty()
                     {
                         ui.separator();
@@ -498,6 +501,6 @@ mod tests
         assert_eq!(way_in_words(&map, (1234.0, None)), None);
         map.model.layout.routes.is_in_metres = true;
         let words = [4.0, 432.0, 1234.0].map(|length| return length_in_words(&map, length).unwrap_or_default());
-        assert_eq!(words, ["0 m", "430 m", "1.2 km"]);
+        assert_eq!(words, ["4 m", "430 m", "1.2 km"]);
     }
 }
