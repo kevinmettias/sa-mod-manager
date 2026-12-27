@@ -237,6 +237,7 @@ impl ManagerWindow
         {
             Ok(report) =>
             {
+                self.use_launch_choice();
                 self.last_error = None;
                 self.status = format!(
                     "launched isolated environment for {} (pid {})",
@@ -260,6 +261,7 @@ impl ManagerWindow
         {
             Ok(report) =>
             {
+                self.use_launch_choice();
                 self.last_error = None;
                 self.status =
                     format!("launched isolated environment (pid {})", report.pid);

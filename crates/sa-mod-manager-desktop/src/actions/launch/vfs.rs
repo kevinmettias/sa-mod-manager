@@ -152,6 +152,7 @@ impl ManagerWindow
             let _ = sender.send(result);
             ctx.request_repaint();
         });
+        self.use_launch_choice();
         self.launch.vfs = Some(receiver);
         self.status = format!("launching {profile} through the VFS provider…");
     }
@@ -168,7 +169,11 @@ impl ManagerWindow
         match receiver.try_recv()
         {
             Ok(Ok(report))=> self.show_vfs_launch(&report),
-            Ok(Err(err)) => self.record_error(err),
+            Ok(Err(err)) =>
+            {
+                self.give_launch_choice_back();
+                self.record_error(err);
+            }
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
                 self.launch.vfs = Some(receiver);

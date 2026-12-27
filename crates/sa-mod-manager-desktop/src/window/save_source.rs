@@ -21,6 +21,12 @@ pub(crate) struct SaveSource
 
 impl SaveSource
 {
+    /// Whether the panels read the saves of this game folder.
+    pub(crate) fn is_open_for(&self, game_root: &Path) -> bool
+    {
+        return self.opened_for.as_ref().is_some_and(|(root, _)| return root == game_root);
+    }
+
     /// Follow the newest save again after the window moved to another game
     /// folder or profile: a save picked for the old one says nothing here.
     /// Returns whether it moved.

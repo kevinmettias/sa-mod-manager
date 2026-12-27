@@ -40,7 +40,7 @@ impl ManagerWindow
         let edits: Vec<(String, String)> =
             self.save_editor.edits.iter().map(|(address, value)| return (address.to_string(), value.to_string())).collect();
         let (opened, source) = (loaded.place.clone(), loaded.path.clone());
-        match written(loaded, &edits, output, &self.game_root())
+        match written(loaded, &edits, output)
         {
             Ok(written) =>
             {
@@ -68,6 +68,7 @@ impl ManagerWindow
             return;
         };
         let (opened, source) = (loaded.place.clone(), loaded.path.clone());
+        let game_root = loaded.game_root.clone();
         let found = last_edit(&opened);
         // The marks on the checklist and the command line write to the save too.
         if found.as_ref().is_ok_and(|(_, edit)| return *edit != self.save_editor.last_edit)
@@ -84,7 +85,7 @@ impl ManagerWindow
             let edit = edit.ok_or_else(|| {
                 return AppError::Usage(format!("{} was saved again since, so there is no edit to take back", opened.describe()));
             })?;
-            return Ok((edit.take_back(&opened, &bytes, Some(&self.game_root()))?, edit));
+            return Ok((edit.take_back(&opened, &bytes, Some(&game_root))?, edit));
         });
         match taken_back
         {
@@ -167,7 +168,6 @@ fn written(
     loaded: &SaveEditorLoaded,
     edits: &[(String, String)],
     output: Option<&PathBuf>,
-    game_root: &Path,
 ) -> Result<Written, AppError>
 {
     let source = loaded.path.as_path();
@@ -179,7 +179,7 @@ fn written(
     // A save set refuses by itself while it is played.
     if in_set.is_none() || output.is_some()
     {
-        refuse_running_save(game_root, output.map_or(source, PathBuf::as_path))?;
+        refuse_running_save(&loaded.game_root, output.map_or(source, PathBuf::as_path))?;
     }
     if let Some(package) = &loaded.package
     {
@@ -431,6 +431,8 @@ mod tests
         let (mut ui, path) = editor_on_sample(&live);
         ui.inputs.game_root = root.display().to_string();
         assert_eq!(ui.game_root(), root);
+        // It is written for the game it was opened in.
+        ui.open_save_editor_for(&SavePlace::File(path.clone()), &path);
         let sessions = crate::reporting::state_directory(&root).join("sessions");
         std::fs::create_dir_all(&sessions).expect("create the sessions folder");
         let session = serde_json::json!({

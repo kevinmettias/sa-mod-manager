@@ -92,6 +92,21 @@ impl Pressed
     }
 }
 
+/// The line that leads where the chosen one did. It keeps its place unless the
+/// lines moved: what was opened before is listed twice.
+fn line_of(goals: &[&Goal], line: usize, chosen: Option<&str>) -> usize
+{
+    let Some(chosen) = chosen else
+    {
+        return line;
+    };
+    if goals.get(line).is_some_and(|goal| return goal.key() == chosen)
+    {
+        return line;
+    }
+    return goals.iter().position(|goal| return goal.key() == chosen).unwrap_or(line);
+}
+
 /// What a page is for, which finds it as well.
 fn about(tab: UiTab) -> &'static str
 {
@@ -121,14 +136,25 @@ impl ManagerWindow
         {
             return;
         }
+        // A question can come up behind it, about the game that is open.
+        if self.is_asking()
+        {
+            self.finder.is_open = false;
+            return;
+        }
         let game_root = self.game_root();
         // Its items are found on every page, so it is read here as well.
         self.completion.follow(context, &self.save_source, &game_root);
         let found = with_lists(find(self.findable(context), &self.finder.search, &self.finder.recent));
-        let lines = found.iter().map(|found| return found.entries.len()).sum();
+        let goals: Vec<&Goal> = found.iter().flat_map(|found| return &found.entries).map(|entry| return &entry.goal).collect();
         let pressed = Pressed::take(context);
         self.finder.was_moved = pressed.down.saturating_add(pressed.up) > 0;
-        self.finder.chosen = pressed.chosen(self.finder.chosen, lines);
+        let line = line_of(&goals, self.finder.chosen, self.finder.chosen_goal.as_deref());
+        self.finder.chosen = pressed.chosen(line, goals.len());
+        if self.finder.was_moved
+        {
+            self.finder.chosen_goal = goals.get(self.finder.chosen).map(|goal| return goal.key());
+        }
         let mut followed = None;
         let id = egui::Id::new("finder");
         let screen = context.screen_rect();
@@ -177,6 +203,7 @@ impl ManagerWindow
         if field.changed()
         {
             self.finder.chosen = 0;
+            self.finder.chosen_goal = None;
         }
         // Nothing else here takes the keyboard.
         field.request_focus();
@@ -218,6 +245,7 @@ impl ManagerWindow
                 if response.hovered() && ui.input(|input| return input.pointer.delta() != Vec2::ZERO)
                 {
                     self.finder.chosen = line;
+                    self.finder.chosen_goal = Some(entry.goal.key());
                 }
                 if response.clicked()
                 {
@@ -623,6 +651,18 @@ mod tests
         assert_eq!([down(1).chosen(0, 3), down(1).chosen(2, 3), up.chosen(0, 3), up.chosen(2, 3)], [1, 0, 2, 1]);
         assert_eq!(down(0).chosen(7, 3), 2, "a shorter list keeps a line chosen");
         assert_eq!(down(1).chosen(4, 0), 0);
+    }
+
+    #[test]
+    fn the_chosen_line_stays_chosen_when_what_was_read_meanwhile_moves_it()
+    {
+        let [ganton, trees, money] = [Goal::Mod("ganton".to_string()), Goal::Mod("trees".to_string()), Goal::Value("money".to_string())];
+        let key = trees.key();
+        assert_eq!(line_of(&[&ganton, &trees], 1, Some(&key)), 1);
+        assert_eq!(line_of(&[&money, &ganton, &trees], 1, Some(&key)), 2, "a line came in above it");
+        assert_eq!(line_of(&[&trees, &ganton, &trees], 2, Some(&key)), 2, "what was opened before is there twice");
+        assert_eq!(line_of(&[&money, &ganton], 1, Some(&key)), 1, "it is gone");
+        assert_eq!(line_of(&[&money, &trees], 0, None), 0, "without a choice the first line stays the first");
     }
 
     #[test]

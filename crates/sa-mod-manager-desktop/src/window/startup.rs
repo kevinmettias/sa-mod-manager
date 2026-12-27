@@ -147,6 +147,7 @@ impl ManagerWindow
                 pending_managed: None,
                 managed: None,
                 vfs: None,
+                started_with: LaunchSaveSet::default(),
                 last_outcome: None,
             },
             pending_vault_choice: None,

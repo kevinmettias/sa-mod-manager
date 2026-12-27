@@ -132,27 +132,6 @@ impl ManagerWindow
             self.refresh_save_files();
         }
     }
-
-    /// Point the save panels at the open game folder and profile, dropping what
-    /// they show for another one.
-    pub(crate) fn follow_open_game(&mut self)
-    {
-        let game_root = self.game_root();
-        let rested = self.map_panel.pins.write_rested();
-        self.report_unkept(rested);
-        if !self.save_source.open_for(&game_root, &self.selected_profile)
-        {
-            return;
-        }
-        let kept = self.map_panel.pins.flush();
-        self.report_unkept(kept);
-        let view = self.view_now();
-        self.completion.open_game(&game_root);
-        self.map_panel.close_game();
-        self.show_view_of(&game_root, view);
-        self.save_panel.policy = None;
-        self.save_panel.newest = None;
-    }
 }
 
 fn save_origins(shown: &Shown) -> SaveOrigins

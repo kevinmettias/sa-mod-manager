@@ -85,6 +85,38 @@ impl ManagerWindow
         self.save_editor_open(place.clone(), shown.to_path_buf());
     }
 
+    /// Open the Save Editor again: on the save that was open, as it is now, or
+    /// else on the save the other panels follow. Edits that are not saved are
+    /// gone on with, whatever was opened since.
+    pub(in crate::views) fn reopen_save_editor(&mut self)
+    {
+        self.save_editor.open = true;
+        if !self.save_editor.edits.is_empty()
+        {
+            return;
+        }
+        let before = self.save_editor.loaded.as_ref().map(|loaded| return (loaded.place.clone(), loaded.path.clone()));
+        let is_read = before.is_some_and(|(place, shown)| return self.save_editor_load(place, shown));
+        if is_read
+        {
+            return;
+        }
+        self.save_editor.loaded = None;
+        self.save_editor.error = None;
+        if let Some(Ok(newest)) = self.save_panel.newest.clone()
+        {
+            let _ = self.save_editor_load(newest.place, newest.path);
+        }
+    }
+
+    /// Whether the save at `place` is the one shown now. It is not while it waits
+    /// for a word about edits that are not saved, nor when it cannot be read.
+    fn is_shown_in_editor(&self, place: &SavePlace) -> bool
+    {
+        let editor = &self.save_editor;
+        return editor.waiting.is_none() && editor.loaded.as_ref().is_some_and(|loaded| return loaded.place == *place);
+    }
+
     /// Open a save, once the user has decided about edits that are not saved.
     fn save_editor_open(&mut self, place: SavePlace, shown: PathBuf)
     {
@@ -214,6 +246,7 @@ fn read_compared(place: SavePlace, shown: PathBuf, game_root: &Path) -> Result<C
 pub(super) fn load_save_editor(place: SavePlace, path_buf: PathBuf, game_root: &Path) -> Result<SaveEditorLoaded, AppError>
 {
     let mut loaded = load_listed_save(place, path_buf, game_root)?;
+    loaded.game_root = game_root.to_path_buf();
     self::item_rows::name_fields(&mut loaded);
     return Ok(loaded);
 }
@@ -427,6 +460,7 @@ fn load_package_save_editor(
     let raw = RawView::build(view_bytes, annotated.clone());
     let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
+        game_root: PathBuf::new(),
         place,
         path,
         save: None,
@@ -488,6 +522,7 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
     let raw = crate::capabilities::raw_view::raw_view_for_save(&opened.path, &save.bytes)?;
     let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
+        game_root: PathBuf::new(),
         place: opened.place.clone(),
         path: opened.path.clone(),
         save: Some(save),
@@ -883,6 +918,43 @@ mod tests
         assert_eq!(ui.save_editor.named_search, "Money");
         ui.open_save_editor_on(&SavePlace::File(path.clone()), &path, "no.such.field");
         assert_eq!(ui.save_editor.named_search, "", "the whole page rather than nothing");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn what_is_looked_for_in_a_save_that_cannot_be_read_is_not_shown_in_another()
+    {
+        let root = fixture_root("gta-sa-unreadable-other");
+        let (mut ui, first) = editor_on_sample(&root);
+        ui.save_editor.tab = SaveEditorTab::Raw;
+        let broken = root.join("GTASAsf2.b");
+        std::fs::write(&broken, b"not a save").expect("write a broken save");
+        ui.open_save_editor_on(&SavePlace::File(broken.clone()), &broken, "player_info.money");
+        assert!(ui.save_editor.error.is_some(), "it says that the save cannot be read");
+        assert!(ui.save_editor.tab == SaveEditorTab::Raw && ui.save_editor.named_search.is_empty());
+        let shown = ui.save_editor.loaded.as_ref().map(|loaded| return loaded.place.clone());
+        assert_eq!(shown, Some(SavePlace::File(first)), "the save before stays open");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn the_editor_opened_again_shows_the_save_as_it_is_now()
+    {
+        let root = fixture_root("gta-sa-opened-again");
+        let (mut ui, path) = editor_on_sample(&root);
+        let money = |ui: &ManagerWindow| return ui.save_editor.loaded.as_ref().and_then(|loaded| return super::named_values::held(loaded, "player_info.money").map(str::to_string));
+        ui.save_editor_stage_address("player_info.money", "7");
+        ui.save_editor.open = false;
+        ui.reopen_save_editor();
+        assert!(ui.save_editor.open && !ui.save_editor.edits.is_empty(), "edits that are not saved are still there");
+        ui.save_editor_apply(None);
+        assert_eq!(money(&ui).as_deref(), Some("7"));
+        std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing()).expect("the game saves");
+        ui.reopen_save_editor();
+        assert_ne!(money(&ui).as_deref(), Some("7"), "it is read again");
+        std::fs::remove_file(&path).expect("the save is deleted");
+        ui.reopen_save_editor();
+        assert!(ui.save_editor.loaded.is_none(), "a save that is gone is not shown");
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 

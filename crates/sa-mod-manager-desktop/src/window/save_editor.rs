@@ -137,6 +137,9 @@ pub(crate) struct EditReview
 /// parser's summary and notes.
 pub(crate) struct SaveEditorLoaded
 {
+    /// The game it was read for, which is the one that may not run while it is
+    /// written.
+    pub(crate) game_root: PathBuf,
     /// Where it was read from and an edit in place goes.
     pub(crate) place: SavePlace,
     /// The path that names it: for a save of a save set, where it lies while

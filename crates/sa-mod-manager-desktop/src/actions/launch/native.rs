@@ -188,6 +188,7 @@ impl ManagerWindow
         let journal = active.journal.clone();
         // Who has the screen while the game runs, for the report of a crash.
         crate::game_launch::watch_game_focus(&self.game_root());
+        self.use_launch_choice();
         self.pending_journal = Some(journal.clone());
         self.active_run = Some(active);
         self.game_child = Some(child);

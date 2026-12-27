@@ -120,14 +120,17 @@ impl ManagerWindow
     pub(in crate::views) fn open_save_editor_at(&mut self, place: &SavePlace, shown: &Path, wanted: &WantedItem<'_>)
     {
         self.open_save_editor_for(place, shown);
-        self.show_item_in_editor(wanted.category, wanted.id);
+        if self.is_shown_in_editor(place)
+        {
+            self.show_item_in_editor(wanted.category, wanted.id);
+        }
     }
 
     /// Open the Save Editor on one of the values that have a name.
     pub(in crate::views) fn open_save_editor_on(&mut self, place: &SavePlace, shown: &Path, address: &str)
     {
         self.open_save_editor_for(place, shown);
-        let Some(loaded) = self.save_editor.loaded.as_ref().filter(|_| return self.save_editor.waiting.is_none()) else
+        let Some(loaded) = self.save_editor.loaded.as_ref().filter(|_| return self.is_shown_in_editor(place)) else
         {
             return;
         };

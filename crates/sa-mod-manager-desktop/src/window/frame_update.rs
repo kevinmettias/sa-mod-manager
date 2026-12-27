@@ -58,14 +58,14 @@ impl ManagerWindow
         // condition-shape: allow: the operands enumerate the cases this branch accepts; the enumeration itself is the definition of that set, and a predicate name would only restate the list below it
         if !editing
             && self.last_error.is_some()
-            && self.pending_confirm.is_none()
+            && !self.is_asking()
             && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
         {
             self.last_error = None;
         }
         // Do not steal navigation/reload chords while the user is typing (Ctrl+R
         // would reload mid-edit) or while the modal should hold focus.
-        if editing || self.pending_confirm.is_some()
+        if editing || self.is_asking()
         {
             return;
         }

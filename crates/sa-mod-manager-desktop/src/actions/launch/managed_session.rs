@@ -148,6 +148,7 @@ impl ManagerWindow
         request: ManagedLaunchRequest,
     )
     {
+        self.use_launch_choice();
         let game_root = self.game_root();
         let profile = request.profile;
         let profile_name = profile.clone();
@@ -327,8 +328,19 @@ impl ManagerWindow
         };
         match receiver.try_recv()
         {
-            Ok(Ok(report))=> self.show_managed_launch(&report),
-            Ok(Err(err)) => self.record_error(err),
+            Ok(Ok(report)) =>
+            {
+                if report.launch.is_err()
+                {
+                    self.give_launch_choice_back();
+                }
+                self.show_managed_launch(&report);
+            }
+            Ok(Err(err)) =>
+            {
+                self.give_launch_choice_back();
+                self.record_error(err);
+            }
             Err(std::sync::mpsc::TryRecvError::Empty) =>
             {
                 self.launch.managed = Some(receiver);

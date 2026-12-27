@@ -37,6 +37,16 @@ pub(crate) enum ConfirmAction
 impl ManagerWindow
 {
 
+    /// Whether the window waits for an answer. The question is about the game and
+    /// the profile that were open when it was asked, so neither may change first.
+    pub(crate) fn is_asking(&self) -> bool
+    {
+        return self.pending_confirm.is_some()
+            || self.pending_vault_choice.is_some()
+            || self.launch.pending_managed.is_some()
+            || self.update.plan.is_some();
+    }
+
     /// Queue a destructive action for modal confirmation instead of running it.
     pub(crate) fn request_confirm(&mut self, pending_confirm: PendingConfirm)
     {

@@ -197,7 +197,7 @@ impl ManagerWindow
             }
             if labeled_button(ui, Icon::Edit, "Save editor", Weight::Plain).on_hover_text("Inspect and edit every field of a compatible save").clicked()
             {
-                self.save_editor.open = true;
+                self.reopen_save_editor();
             }
             if labeled_button(ui, Icon::Flag, "Record", Weight::Plain)
                 .on_hover_text("Record current saves under the selected profile (for manual launches)")

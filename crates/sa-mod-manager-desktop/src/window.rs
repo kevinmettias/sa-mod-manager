@@ -47,6 +47,7 @@ mod action_status;
 mod frame_update;
 mod finder_panel;
 mod save_watch;
+mod open_game;
 mod display_labels;
 
 pub(super) use self::form_inputs::{SaveInputs, ProfilePatchInputs, ProfileInputs, PresetInputs, ToolPackageInputs, UiInputs};

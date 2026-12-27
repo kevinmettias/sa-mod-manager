@@ -1,6 +1,6 @@
 //! Managed environment and native launches: the request awaiting confirmation, its outcome and the off-thread receivers.
 
-use super::{PathBuf, CowLaunchReport, AppError, SaveSessionEnd, VfsLaunchReport};
+use super::{LaunchSaveSet, PathBuf, CowLaunchReport, AppError, SaveSessionEnd, VfsLaunchReport};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ManagedBackend
@@ -61,6 +61,9 @@ pub(crate) struct LaunchState
     pub(crate) managed: Option<std::sync::mpsc::Receiver<Result<ManagedLaunchReport, AppError>>>,
     /// A VFS launch running off the UI thread (it blocks until the game exits).
     pub(crate) vfs: Option<std::sync::mpsc::Receiver<Result<VfsLaunchReport, AppError>>>,
+    /// The save set the launch that runs was started with, when it was chosen
+    /// for that launch alone.
+    pub(crate) started_with: LaunchSaveSet,
     /// The most recent managed-launch outcome, for the status bar.
     pub(crate) last_outcome: Option<String>,
 }

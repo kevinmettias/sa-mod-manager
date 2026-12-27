@@ -92,6 +92,12 @@ pub(super) enum Goal
 
 impl Goal
 {
+    /// What tells it from every other line.
+    pub(super) fn key(&self) -> String
+    {
+        return self.mark().unwrap_or_else(|| return format!("{self:?}"));
+    }
+
     /// What it is remembered by after it was opened. The pages and commands are
     /// in sight without a search, and a game that starts by accident is a
     /// nuisance.
