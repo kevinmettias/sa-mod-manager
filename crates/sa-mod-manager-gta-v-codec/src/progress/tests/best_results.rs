@@ -185,3 +185,14 @@ fn a_part_the_save_lacks_is_unrecorded_and_the_others_keep_their_place()
     assert_eq!(without_any.i32(MISSION_GOLDS), -1);
     assert_eq!(without_any.save.len(), lacking.save.len() - lacking.origin + without_any.origin);
 }
+
+#[test]
+fn who_the_ending_took_is_read_from_the_story_and_not_from_the_missions()
+{
+    const MICHAEL_KILLED: usize = 0x2d78;
+    const TREVOR_KILLED: usize = 0x2d7c;
+    let table = table(SavedResults { kept: vec![("FLAG_TREVOR_KILLED", 1)], ..SavedResults::default() });
+    assert_eq!([table.i32(MICHAEL_KILLED), table.i32(TREVOR_KILLED)], [0, 1]);
+    let bare = Table::of(Fixture::default().save());
+    assert_eq!([bare.i32(MICHAEL_KILLED), bare.i32(TREVOR_KILLED)], [-1, -1]);
+}

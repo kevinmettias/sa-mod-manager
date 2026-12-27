@@ -256,14 +256,14 @@ pub(super) fn handle_bootstrap_command(arguments: Vec<String>) -> Result<(), App
                 game_root = Some(PathBuf::from(value));
             }
             other if other.starts_with("--") => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => subcommand = other.to_string(),
         }
     }
     if subcommand != "verify"
     {
-        return Err(AppError::Usage(format!(
+        return Err(AppError::CommandLine(format!(
             "unknown bootstrap subcommand `{subcommand}`; expected verify"
         )));
     }

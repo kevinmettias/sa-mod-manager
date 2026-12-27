@@ -1,6 +1,6 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare the fields of saves by address.
 
-use crate::prelude::{AppError, BTreeMap, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, read_save_with, resolve};
+use crate::prelude::{AppError, Serialize, SaveCodec, edit_save, fs, PathBuf, read_save, resolve};
 use crate::workspace::save_editing::route::{SaveCommandRoute, resolve_save_command_route};
 use crate::workspace::save_editing::display::display_field;
 use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
@@ -25,7 +25,7 @@ pub(super) fn handle_save_get_command(arguments: Vec<String>) -> Result<(), AppE
             GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -148,7 +148,7 @@ pub(super) fn handle_save_patch_command(arguments: Vec<String>) -> Result<(), Ap
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -353,129 +353,5 @@ pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<
         println!("note: {note}");
     }
     println!("checksum: {}", if summary.checksum_ok { "ok" } else { "mismatch" });
-    return Ok(());
-}
-
-/// The named values of two saves, by address; `None` where a save has no such
-/// field.
-type ValuesOfBoth = BTreeMap<String, (Option<String>, Option<String>)>;
-
-/// What to say of two saves that no one layout describes.
-pub(super) fn not_comparable(left: &Path, right: &Path) -> AppError
-{
-    return AppError::Usage(format!(
-        "{} and {} are saves of different games or formats, so they have no fields to compare",
-        left.display(),
-        right.display()
-    ));
-}
-
-/// Read both saves with the package of their game. Two saves that are not read
-/// alike have no fields to compare.
-fn values_of_both(left: &Path, right: &Path, game: Option<&Path>) -> Result<ValuesOfBoth, AppError>
-{
-    let read = |path: &Path| -> Result<(SaveCommandRoute, Vec<u8>), AppError> {
-        let bytes = fs::read(path)
-            .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
-        return Ok((resolve_save_command_route(path, &bytes, game)?, bytes));
-    };
-    let (left_values, right_values) = match (read(left)?, read(right)?)
-    {
-        ((SaveCommandRoute::Interpreter(route), bytes), (SaveCommandRoute::Interpreter(other), other_bytes))
-            if route.package.id == other.package.id && route.save_format_id() == other.save_format_id() =>
-        {
-            (route.named_values(&bytes)?, other.named_values(&other_bytes)?)
-        }
-        ((SaveCommandRoute::PackageReader, _), (SaveCommandRoute::PackageReader, _)) =>
-        {
-            let codec = SaveCodec::for_both_saves(left, right, game)?;
-            let listed = |path: &Path, codec: SaveCodec| -> Result<Vec<(String, String)>, AppError> {
-                let entries = enumerate(&read_save_with(codec, path)?)?;
-                return Ok(entries.into_iter().map(|entry| return (entry.address, entry.value)).collect());
-            };
-            (listed(left, codec.clone())?, listed(right, codec)?)
-        }
-        _ => return Err(not_comparable(left, right)),
-    };
-    let mut values = ValuesOfBoth::new();
-    for (address, value) in left_values
-    {
-        values.entry(address).or_default().0 = Some(value);
-    }
-    for (address, value) in right_values
-    {
-        values.entry(address).or_default().1 = Some(value);
-    }
-    return Ok(values);
-}
-
-pub(super) fn handle_save_diff_command(arguments: Vec<String>) -> Result<(), AppError>
-{
-    let mut left: Option<PathBuf> = None;
-    let mut right: Option<PathBuf> = None;
-    let mut game: Option<PathBuf> = None;
-    let mut json = false;
-    let mut iter = arguments.into_iter();
-    while let Some(argument) = iter.next()
-    {
-        match argument.as_str()
-        {
-            "--json" => json = true,
-            GAME_FLAG => game = Some(game_flag_value(iter.next())?),
-            other if other.starts_with('-') =>
-            {
-                return Err(AppError::Usage(format!(
-                    "unexpected argument `{other}`"
-                )));
-            }
-            other =>
-            {
-                if left.is_none()
-                {
-                    left = Some(PathBuf::from(other));
-                }
-                else if right.is_none()
-                {
-                    right = Some(PathBuf::from(other));
-                }
-                else
-                {
-                    return Err(usage_error("saves diff takes two save files"));
-                }
-            }
-        }
-    }
-    let left = left.ok_or_else(|| usage_error("saves diff needs two save files"))?;
-    let right = right.ok_or_else(|| usage_error("saves diff needs two save files"))?;
-    let values = values_of_both(&left, &right, game.as_deref())?;
-    let rows: Vec<serde_json::Value> = values
-        .into_iter()
-        .filter(|(_, (a, b))| a != b)
-        .map(|(address, (a, b))| {
-            serde_json::json!({
-                "address": address,
-                "left": a,
-                "right": b,
-            })
-        })
-        .collect();
-    if json
-    {
-        print_json_report(&serde_json::json!({ "differences": rows }))?;
-        return Ok(());
-    }
-    if rows.is_empty()
-    {
-        println!("the two saves match on every named field");
-    }
-    for row in &rows
-    {
-        println!(
-            "{}: {} -> {}",
-            row["address"].as_str().unwrap_or("?"),
-            row["left"].as_str().unwrap_or("(absent)"),
-            row["right"].as_str().unwrap_or("(absent)")
-        );
-    }
     return Ok(());
 }

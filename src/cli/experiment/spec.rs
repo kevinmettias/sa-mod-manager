@@ -30,7 +30,7 @@ pub(in crate::cli) fn handle_experiment_spec_command(arguments: Vec<String>) -> 
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

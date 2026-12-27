@@ -22,7 +22,7 @@ pub(in crate::cli) fn handle_mod_versions_command(arguments: Vec<String>) -> Res
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -89,7 +89,7 @@ pub(in crate::cli) fn handle_mod_version_command(arguments: Vec<String>) -> Resu
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

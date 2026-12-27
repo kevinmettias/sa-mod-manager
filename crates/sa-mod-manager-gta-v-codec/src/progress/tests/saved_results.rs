@@ -224,6 +224,8 @@ impl SavedResults
                             "FLAG_EPSILON_UNLOCKED_TRACT",
                             "FLAG_FOR_SALE_SIGNS_DESTROYED",
                             "FLAG_EXTREME4_BJUMPS_FINISHED",
+                            "FLAG_MICHAEL_KILLED",
+                            "FLAG_TREVOR_KILLED",
                         ]),
                     ),
                 ]),

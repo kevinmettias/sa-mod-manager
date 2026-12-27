@@ -91,6 +91,12 @@ fn saves_commands_route_bbsave_through_layout_and_keep_gta_sa_on_the_package_rea
     let cash = rows.iter().find(|row| return row["address"] == "player.cash").expect("the cash differs");
     assert_eq!(cash["right"], "61791.00");
     assert!(rows.len() < 5, "one edit changes the field and what hangs on it: {rows:?}");
+    assert_eq!((&differing["named"][0]["name"], &differing["named"][0]["right"]["told"]), (&"Cash".into(), &"61791.00 $".into()));
+    let told = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).into_owned();
+    let by_name = told(&["saves", "diff", &sample_text, &patched_text]);
+    assert!(by_name.contains("-> 61791.00 $") && by_name.contains("--all lists them") && !by_name.contains("player.cash:"), "{by_name}");
+    let every_field = told(&["saves", "diff", &sample_text, &patched_text, "--all"]);
+    assert!(every_field.contains("-> 61791.00 $") && every_field.contains("player.cash:"), "{every_field}");
     let gta_text = gta_save.display().to_string();
     for command in [["saves", "diff", &sample_text, &gta_text].as_slice(), &["saves", "raw", &sample_text, "--diff", &gta_text]]
     {
@@ -736,8 +742,12 @@ fn a_blank_save_is_told_as_damaged_and_never_edited()
     let (save, copy) = (save.display().to_string(), root.join("copy.bbsave").display().to_string());
     let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
     let environment = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
-    let shown = run_with_env(&root, &["progress", &save], &environment);
-    assert!(String::from_utf8_lossy(&shown.stdout).contains("does not match its own checksum"));
+    for reading in [vec!["progress", &save], vec!["map", &save], vec!["saves", "values", &save]]
+    {
+        let shown = run_with_env(&root, &reading, &environment);
+        let told = String::from_utf8_lossy(&shown.stdout).into_owned();
+        assert!(told.contains("does not match its own checksum"), "{reading:?}: {told}");
+    }
     for (arguments, expected) in [
         (vec!["saves", "patch", &save, "--set", "player.cash=5"], "does not match its own checksum"),
         (vec!["saves", "copy", &save, &save, "--address", "player", "--output", &copy], "`saves patch`"),
@@ -746,7 +756,11 @@ fn a_blank_save_is_told_as_damaged_and_never_edited()
         let refused = run_failing_with_env(&root, &arguments, &environment);
         let told = String::from_utf8_lossy(&refused.stderr).into_owned();
         assert!(told.contains(expected), "{arguments:?}: {told}");
+        assert!(!told.contains("usage"), "the command was right, the save is not: {told}");
     }
+    let mistyped = run_failing_with_env(&root, &["map", &save, "--nonsense"], &environment);
+    let told = String::from_utf8_lossy(&mistyped.stderr).into_owned();
+    assert!(told.contains("usage error: unexpected argument `--nonsense`") && told.contains("help"), "{told}");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 

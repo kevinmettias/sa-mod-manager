@@ -20,7 +20,7 @@ pub(in crate::cli) fn handle_update_status_command(arguments: Vec<String>) -> Re
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -68,7 +68,7 @@ pub(in crate::cli) fn handle_update_check_command(arguments: Vec<String>) -> Res
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

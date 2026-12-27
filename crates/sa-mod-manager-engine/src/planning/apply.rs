@@ -18,7 +18,7 @@ pub fn apply_install_plan_with_overrides(
     ensure_supported_install(&plan.game_root)?;
     if plan.operations.is_empty()
     {
-        return Err(usage_error("install plan has no operations"));
+        return Err(AppError::Usage("install plan has no operations".to_string()));
     }
     // A live run's files are in the game folder while it holds the run lock;
     // an install now would back them up as originals. Holding the lock for the

@@ -71,7 +71,7 @@ pub(super) fn apply_option_argument(
         MANIFEST_FLAG => options.write_manifest = true,
         other => {
             let message = format!("unexpected argument `{other}`");
-            return Err(AppError::Usage(message));
+            return Err(AppError::CommandLine(message));
         }
     }
     return Ok(());

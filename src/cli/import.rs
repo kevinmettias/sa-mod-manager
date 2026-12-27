@@ -216,7 +216,7 @@ pub(super) fn handle_import_batch_command(arguments: Vec<String>) -> Result<(), 
     let options = options_from_cli_arguments(cursor)?;
     if !directory.is_dir()
     {
-        return Err(AppError::Usage(format!(
+        return Err(AppError::CommandLine(format!(
             "import-batch needs a folder of packages: {}",
             directory.display()
         )));

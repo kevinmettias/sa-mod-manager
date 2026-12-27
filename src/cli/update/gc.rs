@@ -41,7 +41,7 @@ pub(in crate::cli) fn handle_update_gc_command(arguments: Vec<String>) -> Result
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

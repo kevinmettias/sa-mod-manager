@@ -122,7 +122,7 @@ pub(super) fn parse_game_root_from_arguments(
             }
             other => {
                 let message = format!("unexpected argument `{other}`");
-                return Err(AppError::Usage(message));
+                return Err(AppError::CommandLine(message));
             }
         }
     }

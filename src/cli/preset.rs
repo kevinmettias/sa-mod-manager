@@ -99,7 +99,7 @@ pub(super) fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppErr
                 only.push(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => positional.push(other.to_string()),
         }
@@ -159,7 +159,7 @@ pub(super) fn handle_preset_command(arguments: Vec<String>) -> Result<(), AppErr
                 json,
             })
         }
-        other => Err(AppError::Usage(format!(
+        other => Err(AppError::CommandLine(format!(
             "unknown preset subcommand `{other}`; expected inspect, diff, mix, export-patches or mix-profile"
         ))),
     };

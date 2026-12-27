@@ -1,7 +1,7 @@
 //! Manager-owned overlay files written into or removed from a built environment, with their manifest entries.
 
 use crate::model::CowEntryKind;
-use super::{Path, CowEntry, AppError, path_from_package_root, usage_error, acquire_run_lock, environment_root, fs, write_bytes_atomic, relative_string, unix_now, sha256_file, entry_key, read_manifest, ErrorContext, finalize_stats, recipe_digest, write_manifest_file};
+use super::{Path, CowEntry, AppError, path_from_package_root, acquire_run_lock, environment_root, fs, write_bytes_atomic, relative_string, unix_now, sha256_file, entry_key, read_manifest, ErrorContext, finalize_stats, recipe_digest, write_manifest_file};
 
 /// Write or replace one manager-owned file in an existing environment and
 /// record its identity in the manifest, so verification accepts it and a later
@@ -22,7 +22,7 @@ pub(crate) fn write_environment_overlay(
     let relative = path_from_package_root(overlay.relative_path)?;
     if relative.as_os_str().is_empty()
     {
-        return Err(usage_error("an overlay file needs a path"));
+        return Err(AppError::Usage("an overlay file needs a path".to_string()));
     }
     let _lock = acquire_run_lock(overlay.game_root)?;
     let root = environment_root(overlay.game_root, overlay.profile_name);

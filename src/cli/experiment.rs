@@ -81,7 +81,7 @@ pub(super) fn handle_experiment_command(arguments: Vec<String>) -> Result<(), Ap
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

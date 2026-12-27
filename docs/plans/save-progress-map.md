@@ -59,10 +59,14 @@ save" on a marker's card, opens the save editor on that item's record.
 The save editor collects edits before it writes them. Undo and Redo (Ctrl+Z, Ctrl+Y) take back
 one step at a time, a preset or a field typed into; "Changed only" lists what is not saved yet,
 and each of these fields has a button back to the value the save has. A value the field does not
-take is shown in red, and nothing can be saved until it fits. "Compare" lists the fields in which
-another save of the profile, or a file, differs; "Take" stages the other save's value. It is offered
+take is shown in red, and nothing can be saved until it fits. "Compare" says what differs in
+another save of the profile, or a file: the values that the package names first, such as money, skills and
+ammunition, and with "Every field" all of them. A weapon that both saves carry is compared with itself,
+wherever each save keeps it. "Take" stages the other save's value. It is offered
 only where the value means the same in both saves: not for a record that is about another weapon or
-person there, and not for counts, handles and running scripts. The save of a running session is not
+person there, and not for counts, handles and running scripts. `saves diff` says the same on the command line.
+A save that does not match its own checksum is still shown, and "Completion" and "Map" say beside its name
+that it is damaged or was changed by another program. The save of a running session is not
 written, as on the command line.
 
 On the command line:

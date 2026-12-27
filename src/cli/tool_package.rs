@@ -30,7 +30,7 @@ pub(super) fn handle_tool_package_inspect_command(arguments: Vec<String>) -> Res
         {
             "--json" => json = true,
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if path.is_some()
@@ -123,7 +123,7 @@ pub(super) fn handle_tool_package_export_command(arguments: Vec<String>) -> Resu
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if mod_id.is_some()

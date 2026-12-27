@@ -4,7 +4,7 @@ use crate::capabilities::raw_view::RawView;
 use crate::prelude::{AppError, Path, PathBuf, fs, write_bytes_atomic};
 use crate::workspace::save_editing::route::{load_route, unread_save_error};
 use crate::workspace::save_editing::display::display_value;
-use super::fields::not_comparable;
+use super::diff::not_comparable;
 use super::{GAME_FLAG, game_flag_value, print_json_report, usage_error};
 
 struct RawArguments
@@ -114,7 +114,7 @@ fn parse_raw_arguments(arguments: Vec<String>) -> Result<RawArguments, AppError>
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

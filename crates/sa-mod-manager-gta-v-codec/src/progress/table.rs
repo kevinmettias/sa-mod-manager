@@ -212,6 +212,10 @@ fn write_whereabouts(table: &mut Vec<u8>, progress: &Progress)
             put_u32(table, coordinate.to_bits());
         }
     }
+    for flag in progress.results.killed
+    {
+        put_i32(table, flag.unwrap_or(NOT_RECORDED));
+    }
 }
 
 fn write_results(sections: &mut Sections, results: &Results)

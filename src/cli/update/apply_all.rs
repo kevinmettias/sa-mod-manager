@@ -40,7 +40,7 @@ pub(in crate::cli) fn handle_update_all_command(arguments: Vec<String>) -> Resul
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

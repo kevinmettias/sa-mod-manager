@@ -31,7 +31,7 @@ pub(in crate::cli) fn handle_update_rollback_batch_command(arguments: Vec<String
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

@@ -84,7 +84,7 @@ pub(super) fn handle_compose_command(arguments: Vec<String>) -> Result<(), AppEr
                 profile = Some(safe_name(&value));
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if output.is_some()

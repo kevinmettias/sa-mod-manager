@@ -44,7 +44,7 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
                 roots.extend(env::split_paths(&value));
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }
@@ -219,7 +219,7 @@ pub(super) fn handle_game_version_command(arguments: Vec<String>) -> Result<(), 
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

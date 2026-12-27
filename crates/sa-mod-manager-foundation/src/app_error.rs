@@ -8,8 +8,11 @@ pub enum AppError
     Io(io::Error),
     /// An external tool (e.g. 7-Zip) failed or was unavailable.
     Tool(String),
-    /// The program was invoked incorrectly by the user.
+    /// What was asked for cannot be done, and the message says why.
     Usage(String),
+    /// The words of the command line are not what the command takes, so its
+    /// help is where to look next.
+    CommandLine(String),
     /// A higher-level failure that annotates its underlying cause with the
     /// operation that failed, preserving the original error as the source.
     Context {
@@ -38,6 +41,7 @@ impl AppError
             AppError::Io(_) => AppErrorKind::Io,
             AppError::Tool(_) => AppErrorKind::Tool,
             AppError::Usage(_) => AppErrorKind::Usage,
+            AppError::CommandLine(_) => AppErrorKind::CommandLine,
             AppError::Context { source, .. } => source.kind(),
         };
     }
@@ -52,6 +56,7 @@ pub enum AppErrorKind
     Io,
     Tool,
     Usage,
+    CommandLine,
 }
 
 impl fmt::Display for AppError
@@ -60,7 +65,7 @@ impl fmt::Display for AppError
     {
         return match self {
             AppError::Io(err) => write!(f, "{err}"),
-            AppError::Tool(message) | AppError::Usage(message) => write!(f, "{message}"),
+            AppError::Tool(message) | AppError::Usage(message) | AppError::CommandLine(message) => write!(f, "{message}"),
             AppError::Context { message, source } => write!(f, "{message}: {source}"),
         };
     }
@@ -73,7 +78,7 @@ impl std::error::Error for AppError
         return match self {
             AppError::Io(err) => Some(err),
             AppError::Context { source, .. } => Some(source.as_ref()),
-            AppError::Tool(_) | AppError::Usage(_) => None,
+            AppError::Tool(_) | AppError::Usage(_) | AppError::CommandLine(_) => None,
         };
     }
 }
@@ -176,5 +181,5 @@ mod tests
 pub fn usage_error(message: &str) -> AppError
 {
     let owned_message = message.to_owned();
-    return AppError::Usage(owned_message);
+    return AppError::CommandLine(owned_message);
 }

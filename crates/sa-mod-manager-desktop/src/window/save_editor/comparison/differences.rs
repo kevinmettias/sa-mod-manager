@@ -1,9 +1,10 @@
 //! The fields in which two saves differ, and which of the other save's values
 //! mean the same in the opened one.
 
-use super::super::SaveEditorRow;
-use super::ComparedValue;
+use super::super::{SaveEditorLoaded, SaveEditorRow};
+use super::{ComparedSave, ComparedValue};
 use crate::capabilities::save_layout::Transfer;
+use crate::capabilities::save_sheet::named_differences;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// One field that is not the same in both saves; `None` where a save has no
@@ -17,6 +18,50 @@ pub(crate) struct FieldDifference
     pub(crate) theirs: Option<String>,
     /// Why the opened save cannot take the other one's value, in words.
     pub(crate) refusal: Option<&'static str>,
+    /// How it reads to a player, in the list by name.
+    pub(crate) named: Option<NamedChange>,
+}
+
+/// A difference by the name of the value, with what both saves hold in words;
+/// `None` where a save has no such value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NamedChange
+{
+    pub(crate) group: String,
+    pub(crate) name: String,
+    pub(crate) ours: Option<String>,
+    pub(crate) theirs: Option<String>,
+}
+
+const NOT_IN_THE_OPENED: &str = "Only the other save has this field";
+
+/// What a player looks for and finds different in the other save. A weapon that
+/// both carry is the same one wherever it is kept, so its value is taken from
+/// where the other save has it to where the opened one has it.
+pub(super) fn named_changes(loaded: &SaveEditorLoaded, other: &ComparedSave) -> Vec<FieldDifference>
+{
+    let ours = loaded.sheet.told(|address| return loaded.row(address).map(|row| return row.value.as_str()));
+    let theirs = other.sheet.told(|address| return other.values.get(address).map(|value| return value.value.as_str()));
+    let changes = named_differences(ours, theirs).into_iter().filter_map(|change| {
+        let either = change.either()?.clone();
+        let row = change.ours.as_ref().and_then(|value| return loaded.positions.get(&value.address)).copied();
+        let held = change.theirs.as_ref().and_then(|value| return other.values.get(&value.address));
+        return Some(FieldDifference {
+            address: either.address,
+            row,
+            refusal: row
+                .and_then(|row| return loaded.rows.get(row))
+                .map_or(Some(NOT_IN_THE_OPENED), |row| return refusal(row, held)),
+            named: Some(NamedChange {
+                group: either.group,
+                name: either.name,
+                ours: change.ours.map(|value| return value.told),
+                theirs: change.theirs.as_ref().map(|value| return value.told.clone()),
+            }),
+            theirs: change.theirs.map(|value| return value.value),
+        });
+    });
+    return changes.collect();
 }
 
 /// The fields that differ, by name and in the order of the opened save; the ones
@@ -40,6 +85,7 @@ pub(super) fn differences(rows: &[SaveEditorRow], theirs: &BTreeMap<String, Comp
             row: Some(index),
             theirs: other.map(|other| return other.value.clone()),
             refusal: refusal(row, other),
+            named: None,
         });
     }
     for (address, other) in theirs.iter().filter(|(address, _)| return !seen.contains(address.as_str()))
@@ -48,7 +94,8 @@ pub(super) fn differences(rows: &[SaveEditorRow], theirs: &BTreeMap<String, Comp
             address: address.clone(),
             row: None,
             theirs: Some(other.value.clone()),
-            refusal: Some("Only the other save has this field"),
+            refusal: Some(NOT_IN_THE_OPENED),
+            named: None,
         });
     }
     return found;

@@ -126,10 +126,17 @@ pub(crate) struct SaveLabel
     pub(crate) origin: String,
     /// The user chose this file; it is not the save the panels would follow.
     pub(crate) is_picked: bool,
+    /// Why what is read from it may be wrong.
+    pub(crate) doubt: Option<&'static str>,
 }
 
 impl SaveLabel
 {
+    pub(crate) fn with_doubt(self, doubt: Option<&'static str>) -> Self
+    {
+        return Self { doubt, ..self };
+    }
+
     pub(crate) fn file_name(&self) -> String
     {
         return self
@@ -157,6 +164,7 @@ impl SaveRequest
                     path: picked.path(),
                     origin: picked_origin(picked),
                     is_picked: true,
+                    doubt: None,
                 },
                 bytes,
             });
@@ -179,6 +187,7 @@ impl SaveRequest
                 path: save.path,
                 origin,
                 is_picked: false,
+                doubt: None,
             },
             bytes: save.bytes,
         });

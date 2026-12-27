@@ -42,7 +42,7 @@ pub(super) fn handle_deps_command(arguments: Vec<String>) -> Result<(), AppError
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }
@@ -179,7 +179,7 @@ pub(super) fn handle_fetch_command(arguments: Vec<String>) -> Result<(), AppErro
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if id.is_some()

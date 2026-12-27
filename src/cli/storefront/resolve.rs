@@ -22,7 +22,7 @@ pub(in crate::cli) fn handle_storefront_resolve_command(arguments: Vec<String>) 
             "--nexus" => nexus = Some(parse_nexus_flag(&mut iter)?),
             other =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

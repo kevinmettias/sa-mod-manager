@@ -170,7 +170,8 @@ impl ShownMap
         };
         let read_picture = model.image.take().as_ref().and_then(MapPicture::build).map(Arc::new);
         let picture = held_picture.or(read_picture);
-        return Ok(Self::new(opened.label, model, picture, files_root));
+        let save = opened.label.with_doubt(model.progress.save_doubt);
+        return Ok(Self::new(save, model, picture, files_root));
     }
 
     fn new(

@@ -258,17 +258,26 @@ pub struct AnnotatedLayout
     pub unmapped_ranges: Vec<ByteRange>,
 }
 
+/// Told wherever something is read from a save that does not match its checksum.
+const DOUBT: &str = "it does not match its own checksum, so it is damaged or was changed by another program: what is read here can be wrong";
+
 impl AnnotatedLayout
 {
+    /// Why what the save says may be wrong, when it does not match itself.
+    #[must_use]
+    pub fn doubt(&self) -> Option<&'static str>
+    {
+        let is_doubted = self.checksum.as_ref().is_some_and(|checksum| return !checksum.verified);
+        return is_doubted.then_some(DOUBT);
+    }
+
     /// Where the save is, and whether what it says can be believed.
     pub fn place_in_words(&self, place: String) -> String
     {
-        return match &self.checksum
+        return match self.doubt()
         {
-            Some(checksum) if !checksum.verified => format!(
-                "{place} (it does not match its own checksum, so it is damaged or was changed by another program: what is read here can be wrong)"
-            ),
-            _ => place,
+            Some(doubt) => format!("{place} ({doubt})"),
+            None => place,
         };
     }
 }

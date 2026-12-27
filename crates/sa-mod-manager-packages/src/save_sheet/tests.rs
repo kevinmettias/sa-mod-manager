@@ -120,3 +120,50 @@ fn what_cannot_be_meant_is_refused_with_its_place()
         assert!(error.contains(reason), "{error}\nshould say: {reason}");
     }
 }
+
+#[test]
+fn two_saves_are_compared_by_what_a_value_is_and_not_by_its_place()
+{
+    let text = SHEET
+        .replace("name = \"Pistols\"", "name = \"Weapon 1\"\ncalled_by = { field = \"weapon.2.type\", names = \"pistols\" }")
+        .replace("name = \"Fists\"\nfields = [\"weapon.0.type\", \"\"]", "name = \"Weapon 2\"\ncalled_by = { field = \"weapon.3.type\", names = \"pistols\" }\nfields = [\"weapon.3.type\", \"weapon.3.ammo\"]\nnames = [\"pistols\", \"\"]");
+    let sheet = parse_save_sheet(&text).expect("the sheet");
+    let told = |held: &[(&str, &str)]| {
+        let held: BTreeMap<&str, &str> = held.iter().copied().collect();
+        return sheet.told(|address| return held.get(address).copied());
+    };
+    let first = [("player.money", "350.125"), ("header.weather", "0"), ("weapon.2.type", "22"), ("weapon.2.ammo", "17"), ("weapon.3.type", "24"), ("weapon.3.ammo", "7")];
+    let second = [("player.money", "350.1212"), ("header.weather", "8"), ("weapon.2.type", "24"), ("weapon.2.ammo", "7"), ("weapon.3.type", "22"), ("weapon.3.ammo", "30")];
+    let found = named_differences(told(&first), told(&second));
+    let lines: Vec<String> = found
+        .iter()
+        .map(|one| {
+            let word = |value: Option<&ToldValue>| return value.map_or("-", |value| return value.told.as_str()).to_string();
+            return format!("{}: {} to {}", one.either().expect("a value").name, word(one.ours.as_ref()), word(one.theirs.as_ref()));
+        })
+        .collect();
+    let expected = [
+        "Weather: Sunny to Rain", "Pistol, Ammo: 17 to 30",
+        "Weapon 2, Weapon: 24 to -", "Weapon 2, Ammo: 7 to -", "Weapon 1, Weapon: - to 24", "Weapon 1, Ammo: - to 7",
+    ];
+    assert_eq!(lines, expected, "a weapon without a name goes by its place, and the money reads the same");
+    assert_eq!(found.get(1).and_then(|one| return one.theirs.as_ref()).map(|value| return value.address.as_str()), Some("weapon.3.ammo"));
+    assert_eq!(told(&[("player.money", "350.0004")]).first().map(|value| return value.told.as_str()), Some("350 $"));
+}
+
+#[test]
+fn what_only_one_save_has_stands_in_its_group()
+{
+    let sheet = parse_save_sheet(SHEET).expect("the sheet");
+    let first = |address: &str| return [("weapon.2.ammo", "200.0")].into_iter().find(|(at, _)| return *at == address).map(|(_, value)| return value);
+    let second = |address: &str| {
+        let held = [("player.money", "5"), ("weapon.2.type", "22"), ("weapon.2.ammo", "17.5")];
+        return held.into_iter().find(|(at, _)| return *at == address).map(|(_, value)| return value);
+    };
+    let found = named_differences(sheet.told(first), sheet.told(second));
+    let lines: Vec<(&str, Option<&str>)> = found
+        .iter()
+        .map(|one| return (one.either().map_or("", |value| return value.name.as_str()), one.ours.as_ref().map(|value| return value.told.as_str())))
+        .collect();
+    assert_eq!(lines, [("Pistols, Ammo", Some("200")), ("Pistols, Weapon", None), ("Money", None)]);
+}

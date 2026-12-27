@@ -14,6 +14,7 @@ mod policy;
 mod roots;
 mod sets;
 mod session;
+mod diff;
 mod fields;
 mod copy;
 mod presets;
@@ -40,7 +41,8 @@ pub(super) use self::roots::{find_save_roots_for_launch, save_roots_for_command}
 pub(super) use self::roots::save_root_sources;
 pub(super) use self::sets::handle_save_set_command;
 pub(super) use self::session::handle_save_session_command;
-use self::fields::{handle_save_get_command, handle_save_patch_command, handle_save_diff_command};
+use self::diff::handle_save_diff_command;
+use self::fields::{handle_save_get_command, handle_save_patch_command};
 use self::copy::handle_save_copy_command;
 use self::presets::handle_save_preset_command;
 use self::layout::handle_save_layout_command;
@@ -185,7 +187,7 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
                 })?);
             }
             other if other.starts_with("--") => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => positional.push(other.to_string()),
         }

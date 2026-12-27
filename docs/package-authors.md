@@ -1681,7 +1681,7 @@ formats of one package is not read at all.
 ### `save-editor.toml`
 
 Capability `save-editor`. The first page of the save editor: the few dozen values a player looks for, by the
-names a player uses, in groups. `saves values <save file>` prints them. It needs the fields of
+names a player uses, in groups. `saves values <save file>` prints them, and two saves are compared by them. It needs the fields of
 `save-layout.toml` or of a [`save_codec`](#save_codec) plugin, and can only offer to change what those let a
 user change. The list of all fields shows the names too, where the layout says nothing about a field.
 

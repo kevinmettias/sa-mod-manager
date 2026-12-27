@@ -83,19 +83,19 @@ items = ["missions/ass2", "missions/ass3", "missions/ass4", "missions/ass5"]
 # -----------------------
 
 # Franklin chooses one of three endings. The third one takes nobody away. The pause menu replays the other two
-# and marks them done as well, so a character counts as gone only when that ending alone is done.
+# and marks them done as well, but the story keeps who is gone in two flags of its own.
 
 [[story_event]]
 id = "trevor-gone"
 name = "Trevor is gone"
 decided_in = ["missions/sc_fin_k_choice"]
-state = { field = "results.missions[23].done", exceeds = ["results.missions[24].done", "results.missions[25].done"] }
+state = { field = "story.trevor_killed", equals = 1 }
 
 [[story_event]]
 id = "michael-gone"
 name = "Michael is gone"
 decided_in = ["missions/sc_fin_k_choice"]
-state = { field = "results.missions[24].done", exceeds = ["results.missions[23].done", "results.missions[25].done"] }
+state = { field = "story.michael_killed", equals = 1 }
 
 # --------------
 # Story missions

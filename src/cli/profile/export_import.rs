@@ -25,7 +25,7 @@ pub(in crate::cli) fn handle_profile_export_command(arguments: Vec<String>) -> R
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()
@@ -70,7 +70,7 @@ pub(in crate::cli) fn handle_profile_import_command(arguments: Vec<String>) -> R
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if bundle.is_some()

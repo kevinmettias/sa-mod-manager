@@ -30,7 +30,7 @@ pub(super) fn handle_report_command(arguments: Vec<String>) -> Result<(), AppErr
                 output = Some(PathBuf::from(value));
             }
             other if other.starts_with("--") => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => positionals.push(other.to_string()),
         }
@@ -98,7 +98,7 @@ pub(super) fn handle_report_command(arguments: Vec<String>) -> Result<(), AppErr
             }
         }
         other => {
-            return Err(AppError::Usage(format!(
+            return Err(AppError::CommandLine(format!(
                 "unknown report subcommand `{other}`; expected state, provenance or gate"
             )));
         }

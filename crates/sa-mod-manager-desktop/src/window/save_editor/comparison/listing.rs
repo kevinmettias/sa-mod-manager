@@ -2,7 +2,7 @@
 //! change of what it lists by.
 
 use super::super::{SaveEditorRow, StagedEdits};
-use super::FieldDifference;
+use super::{FieldDifference, NamedChange};
 
 /// What the list was worked out from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -11,6 +11,8 @@ pub(super) struct ListedBy
     pub(super) search: String,
     pub(super) group: Option<usize>,
     pub(super) only_editable: bool,
+    /// Whether the differences are those by name.
+    pub(super) is_by_name: bool,
     /// Which differences they are, and which edits are staged.
     pub(super) compared: u64,
     pub(super) edits: u64,
@@ -48,6 +50,7 @@ impl Listing
             }
             let is_wanted = needle.is_empty()
                 || difference.address.to_lowercase().contains(&needle)
+                || difference.named.as_ref().is_some_and(|named| return named.has(&needle))
                 || row.is_some_and(|row| return row.note.to_lowercase().contains(&needle));
             if !is_wanted
             {
@@ -60,6 +63,16 @@ impl Listing
             }
         }
         self.by = Some(by);
+    }
+}
+
+impl NamedChange
+{
+    /// Whether `needle`, in small letters, is in what is shown of it.
+    fn has(&self, needle: &str) -> bool
+    {
+        let shown = [Some(&self.group), Some(&self.name), self.ours.as_ref(), self.theirs.as_ref()];
+        return shown.into_iter().flatten().any(|text| return text.to_lowercase().contains(needle));
     }
 }
 
@@ -87,13 +100,13 @@ mod tests
         };
         let rows = [row("cash", "Money of the player", 0), row("ammo", "", 1), row("count", "", 1)];
         let difference = |index: usize, address: &str, refusal: Option<&'static str>| {
-            return FieldDifference { address: address.to_string(), row: Some(index), theirs: Some("2".to_string()), refusal };
+            return FieldDifference { address: address.to_string(), row: Some(index), theirs: Some("2".to_string()), refusal, named: None };
         };
         let differences = [difference(0, "cash", None), difference(1, "ammo", None), difference(2, "count", Some("a count"))];
         let mut edits = StagedEdits::default();
         let mut listing = Listing::default();
         let by = |search: &str, group: Option<usize>, only_editable: bool, edits: &StagedEdits| {
-            return ListedBy { search: search.to_string(), group, only_editable, compared: 0, edits: edits.revision() };
+            return ListedBy { search: search.to_string(), group, only_editable, is_by_name: false, compared: 0, edits: edits.revision() };
         };
         listing.follow(by("", None, false, &edits), &differences, &rows, &edits);
         assert_eq!((listing.shown.as_slice(), listing.open.as_slice()), (&[0, 1, 2][..], &[0, 1][..]));

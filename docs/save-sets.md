@@ -467,8 +467,9 @@ fields until the next write.
 - `saves undo [<file>]` — takes the last edit back, also one that `saves mark`, the checklist or the
   map wrote. The save as the edit left it is kept the same way, and a second `saves undo` takes the
   edit before it back. Refused once the game has saved over the edit.
-- `saves diff <a> <b> [--json]` — named-field differences between two saves of the same game,
-  for every game whose package reads its saves.
+- `saves diff <a> <b> [--all] [--json]` — how two saves of the same game differ in what a player looks for,
+  such as money, skills and ammunition, by name. `--all` lists every field that differs too, with its address;
+  a game whose package names no values has only that list.
 - `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
   copy whole blocks (rebuilding the layout and echo padding when a variable
   block changes length) or named-field prefixes onto another save.

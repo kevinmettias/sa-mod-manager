@@ -52,7 +52,7 @@ pub(super) fn handle_last_run_command(arguments: Vec<String>) -> Result<(), AppE
                 game_root = Some(PathBuf::from(value));
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }

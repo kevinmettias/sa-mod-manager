@@ -33,7 +33,7 @@ pub(super) fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppEr
                 profile = Some(safe_name(&value));
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if path.is_some()
@@ -73,7 +73,7 @@ pub(super) fn handle_foreign_command(arguments: Vec<String>) -> Result<(), AppEr
             };
             foreign_apply_command(request)
         }
-        other => Err(AppError::Usage(format!(
+        other => Err(AppError::CommandLine(format!(
             "unknown foreign subcommand `{other}`; expected scan, state, diff or apply"
         ))),
     };

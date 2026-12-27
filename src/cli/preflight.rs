@@ -25,7 +25,7 @@ pub(super) fn handle_preflight_command(arguments: Vec<String>) -> Result<(), App
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()

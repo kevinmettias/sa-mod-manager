@@ -37,7 +37,7 @@ pub(super) fn handle_package_command(arguments: Vec<String>) -> Result<(), AppEr
             }
             other =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

@@ -34,7 +34,7 @@ pub(super) fn handle_engine_command(arguments: Vec<String>) -> Result<(), AppErr
             }
             other =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

@@ -108,6 +108,7 @@ fn a_launch_error_leaves_out_the_command_line_help_hint()
 {
     let text = launch_error_text("usage error: busy\nrun `sa-mod-manager help` for usage\n");
     assert_eq!(text, "usage error: busy");
+    assert_eq!(launch_error_text("error: busy\nsecond line\n"), "busy\nsecond line");
 }
 
 #[test]

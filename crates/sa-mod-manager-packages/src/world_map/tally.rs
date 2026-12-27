@@ -201,6 +201,7 @@ mod tests
     {
         let report = ProgressReport {
             package: None,
+            save_doubt: None,
             game_percent: None,
             save_name: None,
             played_seconds: None,

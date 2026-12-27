@@ -45,11 +45,13 @@ pub(super) fn run_last_profile(configuration: &Configuration) -> i32
     };
 }
 
-/// The manager's error report as a Steam player reads it: without the hint to
-/// run the command-line help, which a launch from Steam has no use for.
+/// The manager's error report as a Steam player reads it: without the word the
+/// title of the window says already, and without the hint to run the
+/// command-line help, which a launch from Steam has no use for.
 pub(super) fn launch_error_text(stderr: &str) -> String
 {
-    return stderr
+    let report = stderr.strip_prefix("error: ").unwrap_or(stderr);
+    return report
         .lines()
         .filter(|line| !line.trim_start().starts_with("run `sa-mod-manager help`"))
         .collect::<Vec<_>>()

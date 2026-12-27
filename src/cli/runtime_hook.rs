@@ -62,7 +62,7 @@ pub(super) fn handle_runtime_hook_command(arguments: Vec<String>) -> Result<(), 
             }
             other =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

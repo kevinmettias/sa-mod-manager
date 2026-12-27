@@ -20,7 +20,7 @@ pub(in crate::cli) fn handle_mod_info_command(arguments: Vec<String>) -> Result<
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if id.is_some()

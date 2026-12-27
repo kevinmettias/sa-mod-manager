@@ -19,7 +19,7 @@ pub(in crate::cli) fn handle_save_inspect_command(arguments: Vec<String>) -> Res
             GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

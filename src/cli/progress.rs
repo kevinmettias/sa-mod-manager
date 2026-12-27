@@ -133,7 +133,7 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other =>
             {

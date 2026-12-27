@@ -26,7 +26,7 @@ impl CliArguments
             Some(value) => Ok(value),
             None => {
                 let message = format!("missing {label}");
-                Err(AppError::Usage(message))
+                Err(AppError::CommandLine(message))
             }
         };
     }

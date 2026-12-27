@@ -5,6 +5,7 @@
 use eframe::egui::{self, Align, CornerRadius, FontId, Layout, Sense, pos2, vec2};
 use super::super::window::{ManagerWindow, SaveLabel, SavePlace, SaveTitle};
 use super::cards::overline;
+use super::fact_table::warning_ink;
 use crate::prelude::local_datetime;
 use super::icons::{ICON_SIDE, Icon, icon_button};
 use super::compact_text::as_sentence;
@@ -164,6 +165,11 @@ impl ManagerWindow
             }
             else if let Some(save) = status.shown
             {
+                if let Some(doubt) = save.doubt
+                {
+                    let warning = egui::RichText::new("Damaged or changed by another program").color(warning_ink(ui));
+                    ui.label(warning).on_hover_text(as_sentence(doubt));
+                }
                 let time = offered.as_ref().filter(|save| return save.unix != 0).map(|save| return ago(save.unix));
                 // The origin is written to stand in a sentence; here it stands alone.
                 let told: Vec<String> = [Some(origin_line(save)), time].into_iter().flatten().collect();

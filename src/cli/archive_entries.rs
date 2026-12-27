@@ -73,7 +73,7 @@ pub(super) fn handle_asset_command(arguments: Vec<String>) -> Result<(), AppErro
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -147,7 +147,7 @@ pub(super) fn handle_asset_extract_command(arguments: Vec<String>) -> Result<(),
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -220,7 +220,7 @@ pub(super) fn handle_asset_replace_command(arguments: Vec<String>) -> Result<(),
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -285,7 +285,7 @@ pub(super) fn handle_asset_verify_command(arguments: Vec<String>) -> Result<(), 
             GAME_FLAG => game = Some(game_flag_value(iter.next())?),
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -356,7 +356,7 @@ pub(super) fn handle_asset_remove_command(arguments: Vec<String>) -> Result<(), 
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

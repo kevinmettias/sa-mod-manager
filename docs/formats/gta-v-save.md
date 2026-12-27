@@ -357,6 +357,7 @@ flying, shooting, stealth and armour.
 | 0x2d04, 0x2d08 | hour and minute of the game clock, -1 when not known |
 | 0x2d0c | 3 completion entries of groups that do not count: `OJHU` hunting, `SC_FR_GOL` golf and `SC_FR_TEN` tennis with friends |
 | 0x2d54 | x, y and z (floats) of Michael, Franklin and Trevor, not a number when not known |
+| 0x2d78, 0x2d7c | 1 when the ending took Michael, and when it took Trevor, -1 when not known |
 
 The table ends at 0x2d78.
 
@@ -618,9 +619,10 @@ script of each activity.
 one of 57 random events, of which the game asks for 14.
 
 **The Big Decision** takes a character away in two of its three endings, with everything only they can do.
-None of it is needed for the game's own 100% if that is reached with the third. `results.missions[23]` is the
-ending without Trevor, `[24]` the one without Michael, `[25]` the third. The replay menu offers all three
-afterwards, so an ending counts as taken only when it was played more often than the others.
+None of it is needed for the game's own 100% if that is reached with the third. The story keeps who is gone in
+`FLAG_MICHAEL_KILLED` and `FLAG_TREVOR_KILLED` of `MF_CONTROL_FLAGIDS`, set when the ending is chosen. The replay
+menu offers all three endings afterwards and marks them done too, so the missions themselves do not tell.
+*Confidence: documented; 0 in the owner's saves. Source: `initial.c`, `standard_global_reg.c`.*
 
 Not proven: which script belongs to two of the random events (`re16`, `re20`), and when the peyote plants
 first appear. No save with an ending was at hand.

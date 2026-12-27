@@ -22,6 +22,9 @@ pub(super) const RAIL_GUN_ROUNDS: u32 = 4;
 pub(super) const TRIATHLONS: u32 = 3;
 pub(super) const OFF_ROAD_RACES: u32 = 6;
 
+/// Set by the ending as it is chosen. Replaying another ending leaves them.
+const KILLED_FLAGS: [&str; 2] = ["FLAG_MICHAEL_KILLED", "FLAG_TREVOR_KILLED"];
+
 /// One mission, stranger or event with the best result the save keeps.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ResultRecord
@@ -51,6 +54,8 @@ pub(crate) struct Results
     sale_signs: Option<u32>,
     /// The game's own count of gold medals in missions and strangers.
     pub(crate) mission_golds: Option<i32>,
+    /// 1 when the ending took Michael, and when it took Trevor.
+    pub(crate) killed: [Option<i32>; 2],
 }
 
 impl Results
@@ -70,6 +75,7 @@ impl Results
             mission_golds: script
                 .structure("FLOW_CUSTOM_STRUCT")
                 .and_then(|flow| return flow.int("iMissionGolds")),
+            killed: KILLED_FLAGS.map(|flag| return story_flag(script, flag)),
         };
     }
 
@@ -98,6 +104,15 @@ impl Results
     {
         return word_bit(&[self.sale_signs?], sign);
     }
+}
+
+fn story_flag(script: &Instance<'_, '_>, name: &str) -> Option<i32>
+{
+    return script
+        .structure("FLOW_STRUCT")?
+        .structure("MF_CONTROLS_STRUCT")?
+        .structure("MF_CONTROL_FLAGIDS")?
+        .int(name);
 }
 
 fn read_missions(script: &Instance<'_, '_>) -> Option<Vec<ResultRecord>>

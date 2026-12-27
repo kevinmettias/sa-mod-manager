@@ -27,7 +27,7 @@ pub(super) fn handle_crash_dumps_command(arguments: Vec<String>) -> Result<(), A
                 };
                 game_root = Some(PathBuf::from(value));
             }
-            other => return Err(AppError::Usage(format!("unexpected argument `{other}`"))),
+            other => return Err(AppError::CommandLine(format!("unexpected argument `{other}`"))),
         }
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);
@@ -91,7 +91,7 @@ pub(super) fn handle_crash_report_command(arguments: Vec<String>) -> Result<(), 
                 let value = iter.next().ok_or_else(|| usage_error("--within needs a number of minutes"))?;
                 within = value
                     .parse()
-                    .map_err(|_| AppError::Usage(format!("--within needs a number of minutes, not `{value}`")))?;
+                    .map_err(|_| AppError::CommandLine(format!("--within needs a number of minutes, not `{value}`")))?;
             }
             "--profile" => profile = Some(iter.next().ok_or_else(|| usage_error("--profile needs a profile name"))?),
             GAME_FLAG =>
@@ -102,7 +102,7 @@ pub(super) fn handle_crash_report_command(arguments: Vec<String>) -> Result<(), 
                 };
                 game_root = Some(PathBuf::from(value));
             }
-            other => return Err(AppError::Usage(format!("unexpected argument `{other}`"))),
+            other => return Err(AppError::CommandLine(format!("unexpected argument `{other}`"))),
         }
     }
     let game_root = game_root.unwrap_or_else(default_game_root_path);

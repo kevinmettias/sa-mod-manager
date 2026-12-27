@@ -159,7 +159,7 @@ pub(in crate::cli) fn handle_save_set_command(arguments: Vec<String>) -> Result<
                 ));
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -170,7 +170,7 @@ pub(in crate::cli) fn handle_save_set_command(arguments: Vec<String>) -> Result<
     // so a "dry run" created, imported or captured for real.
     if dry_run && subcommand != "gc"
     {
-        return Err(AppError::Usage(format!(
+        return Err(AppError::CommandLine(format!(
             "saves set {subcommand} has no --dry-run; only `saves set gc` previews"
         )));
     }

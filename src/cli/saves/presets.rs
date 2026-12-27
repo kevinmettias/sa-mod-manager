@@ -92,7 +92,7 @@ pub(super) fn handle_save_preset_command(arguments: Vec<String>) -> Result<(), A
             }
             other if other.starts_with('-') && positional.is_empty() =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

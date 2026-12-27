@@ -178,7 +178,7 @@ pub(super) fn dispatch_command(command: &str, arguments: Vec<String>) -> Result<
         }
         _ => {
             let message = format!("unknown command `{command}`");
-            Err(AppError::Usage(message))
+            Err(AppError::CommandLine(message))
         }
     };
 }

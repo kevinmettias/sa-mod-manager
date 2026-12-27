@@ -50,7 +50,7 @@ pub(super) fn handle_assets_command(arguments: Vec<String>) -> Result<(), AppErr
                 profile = Some(safe_name(&value));
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()
@@ -176,7 +176,7 @@ pub(super) fn handle_configs_command(arguments: Vec<String>) -> Result<(), AppEr
                 profile = Some(safe_name(&value));
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()

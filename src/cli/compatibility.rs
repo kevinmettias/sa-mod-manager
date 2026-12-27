@@ -29,7 +29,7 @@ pub(super) fn handle_compat_command(arguments: Vec<String>) -> Result<(), AppErr
                 profile = Some(safe_name(&value));
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }

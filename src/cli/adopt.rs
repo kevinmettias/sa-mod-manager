@@ -35,7 +35,7 @@ pub(super) fn handle_adopt_command(arguments: Vec<String>) -> Result<(), AppErro
                 game_root = Some(PathBuf::from(value));
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }

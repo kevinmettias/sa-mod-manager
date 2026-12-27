@@ -57,6 +57,7 @@ pub(crate) fn sample_map() -> ShownMap
         layout: parse_world_map(WORLD_MAP).expect("the sample map parses"),
         progress: ProgressReport {
             package: None,
+            save_doubt: None,
             game_percent: None,
             save_name: None,
             played_seconds: None,
@@ -83,7 +84,7 @@ pub(crate) fn sample_map() -> ShownMap
     };
     let image = MapImage { width: 200, height: 200, rgba: vec![80; 200 * 200 * 4] };
     return ShownMap::new(
-        SaveLabel { place: PathBuf::from("X:/saves/slot").into(), path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string(), is_picked: false },
+        SaveLabel { place: PathBuf::from("X:/saves/slot").into(), path: PathBuf::from("X:/saves/slot"), origin: "sample".to_string(), is_picked: false, doubt: None },
         model,
         MapPicture::build(&image).map(Arc::new),
         PathBuf::from("X:/game"),
@@ -264,6 +265,7 @@ state = { count_field = "tags" }
     let report = |states: Vec<Option<bool>>| {
         return ProgressReport {
             package: None,
+            save_doubt: None,
             game_percent: None,
             save_name: None,
             played_seconds: None,

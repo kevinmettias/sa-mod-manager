@@ -20,7 +20,7 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
         {
             "--json" => json = true,
             GAME_FLAG => game = Some(game_flag_value(iter.next())?),
-            other if other.starts_with('-') => return Err(AppError::Usage(format!("unexpected argument `{other}`"))),
+            other if other.starts_with('-') => return Err(AppError::CommandLine(format!("unexpected argument `{other}`"))),
             _ if path.is_some() => return Err(usage_error("saves values takes one save file")),
             _ => path = Some(PathBuf::from(argument)),
         }
@@ -36,17 +36,17 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
         {
             let root = game.unwrap_or_else(default_game_root_path);
             let save = resolve_default_save(&root)?
-                .ok_or_else(|| return usage_error("no save of the active profile was found; name the save file to read"))?;
+                .ok_or_else(|| return AppError::Usage("no save of the active profile was found; name the save file to read".to_string()))?;
             game = Some(root);
             (save.path, save.bytes)
         }
     };
-    let (package, held) = match resolve_save_command_route(&path, &bytes, game.as_deref())?
+    let (route, held) = match resolve_save_command_route(&path, &bytes, game.as_deref())?
     {
         SaveCommandRoute::Interpreter(route) =>
         {
             let held = held_by_layout(&route, &bytes)?;
-            (route.package.id, held)
+            (route, held)
         }
         SaveCommandRoute::PackageReader =>
         {
@@ -62,17 +62,20 @@ pub(super) fn handle_save_values_command(arguments: Vec<String>) -> Result<(), A
                     held_by_layout(&route, &bytes)?
                 }
             };
-            (route.package.id, held)
+            (route, held)
         }
     };
+    // Asked of the layout in both cases: only it knows the checksum of every game.
+    let place = route.interpret(&bytes)?.place_in_words(path.display().to_string());
+    let package = route.package.id;
     let sheet = sheet_of_package(&package)?
         .ok_or_else(|| return AppError::Usage(format!("the package `{package}` names no values; `saves layout` lists every field")))?
         .of_save(|address| return held.contains_key(address));
     if json
     {
-        return print_json_report(&json_of(&package, &path.display().to_string(), &sheet, &held));
+        return print_json_report(&json_of(&package, &place, &sheet, &held));
     }
-    println!("save: {}", path.display());
+    println!("save: {place}");
     print_values(&sheet, &held);
     return Ok(());
 }
@@ -85,24 +88,15 @@ fn held_by_layout(route: &SaveRoute, bytes: &[u8]) -> Result<BTreeMap<String, St
 
 fn print_values(sheet: &SaveSheet, held: &BTreeMap<String, String>)
 {
-    for group in &sheet.groups
+    let mut group = String::new();
+    for value in sheet.told(|address| return held.get(address).map(String::as_str))
     {
-        println!("\n{}", group.name);
-        for value in &group.values
+        if group != value.group
         {
-            for (place, field) in value.fields.iter().enumerate()
-            {
-                let Some(field) = field else
-                {
-                    continue;
-                };
-                let title = title_of(value, held);
-                let name = group.columns.get(place).map_or_else(|| return title.to_string(), |column| return format!("{title}, {column}"));
-                let [number, called] = shown(field, held);
-                let told = called.unwrap_or_else(|| return format!("{} {}", number.unwrap_or_default(), value.unit).trim_end().to_string());
-                println!("  {name:<34} {told:<26} {}", field.address);
-            }
+            println!("\n{}", value.group);
+            group = value.group;
         }
+        println!("  {:<34} {:<26} {}", value.name, value.told, value.address);
     }
 }
 

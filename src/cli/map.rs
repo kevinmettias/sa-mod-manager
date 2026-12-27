@@ -89,6 +89,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     {
         return Err(crate::workspace::save_editing::route::unread_save_error(&save, bytes.len()));
     };
+    let place = model.progress.save_doubt.map_or_else(|| return place.clone(), |doubt| return format!("{place} ({doubt})"));
     if let Some(spec) = &arguments.marker
     {
         marker_for_link(&model, spec)?;
@@ -257,7 +258,7 @@ fn place_from(text: &str) -> Result<[f64; 2], AppError>
     return text
         .split_once(',')
         .and_then(|(x, y)| return Some([number(x)?, number(y)?]))
-        .ok_or_else(|| return AppError::Usage(format!("--from needs a place as X,Y, not `{text}`")));
+        .ok_or_else(|| return AppError::CommandLine(format!("--from needs a place as X,Y, not `{text}`")));
 }
 
 /// How many markers of a category have a world position.
@@ -366,7 +367,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -612,6 +613,7 @@ position = { codec = "demo.positions" }
             layout,
             progress: crate::capabilities::progress::ProgressReport {
                 package: None,
+                save_doubt: None,
                 game_percent: None,
                 save_name: None,
                 played_seconds: None,

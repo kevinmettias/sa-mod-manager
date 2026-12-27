@@ -346,7 +346,8 @@ fn report_error(err: &AppError)
     // whole story; the category only sets the prefix and any follow-up hint.
     match err.kind()
     {
-        AppErrorKind::Usage => {
+        AppErrorKind::Usage => log_error!("error: {err}"),
+        AppErrorKind::CommandLine => {
             log_error!("usage error: {err}");
             log_error!("run `sa-mod-manager help` for usage");
         }

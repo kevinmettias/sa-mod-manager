@@ -147,6 +147,7 @@ mod tests
             path: PathBuf::from(path),
             origin: String::new(),
             is_picked: true,
+            doubt: None,
         };
     }
 

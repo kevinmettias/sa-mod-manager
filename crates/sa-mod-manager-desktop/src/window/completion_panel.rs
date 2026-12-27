@@ -64,7 +64,7 @@ impl Checklist
             .unwrap_or_default();
         let unmarkable = unmarkable_items(&data.progress, &data.annotated);
         return Ok(Self {
-            save: opened.label,
+            save: opened.label.with_doubt(report.save_doubt),
             report,
             has_own_marks,
             mapped: on_map.categories,

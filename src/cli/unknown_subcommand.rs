@@ -9,7 +9,7 @@ pub(super) fn unknown_subcommand(command: &str, given: &str) -> AppError
     let known = subcommands_of(command);
     let near = known.iter().find(|name| return !given.is_empty() && (given.starts_with(**name) || name.starts_with(given)));
     let known_ones = known.join(", ");
-    return AppError::Usage(match near
+    return AppError::CommandLine(match near
     {
         Some(name) => format!("unknown {command} subcommand `{given}`; did you mean `{name}`? There are {known_ones}"),
         None => format!("unknown {command} subcommand `{given}`; there are {known_ones}"),

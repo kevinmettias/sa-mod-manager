@@ -17,6 +17,7 @@ use super::{
     SAVE_EDITOR_ADDRESS_WIDTH, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_VALUE_WIDTH, SaveEditorAction,
 };
 use crate::theme::{self, colors};
+use std::collections::BTreeMap;
 
 const PICKER_WIDTH: f32 = 380.0;
 
@@ -54,16 +55,25 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         return;
     }
     ui.horizontal(|ui| {
-        search_field(ui, &mut comparison.search, SEARCH_WIDTH, ["Search fields", "Part of a name or of what it means. Escape empties it"]);
-        group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);
+        let hint = if comparison.is_by_name() { "Search values" } else { "Search fields" };
+        search_field(ui, &mut comparison.search, SEARCH_WIDTH, [hint, "Part of a name or of what it means. Escape empties it"]);
+        if !comparison.is_by_name()
+        {
+            group_choice(ui, "save_editor_compare_group", &loaded.groups, &mut comparison.block_filter);
+        }
         switch_line(ui, &mut comparison.only_editable, "Only what can be taken");
+        if comparison.has_names()
+        {
+            switch_line(ui, &mut comparison.every_field, "Every field");
+        }
     });
     comparison.list(loaded, &editor.edits);
     let comparison = &editor.comparison;
     let (listed, open) = (comparison.listed_count(), comparison.open_count());
     ui.horizontal(|ui| {
-        let total = comparison.differences().len();
-        let fields = if total == 1 { "1 field differs".to_string() } else { format!("{total} fields differ") };
+        let total = comparison.compared().len();
+        let thing = if comparison.is_by_name() { "value" } else { "field" };
+        let fields = if total == 1 { format!("1 {thing} differs") } else { format!("{total} {thing}s differ") };
         let title = if listed == total { fields } else { format!("{fields}, {listed} shown") };
         ui.label(theme::strong(ui, title, theme::BODY_SIZE));
         let is_narrowed = !comparison.search.trim().is_empty() || comparison.block_filter.is_some();
@@ -78,12 +88,20 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
             *action = Some(SaveEditorAction::Take(comparison.open().cloned().collect()));
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add(egui::Label::new(theme::muted(ui, "Only fields that the editor lists are compared")).truncate());
+            let about = if comparison.is_by_name()
+            {
+                format!("{} fields differ in all, counters and places among them", comparison.differences().len())
+            }
+            else
+            {
+                "Only fields that the editor lists are compared".to_string()
+            };
+            ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
         });
     });
     if listed > 0
     {
-        headings(ui);
+        headings(ui, if comparison.is_by_name() { "Value" } else { "Field" });
     }
     save_editor_list(ui, "save_editor_compare", listed, |ui, range| {
         for difference in range.filter_map(|line| return comparison.listed(line))
@@ -151,12 +169,12 @@ fn candidate_label(candidate: &SaveCandidate) -> String
     return format!("{written}   {name}{}", if candidate.is_edited { "   (edited here)" } else { "" });
 }
 
-fn headings(ui: &mut egui::Ui)
+fn headings(ui: &mut egui::Ui, first: &str)
 {
     // As far in as the lines below, that stand on a plate.
     let margin = Margin { left: 15, right: 0, top: 0, bottom: 0 };
     egui::Frame::new().inner_margin(margin).show(ui, |ui| ui.horizontal(|ui| {
-        for (width, name) in [(SAVE_EDITOR_ADDRESS_WIDTH, "Field"), (SAVE_EDITOR_VALUE_WIDTH, "The opened save"), (SAVE_EDITOR_VALUE_WIDTH, "The other save")]
+        for (width, name) in [(SAVE_EDITOR_ADDRESS_WIDTH, first), (SAVE_EDITOR_VALUE_WIDTH, "The opened save"), (SAVE_EDITOR_VALUE_WIDTH, "The other save")]
         {
             let name = theme::muted(ui, name);
             save_editor_cell(ui, width, name);
@@ -186,13 +204,24 @@ fn compared_line(
         };
     };
     save_editor_line(ui, |ui| {
-        let address = save_editor_address(ui, &difference.address, None);
-        if !details.is_empty()
+        if let Some(named) = &difference.named
         {
-            address.on_hover_text(details);
+            let name = theme::strong(ui, named.name.as_str(), theme::SMALL_SIZE);
+            let about = format!("{}\n{}\n{details}", named.name, difference.address);
+            save_editor_cell(ui, SAVE_EDITOR_ADDRESS_WIDTH, name).on_hover_text(about.trim_end());
+            value(ui, named.ours.as_deref());
+            value(ui, named.theirs.as_deref());
         }
-        value(ui, row.map(|row| return row.value.as_str()));
-        value(ui, difference.theirs.as_deref());
+        else
+        {
+            let address = save_editor_address(ui, &difference.address, None);
+            if !details.is_empty()
+            {
+                address.on_hover_text(details);
+            }
+            value(ui, row.map(|row| return row.value.as_str()));
+            value(ui, difference.theirs.as_deref());
+        }
         ui.allocate_ui(egui::vec2(TAKE_WIDTH, SAVE_EDITOR_ROW_HEIGHT), |ui| {
             ui.set_min_width(TAKE_WIDTH);
             if let Some(refusal) = difference.refusal
@@ -208,7 +237,11 @@ fn compared_line(
                 *action = Some(SaveEditorAction::Take(vec![difference.clone()]));
             }
         });
-        if let Some(note) = row.map(|row| return row.note.as_str()).filter(|note| return !note.is_empty())
+        if let Some(named) = &difference.named
+        {
+            ui.add(egui::Label::new(theme::muted(ui, named.group.as_str())).truncate());
+        }
+        else if let Some(note) = row.map(|row| return row.note.as_str()).filter(|note| return !note.is_empty())
         {
             ui.add(egui::Label::new(theme::muted(ui, note)).truncate()).on_hover_text(details);
         }
@@ -223,7 +256,7 @@ pub(super) fn take_differences(editor: &mut SaveEditorState, wanted: &[FieldDiff
         return;
     };
     let mut refused = Vec::new();
-    let mut taken = Vec::new();
+    let mut taken = BTreeMap::new();
     for difference in wanted
     {
         let Some(value) = difference.theirs.as_ref().filter(|_| return difference.refusal.is_none()) else
@@ -235,12 +268,14 @@ pub(super) fn take_differences(editor: &mut SaveEditorState, wanted: &[FieldDiff
             refused.push(difference.address.clone());
             continue;
         }
-        taken.push((difference.address.clone(), Some(value.clone())));
+        // What the game keeps the same as this field takes the value too.
+        taken.extend(loaded.along(&difference.address).iter().map(|row| return (row.address.clone(), row.staged(value))));
+        taken.insert(difference.address.clone(), Some(value.clone()));
     }
-    let label = match taken.as_slice()
+    let label = match loaded.count(taken.keys().map(String::as_str))
     {
-        [(address, _)] => format!("{address} from the other save"),
-        many => format!("{} values from the other save", many.len()),
+        1 => format!("{} from the other save", taken.keys().next().map(|address| return loaded.called(address)).unwrap_or_default()),
+        count => format!("{count} values from the other save"),
     };
     if editor.edits.change_all(&label, taken) > 0
     {
@@ -291,10 +326,18 @@ mod tests
         let differences = ui.save_editor.comparison.differences().to_vec();
         let found = differences.iter().find(|one| return one.address == "player_info.money").expect("the money differs");
         assert_eq!(found.theirs, money);
+        let named = ui.save_editor.comparison.compared().to_vec();
+        let [by_name] = named.as_slice() else { panic!("the money and the money on the screen are one to a player: {named:?}") };
+        let told = by_name.named.as_ref().expect("a name");
+        assert_eq!((told.group.as_str(), told.name.as_str(), told.ours.as_deref()), ("Player", "Money", Some("7654321 $")));
+        assert_eq!((&by_name.address, &by_name.theirs, by_name.refusal), (&found.address, &found.theirs, None));
+        ui.save_editor.comparison.every_field = true;
+        assert_eq!(ui.save_editor.comparison.compared(), differences.as_slice());
 
         take_differences(&mut ui.save_editor, std::slice::from_ref(found));
         assert_eq!(ui.save_editor.edits.get("player_info.money").map(str::to_string), money);
-        assert_eq!(ui.save_editor.edits.undo_label(), Some("player_info.money from the other save"));
+        assert_eq!(ui.save_editor.edits.undo_label(), Some("Money from the other save"));
+        assert_eq!(ui.save_editor.edits.get("player_info.money_on_screen").map(str::to_string), money, "the game keeps both the same");
 
         let too_much = FieldDifference { theirs: Some("99999999999".to_string()), ..found.clone() };
         take_differences(&mut ui.save_editor, &[too_much]);

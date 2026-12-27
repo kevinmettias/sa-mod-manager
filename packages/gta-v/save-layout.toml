@@ -930,6 +930,24 @@ confidence = "verified"
 source = "script save member PP_CURRENT_PED; docs/formats/gta-v-save.md"
 
 [[format.field]]
+path = "story.michael_killed"
+at = { anchor = "table", plus = 0x2d78 }
+type = "i32"
+category = "story"
+description = "1 when the ending took Michael, -1 when the save does not say."
+confidence = "documented"
+source = "script save member FLAG_MICHAEL_KILLED; docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "story.trevor_killed"
+at = { anchor = "table", plus = 0x2d7c }
+type = "i32"
+category = "story"
+description = "1 when the ending took Trevor, -1 when the save does not say."
+confidence = "documented"
+source = "script save member FLAG_TREVOR_KILLED; docs/formats/gta-v-save.md"
+
+[[format.field]]
 path = "clock.hour"
 at = { anchor = "table", plus = 0x2d04 }
 type = "i32"

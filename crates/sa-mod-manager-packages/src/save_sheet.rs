@@ -2,6 +2,7 @@
 //! uses. A layout says where every field is; this says which few of them matter,
 //! puts them in groups, and names the values that are only numbers in the file.
 
+mod named_differences;
 mod schema;
 #[cfg(test)]
 mod tests;
@@ -10,6 +11,7 @@ use crate::package_store::platform_packages;
 use crate::prelude::*;
 use std::sync::Arc;
 
+pub use self::named_differences::{NamedDifference, ToldValue, named_differences};
 pub(crate) use self::schema::parse_save_sheet;
 
 const SHEET_FILE: &str = "save-editor.toml";

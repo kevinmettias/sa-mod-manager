@@ -23,7 +23,7 @@ pub(super) fn handle_baseline_command(arguments: Vec<String>) -> Result<(), AppE
                 game_root = PathBuf::from(value);
             }
             other => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
         }
     }

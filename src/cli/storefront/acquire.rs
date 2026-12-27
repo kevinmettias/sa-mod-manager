@@ -50,7 +50,7 @@ pub(in crate::cli) fn handle_storefront_acquire_command(arguments: Vec<String>) 
             }
             other =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

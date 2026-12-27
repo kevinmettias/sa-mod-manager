@@ -90,7 +90,7 @@ fn when_row(ui: &mut egui::Ui, when: &WhenRow, can_go_to: &impl Fn(&str) -> bool
 }
 
 /// The colour of a warning, dark enough to be read on a light ground.
-fn warning_ink(ui: &egui::Ui) -> Color32
+pub(super) fn warning_ink(ui: &egui::Ui) -> Color32
 {
     let warning = colors(ui).warning;
     return if ui.visuals().dark_mode { warning } else { theme::mixed(warning, Color32::BLACK, 0.35) };

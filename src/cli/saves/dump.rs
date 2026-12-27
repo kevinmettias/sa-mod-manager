@@ -29,7 +29,7 @@ pub(in crate::cli) fn handle_save_dump_command(arguments: Vec<String>) -> Result
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }

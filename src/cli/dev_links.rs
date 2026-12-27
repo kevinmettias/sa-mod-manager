@@ -34,7 +34,7 @@ pub(super) fn handle_dev_unlink_command(arguments: Vec<String>) -> Result<(), Ap
             }
             other if other.starts_with('-') =>
             {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
@@ -121,7 +121,7 @@ pub(super) fn handle_dev_link_command(arguments: Vec<String>) -> Result<(), AppE
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if source.is_some()

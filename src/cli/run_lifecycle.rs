@@ -25,7 +25,7 @@ pub(super) fn handle_plan_run_command(arguments: Vec<String>) -> Result<(), AppE
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()

@@ -31,7 +31,7 @@ pub(in crate::cli) fn handle_profile_patch_command(arguments: Vec<String>) -> Re
             "--value" => value_text = iter.next(),
             "--section" => section = iter.next(),
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_none()
@@ -94,7 +94,7 @@ pub(in crate::cli) fn handle_profile_export_patches_command(arguments: Vec<Strin
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()
@@ -138,7 +138,7 @@ pub(in crate::cli) fn handle_profile_import_patches_command(arguments: Vec<Strin
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_none()
@@ -209,7 +209,7 @@ pub(in crate::cli) fn handle_profile_patches_command(arguments: Vec<String>) -> 
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_some()
@@ -383,7 +383,7 @@ pub(in crate::cli) fn handle_profile_unpatch_command(arguments: Vec<String>) -> 
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!("unexpected argument `{other}`")));
+                return Err(AppError::CommandLine(format!("unexpected argument `{other}`")));
             }
             other => {
                 if profile.is_none()

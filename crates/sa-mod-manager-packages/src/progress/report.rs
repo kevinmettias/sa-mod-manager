@@ -49,6 +49,9 @@ pub struct ProgressReport
 {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub package: Option<UsedPackage>,
+    /// Why all of this may be wrong, for a save that does not match itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub save_doubt: Option<&'static str>,
     pub game_percent: Option<serde_json::Value>,
     /// What the game calls the save, when the package says where it stands.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -193,6 +196,7 @@ pub(super) fn evaluate_with_companions(
     }
     return ProgressReport {
         package: annotated.package.clone(),
+        save_doubt: annotated.doubt(),
         game_percent,
         save_name: save_name(progress, &fields),
         played_seconds: played_seconds(progress, &fields),

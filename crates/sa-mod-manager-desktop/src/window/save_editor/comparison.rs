@@ -5,6 +5,7 @@ use super::super::panel_load::PanelLoad;
 use super::super::save_source::{SavePlace, SaveRequest};
 use super::{SaveEditorLoaded, StagedEdits};
 use crate::capabilities::save_layout::Transfer;
+use crate::capabilities::save_sheet::SaveSheet;
 use crate::prelude::scan_saves_for_rules;
 use crate::workspace::{KeptSave, SavePolicyOverrides, order_newest_first, play_history, resolve_save_policy};
 use std::collections::BTreeMap;
@@ -14,8 +15,8 @@ use std::time::{Duration, Instant, SystemTime};
 mod differences;
 mod listing;
 
-pub(crate) use self::differences::FieldDifference;
-use self::differences::differences;
+pub(crate) use self::differences::{FieldDifference, NamedChange};
+use self::differences::{differences, named_changes};
 use self::listing::{ListedBy, Listing};
 
 /// How often the other save's file is asked whether it was written again.
@@ -28,6 +29,9 @@ pub(crate) struct ComparedSave
     /// Who reads it. Only saves with the same reader name their fields alike.
     pub(crate) reader: String,
     pub(crate) values: BTreeMap<String, ComparedValue>,
+    /// What the package calls the fields a player looks for, as far as this save
+    /// has them.
+    pub(crate) sheet: SaveSheet,
 }
 
 /// A field of the other save.
@@ -45,6 +49,7 @@ impl ComparedSave
         return Self {
             place: loaded.place,
             reader: loaded.reader,
+            sheet: loaded.sheet,
             values: loaded
                 .rows
                 .into_iter()
@@ -73,6 +78,8 @@ pub(crate) struct SaveComparison
 {
     pub(crate) search: String,
     pub(crate) only_editable: bool,
+    /// List all fields that differ, and not only what a player looks for.
+    pub(crate) every_field: bool,
     pub(crate) block_filter: Option<usize>,
     pub(crate) error: Option<String>,
     candidates: Vec<SaveCandidate>,
@@ -88,6 +95,8 @@ pub(crate) struct SaveComparison
     other_file: Option<FileState>,
     looked: Option<Instant>,
     differences: Vec<FieldDifference>,
+    /// Those that a player looks for, by name; `None` when the package names none.
+    named: Option<Vec<FieldDifference>>,
     /// Grows whenever the differences are worked out again.
     compared: u64,
     listing: Listing,
@@ -124,17 +133,37 @@ impl SaveComparison
         return &self.differences;
     }
 
+    /// Whether the package names what a player looks for.
+    pub(crate) fn has_names(&self) -> bool
+    {
+        return self.named.is_some();
+    }
+
+    pub(crate) fn is_by_name(&self) -> bool
+    {
+        return self.has_names() && !self.every_field;
+    }
+
+    /// The differences that the list is made of: by name, or all of them.
+    pub(crate) fn compared(&self) -> &[FieldDifference]
+    {
+        return self.named.as_deref().filter(|_| return !self.every_field).unwrap_or(&self.differences);
+    }
+
     /// Bring the list up to date with what it is narrowed by.
     pub(crate) fn list(&mut self, loaded: &SaveEditorLoaded, edits: &StagedEdits)
     {
+        let is_by_name = self.is_by_name();
         let by = ListedBy {
             search: self.search.clone(),
-            group: self.block_filter,
+            group: self.block_filter.filter(|_| return !is_by_name),
             only_editable: self.only_editable,
+            is_by_name,
             compared: self.compared,
             edits: edits.revision(),
         };
-        self.listing.follow(by, &self.differences, &loaded.rows, edits);
+        let compared = self.named.as_deref().filter(|_| return is_by_name).unwrap_or(&self.differences);
+        self.listing.follow(by, compared, &loaded.rows, edits);
     }
 
     /// How many differences are listed.
@@ -145,7 +174,7 @@ impl SaveComparison
 
     pub(crate) fn listed(&self, line: usize) -> Option<&FieldDifference>
     {
-        return self.listing.shown.get(line).and_then(|place| return self.differences.get(*place));
+        return self.listing.shown.get(line).and_then(|place| return self.compared().get(*place));
     }
 
     /// How many of the listed values can be taken and are not staged yet.
@@ -156,7 +185,7 @@ impl SaveComparison
 
     pub(crate) fn open(&self) -> impl Iterator<Item = &FieldDifference>
     {
-        return self.listing.open.iter().filter_map(|place| return self.differences.get(*place));
+        return self.listing.open.iter().filter_map(|place| return self.compared().get(*place));
     }
 
     pub(crate) fn chosen(&self) -> Option<&SavePlace>
@@ -183,6 +212,7 @@ impl SaveComparison
         self.other = None;
         self.error = None;
         self.differences.clear();
+        self.named = None;
         self.compared = self.compared.wrapping_add(1);
     }
 
@@ -271,6 +301,8 @@ impl SaveComparison
     fn compare(&mut self, loaded: &SaveEditorLoaded)
     {
         self.differences = self.other.as_ref().map_or_else(Vec::new, |other| return differences(&loaded.rows, &other.values));
+        let other = self.other.as_ref().filter(|_| return !loaded.sheet.groups.is_empty());
+        self.named = other.map(|other| return named_changes(loaded, other));
         self.compared = self.compared.wrapping_add(1);
     }
 }

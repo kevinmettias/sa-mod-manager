@@ -121,7 +121,7 @@ pub(super) fn handle_environment_command(arguments: Vec<String>) -> Result<(), A
                 game_root = PathBuf::from(value);
             }
             other if other.starts_with('-') => {
-                return Err(AppError::Usage(format!(
+                return Err(AppError::CommandLine(format!(
                     "unexpected argument `{other}`"
                 )));
             }
