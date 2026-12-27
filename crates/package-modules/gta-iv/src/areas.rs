@@ -18,7 +18,7 @@ pub(crate) fn areas() -> Value
     let found = areas::areas(&GameFolder).unwrap_or_else(|reason| refuse(reason));
     let listed: Vec<Value> = found
         .iter()
-        .map(|Area { name, outline }| return json!({ "name": name, "outline": outline }))
+        .map(|Area { name, region, outline }| return json!({ "name": name, "region": region, "outline": outline }))
         .collect();
     return json!({ "areas": listed });
 }

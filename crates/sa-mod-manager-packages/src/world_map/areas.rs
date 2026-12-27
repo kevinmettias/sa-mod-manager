@@ -2,7 +2,7 @@
 //! of it.
 
 use super::NamedArea;
-use super::boundary::AreaGround;
+use super::boundary::{AreaGround, Settled};
 use std::collections::BTreeMap;
 
 /// The districts of one game, ready to be asked. The smallest outlines come
@@ -17,7 +17,10 @@ pub(crate) struct Districts
 struct Outline
 {
     name: String,
+    /// The region it is said to be in. Without one it is told by what lies around.
+    region: Option<String>,
     corners: Vec<[f64; 2]>,
+    around: Bounds,
     /// Twice the surface; only compared.
     size: f64,
     /// The same of every outline with this name together. A region can be made
@@ -43,7 +46,7 @@ impl Districts
     /// first. One of several parts is written on its largest.
     pub(super) fn places(&self) -> Vec<DistrictPlace>
     {
-        let mut places: Vec<DistrictPlace> = Vec::new();
+        let mut places = self.said_regions();
         for outline in self.outlines.iter().rev()
         {
             if places.iter().any(|place| return place.name == outline.name)
@@ -54,17 +57,39 @@ impl Districts
             {
                 continue;
             }
-            let around = Bounds::of(&outline.corners);
-            let middle = around.middle();
-            places.push(DistrictPlace {
-                name: outline.name.clone(),
-                middle,
-                sides: around.sides(),
-                is_region: self.region_at(middle).is_none_or(|region| return region == outline.name),
-            });
+            let middle = outline.around.middle();
+            let is_region = outline.region.is_none() && self.region_at(middle).is_none_or(|region| return region == outline.name);
+            places.push(DistrictPlace { name: outline.name.clone(), middle, sides: outline.around.sides(), is_region });
         }
         places.sort_by_key(|place| return !place.is_region);
         return places;
+    }
+
+    /// The regions that the districts themselves name, the largest first. The
+    /// name of one that bends around its middle is written on its largest part.
+    fn said_regions(&self) -> Vec<DistrictPlace>
+    {
+        let mut parts: BTreeMap<&str, Vec<&Outline>> = BTreeMap::new();
+        for outline in self.outlines.iter().filter(|outline| return !outline.corners.is_empty())
+        {
+            if let Some(region) = &outline.region
+            {
+                parts.entry(region).or_default().push(outline);
+            }
+        }
+        let mut regions: Vec<(f64, DistrictPlace)> = parts
+            .into_iter()
+            .map(|(name, parts)| {
+                let whole = Bounds::of(parts.iter().flat_map(|part| return &part.corners));
+                let is_inside = self.region_at(whole.middle()) == Some(name);
+                let written_on = parts.last().filter(|_| return !is_inside).map_or(whole, |part| return part.around);
+                let size = parts.iter().map(|part| return part.size).sum();
+                let (middle, sides) = (written_on.middle(), written_on.sides());
+                return (size, DistrictPlace { name: name.to_string(), middle, sides, is_region: true });
+            })
+            .collect();
+        regions.sort_by(|(one, _), (other, _)| return other.total_cmp(one));
+        return regions.into_iter().map(|(_, place)| return place).collect();
     }
 
     pub(super) fn new(areas: Vec<NamedArea>) -> Self
@@ -73,7 +98,8 @@ impl Districts
             .into_iter()
             .map(|area| {
                 let size = double_surface(&area.outline);
-                return Outline { name: area.name, corners: area.outline, size, whole: 0.0 };
+                let around = Bounds::of(&area.outline);
+                return Outline { name: area.name, region: area.region, corners: area.outline, around, size, whole: 0.0 };
             })
             .collect();
         let mut wholes: BTreeMap<String, f64> = BTreeMap::new();
@@ -94,17 +120,24 @@ impl Districts
     /// place outside all.
     pub(super) fn name_at(&self, place: [f64; 2]) -> Option<&str>
     {
-        let region = self.region_at(place)?;
-        let within = self.around(place).find(|outline| return outline.name != region);
-        return Some(within.map_or(region, |outline| return outline.name.as_str()));
+        return self.found_at(place).map(|(district, _)| return district.name.as_str());
     }
 
     /// The name of the region a place is in: the city or the county that the
     /// district is a part of, or the district itself where it is part of none.
     pub(super) fn region_at(&self, place: [f64; 2]) -> Option<&str>
     {
-        let largest = self.around(place).max_by(|one, other| return one.whole.total_cmp(&other.whole));
-        return largest.map(|outline| return outline.name.as_str());
+        let (district, largest) = self.found_at(place)?;
+        let said = district.region.as_ref().or(largest.region.as_ref());
+        return Some(said.unwrap_or(&largest.name));
+    }
+
+    /// The outline of the district a place is in, and the largest around it.
+    fn found_at(&self, place: [f64; 2]) -> Option<(&Outline, &Outline)>
+    {
+        let largest = self.around(place).max_by(|one, other| return one.whole.total_cmp(&other.whole))?;
+        let within = self.around(place).find(|outline| return outline.name != largest.name);
+        return Some((within.unwrap_or(largest), largest));
     }
 
     /// The ground that goes by this name: that of a region with all that is in
@@ -112,28 +145,54 @@ impl Districts
     pub(super) fn ground_of(&self, name: &str) -> Option<AreaGround>
     {
         let place = self.places().into_iter().find(|place| return place.name == name)?;
-        let own = || return self.outlines.iter().filter(|outline| return outline.name == name);
+        let is_part = |outline: &Outline| return outline.region.as_deref() == Some(name);
+        // The districts of such a region are what it is made of, and a borough
+        // then ends at its shore.
+        let is_said = self.outlines.iter().any(is_part);
+        let own = || return self.outlines.iter().filter(|outline| return if is_said { is_part(outline) } else { outline.name == name });
         let whole = own().next()?.whole;
         let around = Bounds::of(own().flat_map(|outline| return &outline.corners));
-        // Only what is as large takes ground from a region, and the districts in
-        // it would only make the search longer.
+        // A bridge that is in no region takes no ground from one that is made of
+        // its districts. Of a region that holds them only what is as large does,
+        // and they would only make the search longer.
         let near = self.outlines.iter().filter(|outline| {
-            return (!place.is_region || outline.whole >= whole) && Bounds::of(&outline.corners).meets(&around);
+            let counts = outline.region.is_some() || !(is_said || place.is_region) || (!is_said && outline.whole >= whole);
+            return counts && outline.around.meets(&around);
         });
-        let near = Self { outlines: near.cloned().collect() };
+        let near = Self { outlines: settled(near.cloned().collect()) };
         let outlines: Vec<&[[f64; 2]]> = near.outlines.iter().map(|outline| return outline.corners.as_slice()).collect();
-        let ground = AreaGround::find(&outlines, |at| {
-            let owner = if place.is_region { near.region_at(at) } else { near.name_at(at) };
-            return owner == Some(name);
-        });
+        let owns = |at| {
+            return match (is_said, place.is_region)
+            {
+                (true, _) => near.found_at(at).is_some_and(|(district, _)| return is_part(district)),
+                (false, true) => near.region_at(at) == Some(name),
+                (false, false) => near.name_at(at) == Some(name),
+            };
+        };
+        // A gap between the districts of a city that is no other place is the
+        // city too.
+        let closes = |at| return is_said && self.region_at(at).is_none_or(|region| return region == name);
+        let ground = AreaGround::find(&outlines, owns, closes);
         return (!ground.lines.is_empty()).then_some(ground);
     }
 
     /// Every outline around a place, the smallest first.
     fn around(&self, place: [f64; 2]) -> impl Iterator<Item = &Outline>
     {
-        return self.outlines.iter().filter(move |outline| return is_inside(&outline.corners, place));
+        return self.outlines.iter().filter(move |outline| return outline.around.holds(place) && is_inside(&outline.corners, place));
     }
+}
+
+/// The outlines with sides that nearly meet brought together.
+fn settled(mut outlines: Vec<Outline>) -> Vec<Outline>
+{
+    let settled = Settled::of(outlines.iter().flat_map(|outline| return &outline.corners));
+    for outline in &mut outlines
+    {
+        outline.corners = outline.corners.iter().map(|corner| return settled.place(*corner)).collect();
+        outline.around = Bounds::of(&outline.corners);
+    }
+    return outlines;
 }
 
 /// The box around some places.
@@ -152,6 +211,12 @@ impl Bounds
         return places.into_iter().fold(start, |Self { low: [left, bottom], high: [right, top] }, [x, y]| {
             return Self { low: [left.min(*x), bottom.min(*y)], high: [right.max(*x), top.max(*y)] };
         });
+    }
+
+    fn holds(&self, [x, y]: [f64; 2]) -> bool
+    {
+        let ([left, bottom], [right, top]) = (self.low, self.high);
+        return left <= x && x <= right && bottom <= y && y <= top;
     }
 
     fn meets(&self, other: &Self) -> bool
@@ -213,7 +278,51 @@ mod tests
 
     fn area(name: &str, outline: &[[f64; 2]]) -> NamedArea
     {
-        return NamedArea { name: name.to_string(), outline: outline.to_vec() };
+        return NamedArea { name: name.to_string(), region: None, outline: outline.to_vec() };
+    }
+
+    fn part(region: &str, name: &str, [left, bottom, right, top]: [f64; 4]) -> NamedArea
+    {
+        let outline = vec![[left, bottom], [right, bottom], [right, top], [left, top]];
+        return NamedArea { name: name.to_string(), region: Some(region.to_string()), outline };
+    }
+
+    #[test]
+    fn a_district_that_names_its_region_is_in_it_whatever_lies_around()
+    {
+        let districts = Districts::new(vec![
+            area("Bay", &[[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]]),
+            part("Town", "Market", [0.0, 0.0, 30.0, 30.0]),
+            part("Town", "Dock", [30.0, 0.0, 50.0, 30.0]),
+            part("Under the streets", "Cave", [10.0, 10.0, 20.0, 20.0]),
+        ]);
+        let found = |place| return (districts.name_at(place), districts.region_at(place));
+        assert_eq!(found([5.0, 5.0]), (Some("Market"), Some("Town")));
+        assert_eq!(found([11.0, 11.0]), (Some("Cave"), Some("Under the streets")));
+        assert_eq!(found([90.0, 90.0]), (Some("Bay"), Some("Bay")));
+
+        let places: Vec<(String, bool)> = districts.places().into_iter().map(|place| return (place.name, place.is_region)).collect();
+        let names: Vec<(&str, bool)> = places.iter().map(|(name, is_region)| return (name.as_str(), *is_region)).collect();
+        let expected = [("Town", true), ("Under the streets", true), ("Bay", true), ("Market", false), ("Dock", false), ("Cave", false)];
+        assert_eq!(names, expected);
+
+        let sides = |name: &str| return districts.ground_of(name).map(|ground| return ground.lines.len());
+        assert_eq!(sides("Town"), Some(2), "around it and around the cave");
+        assert_eq!(sides("Bay"), Some(1), "the town takes a corner of it");
+        assert_eq!(sides("Nowhere"), None);
+    }
+
+    #[test]
+    fn the_name_of_a_region_that_bends_around_its_middle_is_on_its_largest_part()
+    {
+        let districts = Districts::new(vec![
+            part("County", "Hills", [0.0, 80.0, 100.0, 100.0]),
+            part("County", "Coast", [0.0, 0.0, 10.0, 80.0]),
+            part("City", "Centre", [10.0, 0.0, 100.0, 80.0]),
+        ]);
+        let places: Vec<(String, [f64; 2], [f64; 2])> =
+            districts.places().into_iter().take(2).map(|place| return (place.name, place.middle, place.sides)).collect();
+        assert_eq!(places, [("City".to_string(), [55.0, 40.0], [90.0, 80.0]), ("County".to_string(), [50.0, 90.0], [100.0, 20.0])]);
     }
 
     #[test]

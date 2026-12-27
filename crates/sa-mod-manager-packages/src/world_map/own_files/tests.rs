@@ -88,7 +88,7 @@ fn own_areas_name_the_districts_of_a_game_that_gives_none()
         "areas",
         "[[area]]\nname = \"Harbour\"\noutline = [[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]]\n",
     );
-    let harbour = NamedArea { name: "Harbour".to_string(), outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]] };
+    let harbour = NamedArea { name: "Harbour".to_string(), region: None, outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.0]] };
     assert_eq!(layout.areas, Some(AreaSource::Own(vec![harbour])));
     assert!(!layout.notes.is_empty(), "areas are no markers, so the reason for none stays");
     let _ = fs::remove_dir_all(root);

@@ -44,5 +44,5 @@ fn a_neighbourhood_is_its_boxes_with_the_name_of_the_text_file()
     let areas = shipped_codec(AREAS).of(&install).areas().expect("read the areas");
 
     let outline = vec![[10.0, 20.0], [40.0, 20.0], [40.0, 60.0], [10.0, 60.0]];
-    assert_eq!(areas, Some(vec![NamedArea { name: "The Harbour".to_string(), outline }]));
+    assert_eq!(areas, Some(vec![NamedArea { name: "The Harbour".to_string(), region: None, outline }]));
 }

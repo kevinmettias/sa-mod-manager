@@ -4,7 +4,7 @@ use super::*;
 
 fn area(name: &str, outline: &[Place]) -> NamedArea
 {
-    return NamedArea { name: name.to_string(), outline: outline.to_vec() };
+    return NamedArea { name: name.to_string(), region: None, outline: outline.to_vec() };
 }
 
 fn boxed(name: &str, [left, low]: Place, [right, high]: Place) -> NamedArea
@@ -79,4 +79,64 @@ fn a_part_that_only_touches_with_a_corner_is_a_part()
     let isles = districts.ground_of("Isles").expect("it has ground");
     assert!((surface(&isles) - 200.0).abs() < 0.001);
     assert_eq!(isles.lines.iter().map(|line| return line.len().saturating_sub(1)).sum::<usize>(), 8);
+}
+
+#[test]
+fn a_slit_between_two_boxes_is_no_part_of_the_boundary()
+{
+    let districts = Districts::new(vec![
+        boxed("Coast", [0.0, 0.0], [50.0, 100.0]),
+        boxed("Coast", [50.0, 0.0], [100.0, 40.0]),
+        boxed("Coast", [50.0, 60.0], [100.0, 100.0]),
+        boxed("Coast", [50.5, 40.0], [100.0, 60.0]),
+    ]);
+    let coast = districts.ground_of("Coast").expect("it has ground");
+    assert_eq!(shape(&coast), (vec![4], 10000.0));
+}
+
+#[test]
+fn a_bridge_takes_no_ground_from_a_region_made_of_its_districts()
+{
+    let inside = |area: NamedArea| return NamedArea { region: Some("Borough".to_string()), ..area };
+    let districts = Districts::new(vec![
+        boxed("Borough", [-50.0, -50.0], [150.0, 150.0]),
+        inside(boxed("Hook", [0.0, 0.0], [100.0, 50.0])),
+        inside(boxed("Hill", [0.0, 50.0], [100.0, 100.0])),
+        boxed("Bridge", [80.0, 40.0], [140.0, 60.0]),
+    ]);
+    let borough = districts.ground_of("Borough").expect("it has ground");
+    assert_eq!(shape(&borough), (vec![4], 10000.0), "it ends at its shore and not at the box around the water");
+    assert_eq!(districts.region_at([120.0, 50.0]), Some("Borough"), "the bridge still counts there");
+}
+
+#[test]
+fn sides_that_miss_each_other_by_a_little_are_one()
+{
+    let districts = Districts::new(vec![
+        boxed("Coast", [0.0, 0.0], [5000.0, 5000.0]),
+        boxed("Coast", [5000.2, 0.1], [9999.0, 5000.3]),
+        boxed("Coast", [0.3, 5000.04], [5000.31, 10000.0]),
+        boxed("Coast", [4999.9, 4999.8], [10000.0, 9999.9]),
+    ]);
+    let coast = districts.ground_of("Coast").expect("it has ground");
+    let corners: Vec<usize> = coast.lines.iter().map(|line| return line.len().saturating_sub(1)).collect();
+    assert!(corners.len() == 1 && (surface(&coast) - 1e8).abs() < 5e4, "{corners:?}, {}", surface(&coast));
+    assert!(coast.lines.iter().all(|line| return line.first() == line.last()));
+}
+
+#[test]
+fn a_gap_in_a_city_is_the_city_unless_it_is_another_place()
+{
+    let inside = |area: NamedArea| return NamedArea { region: Some("City".to_string()), ..area };
+    let around = vec![
+        inside(boxed("West", [0.0, 0.0], [40.0, 100.0])),
+        inside(boxed("East", [60.0, 0.0], [100.0, 100.0])),
+        inside(boxed("South", [40.0, 0.0], [60.0, 40.0])),
+        inside(boxed("North", [40.0, 60.0], [60.0, 100.0])),
+    ];
+    let city = Districts::new(around.clone()).ground_of("City").expect("it has ground");
+    assert_eq!(shape(&city), (vec![4], 10000.0));
+    let with_lake = around.into_iter().chain([boxed("Lake", [40.0, 40.0], [60.0, 60.0])]).collect();
+    let city = Districts::new(with_lake).ground_of("City").expect("it has ground");
+    assert_eq!(shape(&city), (vec![4, 4], 9600.0));
 }

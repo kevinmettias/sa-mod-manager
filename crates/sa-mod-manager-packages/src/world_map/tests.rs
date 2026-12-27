@@ -868,6 +868,7 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
     let annotated = format.interpret(&bytes).expect("the save is read");
     let harbour = NamedArea {
         name: "Harbour".to_string(),
+        region: None,
         outline: vec![[0.0, -10.0], [20.0, -10.0], [20.0, 10.0], [0.0, 10.0]],
     };
     let landmarks = Landmarks { districts: Districts::new(vec![harbour]), ..Landmarks::default() };

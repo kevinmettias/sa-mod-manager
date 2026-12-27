@@ -30,7 +30,7 @@ fn text_file(texts: &[(&str, &str)]) -> Vec<u8>
 
 const ZONES: &[u8] = b"# comment\r\nzone\r\n\
 HARB1, 0, 10.0, -20.5, -89.0, 30.0, 40.0, 110.0, 1, HARBOR\r\n\
-CITY, 0, -100.0, -200.0, -242.9, 300.0, 400.0, 900.0, 1, CITY\r\n\
+LA, 0, -100.0, -200.0, -242.9, 300.0, 400.0, 900.0, 1, CITY\r\n\
 NOTEXT, 0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1, NOTEXT\r\nend\r\n";
 
 #[test]
@@ -49,10 +49,12 @@ fn districts_are_the_zones_with_the_names_the_game_shows()
         [
             MapArea {
                 name: "Harbour".to_string(),
+                region: Some("Coast City".to_string()),
                 outline: vec![[10.0, -20.5], [30.0, -20.5], [30.0, 40.0], [10.0, 40.0]],
             },
             MapArea {
                 name: "Coast City".to_string(),
+                region: None,
                 outline: vec![[-100.0, -200.0], [300.0, -200.0], [300.0, 400.0], [-100.0, 400.0]],
             },
         ],
@@ -70,7 +72,7 @@ fn a_territory_has_the_name_of_its_zone_in_the_checklist()
     let read = |path: &str| return (path == ZONE_FILE).then(|| return ZONES.to_vec());
     let areas = territory_areas(&read).expect("zones");
     let names: Vec<&str> = areas.iter().map(|area| return area.name.as_str()).collect();
-    assert_eq!(names, ["harb1", "city", "notext"], "the text file is not needed");
+    assert_eq!(names, ["harb1", "la", "notext"], "the text file is not needed");
     assert_eq!(areas.first().map(|area| return area.outline.len()), Some(4));
     assert_eq!(territory_sources(), [ZONE_FILE]);
 }

@@ -32,6 +32,7 @@ struct OwnMapFile
 struct OwnArea
 {
     name: String,
+    region: Option<String>,
     outline: Vec<[f64; 2]>,
 }
 
@@ -44,7 +45,11 @@ impl OwnArea
         {
             return Err(format!("area `{}` needs a name and an outline of {LEAST_CORNERS} corners or more", self.name));
         }
-        return Ok(NamedArea { name: self.name, outline: self.outline });
+        if self.region.as_deref().is_some_and(|region| return region.trim().is_empty())
+        {
+            return Err(format!("the region of area `{}` needs a name", self.name));
+        }
+        return Ok(NamedArea { name: self.name, region: self.region, outline: self.outline });
     }
 }
 

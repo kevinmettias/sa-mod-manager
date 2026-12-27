@@ -18,6 +18,45 @@ image_y_down = true
 [routes]
 unit = "metre"
 
+# What the city and the two counties are made of, by the names the game shows for its
+# zones. Its files do not say it. The city is the list of neighbourhoods and Blaine
+# County the list of places on grandtheftwiki.com ("Los Santos in GTA V", "Blaine
+# County"). A zone in neither list is put where it lies: what is beyond Route 68, the
+# border that the wiki names, is Blaine County. Great Chaparral and Tongva Hills are in
+# both counties there; their own pages say Los Santos County. The zones themselves come
+# from a map file of the user's own.
+[[region]]
+name = "Los Santos"
+districts = [
+    "Alta", "Banning", "Burton", "Chamberlain Hills", "Cypress Flats", "Davis", "Del Perro",
+    "Del Perro Beach", "Downtown", "Downtown Vinewood", "East Vinewood", "El Burro Heights",
+    "Elysian Island", "GWC and Golfing Society", "Galileo Observatory", "Galileo Park", "Hawick", "La Mesa",
+    "La Puerta", "Legion Square", "Little Seoul", "Los Santos International Airport", "Maze Bank Arena",
+    "Mirror Park", "Mission Row", "Morningwood", "Murrieta Heights", "Pacific Bluffs", "Pillbox Hill",
+    "Port of South Los Santos", "Rancho", "Richards Majestic", "Richman", "Richman Glen", "Rockford Hills",
+    "Strawberry", "Terminal", "Textile City", "Vespucci", "Vespucci Beach", "Vespucci Canals", "Vinewood",
+    "Vinewood Hills", "Vinewood Racetrack", "West Vinewood",
+]
+
+[[region]]
+name = "Los Santos County"
+districts = [
+    "Banham Canyon", "Baytree Canyon", "Chumash", "Great Chaparral", "Land Act Dam", "Land Act Reservoir",
+    "N.O.O.S.E", "Palomino Highlands", "Tataviam Mountains", "Tongva Hills", "Tongva Valley",
+]
+
+[[region]]
+name = "Blaine County"
+districts = [
+    "Alamo Sea", "Bolingbroke Penitentiary", "Braddock Pass", "Braddock Tunnel", "Calafia Bridge",
+    "Cassidy Creek", "Chiliad Mountain State Wilderness", "Davis Quartz", "El Gordo Lighthouse",
+    "Fort Zancudo", "Galilee", "Grand Senora Desert", "Grapeseed", "Harmony", "Humane Labs and Research",
+    "Lago Zancudo", "Mount Chiliad", "Mount Gordo", "Mount Josiah", "North Chumash", "Paleto Bay",
+    "Paleto Cove", "Paleto Forest", "Palmer-Taylor Power Station", "Procopio Beach", "Raton Canyon",
+    "Redwood Lights Track", "Ron Alternates Wind Farm", "San Chianski Mountain Range", "Sandy Shores",
+    "Stab City", "Zancudo River",
+]
+
 # The place the game last noted for each of the three. The one who is played
 # goes on there after loading.
 [[player]]

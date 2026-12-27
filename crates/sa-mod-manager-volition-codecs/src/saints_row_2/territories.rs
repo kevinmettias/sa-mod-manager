@@ -23,7 +23,7 @@ pub fn territory_areas(city: &[u8], hoods: &[u8]) -> Vec<NamedOutline>
     return named_parts(city, hoods)
         .into_iter()
         .filter(|part| return part.floor > BELOW_THE_STREETS)
-        .map(|part| return NamedOutline { name: part.hood, outline: part.outline })
+        .map(|part| return NamedOutline { name: part.hood, region: None, outline: part.outline })
         .collect();
 }
 

@@ -274,6 +274,13 @@ pub(super) fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text
     return note_within(painter, position, anchor, text, painter.clip_rect().width() * MOST_OF_WIDTH);
 }
 
+/// The plate that [`note_within`] draws.
+pub(super) fn note_plate(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str, widest: f32) -> Rect
+{
+    let galley = painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, widest - NOTE_EDGES.x);
+    return anchor.anchor_size(position, plate_of(&galley));
+}
+
 /// The same, in lines that are no longer than `widest` with the plate around them.
 pub(super) fn note_within(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str, widest: f32) -> Rect
 {

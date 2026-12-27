@@ -44,7 +44,7 @@ fn listed(areas: Vec<MapArea>) -> Value
 {
     let areas: Vec<Value> = areas
         .into_iter()
-        .map(|area| return json!({ "name": area.name, "outline": area.outline }))
+        .map(|area| return json!({ "name": area.name, "region": area.region, "outline": area.outline }))
         .collect();
     return json!({ "areas": areas });
 }

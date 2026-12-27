@@ -85,6 +85,14 @@ pub enum AreaSource
     Own(Vec<NamedArea>),
 }
 
+/// A city, a county or a borough, by the names of the districts it is made of.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RegionSpec
+{
+    pub name: String,
+    pub districts: BTreeSet<String>,
+}
+
 /// Where a save says a character of the player is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerSpec
@@ -164,6 +172,8 @@ pub struct WorldMapLayout
     /// One character for each checklist category that stands for it on the map.
     pub symbols: BTreeMap<String, String>,
     pub areas: Option<AreaSource>,
+    /// What the areas themselves do not say of the regions they are in.
+    pub regions: Vec<RegionSpec>,
     pub players: Vec<PlayerSpec>,
     pub closed: Vec<ClosedSpec>,
     pub territories: Option<TerritorySpec>,
@@ -187,6 +197,8 @@ struct WorldMapFile
     #[serde(default)]
     symbols: BTreeMap<String, String>,
     areas: Option<AreasSchema>,
+    #[serde(default, rename = "region")]
+    regions: Vec<RegionSchema>,
     #[serde(default, rename = "player")]
     players: Vec<PlayerSchema>,
     #[serde(default)]
@@ -242,6 +254,14 @@ struct SpeedsSchema
 struct AreasSchema
 {
     source: CodecSchema,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RegionSchema
+{
+    name: String,
+    districts: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -392,6 +412,7 @@ pub fn parse_world_map(text: &str) -> Result<WorldMapLayout, AppError>
         layers,
         symbols: parse_symbols(parsed.symbols)?,
         areas: parsed.areas.map(parse_areas).transpose()?,
+        regions: parse_regions(parsed.regions)?,
         players: parse_players(parsed.players)?,
         closed: parsed.closed.into_iter().map(parse_closed).collect::<Result<_, _>>()?,
         territories: parsed.territories.map(parse_territories).transpose()?,
@@ -499,6 +520,32 @@ fn parse_areas(schema: AreasSchema) -> Result<AreaSource, AppError>
         return Err(AppError::Usage("world-map.toml areas codec is empty".to_string()));
     }
     return Ok(AreaSource::Codec(schema.source.codec));
+}
+
+/// A region is there once, and a district is in one region.
+fn parse_regions(schemas: Vec<RegionSchema>) -> Result<Vec<RegionSpec>, AppError>
+{
+    let mut names = BTreeSet::new();
+    let mut taken = BTreeSet::new();
+    let mut regions = Vec::with_capacity(schemas.len());
+    for schema in schemas
+    {
+        let wrong = |reason: &str| return AppError::Usage(format!("world-map.toml region `{}` {reason}", schema.name));
+        if schema.name.trim().is_empty() || !names.insert(schema.name.clone())
+        {
+            return Err(wrong("needs a name of its own"));
+        }
+        if schema.districts.is_empty() || schema.districts.iter().any(|district| return district.trim().is_empty())
+        {
+            return Err(wrong("needs the names of its districts"));
+        }
+        if let Some(twice) = schema.districts.iter().find(|district| return !taken.insert((*district).clone()))
+        {
+            return Err(wrong(&format!("has the district `{twice}`, which is listed before")));
+        }
+        regions.push(RegionSpec { name: schema.name, districts: schema.districts.into_iter().collect() });
+    }
+    return Ok(regions);
 }
 
 /// Several characters must be told apart by name; a lone one needs none.

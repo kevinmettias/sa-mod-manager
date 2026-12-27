@@ -289,7 +289,13 @@ impl Zone
         });
     }
 
-    fn centre(&self) -> [f64; 2]
+    pub(crate) fn is_around(&self, [x, y]: [f64; 2]) -> bool
+    {
+        let ([west, south], [east, north]) = (self.lowest, self.highest);
+        return (west..=east).contains(&x) && (south..=north).contains(&y);
+    }
+
+    pub(crate) fn centre(&self) -> [f64; 2]
     {
         let [west, south] = self.lowest;
         let [east, north] = self.highest;

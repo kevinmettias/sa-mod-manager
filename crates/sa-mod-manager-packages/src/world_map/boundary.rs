@@ -8,10 +8,51 @@ use std::collections::BTreeMap;
 
 type Place = [f64; 2];
 
-/// Places nearer to each other than this part of the area's size are one.
-const SAME_PLACE: f64 = 1e-6;
-/// How far beside a line the ground is looked at.
+/// Sides nearer to each other than this part of the area's size are one. The
+/// games' boxes often miss each other by less than a step.
+const SAME_SIDE: f64 = 1e-4;
+/// How far beside a line the ground is looked at. It is less than two sides are
+/// apart, so what is between them is not missed.
 const BESIDE: f64 = 1e-5;
+/// The same for the places where sides meet, which are worked out anew for each.
+const SAME_PLACE: f64 = 1e-6;
+
+/// A hole in the ground that is a smaller share of it than this is closed: the
+/// games' boxes do not always meet.
+const SLIT: f64 = 1.0 / 250.0;
+
+/// Where the corners of some outlines go so that no two sides nearly meet.
+pub(super) struct Settled
+{
+    /// Along each axis the places that are kept, in order.
+    kept: [Vec<f64>; 2],
+}
+
+impl Settled
+{
+    pub(super) fn of<'p>(corners: impl Iterator<Item = &'p Place> + Clone) -> Self
+    {
+        let [wide, high] = Bounds::of(corners.clone()).sides();
+        let near = wide.max(high) * SAME_SIDE;
+        let settle = |mut along: Vec<f64>| {
+            along.sort_by(f64::total_cmp);
+            along.dedup_by(|next, kept| return *next - *kept <= near);
+            return along;
+        };
+        return Self { kept: [settle(corners.clone().map(|[x, _]| return *x).collect()), settle(corners.map(|[_, y]| return *y).collect())] };
+    }
+
+    /// The kept place at or just before this one.
+    pub(super) fn place(&self, [x, y]: Place) -> Place
+    {
+        let [across, up] = &self.kept;
+        let settle = |kept: &[f64], along: f64| {
+            let after = kept.partition_point(|place| return *place <= along);
+            return after.checked_sub(1).and_then(|at| return kept.get(at)).copied().unwrap_or(along);
+        };
+        return [settle(across, x), settle(up, y)];
+    }
+}
 
 /// The ground of a district or a region.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -27,8 +68,9 @@ pub struct AreaGround
 impl AreaGround
 {
     /// Find the ground that `owns` holds. Its boundary runs only along the sides
-    /// of these `outlines`.
-    pub(super) fn find(outlines: &[&[Place]], owns: impl Fn(Place) -> bool) -> Self
+    /// of these `outlines`. A hole in it is closed where `closes` says so of a
+    /// place in it.
+    pub(super) fn find(outlines: &[&[Place]], owns: impl Fn(Place) -> bool, closes: impl Fn(Place) -> bool) -> Self
     {
         let sides: Vec<Side> = outlines.iter().flat_map(|corners| return sides(corners)).map(|(from, to)| return Side { from, to }).collect();
         let [wide, high] = Bounds::of(outlines.iter().copied().flatten()).sides();
@@ -54,10 +96,22 @@ impl AreaGround
                 }
             }
         }
-        let bounds: Vec<(usize, usize)> = bounds.into_keys().collect();
-        let sides: Vec<Side> = bounds.iter().filter_map(|(from, to)| return Some(Side { from: corners.at(*from)?, to: corners.at(*to)? })).collect();
-        let lines = joined(bounds).into_iter().map(|line| return without_straight_corners(line.into_iter().filter_map(|corner| return corners.at(corner)).collect()));
-        return Self { lines: lines.collect(), pieces: pieces(&sides, size * SAME_PLACE) };
+        let lines = joined(bounds.into_keys().collect()).into_iter();
+        let mut lines: Vec<Vec<Place>> =
+            lines.map(|line| return line.into_iter().filter_map(|corner| return corners.at(corner)).collect()).collect();
+        // The ground lies on the left of a line, so a hole counts below zero.
+        let ground: f64 = lines.iter().map(|line| return double_surface_left_of(line)).sum();
+        lines.retain(|line| {
+            let surface = double_surface_left_of(line);
+            let inside = line.first().zip(line.get(1)).map(|(from, to)| return Side { from: *from, to: *to }.beside(size * BESIDE).1);
+            return surface >= 0.0 || (-surface > ground * SLIT && !inside.is_some_and(&closes));
+        });
+        let sides: Vec<Side> =
+            lines.iter().flat_map(|line| return line.iter().zip(line.iter().skip(1))).map(|(from, to)| return Side { from: *from, to: *to }).collect();
+        return Self {
+            lines: lines.into_iter().map(without_straight_corners).collect(),
+            pieces: pieces(&sides, size * SAME_PLACE),
+        };
     }
 }
 
@@ -182,6 +236,12 @@ impl Corners
     }
 }
 
+/// Twice the surface that a line which ends where it begins has on its left.
+fn double_surface_left_of(line: &[Place]) -> f64
+{
+    return line.iter().zip(line.iter().skip(1)).map(|([x, y], [next_x, next_y])| return x * next_y - next_x * y).sum();
+}
+
 /// Join the parts of the boundary to lines that end where they begin.
 fn joined(parts: Vec<(usize, usize)>) -> Vec<Vec<usize>>
 {
@@ -208,11 +268,12 @@ fn joined(parts: Vec<(usize, usize)>) -> Vec<Vec<usize>>
                 break;
             }
         }
-        if line.len() > 1
+        // One that ends elsewhere than it began is no line around anything.
+        if line.len() > 1 && at == start
         {
             lines.push(line);
         }
-        else
+        else if line.len() == 1
         {
             onward.remove(&start);
         }

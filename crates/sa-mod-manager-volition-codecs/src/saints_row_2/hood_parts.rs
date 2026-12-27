@@ -8,6 +8,8 @@ use crate::prelude::*;
 pub const CITY_FILE: &str = "sr2_city.city_pc";
 /// The table that names the hoods.
 pub const HOOD_TABLE: &str = "neighborhoods.xtbl";
+/// The table that names the districts the hoods are in.
+pub const DISTRICT_TABLE: &str = "districts.xtbl";
 
 /// More corners than any border of the game has, fewer than would be read from
 /// bytes that are no border.

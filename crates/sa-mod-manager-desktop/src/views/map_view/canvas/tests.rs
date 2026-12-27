@@ -1,5 +1,5 @@
 use super::*;
-use super::super::super::super::window::sample_map;
+use super::super::super::super::window::{DistrictLabel, sample_map};
 
 const SCREEN: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
 
@@ -246,4 +246,66 @@ fn a_card_that_covers_nothing_leaves_the_map_where_it_is()
 {
     let aside = Rect::from_min_max(pos2(300.0, 10.0), pos2(390.0, 100.0));
     assert!(beside_card(aside).distance(SCREEN.center()) < 0.5);
+}
+
+/// The sample with the name of a harbour a little below its middle.
+fn map_with_a_harbour() -> ShownMap
+{
+    let mut map = sample_map();
+    let label = DistrictLabel { name: "Harbour".to_string(), middle: pos2(0.4, 0.62), size: vec2(0.24, 0.1), is_region: false };
+    map.districts = std::sync::Arc::new(vec![label]);
+    return map;
+}
+
+#[test]
+fn clicking_a_name_shows_its_boundary_and_clicking_it_again_takes_it_away()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    let name = on_screen(&context, &mut panel, &map, pos2(0.4, 0.62));
+    let camera = panel.camera;
+    let Some(MapAction::Outline(outlined)) = click(&context, &mut panel, &map, name) else
+    {
+        panic!("the click means the name");
+    };
+    panel.outline(outlined.clone());
+    frame(&context, &mut panel, &map, Vec::new());
+    let shown = panel.outlined.as_ref().expect("its boundary is shown");
+    assert_eq!((shown.name.as_str(), panel.camera), ("Harbour", camera), "all of it is in sight already");
+
+    panel.outline(outlined);
+    frame(&context, &mut panel, &map, Vec::new());
+    assert!(panel.outlined.is_none());
+}
+
+#[test]
+fn a_boundary_that_is_partly_out_of_sight_is_brought_into_view()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    frame(&context, &mut panel, &map, Vec::new());
+    panel.camera.zoom = 6.0;
+    panel.camera.center = pos2(0.4, 0.62);
+    panel.outline("Harbour".to_string());
+    frame(&context, &mut panel, &map, Vec::new());
+    let placed = panel.camera.placed(SCREEN, PICTURE);
+    let part = panel.outlined.as_ref().expect("its boundary is shown").part();
+    let seen = Rect::from_min_max(placed.lerp_inside(part.min.to_vec2()), placed.lerp_inside(part.max.to_vec2()));
+    assert!(SCREEN.contains_rect(seen), "{seen:?}");
+}
+
+#[test]
+fn a_name_is_not_clicked_while_a_marker_is_placed_or_when_it_is_hidden()
+{
+    let context = egui::Context::default();
+    let map = map_with_a_harbour();
+    let mut panel = MapPanelState::default();
+    let name = on_screen(&context, &mut panel, &map, pos2(0.4, 0.62));
+    panel.calibrating = true;
+    assert!(matches!(click(&context, &mut panel, &map, name), Some(MapAction::PlaceSelected(_))));
+    panel.calibrating = false;
+    panel.names_hidden = true;
+    assert!(matches!(click(&context, &mut panel, &map, name), Some(MapAction::Deselect)));
 }

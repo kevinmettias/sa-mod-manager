@@ -9,7 +9,7 @@ use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
-use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_within};
+use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
 use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
@@ -83,7 +83,9 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     let turf_presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), turf.is_some() && is_turf_in_view(&map.turf, placed, canvas));
     let legend = turf.filter(|_| return turf_presence > 0.0).zip(windows.floor(canvas));
     let legend = legend.and_then(|(turf, floor)| return turf_legend(ui, &painter, turf, canvas, floor));
+    let top_note = TopNote::of(panel, map, canvas, &windows);
     let mut obstacles = Obstacles { marks: marks.covered(canvas), plates: controls.all().to_vec() };
+    obstacles.plates.extend(top_note.iter().map(|note| return note.plate(&painter)));
     obstacles.plates.extend(windows.all());
     obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
     let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &obstacles) };
@@ -186,7 +188,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
     }
-    top_note(&painter, panel, map, (canvas, &windows));
+    if let Some(note) = top_note
+    {
+        note.draw(&painter);
+    }
     if let Some(legend) = legend
     {
         let mut faded = painter.clone();
@@ -413,38 +418,57 @@ fn picture_point(placed: Rect, screen: Pos2) -> Pos2
     );
 }
 
-/// What the map has to say: the answer to the last action, the calibration
-/// step, or that a category has no positions.
-fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, (canvas, windows): (Rect, &WindowsOverMap))
+/// The note in the upper left corner of the map, beside its card.
+struct TopNote
 {
-    let corner = pos2(canvas.left() + OVERLAY_MARGIN + PLATE_SIDE + 8.0, canvas.top() + OVERLAY_MARGIN);
-    let (corner, room) = windows.place_beside_card(corner, canvas);
-    let widest = room.min(canvas.width() * 0.6);
-    if let Some(text) = &panel.notice
+    corner: Pos2,
+    widest: f32,
+    text: String,
+}
+
+impl TopNote
+{
+    /// What is worth saying there, the most urgent first.
+    fn of(panel: &MapPanelState, map: &ShownMap, canvas: Rect, windows: &WindowsOverMap) -> Option<Self>
     {
-        note_within(painter, corner, Align2::LEFT_TOP, text, widest);
-        return;
+        let markers = &map.model.markers;
+        let text = if let Some(notice) = &panel.notice
+        {
+            notice.clone()
+        }
+        else if panel.calibrating
+        {
+            panel.selected_marker(map).map_or_else(
+                || return "Pick a marker in the list first.".to_string(),
+                |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
+            )
+        }
+        else if let Some(area) = &panel.outlined
+        {
+            boundary_note(map, area)
+        }
+        else if !markers.is_empty() && !markers.iter().any(|marker| return marker.world.is_some())
+        {
+            // Without any marker the sidebar gives the package's own reason.
+            "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.".to_string()
+        }
+        else
+        {
+            return None;
+        };
+        let corner = pos2(canvas.left() + OVERLAY_MARGIN + PLATE_SIDE + 8.0, canvas.top() + OVERLAY_MARGIN);
+        let (corner, room) = windows.place_beside_card(corner, canvas);
+        return Some(Self { corner, widest: room.min(canvas.width() * 0.6), text });
     }
-    if panel.calibrating
+
+    fn plate(&self, painter: &egui::Painter) -> Rect
     {
-        let text = panel.selected_marker(map).map_or_else(
-            || return "Pick a marker in the list first.".to_string(),
-            |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
-        );
-        note_within(painter, corner, Align2::LEFT_TOP, &text, widest);
-        return;
+        return note_plate(painter, self.corner, Align2::LEFT_TOP, &self.text, self.widest);
     }
-    if let Some(area) = &panel.outlined
+
+    fn draw(&self, painter: &egui::Painter)
     {
-        note_within(painter, corner, Align2::LEFT_TOP, &boundary_note(map, area), widest);
-        return;
-    }
-    // Without any marker the sidebar gives the package's own reason.
-    let has_markers = !map.model.markers.is_empty();
-    if has_markers && !map.model.markers.iter().any(|marker| return marker.world.is_some())
-    {
-        let text = "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.";
-        note_within(painter, corner, Align2::LEFT_TOP, text, widest);
+        note_within(painter, self.corner, Align2::LEFT_TOP, &self.text, self.widest);
     }
 }
 

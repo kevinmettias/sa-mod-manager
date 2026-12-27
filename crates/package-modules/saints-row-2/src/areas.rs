@@ -4,14 +4,14 @@
 use sa_mod_manager_wasm_codec_guest::failure::refuse;
 use sa_mod_manager_wasm_codec_guest::volition::read_effective_file;
 use sa_mod_manager_volition_codecs::saints_row_2::{
-    CITY_FILE, ENGLISH_TEXT, HOOD_TABLE, NamedOutline, Navpoint, map_areas, territory_areas,
+    CITY_FILE, DISTRICT_TABLE, ENGLISH_TEXT, HOOD_TABLE, HoodFiles, NamedOutline, Navpoint, map_areas, territory_areas,
 };
 use serde_json::{Value, json};
 use crate::positions::Places;
 
 /// The files with the hoods. The places of the checklist come on top: some lie
 /// in a hood under the streets.
-const HOOD_FILES: [&str; 3] = [CITY_FILE, HOOD_TABLE, ENGLISH_TEXT];
+const HOOD_FILES: [&str; 4] = [CITY_FILE, HOOD_TABLE, DISTRICT_TABLE, ENGLISH_TEXT];
 
 pub(crate) fn source_identity() -> Value
 {
@@ -25,9 +25,9 @@ pub(crate) fn source_identity() -> Value
 
 pub(crate) fn areas() -> Value
 {
-    let [city, hoods, texts] = HOOD_FILES.map(read_effective_file);
+    let [city, hoods, districts, texts] = HOOD_FILES.map(read_effective_file);
     let places: Vec<Navpoint> = Places::of_all_items().flat_map(Places::read).collect();
-    let areas = map_areas(&city, &hoods, &texts, &places);
+    let areas = map_areas(HoodFiles { city: &city, hoods: &hoods, districts: &districts, texts: &texts }, &places);
     if areas.is_empty()
     {
         refuse(format!("no hood of `{HOOD_TABLE}` has a border in `{CITY_FILE}` and a name in `{ENGLISH_TEXT}`"));
@@ -50,7 +50,7 @@ fn listed(areas: Vec<NamedOutline>) -> Value
 {
     let areas: Vec<Value> = areas
         .into_iter()
-        .map(|area| return json!({ "name": area.name, "outline": area.outline }))
+        .map(|area| return json!({ "name": area.name, "region": area.region, "outline": area.outline }))
         .collect();
     return json!({ "areas": areas });
 }

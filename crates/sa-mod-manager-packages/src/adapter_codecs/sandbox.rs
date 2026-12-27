@@ -28,7 +28,7 @@ pub(super) fn districts(areas: Vec<host::NamedArea>) -> Vec<NamedArea>
 {
     return areas
         .into_iter()
-        .map(|area| return NamedArea { name: area.name, outline: area.outline })
+        .map(|area| return NamedArea { name: area.name, region: area.region, outline: area.outline })
         .collect();
 }
 

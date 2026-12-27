@@ -50,6 +50,8 @@ pub struct MarkerPosition
 pub struct NamedArea
 {
     pub name: String,
+    /// The city, the county or the borough it is a part of, where that is said.
+    pub region: Option<String>,
     pub outline: Vec<[f64; 2]>,
 }
 

@@ -1,4 +1,5 @@
-//! The hoods as the districts of the map, by the names the game shows.
+//! The hoods as the districts of the map, and the district of the city each is
+//! in, by the names the game shows.
 
 use crate::prelude::*;
 use super::cts::Navpoint;
@@ -20,27 +21,60 @@ const BOX_REACH: f64 = 1.0;
 pub struct NamedOutline
 {
     pub name: String,
+    /// The district of the city that a hood is in.
+    pub region: Option<String>,
     pub outline: Vec<[f64; 2]>,
+}
+
+/// The files that say where the hoods are and what the game calls them.
+#[derive(Clone, Copy, Debug)]
+pub struct HoodFiles<'files>
+{
+    pub city: &'files [u8],
+    pub hoods: &'files [u8],
+    pub districts: &'files [u8],
+    pub texts: &'files [u8],
+}
+
+/// What the player reads for a hood: its name and that of its district.
+struct ShownHood
+{
+    name: String,
+    district: Option<String>,
+}
+
+/// The text a row of a table shows, unless it is empty.
+fn shown_name(row: &str, texts: &[u8]) -> Option<String>
+{
+    let text = shown_text(texts, &element(row, "DisplayName")?)?.trim().to_string();
+    return (!text.is_empty()).then_some(text);
 }
 
 /// The outline of every hood with a name. The map is flat, and four hoods lie
 /// under others: those are named only at the `places` that are in them and at
 /// their own markers, with a small box around each.
 #[must_use]
-pub fn map_areas(city: &[u8], hoods: &[u8], texts: &[u8], places: &[Navpoint]) -> Vec<NamedOutline>
+pub fn map_areas(files: HoodFiles<'_>, places: &[Navpoint]) -> Vec<NamedOutline>
 {
-    let table = String::from_utf8_lossy(hoods);
-    let shown: BTreeMap<String, String> = table
+    let table = String::from_utf8_lossy(files.districts);
+    let districts: BTreeMap<String, String> = table
+        .split("<District>")
+        .skip(1)
+        .filter_map(|row| return Some((element(row, "Name")?, shown_name(row, files.texts)?)))
+        .collect();
+    let table = String::from_utf8_lossy(files.hoods);
+    let shown: BTreeMap<String, ShownHood> = table
         .split("<Neighborhood>")
         .skip(1)
         .filter_map(|row| {
-            let text = shown_text(texts, &element(row, "DisplayName")?)?.trim().to_string();
-            return (!text.is_empty()).then_some((element(row, "Name")?, text));
+            let district = element(row, "District").and_then(|district| return districts.get(&district).cloned());
+            return Some((element(row, "Name")?, ShownHood { name: shown_name(row, files.texts)?, district }));
         })
         .collect();
-    let parts = hood_parts(city, &shown.keys().map(String::as_str).collect());
+    let parts = hood_parts(files.city, &shown.keys().map(String::as_str).collect());
     let named = |part: &HoodPart, outline: Vec<[f64; 2]>| {
-        return Some(NamedOutline { name: shown.get(&part.hood)?.clone(), outline });
+        let hood = shown.get(&part.hood)?;
+        return Some(NamedOutline { name: hood.name.clone(), region: hood.district.clone(), outline });
     };
     let streets = parts
         .iter()
@@ -85,6 +119,8 @@ mod tests
 <Neighborhood><Name>mall</Name><District>Below</District><DisplayName>HOOD_MALL</DisplayName></Neighborhood>\
 <Neighborhood><Name>sea</Name><DisplayName>HOOD_NONE</DisplayName></Neighborhood>\
 <Neighborhood><Name>gone</Name><DisplayName>HOOD_GONE</DisplayName></Neighborhood></Table></root>";
+    const DISTRICTS: &[u8] = b"<root><Table>\r\n<District>\r\n<Name>Below</Name><DisplayName>DISTRICT_BELOW</DisplayName></District>\
+<District><Name>Ocean</Name><DisplayName>HOOD_NONE</DisplayName></District></Table></root>";
     const HILL: [[f32; 2]; 4] = [[0.0, 0.0], [100.0, 0.0], [100.0, 100.0], [0.0, 100.0]];
 
     fn city() -> Vec<u8>
@@ -98,13 +134,14 @@ mod tests
 
     fn areas(places: &[Navpoint]) -> Vec<NamedOutline>
     {
-        let texts = string_table(&[("HOOD_HILL", "Nob Hill"), ("HOOD_MALL", "The Mall"), ("HOOD_NONE", "")]);
-        return map_areas(&city(), HOODS, &texts, places);
+        let texts =
+            string_table(&[("HOOD_HILL", "Nob Hill"), ("HOOD_MALL", "The Mall"), ("HOOD_NONE", ""), ("DISTRICT_BELOW", "Underground")]);
+        return map_areas(HoodFiles { city: &city(), hoods: HOODS, districts: DISTRICTS, texts: &texts }, places);
     }
 
     fn hill() -> NamedOutline
     {
-        return NamedOutline { name: "Nob Hill".to_string(), outline: HILL.map(|corner| return corner.map(f64::from)).to_vec() };
+        return NamedOutline { name: "Nob Hill".to_string(), region: None, outline: HILL.map(|corner| return corner.map(f64::from)).to_vec() };
     }
 
     /// The mall is under the hill, so only a box says where it is.
@@ -112,7 +149,7 @@ mod tests
     {
         let (low, high) = (middle - BOX_REACH, middle + BOX_REACH);
         let outline = vec![[low, low], [high, low], [high, high], [low, high]];
-        return NamedOutline { name: "The Mall".to_string(), outline };
+        return NamedOutline { name: "The Mall".to_string(), region: Some("Underground".to_string()), outline };
     }
 
     #[test]

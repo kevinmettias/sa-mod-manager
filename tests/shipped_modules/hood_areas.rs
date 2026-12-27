@@ -8,7 +8,9 @@ use sa_mod_manager_plugin_host::NamedArea;
 const AREAS: &str = "saints-row-2.areas";
 const HOODS: &[u8] = b"<root><Table>\
 <Neighborhood><Name>docks</Name><DisplayName>HOOD_DOCKS</DisplayName></Neighborhood>\
-<Neighborhood><Name>caves</Name><DisplayName>HOOD_CAVES</DisplayName></Neighborhood></Table></root>";
+<Neighborhood><Name>caves</Name><District>Port</District><DisplayName>HOOD_CAVES</DisplayName></Neighborhood></Table></root>";
+/// The one district goes by the same text as the docks.
+const DISTRICTS: &[u8] = b"<root><Table><District><Name>Port</Name><DisplayName>HOOD_DOCKS</DisplayName></District></Table></root>";
 /// The one race of the fixture starts in the caves.
 const RACES: &[u8] = b"<root><Table><Racing><Name>bike</Name><Start_Location>start</Start_Location></Racing></Table></root>";
 const RACE_START: &[u8] = b"$Navpoint:\t\"start\"\r\n$Pos:\t<4.0 -90.0 6.0>\r\n";
@@ -78,7 +80,7 @@ fn install(name: &str, texts: &[u8]) -> Install
     let mut city = border("docks", -20.0, 10.0);
     city.extend(border("caves", -100.0, 8.0));
     let mut files =
-        vec![("neighborhoods.xtbl", HOODS), ("sr2_city.city_pc", city.as_slice()), ("static_us.le_strings", texts)];
+        vec![("neighborhoods.xtbl", HOODS), ("districts.xtbl", DISTRICTS), ("sr2_city.city_pc", city.as_slice()), ("static_us.le_strings", texts)];
     files.extend([("racing_sr2_city.xtbl", RACES), ("diversion_start_sr2_city.cts", RACE_START)]);
     files.extend(PLACEMENT_FILES.map(|file| return (file, b"#Navpoints\r\n".as_slice())));
     files.extend(TABLES.map(|file| return (file, b"<root><Table></Table></root>".as_slice())));
@@ -94,16 +96,16 @@ fn areas(install: &Install) -> Result<Option<Vec<NamedArea>>, String>
 #[test]
 fn saints_row_2_hoods_carry_the_names_the_game_shows()
 {
-    let square = |name: &str, [from_x, from_z]: [f64; 2], [to_x, to_z]: [f64; 2]| {
+    let square = |name: &str, region: Option<&str>, [from_x, from_z]: [f64; 2], [to_x, to_z]: [f64; 2]| {
         let outline = vec![[from_x, from_z], [to_x, from_z], [to_x, to_z], [from_x, to_z]];
-        return NamedArea { name: name.to_string(), outline };
+        return NamedArea { name: name.to_string(), region: region.map(str::to_string), outline };
     };
     let expected = [
-        square("Harbour Side", [0.0, 0.0], [10.0, 10.0]),
+        square("Harbour Side", None, [0.0, 0.0], [10.0, 10.0]),
         // The caves have the same places on the map, so only what is in them says
         // so: the start of the race, and the middle of the territory.
-        square("Old Caves", [3.0, 5.0], [5.0, 7.0]),
-        square("Old Caves", [3.0, 3.0], [5.0, 5.0]),
+        square("Old Caves", Some("Harbour Side"), [3.0, 5.0], [5.0, 7.0]),
+        square("Old Caves", Some("Harbour Side"), [3.0, 3.0], [5.0, 5.0]),
     ];
     // The race counts twice, for any medal and for gold.
     let mut found = areas(&install("sr2-areas", &texts())).expect("the module answers").expect("with areas");

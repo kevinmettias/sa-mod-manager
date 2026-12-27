@@ -53,7 +53,7 @@ pub fn closed_areas(read: ReadFile<'_>) -> Result<Vec<MapArea>, CodecError>
     {
         let outline = outline_ending_in(&bytes, corner)
             .ok_or_else(|| return CodecError::new(format!("`{name}` has no outline of the closed part `{area}`")))?;
-        areas.push(MapArea { name: area.to_string(), outline });
+        areas.push(MapArea { name: area.to_string(), region: None, outline });
     }
     let zones = placement_rows(read, "cull")?;
     areas.extend(zones.iter().filter_map(|row| return military_zone(row)));
@@ -140,6 +140,7 @@ fn military_zone(row: &[String]) -> Option<MapArea>
         return [x + along * along_x + across * across_x, y + along * along_y + across * across_y];
     };
     return Some(MapArea {
+        region: None,
         name: MILITARY_ZONE.to_string(),
         outline: vec![corner(-1.0, -1.0), corner(-1.0, 1.0), corner(1.0, 1.0), corner(1.0, -1.0)],
     });

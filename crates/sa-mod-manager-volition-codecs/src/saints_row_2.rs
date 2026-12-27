@@ -12,9 +12,9 @@ mod string_table;
 mod territories;
 pub mod vpp;
 
-pub use areas::{AREA_CODEC, NamedOutline, map_areas};
+pub use areas::{AREA_CODEC, HoodFiles, NamedOutline, map_areas};
 pub use cts::{Navpoint, PLACEMENT_FILES, PlacementFile, parse_navpoints};
-pub use hood_parts::{CITY_FILE, HOOD_TABLE};
+pub use hood_parts::{CITY_FILE, DISTRICT_TABLE, HOOD_TABLE};
 pub use start_places::{START_PLACES, StartPlaces, StartTable};
 pub use string_table::ENGLISH_TEXT;
 pub use territories::{TERRITORY_AREA_CODEC, TERRITORY_CODEC, territory_areas, territory_places};

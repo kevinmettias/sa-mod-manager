@@ -56,7 +56,7 @@ fn areas_are_named_polygons_and_an_empty_answer_is_refused()
     let parse = |text: &str| return codec("1.0").areas_in(text);
     assert_eq!(
         parse(r#"{"areas":[{"name":"Harbour","outline":[[0,0],[4,0],[0,4.5]]}]}"#),
-        Ok(Some(vec![NamedArea { name: "Harbour".to_string(), outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.5]] }]))
+        Ok(Some(vec![NamedArea { name: "Harbour".to_string(), region: None, outline: vec![[0.0, 0.0], [4.0, 0.0], [0.0, 4.5]] }]))
     );
     assert_eq!(parse(r#"{"areas":null}"#), Ok(None));
     for (text, reason) in [

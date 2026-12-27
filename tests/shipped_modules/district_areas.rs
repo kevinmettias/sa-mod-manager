@@ -41,6 +41,6 @@ fn a_district_is_its_box_with_the_name_of_the_text_file()
     install.write(TEXTS, &text_file(HARBOR, "The Harbour"));
 
     let outline = vec![[10.0, -20.5], [30.0, -20.5], [30.0, 40.0], [10.0, 40.0]];
-    let expected = vec![NamedArea { name: "The Harbour".to_string(), outline }];
+    let expected = vec![NamedArea { name: "The Harbour".to_string(), region: None, outline }];
     assert_eq!(areas().expect("read the areas"), Some(expected));
 }

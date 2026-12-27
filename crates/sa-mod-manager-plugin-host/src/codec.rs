@@ -36,6 +36,9 @@ pub struct MarkerPosition
 pub struct NamedArea
 {
     pub name: String,
+    /// The city, the county or the borough it is a part of, where that is said.
+    #[serde(default)]
+    pub region: Option<String>,
     pub outline: Vec<[f64; 2]>,
 }
 
@@ -348,6 +351,10 @@ impl Codec<'_>
             if area.name.trim().is_empty()
             {
                 return Err(refuse("an area has no name"));
+            }
+            if area.region.as_deref().is_some_and(|region| return region.trim().is_empty())
+            {
+                return Err(refuse(&format!("the region of `{}` has no name", area.name)));
             }
             if area.outline.len() < LEAST_CORNERS
                 || area.outline.iter().flatten().any(|value| return !value.is_finite())

@@ -554,12 +554,17 @@ pub(super) fn package_has_category(package_id: &str, codecs: &CodecSet, install_
 
 fn read_districts(context: &MarkerContext<'_>) -> Result<Districts, AppError>
 {
-    let areas = match &context.layout.areas
+    let mut areas = match &context.layout.areas
     {
         None => return Ok(Districts::default()),
         Some(AreaSource::Own(areas)) => areas.clone(),
         Some(AreaSource::Codec(codec)) => read_areas(context, codec)?,
     };
+    for area in areas.iter_mut().filter(|area| return area.region.is_none())
+    {
+        let region = context.layout.regions.iter().find(|region| return region.districts.contains(&area.name));
+        area.region = region.map(|region| return region.name.clone());
+    }
     return Ok(Districts::new(areas));
 }
 
