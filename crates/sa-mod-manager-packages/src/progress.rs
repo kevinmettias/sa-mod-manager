@@ -46,7 +46,7 @@ pub use self::marking::{
 };
 pub use self::marks::ManualMarks;
 pub use self::needed::NeededPart;
-pub use self::prices::{Price, ShoppingList};
+pub use self::prices::{Price, ShoppingList, Stashed};
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;

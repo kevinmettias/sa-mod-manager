@@ -2,7 +2,7 @@
 //! item of the checklist, and every buyer has to have a purse.
 
 use crate::prelude::*;
-use super::{PriceTag, Prices, Purse};
+use super::{PriceTag, Prices, Purse, Stash};
 use super::super::schema::ProgressLayout;
 use super::super::state_schema::{StateSchema, resolve_event_state};
 use super::super::story::item_key;
@@ -25,6 +25,15 @@ struct PurseSchema
     name: Option<String>,
     field: String,
     only_if: Option<StateSchema>,
+    stash: Option<StashSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StashSchema
+{
+    field: String,
+    place: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -88,7 +97,12 @@ fn read_purses(schemas: Vec<PurseSchema>) -> Result<Vec<Purse>, AppError>
             return Err(invalid(&format!("the purse `{}` needs a name of its own, as there are several", schema.field)));
         }
         let only_if = schema.only_if.map(|state| return resolve_event_state("purse", &state)).transpose()?;
-        purses.push(Purse { name, field: schema.field, only_if });
+        if schema.stash.as_ref().is_some_and(|stash| return stash.field.is_empty() || stash.place.trim().is_empty())
+        {
+            return Err(invalid("a `stash` needs a `field` and a `place`"));
+        }
+        let stash = schema.stash.map(|stash| return Stash { field: stash.field, place: stash.place });
+        purses.push(Purse { name, field: schema.field, only_if, stash });
     }
     return Ok(purses);
 }

@@ -29,6 +29,25 @@ struct Purse
     field: String,
     /// What the save has to show for it to pay, such as that its owner is alive.
     only_if: Option<ItemState>,
+    /// Where more of it waits to be fetched.
+    stash: Option<Stash>,
+}
+
+/// Money that lies somewhere for the player to fetch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Stash
+{
+    field: String,
+    /// Such as `in the crib`.
+    place: String,
+}
+
+/// How much of the money has to be fetched first, and where it is.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Stashed
+{
+    pub amount: u64,
+    pub place: String,
 }
 
 /// What some items cost.
@@ -49,8 +68,11 @@ struct PriceTag
 pub struct Price
 {
     pub costs: u64,
+    /// All of it, with what is stashed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub held: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stashed: Option<Stashed>,
     /// Who has it, in a game with several characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub holder: Option<String>,
@@ -66,21 +88,31 @@ pub struct ShoppingList
     pub costs: u64,
     /// What there is to pay with, where one purse pays for all of it.
     held: Option<u64>,
+    stashed: Option<Stashed>,
     sign: String,
 }
 
 impl Purse
 {
-    fn held(&self, fields: &SaveFields<'_>) -> Option<u64>
+    /// All the money that it can pay with, and how much of that is stashed.
+    fn held(&self, fields: &SaveFields<'_>) -> Option<(u64, Option<Stashed>)>
     {
         if self.only_if.as_ref().is_some_and(|state| return state.evaluate(fields) != Some(true))
         {
             return None;
         }
-        let held = fields.value(&self.field)?.as_f64()?;
-        // A debt is no money, and cents buy nothing here.
-        // cast: allow a whole number that is not negative, far below the limit of u64
-        return Some(held.max(0.0).floor() as u64);
+        let amount_in = |field: &str| {
+            let held = fields.value(field)?.as_f64()?;
+            // A debt is no money, and cents buy nothing here.
+            // cast: allow a whole number that is not negative, far below the limit of u64
+            return Some(held.max(0.0).floor() as u64);
+        };
+        let held = amount_in(&self.field)?;
+        let stashed = self.stash.as_ref().and_then(|stash| {
+            let amount = amount_in(&stash.field).filter(|amount| return *amount > 0)?;
+            return Some(Stashed { amount, place: stash.place.clone() });
+        });
+        return Some((stashed.as_ref().map_or(held, |stashed| return held.saturating_add(stashed.amount)), stashed));
     }
 }
 
@@ -104,19 +136,22 @@ impl Prices
             {
                 continue;
             }
-            let mut richest: Option<(u64, &Purse)> = None;
+            let mut richest: Option<((u64, Option<Stashed>), &Purse)> = None;
             for purse in tag.buyers.iter().filter_map(|buyer| return self.purses.get(*buyer))
             {
                 if let Some(held) = purse.held(fields)
-                    && richest.is_none_or(|(most, _)| return held > most)
+                    && richest.as_ref().is_none_or(|((most, _), _)| return held.0 > *most)
                 {
                     richest = Some((held, purse));
                 }
             }
+            let holder = richest.as_ref().and_then(|(_, purse)| return purse.name.clone());
+            let (held, stashed) = richest.map_or((None, None), |((held, stashed), _)| return (Some(held), stashed));
             let price = Price {
                 costs: tag.costs,
-                held: richest.map(|(held, _)| return held),
-                holder: richest.and_then(|(_, purse)| return purse.name.clone()),
+                held,
+                stashed,
+                holder,
                 sign: self.sign.clone(),
             };
             prices.extend(tag.items.iter().map(|item| return (item.clone(), price.clone())));
@@ -148,7 +183,7 @@ impl Price
         {
             return costs;
         };
-        let held = amount(&self.sign, held);
+        let held = held_in_words(&self.sign, held, self.stashed.as_ref());
         return match &self.holder
         {
             Some(holder) => format!("{costs}, and {holder} has {held}"),
@@ -168,7 +203,7 @@ impl ShoppingList
             // Two characters who each have some do not pay together.
             let held = price.held.filter(|_| return price.holder.is_none());
             let sum = list.get_or_insert_with(|| {
-                return Self { things: 0, costs: 0, held, sign: price.sign.clone() };
+                return Self { things: 0, costs: 0, held, stashed: price.stashed.clone(), sign: price.sign.clone() };
             });
             sum.things = sum.things.saturating_add(1);
             sum.costs = sum.costs.saturating_add(price.costs);
@@ -183,10 +218,21 @@ impl ShoppingList
         let sum = if self.things == 1 { format!("the one still for sale costs {costs}") } else { format!("the {} still for sale cost {costs} in all", self.things) };
         return match self.held
         {
-            Some(held) => format!("{sum}, and you have {}", amount(&self.sign, held)),
+            Some(held) => format!("{sum}, and you have {}", held_in_words(&self.sign, held, self.stashed.as_ref())),
             None => sum,
         };
     }
+}
+
+/// `$38,544, $13,500 of it in the crib`.
+fn held_in_words(sign: &str, held: u64, stashed: Option<&Stashed>) -> String
+{
+    let held = amount(sign, held);
+    return match stashed
+    {
+        Some(stashed) => format!("{held}, {} of it {}", amount(sign, stashed.amount), stashed.place),
+        None => held,
+    };
 }
 
 /// `$1,033,000`.
@@ -225,6 +271,7 @@ mod tests
         let price = |held: u64, holder: Option<&str>| return Price {
             costs: 200_000,
             held: Some(held),
+            stashed: None,
             holder: holder.map(str::to_string),
             sign: "$".to_string(),
         };

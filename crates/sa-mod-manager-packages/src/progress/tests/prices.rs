@@ -89,6 +89,19 @@ fn a_save_that_shows_a_mod_has_the_price_of_the_mod()
 }
 
 #[test]
+fn money_that_waits_somewhere_counts_and_is_told_apart()
+{
+    let prices = "sign = \"$\"\n[[purse]]\nfield = \"progress.percent_complete\"\nstash = { field = \"counters.snapshots\", place = \"in the crib\" }\n\
+        [[price]]\nitems = [\"houses/hut\"]\ncosts = 40\n";
+    let poor = report(prices, 30, 500, false);
+    assert_eq!(told(&poor, "hut"), (Some("$5 short".to_string()), "Can be done now. Costs: $40, and you have $35, $5 of it in the crib.".to_string()));
+    let list = |report: &ProgressReport| return report.story.as_ref().and_then(|story| return story.shopping_list("houses")).map(|list| return list.in_words());
+    assert_eq!(list(&poor).as_deref(), Some("the one still for sale costs $40, and you have $35, $5 of it in the crib"));
+    assert_eq!(told(&report(prices, 30, 0, false), "hut").1, "Can be done now. Costs: $40, and you have $30.", "nothing waits there");
+    assert_eq!(told(&report(prices, 30, 1000, false), "hut").0, None);
+}
+
+#[test]
 fn a_category_says_what_the_rest_of_it_costs()
 {
     let list = |prices: &str| return report(prices, 30, 0, false).story.and_then(|story| return story.shopping_list("houses")).map(|list| return list.in_words());

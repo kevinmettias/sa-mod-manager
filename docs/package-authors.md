@@ -2002,6 +2002,7 @@ An unknown field is an error in this file, and so is an item that the checklist 
 | `sign` | string | **required** | What stands before an amount, such as `$`. |
 | `[[purse]] field` | field path | **required** | The save field that holds the money. At least one purse. Where the save counts cents, the field needs its `scale` in `save-layout.toml`. |
 | `[[purse]] name` | string | – | Whose money it is. Needed, and different, for more than one purse. |
+| `[[purse]] stash` | `{ field, place }` | – | More of the money, which the player only has to fetch: `{ field = "crib.cash", place = "in the crib" }`. It counts, and the user reads how much of it is there. |
 | `[[purse]] only_if` | state, as in `progress.toml` | – | The purse pays only in a save that shows this, such as that its owner is alive. |
 | `[[price]] items` | list of `category/item` | **required** | What has this price. |
 | `[[price]] costs` | number | **required** | The price, above 0. |

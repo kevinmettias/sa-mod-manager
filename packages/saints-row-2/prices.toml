@@ -4,6 +4,7 @@ sign = "$"
 
 [[purse]]
 field = "player.cash"
+stash = { field = "cribs.cash", place = "in the crib" }
 
 [[price]]
 items = ["cribs/SU_Dock", "cribs/SB_Dock"]
