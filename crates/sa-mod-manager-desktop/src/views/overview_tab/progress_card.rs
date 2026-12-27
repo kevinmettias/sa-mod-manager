@@ -151,7 +151,7 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
             });
             if let Some(text) = report.game_percent_text()
             {
-                ui.label(theme::muted(ui, format!("The game itself says {text}%")));
+                ui.label(theme::muted(ui, format!("The game's percentage: {text}%")));
             }
             ui.add(egui::Label::new(theme::muted(ui, save_name)).truncate()).on_hover_text(checklist.save.place.describe());
         });
@@ -250,7 +250,8 @@ fn category_line(ui: &mut egui::Ui, checklist: &Checklist, category: &CategoryPr
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Link, true, &told));
     let colors = colors(ui);
     // The plate reaches a little beyond the words above it, so that the words stand in one line.
-    let near = ui.ctx().animate_bool(response.id, response.hovered() || response.has_focus());
+    let is_near = response.hovered() || response.has_focus();
+    let near = ui.ctx().animate_bool(response.id, is_near);
     ui.painter().rect_filled(line.expand2(vec2(6.0, 1.0)), CornerRadius::same(theme::CONTROL_CORNER), colors.hovered.gamma_multiply(near));
 
     let tile = Rect::from_center_size(pos2(line.left() + TILE_SIDE / 2.0, line.center().y), Vec2::splat(TILE_SIDE));
@@ -268,7 +269,7 @@ fn category_line(ui: &mut egui::Ui, checklist: &Checklist, category: &CategoryPr
     ui.painter().galley(pos2(line.right() - count.size().x, words.center().y - count.size().y / 2.0), count, colors.muted);
 
     let bar = Rect::from_min_max(pos2(left, tile.bottom() - BAR_HEIGHT), pos2(line.right(), tile.bottom()));
-    paint_bar(ui.painter(), bar, share_of(category.done, category.total), [colors.done, colors.sunken]);
+    paint_bar(ui.painter(), bar, share_of(category.done, category.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
     let left_to_do = category.total.saturating_sub(category.done);
     return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("{left_to_do} left. Click to list them"));
 }

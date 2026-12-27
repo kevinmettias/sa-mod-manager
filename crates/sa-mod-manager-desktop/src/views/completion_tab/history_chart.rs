@@ -470,12 +470,12 @@ fn point_hint(ui: &mut egui::Ui, save: &ProgressAtSave, is_shown: Option<bool>)
     ui.weak(save.kept.place.file_name());
     if let Some((_, percent)) = &save.game_percent
     {
-        ui.label(format!("The game says {percent}%"));
+        ui.label(format!("{}: {percent}%", Line::Game.name()));
     }
-    ui.label(format!("{} of {} items done", save.done, save.total));
+    ui.label(format!("{}: {} of {}", Line::Checklist.name(), save.done, save.total));
     if let Some(needed) = &save.needed
     {
-        ui.label(format!("{} of {} the game counts", needed.done, needed.total));
+        ui.label(format!("What the game counts: {} of {}", needed.done, needed.total));
     }
     if save.kept.is_edited
     {

@@ -13,6 +13,7 @@ use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
+use crate::capabilities::progress::{Availability, ItemStanding};
 
 const ROW_HEIGHT: f32 = 44.0;
 const TILE_SIDE: f32 = 28.0;
@@ -31,13 +32,44 @@ struct NextItem<'a>
     item: &'a ListedItem,
     /// How many others of its category can be done now.
     others: usize,
+    /// Neither money nor skill is missing for it.
+    is_within_reach: bool,
 }
 
 fn next_items(nearest: &[ListedItem]) -> Vec<NextItem<'_>>
 {
     let things = nearest.iter().map(|item| return (item.category_id.as_str(), item.standing.as_ref()));
     let firsts = first_of_each_kind(things).into_iter();
-    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others })).collect();
+    return firsts.filter_map(|first| return Some(NextItem { item: nearest.get(first.at)?, others: first.others, is_within_reach: first.is_within_reach })).collect();
+}
+
+/// The words over the kinds that nothing can be done of yet. They stand at the end
+/// of the list, where the distances begin anew.
+fn what_is_short<'s>(standings: impl Iterator<Item = &'s ItemStanding>) -> Option<&'static str>
+{
+    let (mut needs_training, mut needs_money) = (false, false);
+    for standing in standings.filter(|standing| return !standing.is_within_reach())
+    {
+        needs_training |= !standing.facts.training.is_empty();
+        needs_money |= standing.facts.price.as_ref().is_some_and(|price| return price.missing().is_some());
+    }
+    return match (needs_training, needs_money)
+    {
+        (true, true) => Some("After some training or money"),
+        (true, false) => Some("After some training"),
+        (false, true) => Some("With more money"),
+        (false, false) => None,
+    };
+}
+
+/// How much money or which skill is missing, where the hint tells an ending instead.
+fn shortage_beside_an_ending(standing: &ItemStanding) -> Option<String>
+{
+    if standing.is_within_reach() || !matches!(standing.availability, Availability::Now { ends: Some(_) })
+    {
+        return None;
+    }
+    return ItemStanding { availability: Availability::Now { ends: None }, ..standing.clone() }.hint();
 }
 
 /// Everything that can be done now, the nearest first.
@@ -86,8 +118,14 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         let is_start = checklist.players.iter().all(|player| return player.is_start);
         let from = if is_start { "where the game goes on" } else { "where you saved" };
         ui.label(theme::muted(ui, format!("Nearest of its kind to {from}")));
+        let mut short = what_is_short(kinds.iter().take(most).filter_map(|next| return next.item.standing.as_ref()));
         for next in kinds.iter().take(most)
         {
+            if let Some(words) = short.take_if(|_| return !next.is_within_reach)
+            {
+                ui.add_space(6.0);
+                ui.label(theme::muted(ui, words));
+            }
             let row = next_row(ui, checklist, next);
             let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
             if row.clicked()
@@ -160,6 +198,8 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
         return Some(Piece::new(standing.hint()?, &small, color));
     });
     let mut pieces: Vec<Piece> = hint.into_iter().collect();
+    let shortage = item.standing.as_ref().and_then(shortage_beside_an_ending);
+    pieces.extend(shortage.map(|words| return Piece::new(words, &small, colors.muted)));
     pieces.push(Piece::new(&item.category, &small, colors.muted));
     if next.others > 0
     {
@@ -184,4 +224,44 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
         }
         ui.label(theme::muted(ui, "Click to see it on the map"));
     });
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::first_of_kind::tests::too_hard;
+    use crate::capabilities::progress::Ending;
+
+    fn ending() -> Ending
+    {
+        return Ending {
+            key: "missions/last".to_string(),
+            name: "Last".to_string(),
+            decided_in: None,
+            away: 2,
+            missions: 2,
+            at_any_time: false,
+            again_after: Vec::new(),
+            then: None,
+        };
+    }
+
+    #[test]
+    fn what_has_to_be_trained_for_stands_under_words_that_say_so()
+    {
+        let hard = too_hard();
+        let easy = ItemStanding { facts: crate::capabilities::progress::Facts::default(), ..too_hard() };
+        assert_eq!(what_is_short([&easy, &hard].into_iter()), Some("After some training"));
+        assert_eq!(what_is_short([&easy].into_iter()), None, "nothing is missing, so nothing is said");
+    }
+
+    #[test]
+    fn what_ends_says_the_missing_skill_too()
+    {
+        let ends = ItemStanding { availability: Availability::Now { ends: Some(ending()) }, ..too_hard() };
+        assert_eq!(ends.hint().as_deref(), Some("until “Last”"));
+        assert_eq!(shortage_beside_an_ending(&ends).as_deref(), Some("train Driving first"));
+        assert_eq!(shortage_beside_an_ending(&too_hard()), None, "its hint says it already");
+    }
 }

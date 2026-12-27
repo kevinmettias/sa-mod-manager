@@ -95,7 +95,7 @@ fn head_of(when: When, reason: Option<&Reason>) -> SectionHead
 }
 
 /// `“A”, “B” and “C”`.
-fn listed(names: &[String]) -> String
+pub(super) fn listed(names: &[String]) -> String
 {
     let quoted: Vec<String> = names.iter().map(|name| return if name.contains('“') { name.clone() } else { format!("“{name}”") }).collect();
     return match quoted.as_slice()

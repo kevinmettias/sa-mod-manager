@@ -17,14 +17,13 @@ const WIDE_CARD: f32 = 620.0;
 /// So many of the steps that add the most are named.
 const STEPS_NAMED: usize = 3;
 
-/// One figure with its bar.
-struct Figure<'a>
+/// One figure with its bar. It has the name that the chart, the filter and the
+/// Overview give it.
+struct Figure
 {
-    name: &'a str,
-    hint: &'a str,
+    name: &'static str,
+    hint: String,
     value: String,
-    /// What the value is made of; empty when it is only a value.
-    below: String,
     share: f32,
 }
 
@@ -85,7 +84,7 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
         return None;
     }
     ui.add_space(4.0);
-    ui.label(theme::muted(ui, "Adds the most to the game's figure now"));
+    ui.label(theme::muted(ui, "Adds the most to the game's percentage now"));
     // Three lines that belong together.
     ui.spacing_mut().item_spacing.y = 0.0;
     let mut wanted = None;
@@ -113,7 +112,7 @@ fn best_steps(ui: &mut egui::Ui, checklist: &Checklist) -> Option<WantedList>
 }
 
 /// What the game says by itself, and what it needs for its own 100%.
-fn figures(checklist: &Checklist) -> Vec<Figure<'static>>
+fn figures(checklist: &Checklist) -> Vec<Figure>
 {
     let report = &checklist.report;
     let mut figures = Vec::new();
@@ -121,10 +120,9 @@ fn figures(checklist: &Checklist) -> Vec<Figure<'static>>
     {
         let share = game.as_f64().unwrap_or(0.0) / 100.0;
         figures.push(Figure {
-            name: "The game says",
-            hint: "The percentage the game itself shows for this save",
+            name: "The game's percentage",
+            hint: "What the game itself shows for this save".to_string(),
             value: format!("{text}%"),
-            below: String::new(),
             // cast: allow a share needs no more precision than f32
             share: share as f32,
         });
@@ -133,9 +131,12 @@ fn figures(checklist: &Checklist) -> Vec<Figure<'static>>
     {
         figures.push(Figure {
             name: "What the game counts",
-            hint: "The items the game's own 100% needs. The game gives some of them more weight than others, so its own figure can differ.",
-            value: format!("{:.1}%", needed.percent()),
-            below: format!("{} of {}", needed.done, needed.total),
+            hint: format!(
+                "The items the game's own 100% needs: {:.1}% of them are done. The game gives some more weight than others, so its percentage can differ.",
+                needed.percent()
+            ),
+            // Items, and no third percentage beside the ring and the game's own.
+            value: format!("{} of {}", needed.done, needed.total),
             share: share_of(needed.done, needed.total),
         });
     }
@@ -151,7 +152,7 @@ fn figure_lines(ui: &mut egui::Ui, checklist: &Checklist)
     }
 }
 
-fn figure_line(ui: &mut egui::Ui, figure: &Figure<'_>)
+fn figure_line(ui: &mut egui::Ui, figure: &Figure)
 {
     let line = ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -159,13 +160,12 @@ fn figure_line(ui: &mut egui::Ui, figure: &Figure<'_>)
             ui.label(egui::RichText::new(figure.name).color(colors(ui).muted));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.label(theme::strong(ui, figure.value.as_str(), theme::BODY_SIZE));
-                ui.label(theme::muted(ui, figure.below.as_str()));
             });
         });
         let width = ui.available_width();
         progress_bar(ui, width, figure.share);
     });
-    line.response.on_hover_text(figure.hint);
+    line.response.on_hover_text(&figure.hint);
 }
 
 fn item_totals(report: &ProgressReport) -> (usize, usize)

@@ -14,8 +14,9 @@ const ITEM_ROW_HEIGHT: f32 = 25.0;
 /// The room the mark buttons need at the end of an item.
 const MARK_BUTTONS_WIDTH: f32 = 130.0;
 
-/// The room for how far an item is, in a column of its own.
-const DISTANCE_WIDTH: f32 = 76.0;
+/// The room for how far an item is, in a column of its own: `12.3 km`. It stands
+/// before the name, for behind it the next column of items would be nearer.
+const DISTANCE_WIDTH: f32 = 46.0;
 
 /// How the item can be marked.
 #[derive(Clone, Copy)]
@@ -82,17 +83,17 @@ impl ItemCell<'_>
                 Marking::ByHand(_) => MARK_BUTTONS_WIDTH,
                 Marking::InSave { .. } | Marking::Refused(_) => 0.0,
             };
-            let room = ui.available_width() - taken - if self.distance.is_some() { DISTANCE_WIDTH } else { 0.0 };
-            let name = ui
-                .allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| {
-                    // The distances stand below each other whatever the names are.
-                    if self.distance.is_some()
-                    {
-                        ui.set_min_width(room);
-                    }
-                    return ui.add(self.label(ui, room));
-                })
-                .inner;
+            if let Some(distance) = &self.distance
+            {
+                let size = vec2(DISTANCE_WIDTH, ITEM_ROW_HEIGHT);
+                ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // The names stand below each other whatever the distances are.
+                    ui.set_min_width(size.x);
+                    ui.label(theme::muted(ui, distance.as_str()));
+                });
+            }
+            let room = ui.available_width() - taken;
+            let name = ui.allocate_ui_with_layout(vec2(room, ITEM_ROW_HEIGHT), layout, |ui| return ui.add(self.label(ui, room))).inner;
             let name = match &self.item.standing
             {
                 Some(standing) if standing.says_more() => name.on_hover_ui(|ui| {
@@ -118,14 +119,6 @@ impl ItemCell<'_>
                     ui.close_menu();
                 }
             });
-            if let Some(distance) = &self.distance
-            {
-                let size = vec2(DISTANCE_WIDTH - ui.spacing().item_spacing.x, ITEM_ROW_HEIGHT);
-                ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.set_min_width(size.x);
-                    ui.label(theme::muted(ui, distance.as_str()));
-                });
-            }
             if let Marking::ByHand(marked) = self.marking
             {
                 for (text, done) in [("done", true), ("missing", false)]

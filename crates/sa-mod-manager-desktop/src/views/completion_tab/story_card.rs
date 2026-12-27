@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, RichText};
 use super::ChecklistAction;
+use super::sections::listed;
 use super::super::cards::{card, fold, heading};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::Icon;
@@ -10,10 +11,13 @@ use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::{availability_color, missed_color, urgency_color};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter};
-use crate::capabilities::progress::{Deadline, ItemStanding, PartStanding, PartState, StoryItem, StoryStanding, Urgency};
+use crate::capabilities::progress::{Deadline, Ending, ItemStanding, PartStanding, PartState, StoryItem, StoryStanding, Urgency};
 
 /// How many endings are listed that are not near yet.
 const FAR_ENDINGS: usize = 3;
+
+/// With so few the title of a warning names them, and with more it counts them.
+const NAMES_IN_TITLE: usize = 3;
 
 /// How many names of items a line lists before it counts the rest.
 const NAMES_LISTED: usize = 4;
@@ -40,27 +44,104 @@ fn names_in_words(items: &[StoryItem]) -> String
     return if more == 0 { names } else { format!("{names} and {more} more") };
 }
 
-/// What ends with a mission or a choice: `3 end with “The Green Sabre”, 2 missions away`.
-fn deadline_in_words(deadline: &Deadline) -> String
+/// A warning in words: what is at stake, over what it ends or pauses with. The
+/// names come first, for they are what the player has to do.
+struct Warning
 {
-    let with = deadline.ending.in_words();
-    let say = |count: usize, one: &str, several: &str| return format!("{count} {}", if count == 1 { one } else { several });
-    let open_now = deadline.items.len().saturating_add(deadline.again.len());
-    return match (open_now, deadline.opening.len(), deadline.never.len())
+    at_stake: String,
+    /// What of it opens later; empty when there is nothing.
+    later: String,
+    until: &'static str,
+    event: String,
+}
+
+impl Warning
+{
+    /// `Ann and Bea`, `until “The Green Sabre”, 2 missions away`.
+    fn of(deadline: &Deadline) -> Self
     {
-        (0, 0, never) => format!("{} if this happens: {with}", say(never, "never opens", "never open")),
-        (0, later, _) => format!("{} with {with}", say(later, "opens later and ends", "open later and end")),
-        (now, 0, _) => format!("{} with {with}", say(now, "ends", "end")),
-        (now, later, _) => format!("{} with {with}; {} before that", say(now, "ends", "end"), say(later, "more opens", "more open")),
+        let open_now: Vec<&StoryItem> = deadline.items.iter().chain(&deadline.again).collect();
+        let opening: Vec<&StoryItem> = deadline.opening.iter().collect();
+        let (items, later, until) = match (open_now.len(), opening.len())
+        {
+            (0, 0) => (deadline.never.iter().collect(), String::new(), if deadline.never.len() == 1 { "never opens after" } else { "never open after" }),
+            (0, 1) => (opening, "opens later".to_string(), "until"),
+            (0, _) => (opening, "open later".to_string(), "until"),
+            (now, more) =>
+            {
+                let later = match more
+                {
+                    0 => String::new(),
+                    1 => "1 more opens later".to_string(),
+                    count => format!("{count} more open later"),
+                };
+                let until = match now
+                {
+                    _ if !deadline.ending.is_pause() => "until",
+                    1 => "pauses with",
+                    _ => "pause with",
+                };
+                (open_now, later, until)
+            }
+        };
+        return Self { at_stake: at_stake(&items), later, until, event: event_in_words(&deadline.ending) };
+    }
+}
+
+/// The names of the few, and how many the many are.
+fn at_stake(items: &[&StoryItem]) -> String
+{
+    let names: Vec<&str> = items.iter().map(|item| return item.name.as_str()).collect();
+    return match names.as_slice()
+    {
+        [one] => (*one).to_string(),
+        [first @ .., last] if names.len() <= NAMES_IN_TITLE => format!("{} and {last}", first.join(", ")),
+        _ => format!("{} items", names.len()),
     };
 }
 
-/// The endings to show: every one that is near, and the first that are not.
-fn shown_deadlines(deadlines: &[Deadline]) -> Vec<&Deadline>
+/// What it ends with and how far off that is, in one row of a narrow card. The
+/// mission that decides it is named while it can be played, for that is the one to
+/// leave alone.
+fn event_in_words(ending: &Ending) -> String
 {
-    let is_near = |deadline: &&Deadline| return deadline.ending.urgency() < Urgency::Far;
-    let near = deadlines.iter().filter(is_near);
-    return near.chain(deadlines.iter().filter(|deadline| return !is_near(deadline)).take(FAR_ENDINGS)).collect();
+    let name = &ending.name;
+    return match &ending.decided_in
+    {
+        _ if ending.at_any_time => format!("“{name}”, at any time"),
+        Some(mission) if ending.away == 0 => format!("“{name}”, decided in “{mission}”, open now"),
+        None if ending.away == 0 => format!("“{name}”, open now"),
+        _ => Ending { decided_in: None, ..ending.clone() }.in_words(),
+    };
+}
+
+/// What the card warns of, the most urgent first.
+struct Warnings<'a>
+{
+    /// What can be done now and the next few missions take away.
+    soon: Vec<&'a Deadline>,
+    /// What is no reason to hurry.
+    later: Vec<&'a Deadline>,
+    /// How many endings are not listed.
+    further: usize,
+}
+
+impl<'a> Warnings<'a>
+{
+    /// Every ending and pause that is near, and the first endings that are not.
+    fn of(deadlines: &'a [Deadline], pauses: &'a [Deadline]) -> Self
+    {
+        let is_near = |deadline: &&Deadline| return deadline.ending.urgency() < Urgency::Far;
+        let is_open = |deadline: &Deadline| return !deadline.items.is_empty() || !deadline.again.is_empty();
+        let (mut soon, others): (Vec<&Deadline>, Vec<&Deadline>) = deadlines.iter().partition(|deadline| return is_near(deadline) && is_open(deadline));
+        soon.extend(pauses.iter().filter(is_near));
+        // As far away as a pause, a loss for good stays before it.
+        soon.sort_by_key(|deadline| return deadline.ending.away);
+        let (mut later, far): (Vec<&Deadline>, Vec<&Deadline>) = others.into_iter().partition(is_near);
+        let further = far.len().saturating_sub(FAR_ENDINGS);
+        later.extend(far.into_iter().take(FAR_ENDINGS));
+        return Self { soon, later, further };
+    }
 }
 
 /// The card of a package that knows its story.
@@ -95,8 +176,7 @@ fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -
         });
     }
     ui.separator();
-    action = endings(ui, checklist, story).or(action.take());
-    action = pauses(ui, checklist, story).or(action.take());
+    action = warnings(ui, checklist, story).or(action.take());
     let missed = story.missed();
     if !missed.is_empty()
     {
@@ -164,68 +244,40 @@ fn where_it_waits(story: &StoryStanding) -> Option<&'static str>
     return Some(if story.next_mission.is_some() { "The story waits for something else" } else { "The story is told" });
 }
 
-fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Option<ChecklistAction>
+/// What the story takes away: first what to do before it moves on, then the rest.
+fn warnings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Option<ChecklistAction>
 {
-    let deadlines = story.deadlines();
-    if deadlines.is_empty()
+    let (deadlines, pauses) = (story.deadlines(), story.pauses());
+    let warnings = Warnings::of(&deadlines, &pauses);
+    if warnings.soon.is_empty() && warnings.later.is_empty()
     {
         ui.weak("Nothing on this checklist is lost when the story moves on from here.");
         return None;
     }
     let mut action = None;
-    ui.add_space(2.0);
-    let heading = if deadlines.iter().any(|deadline| return !deadline.items.is_empty())
+    for (heading, listed) in [("Do these before the story moves on", &warnings.soon), ("What can still be lost", &warnings.later)]
     {
-        "Do these before the story moves on"
+        if listed.is_empty()
+        {
+            continue;
+        }
+        ui.add_space(2.0);
+        ui.label(theme::strong(ui, heading, theme::BODY_SIZE));
+        for deadline in listed
+        {
+            let title = warning_title(ui, deadline);
+            fold(title)
+                .id_salt(("story_warning", &deadline.ending.key, &deadline.ending.again_after))
+                .show(ui, |ui| action = warning_details(ui, checklist, deadline).or(action.take()));
+        }
     }
-    else
+    if warnings.further > 0
     {
-        "What can be lost later"
-    };
-    ui.label(theme::strong(ui, heading, theme::BODY_SIZE));
-    let shown = shown_deadlines(&deadlines);
-    for deadline in &shown
-    {
-        let color = theme::ink(ui, urgency_color(deadline.ending.urgency()));
-        fold(wrapped_title(ui, deadline_in_words(deadline), color))
-            .id_salt(("story_ending", &deadline.ending.key))
-            // The few things that the next mission may take away are seen at once.
-            .default_open(deadline.ending.urgency() == Urgency::Next && deadline.items.len() <= NAMES_LISTED)
-            .show(ui, |ui| {
-                for item in &deadline.items
-                {
-                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-                }
-                if !deadline.again.is_empty()
-                {
-                    ui.weak("Open now, closed for a while, then open again until this:");
-                }
-                for item in &deadline.again
-                {
-                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-                }
-                if !deadline.opening.is_empty()
-                {
-                    ui.weak("Open later and end with it, too:");
-                }
-                for item in &deadline.opening
-                {
-                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-                }
-                if !deadline.never.is_empty()
-                {
-                    ui.weak("Would open afterwards, and never do then:");
-                }
-                for item in &deadline.never
-                {
-                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-                }
-            });
-    }
-    let more = deadlines.len().saturating_sub(shown.len());
-    if more > 0
-    {
-        let further = if more == 1 { "1 more ending lies further ahead".to_string() } else { format!("{more} more endings lie further ahead") };
+        let further = match warnings.further
+        {
+            1 => "1 more ending lies further ahead".to_string(),
+            more => format!("{more} more endings lie further ahead"),
+        };
         let link = ui.link(further).on_hover_text("List everything that can be done now and ends");
         if link.clicked()
         {
@@ -235,37 +287,62 @@ fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> O
     return action;
 }
 
-/// What the next missions shut for a while.
-fn pauses(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Option<ChecklistAction>
+/// The two rows of a warning. The colour of the second one says how soon it is;
+/// a pause has none, because colour stands for a loss.
+fn warning_title(ui: &egui::Ui, deadline: &Deadline) -> std::sync::Arc<egui::Galley>
 {
-    let mut action = None;
-    for pause in story.pauses().iter().filter(|pause| return pause.ending.urgency() < Urgency::Far)
+    let warning = Warning::of(deadline);
+    let colors = colors(ui);
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let small = egui::FontId::proportional(theme::SMALL_SIZE);
+    let event = if deadline.ending.is_pause() { ui.visuals().text_color() } else { theme::ink(ui, urgency_color(deadline.ending.urgency())) };
+    let mut job = egui::text::LayoutJob::default();
+    // A header does not wrap its title by itself.
+    let width = ui.available_width() - ui.spacing().indent - ui.spacing().button_padding.x * 2.0;
+    job.wrap.max_width = width.max(ui.spacing().indent);
+    job.append(&warning.at_stake, 0.0, egui::TextFormat::simple(body, colors.text));
+    if !warning.later.is_empty()
     {
-        let color = ui.visuals().text_color();
-        fold(wrapped_title(ui, pause_in_words(pause), color))
-            .id_salt(("story_pause", &pause.ending.key, &pause.ending.again_after))
-            .show(ui, |ui| {
-                for item in &pause.items
-                {
-                    action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
-                }
-            });
+        job.append(&warning.later, 8.0, egui::TextFormat::simple(small.clone(), colors.muted));
+    }
+    job.append("\n", 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
+    job.append(warning.until, 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
+    job.append(" ", 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
+    job.append(&warning.event, 0.0, egui::TextFormat::simple(small, event));
+    return ui.fonts(|fonts| return fonts.layout_job(job));
+}
+
+/// What folds out of a warning: everything it is about, to be shown on the map.
+fn warning_details(ui: &mut egui::Ui, checklist: &Checklist, deadline: &Deadline) -> Option<ChecklistAction>
+{
+    let is_in_title = deadline.ending.away == 0 && !deadline.ending.at_any_time;
+    if let Some(mission) = deadline.ending.decided_in.as_ref().filter(|_| return !is_in_title)
+    {
+        ui.label(theme::muted(ui, format!("Decided in “{mission}”.")));
+    }
+    if deadline.ending.is_pause()
+    {
+        ui.label(theme::muted(ui, format!("Open again after {}.", listed(&deadline.ending.again_after))));
+    }
+    let kinds = [
+        ("", &deadline.items),
+        ("Open now, closed for a while, then open again until this:", &deadline.again),
+        ("Open later and end with it, too:", &deadline.opening),
+        ("Would open afterwards, and never do then:", &deadline.never),
+    ];
+    let mut action = None;
+    for (words, items) in kinds.into_iter().filter(|(_, items)| return !items.is_empty())
+    {
+        if !words.is_empty()
+        {
+            ui.weak(words);
+        }
+        for item in items
+        {
+            action = item_link(ui, checklist, item, Some(&item.category)).or(action.take());
+        }
     }
     return action;
-}
-
-fn pause_in_words(pause: &Deadline) -> String
-{
-    let count = pause.items.len();
-    return format!("{count} {} with {}", if count == 1 { "pauses" } else { "pause" }, pause.ending.pause_in_words());
-}
-
-/// The title of a header, which does not wrap by itself: these are sentences.
-fn wrapped_title(ui: &egui::Ui, text: String, color: egui::Color32) -> std::sync::Arc<egui::Galley>
-{
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let width = ui.available_width() - ui.spacing().indent - ui.spacing().button_padding.x * 2.0;
-    return ui.painter().layout(text, font, color, width.max(ui.spacing().indent));
 }
 
 /// An item's name. A click shows it on the map, when it is there.
@@ -303,7 +380,6 @@ pub(super) fn item_link(ui: &mut egui::Ui, checklist: &Checklist, item: &StoryIt
 mod tests
 {
     use super::*;
-    use crate::capabilities::progress::Ending;
 
     fn item(name: &str) -> StoryItem
     {
@@ -363,28 +439,67 @@ mod tests
     {
         let near: Vec<Deadline> = (0..4).map(|away| return deadline(away, 1)).collect();
         let far: Vec<Deadline> = (4..10).map(|away| return deadline(away, 1)).collect();
-        let all: Vec<Deadline> = near.iter().chain(&far).cloned().collect();
-        assert_eq!(shown_deadlines(&all).len(), 7);
-        assert_eq!(shown_deadlines(&near).len(), 4);
-        let near_but_last: Vec<Deadline> = far.iter().chain(near.first()).cloned().collect();
-        let first = shown_deadlines(&near_but_last).first().map(|deadline| return deadline.ending.away);
-        assert_eq!(first, Some(0), "a near ending is never cut off");
-        assert_eq!(deadline_in_words(&deadline(2, 1)), "1 ends with “Last”, 2 missions away");
-        assert_eq!(deadline_in_words(&deadline(0, 3)), "3 end with “Last”, which can be done now");
+        let all: Vec<Deadline> = far.iter().chain(&near).cloned().collect();
+        let shown = Warnings::of(&all, &[]);
+        let away = |listed: &[&Deadline]| return listed.iter().map(|deadline| return deadline.ending.away).collect::<Vec<usize>>();
+        assert_eq!(away(&shown.soon), [0, 1, 2, 3], "the next one stands first, and a near one is never cut off");
+        assert_eq!((away(&shown.later), shown.further), (vec![4, 5, 6], 3));
+    }
+
+    #[test]
+    fn what_can_be_done_now_is_urgent_and_what_opens_later_is_not()
+    {
+        let mut opens_later = deadline(1, 0);
+        opens_later.opening = vec![item("Bea")];
+        let deadlines = [opens_later, deadline(2, 1)];
+        let mut pause = deadline(2, 1);
+        pause.ending.again_after = vec!["Home".to_string()];
+        let mut far_pause = pause.clone();
+        far_pause.ending.away = 9;
+        let pauses = [Deadline { ending: Ending { away: 0, ..pause.ending.clone() }, ..pause.clone() }, pause, far_pause];
+        let shown = Warnings::of(&deadlines, &pauses);
+        let told: Vec<(usize, bool)> = shown.soon.iter().map(|deadline| return (deadline.ending.away, deadline.ending.is_pause())).collect();
+        assert_eq!(told, [(0, true), (2, false), (2, true)], "the nearest first, and a loss before a pause");
+        assert_eq!(shown.later.len(), 1, "nothing can be done about it yet");
+    }
+
+    #[test]
+    fn a_warning_names_what_is_at_stake_and_says_until_when()
+    {
+        let told = |deadline: &Deadline| {
+            let warning = Warning::of(deadline);
+            return (warning.at_stake, warning.later, format!("{} {}", warning.until, warning.event));
+        };
+        let is = |at_stake: &str, later: &str, until: &str| return (at_stake.to_string(), later.to_string(), until.to_string());
+        let mut ending = deadline(2, 0);
+        ending.items = vec![item("Ann")];
+        assert_eq!(told(&ending), is("Ann", "", "until “Last”, 2 missions away"));
+        ending.items = ["Ann", "Bea", "Cho"].map(item).to_vec();
+        ending.opening = vec![item("Dee")];
+        assert_eq!(told(&ending), is("Ann, Bea and Cho", "1 more opens later", "until “Last”, 2 missions away"));
+        ending.opening.push(item("Eve"));
+        ending.again = vec![item("Fay")];
+        assert_eq!(told(&ending), is("4 items", "2 more open later", "until “Last”, 2 missions away"));
+        ending.items.clear();
+        assert_eq!(told(&ending), is("Fay", "2 more open later", "until “Last”, 2 missions away"));
+        ending.again.clear();
+        assert_eq!(told(&ending), is("Dee and Eve", "open later", "until “Last”, 2 missions away"));
+        ending.never = std::mem::take(&mut ending.opening);
+        assert_eq!(told(&ending), is("Dee and Eve", "", "never open after “Last”, 2 missions away"));
         let mut pause = deadline(0, 1);
         pause.ending.again_after = vec!["Home".to_string()];
-        assert_eq!(pause_in_words(&pause), "1 pauses with “Last”, which can be done now, until “Home”");
-        let mut later = deadline(5, 1);
-        later.opening = vec![item("Bea"), item("Cho")];
-        assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 2 more open before that");
-        later.opening.truncate(1);
-        assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 1 more opens before that");
-        later.again = std::mem::take(&mut later.items);
-        assert_eq!(deadline_in_words(&later), "1 ends with “Last”, 5 missions away; 1 more opens before that", "a pause is no later opening");
-        later.opening.push(item("Cho"));
-        later.again.clear();
-        assert_eq!(deadline_in_words(&later), "2 open later and end with “Last”, 5 missions away");
-        later.never = std::mem::take(&mut later.opening);
-        assert_eq!(deadline_in_words(&later), "2 never open if this happens: “Last”, 5 missions away");
+        assert_eq!(told(&pause), is("Ann", "", "pauses with “Last”, open now"));
+    }
+
+    #[test]
+    fn the_mission_that_decides_is_named_while_it_can_be_played()
+    {
+        let mut ending = deadline(3, 1).ending;
+        ending.decided_in = Some("The Choice".to_string());
+        assert_eq!(event_in_words(&ending), "“Last”, 3 missions away");
+        ending.away = 0;
+        assert_eq!(event_in_words(&ending), "“Last”, decided in “The Choice”, open now");
+        ending.at_any_time = true;
+        assert_eq!(event_in_words(&ending), "“Last”, at any time");
     }
 }

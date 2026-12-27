@@ -87,7 +87,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
    district, or from where you saved outwards, and what changed since the save before. `progress` also
    says how much each category adds to the game's own percentage and which step adds the most now.
    "Region" is a table of what is done in each city and county, category by category; the box beside the
-   search lists and counts one region alone, so you see when Los Santos has no tag left. Tick an item
+   search lists and counts one region alone, so you see when Los Santos has no tag left. A click on a
+   figure lists what the filter asks for there. Tick an item
   to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
   100% does not need, a chart shows how far you were in each save you had (from the save
   set, or from the save folder and its backups), and "Export…"
@@ -96,11 +97,14 @@ checklist instead. Without a word typed, the search offers what you opened with 
   the story, and about how long it takes to the maximum.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "Part of the story"
-  shows what each part of the story adds. What is for sale says what it costs and how much you are short of it.
+  shows what each part of the story adds. The card of the story names what to do before it moves on, the most
+  urgent first, and below that what can still be lost later. What is for sale says what it costs and how
+  much you are short of it.
   "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
   is a card, and a click opens its items below it: first what you can do now, then what waits, under the
   mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
-  each kind that you can do now, and until when where the story takes it away; a click shows it on the map,
+  each kind that you can do now, and until when where the story takes it away; what needs more money or
+  training than you have stands last, under words that say so. A click shows an item on the map,
   and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
   their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
 - **Map:** the same items where they are in the world, with the place where you saved, read from

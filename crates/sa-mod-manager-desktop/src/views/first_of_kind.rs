@@ -11,7 +11,8 @@ pub(super) struct FirstOfKind
     pub(super) at: usize,
     /// How many others of its kind are in the list.
     pub(super) others: usize,
-    is_within_reach: bool,
+    /// Neither money nor skill is missing for it.
+    pub(super) is_within_reach: bool,
 }
 
 /// Whether neither money nor skill is missing for a thing.

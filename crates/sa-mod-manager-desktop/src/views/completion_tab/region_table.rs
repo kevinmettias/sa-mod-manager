@@ -10,7 +10,7 @@ use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{paint_bar, progress_bar, share_of};
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
-use super::super::super::window::Checklist;
+use super::super::super::window::{Checklist, ChecklistFilter};
 use crate::capabilities::world_map::regions::Tally;
 
 /// With more regions than this, a table is a wall of figures.
@@ -51,13 +51,28 @@ pub(super) fn fits_a_table(regions: usize) -> bool
     return (2..=MOST_COLUMNS).contains(&regions);
 }
 
-pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &RegionFigures<'_>) -> Option<WantedList>
+/// What a click on a figure lists: the filter does not change the table, but it
+/// holds for the list that opens.
+fn click_in_words(filter: ChecklistFilter) -> &'static str
+{
+    return match filter
+    {
+        ChecklistFilter::ToDo => "Click a figure to list what is left there.",
+        ChecklistFilter::Now => "Click a figure to list what can be done there now.",
+        ChecklistFilter::Ending => "Click a figure to list what ends there.",
+        ChecklistFilter::Missed => "Click a figure to list what is missed there.",
+        ChecklistFilter::All => "Click a figure to list everything there.",
+        ChecklistFilter::Done => "Click a figure to list what is done there.",
+    };
+}
+
+pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &RegionFigures<'_>, filter: ChecklistFilter) -> Option<WantedList>
 {
     let placeless = figures.placeless;
     return card(ui, |ui| {
         ui.horizontal_wrapped(|ui| {
             heading(ui, Icon::Map, "Progress by region");
-            ui.label(theme::muted(ui, "Click a figure to list what it stands for."));
+            ui.label(theme::muted(ui, click_in_words(filter)));
             if figures.open.count(None, None) > 0
             {
                 ui.label(theme::strong(ui, "Blue", theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).accent)));
@@ -422,6 +437,14 @@ mod tests
         assert!((held_in_sight(-300.0, 40.0, 900.0) - 40.0).abs() < 0.01, "at the edge of what is seen");
         assert!((held_in_sight(-300.0, 40.0, -20.0) + 20.0).abs() < 0.01, "it leaves with the last line");
         assert!((held_in_sight(100.0, 400.0, 60.0) - 100.0).abs() < 0.01, "a table without lines");
+    }
+
+    #[test]
+    fn the_table_says_what_a_click_lists_under_each_filter()
+    {
+        let filters = [ChecklistFilter::ToDo, ChecklistFilter::Now, ChecklistFilter::Ending, ChecklistFilter::Missed, ChecklistFilter::All, ChecklistFilter::Done];
+        let told: std::collections::BTreeSet<&str> = filters.into_iter().map(click_in_words).collect();
+        assert_eq!(told.len(), filters.len(), "each filter lists something else");
     }
 
     #[test]

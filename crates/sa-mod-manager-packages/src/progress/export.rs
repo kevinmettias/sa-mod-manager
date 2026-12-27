@@ -144,7 +144,7 @@ impl ExportedChecklist
         let mut notes = vec![format!("Save: {save_name}")];
         if let Some(percent) = report.game_percent_text()
         {
-            notes.push(format!("The game says {percent}%"));
+            notes.push(format!("The game's percentage: {percent}%"));
         }
         if let Some(needed) = progress.needed_in_all(report)
         {

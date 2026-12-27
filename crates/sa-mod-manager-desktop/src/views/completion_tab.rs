@@ -129,11 +129,11 @@ struct Asked
 
 impl Asked
 {
-    /// What a search or the story picks is little, so the groups without any of
-    /// it are hidden.
+    /// Whether the groups without any of it are hidden. Under "To do" they stay:
+    /// what is complete there is worth seeing.
     fn is_picked(&self) -> bool
     {
-        return self.is_searching || self.filter.is_told_by_the_story();
+        return self.is_searching || self.filter.is_told_by_the_story() || self.filter == ChecklistFilter::Done;
     }
 
     /// Whether what is picked is a handful, which is listed at once.
@@ -386,7 +386,7 @@ impl ManagerWindow
             {
                 Some((grouping, _)) if is_table(grouping) =>
                 {
-                    action = region_table(ui, checklist, &by_region).map(ChecklistAction::ListRegion).or(action.take());
+                    action = region_table(ui, checklist, &by_region, filter).map(ChecklistAction::ListRegion).or(action.take());
                 }
                 Some((grouping, listed)) =>
                 {
@@ -1033,7 +1033,9 @@ mod tests
             assert!(!asked(filter, false).has_cards(1), "a single group can not be closed");
             assert!(!asked(filter, true).has_cards(4), "a search under {filter:?}");
         }
-        assert!(asked(ChecklistFilter::Now, false).is_picked() && !asked(ChecklistFilter::ToDo, false).is_picked());
+        let is_picked = |filter: ChecklistFilter| return asked(filter, false).is_picked();
+        assert!(is_picked(ChecklistFilter::Now) && is_picked(ChecklistFilter::Done), "a card with nothing of it only stands in the way");
+        assert!(!is_picked(ChecklistFilter::ToDo) && !is_picked(ChecklistFilter::All));
     }
 
     #[test]
