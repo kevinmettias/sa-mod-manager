@@ -508,9 +508,13 @@ verified on the Complete Edition install, 2026-12-26.*
   Ballad of Gay Tony has none. The map uses the base game's file for all three.
 - `map.zon` has boxes for the boroughs in the same form. Its labels have no text, but the
   level of a box says which borough it is: 0 is Broker with Dukes, 1 Bohan, 2 Algonquin and
-  3 Alderney. The reader gives them after the neighbourhoods, by these names. Some of the 17
-  boxes are strips narrower than a neighbourhood that lies across them, so a region is told
-  by the surface of all boxes of its name together.
+  3 Alderney. The boxes reach far out over the water. The reader gives them after the
+  neighbourhoods, by these names.
+- **Each neighbourhood names its borough**: that of the box around its middle. No file says
+  where Broker ends and Dukes begins (the level in `info.zon` is the same almost everywhere),
+  so the reader has the 12 labels of Broker and the 8 of Dukes, as grandtheftwiki.com lists
+  them ("Broker", "Dukes"). Charge Island is one of Dukes there, though its box in `map.zon` is
+  Bohan's. The five bridges between boroughs name none, and the box they are over counts.
 - `american.gxt` is a GXT file of version 4: tables by name, each with the hash of a label
   (one-at-a-time, in lower case) and the place of its text in UTF-16.
 

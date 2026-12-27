@@ -13,7 +13,8 @@ const KEY_ZOOM: f32 = 1.35;
 /// What the keys do, for the hint of the button that shows the whole map.
 pub(super) const KEYS_HINT: &str = "Keys: arrows move, + and - zoom, 0 shows the whole map, \
 N and P go along the route, L folds the list, Ctrl+F searches, \
-H fades what is selected and Shift+H hides it, Escape closes the card.\nRight-click the map to set a pin or start a route.";
+H fades what is selected and Shift+H hides it, Escape closes the card, then the boundary.\n\
+Click the name of a city or a district to see its boundary, and right-click the map to set a pin or start a route.";
 
 /// The place on the search field that Ctrl+F gives the keyboard to.
 pub(super) fn search_id() -> egui::Id

@@ -2048,6 +2048,8 @@ An unknown field is an error in this file.
 | `[symbols]` | table of category id to string | empty | Exactly one character for a category. It is drawn in the category's markers when they are large enough, and beside its name in the list of categories. |
 | `no_markers` | string | **required** without a layer | Why there are none. Refused together with a layer. |
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
+| `[[region]] name` | string | **required** in the table | A city, a county or a borough, as the user reads it. |
+| `[[region]] districts` | list of strings | **required** in the table | The names of its districts. A name the map does not have is passed over. |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
 | `[[player]] name` | string | – | Needed, and different, for more than one. |
 | `[routes] unit` | `"metre"` | – | A unit of the game's world is a metre, so lengths and distances can be shown. Without it, and without a speed, they only order the lists. |
@@ -2091,6 +2093,10 @@ relics = "R"
 [areas]
 source = { codec = "skylark.areas" }
 
+[[region]]
+name = "Lark City"
+districts = ["Harbour", "Old Town"]
+
 [routes]
 air_speed = 200
 roads = { codec = "skylark.roads" }
@@ -2117,6 +2123,14 @@ field = "seen"
 grid = [8, 8]
 ```
 
+A region groups districts: in the lists, in what `map --regions` counts, and on the map, where a click on
+its name shows the line around all of them. Say it once, in the first of these ways that the game allows:
+
+1. The codec gives each area its `region`, when the game's files know it.
+2. `[[region]]` lists the districts by name.
+3. Without either, the largest outline around a place is its region, as with a city whose box holds the boxes
+   of its districts.
+
 A closed area is drawn orange when it has an `until` and red without one, or yellow when it brings only a star
 or two. It needs stars or barriers. Routes go around the red and the orange ones where a road does, and leave
 out what lies in them, unless the user wants to go there.
@@ -2139,11 +2153,12 @@ positions = [[120.0, -45.5], [310.0, 22.0]]
 
 [[area]]
 name = "Harbour"
+region = "Lark City"
 outline = [[0.0, 0.0], [100.0, 0.0], [100.0, 80.0]]
 ```
 
 A layer there can have `places` instead of `positions`, a table from item id to place, and `shared`. An
-area needs three corners or more. The longer side of the picture may have 8192 pixels.
+area needs three corners or more, and no `region`. The longer side of the picture may have 8192 pixels.
 
 ### `codecs.toml`
 
@@ -2323,7 +2338,7 @@ operations its `[[codec]]` entry lists. A `?` after a field means that it can be
 | `item_names` | items `from = "codec"` in `progress.toml` | `file`, `prefix` | `{"items": [[key, name], …]}` or `{"items": null}` |
 | `marker_positions` | the places of a map layer | – | `{"positions": [[x, y], …], "ids"?: [string, …]}` or `{"positions": null}` |
 | `roads` | the roads that routes go over | – | `{"roads": [{"ends": [a, b], "kind": "highway", "street" or "lane", "one_way": bool, "line": [[x, y], …]}, …]}` or `{"roads": null}`. `ends` are the numbers of the crossings at the first and the last place of `line`; roads that meet share one. One with `one_way` is driven from the first to the last place only. |
-| `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
+| `areas` | the districts of the map, and its closed areas | – | `{"areas": [{"name": string, "region"?: string or null, "outline": [[x, y], …]}, …]}` or `{"areas": null}` |
 
 `null` means that this codec has nothing to give, for example because the user's game does not have the
 file. An answer is refused when

@@ -585,13 +585,22 @@ The area codec returns each district's name with its outline, from the installed
 Every item with a place then shows its district (the smallest one around it), in the
 checklist, on the map and in what `map` prints.
 
-Its region is the largest area around it: in San Andreas the city or the county, such as
-Los Santos or Bone County, whose districts lie inside it. What lies in none is "Elsewhere",
-and an item without a place counts in no region. Nothing has to be said for this in the
-package. In a game whose areas are not nested, the regions are the districts, and the
-Completion page then offers only "District". Elsewhere it counts by region in a table, up to 14 of them, and as cards above that; its box beside
+Its region is the one its district names: the borough in GTA IV, the district of the city
+that a hood of Saints Row 2 is in, the city around a neighbourhood of San Andreas. For GTA V,
+whose zones come from the user's own map file, the package lists them in `[[region]]`. A
+district that names none is in the largest area around it, such as Bone County. What lies in
+none is "Elsewhere", and an item without a place counts in no region. In a game whose areas
+are not grouped at all, the regions are the districts, and the Completion page then offers
+only "District". Elsewhere it counts by region in a table, up to 14 of them, and as cards above that; its box beside
 the search and the one on the map show a single region. `map --regions` prints the figures,
 and `map --region <name>` the markers of one.
+
+A click on a name draws the boundary of that place. It is worked out from the outlines
+(`world_map/boundary.rs`): the sides of all of them are cut where they meet, and what is kept
+is what has the place on one side only. Sides that miss each other by less than a ten
+thousandth of the area are brought together first, since the games' boxes often do. A
+neighbourhood ends where a smaller one begins; a region that is named by its districts is
+all of them together, so a city ends at its shore and not at a box in the sea.
 
 `inside` is for a save made in
 a building, whose coordinates lie outside the world: the field names the door the player

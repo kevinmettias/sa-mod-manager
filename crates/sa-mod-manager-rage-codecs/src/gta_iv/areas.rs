@@ -21,7 +21,7 @@ const DUKES: &str = "Dukes";
 /// The neighbourhoods of the first level, by their labels.
 const IN_BROKER: [&str; 12] =
     ["BEECW", "BEGGA", "BOAB", "DOWTW", "ESHOO", "FIISL", "FIREP", "HOBEH", "OUTL", "ROTTH", "SCHOL", "SUTHS"];
-const IN_DUKES: [&str; 7] = ["CERHE", "EISLC", "FRANI", "MEADH", "MEADP", "STEIN", "WILLI"];
+const IN_DUKES: [&str; 8] = ["CERHE", "CHISL", "EISLC", "FRANI", "MEADH", "MEADP", "STEIN", "WILLI"];
 /// The boxes of the first level that lie over Dukes.
 const DUKES_BOXES: [&str; 2] = ["BRKLYN1", "BRKLYN2"];
 /// The bridges between two boroughs, which are part of neither.

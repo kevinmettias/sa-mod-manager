@@ -128,6 +128,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   picture goes, the map is redrawn along its edges, so roads and coasts stay smooth.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done.
+  A click on the name of a city or a neighborhood draws its boundary and says how much of it is done; a
+  second click, or `Esc`, takes it away.
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible; the list "Hidden", which is there once something is, keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang

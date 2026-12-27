@@ -281,7 +281,8 @@ fn joined(parts: Vec<(usize, usize)>) -> Vec<Vec<usize>>
     return lines;
 }
 
-/// The line without the corners at which it goes straight on.
+/// The line, which ends where it begins, without the corners at which it goes
+/// straight on.
 fn without_straight_corners(line: Vec<Place>) -> Vec<Place>
 {
     let mut kept: Vec<Place> = Vec::with_capacity(line.len());
@@ -295,8 +296,7 @@ fn without_straight_corners(line: Vec<Place>) -> Vec<Place>
         kept.push(place);
     }
     // It began in the middle of a side.
-    if let [first, second, .., before, last] = kept.as_slice()
-        && first == last
+    if let [_, second, .., before, last] = kept.as_slice()
         && kept.len() > 4
         && goes_straight(*before, *last, *second)
     {

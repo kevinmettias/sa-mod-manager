@@ -291,7 +291,9 @@ boxes, all of one kind, and each names a text key; there are 169 different keys,
 the installed text file has a name for all of them. A name is found by the CRC-32 of
 its key in capitals, without the last inversion, in the `TKEY` table of `MAIN`.
 Cities and counties are in the list too, so a place without a district of its own
-gets the name of its city or county.
+gets the name of its city or county. A neighbourhood names the city (`LA`, `SF`, `VE`)
+whose box is around its middle, so that the boundary of a city follows its
+neighbourhoods: the box itself reaches far out to sea. A county stays the box it is.
 
 - The game takes the zone with the smallest width plus depth that holds the point
   (reversed, `CTheZones::FindSmallestZoneForPosition`, 0x572360); this program takes

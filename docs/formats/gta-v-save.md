@@ -736,7 +736,8 @@ encrypted archives, so the installed game cannot supply them: reading them needs
 index keys (about 27 KB) and 272 tables (about 280 KB), and the check above found none of
 these in the executable. The way community tools get them is a memory dump of the running
 game or a file with the keys, and neither belongs in this package. Published dumps of the
-zones exist, and the boxes can go into a `map.toml` of the user's own as `[[area]]` tables.
+zones exist, and the boxes can go into a `map.toml` of the user's own as `[[area]]` tables. Which zones make up the city and the two counties is
+in no file either; the package lists them by name, with its source (`packages/gta-v/world-map.toml`).
 
 ### Marker positions
 

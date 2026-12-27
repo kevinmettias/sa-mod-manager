@@ -204,6 +204,10 @@ pause map shows the hood under the cursor by its `DisplayName` in
 beside it (`pause_map_cursor_update` in `pause_map.lua`). The codec
 `saints-row-2.areas` answers with those hood names and the borders above.
 
+- **Each hood names its district** in `<District>`, by the name of a row of `districts.xtbl`,
+  whose `DisplayName` is looked up in the same way: "Downtown", "Red Light", "Hotels &
+  Marina". 22 of them have a hood on the map. The four hoods under the streets are in one of
+  their own, "Underground". A mod that changes the table changes the map.
 - 53 borders belong to 52 hoods that have a name; the one more is the sea, whose
   `DisplayName`, `HOOD_NONE`, is an empty text. The rows of the table without a
   border are left over from the first game and from cut hoods.
