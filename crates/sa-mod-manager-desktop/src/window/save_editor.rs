@@ -1,6 +1,7 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
 use super::{BTreeMap, PathBuf, PluginSave, SavePlace, FieldKind};
+use crate::workspace::save_editing::taking_back::WrittenEdit;
 use crate::capabilities::progress::FieldItem;
 use crate::capabilities::raw_view::RawView;
 use crate::capabilities::save_layout::{FittedPreset, Transfer};
@@ -31,6 +32,8 @@ pub(crate) struct SaveEditorState
     pub(crate) tab: SaveEditorTab,
     pub(crate) path_input: String,
     pub(crate) loaded: Option<SaveEditorLoaded>,
+    /// The edit that made the loaded save, when the game has not saved since.
+    pub(crate) last_edit: Option<WrittenEdit>,
     /// A save to open once the user has decided about the staged edits.
     pub(crate) waiting: Option<WaitingSave>,
     pub(crate) raw_search: String,

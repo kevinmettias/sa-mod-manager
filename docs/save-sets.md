@@ -453,6 +453,11 @@ an array can grow and its new entries be filled in one write:
   a verified backup** under the manager's `save-editor-backups` directory;
   `--output <new>` writes a derived file and leaves the source untouched. The
   file must not exist yet: no save is ever replaced by a derived one.
+  The backup is a folder of its own with the save under its name and `edit.json`: which
+  save it was, what was changed and when, and the hash before and after.
+- `saves undo [<file>]` — takes the last edit back, also one that `saves mark`, the checklist or the
+  map wrote. The save as the edit left it is kept the same way, and a second `saves undo` takes the
+  edit before it back. Refused once the game has saved over the edit.
 - `saves diff <a> <b> [--json]` — named-field differences between two saves of the same game,
   for every game whose package reads its saves.
 - `saves copy <source> <target> --output <new> --block N | --address PREFIX` —
@@ -474,7 +479,7 @@ or the output file already exists.
 
 The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
 into a searchable, block-filtered field tree with typed widgets, stages edits
-that can be undone and redone, stages presets, compares with another save and takes
+that can be undone and redone, takes a written edit back with **Put the save back**, stages presets, compares with another save and takes
 its values over, and writes either in place (backup) or to a copy. Writes always re-parse and verify the checksum and every edited value
 before reporting success.
 

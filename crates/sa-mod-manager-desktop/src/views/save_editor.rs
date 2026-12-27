@@ -9,6 +9,7 @@ use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppE
 use crate::prelude::{PluginSave, SaveCodec};
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;
+use crate::workspace::save_editing::taking_back::last_edit;
 use crate::capabilities::save_layout::{Transfer, UNPROVEN};
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, FieldType};
 
@@ -54,6 +55,8 @@ pub(super) enum SaveEditorAction
     OpenWaiting,
     Apply,
     SaveAs(PathBuf),
+    /// Make the save what it was before the last edit that was written.
+    TakeBack,
     Undo,
     Redo,
     Discard,
@@ -132,6 +135,7 @@ impl ManagerWindow
             }
             Some(SaveEditorAction::Apply) => self.save_editor_apply(None),
             Some(SaveEditorAction::SaveAs(path)) => self.save_editor_apply(Some(&path)),
+            Some(SaveEditorAction::TakeBack) => self.save_editor_take_back(),
             Some(step @ (SaveEditorAction::Undo | SaveEditorAction::Redo | SaveEditorAction::Discard)) =>
             {
                 self::save_bar::save_editor_history(&mut self.save_editor, &step);
@@ -162,6 +166,10 @@ impl ManagerWindow
             Ok(loaded) =>
             {
                 self.save_editor.comparison.opened(&loaded);
+                self.save_editor.last_edit = last_edit(&loaded.place).map(|(_, edit)| return edit).unwrap_or_else(|error| {
+                    crate::logging::log_warn!("the edits of {} are not known: {error}", loaded.place.describe());
+                    return None;
+                });
                 self.save_editor.loaded = Some(loaded);
                 self.save_editor.edits.reset();
                 self.save_editor.waiting = None;

@@ -369,6 +369,13 @@ fn the_save_of_a_set_is_edited_and_marked_as_revisions_that_can_be_gone_back_to(
     set.run(&["saves", "patch", "--set", "player.cash=4321.00"]);
     let (edited, active) = set.revisions();
     assert_eq!((edited.len(), edited.last()), (2, Some(&active)), "the edit is a revision the set goes on from");
+    let answer = set.json(&["saves", "undo", "--json"]);
+    assert_eq!(answer["taken_back"], "edited: player.cash");
+    assert_eq!(set.revisions().0.len(), 3, "nothing is lost by it");
+    let nothing_left = run_failing_with_env(&set.game, &["saves", "undo"], &set.environment());
+    assert!(String::from_utf8_lossy(&nothing_left.stderr).contains("nothing to take back"));
+    set.run(&["saves", "patch", "--set", "player.cash=4321.00"]);
+    let (edited, _) = set.revisions();
 
     set.run(&["saves", "mark", "--done", done, "--done", undone]);
     let marked = set.done("tags");
@@ -451,13 +458,18 @@ fn without_a_save_set_the_backups_tell_how_far_the_player_was()
     played.run(&["saves", "mark", &live, "--done", &format!("tags:{}", open["id"].as_str().expect("an id"))]);
 
     let history = played.json(&["progress", "--history", "--json"]);
-    assert_eq!((&history["backups"], &history["save_set"]), (&1.into(), &serde_json::Value::Null));
+    assert_eq!((&history["backups"], &history["save_set"]), (&2.into(), &serde_json::Value::Null));
     let saves = history["saves"].as_array().expect("the saves");
     assert_eq!(saves.len(), 2, "{history}");
     assert_eq!(saves[1]["changed"][0]["id"], open["id"]);
     assert!(saves[0]["path"].as_str().is_some_and(|path| return path.contains("save-backups")), "{history}");
+    assert_eq!((&saves[0]["edited"], &saves[1]["edited"]), (&false.into(), &true.into()));
     let told = played.run(&["progress", "--history"]);
-    assert!(told.contains("the save folder and its backup"), "{told}");
+    assert!(told.contains("the save folder and its") && told.contains("edited in the manager"), "{told}");
+
+    let taken_back = played.run(&["saves", "undo"]);
+    assert!(taken_back.contains("taken back: ") && taken_back.contains("the edited save is kept"), "{taken_back}");
+    assert_eq!(played.json(&["progress", "--json"])["categories"], found["categories"], "the save is as it was");
     for game in [played, refused]
     {
         fs::remove_dir_all(&game.root).expect("remove the fixture");

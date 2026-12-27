@@ -74,7 +74,7 @@ Third has a small checklist and a picture of its map.
 - **Saves:** every known field of a save by name, with the ones that can be changed. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
-  at once, edits can be undone before they are saved, and "Compare" takes single values over from another save.
+  at once, edits can be undone before they are saved and taken back after it, and "Compare" takes single values over from another save.
   "Bytes" shows the raw save with a colour for each field; a right click on the name of a field leads to
   its bytes, and a click on a byte to its field.
 - **Completion:** what is left for a true 100%, beside the game's own percentage, by category, by
@@ -138,6 +138,7 @@ cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
 cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"
 cargo run -- saves patch <save> --preset ammunition       # one of them, written after a backup
 cargo run -- saves mark --done tags:tag-004 --game <game> # an item done in the save you play next
+cargo run -- saves undo --game <game>                     # take the last edit of that save back
 cargo run -- saves raw <save> --html <page.html>          # the bytes, coloured by field
 ```
 

@@ -7,6 +7,7 @@ use super::super::chips::choice;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
 use super::super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
+use super::super::local_datetime;
 use super::compare_tab::save_editor_compare_tab;
 use super::save_bar::{changes, save_editor_save_bar, save_editor_warnings};
 use super::{
@@ -146,6 +147,31 @@ fn notices(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<
         notice(ui, Icon::Warning, warning, text);
     }
     save_editor_warnings(ui, &editor.review);
+    if editor.edits.is_empty()
+    {
+        way_back(ui, editor, action);
+    }
+}
+
+/// What the last edit of the save changed, and the way back from it.
+fn way_back(ui: &mut egui::Ui, editor: &SaveEditorState, action: &mut Option<SaveEditorAction>)
+{
+    let Some(edit) = &editor.last_edit else
+    {
+        return;
+    };
+    let text = format!("Changed here on {}: {}", local_datetime(edit.edited_unix), edit.what());
+    let color = colors(ui).accent;
+    notice_with(ui, Icon::Edit, color, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(text);
+            let back = labeled_button(ui, Icon::Undo, "Put the save back", Weight::Plain);
+            if back.on_hover_text("Make the save what it was before this edit. The save as it is now is kept too").clicked()
+            {
+                *action = Some(SaveEditorAction::TakeBack);
+            }
+        });
+    });
 }
 
 /// Edits that are not written are never dropped without asking.

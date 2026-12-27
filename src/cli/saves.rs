@@ -19,6 +19,7 @@ mod copy;
 mod presets;
 mod layout;
 mod mark;
+mod undo;
 mod raw;
 #[cfg(test)]
 mod layout_tests;
@@ -77,6 +78,10 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         if first == "mark"
         {
             return self::mark::handle_save_mark_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "undo"
+        {
+            return self::undo::handle_save_undo_command(arguments.into_iter().skip(1).collect());
         }
         if first == "diff"
         {

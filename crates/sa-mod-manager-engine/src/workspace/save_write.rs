@@ -1,12 +1,14 @@
 //! Writing an edited save to disk: a derived save never replaces a file, and an
 //! edit in place replaces only the bytes that were read, after a verified backup.
 
-use crate::platform::user_folders::are_the_persons_folders_in_use;
-use crate::prelude::{AppError, Path, PathBuf, fs, sha256_file, unix_now, write_bytes_atomic};
+use crate::prelude::{AppError, Path, fs, sha256_file, write_bytes_atomic};
+use crate::reporting::containing_directory;
 use super::content_identity::sha256_bytes;
 use super::save_editing::running_session::running_session_error;
 use super::save_session::is_in_play;
 use super::save_sets::SetSave;
+
+pub(crate) mod edit_log;
 
 /// The bytes an edit started from and where they came from.
 #[derive(Clone, Copy)]
@@ -140,8 +142,8 @@ impl<'a> OpenedSave<'a>
         {
             refuse_existing(destination)?;
         }
-        let directory = backup_directory.map_or_else(|| return default_backup_directory(self.path), Path::to_path_buf);
-        let backup = self.back_up(&directory)?;
+        let directory = backup_directory.map_or_else(|| return edit_log::usual_directory(&containing_directory(self.path)), Path::to_path_buf);
+        let backup = edit_log::keep(self, destination, edited, &directory, reason)?;
         // Checked last, so that a save the game wrote while the edit was
         // prepared is not replaced: the backup would not hold it.
         self.require_unchanged()?;
@@ -153,24 +155,6 @@ impl<'a> OpenedSave<'a>
             })?;
         }
         return WrittenSave::file(destination, Some(backup));
-    }
-
-    fn back_up(&self, directory: &Path) -> Result<SaveBackup, AppError>
-    {
-        fs::create_dir_all(directory).map_err(|err| {
-            return AppError::Usage(format!("create backup directory {}: {err}", directory.display()));
-        })?;
-        let path = backup_path(self.path, directory);
-        write_bytes_atomic(&path, self.bytes)?;
-        let sha256 = sha256_file(&path)?;
-        if sha256 != self.sha256()
-        {
-            return Err(AppError::Tool(format!(
-                "the backup {} does not match the original save hash",
-                path.display()
-            )));
-        }
-        return Ok(SaveBackup { place: path.display().to_string(), sha256 });
     }
 }
 
@@ -216,40 +200,11 @@ pub(crate) fn refuse_existing(output: &Path) -> Result<(), AppError>
     return Ok(());
 }
 
-fn default_backup_directory(source: &Path) -> PathBuf
-{
-    // Tests leave nothing in the player's own folder.
-    if !are_the_persons_folders_in_use()
-    {
-        return crate::reporting::containing_directory(source).join("save-editor-backups");
-    }
-    let base = crate::settings::manager_config_directory()
-        .unwrap_or_else(std::env::temp_dir);
-    return base.join("save-editor-backups");
-}
-
-fn backup_path(source: &Path, directory: &Path) -> PathBuf
-{
-    let name = source.file_stem().unwrap_or_default().to_string_lossy();
-    let extension = source
-        .extension()
-        .map(|extension| format!(".{}", extension.to_string_lossy()))
-        .unwrap_or_default();
-    let stamp = unix_now();
-    let mut candidate = directory.join(format!("{name}-{stamp}{extension}"));
-    let mut counter = 1u32;
-    while candidate.exists()
-    {
-        candidate = directory.join(format!("{name}-{stamp}-{counter}{extension}"));
-        counter = counter.saturating_add(1);
-    }
-    return candidate;
-}
-
 #[cfg(test)]
 mod tests
 {
     use super::*;
+    use crate::prelude::PathBuf;
 
     fn folder(name: &str) -> PathBuf
     {

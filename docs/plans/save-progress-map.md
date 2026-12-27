@@ -74,6 +74,7 @@ On the command line:
 | `saves layout <save>` | prints every field, region, checksum and unmapped range |
 | `saves raw <save> [--diff <other>] [--html <file>]` | raw view, comparison of two saves, self-contained HTML |
 | `saves mark [<save>] --done <category>[:<item>] --not-done …` | makes checklist items done or not done in the save |
+| `saves undo [<save>]` | takes the last edit of the save back |
 | `saves preset --list [<save>]` | the presets of every loaded package, or those that would change something in this save |
 | `saves patch <save> --preset <id>… [--set <field>=<value>]…` | writes presets, and single fields on top of them; `saves preset <save> <id>` does the same for one |
 | `saves inspect`, `saves get`, `saves patch` | summary, one field, edit with a verified backup; see `route` below for the games they serve |

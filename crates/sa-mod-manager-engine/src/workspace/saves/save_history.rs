@@ -1,14 +1,18 @@
 //! Every save a player had, the oldest first. A profile with a save set has them
 //! in the set. Without one they are in the game's save folder, which has the
-//! last of each, and in the backups of that folder from before each launch.
+//! last of each, in the backups of that folder from before each launch, and in the
+//! copies the save editor keeps of what it changes.
 
 use crate::capabilities::SaveMatcher;
 use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf, log_warn, sha256_file};
-use crate::workspace::save_sets::{DatedSave, SaveRecency};
+use crate::workspace::save_sets::{DatedSave, SaveRecency, file_mtime_nanos};
+use crate::workspace::save_write::edit_log::{KeptEdit, edits_in};
 use crate::workspace::saves_reconstruction::snapshots_of_folder;
 use super::save_place::SavePlace;
 use super::set_history::{SetHistory, profile_set_history};
 use super::{ResolvedSavePolicy, SavePolicyOverrides, resolve_save_policy, scan_saves_for_rules};
+
+const NANOS_PER_SECOND: u64 = 1_000_000_000;
 
 /// One save the player had, at the oldest place that has it: what the game
 /// keeps beside it is there as it was at the time.
@@ -29,7 +33,7 @@ pub struct KeptSave
 pub enum HistorySource
 {
     Set(String),
-    /// The save folder and so many backups of it.
+    /// The save folder and so many backups of it or of a save in it.
     Folder { backups: usize },
 }
 
@@ -83,11 +87,14 @@ impl SaveHistory
         };
         let matcher = SaveMatcher::resolve(spec)?;
         let backups = snapshots_of_folder(&policy.backup_dir, Some(folder));
+        let edits = edits_in(folder);
+        let edited = made_by_edits(&edits);
         let mut first_with: BTreeMap<String, PathBuf> = BTreeMap::new();
         let mut found = Vec::new();
         let mut keep = |path: PathBuf, sha256: String, written_unix: u64| {
+            let is_edited = edited.contains(sha256.as_str());
             let content = first_with.entry(sha256).or_insert_with(|| return path.clone()).clone();
-            found.push(KeptSave { place: SavePlace::File(path), written_unix, content, is_edited: false });
+            found.push(KeptSave { place: SavePlace::File(path), written_unix, content, is_edited });
         };
         for (directory, backup) in backups.iter().rev()
         {
@@ -100,6 +107,14 @@ impl SaveHistory
                 }
             }
         }
+        for edit in &edits
+        {
+            if matcher.matches_file_name(game_root, &edit.record.name_before)?
+            {
+                let written_unix = file_mtime_nanos(&edit.before).map_or(edit.record.edited_unix, |nanos| return nanos / NANOS_PER_SECOND);
+                keep(edit.before.clone(), edit.record.before_sha256.clone(), written_unix);
+            }
+        }
         for file in scan_saves_for_rules(folder, policy.save_rules().as_ref())?
         {
             let path = PathBuf::from(file.path);
@@ -110,7 +125,7 @@ impl SaveHistory
                 Err(error) => log_warn!("the save {} is left out of the history: {error}", path.display()),
             }
         }
-        let source = HistorySource::Folder { backups: backups.len() };
+        let source = HistorySource::Folder { backups: backups.len().saturating_add(edits.len()) };
         return Ok((!found.is_empty()).then(|| return Self::new(source, found, game_root)));
     }
 
@@ -169,6 +184,21 @@ pub fn play_history_with(set: Option<&SetHistory>, game_root: &Path, profile: &s
         return Ok(Some(SaveHistory::of_set(set, game_root)));
     }
     return SaveHistory::of_folder(game_root, &resolve_save_policy(game_root, profile, &SavePolicyOverrides::default()));
+}
+
+/// The contents that an edit made: those that no earlier edit started from.
+fn made_by_edits(edits: &[KeptEdit]) -> BTreeSet<&str>
+{
+    let (mut known, mut edited) = (BTreeSet::new(), BTreeSet::new());
+    for KeptEdit { record, .. } in edits
+    {
+        known.insert(record.before_sha256.as_str());
+        if known.insert(record.after_sha256.as_str())
+        {
+            edited.insert(record.after_sha256.as_str());
+        }
+    }
+    return edited;
 }
 
 /// Put saves of the same second in the game's own order, the oldest first. The

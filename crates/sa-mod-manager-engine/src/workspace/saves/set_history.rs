@@ -4,13 +4,10 @@
 use crate::capabilities::SaveMatcher;
 use crate::prelude::{AppError, BTreeMap, BTreeSet, Path, PathBuf};
 use crate::workspace::save_sets::{
-    DatedSave, ListedSetSave, SaveRecency, SaveSetRevision, profile_save_set, read_save_set_index,
+    DatedSave, EDITED_REVISION, ListedSetSave, SaveRecency, SaveSetRevision, profile_save_set, read_save_set_index,
     saves_of_revision,
 };
 use super::{SavePolicyOverrides, resolve_save_policy};
-
-/// What a revision says of its origin when an edit in the manager made it.
-const EDITED_REVISION: &str = "edited";
 
 /// One revision with saves in it.
 #[derive(Clone, Debug)]

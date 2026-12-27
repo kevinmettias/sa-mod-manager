@@ -40,6 +40,7 @@ use self::manifests::is_manifest_path_safe;
 pub use self::folder_holder::FolderHolder;
 pub(crate) use self::folder_holder::{is_reachable, HoldingSet};
 pub use self::set_save::SetSave;
+pub(crate) use self::set_save::EDITED_REVISION;
 pub use self::set_save::{ListedSetSave, saves_of_revision};
 pub(crate) use self::revision_store::is_revision_present;
 use self::revision_store::{revision_id, RevisionStore, save_metadata_from_roots, store_revision, revision_from_roots};

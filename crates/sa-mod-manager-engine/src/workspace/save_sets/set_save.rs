@@ -11,6 +11,9 @@ use super::revision_store::unique_suffix;
 use crate::prelude::{state_directory, write_bytes_atomic};
 use crate::workspace::content_identity::sha256_bytes;
 
+/// The source of a revision that an edit in the manager made.
+pub(crate) const EDITED_REVISION: &str = "edited";
+
 /// A save file of one revision of a save set.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetSave
@@ -108,6 +111,55 @@ impl SetSave
         return Ok(Self { revision: id, ..edited_save });
     }
 
+    /// The edit that gave this save its content, as its revision, and the save as
+    /// it was before. `None` when the game wrote it. Edits whose reason
+    /// `is_left_out` do not count.
+    pub(crate) fn edit_that_made_it(
+        &self,
+        is_left_out: fn(&str) -> bool,
+    ) -> Result<Option<(SaveSetRevision, Self)>, AppError>
+    {
+        let index = read_save_set_index(&self.game_root, &self.set)?;
+        let in_revision = |id: &str| return index.revisions.iter().find(|revision| return revision.id == id);
+        let own = in_revision(&self.revision).ok_or_else(|| return self.gone())?;
+        let content = &self.manifest_in(own).ok_or_else(|| return self.gone())?.sha256;
+        for revision in index.revisions.iter().rev().filter(|revision| return revision.source == EDITED_REVISION)
+        {
+            let has_it = self.manifest_in(revision).is_some_and(|file| return file.sha256 == *content);
+            let Some(parent) = revision.parent.as_deref().and_then(in_revision).filter(|_| return has_it) else
+            {
+                continue;
+            };
+            let before = self.before_edit(parent, revision).filter(|before| return before.sha256 != *content);
+            if let Some(before) = before.filter(|_| return !is_left_out(&revision.reason))
+            {
+                let before = Self { revision: parent.id.clone(), file: before.path.clone(), ..self.clone() };
+                return Ok(Some((revision.clone(), before)));
+            }
+        }
+        return Ok(None);
+    }
+
+    /// This save in the revision an edit started from. The edit may have given it
+    /// another name.
+    fn before_edit<'r>(&self, parent: &'r SaveSetRevision, edited: &SaveSetRevision) -> Option<&'r SaveFileManifest>
+    {
+        if let Some(file) = self.manifest_in(parent)
+        {
+            return Some(file);
+        }
+        let files_of = |revision: &'r SaveSetRevision| {
+            return revision.roots.iter().find(|root| return root.label == self.folder).map(|root| return root.files.as_slice());
+        };
+        let kept: Vec<&str> = edited
+            .roots
+            .iter()
+            .filter(|root| return root.label == self.folder)
+            .flat_map(|root| return root.files.iter().map(|file| return file.path.as_str()))
+            .collect();
+        return files_of(parent)?.iter().find(|file| return !kept.contains(&file.path.as_str()));
+    }
+
     /// Store the parent's files with the edited save among them. `work` is a
     /// folder that looks like the save folder with only that save in it.
     fn store_edit(
@@ -142,7 +194,7 @@ impl SetSave
         };
         ensure_save_object(&self.game_root, &work_file, &file.sha256)?;
         refresh_total(root);
-        let mut revision = revision_from_roots(&roots, reason, "edited", Some(parent.id.clone()));
+        let mut revision = revision_from_roots(&roots, reason, EDITED_REVISION, Some(parent.id.clone()));
         revision.save_metadata =
             save_metadata_from_roots(&self.game_root, &[SaveRootSource { label: &self.folder, path: work }]);
         store_revision(

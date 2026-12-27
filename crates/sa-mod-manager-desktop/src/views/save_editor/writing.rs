@@ -4,6 +4,7 @@ use super::super::super::window::{ManagerWindow, SaveEditorLoaded, SavePlace};
 use super::edit_save;
 use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use crate::workspace::save_editing::running_session::refuse_running_save;
+use crate::workspace::save_editing::taking_back::last_edit;
 use crate::prelude::AppError;
 use crate::workspace::SetSave;
 use crate::workspace::save_write::OpenedSave;
@@ -38,12 +39,50 @@ impl ManagerWindow
         {
             Ok(Written { summary, place }) =>
             {
-                if self.save_source.picked() == Some(&opened) && output.is_none()
+                if output.is_none()
                 {
-                    // The panels go on with the save as it is now.
-                    self.save_source.pick(place.clone());
+                    self.save_editor_moved(&opened, &place);
                 }
                 self.save_editor_go_on(summary, place, &source);
+            }
+            Err(err) =>
+            {
+                self.save_editor.error = Some(err.to_string());
+                self.save_editor.message = None;
+            }
+        }
+    }
+
+    /// The panels that show the edited save go on with it as it is now.
+    fn save_editor_moved(&mut self, opened: &SavePlace, place: &SavePlace)
+    {
+        if self.save_source.picked() == Some(opened)
+        {
+            self.save_source.pick(place.clone());
+        }
+    }
+
+    /// Make the open save what it was before its last edit. Staged edits are
+    /// not written by it and would no longer fit, so it waits until there are none.
+    pub(super) fn save_editor_take_back(&mut self)
+    {
+        let Some(loaded) = self.save_editor.loaded.as_ref().filter(|_| return self.save_editor.edits.is_empty()) else
+        {
+            return;
+        };
+        let (opened, source) = (loaded.place.clone(), loaded.path.clone());
+        let taken_back = last_edit(&opened).and_then(|(bytes, edit)| {
+            let edit = edit.ok_or_else(|| {
+                return AppError::Usage(format!("{} was saved again since, so there is no edit to take back", opened.describe()));
+            })?;
+            return Ok((edit.take_back(&opened, &bytes, Some(&self.game_root()))?, edit));
+        });
+        match taken_back
+        {
+            Ok((taken_back, edit)) =>
+            {
+                self.save_editor_moved(&opened, &taken_back.place);
+                self.save_editor_go_on(format!("taken back: {}", edit.reason), taken_back.place, &source);
             }
             Err(err) =>
             {
@@ -205,6 +244,28 @@ mod tests
         assert_eq!(money(&ui).as_deref(), Some("8"));
         assert!(ui.save_editor.error.clone().unwrap_or_default().contains("gone.b"), "{:?}", ui.save_editor.error);
         assert!(ui.save_editor.waiting.is_none() && ui.save_editor.edits.is_empty());
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
+    fn a_written_edit_is_taken_back_with_the_editor_open()
+    {
+        let root = fixture_root("editor-take-back");
+        let (mut ui, save) = editor_on_sample(&root);
+        let before = std::fs::read(&save).expect("read the save");
+        assert!(ui.save_editor.last_edit.is_none(), "the game wrote it");
+        ui.save_editor_stage_address("player_info.money", "7");
+        ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
+        assert_eq!(ui.save_editor.last_edit.as_ref().map(|edit| return edit.what()), Some("player_info.money"));
+
+        ui.save_editor_stage_address("player_info.money", "8");
+        ui.save_editor_handle_action(Some(SaveEditorAction::TakeBack));
+        assert_eq!(ui.save_editor.edits.len(), 1, "a staged edit is not lost by it");
+        ui.save_editor_handle_action(Some(SaveEditorAction::Undo));
+        ui.save_editor_handle_action(Some(SaveEditorAction::TakeBack));
+        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("taken back"), "{:?}", ui.save_editor.error);
+        assert_eq!(std::fs::read(&save).expect("read the save"), before);
+        assert!(ui.save_editor.last_edit.is_none());
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
