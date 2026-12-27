@@ -1,6 +1,7 @@
 //! Which items the checklist lists, and how they are put together: by category,
 //! by region or district, or by how far they are from where the player saved.
 
+use std::collections::BTreeMap;
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
 use super::super::progress_marks::share_of;
 use super::sections::when_of;
@@ -322,18 +323,58 @@ pub(super) fn filter_counts(checklist: &Checklist, request: &ListingRequest<'_>)
     return FilterCounts::count(&seen, request.search);
 }
 
-/// What is done in each region, and how many items have no known place.
-pub(super) fn region_tallies(checklist: &Checklist, counted_only: bool) -> (RegionTallies<'_>, usize)
+/// What is told of the regions beside each other.
+pub(super) struct RegionFigures<'a>
+{
+    pub(super) tallies: RegionTallies<'a>,
+    pub(super) open: OpenByRegion<'a>,
+    /// How many items have no known place.
+    pub(super) placeless: usize,
+}
+
+/// How many items can be done now, by the region and the category they are in.
+#[derive(Default)]
+pub(super) struct OpenByRegion<'a>
+{
+    counts: BTreeMap<(&'a str, &'a str), usize>,
+}
+
+impl<'a> OpenByRegion<'a>
+{
+    fn of(items: impl Iterator<Item = (Option<&'a str>, &'a str)>) -> Self
+    {
+        let mut open = Self::default();
+        for (region, category) in items
+        {
+            let count = open.counts.entry((region_name(region), category)).or_default();
+            *count = count.saturating_add(1);
+        }
+        return open;
+    }
+
+    /// Those of one region or all of them, and of one category or all of them.
+    pub(super) fn count(&self, region: Option<&str>, category: Option<&str>) -> usize
+    {
+        let is_asked = |(of_region, of_category): &(&str, &str)| {
+            return region.is_none_or(|region| return region == *of_region) && category.is_none_or(|category| return category == *of_category);
+        };
+        return self.counts.iter().filter(|(key, _)| return is_asked(key)).map(|(_, count)| return *count).sum();
+    }
+}
+
+/// What is done in each region, and what can be done there now.
+pub(super) fn region_figures(checklist: &Checklist, counted_only: bool) -> RegionFigures<'_>
 {
     let mut seen = every_item(checklist);
     seen.retain(|item| return !counted_only || item.is_needed == Some(true));
     let placeless = seen.iter().filter(|item| return item.place.is_none()).count();
-    let placed = seen.iter().filter_map(|item| return Some((item.place?, item)));
-    let tallies = RegionTallies::told_by(
-        &checklist.report,
-        placed.map(|(place, item)| return (place.region.as_deref(), item.category_id, item.state)),
-    );
-    return (tallies, placeless);
+    let placed = || return seen.iter().filter_map(|item| return Some((item.place?.region.as_deref(), item)));
+    let tallies = RegionTallies::told_by(&checklist.report, placed().map(|(region, item)| return (region, item.category_id, item.state)));
+    let is_open = |item: &Seen<'_>| {
+        return item.state != MarkerState::Done && matches!(item.standing, Some(ItemStanding { availability: Availability::Now { .. }, .. }));
+    };
+    let open = OpenByRegion::of(placed().filter(|(_, item)| return is_open(item)).map(|(region, item)| return (region, item.category_id)));
+    return RegionFigures { tallies, open, placeless };
 }
 
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>
@@ -819,6 +860,16 @@ mod tests
         let regions = by_place(&request(ChecklistGrouping::Region, ""), &items, "region", |place| return region_name(place.region.as_deref()));
         let names: Vec<(&str, usize, usize)> = regions.iter().map(|group| return (group.name.as_str(), group.done, group.total)).collect();
         assert_eq!(names, [("Harbour", 1, 2), (ELSEWHERE, 0, 1), (NO_PLACE, 0, 1)]);
+    }
+
+    #[test]
+    fn what_can_be_done_now_is_counted_by_region_and_by_category()
+    {
+        let open = OpenByRegion::of([(Some("Harbour"), "tags"), (Some("Harbour"), "tags"), (Some("Hills"), "jumps"), (None, "tags")].into_iter());
+        assert_eq!(open.count(Some("Harbour"), Some("tags")), 2);
+        assert_eq!(open.count(Some("Harbour"), Some("jumps")), 0);
+        assert_eq!([open.count(Some("Harbour"), None), open.count(None, Some("tags")), open.count(None, None)], [2, 3, 4]);
+        assert_eq!(open.count(Some(region_name(None)), None), 1, "what lies in no region has a column too");
     }
 
     #[test]

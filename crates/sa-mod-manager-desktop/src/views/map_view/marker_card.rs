@@ -155,6 +155,8 @@ fn card_rows(
         (Some([x, y]), None) => row(ui, "Position", |ui| value(ui, &format!("{x:.0}, {y:.0}"), quiet)),
         (None, _) => row(ui, "Position", |ui| value(ui, "The game's files give none.", quiet)),
     }
+    // What is told ends here, and what can be done with it begins.
+    ui.add_space(6.0);
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {

@@ -2,13 +2,14 @@
 //! and a column for each region. A click on a figure lists those items.
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Vec2, pos2, vec2};
+use super::listing::RegionFigures;
 use super::super::cards::{card, heading};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{paint_bar, progress_bar, share_of};
 use super::super::state_marks::CategoryLook;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::Checklist;
-use crate::capabilities::world_map::regions::{RegionTallies, Tally};
+use crate::capabilities::world_map::regions::Tally;
 
 /// With more regions than this, a table is a wall of figures.
 const MOST_COLUMNS: usize = 14;
@@ -22,6 +23,12 @@ const HEAD_HEIGHT: f32 = 70.0;
 const ROW_HEIGHT: f32 = 38.0;
 const TILE_SIDE: f32 = 22.0;
 const CELL_BAR: f32 = 3.0;
+/// Between a figure and the count of what can be done now, and beside them.
+const NOW_GAP: f32 = 8.0;
+const CELL_MARGIN: f32 = 5.0;
+/// Beside the name of a region, both sides together, and the smallest letters it is written in.
+const HEAD_MARGIN: f32 = 6.0;
+const LEAST_HEAD_SIZE: f32 = 9.5;
 
 /// What a click in the table asks to be listed.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,15 +46,21 @@ pub(super) fn fits_a_table(regions: usize) -> bool
     return (2..=MOST_COLUMNS).contains(&regions);
 }
 
-pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, tallies: &RegionTallies<'_>, placeless: usize) -> Option<WantedList>
+pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, figures: &RegionFigures<'_>) -> Option<WantedList>
 {
+    let placeless = figures.placeless;
     return card(ui, |ui| {
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             heading(ui, Icon::Map, "Progress by region");
-            ui.label(theme::muted(ui, "Click a figure to list what it stands for"));
+            ui.label(theme::muted(ui, "Click a figure to list what it stands for."));
+            if figures.open.count(None, None) > 0
+            {
+                ui.label(theme::strong(ui, "Blue", theme::SMALL_SIZE).color(theme::ink(ui, colors(ui).accent)));
+                ui.label(theme::muted(ui, "can be done now."));
+            }
         });
         ui.add_space(6.0);
-        let regions = tallies.regions();
+        let regions = figures.tallies.regions();
         // The first column has all regions together.
         let columns: Vec<Option<&str>> = std::iter::once(None).chain(regions.into_iter().map(Some)).collect();
         // cast: allow a table has a handful of columns
@@ -55,7 +68,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, tallies: &R
         let width = ui.available_width();
         let column = ((width - LEAST_NAMES) / count).clamp(LEAST_COLUMN, WIDEST_COLUMN);
         let names = (width - column * count).clamp(LEAST_NAMES, WIDEST_NAMES);
-        let table = Table { tallies, columns, column, names };
+        let table = Table { figures, columns, column, names };
         let wanted = egui::ScrollArea::horizontal().id_salt("region_table").show(ui, |ui| return table.show(ui, checklist)).inner;
         if placeless > 0
         {
@@ -73,7 +86,7 @@ pub(super) fn region_table(ui: &mut egui::Ui, checklist: &Checklist, tallies: &R
 
 struct Table<'t>
 {
-    tallies: &'t RegionTallies<'t>,
+    figures: &'t RegionFigures<'t>,
     columns: Vec<Option<&'t str>>,
     /// The width of a column, and that of the names before them.
     column: f32,
@@ -88,7 +101,7 @@ impl Table<'_>
         let mut wanted = self.head(ui);
         for (index, category) in checklist.report.categories.iter().enumerate()
         {
-            if self.tallies.category(&category.id).total == 0
+            if self.figures.tallies.category(&category.id).total == 0
             {
                 continue;
             }
@@ -100,12 +113,13 @@ impl Table<'_>
 
     fn tally(&self, region: Option<&str>, category: Option<&str>) -> Tally
     {
+        let tallies = &self.figures.tallies;
         return match (region, category)
         {
-            (Some(region), Some(category)) => self.tallies.cell(region, category),
-            (Some(region), None) => self.tallies.region(region),
-            (None, Some(category)) => self.tallies.category(category),
-            (None, None) => self.tallies.all(),
+            (Some(region), Some(category)) => tallies.cell(region, category),
+            (Some(region), None) => tallies.region(region),
+            (None, Some(category)) => tallies.category(category),
+            (None, None) => tallies.all(),
         };
     }
 
@@ -135,14 +149,15 @@ impl Table<'_>
         {
             let name = region.unwrap_or("All regions");
             let tally = self.tally(*region, None);
-            let response = figure_cell(ui, cell, &format!("head {name}"), &hint(name, "Everything", tally));
-            let painter = ui.painter();
+            let now = self.figures.open.count(*region, None);
+            let response = figure_cell(ui, cell, &format!("head {name}"), &hint(name, "Everything", tally, now));
             let share = share_of(tally.done, tally.total);
             let ink = if tally.is_complete() { colors.done } else { colors.muted };
-            let percent = format!("{:.0}%", share * 100.0);
-            painter.text(pos2(cell.center().x, cell.bottom() - 20.0), Align2::CENTER_CENTER, percent, egui::FontId::proportional(theme::SMALL_SIZE), ink);
-            let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
-            let mut job = egui::text::LayoutJob::simple(name.to_string(), font, colors.text, cell.width() - 10.0);
+            let percent = ui.painter().layout_no_wrap(format!("{:.0}%", share * 100.0), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+            figure_and_now(ui, cell, cell.bottom() - 20.0, percent, now);
+            let painter = ui.painter();
+            let font = theme::strong_font(ui.style(), size_in(ui, name, cell.width() - HEAD_MARGIN));
+            let mut job = egui::text::LayoutJob::simple(name.to_string(), font, colors.text, cell.width() - HEAD_MARGIN);
             job.halign = egui::Align::Center;
             let name = ui.fonts(|fonts| return fonts.layout_job(job));
             painter.galley(pos2(cell.center().x, cell.top() + 23.0 - name.size().y / 2.0), name, colors.text);
@@ -178,8 +193,9 @@ impl Table<'_>
                 continue;
             }
             let place = region.unwrap_or("All regions");
-            let response = figure_cell(ui, cell, &format!("{id} {place}"), &hint(place, name, tally));
-            paint_figures(ui, cell, tally, region.is_none());
+            let now = self.figures.open.count(*region, Some(id));
+            let response = figure_cell(ui, cell, &format!("{id} {place}"), &hint(place, name, tally, now));
+            paint_figures(ui, cell, tally, now, region.is_none());
             if response.clicked()
             {
                 wanted = Some(WantedList { region: region.map(str::to_string), category: Some(id.to_string()) });
@@ -189,8 +205,39 @@ impl Table<'_>
     }
 }
 
-/// `Los Santos, Tags: 40 of 100 done, 60 left`.
-fn hint(region: &str, category: &str, tally: Tally) -> String
+/// The size in which no word of a name is broken in a column of this width.
+fn size_in(ui: &egui::Ui, name: &str, width: f32) -> f32
+{
+    let font = theme::strong_font(ui.style(), theme::SMALL_SIZE);
+    let long = |word: &str| return ui.painter().layout_no_wrap(word.to_string(), font.clone(), Color32::PLACEHOLDER).size().x;
+    let longest = name.split(' ').map(long).fold(1.0, f32::max);
+    return (theme::SMALL_SIZE * (width / longest).min(1.0)).max(LEAST_HEAD_SIZE);
+}
+
+/// Write a figure in the middle of `cell` at `height`, and in blue behind it how
+/// much can be done now. Where there is no room for both, a dot stands for it.
+fn figure_and_now(ui: &egui::Ui, cell: Rect, height: f32, figure: std::sync::Arc<egui::Galley>, now: usize)
+{
+    let painter = ui.painter();
+    let blue = theme::ink(ui, colors(ui).accent);
+    let count = painter.layout_no_wrap(now.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), blue);
+    let both = figure.size().x + NOW_GAP + count.size().x;
+    let has_room = now > 0 && both <= cell.width() - CELL_MARGIN * 2.0;
+    let left = cell.center().x - if has_room { both } else { figure.size().x } / 2.0;
+    let right = left + figure.size().x;
+    painter.galley(pos2(left, height - figure.size().y / 2.0), figure, blue);
+    if has_room
+    {
+        painter.galley(pos2(right + NOW_GAP, height - count.size().y / 2.0), count, blue);
+    }
+    else if now > 0
+    {
+        painter.circle_filled(pos2((right + 5.0).min(cell.right() - 3.0), height - 5.0), 2.5, colors(ui).accent);
+    }
+}
+
+/// `Los Santos, Tags: 40 of 100 done, 60 left, 12 can be done now`.
+fn hint(region: &str, category: &str, tally: Tally, now: usize) -> String
 {
     let left = match tally.left()
     {
@@ -198,7 +245,8 @@ fn hint(region: &str, category: &str, tally: Tally) -> String
         _ if tally.unsure > 0 => tally.in_words(),
         left => format!("{} of {} done, {left} left", tally.done, tally.total),
     };
-    return format!("{region}, {category}: {left}");
+    let now = if now > 0 { format!(", {now} can be done now") } else { String::new() };
+    return format!("{region}, {category}: {left}{now}");
 }
 
 /// The part of the table that is clicked, lit up under the pointer.
@@ -213,7 +261,7 @@ fn figure_cell(ui: &mut egui::Ui, cell: Rect, name: &str, hint: &str) -> egui::R
     return response.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(hint);
 }
 
-fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, is_sum: bool)
+fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, now: usize, is_sum: bool)
 {
     let colors = colors(ui);
     let painter = ui.painter();
@@ -225,14 +273,21 @@ fn paint_figures(ui: &egui::Ui, cell: Rect, tally: Tally, is_sum: bool)
         Tally { done: 0, .. } => colors.muted,
         _ => colors.text,
     };
-    let text = painter.layout_no_wrap(tally.figures().replace('/', " / "), font, ink);
-    let room = if tally.is_complete() { 17.0 } else { 0.0 };
-    let left = middle.x - (text.size().x + room) / 2.0;
+    let text = painter.layout_no_wrap(tally.figures().replace('/', " / "), font.clone(), ink);
     if tally.is_complete()
     {
+        const CHECK_ROOM: f32 = 17.0;
+        // All of it is done: in a narrow column one of the two equal figures says so.
+        let is_wide = text.size().x + CHECK_ROOM > cell.width() - CELL_MARGIN;
+        let text = if is_wide { painter.layout_no_wrap(tally.done.to_string(), font, ink) } else { text };
+        let left = middle.x - (text.size().x + CHECK_ROOM) / 2.0;
         Icon::Check.paint(painter, pos2(left + 6.0, middle.y), 13.0, colors.done);
+        painter.galley(pos2(left + CHECK_ROOM, middle.y - text.size().y / 2.0), text, ink);
     }
-    painter.galley(pos2(left + room, middle.y - text.size().y / 2.0), text, ink);
+    else
+    {
+        figure_and_now(ui, cell, middle.y, text, now);
+    }
     bar_below(painter, cell, share_of(tally.done, tally.total), [colors.done, colors.line]);
 }
 
@@ -283,8 +338,10 @@ mod tests
     #[test]
     fn a_figure_says_what_it_stands_for()
     {
-        assert_eq!(hint("Harbour", "Tags", Tally { done: 40, missing: 60, unsure: 0, total: 100 }), "Harbour, Tags: 40 of 100 done, 60 left");
-        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, missing: 0, unsure: 0, total: 3 }), "Harbour, Tags: all done");
+        let some = Tally { done: 40, missing: 60, unsure: 0, total: 100 };
+        assert_eq!(hint("Harbour", "Tags", some, 0), "Harbour, Tags: 40 of 100 done, 60 left");
+        assert_eq!(hint("Harbour", "Tags", some, 12), "Harbour, Tags: 40 of 100 done, 60 left, 12 can be done now");
+        assert_eq!(hint("Harbour", "Tags", Tally { done: 3, missing: 0, unsure: 0, total: 3 }, 0), "Harbour, Tags: all done");
     }
 
     #[test]

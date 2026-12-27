@@ -7,7 +7,7 @@ use self::card_sections::card_sections;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, KindLeft, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
-use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
+use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_figures};
 use self::next_card::{Narrowed, next_card};
 pub(super) use self::next_card::nearest_of_each_kind;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
@@ -201,7 +201,8 @@ impl ManagerWindow
             return;
         };
         let history = self.save_panel.history.as_ref();
-        let (tallies, placeless) = region_tallies(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
+        let by_region = region_figures(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
+        let tallies = &by_region.tallies;
         let regions = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
         let offered = Offered::by(checklist, regions, self.completion.is_placing());
         let grouping = offered.grouping_to_show(self.completion.grouping);
@@ -270,7 +271,7 @@ impl ManagerWindow
                 {
                     Some((ChecklistGrouping::Region, _)) if search.is_empty() && fits_a_table(offered.regions.len()) =>
                     {
-                        action = region_table(ui, checklist, &tallies, placeless).map(ChecklistAction::ListRegion).or(action.take());
+                        action = region_table(ui, checklist, &by_region).map(ChecklistAction::ListRegion).or(action.take());
                     }
                     Some((grouping, listed)) =>
                     {

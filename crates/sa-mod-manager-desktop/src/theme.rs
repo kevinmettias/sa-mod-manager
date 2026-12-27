@@ -264,16 +264,35 @@ fn visuals(is_dark: bool) -> egui::Visuals
 }
 
 /// The colour of a mark as the colour of words: as it is on the dark ground, and
-/// much deeper on the light one, where a bright mark is seen and bright words
-/// are not read.
+/// deeper on the light one, where a bright mark is seen and bright words are
+/// not read.
 pub(crate) fn ink(ui: &egui::Ui, mark: Color32) -> Color32
 {
     return if ui.visuals().dark_mode { mark } else { deepened(mark) };
 }
 
+/// The contrast that the rules of the web ask of words.
+const READABLE: f32 = 4.5;
+
+/// As deep as words have to be on the light grounds, and no deeper: a blue stays
+/// a blue.
 fn deepened(mark: Color32) -> Color32
 {
-    return mixed(mark, LIGHT.text, 0.6);
+    let steps = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(|part| return mixed(mark, LIGHT.text, part));
+    return steps.into_iter().find(|ink| return contrast(*ink, LIGHT.window) >= READABLE).unwrap_or(LIGHT.text);
+}
+
+/// How bright a colour looks, as the contrast rules of the web measure it.
+fn luminance(color: Color32) -> f32
+{
+    let linear = egui::Rgba::from(color);
+    return 0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b();
+}
+
+fn contrast(one: Color32, other: Color32) -> f32
+{
+    let (one, other) = (luminance(one) + 0.05, luminance(other) + 0.05);
+    return one.max(other) / one.min(other);
 }
 
 /// `part` of the way from one colour to another.
@@ -286,19 +305,6 @@ pub(crate) fn mixed(from: Color32, to: Color32, part: f32) -> Color32
 mod tests
 {
     use super::*;
-
-    /// How bright a colour looks, as the contrast rules of the web measure it.
-    fn luminance(color: Color32) -> f32
-    {
-        let linear = egui::Rgba::from(color);
-        return 0.2126 * linear.r() + 0.7152 * linear.g() + 0.0722 * linear.b();
-    }
-
-    fn contrast(one: Color32, other: Color32) -> f32
-    {
-        let (one, other) = (luminance(one) + 0.05, luminance(other) + 0.05);
-        return one.max(other) / one.min(other);
-    }
 
     #[test]
     fn text_can_be_read_on_every_ground_in_both_themes()
@@ -322,8 +328,10 @@ mod tests
         for mark in [Color32::from_rgb(255, 204, 64), Color32::from_rgb(196, 168, 108), Color32::from_rgb(222, 98, 108)]
         {
             assert!(contrast(mark, DARK.surface) >= 4.5, "{mark:?} in the dark");
-            assert!(contrast(deepened(mark), LIGHT.window) >= 4.5, "{mark:?} in the light");
+            assert!(contrast(deepened(mark), LIGHT.window) >= READABLE, "{mark:?} in the light");
         }
+        assert_eq!(deepened(LIGHT.accent), LIGHT.accent, "what can be read keeps its colour");
+        assert!(contrast(LIGHT.accent, LIGHT.chosen) >= READABLE, "a hit of the search on the chosen line");
     }
 
     #[test]
