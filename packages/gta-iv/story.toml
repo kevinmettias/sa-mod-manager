@@ -1,6 +1,6 @@
 # Grand Theft Auto IV with The Lost and Damned and The Ballad of Gay Tony (PC): when each checklist item
 # opens, and when it is too late. Read from the mission scripts of the three games; the evidence stands in
-# gta-iv.md.
+# docs/formats/gta-iv-save.md.
 #
 # The package holds three checklists and a save belongs to one of them: the categories that start with tlad_
 # and tbogt_ belong to the episodes, all others to GTA IV. A rule only names items of its own game.

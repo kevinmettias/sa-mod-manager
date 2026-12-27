@@ -152,20 +152,28 @@ fn compare(
     let read = |save: &SetSave| {
         return SaveReading::of(save, &codec_root).map(Arc::new).map_err(|error| return error.to_string());
     };
-    let chosen_save = chosen.and_then(|chosen| return saved_as(&history, chosen));
+    // The choice stays when another save is opened. That one can be the chosen
+    // save itself, or of another episode, which has a checklist of its own.
+    let is_other = |listed: &&ListedSetSave| return history.content_of(&listed.save) != history.content_of(save);
+    let chosen_save = match chosen.and_then(|chosen| return saved_as(&history, chosen)).filter(is_other)
+    {
+        Some(listed) => Some((listed, read(&listed.save)?)).filter(|(_, other)| return other.has_checklist_of(reading)),
+        None => None,
+    };
+    let is_choice_gone = chosen.is_some() && chosen_save.is_none();
     let other = match chosen_save
     {
-        Some(listed) =>
+        Some((listed, other)) =>
         {
             let is_later = history.comes_after(root, &listed.save, save);
-            Some((listed.clone(), read(&listed.save)?, is_later))
+            Some((listed.clone(), other, is_later))
         }
         None => save_before(&history, root, ShownSave { in_set: Some(save), reading }, read)
             .map(|(listed, reading)| return (listed, reading, false)),
     };
     return Ok(Comparison {
         shown: other.map(|(listed, other, is_later)| return against(reading, &other, listed, is_later)),
-        is_choice_gone: chosen.is_some() && chosen_save.is_none(),
+        is_choice_gone,
     });
 }
 

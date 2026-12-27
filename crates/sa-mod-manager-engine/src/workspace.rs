@@ -33,6 +33,7 @@ mod executables;
 mod external_order;
 mod game;
 mod game_compat;
+pub mod game_standings;
 mod game_version;
 mod gc;
 mod import;

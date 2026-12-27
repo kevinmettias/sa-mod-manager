@@ -82,6 +82,16 @@ pub struct SteamLibraryInstall
     pub registered: bool,
 }
 
+/// The folder of each Steam library that the games lie in.
+pub fn steam_game_folders(registered_roots: &[PathBuf]) -> Vec<PathBuf>
+{
+    return collect_steam_library_roots(registered_roots)
+        .into_iter()
+        .map(|library| return library.join("steamapps").join("common"))
+        .filter(|folder| return folder.is_dir())
+        .collect();
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct SteamLibraryInventory
 {

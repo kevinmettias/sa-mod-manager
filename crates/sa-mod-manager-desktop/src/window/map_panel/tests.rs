@@ -34,6 +34,8 @@ fn marker(category: &str, item: &str, name: &str, state: MarkerState, world: Opt
         world,
         area: None,
         standing: None,
+        is_left_out: false,
+        is_perhaps_missing: false,
     };
 }
 

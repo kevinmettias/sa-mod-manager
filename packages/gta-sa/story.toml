@@ -1,5 +1,6 @@
 # Grand Theft Auto: San Andreas (PC): when each checklist item opens, and when it is too late.
-# Read from the mission script of the game (main.scm). The evidence stands in gta-sa.md.
+# Read from the mission script of the game (main.scm). The evidence stands in
+# docs/formats/gta-sa-progress.md.
 #
 # Hardly anything in this game can be missed for good: two girlfriends, and nothing else in the checklist.
 # The districts taken in Los Santos close with The Green Sabre and open again after Home Coming.

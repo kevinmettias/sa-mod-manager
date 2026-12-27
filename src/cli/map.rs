@@ -6,7 +6,7 @@ use crate::capabilities::world_map::{
 };
 use crate::capabilities::world_map::route::{distance, stops_through, way_length};
 use crate::prelude::{AppError, Path, PathBuf, fs};
-use super::progress::{default_save_bytes, story_of};
+use super::progress::{default_save, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
 
 #[derive(Debug)]
@@ -44,17 +44,23 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
 {
     let arguments = parse_map_arguments(arguments)?;
     let opening = arguments.window();
-    let (save, bytes) = match arguments.save
+    let install_root = default_game_root_path();
+    let (save, bytes, place) = match arguments.save
     {
         Some(save) =>
         {
             let bytes = fs::read(&save)
                 .map_err(|err| AppError::Usage(format!("read save file {}: {err}", save.display())))?;
-            (save, bytes)
+            let place = save.display().to_string();
+            (save, bytes, place)
         }
-        None => default_save_bytes()?,
+        None =>
+        {
+            let save = default_save(&install_root)?;
+            let place = save.place();
+            (save.path, save.bytes, place)
+        }
     };
-    let install_root = default_game_root_path();
     let codec_root = codec_game_root(&install_root);
     let marks = ManualMarks::default();
     let request = crate::capabilities::world_map::model::WorldMapLoadRequest {
@@ -105,7 +111,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if arguments.route
     {
-        return print_route(&model, &filtered, arguments.from, arguments.json);
+        return print_route(&model, &place, &filtered, arguments.from, arguments.json);
     }
     if arguments.json
     {
@@ -131,6 +137,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         });
         print_json_report(&serde_json::json!({
             "package": model.package,
+            "save": place,
             "calibrated": model.layout.transform.is_calibrated(),
             "uncalibrated_reason": model.layout.transform.uncalibrated_reason(),
             "image": image,
@@ -141,6 +148,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         }))?;
         return Ok(());
     }
+    println!("save: {place}");
     println!(
         "package: {} {} {}",
         model.package.id, model.package.version, model.package.content_identity
@@ -187,7 +195,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
             marker.category,
             marker.item_id,
             marker.item_name,
-            marker_state_name(marker.state),
+            if marker.is_perhaps_missing { "some are missing" } else { marker_state_name(marker.state) },
             position,
             when_in_words(marker)
         );
@@ -195,16 +203,17 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     return Ok(());
 }
 
-/// When a marker's item can be done, to stand behind it.
+/// When a marker's item can be done and what the package advises, to stand behind it.
 fn when_in_words(marker: &MapMarker) -> String
 {
-    let hint = marker.standing.as_ref().and_then(ItemStanding::hint);
+    let hint = marker.standing.as_ref().and_then(ItemStanding::hint_and_advice);
     return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
 }
 
 /// The way through the missing markers among `shown`, stop by stop.
 fn print_route(
     model: &WorldMapModel,
+    save: &str,
     shown: &[&MapMarker],
     from: Option<[f64; 2]>,
     json: bool,
@@ -229,10 +238,17 @@ fn print_route(
             .collect();
         return print_json_report(&serde_json::json!({
             "package": model.package,
+            "save": save,
             "start": start,
             "length": length,
             "stops": rows,
         }));
+    }
+    println!("save: {save}");
+    let without = shown.iter().filter(|marker| return marker.is_open() && !marker.is_shut() && marker.world.is_none()).count();
+    if without > 0
+    {
+        println!("{without} more can be done now and have no place on the map");
     }
     if stops.is_empty()
     {
@@ -402,23 +418,12 @@ fn filtered_markers<'a>(
     only_missing: bool,
 ) -> Vec<&'a MapMarker>
 {
-    let needle = search.map_or_else(String::new, str::to_ascii_lowercase);
+    let words = search.unwrap_or_default();
     return model
         .markers
         .iter()
         .filter(|marker| {
-            if only_missing && marker.state != MarkerState::Missing
-            {
-                return false;
-            }
-            if needle.is_empty()
-            {
-                return true;
-            }
-            return marker.item_id.to_ascii_lowercase().contains(&needle)
-                || marker.item_name.to_ascii_lowercase().contains(&needle)
-                || marker.category.to_ascii_lowercase().contains(&needle)
-                || marker.area.as_ref().is_some_and(|area| return area.to_ascii_lowercase().contains(&needle));
+            return !marker.is_left_out && (marker.is_open() || !only_missing) && model.fits_search(marker, words);
         })
         .collect();
 }
@@ -600,6 +605,8 @@ position = { codec = "demo.positions" }
                 world: Some([10.0, 20.0]),
                 area: Some("Harbour".to_string()),
                 standing: None,
+                is_left_out: false,
+                is_perhaps_missing: false,
             }],
             players: Vec::new(),
             unmarkable: Default::default(),

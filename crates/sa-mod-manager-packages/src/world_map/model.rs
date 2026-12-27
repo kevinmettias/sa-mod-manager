@@ -3,7 +3,7 @@
 use crate::adapter_codecs::CodecSet;
 use crate::package_store::platform_packages;
 use crate::progress::{
-    ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
+    CategoryProgress, ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
 };
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::prelude::*;
@@ -43,10 +43,44 @@ pub struct MapMarker
     /// When it can be done, unless it is done or the package does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub standing: Option<ItemStanding>,
+    /// The checklist of this save leaves the item out: only some installs have
+    /// it, and the save has no record of it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_left_out: bool,
+    /// The save only counts the items of the category, and some are missing.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub is_perhaps_missing: bool,
 }
 
 impl MapMarker
 {
+    /// Take over what a report says of the item. One that the checklist does not
+    /// have any more is unknown.
+    pub fn restate(&mut self, progress: &ProgressLayout, report: &ProgressReport)
+    {
+        let definition = progress.categories.iter().find(|category| return category.id == self.category);
+        let category = report.categories.iter().find(|category| return category.id == self.category);
+        let state = definition
+            .and_then(|definition| return definition.items.iter().position(|item| return item.id == self.item_id))
+            .and_then(|index| return category?.item_states.get(index).copied().flatten());
+        self.state = match state
+        {
+            Some(true) => MarkerState::Done,
+            Some(false) => MarkerState::Missing,
+            None => MarkerState::Unknown,
+        };
+        self.is_left_out =
+            definition.zip(category).is_some_and(|(definition, category)| return !definition.is_listed(category, &self.item_id));
+        self.is_perhaps_missing = self.state == MarkerState::Unknown && !self.is_left_out && category.is_some_and(leaves_some_open);
+        self.standing = report.story.as_ref().and_then(|story| return story.of(&self.category, &self.item_id)).cloned();
+    }
+
+    /// Whether it is left to do, as far as the save tells.
+    pub fn is_open(&self) -> bool
+    {
+        return !self.is_left_out && (self.state == MarkerState::Missing || self.is_perhaps_missing);
+    }
+
     /// Whether its time in the story has not come or is over.
     pub fn is_shut(&self) -> bool
     {
@@ -56,8 +90,15 @@ impl MapMarker
     /// Whether it is left to do and can be done at this point of the story.
     pub fn can_be_done_now(&self) -> bool
     {
-        return self.state != MarkerState::Done && !self.is_shut();
+        return self.state != MarkerState::Done && !self.is_left_out && !self.is_shut();
     }
+}
+
+/// Whether more of the category is missing than the items the save names: it
+/// then tells how many are done, and not which.
+fn leaves_some_open(category: &CategoryProgress) -> bool
+{
+    return category.missing > category.item_states.iter().filter(|state| return **state == Some(false)).count();
 }
 
 /// Where a character of the player was when the game was saved.
@@ -119,8 +160,29 @@ impl WorldMapModel
         return &self.layout.notes;
     }
 
+    /// The name of a checklist category as people read it.
+    pub fn category_name<'a>(&'a self, id: &'a str) -> &'a str
+    {
+        return self.progress.categories.iter().find(|category| return category.id == id).map_or(id, |category| return category.name.as_str());
+    }
+
+    /// Whether the words are in the marker's own name, or that of its category
+    /// or district. Without words every marker fits.
+    pub fn fits_search(&self, marker: &MapMarker, words: &str) -> bool
+    {
+        let wanted = words.trim().to_lowercase();
+        let has_words = |text: &str| return text.to_lowercase().contains(&wanted);
+        return wanted.is_empty()
+            || has_words(&marker.item_name)
+            || has_words(&marker.item_id)
+            || has_words(self.category_name(&marker.category))
+            || has_words(&marker.category)
+            || marker.area.as_deref().is_some_and(has_words);
+    }
+
     /// Marker counts (total, done and missing) of every category on the map.
-    /// A checklist category without a layer has no markers and is left out.
+    /// A checklist category without a layer has no markers and is left out. Where
+    /// the save only counts, its own figures are told.
     pub fn category_counts(&self) -> Vec<(&str, usize, usize, usize)>
     {
         let mut counts = Vec::new();
@@ -131,7 +193,7 @@ impl WorldMapModel
             let mut missing = 0usize;
             for marker in &self.markers
             {
-                if marker.category != category.id
+                if marker.category != category.id || marker.is_left_out
                 {
                     continue;
                 }
@@ -144,6 +206,10 @@ impl WorldMapModel
                 {
                     missing = missing.saturating_add(1);
                 }
+            }
+            if self.markers.iter().any(|marker| return marker.category == category.id && marker.is_perhaps_missing)
+            {
+                (done, missing) = (category.done, category.missing);
             }
             if total > 0
             {
@@ -324,7 +390,6 @@ fn load_picture(context: &MarkerContext<'_>)
 fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<MapMarker>
 {
     let mut markers = Vec::new();
-    let mut absent = Vec::new();
     for layer in &context.layout.layers
     {
         let definition = context
@@ -332,20 +397,16 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
             .categories
             .iter()
             .find(|category| category.id == layer.category);
-        let report = context
-            .report
-            .categories
-            .iter()
-            .find(|category| category.id == layer.category);
-        let (Some(definition), Some(report)) = (definition, report) else
+        // Games that share a package and a map do not share every category.
+        let Some(definition) = definition else
         {
-            absent.push(format!("`{}`", layer.category));
             continue;
         };
         let ids: Vec<&str> = definition.items.iter().map(|item| item.id.as_str()).collect();
+        let names: Vec<&str> = definition.items.iter().map(|item| return item.name.as_str()).collect();
         let places = match read_positions(context, &layer.positions)
         {
-            Ok(positions) => place_items(&ids, &positions, layer.is_shared),
+            Ok(positions) => place_items(&ids, &names, &positions, layer.is_shared),
             Err(reason) => ItemPlaces::unknown(reason.to_string()),
         };
         if let Some(reason) = places.gap
@@ -354,31 +415,28 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         }
         for (index, item) in definition.items.iter().enumerate()
         {
-            let state = match report.item_states.get(index).copied().flatten()
-            {
-                Some(true) => MarkerState::Done,
-                Some(false) => MarkerState::Missing,
-                None => MarkerState::Unknown,
-            };
-            markers.push(MapMarker {
+            let mut marker = MapMarker {
                 package: context.package_id.to_string(),
                 category: layer.category.clone(),
                 item_id: item.id.clone(),
                 item_name: item.name.clone(),
-                state,
+                state: MarkerState::Unknown,
                 world: places.worlds.get(index).copied().flatten(),
                 area: None,
-                standing: context.report.story.as_ref().and_then(|story| return story.of(&layer.category, &item.id)).cloned(),
-            });
+                standing: None,
+                is_left_out: false,
+                is_perhaps_missing: false,
+            };
+            marker.restate(context.progress, context.report);
+            markers.push(marker);
         }
     }
-    if !absent.is_empty()
+    let has_layer = |id: &str| return context.layout.layers.iter().any(|layer| return layer.category == id);
+    let without: Vec<&str> =
+        context.progress.categories.iter().filter(|category| return !has_layer(&category.id)).map(|category| return category.name.as_str()).collect();
+    if !without.is_empty() && !markers.is_empty()
     {
-        // Games that share a package and a map do not share every category.
-        notes.push(format!(
-            "No markers for {}: the checklist of this save has no such category",
-            absent.join(", ")
-        ));
+        notes.push(format!("On the checklist, without places on the map: {}", without.join(", ")));
     }
     return markers;
 }
@@ -449,8 +507,9 @@ pub struct Grounded<'a>
     pub landmarks: &'a Landmarks,
 }
 
-/// Where the save says the player is. A character the save has no place for,
-/// or has at the very origin, was not in the world yet and is left out.
+/// Where the save says the player is, the character that is played first. One
+/// the save has no place for, or has at the very origin, was not in the world yet
+/// and is left out.
 pub fn player_places(
     players: &[PlayerSpec],
     annotated: &AnnotatedLayout,
@@ -489,8 +548,18 @@ pub fn player_places(
             }
         });
     };
-    return players
-        .iter()
+    let is_played = |player: &PlayerSpec| {
+        let Some((field, value)) = &player.played else
+        {
+            return false;
+        };
+        let field = annotated.fields.iter().find(|known| return known.path == *field);
+        return field.and_then(|field| return field.value.as_i64()) == Some(*value);
+    };
+    let (played, others): (Vec<&PlayerSpec>, Vec<&PlayerSpec>) = players.iter().partition(|player| return is_played(player));
+    return played
+        .into_iter()
+        .chain(others)
         .filter_map(|player| {
             let world = door(player).or_else(|| return place(player))?;
             let area = ground.landmarks.districts.name_at(world).map(str::to_string);

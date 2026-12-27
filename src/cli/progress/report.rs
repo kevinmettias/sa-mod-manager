@@ -16,6 +16,8 @@ struct PrintedChecklist<'r>
 {
     #[serde(skip_serializing_if = "Option::is_none")]
     package: Option<&'r UsedPackage>,
+    /// Where the save is, in words.
+    save: &'r str,
     game_percent: Option<&'r serde_json::Value>,
     true_percent_by_item: f64,
     true_percent_by_category: f64,
@@ -71,6 +73,7 @@ pub(super) fn print_checklist(opened: &OpenedChecklist, only: Only, json: bool) 
         .collect();
     return print_json_report(&PrintedChecklist {
         package: report.package.as_ref(),
+        save: &opened.place,
         game_percent: report.game_percent.as_ref(),
         true_percent_by_item: report.true_percent_by_item,
         true_percent_by_category: report.true_percent_by_category,
@@ -97,10 +100,10 @@ fn keep_what_can_be_done(categories: &mut Vec<PrintedCategory>, story: &StorySta
     categories.retain(|category| return !category.report.missing_items.is_empty() || !category.report.unknown_items.is_empty());
 }
 
-/// When an item can be done, to stand behind its name.
+/// When an item can be done and what the package advises, to stand behind its name.
 fn when(story: Option<&StoryStanding>, category: &str, item: &str) -> String
 {
-    let hint = story.and_then(|story| return story.of(category, item)).and_then(ItemStanding::hint);
+    let hint = story.and_then(|story| return story.of(category, item)).and_then(ItemStanding::hint_and_advice);
     return hint.map_or_else(String::new, |hint| return format!(" — {hint}"));
 }
 
@@ -131,7 +134,7 @@ fn print_for_people(
     game_needs: Option<&NeededPart>,
 )
 {
-    println!("save: {}", opened.path.display());
+    println!("save: {}", opened.place);
     if let Some(package) = &report.package
     {
         println!("package: {} {} {}", package.id, package.version, package.content_identity);

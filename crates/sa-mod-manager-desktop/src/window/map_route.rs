@@ -3,7 +3,7 @@
 
 use super::map_panel::{MarkerKey, ShownMap};
 use crate::capabilities::world_map::route::{distance, stops_through, way_length};
-use crate::capabilities::world_map::{MapMarker, MarkerState};
+use crate::capabilities::world_map::MapMarker;
 
 /// A place to go to, with everything there that the route is for.
 #[derive(Clone, Debug, PartialEq)]
@@ -131,18 +131,21 @@ impl MapRoute
 
     /// See what the save that is shown now has done, and return at how many
     /// stops nothing is missing any more. The next stop stays the next one
-    /// unless it is done.
+    /// unless it is done, or the story has shut it. A save of another episode
+    /// has a map without the items of this route, and says nothing about them.
     pub(crate) fn follow_save(&mut self, map: &ShownMap) -> usize
     {
-        let is_missing = |key: &&MarkerKey| {
-            return map.model.markers.iter().any(|marker| return key.is(marker) && marker.state == MarkerState::Missing);
-        };
+        let marker_of = |key: &MarkerKey| return map.model.markers.iter().find(|marker| return key.is(marker));
         let mut done = 0usize;
         for stop in &mut self.stops
         {
-            let was_open = stop.is_open();
+            let before = std::mem::take(&mut stop.missing);
+            let is_missing = |key: &&MarkerKey| {
+                return marker_of(key).map_or_else(|| return before.contains(key), |marker| return marker.is_open() && !marker.is_shut());
+            };
             stop.missing = stop.items.iter().filter(is_missing).cloned().collect();
-            if was_open && !stop.is_open()
+            let is_left = stop.items.iter().filter_map(marker_of).any(MapMarker::is_open);
+            if !before.is_empty() && !stop.is_open() && !is_left
             {
                 done = done.saturating_add(1);
             }
@@ -231,6 +234,32 @@ mod tests
         assert_eq!(route.follow_save(&map), 0);
         assert_eq!(first_items(&route), ["near", "middle", "far"]);
         assert!(route.next_stop().is_some());
+    }
+
+    #[test]
+    fn a_stop_that_is_shut_or_on_another_map_is_not_told_as_done()
+    {
+        use crate::capabilities::progress::{Availability, ItemStanding, MissedBy};
+        let markers = vec![marker("near", 10.0, MarkerState::Missing), marker("far", 20.0, MarkerState::Missing)];
+        let mut route = MapRoute::plan([0.0, 0.0], markers.iter()).expect("something is missing");
+        let mut map = sample_map();
+        map.model.markers = markers.iter().cloned().map(|marker| return MapMarker { item_id: format!("other-{}", marker.item_id), ..marker }).collect();
+        assert_eq!(route.follow_save(&map), 0, "a save of another episode says nothing of these");
+        assert_eq!(first_items(&route), ["near", "far"]);
+
+        map.model.markers = markers;
+        if let Some(near) = map.model.markers.first_mut()
+        {
+            near.standing = Some(ItemStanding {
+                availability: Availability::Missed { by: MissedBy::Ended("The Bridge".to_string()) },
+                note: None,
+                name: "Near".to_string(),
+                category: "Places".to_string(),
+            });
+        }
+        assert_eq!(route.follow_save(&map), 0, "it ended, and nobody did it");
+        assert_eq!(first_items(&route), ["far"]);
+        assert_eq!(route.next_index(), 1);
     }
 
     #[test]

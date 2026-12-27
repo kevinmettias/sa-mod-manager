@@ -27,6 +27,13 @@ impl SaveReading
         return self.report.story.as_ref();
     }
 
+    /// Whether both saves have the same checklist: they are of one game and, for
+    /// a game with episodes, of one episode.
+    pub fn has_checklist_of(&self, other: &Self) -> bool
+    {
+        return self.kind == other.kind;
+    }
+
     /// Read a save of a save set with the file the game keeps beside it, as
     /// both were at the time.
     pub fn of(save: &SetSave, codec_root: &Path) -> Result<Self, AppError>

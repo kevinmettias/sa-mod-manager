@@ -1765,6 +1765,7 @@ An unknown field is an error in this file.
 | `[areas] source` | `{ codec = "…" }` | – | The codec that names the districts, with [`areas`](#codec-operations). |
 | `[[player]] position` | two field paths | **required** in the table | Where the save says the player is. |
 | `[[player]] name` | string | – | Needed, and different, for more than one. |
+| `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
 
 ```toml
 # world-map.toml

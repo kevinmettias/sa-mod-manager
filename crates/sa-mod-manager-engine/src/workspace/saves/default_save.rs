@@ -34,7 +34,30 @@ pub struct DefaultSave
 {
     pub path: PathBuf,
     pub bytes: Vec<u8>,
+    /// When the game wrote it, in seconds since the Unix epoch, when that is known.
+    pub written_unix: Option<u64>,
     pub origin: DefaultSaveOrigin,
+}
+
+impl DefaultSave
+{
+    /// Where the save is, in words. A save of a save set need not be in the
+    /// game's folder until its profile is played, so its path there is not named.
+    pub fn place(&self) -> String
+    {
+        return match &self.origin
+        {
+            DefaultSaveOrigin::Vault(stored) =>
+            {
+                format!("{}, the newest in the profile's save set `{}`", stored.file_name(), stored.set)
+            }
+            DefaultSaveOrigin::LiveSession { profile } =>
+            {
+                format!("{}, the newest in the save folder, where profile `{profile}` is being played", self.path.display())
+            }
+            DefaultSaveOrigin::LiveRoot => format!("{}, the newest in the save folder", self.path.display()),
+        };
+    }
 }
 
 /// Resolve the default save for the active profile of `game_root`.
@@ -106,13 +129,14 @@ pub(super) fn resolve_default_save_with_policy(
             None => policy.save_root.folder()?.map(Path::to_path_buf),
         };
         if let Some(root) = root
-            && let Some(path) = newest_live_save(game_root, &root, rules.as_ref())?
+            && let Some((path, written_unix)) = newest_live_save(game_root, &root, rules.as_ref())?
         {
             let bytes = fs::read(&path)
                 .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
             return Ok(Some(DefaultSave {
                 path,
                 bytes,
+                written_unix,
                 origin: DefaultSaveOrigin::LiveSession { profile: session.profile.clone() },
             }));
         }
@@ -125,13 +149,14 @@ pub(super) fn resolve_default_save_with_policy(
     }
 
     if let Some(root) = policy.save_root.folder()?
-        && let Some(path) = newest_live_save(game_root, root, rules.as_ref())?
+        && let Some((path, written_unix)) = newest_live_save(game_root, root, rules.as_ref())?
     {
         let bytes = fs::read(&path)
             .map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
         return Ok(Some(DefaultSave {
             path,
             bytes,
+            written_unix,
             // The folder is shared: while another profile is played, what lies
             // there is what that one is playing.
             origin: session.map_or(DefaultSaveOrigin::LiveRoot, |session| {
@@ -166,7 +191,7 @@ fn newest_live_save(
     game_root: &Path,
     root: &Path,
     rules: Option<&SaveRules>,
-) -> Result<Option<PathBuf>, AppError>
+) -> Result<Option<(PathBuf, Option<u64>)>, AppError>
 {
     let saves = scan_saves_for_rules(root, rules)
         .map_err(|err| return AppError::Usage(format!("scan save folder {}: {err}", root.display())))?;
@@ -179,7 +204,13 @@ fn newest_live_save(
         })
         .collect();
     let newest = SaveRecency::for_game(game_root).newest(&saves);
-    return Ok(newest.map(|save| return save.content.clone()));
+    return Ok(newest.map(|save| return (save.content.clone(), recorded_time(save.written_unix))));
+}
+
+/// The time a save was written; zero stands for one that nothing recorded.
+fn recorded_time(written_unix: u64) -> Option<u64>
+{
+    return Some(written_unix).filter(|written| return *written > 0);
 }
 
 fn vault_default_save(
@@ -227,7 +258,8 @@ fn vault_default_save(
     {
         return Ok(None);
     };
-    let save = listed.swap_remove(at).save;
+    let listed = listed.swap_remove(at);
+    let save = listed.save;
     let bytes = save.read()?;
     // The bytes come from the store; the live folder only completes the path
     // the save is shown under, so the save is found without it too.
@@ -239,6 +271,7 @@ fn vault_default_save(
     return Ok(Some(DefaultSave {
         path,
         bytes,
+        written_unix: recorded_time(listed.written_unix),
         origin: DefaultSaveOrigin::Vault(save),
     }));
 }

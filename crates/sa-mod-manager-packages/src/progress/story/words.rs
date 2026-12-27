@@ -97,6 +97,28 @@ impl ItemStanding
         };
     }
 
+    /// Whether there is more to tell than that it can be done now.
+    pub fn says_more(&self) -> bool
+    {
+        return self.note.is_some() || self.hint().is_some();
+    }
+
+    /// The package's advice on an item that can be done, now or later.
+    pub fn advice(&self) -> Option<&str>
+    {
+        return self.note.as_deref().filter(|_| return !matches!(self.availability, Availability::Missed { .. }));
+    }
+
+    /// The hint with the advice behind it, for a list that nobody can point at.
+    pub fn hint_and_advice(&self) -> Option<String>
+    {
+        return match (self.hint(), self.advice())
+        {
+            (Some(hint), Some(advice)) => Some(format!("{hint}. {advice}")),
+            (hint, advice) => hint.or_else(|| return advice.map(str::to_string)),
+        };
+    }
+
     /// The whole of it, in sentences.
     pub fn in_words(&self) -> String
     {

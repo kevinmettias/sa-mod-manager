@@ -1,3 +1,5 @@
+mod marker_states;
+
 use super::calibration;
 use super::MarkerPosition;
 use super::model::{
@@ -572,19 +574,19 @@ fn world_map_places_items_by_name_or_by_order_and_says_what_is_left()
         position(Some("added-by-a-mod"), [9.0, 9.0]),
         position(Some("spot-a"), [1.0, 1.0]),
     ];
-    let places = place_items(&["spot-a", "spot-c"], &named, false);
+    let places = place_items(&["spot-a", "spot-c"], &["Spot A", "Spot C"], &named, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([3.0, 3.0])]);
     assert_eq!(places.gap, None);
-    let places = place_items(&["spot-a", "spot-b", "spot-c"], &named, false);
+    let places = place_items(&["spot-a", "spot-b", "spot-c"], &["Spot A", "Spot B", "Spot C"], &named, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), None, Some([3.0, 3.0])]);
     let gap = places.gap.expect("spot-b has no place");
-    assert!(gap.contains("1 of 3") && gap.contains("spot-b"), "{gap}");
+    assert!(gap.contains("1 of 3") && gap.contains("Spot B"), "{gap}");
 
     let ordered = [position(None, [1.0, 1.0]), position(None, [2.0, 2.0])];
-    let places = place_items(&["first", "second"], &ordered, false);
+    let places = place_items(&["first", "second"], &["First", "Second"], &ordered, false);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([2.0, 2.0])]);
     assert_eq!(places.gap, None);
-    let places = place_items(&["first", "second", "third"], &ordered, false);
+    let places = place_items(&["first", "second", "third"], &["First", "Second", "Third"], &ordered, false);
     assert!(places.worlds.is_empty(), "order says nothing when the counts differ");
     let gap = places.gap.expect("the counts differ");
     assert!(gap.contains("2 positions for 3"), "{gap}");
@@ -595,11 +597,11 @@ fn a_shared_place_holds_the_numbered_items_of_its_id()
 {
     let shops = [position(Some("chop01"), [1.0, 1.0]), position(Some("chop02"), [2.0, 2.0])];
     let ids = ["chop01-1", "chop01-10", "chop02-1", "chop02-boat", "chop03-1", "chop01"];
-    let places = place_items(&ids, &shops, true);
+    let places = place_items(&ids, &ids, &shops, true);
     assert_eq!(places.worlds, vec![Some([1.0, 1.0]), Some([1.0, 1.0]), Some([2.0, 2.0]), None, None, Some([1.0, 1.0])]);
     let gap = places.gap.expect("two have no place");
     assert!(gap.contains("2 of 6") && gap.contains("chop02-boat"), "{gap}");
-    let places = place_items(&ids, &shops, false);
+    let places = place_items(&ids, &ids, &shops, false);
     assert_eq!(places.worlds.iter().flatten().count(), 1, "only a shared layer reads ids this way");
 }
 
@@ -776,6 +778,8 @@ fn world_map_shows_the_player_at_the_item_a_record_stands_for()
             world: Some(world),
             area: None,
             standing: None,
+            is_left_out: false,
+            is_perhaps_missing: false,
         };
     };
     let markers = [marker("home-1", [1.0, 1.0]), marker("home-2", [3.0, 4.0])];
@@ -811,6 +815,8 @@ fn world_map_names_the_markers_beyond_the_edge_of_the_picture()
             world,
             area: None,
             standing: None,
+            is_left_out: false,
+            is_perhaps_missing: false,
         };
     };
     let mut markers = vec![

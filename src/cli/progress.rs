@@ -3,6 +3,7 @@
 //! to a file.
 
 mod export;
+mod games;
 mod history;
 mod report;
 mod story;
@@ -12,7 +13,7 @@ pub(super) use self::story::story_of;
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
 use crate::prelude::{AppError, Path, PathBuf, fs};
-use crate::workspace::{DefaultSaveOrigin, SetSave};
+use crate::workspace::{DefaultSave, DefaultSaveOrigin, SetSave};
 use crate::workspace::save_editing::beside::{read_beside_default_save, read_beside_file};
 use super::{default_game_root_path, usage_error};
 
@@ -31,6 +32,10 @@ struct ProgressArguments
     /// Only what can be done at this point of the story.
     now: bool,
     export: Option<PathBuf>,
+    /// Where the player is in every installed game.
+    games: bool,
+    /// The folders to look for games in, instead of those the manager knows.
+    roots: Vec<PathBuf>,
 }
 
 /// Which items are listed.
@@ -47,6 +52,8 @@ struct Only
 struct OpenedChecklist
 {
     path: PathBuf,
+    /// Where the save is, in words.
+    place: String,
     checklist: SaveChecklist,
     /// Where the profile's save set has it, when it is from there.
     in_set: Option<SetSave>,
@@ -61,6 +68,10 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
         .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
     let _run = packages.hold_for_run();
     let install_root = default_game_root_path();
+    if arguments.games
+    {
+        return self::games::print_games(&arguments.roots, &install_root, arguments.json);
+    }
     let codec_root = codec_game_root(&install_root);
     let opened = open_checklist(arguments.save.as_deref(), &install_root, &codec_root)?;
     if arguments.history
@@ -99,6 +110,12 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             "--history" => parsed.history = true,
             "--story" => parsed.story = true,
             "--now" => parsed.now = true,
+            "--games" => parsed.games = true,
+            "--roots" =>
+            {
+                let roots = arguments.next().ok_or_else(|| return usage_error("--roots needs a path-separated list"))?;
+                parsed.roots.extend(std::env::split_paths(&roots));
+            }
             "--export" =>
             {
                 let output = arguments.next().ok_or_else(|| return usage_error("--export needs a file"))?;
@@ -117,6 +134,15 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
                 parsed.save = Some(PathBuf::from(other));
             }
         }
+    }
+    let asks_more = parsed.counted || parsed.export.is_some() || parsed.story || parsed.now || parsed.history;
+    if parsed.games && (asks_more || parsed.save.is_some())
+    {
+        return Err(usage_error("--games goes with --roots and --json alone"));
+    }
+    if !parsed.roots.is_empty() && !parsed.games
+    {
+        return Err(usage_error("--roots goes with --games"));
     }
     if parsed.history && (parsed.counted || parsed.export.is_some() || parsed.story || parsed.now)
     {
@@ -161,21 +187,17 @@ fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -
     {
         return Err(AppError::Usage(format!("no loaded package save layout matches {}", path.display())));
     };
+    let place = origin.as_ref().map_or_else(|| return path.display().to_string(), DefaultSave::place);
     let in_set = origin.and_then(|save| match save.origin
     {
         DefaultSaveOrigin::Vault(save) => Some(save),
         DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => None,
     });
-    return Ok(OpenedChecklist { path, checklist, in_set });
+    return Ok(OpenedChecklist { path, place, checklist, in_set });
 }
 
-pub(super) fn default_save_bytes() -> Result<(PathBuf, Vec<u8>), AppError>
-{
-    let save = default_save(&default_game_root_path())?;
-    return Ok((save.path, save.bytes));
-}
-
-fn default_save(game_root: &Path) -> Result<crate::workspace::DefaultSave, AppError>
+/// The save that the active profile goes on from.
+pub(super) fn default_save(game_root: &Path) -> Result<DefaultSave, AppError>
 {
     return crate::workspace::resolve_default_save(game_root)?.ok_or_else(|| {
         return AppError::Usage(
@@ -213,6 +235,10 @@ mod tests
         assert_eq!(export.export.as_deref(), Some(Path::new("list.html")));
         assert!(export.counted && !export.json && !export.history);
         assert!(parse(&["--history", "--json"]).expect("the history").history);
+        assert!(parse(&["--games", "--json"]).expect("every game").games);
+        assert_eq!(parse(&["--games", "--roots", "games"]).expect("a folder").roots, [PathBuf::from("games")]);
+        assert!(parse(&["--roots", "games"]).is_err(), "only every game is looked for in folders");
+        assert!(parse(&["--games", "save.b"]).is_err() && parse(&["--games", "--now"]).is_err());
     }
 
     #[test]

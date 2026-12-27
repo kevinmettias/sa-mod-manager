@@ -22,9 +22,9 @@ pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), Ap
     let story = story_of(&report)?;
     if json
     {
-        return print_json_report(&serde_json::json!({ "package": report.package, "story": story }));
+        return print_json_report(&serde_json::json!({ "package": report.package, "save": opened.place, "story": story }));
     }
-    println!("save: {}", opened.path.display());
+    println!("save: {}", opened.place);
     for part in &story.parts
     {
         let state = match part.state
@@ -36,7 +36,8 @@ pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), Ap
         println!("{} ({state}): {} of {} missions", part.name, part.done, part.total);
         for mission in &part.next
         {
-            println!("  next {}", in_line(mission));
+            let advice = story.of(&mission.category_id, &mission.id).and_then(ItemStanding::advice);
+            println!("  next {}{}", in_line(mission), advice.map_or_else(String::new, |advice| return format!(" — {advice}")));
         }
     }
     if let Some(mission) = &story.next_mission

@@ -90,6 +90,7 @@ mod tests
             return DefaultSave {
                 path,
                 bytes: Vec::new(),
+                written_unix: None,
                 origin,
             };
         };
@@ -105,12 +106,15 @@ mod tests
         let captured = save(live.join("one.save"), vault("one.save"));
         assert_eq!(beside(&captured, "profile.dat").as_deref(), Some("captured"));
         assert_eq!(beside(&captured, "other.dat"), None);
+        let place = "one.save, the newest in the profile's save set `main`";
+        assert_eq!(captured.place(), place, "the save folder may hold no such file");
         // The path it is shown under says nothing: the live folder may be unknown.
         let in_slot = save(PathBuf::from("two.save"), vault("slot/two.save"));
         assert_eq!(beside(&in_slot, "profile.dat").as_deref(), Some("captured in the slot"));
         let live_save = save(live.join("one.save"), DefaultSaveOrigin::LiveRoot);
         assert_eq!(beside(&live_save, "Profile.dat").as_deref(), Some("played since"));
         assert_eq!(beside(&live_save, "other.dat"), None);
+        assert!(live_save.place().starts_with(&live_save.path.display().to_string()));
         crate::test_support::remove_fixture_tree(&root);
     }
 }

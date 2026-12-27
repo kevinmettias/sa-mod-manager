@@ -193,6 +193,14 @@ fn read_progress(
     return Ok(Some(progress));
 }
 
+/// The categories of a `progress.toml`; nothing when it cannot be read without
+/// the game's files.
+pub(crate) fn category_ids(checklist: &str) -> Option<Vec<String>>
+{
+    let progress = parse_progress_with_codecs(checklist, None, None).ok()?;
+    return Some(progress.categories.into_iter().map(|category| return category.id).collect());
+}
+
 /// Whether a `story.toml` fits its `progress.toml`, for its error alone. A
 /// checklist that cannot be read without the game's files settles nothing.
 pub(crate) fn check_story(story: &str, checklist: &str) -> Result<(), AppError>

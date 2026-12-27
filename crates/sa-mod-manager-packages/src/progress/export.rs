@@ -76,6 +76,12 @@ impl ExportedItem
         return self.place.as_ref()?.distance;
     }
 
+    /// The package's advice on an item that is left.
+    fn advice(&self) -> Option<&str>
+    {
+        return self.standing.as_ref().and_then(ItemStanding::advice);
+    }
+
     /// What stands beside the name under `heading`, which says one part already.
     fn remarks(&self, heading: &str) -> Vec<String>
     {

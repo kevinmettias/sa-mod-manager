@@ -90,6 +90,8 @@ pub struct PlayerSpec
     pub name: Option<String>,
     pub at: PlayerAt,
     pub inside: Option<DoorSpec>,
+    /// The save field that says who is played, and its value for this character.
+    pub played: Option<(String, i64)>,
 }
 
 /// The door a player who saved indoors came in by. The inside of a house can
@@ -169,6 +171,15 @@ struct PlayerSchema
     position: Option<[String; 2]>,
     item: Option<PlayerItemSchema>,
     inside: Option<PlayerDoorSchema>,
+    played: Option<PlayedSchema>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PlayedSchema
+{
+    field: String,
+    equals: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -353,7 +364,12 @@ fn parse_players(schemas: Vec<PlayerSchema>) -> Result<Vec<PlayerSpec>, AppError
         {
             return Err(AppError::Usage("world-map.toml player `inside` needs a `field` and a `position` codec".to_string()));
         }
-        players.push(PlayerSpec { name, at, inside });
+        let played = schema.played.map(|played| return (played.field, played.equals));
+        if played.as_ref().is_some_and(|(field, _)| return field.is_empty())
+        {
+            return Err(AppError::Usage("world-map.toml player `played` needs a `field` and what it `equals`".to_string()));
+        }
+        players.push(PlayerSpec { name, at, inside, played });
     }
     return Ok(players);
 }

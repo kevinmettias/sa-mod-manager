@@ -1,13 +1,20 @@
 //! In which order to visit places: always the nearest next, and then improved
-//! until turning no part of the way around makes it shorter.
+//! until neither turning a part of the way around nor moving a few stops to
+//! another place in it makes it shorter.
 
-use super::{MapMarker, MarkerState};
+use super::MapMarker;
 
 /// The most rounds of improvement. Far fewer are needed for a whole map.
 const MOST_ROUNDS: usize = 60;
 
 /// A gain below this is rounding and not a shorter way.
 const SMALLEST_GAIN: f64 = 1e-6;
+
+/// This many stops in a row are moved together at most.
+const LONGEST_MOVE: usize = 3;
+
+/// A stop: its number among the places, and where it is.
+type Place = (usize, [f64; 2]);
 
 /// The places in `stops`, by their position in it, in the order to visit them
 /// from `start`. The way ends at the last one and does not lead back.
@@ -16,7 +23,9 @@ fn plan_route(start: [f64; 2], stops: &[[f64; 2]]) -> Vec<usize>
     let mut way = nearest_next(start, stops);
     for _ in 0..MOST_ROUNDS
     {
-        if !shorten(start, &mut way)
+        let has_turned = shorten(start, &mut way);
+        let has_moved = move_stops(start, &mut way);
+        if !has_turned && !has_moved
         {
             break;
         }
@@ -38,7 +47,7 @@ pub struct Stop<'m>
 pub fn stops_through<'m>(start: [f64; 2], markers: impl Iterator<Item = &'m MapMarker>) -> Vec<Stop<'m>>
 {
     let mut places: Vec<Stop<'m>> = Vec::new();
-    for marker in markers.filter(|marker| return marker.state == MarkerState::Missing && !marker.is_shut())
+    for marker in markers.filter(|marker| return marker.is_open() && !marker.is_shut())
     {
         let Some(world) = marker.world else
         {
@@ -124,16 +133,99 @@ fn shorten(start: [f64; 2], way: &mut [(usize, [f64; 2])]) -> bool
     return has_changed;
 }
 
+/// Move up to a few stops that follow each other to where they are less of a
+/// detour, turned around when that is shorter. False when there were none.
+fn move_stops(start: [f64; 2], way: &mut Vec<Place>) -> bool
+{
+    let mut has_changed = false;
+    for length in 1..=LONGEST_MOVE
+    {
+        for first in 0..way.len()
+        {
+            if let Some((to, is_turned)) = better_place(start, way, first, length)
+            {
+                let mut moved: Vec<Place> = way.drain(first..first.saturating_add(length)).collect();
+                if is_turned
+                {
+                    moved.reverse();
+                }
+                way.splice(to..to, moved);
+                has_changed = true;
+            }
+        }
+    }
+    return has_changed;
+}
+
+/// Where in the rest of the way the `length` stops from `first` on are the least
+/// detour, and whether turned around; nothing when that is where they are.
+fn better_place(start: [f64; 2], way: &[Place], first: usize, length: usize) -> Option<(usize, bool)>
+{
+    let after = first.saturating_add(length);
+    let place = |index: usize| return way.get(index).map(|(_, place)| return *place);
+    let (from, to) = (place(first)?, place(after.checked_sub(1)?)?);
+    // The way without them, whose places are counted as they will be then.
+    let rest = |index: usize| return place(if index < first { index } else { index.saturating_add(length) });
+    let detour = |at: usize, from: [f64; 2], to: [f64; 2]| {
+        let before = at.checked_sub(1).and_then(rest).unwrap_or(start);
+        return match rest(at)
+        {
+            Some(next) => distance(before, from) + distance(to, next) - distance(before, next),
+            None => distance(before, from),
+        };
+    };
+    let now = detour(first, from, to);
+    let mut best = (now - SMALLEST_GAIN, None);
+    for at in 0..=way.len().saturating_sub(length)
+    {
+        for (is_turned, detour) in [(false, detour(at, from, to)), (true, detour(at, to, from))]
+        {
+            if detour < best.0
+            {
+                best = (detour, Some((at, is_turned)));
+            }
+        }
+    }
+    return best.1;
+}
+
 #[cfg(test)]
 mod tests
 {
-    use super::{distance, plan_route, way_length};
+    use super::{distance, nearest_next, plan_route, shorten, way_length};
 
     #[test]
     fn a_line_of_places_is_walked_from_end_to_end()
     {
         let stops = [[30.0, 0.0], [10.0, 0.0], [50.0, 0.0], [20.0, 0.0], [40.0, 0.0]];
         assert_eq!(plan_route([0.0, 0.0], &stops), [1, 3, 0, 4, 2]);
+    }
+
+    #[test]
+    fn moving_stops_makes_the_way_shorter_than_turning_parts_alone()
+    {
+        // Made-up places, the same in every run.
+        let mut seed = 7u32;
+        let mut number = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            return f64::from((seed >> 16) % 1000);
+        };
+        let start = [0.0, 0.0];
+        let mut shorter = 0;
+        for _ in 0..12
+        {
+            let stops: Vec<[f64; 2]> = (0..40).map(|_| return [number(), number()]).collect();
+            let mut turned = nearest_next(start, &stops);
+            while shorten(start, &mut turned) {}
+            let turned = way_length(start, turned.into_iter().map(|(_, place)| return place));
+            let way = plan_route(start, &stops);
+            let mut visited = way.clone();
+            visited.sort_unstable();
+            assert_eq!(visited, (0..40).collect::<Vec<_>>(), "every place once");
+            let length = way_length(start, way.iter().filter_map(|index| return stops.get(*index).copied()));
+            shorter += u32::from(length < turned - 1e-6);
+        }
+        assert!(shorter >= 9, "shorter in {shorter} of 12");
     }
 
     #[test]

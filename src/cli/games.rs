@@ -1,6 +1,7 @@
 //! `games`, `game` and `game version`: discovered installs, the installed mod infrastructure and the game version.
 
-use crate::prelude::{AppError, discover_installs, discovery_roots, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
+use crate::prelude::{AppError, discover_installs, env, evaluate_all_game_compat, GameCompatStatus, inspect_game, load_instances, PathBuf, refresh_game_version, register_installs, unregister_instance};
+use crate::workspace::game_standings::game_folders;
 use crate::workspace::package_problems::collect_package_problems;
 use super::{optional_game_root_from_raw_arguments, usage_error, default_game_root_path, GAME_FLAG, GAME_FLAG_REQUIRES_PATH, print_json_report};
 
@@ -61,7 +62,7 @@ pub(super) fn handle_games_command(arguments: Vec<String>) -> Result<(), AppErro
     }
     if roots.is_empty()
     {
-        roots = discovery_roots(&default_game_root_path(), &load_instances());
+        roots = game_folders(&default_game_root_path());
     }
     let installs = discover_installs(&roots);
     let registered: Vec<PathBuf> = load_instances()

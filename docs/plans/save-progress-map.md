@@ -81,6 +81,7 @@ On the command line:
 | `progress [<save>] --counted` | only what the game's own 100% needs, with the figures of that part |
 | `progress [<save>] --now` | only what is left and can be done at this point of the story |
 | `progress [<save>] --story [--json]` | the part of the story the save is in, the missions that come next, what ends with which mission or choice and how far off that is, what is missed, and what comes later |
+| `progress --games [--roots <a;b>] [--json]` | every installed game, the one played last first: its save, how much is done, the missions that come next, how much can be done now and what ends next. Games are looked for beside the known ones and in Steam's libraries |
 | `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
 | `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
 | `map [<save>] [--category <id>]… [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
@@ -520,7 +521,14 @@ Every item with a place then shows its district (the smallest one around it), in
 checklist, on the map and in what `map` prints. `inside` is for a save made in
 a building, whose coordinates lie outside the world: the field names the door the player
 came through, and the player is shown at that door. Several `[[player]]` tables are
-several characters, each with a `name`.
+several characters, each with a `name`. `played = { field, equals }` says when one of
+them is the one being played; that one comes first, and `map --route` starts there.
+
+**What is open.** `MapMarker::restate` takes over an item's state from the checklist, for the
+map, routes and the command line alike. An item that this save leaves out has a marker
+with `is_left_out`, which is neither shown nor counted. Where the save only counts a
+category, such as the exports of GTA IV, no item is known to be missing; as long as some
+are, all of them have `is_perhaps_missing`, and "Only missing" and routes keep them.
 
 **A user's own picture and places.** `<game>\.sa-mod-manager\map\map.toml` puts a
 sharper picture or places the installed game cannot give in place of the package's.
@@ -564,9 +572,15 @@ keep their numbers, and a save in which something is still missing there opens i
 that stop's card was open, the map goes on to the next one. A route is not stored: it ends
 with the window, or when another game or profile is opened.
 
+The way always goes to the nearest place next. Then parts of it are turned around and up to
+three stops at a time are moved, as long as that makes it shorter. A stop that the story
+shuts is passed over too, and not told as done. A save of another episode, whose map lacks
+the route's items, leaves the route as it is.
+
 On the command line `map --route` starts where the player saved, with several characters
-at the first one, or at `--from X,Y`. `--category` can be repeated, and `--search` works
-too. `--json` prints `package`, `start`, `length` and `stops`. A stop has its place in
+at the one that is played, or at `--from X,Y`. `--category` can be repeated, and `--search`
+works too. It also says how many missing items have no place on the map. `--json` prints
+`package`, `save`, `start`, `length` and `stops`. A stop has its place in
 `world`, the `distance` from the stop before it, and its missing items in `markers`,
 written as `map --json` writes them.
 
@@ -602,7 +616,9 @@ with none, are ordered by the package's `save_recency` plugin: the in-game date 
 IV, the date in the file name in Saints Row 2. The profile is the one selected in the
 window, which opens on the active one, and the active one on the command line. The app says which
 save it shows, names the profile when that is not the active one, and lets the user
-pick another save. It watches the save folders, the vault and a picked save, and
+pick another save. `progress`, `map` and `progress --games` print where their save is; one
+that is in a save set is named with the set, because the game's folder need not have it.
+It watches the save folders, the vault and a picked save, and
 reads a save again one second after the last change to it. A changed save folder,
 save set or active profile is read at once.
 

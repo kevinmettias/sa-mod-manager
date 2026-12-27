@@ -1,0 +1,185 @@
+//! What the markers take over from the checklist of a save.
+
+use crate::progress::{ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
+use crate::save_layout::{AnnotatedLayout, UsedPackage};
+use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
+use crate::world_map::route::stops_through;
+use crate::world_map::schema::parse_world_map;
+
+/// A save that counts delivered cars and names the homes that are owned.
+const SAVE: &str = r#"
+[[format]]
+id = "demo"
+match = { size = 4 }
+endian = "little"
+
+[[format.field]]
+path = "delivered"
+at = 0
+type = "u8"
+
+[[format.array]]
+path = "homes"
+at = 1
+count = 3
+stride = 1
+element = { type = "u8" }
+"#;
+
+const CHECKLIST: &str = r#"
+[[category]]
+id = "cars"
+name = "Exports"
+items = { count = 3, id_format = "car-{}" }
+state = { count_field = "delivered" }
+
+[[category]]
+id = "homes"
+name = "Safe houses"
+items = { count = 3, id_format = "home-{}" }
+state = { array = "homes" }
+"#;
+
+const MAP: &str = r#"
+[image]
+source = { codec = "demo.map", name = "map" }
+
+[transform]
+image_y_down = true
+world_min = [-10.0, -10.0]
+world_max = [10.0, 10.0]
+
+[[layer]]
+category = "cars"
+position = { codec = "demo.cars" }
+"#;
+
+fn read(bytes: &[u8; 4]) -> (AnnotatedLayout, ProgressLayout, ProgressReport)
+{
+    let save = crate::save_layout::parse_save_layout(SAVE).expect("the save layout parses");
+    let annotated = save.match_file("slot", 4).expect("the format matches").interpret(bytes).expect("the save is read");
+    let progress = parse_progress(CHECKLIST).expect("the checklist parses");
+    let report = evaluate_progress(&progress, &annotated, &Default::default());
+    return (annotated, progress, report);
+}
+
+/// Every item of the checklist as a marker, in a row.
+fn markers(progress: &ProgressLayout, report: &ProgressReport) -> Vec<MapMarker>
+{
+    let mut markers = Vec::new();
+    for category in &progress.categories
+    {
+        for item in &category.items
+        {
+            let mut marker = MapMarker {
+                package: "demo".to_string(),
+                category: category.id.clone(),
+                item_id: item.id.clone(),
+                item_name: item.name.clone(),
+                state: MarkerState::Unknown,
+                world: Some([f64::from(u32::try_from(markers.len()).expect("a few")), 0.0]),
+                area: None,
+                standing: None,
+                is_left_out: false,
+                is_perhaps_missing: false,
+            };
+            marker.restate(progress, report);
+            markers.push(marker);
+        }
+    }
+    return markers;
+}
+
+fn model(report: ProgressReport, markers: Vec<MapMarker>) -> WorldMapModel
+{
+    return WorldMapModel {
+        package: UsedPackage { id: "demo".to_string(), version: "1".to_string(), content_identity: "sha256:0".to_string() },
+        layout: parse_world_map(MAP).expect("the map parses"),
+        progress: report,
+        markers,
+        players: Vec::new(),
+        unmarkable: Default::default(),
+        landmarks: Default::default(),
+        image: None,
+        image_source_identity: None,
+    };
+}
+
+fn open_ids(markers: &[MapMarker]) -> Vec<&str>
+{
+    return markers.iter().filter(|marker| return marker.is_open()).map(|marker| return marker.item_id.as_str()).collect();
+}
+
+#[test]
+fn what_a_save_only_counts_stays_open_until_all_of_it_is_done()
+{
+    let (_, progress, report) = read(&[1, 1, 0, 0]);
+    let some = markers(&progress, &report);
+    assert_eq!(open_ids(&some), ["car-0", "car-1", "car-2", "home-1", "home-2"], "which car is delivered is not told");
+    assert!(some.iter().take(3).all(|marker| return marker.state == MarkerState::Unknown && marker.is_perhaps_missing));
+    assert_eq!(stops_through([0.0, 0.0], some.iter()).len(), 5, "a route leads there");
+    let map = model(report, some);
+    assert_eq!(map.category_counts(), [("cars", 3, 1, 2), ("homes", 3, 1, 2)], "the save's own count is told");
+
+    let (_, progress, report) = read(&[3, 1, 1, 1]);
+    assert!(open_ids(&markers(&progress, &report)).is_empty());
+}
+
+#[test]
+fn an_item_the_checklist_leaves_out_is_neither_open_nor_counted()
+{
+    let (_, progress, mut report) = read(&[0, 1, 0, 0]);
+    let homes = report.categories.iter_mut().find(|category| return category.id == "homes").expect("the homes");
+    let last = homes.missing_items.pop().expect("the last home is missing");
+    homes.left_out_items.push(last);
+    homes.missing = 1;
+    if let Some(state) = homes.item_states.last_mut()
+    {
+        *state = None;
+    }
+    let markers = markers(&progress, &report);
+    let left_out = markers.last().expect("the last home");
+    assert!(left_out.is_left_out && !left_out.is_open() && !left_out.can_be_done_now() && !left_out.is_perhaps_missing);
+    assert!(open_ids(&markers).contains(&"home-1"));
+    assert_eq!(model(report, markers).category_counts().last(), Some(&("homes", 2, 1, 1)));
+}
+
+#[test]
+fn a_marker_is_found_by_the_name_of_its_category_or_district()
+{
+    let (_, progress, report) = read(&[0, 0, 0, 0]);
+    let mut markers = markers(&progress, &report);
+    if let Some(home) = markers.last_mut()
+    {
+        home.area = Some("Harbour".to_string());
+    }
+    let map = model(report, markers);
+    let found = |words: &str| return map.markers.iter().filter(|marker| return map.fits_search(marker, words)).count();
+    assert_eq!(found("safe HOUSES"), 3, "the name people see, not only the id `homes`");
+    assert_eq!((found("homes"), found("car-2"), found("harbour"), found("  "), found("yacht")), (3, 1, 1, 6, 0));
+}
+
+#[test]
+fn the_character_that_is_played_comes_first()
+{
+    let players = |played: &str| {
+        let text = format!(
+            "{MAP}\n[[player]]\nname = \"Ann\"\nposition = [\"homes[0]\", \"homes[0]\"]\n{played}\n\
+             [[player]]\nname = \"Bea\"\nposition = [\"homes[1]\", \"homes[1]\"]\nplayed = {{ field = \"delivered\", equals = 2 }}\n"
+        );
+        return parse_world_map(&text).map(|layout| return layout.players);
+    };
+    let first = |delivered: u8| {
+        let (annotated, progress, _) = read(&[delivered, 1, 2, 3]);
+        let landmarks = Landmarks::default();
+        let ground = Grounded { markers: &[], landmarks: &landmarks };
+        let specs = players("played = { field = \"delivered\", equals = 1 }").expect("the players parse");
+        let places = player_places(&specs, &annotated, &progress, &ground);
+        assert_eq!(places.len(), 2);
+        return places.first().and_then(|place| return place.name.clone());
+    };
+    assert_eq!(first(1).as_deref(), Some("Ann"));
+    assert_eq!(first(2).as_deref(), Some("Bea"));
+    assert_eq!(first(0).as_deref(), Some("Ann"), "a save that does not say keeps the package's order");
+    assert!(players("played = { field = \"\", equals = 1 }").is_err());
+}

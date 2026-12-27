@@ -29,8 +29,9 @@ const NAMED_GAPS: usize = 3;
 /// Join positions to checklist items: by id when the positions name the items,
 /// otherwise by order. Order says nothing when the counts differ, so then no
 /// item is placed. In a shared layer a position also stands for every item
-/// whose id is its own, a dash and a number: the levels of one activity.
-pub(super) fn place_items(ids: &[&str], positions: &[MarkerPosition], is_shared: bool) -> ItemPlaces
+/// whose id is its own, a dash and a number: the levels of one activity. `names`
+/// are those of the items, for what is told about them.
+pub(super) fn place_items(ids: &[&str], names: &[&str], positions: &[MarkerPosition], is_shared: bool) -> ItemPlaces
 {
     let by_id: Option<BTreeMap<&str, [f64; 2]>> = positions
         .iter()
@@ -59,7 +60,7 @@ pub(super) fn place_items(ids: &[&str], positions: &[MarkerPosition], is_shared:
         })
         .collect();
     let without: Vec<&str> =
-        ids.iter().zip(&worlds).filter(|(_, world)| return world.is_none()).map(|(id, _)| return *id).collect();
+        names.iter().zip(&worlds).filter(|(_, world)| return world.is_none()).map(|(name, _)| return *name).collect();
     if without.is_empty()
     {
         return ItemPlaces { worlds, gap: None };

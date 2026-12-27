@@ -17,14 +17,17 @@ image_y_down = true
 [[player]]
 name = "Michael"
 position = ["michael.position.x", "michael.position.y"]
+played = { field = "player.character", equals = 0 }
 
 [[player]]
 name = "Franklin"
 position = ["franklin.position.x", "franklin.position.y"]
+played = { field = "player.character", equals = 1 }
 
 [[player]]
 name = "Trevor"
 position = ["trevor.position.x", "trevor.position.y"]
+played = { field = "player.character", equals = 2 }
 
 # The character that stands for each category on a marker that is large enough.
 [symbols]

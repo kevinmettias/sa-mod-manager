@@ -310,13 +310,34 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "save-layout" => crate::save_layout::parse_save_layout(&read_text(path)?)
             .map(drop)
             .map_err(|err| return err.to_string()),
-        "world-map" => crate::world_map::schema::parse_world_map(&read_text(path)?)
-            .map(drop)
-            .map_err(|err| return err.to_string()),
+        "world-map" => read_world_map(directory, path),
         // Its item lists can come from a codec that needs the game folder.
         "progress" => super::parse_toml_table(path).map(drop),
         "story" => read_story(directory, path),
         _ => Ok(()),
+    };
+}
+
+/// A map's layers are categories of the package's checklist, where the file
+/// alone says which there are.
+fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
+{
+    let map = crate::world_map::schema::parse_world_map(&read_text(path)?).map_err(|err| return err.to_string())?;
+    let checklist = directory.join("progress.toml");
+    if !checklist.is_file()
+    {
+        return Ok(());
+    }
+    let Some(known) = crate::progress::category_ids(&read_text(&checklist)?) else
+    {
+        return Ok(());
+    };
+    let named = map.layers.iter().map(|layer| return &layer.category).chain(map.symbols.keys());
+    let unknown: Vec<&str> = named.filter(|category| return !known.contains(*category)).map(String::as_str).collect();
+    return match unknown.as_slice()
+    {
+        [] => Ok(()),
+        unknown => Err(format!("world-map.toml: `progress.toml` has no category {}", unknown.join(", "))),
     };
 }
 

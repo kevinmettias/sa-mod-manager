@@ -99,6 +99,7 @@ cargo run -- progress --install <game>                    # the checklist of the
 cargo run -- progress --install <game> --counted          # only what the game's own 100% needs
 cargo run -- progress --install <game> --story            # what comes next, what ends soon and what is missed
 cargo run -- progress --install <game> --now              # only what can be done at this point of the story
+cargo run -- progress --games                             # where you are in every installed game, the last played first
 cargo run -- progress --install <game> --history          # how it grew over the saves of the save set
 cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app

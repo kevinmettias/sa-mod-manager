@@ -159,6 +159,10 @@ fn push_group(out: &mut String, group: &ExportedGroup, is_open: bool)
         {
             let _ = write!(out, " <span class=\"about\">{}</span>", escape_html(&remarks.join(", ")));
         }
+        if let Some(advice) = item.advice()
+        {
+            let _ = write!(out, "<br><span class=\"about\">{}</span>", escape_html(advice));
+        }
         out.push_str("</span></label></li>\n");
     }
     out.push_str("</ul>\n</details>\n");

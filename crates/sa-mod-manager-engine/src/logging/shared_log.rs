@@ -50,15 +50,28 @@ pub fn record_command_failure(error: &AppError)
 }
 
 /// Record a panic in the shared log as well as on stderr, so a crash leaves
-/// the same trail a failed command does.
+/// the same trail a failed command does. That the reader of the output went
+/// away, as `head` does after its lines, ends the command and is no crash.
 pub fn install_panic_recorder()
 {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
+        if is_closed_output(&info.to_string())
+        {
+            return;
+        }
         let arguments: Vec<String> = std::env::args().collect();
         record_shared_problem("panicked", &format!("{}\n{info}", command_line(&arguments)));
         previous(info);
     }));
+}
+
+/// Whether a panic only says that nobody reads the output any more: a broken
+/// pipe is 32 on Unix, and 109 or 232 on Windows.
+fn is_closed_output(panic: &str) -> bool
+{
+    let is_printing = panic.contains("failed printing to stdout") || panic.contains("failed printing to stderr");
+    return is_printing && ["(os error 32)", "(os error 109)", "(os error 232)"].iter().any(|code| return panic.contains(code));
 }
 
 /// The command line as one line, with the value of any password argument
@@ -131,6 +144,16 @@ mod tests
 {
     use super::*;
     use crate::prelude::FixtureValue;
+
+    #[test]
+    fn a_reader_that_went_away_is_no_crash()
+    {
+        let closed = "panicked at stdio.rs:1209:9:\nfailed printing to stdout: The pipe is being closed. (os error 232)";
+        assert!(is_closed_output(closed));
+        assert!(is_closed_output("failed printing to stdout: Broken pipe (os error 32)"));
+        assert!(!is_closed_output("failed printing to stdout: No space left on device (os error 28)"), "a full disk is told");
+        assert!(!is_closed_output("index out of bounds (os error 32)"));
+    }
 
     #[test]
     fn an_entry_keeps_a_multi_line_error_together_under_its_header()

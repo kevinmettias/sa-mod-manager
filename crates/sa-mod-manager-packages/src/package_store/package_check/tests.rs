@@ -116,6 +116,26 @@ fn a_story_is_checked_against_the_items_of_the_checklist()
 }
 
 #[test]
+fn the_layers_of_a_map_are_categories_of_the_checklist()
+{
+    let root = test_fixture_root("package-check-map");
+    let progress = "[[category]]\nid = \"tags\"\nname = \"Tags\"\nstate = { array = \"tags\" }\nitem = [{ id = \"first\", name = \"First\" }]\n";
+    let with_layer = |id: &str, category: &str| {
+        let map = format!(
+            "[image]\nsource = {{ codec = \"demo.map\", name = \"map\" }}\n[transform]\nimage_y_down = true\n\
+             world_min = [-10.0, -10.0]\nworld_max = [10.0, 10.0]\n\
+             [[layer]]\ncategory = \"{category}\"\nposition = {{ codec = \"demo.tags\" }}\n"
+        );
+        let files = [("progress.toml", progress), ("world-map.toml", map.as_str())];
+        let directory = write_package(&root, id, "capabilities = [\"progress\", \"world-map\"]", &files);
+        return check_package(&directory, &roots_under(&root)).expect("check the package").reasons.join("\n");
+    };
+    assert!(!with_layer("sound", "tags").contains("no category"));
+    let mistyped = with_layer("mistyped", "tasg");
+    assert!(mistyped.contains("no category tasg"), "{mistyped}");
+}
+
+#[test]
 fn a_package_is_judged_with_the_packages_it_would_join()
 {
     let root = test_fixture_root("package-check-together");

@@ -457,6 +457,36 @@ fn what_the_story_offers_now_is_told_apart_from_what_comes_later()
     fs::remove_dir_all(&set.root).expect("remove the fixture");
 }
 
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn every_game_tells_where_its_player_is_and_which_save_says_so()
+{
+    let set = PlayedSet::new("where-in-every-game");
+    fs::create_dir_all(set.root.join("not-a-game")).expect("create a folder without a game");
+    let folder = set.root.display().to_string();
+    let games = set.json(&["progress", "--games", "--roots", &folder, "--json"]);
+    let games = games.as_array().expect("the games");
+    assert_eq!(games.len(), 1, "{games:?}");
+    let save = &games[0]["save"];
+    let checklist = set.json(&["progress", "--json"]);
+    let place = checklist["save"].as_str().expect("the save that was read");
+    assert!(place.contains(PLAYED_SAVE) && place.contains("`main`"), "{place}");
+    assert_eq!(save["save"], checklist["save"], "it is the save `progress` reads");
+    let done: u64 = checklist["categories"]
+        .as_array()
+        .expect("categories")
+        .iter()
+        .map(|category| return category["done"].as_u64().expect("a count"))
+        .sum();
+    assert_eq!(save["done"].as_u64(), Some(done));
+    assert_eq!(save["story"]["parts"], checklist["story"]["parts"]);
+
+    let told = set.run(&["progress", "--games", "--roots", &folder]);
+    assert!(told.contains(place) && told.contains("can be done now") && told.contains(", next: "), "{told}");
+    assert!(set.run(&["map"]).contains(place), "the map names its save as well");
+    fs::remove_dir_all(set.live.parent().expect("the folder of the test")).expect("remove the fixture");
+}
+
 /// A copy of the packages in which the one of Saints Row 2 has a preset more.
 fn package_with_a_preset(root: &std::path::Path) -> PathBuf
 {

@@ -15,7 +15,7 @@ use self::key_values::{quoted_tokens, KEY_VALUE_TOKENS};
 pub use self::install_location::steam_library_root_for_game;
 use self::install_location::steam_library_for;
 use self::path_comparison::{comparable_path, has_ignoring_case_prefix, is_same_path};
-pub use self::library_inventory::{collect_steam_library_inventory, render_steam_libraries};
+pub use self::library_inventory::{collect_steam_library_inventory, render_steam_libraries, steam_game_folders};
 pub(crate) use self::client_roots::steam_client_roots;
 pub use self::workshop_inventory::{collect_workshop_inventory, render_workshop_inventory};
 
