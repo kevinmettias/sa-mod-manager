@@ -9,6 +9,7 @@ use super::save_fields::{ElementIndexKey, SaveFields};
 use super::save_states::{Recorded, SaveStates, save_states, withhold_unconfirmed_awards};
 use super::schema::{GamePercentExtract, ProgressCategory, ProgressItem, ProgressLayout};
 use super::state::{ItemState, StateSpec};
+use super::skills::SkillStanding;
 use super::story::{Story, StoryStanding};
 
 /// One category's checklist result.
@@ -52,6 +53,9 @@ pub struct ProgressReport
     /// What can be done at this point of the story, when the package says.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub story: Option<StoryStanding>,
+    /// What can be trained, and how, when the package says.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<SkillStanding>,
 }
 
 /// Evaluate every category of `progress` against one annotated save alone. A
@@ -154,6 +158,7 @@ pub(super) fn evaluate_with_companions(
         .story
         .as_ref()
         .map(|story| return StoryStanding::new(story, progress, &categories, &story.event_states(&fields)));
+    let skills = progress.skill_standings(&fields, &categories, story.as_ref());
     return ProgressReport {
         package: annotated.package.clone(),
         game_percent,
@@ -161,6 +166,7 @@ pub(super) fn evaluate_with_companions(
         true_percent_by_category,
         categories,
         story,
+        skills,
     };
 }
 

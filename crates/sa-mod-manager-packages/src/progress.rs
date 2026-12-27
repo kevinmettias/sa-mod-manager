@@ -20,6 +20,7 @@ mod report;
 mod save_fields;
 mod save_states;
 mod schema;
+mod skills;
 mod state;
 mod state_schema;
 mod story;
@@ -45,6 +46,7 @@ pub use self::needed::NeededPart;
 pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 #[cfg(any(test, feature = "test-support"))]
 pub use self::schema::parse_progress;
+pub use self::skills::{SkillGoal, SkillStanding, Training, time_in_words, train_next};
 pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
 pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, WhenRow, item_key};
 
@@ -193,6 +195,11 @@ fn read_progress(
     {
         progress.story = Some(self::story::parse_story(&read(&story)?, &progress).map_err(in_package)?);
     }
+    let skills = record.directory.join("skills.toml");
+    if skills.is_file()
+    {
+        progress.skills = Some(self::skills::parse_skills(&read(&skills)?, &progress).map_err(in_package)?);
+    }
     return Ok(Some(progress));
 }
 
@@ -211,6 +218,16 @@ pub(crate) fn check_story(story: &str, checklist: &str) -> Result<(), AppError>
     return match parse_progress_with_codecs(checklist, None, None)
     {
         Ok(progress) => self::story::parse_story(story, &progress).map(drop),
+        Err(_) => Ok(()),
+    };
+}
+
+/// Whether a `skills.toml` fits its `progress.toml`, as [`check_story`] does.
+pub(crate) fn check_skills(skills: &str, checklist: &str) -> Result<(), AppError>
+{
+    return match parse_progress_with_codecs(checklist, None, None)
+    {
+        Ok(progress) => self::skills::parse_skills(skills, &progress).map(drop),
         Err(_) => Ok(()),
     };
 }

@@ -1,0 +1,454 @@
+# How Michael, Franklin and Trevor train their skills, for the tasks under the
+# checklist.
+#
+# The gains are the game's own (`stats_controller.c` and the scripts of the
+# hobbies): so many metres, hits or seconds for one point of 100. How many of
+# them a minute brings is an estimate. The special ability is raised by the
+# program itself, and nobody has written down how fast.
+
+# --- Michael -----------------------------------------------------------------
+
+[[skill]]
+item = "skills/michael-special-ability"
+group = "Michael"
+good_for = "how long time slows down when he shoots"
+
+[[skill.way]]
+do = "Use it in every gunfight, on foot"
+note = "It grows with use; the game does not say how fast."
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-stamina"
+group = "Michael"
+good_for = "how long he can sprint, cycle and swim fast"
+
+[[skill.way]]
+do = "Run on foot"
+place = "anywhere"
+note = "A point for every 175 m. A minute of swimming or cycling gives one as well, which is slower. Yoga at his home gives a point for every pose, of stamina, strength and lungs at once."
+gain = 1
+each = "run of 175 m"
+a_minute = 2.4
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-strength"
+group = "Michael"
+good_for = "how hard he hits, and how fast he climbs"
+
+[[skill.way]]
+do = "Win games of tennis"
+place = "any tennis court"
+note = "Every game that you win counts, not only the match."
+gain = 3
+each = "game"
+a_minute = 0.8
+after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+
+[[skill.way]]
+do = "Win games of tennis"
+place = "any tennis court"
+note = "Every game that you win counts, not only the match."
+gain = 3
+each = "game"
+a_minute = 0.8
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[skill.way]]
+do = "Win games of tennis"
+place = "any tennis court"
+note = "Every game that you win counts, not only the match."
+gain = 3
+each = "game"
+a_minute = 0.8
+after = ["missions/m_fib5"]
+
+[[skill.way]]
+do = "Hit with bare fists"
+place = "the cows on the fields of Grapeseed, which bring no police"
+note = "A point for every 20 hits. Yoga at his home gives a point for every pose, of stamina, strength and lungs at once."
+gain = 0.05
+each = "hit"
+a_minute = 40
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-lung-capacity"
+group = "Michael"
+good_for = "how long he can stay under water"
+
+[[skill.way]]
+do = "Dive with an aqualung"
+place = "any deep water; get into a Dinghy or a Submersible and out again to put it on"
+note = "A point for every 30 seconds under water, and no need to come up."
+gain = 1
+every = 30
+after = ["properties/property-sonar-collections"]
+
+[[skill.way]]
+do = "Dive, and come up only to breathe"
+place = "any deep water"
+note = "A point for every 30 seconds under water. An aqualung counts just as much and saves the breaths. Yoga at his home gives a point for every pose, of stamina, strength and lungs at once."
+gain = 1
+every = 45
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-driving"
+group = "Michael"
+good_for = "how well he keeps a car straight in the air and a motorbike on one wheel"
+
+[[skill.way]]
+do = "Drive from a crawl to 191 km/h without leaving the ground"
+place = "a long straight road, in a car that is fast enough, such as an Adder"
+note = "Two points each time; slow down to under 70 km/h and begin again. Jumps of more than a second and a half that land on all wheels give a point, stunt jumps two."
+gain = 2
+each = "run"
+a_minute = 2.2
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-flying"
+group = "Michael"
+good_for = "how steady aircraft fly"
+
+[[skill.way]]
+do = "Win gold in the lessons of the Flight School"
+place = "Los Santos International Airport"
+note = "Gold gives 12 points a lesson, silver 9 and bronze 7, once for each of the three. The Helicopter Speed Run and Skydiving give none."
+gives = 100
+takes = 2400
+after = ["missions/m_arm3", "missions/m_trv3"]
+
+[[skill.way]]
+do = "Fly under the bridges, or land a plane and take off again"
+place = "the bridges on the map"
+note = "Three points for each bridge or knife flight the first time, and one for each landing."
+gain = 3
+each = "flight"
+a_minute = 1
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-shooting"
+group = "Michael"
+good_for = "how steady he aims and how much ammunition he carries"
+
+[[skill.way]]
+do = "Win gold on the shooting range"
+place = "an Ammu-Nation with a range"
+note = "Three points for each of the 18 rounds with gold, two for silver and one for bronze."
+gives = 54
+takes = 1800
+after = ["missions/m_arm3"]
+
+[[skill.way]]
+do = "Hit people and vehicles"
+place = "anywhere, but best on missions"
+note = "A point for every 40 hits on a mission and for every 80 elsewhere."
+gain = 0.0125
+each = "hit"
+a_minute = 40
+after = ["missions/m_arm3"]
+
+[[skill]]
+item = "skills/michael-stealth"
+group = "Michael"
+good_for = "how quietly and how fast he sneaks"
+
+[[skill.way]]
+do = "Sneak"
+place = "anywhere"
+note = "A point for every 45 m in stealth mode, and three for every four people taken down unseen."
+gain = 1
+each = "walk of 45 m"
+a_minute = 1.75
+after = ["missions/m_arm3"]
+
+# --- Franklin ----------------------------------------------------------------
+
+[[skill]]
+item = "skills/franklin-special-ability"
+group = "Franklin"
+good_for = "how long time slows down when he drives"
+
+[[skill.way]]
+do = "Use it on every drive"
+note = "It grows with use; the game does not say how fast."
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-stamina"
+group = "Franklin"
+good_for = "how long he can sprint, cycle and swim fast"
+
+[[skill.way]]
+do = "Run on foot"
+place = "anywhere"
+note = "A point for every 175 m. A minute of swimming or cycling gives one as well, which is slower."
+gain = 1
+each = "run of 175 m"
+a_minute = 2.4
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-strength"
+group = "Franklin"
+good_for = "how hard he hits, and how fast he climbs"
+
+[[skill.way]]
+do = "Hit with bare fists"
+place = "the cows on the fields of Grapeseed, which bring no police"
+note = "A point for every 20 hits."
+gain = 0.05
+each = "hit"
+a_minute = 40
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-lung-capacity"
+group = "Franklin"
+good_for = "how long he can stay under water"
+
+[[skill.way]]
+do = "Dive with an aqualung"
+place = "any deep water; get into a Dinghy or a Submersible and out again to put it on"
+note = "A point for every 30 seconds under water, and no need to come up."
+gain = 1
+every = 30
+after = ["properties/property-sonar-collections"]
+
+[[skill.way]]
+do = "Dive, and come up only to breathe"
+place = "any deep water"
+note = "A point for every 30 seconds under water. An aqualung counts just as much and saves the breaths."
+gain = 1
+every = 45
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-driving"
+group = "Franklin"
+good_for = "how well he keeps a car straight in the air and a motorbike on one wheel"
+
+[[skill.way]]
+do = "Drive from a crawl to 191 km/h without leaving the ground"
+place = "a long straight road, in a car that is fast enough, such as an Adder"
+note = "Two points each time; slow down to under 70 km/h and begin again. Jumps of more than a second and a half that land on all wheels give a point, stunt jumps two."
+gain = 2
+each = "run"
+a_minute = 2.2
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-flying"
+group = "Franklin"
+good_for = "how steady aircraft fly"
+
+[[skill.way]]
+do = "Win gold in the lessons of the Flight School"
+place = "Los Santos International Airport"
+note = "Gold gives 12 points a lesson, silver 9 and bronze 7, once for each of the three. The Helicopter Speed Run and Skydiving give none."
+gives = 100
+takes = 2400
+after = ["missions/m_arm1", "missions/m_trv3"]
+
+[[skill.way]]
+do = "Fly under the bridges, or land a plane and take off again"
+place = "the bridges on the map"
+note = "Three points for each bridge or knife flight the first time, and one for each landing."
+gain = 3
+each = "flight"
+a_minute = 1
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-shooting"
+group = "Franklin"
+good_for = "how steady he aims and how much ammunition he carries"
+
+[[skill.way]]
+do = "Win gold on the shooting range"
+place = "an Ammu-Nation with a range"
+note = "Three points for each of the 18 rounds with gold, two for silver and one for bronze."
+gives = 54
+takes = 1800
+after = ["missions/m_arm1"]
+
+[[skill.way]]
+do = "Hit people and vehicles"
+place = "anywhere, but best on missions"
+note = "A point for every 40 hits on a mission and for every 80 elsewhere."
+gain = 0.0125
+each = "hit"
+a_minute = 40
+after = ["missions/m_arm1"]
+
+[[skill]]
+item = "skills/franklin-stealth"
+group = "Franklin"
+good_for = "how quietly and how fast he sneaks"
+
+[[skill.way]]
+do = "Sneak"
+place = "anywhere"
+note = "A point for every 45 m in stealth mode, and three for every four people taken down unseen."
+gain = 1
+each = "walk of 45 m"
+a_minute = 1.75
+after = ["missions/m_arm1"]
+
+# --- Trevor ------------------------------------------------------------------
+
+[[skill]]
+item = "skills/trevor-special-ability"
+group = "Trevor"
+good_for = "how long he hits harder and is hurt less"
+
+[[skill.way]]
+do = "Use it in every fight"
+note = "It grows with use; the game does not say how fast."
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-stamina"
+group = "Trevor"
+good_for = "how long he can sprint, cycle and swim fast"
+
+[[skill.way]]
+do = "Run on foot"
+place = "anywhere"
+note = "A point for every 175 m. A minute of swimming or cycling gives one as well, which is slower."
+gain = 1
+each = "run of 175 m"
+a_minute = 2.4
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-strength"
+group = "Trevor"
+good_for = "how hard he hits, and how fast he climbs"
+
+[[skill.way]]
+do = "Win games of tennis"
+place = "any tennis court"
+note = "Every game that you win counts, not only the match."
+gain = 3
+each = "game"
+a_minute = 0.8
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[skill.way]]
+do = "Win games of tennis"
+place = "any tennis court"
+note = "Every game that you win counts, not only the match."
+gain = 3
+each = "game"
+a_minute = 0.8
+after = ["missions/m_fib5"]
+
+[[skill.way]]
+do = "Hit with bare fists"
+place = "the cows on the fields of Grapeseed, which bring no police"
+note = "A point for every 20 hits."
+gain = 0.05
+each = "hit"
+a_minute = 40
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-lung-capacity"
+group = "Trevor"
+good_for = "how long he can stay under water"
+
+[[skill.way]]
+do = "Dive with an aqualung"
+place = "any deep water; get into a Dinghy or a Submersible and out again to put it on"
+note = "A point for every 30 seconds under water, and no need to come up."
+gain = 1
+every = 30
+after = ["properties/property-sonar-collections"]
+
+[[skill.way]]
+do = "Dive, and come up only to breathe"
+place = "any deep water"
+note = "A point for every 30 seconds under water. An aqualung counts just as much and saves the breaths."
+gain = 1
+every = 45
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-driving"
+group = "Trevor"
+good_for = "how well he keeps a car straight in the air and a motorbike on one wheel"
+
+[[skill.way]]
+do = "Drive from a crawl to 191 km/h without leaving the ground"
+place = "a long straight road, in a car that is fast enough, such as an Adder"
+note = "Two points each time; slow down to under 70 km/h and begin again. Jumps of more than a second and a half that land on all wheels give a point, stunt jumps two."
+gain = 2
+each = "run"
+a_minute = 2.2
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-flying"
+group = "Trevor"
+good_for = "how steady aircraft fly"
+
+[[skill.way]]
+do = "Win gold in the lessons of the Flight School"
+place = "Los Santos International Airport"
+note = "Gold gives 12 points a lesson, silver 9 and bronze 7, once for each of the three. The Helicopter Speed Run and Skydiving give none."
+gives = 100
+takes = 2400
+after = ["missions/m_trv1", "missions/m_trv3"]
+
+[[skill.way]]
+do = "Fly under the bridges, or land a plane and take off again"
+place = "the bridges on the map"
+note = "Three points for each bridge or knife flight the first time, and one for each landing."
+gain = 3
+each = "flight"
+a_minute = 1
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-shooting"
+group = "Trevor"
+good_for = "how steady he aims and how much ammunition he carries"
+
+[[skill.way]]
+do = "Win gold on the shooting range"
+place = "an Ammu-Nation with a range"
+note = "Three points for each of the 18 rounds with gold, two for silver and one for bronze."
+gives = 54
+takes = 1800
+after = ["missions/m_trv1"]
+
+[[skill.way]]
+do = "Hit people and vehicles"
+place = "anywhere, but best on missions"
+note = "A point for every 40 hits on a mission and for every 80 elsewhere."
+gain = 0.0125
+each = "hit"
+a_minute = 40
+after = ["missions/m_trv1"]
+
+[[skill]]
+item = "skills/trevor-stealth"
+group = "Trevor"
+good_for = "how quietly and how fast he sneaks"
+
+[[skill.way]]
+do = "Sneak"
+place = "anywhere"
+note = "A point for every 45 m in stealth mode, and three for every four people taken down unseen."
+gain = 1
+each = "walk of 45 m"
+a_minute = 1.75
+after = ["missions/m_trv1"]

@@ -37,7 +37,7 @@ full path of the program if it is not on your `PATH`.
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
-   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`world-map.toml`](#world-maptoml)
+   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`world-map.toml`](#world-maptoml)
    - Modules: [`codecs.toml`](#codecstoml), [`plugins.toml`](#pluginstoml)
 5. [Modules](#5-modules)
    - [What a module exports](#what-a-module-exports)
@@ -172,7 +172,7 @@ The names are these. Two of them do not follow from the file name.
 | `package-shapes` | `shapes.toml` |
 | `content-categories` | `categories.toml` |
 | `compatibility-rules` | `compatibility-rules.json` |
-| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
+| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `skills`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
 
 A capability with any other id is an **extension**. It needs a file `<id>.toml` or `<id>.json`, not both,
 which has to be valid TOML or JSON. The host does nothing else with it. So a misspelt capability name,
@@ -558,7 +558,7 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-- `save-layout.toml`, `progress.toml`, `story.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `progress.toml`, `story.toml`, `skills.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -1858,6 +1858,58 @@ the save before the file opens it is listed at the end: a rule that is wrong, or
 
 Refused: a file without an `[[available]]` table, a part or an event whose id is used twice, a number of
 items above those named.
+
+### `skills.toml`
+
+Capability `skills`. What the player's character can train, how, and how long it takes. It needs a
+`progress.toml`: each skill is an item of the checklist whose state is a `field` with the highest level as
+`at_least`, so it is done at the maximum. With it `progress --skills` and the Completion page set the training
+as tasks: first what something in the checklist waits for that could be done now, then what is done soonest.
+
+An unknown field is an error in this file, and so is a reference that names no item.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `[[skill]] item` | `category/item` | **required** | The item that is done at the highest level. Its field holds the level. |
+| `[[skill]] group` | string | – | The heading it stands under, such as "Weapons" or the name of a character. |
+| `[[skill]] good_for` | string | – | What a high level brings, to stand after "good for". |
+| `[[skill]] ranks` | list of `{ at, name }` | – | Levels that have a name in the game, from the lowest up. |
+| `[[skill]] wanted` | list of `{ level, item }` | – | Items of the checklist that cannot be done below a level. |
+| `[[skill.way]] do` | string | **required** | What to do, in a few words. At least one way for each skill. |
+| `[[skill.way]] place`, `note` | string | – | Where, and what else to know. |
+| `[[skill.way]] gain`, `every` | number | – | So many points every so many seconds, … |
+| `[[skill.way]] gain`, `each`, `a_minute` | number, string, number | – | … or for each hit or lap, and how many of them a minute brings. The user sees how many are left: "3 runs of 175 m" for `each = "run of 175 m"`. |
+| `[[skill.way]] takes`, `gives` | number | – | … or once, after so many seconds: `gives` points, or everything up to `up_to`. |
+| `[[skill.way]] up_to` | number | the highest level | The level at which the way stops helping. |
+| `[[skill.way]] after`, `until` | list of items | – | What has to be done before the way is open, and what closes it. |
+
+A way without any pace is shown without a time. The program adds the quickest ways that are open up to the
+maximum, and names a way that is still closed when it would take less than two thirds of the time.
+
+```toml
+# skills.toml
+[[skill]]
+item = "skills/diving"
+group = "Body"
+good_for = "how long you can stay under water"
+wanted = [{ level = 300, item = "missions/storm" }]
+
+[[skill.way]]
+do = "Dive, and come up only to breathe"
+place = "any deep water"
+gain = 50
+every = 75
+
+[[skill.way]]
+do = "Take the course of the harbour master"
+takes = 600
+gives = 400
+after = ["missions/first-flight"]
+until = ["schools/diving"]
+```
+
+Take the gains from the game's own files or scripts and say in a comment where they are from. How many hits or
+laps a minute brings is an estimate: put the time to get there and to begin again into it.
 
 ### `world-map.toml`
 

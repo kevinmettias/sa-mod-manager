@@ -599,6 +599,7 @@ position = { codec = "demo.positions" }
                 true_percent_by_category: 0.0,
                 categories: Vec::new(),
                 story: None,
+                skills: Vec::new(),
             },
             markers: vec![MapMarker {
                 package: "gta-sa".to_string(),

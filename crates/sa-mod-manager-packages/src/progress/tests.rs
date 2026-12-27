@@ -8,6 +8,7 @@ mod item_names;
 mod marking;
 mod needed;
 mod searched_elements;
+mod skills;
 
 const SAVE_LAYOUT: &str = r#"
 [[format]]

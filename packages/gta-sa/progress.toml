@@ -863,6 +863,33 @@ item = [
     { id = "boat-school-05", name = "Boat school: Land, Sea and Air", state = { field = "script.global[1984]" }, mark = { done = 1, undone = 0, with = [ { field = "script.global[1982]", done = 1 }, { field = "script.global[1983]", done = 1 } ] } },
 ]
 
+# What Carl can train. `skills.toml` says how, and how long it takes. The skill
+# with the rifle is not here: the game never raises it.
+[[category]]
+id = "skills"
+name = "Skills at the maximum (not counted by the game)"
+mark = { done = 1000, undone = 999 }
+item = [
+    { id = "lung-capacity", name = "Lung capacity", state = { field = "stats.int[105]", at_least = 1000 } },
+    { id = "stamina", name = "Stamina", state = { field = "stats.float[22]", at_least = 1000 } },
+    { id = "muscle", name = "Muscle", state = { field = "stats.float[23]", at_least = 1000 } },
+    { id = "max-health", name = "Maximum health", state = { field = "stats.float[24]", at_least = 1000 } },
+    { id = "cycling", name = "Cycling", state = { field = "stats.int[110]", at_least = 1000 } },
+    { id = "motorbike", name = "Motorbike", state = { field = "stats.int[109]", at_least = 1000 } },
+    { id = "driving", name = "Driving", state = { field = "stats.int[40]", at_least = 1000 } },
+    { id = "flying", name = "Flying", state = { field = "stats.int[103]", at_least = 1000 } },
+    { id = "pistol", name = "Pistol", state = { field = "stats.float[69]", at_least = 1000 } },
+    { id = "silenced-pistol", name = "Silenced pistol", state = { field = "stats.float[70]", at_least = 1000 } },
+    { id = "desert-eagle", name = "Desert Eagle", state = { field = "stats.float[71]", at_least = 1000 } },
+    { id = "shotgun", name = "Shotgun", state = { field = "stats.float[72]", at_least = 1000 } },
+    { id = "sawn-off-shotgun", name = "Sawn-off shotgun", state = { field = "stats.float[73]", at_least = 1000 } },
+    { id = "combat-shotgun", name = "Combat shotgun", state = { field = "stats.float[74]", at_least = 1000 } },
+    { id = "micro-smg", name = "Micro SMG and Tec-9", state = { field = "stats.float[75]", at_least = 1000 } },
+    { id = "smg", name = "SMG", state = { field = "stats.float[76]", at_least = 1000 } },
+    { id = "ak-47", name = "AK-47", state = { field = "stats.float[77]", at_least = 1000 } },
+    { id = "m4", name = "M4", state = { field = "stats.float[78]", at_least = 1000 } },
+]
+
 # Two triathlons are run, and the script notes only that one of them was won.
 [[category]]
 id = "triathlon"

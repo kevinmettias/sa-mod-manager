@@ -188,6 +188,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  packages remove <id> [--dry-run] [--json]   Move an installed game package to the package-trash folder and name what takes over or loses its game support; profiles, mods and saves stay",
     "  progress [<save-file>] [--counted] [--now] [--json]   Evaluate the package checklist on a save: per-category done/total, missing items and true completion percentages; --counted keeps only what the game's own 100% needs, --now only what can be done at this point of the story",
     "  progress [<save-file>] --story [--json]   Where the save stands in the story: the missions that come next, what ends with which mission or choice, what is missed, and what comes later",
+    "  progress [<save-file>] --skills [--json]   What the character can train: the level in the save, the best way at this point of the story, and the time to the maximum",
     "  progress --history [--json]   The game's percentage and the checklist in every save of the active profile's save set, and what was done between two saves",
     "  progress --games [--roots <a;b>] [--json]   Where you are in every installed game, the one played last first: the save that is played on, how much is done, the next missions, what can be done now and what ends next",
     "  progress [<save-file>] --export <file.md|file.csv|file.html> [--counted] [--now]   Write the checklist to a file; the HTML page works on a phone and has boxes to tick, which it keeps itself",

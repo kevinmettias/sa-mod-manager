@@ -6,6 +6,7 @@ mod export;
 mod games;
 mod history;
 mod report;
+mod skills;
 mod story;
 
 pub(super) use self::story::story_of;
@@ -29,6 +30,8 @@ struct ProgressArguments
     history: bool,
     /// Where the save stands in the story.
     story: bool,
+    /// What can be trained, how, and for how long.
+    skills: bool,
     /// Only what can be done at this point of the story.
     now: bool,
     export: Option<PathBuf>,
@@ -89,6 +92,10 @@ pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppE
     {
         return self::story::print_story(&opened, arguments.json);
     }
+    if arguments.skills
+    {
+        return self::skills::print_skills(&opened, arguments.json);
+    }
     let only = Only { needed: arguments.counted, now: arguments.now };
     if let Some(output) = &arguments.export
     {
@@ -109,6 +116,7 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             "--counted" => parsed.counted = true,
             "--history" => parsed.history = true,
             "--story" => parsed.story = true,
+            "--skills" => parsed.skills = true,
             "--now" => parsed.now = true,
             "--games" => parsed.games = true,
             "--roots" =>
@@ -135,7 +143,8 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
             }
         }
     }
-    let asks_more = parsed.counted || parsed.export.is_some() || parsed.story || parsed.now || parsed.history;
+    let narrows = parsed.counted || parsed.export.is_some() || parsed.now;
+    let asks_more = narrows || parsed.story || parsed.skills || parsed.history;
     if parsed.games && (asks_more || parsed.save.is_some())
     {
         return Err(usage_error("--games goes with --roots and --json alone"));
@@ -144,13 +153,17 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
     {
         return Err(usage_error("--roots goes with --games"));
     }
-    if parsed.history && (parsed.counted || parsed.export.is_some() || parsed.story || parsed.now)
+    if parsed.history && (narrows || parsed.story || parsed.skills)
     {
         return Err(usage_error("--history goes with --json alone"));
     }
-    if parsed.story && (parsed.counted || parsed.export.is_some() || parsed.now)
+    if parsed.story && (narrows || parsed.skills)
     {
         return Err(usage_error("--story goes with --json alone"));
+    }
+    if parsed.skills && narrows
+    {
+        return Err(usage_error("--skills goes with --json alone"));
     }
     if parsed.export.is_some() && parsed.json
     {

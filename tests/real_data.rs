@@ -192,6 +192,19 @@ impl Checked<'_>
         assert!(unsaid.is_empty(), "{}: {unsaid:?}", self.save.display());
     }
 
+    /// Every skill has its level in a real save, and is trained or on its way.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_skills_hold(&self)
+    {
+        for skill in self.progress["skills"].as_array().into_iter().flatten()
+        {
+            let (level, max) = (skill["level"].as_f64(), skill["max"].as_f64());
+            let is_done = level.zip(max).map(|(level, max)| return level >= max);
+            let goes_on = !skill["now"].is_null() || !skill["later"].is_null();
+            assert!(is_done.is_some_and(|is_done| return is_done || goes_on), "{}: {skill}", self.save.display());
+        }
+    }
+
     /// The done items of a category are as many as the game itself counted.
     fn assert_done_equals(&self, category: &str, counter: &str)
     {
@@ -418,6 +431,7 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
             };
             read.assert_figures_add_up();
             read.assert_story_holds();
+            read.assert_skills_hold();
             check(&read);
             // Up to a hundred runs of the program, so one save stands for all with its checklist.
             if marked.insert(read.category_ids())

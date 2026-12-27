@@ -31,6 +31,7 @@ played = { field = "player.character", equals = 2 }
 
 # The character that stands for each category on a marker that is large enough.
 [symbols]
+skills = "🏋"
 missions = "🎬"
 hobbies = "🎳"
 strangers = "👤"

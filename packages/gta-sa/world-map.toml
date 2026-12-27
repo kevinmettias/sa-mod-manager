@@ -152,6 +152,7 @@ position = { codec = "gta-sa.triathlon-positions" }
 
 # The character that stands for each category on a marker that is large enough.
 [symbols]
+skills = "🏋"
 missions_los_santos = "🎬"
 missions_badlands = "🎬"
 missions_san_fierro = "🎬"

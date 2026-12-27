@@ -837,7 +837,7 @@ item = [
 # Any medal finishes a race above; here it has to be gold.
 [[category]]
 id = "race_golds"
-name = "Not counted by the game: races won with gold"
+name = "Races won with gold (not counted by the game)"
 mark = { done = 1, undone = 2 }
 item = [
     { id = "gold-bike_air", name = "Motorcycle race (Airport)", state = { array = "diversions.races", where = { field = "name_hash", equals = 0x6F4ED749 }, field = "medal", equals = 1 } },
@@ -874,7 +874,7 @@ item = [
 # (zombie.xtbl and demoderby_sp.xtbl). The game's percentage skips both.
 [[category]]
 id = "optional_activities"
-name = "Not counted by the game: activities"
+name = "Activities (not counted by the game)"
 item = [
     { id = "zombie", name = "Zombie Uprising", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xBA23BB92 }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },
     { id = "demoderby_sp", name = "Special demolition derby", state = { array = "activities.progress", where = { field = "name_hash", equals = 0xA0E334CE }, field = "levels_done", at_least = 1 }, mark = { done = 1, undone = 0, with = [{ sibling = "level_mask", done = 1, undone = 0 }] } },

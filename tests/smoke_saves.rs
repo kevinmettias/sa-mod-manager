@@ -459,6 +459,36 @@ fn what_the_story_offers_now_is_told_apart_from_what_comes_later()
 
 #[test]
 #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn skills_are_set_as_tasks_with_a_way_to_train_and_a_time()
+{
+    let root = temp_root("skills-of-a-save");
+    let save = root.join("progress_fixture.b");
+    fs::copy(repo_fixture(&["packages", "gta-sa", "fixtures", "progress_fixture.b"]), &save).expect("copy the sample save");
+    let (save, packages) = (save.display().to_string(), repo_packages().display().to_string());
+    let config = root.join("manager-config.json").display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let run = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).into_owned();
+
+    let read: serde_json::Value = serde_json::from_str(&run(&["progress", &save, "--skills", "--json"])).expect("the command prints JSON");
+    let skills = read["skills"].as_array().expect("the skills");
+    let named = |key: &serde_json::Value| {
+        let found = skills.iter().find(|skill| return format!("{}/{}", skill["category"], skill["item"]).replace('"', "") == *key);
+        return found.unwrap_or_else(|| panic!("no skill {key}"));
+    };
+    let first = named(&read["train_next"][0]);
+    assert!(first["goals"].as_array().is_some_and(|goals| return goals.iter().any(|goal| return goal["is_needed"] == true)), "{first}");
+    assert!(first["now"]["seconds"].as_u64().is_some_and(|seconds| return seconds > 0), "{first}");
+
+    let told = run(&["progress", &save, "--skills"]);
+    let (what, name) = (first["now"]["what"].as_str().expect("what to do"), first["name"].as_str().expect("a name"));
+    assert!(told.contains(&format!("train next 1: {name}")) && told.contains(what), "{told}");
+    let refused = run_failing_with_env(&root, &["progress", &save, "--skills", "--now"], &env);
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--skills goes with --json alone"));
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
 fn every_game_tells_where_its_player_is_and_which_save_says_so()
 {
     let set = PlayedSet::new("where-in-every-game");

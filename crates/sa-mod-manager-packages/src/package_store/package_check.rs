@@ -315,7 +315,8 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "world-map" => read_world_map(directory, path),
         // Its item lists can come from a codec that needs the game folder.
         "progress" => super::parse_toml_table(path).map(drop),
-        "story" => read_story(directory, path),
+        "story" => read_beside_checklist(directory, path, "story.toml", crate::progress::check_story),
+        "skills" => read_beside_checklist(directory, path, "skills.toml", crate::progress::check_skills),
         _ => Ok(()),
     };
 }
@@ -344,17 +345,23 @@ fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
     };
 }
 
-/// A story names the items of the package's checklist. Where those come from
-/// the game's own files, which are not at hand here, only the form is checked.
-fn read_story(directory: &Path, path: &Path) -> Result<(), String>
+/// A story and the skills name the items of the package's checklist. Where those
+/// come from the game's own files, which are not at hand here, only the form is
+/// checked.
+fn read_beside_checklist(
+    directory: &Path,
+    path: &Path,
+    name: &str,
+    check: fn(&str, &str) -> Result<(), crate::prelude::AppError>,
+) -> Result<(), String>
 {
     super::parse_toml_table(path)?;
     let checklist = directory.join("progress.toml");
     if !checklist.is_file()
     {
-        return Err("story.toml: it needs a `progress.toml`, whose items it names".to_string());
+        return Err(format!("{name}: it needs a `progress.toml`, whose items it names"));
     }
-    return crate::progress::check_story(&read_text(path)?, &read_text(&checklist)?).map_err(|err| return err.to_string());
+    return check(&read_text(path)?, &read_text(&checklist)?).map_err(|err| return err.to_string());
 }
 
 fn read_text(path: &Path) -> Result<String, String>

@@ -324,6 +324,39 @@ Not proven: guides disagree whether tags count before Tagging Up Turf (nothing i
 locks them, so they are open from the start), and some calls come an hour of game time after the mission
 that is named here.
 
+## Skills
+
+[`skills.toml`](../../packages/gta-sa/skills.toml) says how each skill is trained. The levels are stats of the
+save, 0 to 1000: `stats.float[22]` to `[24]` and `[69]` to `[78]`, and `stats.int[40]`, `[103]`, `[105]`, `[109]`
+and `[110]` for driving, flying, lung capacity, motorbike and cycling (stats 160, 223, 225, 229 and 230).
+
+| Skill | One step, from `ar_stats.dat` and the program | Faster and slower |
+|---|---|---|
+| Driving | 20 points for 300 s | ×1.5 above 144 km/h, ×0.5 above 36 km/h, else nothing |
+| Motorbike | 25 for 180 s | ×1.5 above 108 km/h, on one wheel or in the air; ×0.5 above 36 km/h |
+| Cycling | 50 for 120 s | ×3 in the air, ×1.5 at full speed |
+| Flying | 50 for 300 s | ×1.5 above 234 km/h or upside down, ×0.5 above 90 km/h; hovering nothing |
+| Lung capacity | 50 for 60 s under water | |
+| Stamina | 50 for 180 s of swimming or 300 s of cycling, 10 for 300 s of sprinting, 5 of running | |
+| Muscle | 10 for 100 to 300 s of exercise, and 15 fat less; at no fat 15 muscle less instead | 6 to 9 for each lift in a gym |
+| Maximum health | 20 for 600 s of any exercise | |
+| Weapons | a hit: 0.8 pistol, 5 silenced, 3 Desert Eagle, 0.4 micro SMG, 1.5 SMG, 3 AK-47, 2 M4; a pellet: 0.6 shotgun, 0.45 sawn-off, 0.6 combat shotgun | |
+
+The script adds the rest: 40 and twelve times 30 in the driving school, 50, 100 and 200 in the bike school, ten
+times 60 in the pilot school, the shooting range, and at most 200 points a day in the gyms. It also asks for a
+level: driving 200 for 8-Track, motorbike 200 for the Dirt Track, cycling 200 and 400 for the BMX and the
+Chiliad Challenge, cycling and stamina 500 for the triathlons, muscle 350 for the gym moves, lung capacity above
+50 for Amphibious Assault.
+
+A hit counts on people who are alive and not in the player's gang, and on vehicles that are not wrecks. The
+program counts hits of the weapon types 22 to 32 only. The rifle is type 33, so its skill (stat 79) cannot be
+trained and is not on the checklist. `ar_stats.dat` has a gain for boats that nothing reads.
+
+The program counts the seconds of a step outside the save, so for most skills a step that is not full is lost
+when a save is loaded.
+
+*Confidence: documented for the gains; the times in `skills.toml` are worked out from them, not measured.*
+
 ## Who gives the missions
 
 `[[person]]` in `story.toml`. The mission script (`main.scm`) keeps the missions of each giver in one strand

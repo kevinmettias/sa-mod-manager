@@ -420,6 +420,11 @@ A gold, silver and bronze medal give 12, 9 and 7 points in a flight lesson (10, 
 in the first two for Trevor; 5, 3 and 2 in the fifth; none in the tenth and eleventh)
 and 3, 2 and 1 in each of the 22 shooting range rounds.
 
+Scripts add points for hobbies and events, too: 3 for each game of tennis won and for each bridge or knife
+flight, 2 for a stunt jump and for driving from under 20 m/s to 53 m/s in one go, 1 for each pose of yoga.
+[`skills.toml`](../../packages/gta-v/skills.toml) makes tasks of all this, with estimates of the time. The
+program itself raises the special ability; how fast is not known.
+
 When a skill reaches 100 for the first time, the game writes the play time to
 `SPn_<skill>_MAXED`. The codec does the same, and does not touch one that is set.
 

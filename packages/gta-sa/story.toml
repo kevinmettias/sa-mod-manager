@@ -846,6 +846,29 @@ when = "Saturdays and Sundays"
 place = "The beach of Santa Maria, or Red County"
 needs = ["50% cycling skill", "50% stamina"]
 
+# ------
+# Skills
+# ------
+# `skills.toml` holds the ways to train them, and when each of those opens.
+
+[[available]]
+items = [
+    "skills/lung-capacity", "skills/stamina", "skills/muscle", "skills/max-health",
+    "skills/cycling", "skills/motorbike", "skills/driving", "skills/flying",
+    "skills/pistol", "skills/silenced-pistol", "skills/desert-eagle", "skills/sawn-off-shotgun",
+    "skills/micro-smg", "skills/smg", "skills/ak-47", "skills/m4",
+]
+
+[[available]]
+items = ["skills/shotgun"]
+after = ["missions_los_santos/doberman"]
+place = "Ammu-Nation sells the weapon"
+
+[[available]]
+items = ["skills/combat-shotgun"]
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+place = "The weapon lies in Las Venturas"
+
 # -----------------------
 # Gyms and shooting range
 # -----------------------

@@ -1,0 +1,325 @@
+# How Carl trains his skills, for the tasks under the checklist.
+#
+# The gains are the game's own: `data/ar_stats.dat` and `data/statdisp.dat` say
+# how many points each step gives, the program how many seconds or hits a step
+# takes, and the script what a school or a range adds. How many hits or steps a
+# minute brings is an estimate, with the time to find the next car in it.
+#
+# What is left out on purpose:
+# - The skill with the rifle: the program counts hits of the weapons from the
+#   pistol to the M4 only, so it cannot be trained.
+# - Boats: `ar_stats.dat` has a gain for them that the program never reads.
+# - Fat, respect and sex appeal: they follow from other things.
+
+# --- Body ------------------------------------------------------------------
+
+[[skill]]
+item = "skills/lung-capacity"
+group = "Body"
+good_for = "how long you can stay under water"
+wanted = [{ level = 51, item = "missions_san_fierro/amphibious-assault" }]
+
+[[skill.way]]
+do = "Dive, and come up only to breathe"
+place = "any deep water, such as the sea off Santa Maria Beach"
+note = "Only the time under water counts, 50 points a minute. Diving trains stamina and muscle as well. All 50 oysters set it to the maximum, too."
+gain = 50
+every = 75
+
+[[skill]]
+item = "skills/stamina"
+group = "Body"
+good_for = "how long you can sprint, and swim or cycle fast"
+wanted = [{ level = 500, item = "triathlon/beat-the-cock" }]
+
+[[skill.way]]
+do = "Swim, best of all under water"
+place = "any deep water, such as the sea off Santa Maria Beach"
+note = "50 points every 3 minutes, against 5 minutes on a bicycle and 25 minutes of sprinting. Eat first: at no fat, exercise costs muscle."
+gain = 50
+every = 180
+
+[[skill]]
+item = "skills/muscle"
+group = "Body"
+good_for = "how hard you hit, and some respect"
+wanted = [
+    { level = 350, item = "gyms/gym-los-santos" },
+    { level = 350, item = "gyms/gym-san-fierro" },
+    { level = 350, item = "gyms/gym-las-venturas" },
+]
+
+[[skill.way]]
+do = "Lift the heaviest weight, until the trainer sends you home"
+place = "the gym in Ganton, or any other"
+note = "A day in the game gives 200 points at most, shared with stamina. Sleep at a safehouse until the next day. Eat first: at no fat, exercise costs muscle."
+gain = 200
+each = "visit"
+a_minute = 0.2
+after = ["missions_los_santos/drive-thru"]
+
+[[skill.way]]
+do = "Swim fast or dive, or cycle as fast as you can"
+place = "anywhere"
+note = "10 points every 100 seconds. Eat first: each step burns 15 fat, and at no fat it takes muscle instead."
+gain = 10
+every = 100
+
+[[skill]]
+item = "skills/max-health"
+group = "Body"
+good_for = "how much harm you survive"
+
+[[skill.way]]
+do = "Finish level 12 of the paramedic missions in one go"
+place = "any ambulance, best in a flat town such as Angel Pine or Fort Carson"
+note = "It fills the bar at once, and counts for the checklist."
+takes = 2700
+until = ["vehicle_jobs/paramedic"]
+
+[[skill.way]]
+do = "Swim, cycle, sprint or run"
+place = "anywhere"
+note = "20 points every 10 minutes of any exercise, so it grows while you train the others."
+gain = 20
+every = 600
+
+# --- Vehicles --------------------------------------------------------------
+
+[[skill]]
+item = "skills/cycling"
+group = "Vehicles"
+good_for = "how high a bicycle jumps, and how seldom you fall off"
+wanted = [
+    { level = 200, item = "challenges/bmx-challenge" },
+    { level = 400, item = "challenges/chiliad-challenge" },
+    { level = 500, item = "triathlon/beat-the-cock" },
+]
+
+[[skill.way]]
+do = "Ride as fast as you can and keep jumping"
+place = "on the BMX in Grove Street"
+note = "The time in the air counts three times, fast riding one and a half times, slow riding not at all."
+gain = 50
+every = 70
+
+[[skill]]
+item = "skills/motorbike"
+group = "Vehicles"
+good_for = "how well motorbikes hold the road, and how seldom you fall off"
+wanted = [{ level = 200, item = "races/dirt-track" }]
+
+[[skill.way]]
+do = "Win gold in all six tests of the bike school"
+place = "Blackfield, Las Venturas"
+note = "50 points for passing, 100 for all silver and 200 for all gold."
+takes = 1500
+gives = 250
+after = ["missions_san_fierro/deconstruction", "missions_san_fierro/yay-ka-boom-boom"]
+until = ["schools/bike-school"]
+
+[[skill.way]]
+do = "Ride faster than 108 km/h, with wheelies and jumps"
+place = "the motorways, on a fast bike such as the NRG-500 in the car park of East Beach"
+note = "Fast riding, wheelies and jumps count one and a half times, riding at half that speed only half, and slow riding not at all."
+gain = 25
+every = 140
+
+[[skill]]
+item = "skills/driving"
+group = "Vehicles"
+good_for = "how well cars hold the road"
+wanted = [{ level = 200, item = "races/8-track" }]
+
+[[skill.way]]
+do = "Win gold in all twelve tests of the driving school"
+place = "Doherty, San Fierro"
+note = "30 points for each test the first time it is done to 100%, and 40 for passing them all."
+takes = 2400
+gives = 400
+after = ["missions_san_fierro/deconstruction"]
+until = ["schools/driving-school"]
+
+[[skill.way]]
+do = "Drive faster than 144 km/h"
+place = "the motorways around Los Santos, in the fastest car you can find"
+note = "Fast driving counts one and a half times, anything else above 36 km/h only half. Races and errands on the way count as well."
+gain = 20
+every = 250
+
+[[skill]]
+item = "skills/flying"
+group = "Vehicles"
+good_for = "how steady aircraft fly; at 180 the gates of the airports open"
+
+[[skill.way]]
+do = "Pass all ten tests of the pilot school"
+place = "the airfield of Verdant Meadows"
+note = "60 points for each test."
+takes = 2700
+gives = 600
+after = ["properties/verdant-meadows-airfield"]
+until = ["missions_desert/learning-to-fly"]
+
+[[skill.way]]
+do = "Fly a plane, on its back for as long as you dare"
+place = "an airport; in Los Santos, jump over the fence"
+note = "Flying upside down or faster than 234 km/h counts one and a half times, slow flying half, and hovering not at all."
+gain = 50
+every = 300
+
+# --- Weapons ---------------------------------------------------------------
+#
+# A hit counts on people who are alive and not in your gang, and on vehicles
+# that are not wrecks. A car stands for a target with 750 points of damage
+# before it burns, and half a minute to shoot it and have it whole again.
+
+[[skill]]
+item = "skills/pistol"
+group = "Weapons"
+good_for = "aiming, range and speed; one in each hand as a hitman"
+ranks = [{ at = 40, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Finish the shooting range with every weapon"
+place = "the larger Ammu-Nation shops, such as the one in Market"
+note = "The last round sets the pistol to the maximum. The others get 200 points each."
+takes = 1200
+after = ["missions_los_santos/doberman", "missions_los_santos/the-green-sabre", "missions_san_fierro/yay-ka-boom-boom"]
+until = ["shooting_range/ak-47"]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; a pistol lies in Ganton"
+note = "Stop when the engine burns and step back until the garage door has closed: the car is whole again."
+gain = 0.8
+each = "hit"
+a_minute = 45
+
+[[skill]]
+item = "skills/silenced-pistol"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 500, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; the weapon lies at the Conference Center of Los Santos"
+note = "Stop when the engine burns and step back until the garage door has closed: the car is whole again."
+gain = 5
+each = "hit"
+a_minute = 30
+
+[[skill]]
+item = "skills/desert-eagle"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; the weapon lies at the Ocean Docks"
+note = "A car takes about five hits before it burns. Then step back until the garage door has closed: the car is whole again."
+gain = 3
+each = "hit"
+a_minute = 12
+
+[[skill]]
+item = "skills/shotgun"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car from close by"
+place = "best in your garage at the Johnson house; Ammu-Nation sells the weapon"
+note = "Each of the 15 pellets that hits counts. A car takes about five shots before it burns."
+gain = 9
+each = "shot"
+a_minute = 9
+after = ["missions_los_santos/doberman"]
+
+[[skill]]
+item = "skills/sawn-off-shotgun"
+group = "Weapons"
+good_for = "aiming, range and speed; one in each hand as a hitman"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car from close by"
+place = "best in your garage at the Johnson house; the weapon lies in East Los Santos"
+note = "Each of the 15 pellets that hits counts. A car takes about five shots before it burns."
+gain = 6.75
+each = "shot"
+a_minute = 9
+
+[[skill]]
+item = "skills/combat-shotgun"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car from close by"
+place = "best in a garage of your own; the weapon lies in Las Venturas"
+note = "Each of the 8 pellets that hits counts. A car takes about six shots before it burns."
+gain = 4.8
+each = "shot"
+a_minute = 11
+after = ["missions_san_fierro/yay-ka-boom-boom"]
+
+[[skill]]
+item = "skills/micro-smg"
+group = "Weapons"
+good_for = "aiming, range and speed, with the Tec-9 too; one in each hand as a hitman"
+ranks = [{ at = 50, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car, or out of a car in passing"
+place = "best in your garage at the Johnson house; the weapon lies in Ganton"
+note = "A car takes about 37 hits before it burns. Then step back until the garage door has closed: the car is whole again."
+gain = 0.4
+each = "hit"
+a_minute = 75
+
+[[skill]]
+item = "skills/smg"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 250, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; the weapon lies in El Corona"
+note = "A car takes about 30 hits before it burns. Then step back until the garage door has closed: the car is whole again."
+gain = 1.5
+each = "hit"
+a_minute = 60
+
+[[skill]]
+item = "skills/ak-47"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; the weapon lies in Mulholland"
+note = "A car takes about 25 hits before it burns. Then step back until the garage door has closed: the car is whole again."
+gain = 3
+each = "hit"
+a_minute = 40
+
+[[skill]]
+item = "skills/m4"
+group = "Weapons"
+good_for = "aiming, range and speed"
+ranks = [{ at = 200, name = "Gangster" }, { at = 999, name = "Hitman" }]
+
+[[skill.way]]
+do = "Shoot at a parked car"
+place = "best in your garage at the Johnson house; the weapon lies at the airport of Los Santos"
+note = "A car takes about 25 hits before it burns. Then step back until the garage door has closed: the car is whole again."
+gain = 2
+each = "hit"
+a_minute = 40

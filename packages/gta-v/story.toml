@@ -1349,6 +1349,23 @@ items = ["optional-jobs/ojdg5"]
 after = ["optional-jobs/ojdg4"]
 until = ["event/trevor-gone"]
 
+# ------
+# Skills
+# ------
+# As soon as each of the three can walk about freely. `skills.toml` holds the ways to train.
+
+[[available]]
+items = ["skills/michael-*"]
+after = ["missions/m_arm3"]
+
+[[available]]
+items = ["skills/franklin-*"]
+after = ["missions/m_arm1"]
+
+[[available]]
+items = ["skills/trevor-*"]
+after = ["missions/m_trv1"]
+
 # --------------
 # Things to find
 # --------------

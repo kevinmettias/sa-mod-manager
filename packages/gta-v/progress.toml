@@ -704,6 +704,39 @@ item = [
     { id = "property-bar-strip-club", name = "Vanilla Unicorn" },
 ]
 
+# The eight bars of each character in the pause menu. `skills.toml` says how to
+# train them, and how long it takes.
+[[category]]
+id = "skills"
+name = "Skills at the maximum (not counted by the game)"
+mark = { done = 100, undone = 99 }
+item = [
+    { id = "michael-special-ability", name = "Michael: special ability", state = { field = "michael.special_ability", at_least = 100 } },
+    { id = "michael-stamina", name = "Michael: stamina", state = { field = "michael.stamina", at_least = 100 } },
+    { id = "michael-strength", name = "Michael: strength", state = { field = "michael.strength", at_least = 100 } },
+    { id = "michael-lung-capacity", name = "Michael: lung capacity", state = { field = "michael.lung_capacity", at_least = 100 } },
+    { id = "michael-driving", name = "Michael: driving", state = { field = "michael.driving", at_least = 100 } },
+    { id = "michael-flying", name = "Michael: flying", state = { field = "michael.flying", at_least = 100 } },
+    { id = "michael-shooting", name = "Michael: shooting", state = { field = "michael.shooting", at_least = 100 } },
+    { id = "michael-stealth", name = "Michael: stealth", state = { field = "michael.stealth", at_least = 100 } },
+    { id = "franklin-special-ability", name = "Franklin: special ability", state = { field = "franklin.special_ability", at_least = 100 } },
+    { id = "franklin-stamina", name = "Franklin: stamina", state = { field = "franklin.stamina", at_least = 100 } },
+    { id = "franklin-strength", name = "Franklin: strength", state = { field = "franklin.strength", at_least = 100 } },
+    { id = "franklin-lung-capacity", name = "Franklin: lung capacity", state = { field = "franklin.lung_capacity", at_least = 100 } },
+    { id = "franklin-driving", name = "Franklin: driving", state = { field = "franklin.driving", at_least = 100 } },
+    { id = "franklin-flying", name = "Franklin: flying", state = { field = "franklin.flying", at_least = 100 } },
+    { id = "franklin-shooting", name = "Franklin: shooting", state = { field = "franklin.shooting", at_least = 100 } },
+    { id = "franklin-stealth", name = "Franklin: stealth", state = { field = "franklin.stealth", at_least = 100 } },
+    { id = "trevor-special-ability", name = "Trevor: special ability", state = { field = "trevor.special_ability", at_least = 100 } },
+    { id = "trevor-stamina", name = "Trevor: stamina", state = { field = "trevor.stamina", at_least = 100 } },
+    { id = "trevor-strength", name = "Trevor: strength", state = { field = "trevor.strength", at_least = 100 } },
+    { id = "trevor-lung-capacity", name = "Trevor: lung capacity", state = { field = "trevor.lung_capacity", at_least = 100 } },
+    { id = "trevor-driving", name = "Trevor: driving", state = { field = "trevor.driving", at_least = 100 } },
+    { id = "trevor-flying", name = "Trevor: flying", state = { field = "trevor.flying", at_least = 100 } },
+    { id = "trevor-shooting", name = "Trevor: shooting", state = { field = "trevor.shooting", at_least = 100 } },
+    { id = "trevor-stealth", name = "Trevor: stealth", state = { field = "trevor.stealth", at_least = 100 } },
+]
+
 [[category]]
 id = "peyote-plants"
 name = "Peyote plants (not counted by the game)"

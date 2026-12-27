@@ -10,6 +10,7 @@ use super::game_gain::{Adds, AddsSchema, check_points};
 use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
+use super::skills::Skills;
 use super::story::Story;
 
 /// Optional numeric category weight.
@@ -103,6 +104,8 @@ pub struct ProgressLayout
     pub(super) game_percents: Vec<GamePercent>,
     /// When the items can be done, in a package that has a `story.toml`.
     pub(super) story: Option<Story>,
+    /// How to train the skills, in a package that has a `skills.toml`.
+    pub(super) skills: Option<Skills>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +243,7 @@ pub fn parse_progress_with_codecs(
         mark_note: parsed.mark_note,
         game_percents,
         story: None,
+        skills: None,
     };
     layout.use_game_percent(first);
     return Ok(layout);
