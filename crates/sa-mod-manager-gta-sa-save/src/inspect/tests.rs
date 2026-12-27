@@ -34,10 +34,10 @@ impl<Unwrapped> FixtureValue<Unwrapped> for Option<Unwrapped>
 
 /// Fixture values: the save under judgment is what these name.
 const SAMPLE_MONEY: i32 = 123_456;
-const SAMPLE_MISSIONS: u32 = 41;
+const SAMPLE_POINTS: u16 = 41;
 const EDITED_MONEY: i32 = 654_321;
 const BROKEN_MONEY: i32 = 1_000;
-const BROKEN_MISSIONS: u32 = 1;
+const BROKEN_POINTS: u16 = 1;
 const SAMPLE_SLOT: u8 = 2;
 /// The name and money edits the fixture makes.
 const EXPECTED_EDIT_CHANGES: usize = 2;
@@ -52,7 +52,7 @@ fn edits_a_checksum_valid_save_into_a_verified_derived_file()
     ));
     fs::create_dir_all(&root).fixture("fixture");
     let source = root.join("GTASAsf2.b");
-    let original = sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
+    let original = sample_save_bytes(SAMPLE_MONEY, SAMPLE_POINTS);
     fs::write(&source, &original).fixture("write save");
 
     let mut document = open_save_document(&source).fixture("open");
@@ -79,7 +79,7 @@ fn edits_a_checksum_valid_save_into_a_verified_derived_file()
     assert!(derived.checksum_ok);
     assert_eq!(derived.save_name.as_deref(), Some("After the heist"));
     assert_eq!(derived.money, Some(i64::from(EDITED_MONEY)));
-    assert_eq!(derived.mission_count, Some(SAMPLE_MISSIONS));
+    assert_eq!(derived.completed, Some(sample_save_completed(SAMPLE_POINTS)));
     assert_ne!(report.source_sha256, report.output_sha256);
 
     // A second write to the same derived path refuses to clobber it.
@@ -96,7 +96,7 @@ fn edits_a_checksum_valid_save_into_a_verified_derived_file()
 
     // Editing refuses a save whose fixed block-1 framing is wrong, even if
     // a marker scan could still find a later player-info candidate.
-    let mut broken = sample_save_bytes(BROKEN_MONEY, BROKEN_MISSIONS);
+    let mut broken = sample_save_bytes(BROKEN_MONEY, BROKEN_POINTS);
     *broken.get_mut(BLOCK_1_MARKER).fixture("the block 1 marker") = b'X';
     rewrite_checksum(&mut broken);
     let broken_path = root.join("broken.b");
@@ -107,7 +107,7 @@ fn edits_a_checksum_valid_save_into_a_verified_derived_file()
 }
 
 #[test]
-fn reads_money_missions_and_checksum()
+fn reads_money_percentage_and_checksum()
 {
     let root = std::env::temp_dir().join(format!(
         "sa-mod-manager-save-inspect-{}-{}",
@@ -116,7 +116,7 @@ fn reads_money_missions_and_checksum()
     ));
     fs::create_dir_all(&root).fixture("fixture");
     let path = root.join("GTASAsf2.b");
-    let sample_save_value = sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
+    let sample_save_value = sample_save_bytes(SAMPLE_MONEY, SAMPLE_POINTS);
     fs::write(&path, sample_save_value).fixture("write save");
     let info = inspect_save_file(&path).fixture("inspect");
     assert!(info.checksum_ok);
@@ -124,7 +124,7 @@ fn reads_money_missions_and_checksum()
     assert_eq!(info.version, 1);
     assert_eq!(info.save_name.as_deref(), Some("TEST"));
     assert_eq!(info.money, Some(i64::from(SAMPLE_MONEY)));
-    assert_eq!(info.mission_count, Some(SAMPLE_MISSIONS));
+    assert_eq!(info.completed, Some(sample_save_completed(SAMPLE_POINTS)));
     assert!(info.block_markers >= CANONICAL_BLOCK_COUNT);
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

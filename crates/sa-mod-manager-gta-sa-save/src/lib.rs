@@ -17,7 +17,7 @@ pub use self::editor::copy::copy_state_bytes;
 pub use self::inspect::{
     SaSaveDocument, SaSaveEditReport, SaSaveInfo, SaveMetadata, inspect_save_file,
     inspect_save_file_bytes, inspect_save_metadata, inspect_save_metadata_bytes,
-    open_save_document, open_save_document_bytes, sample_save_bytes,
+    open_save_document, open_save_document_bytes, sample_save_bytes, sample_save_completed,
 };
 
 /// Apply address edits to parsed save bytes, refreshing the checksum.

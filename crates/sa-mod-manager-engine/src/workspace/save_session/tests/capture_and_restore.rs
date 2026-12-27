@@ -134,7 +134,7 @@ fn session_diff_reports_semantic_progress()
     // Save details come from the plugin of the game installed at the root.
     fs::write(root.join("gta_sa.exe"), b"exe").fixture("write the game");
         let sample_save_bytes_value_6 =
-        super::super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
+        super::super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_POINTS);
     fs::write(
         live.join("GTASAsf1.b"),sample_save_bytes_value_6,
     )
@@ -157,7 +157,7 @@ fn session_diff_reports_semantic_progress()
     })
     .fixture("begin");
         let sample_save_bytes_value_5 =
-        super::super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
+        super::super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_POINTS);
     fs::write(
         live.join("GTASAsf1.b"),sample_save_bytes_value_5,
     )
@@ -173,8 +173,8 @@ fn session_diff_reports_semantic_progress()
         Some(&i64::from(NEW_MONEY).into())
     );
     assert_eq!(
-        diff.to_save.as_ref().and_then(|save| return save.facts.get("missions")),
-        Some(&NEW_MISSIONS.into())
+        diff.to_save.as_ref().and_then(|save| return save.facts.get("completed")),
+        Some(&super::super::super::save_inspect::sample_save_completed(NEW_POINTS).into())
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

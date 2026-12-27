@@ -16,9 +16,9 @@ mod edited_set;
 /// Fixture values: the save session under judgment is what these name.
 const SAMPLE_ROOT_COUNT: usize = 2;
 const OLD_MONEY: i32 = 100;
-const OLD_MISSIONS: u32 = 5;
+const OLD_POINTS: u16 = 5;
 const NEW_MONEY: i32 = 200;
-const NEW_MISSIONS: u32 = 6;
+const NEW_POINTS: u16 = 6;
 const SAMPLE_MTIME_AGE_SECS: u64 = 700;
 use super::super::save_sets::{
     NewSaveSetSource, create_save_set,

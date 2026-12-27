@@ -1,6 +1,6 @@
 //! Read-only inspection of a save file into reported fields and the metadata a save revision carries.
 
-use super::{Serialize, Deserialize, Path, AppError, ErrorContext, fs, SA_SAVE_MAX_BYTES, SA_SAVE_BYTES, SA_CHECKSUM_OFFSET, u32_at, block_payload_offsets, U32_BYTES, SA_NAME_BYTES, MISSION_COUNT_OFFSET, ON_MISSION_ADDRESS_OFFSET, BLOCK_15_INDEX, BLOCK_15_SIZE, additive_checksum};
+use super::{Serialize, Deserialize, Path, AppError, ErrorContext, fs, SA_SAVE_MAX_BYTES, SA_SAVE_BYTES, SA_CHECKSUM_OFFSET, u32_at, block_payload_offsets, U32_BYTES, SA_NAME_BYTES, ON_MISSION_ADDRESS_OFFSET, STATS_BLOCK_INDEX, BLOCK_15_INDEX, BLOCK_15_SIZE, additive_checksum};
 
 /// The semantic fields worth carrying on a save revision.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -13,7 +13,7 @@ pub struct SaveMetadata
     #[serde(skip_serializing_if = "Option::is_none")]
     pub money: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub missions: Option<u32>,
+    pub completed: Option<String>,
     pub checksum_ok: bool,
 }
 
@@ -32,7 +32,7 @@ pub struct SaSaveInfo
     #[serde(skip_serializing_if = "Option::is_none")]
     pub money: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub mission_count: Option<u32>,
+    pub completed: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub on_mission_address: Option<u32>,
     /// Why the parsed values can be trusted (or not).
@@ -104,7 +104,6 @@ pub fn inspect_save_file_bytes(
 
     // Block 1: skip the variable global-variable area to reach the script
     // section whose offsets the format documents.
-    let mut mission_count = None;
     let mut on_mission_address = None;
     if let Some(block_1) = payloads.get(1)
     {
@@ -115,7 +114,6 @@ pub fn inspect_save_file_bytes(
                 .and_then(|payload| payload.get(U32_BYTES..))
                 .and_then(|globals| globals.get(global_bytes as usize..))
                 .unwrap_or_default();
-            mission_count = u32_at(section, MISSION_COUNT_OFFSET);
             on_mission_address = u32_at(section, ON_MISSION_ADDRESS_OFFSET);
         }
     }
@@ -149,10 +147,25 @@ pub fn inspect_save_file_bytes(
         version,
         save_name,
         money,
-        mission_count,
+        completed: payloads.get(STATS_BLOCK_INDEX).and_then(|start| return completed_at(&bytes, *start)),
         on_mission_address,
         confidence,
     });
+}
+
+/// The game's own percentage, as the statistics screen works it out: progress
+/// made of the total, the first two statistics.
+fn completed_at(bytes: &[u8], stats: usize) -> Option<String>
+{
+    let made = f32::from_bits(u32_at(bytes, stats)?);
+    let total = f32::from_bits(u32_at(bytes, stats.checked_add(U32_BYTES)?)?);
+    let percent = made / total * 100.0;
+    return (percent.is_finite() && percent >= 0.0).then(|| return percent_text(percent.min(100.0)));
+}
+
+pub(super) fn percent_text(percent: f32) -> String
+{
+    return format!("{percent:.2}%");
 }
 
 /// The save name in block 0's payload, after its version dword and up to its
@@ -205,7 +218,7 @@ pub fn inspect_save_metadata_bytes(
         slot: info.slot,
         name: info.save_name,
         money: info.money,
-        missions: info.mission_count,
+        completed: info.completed,
         checksum_ok: info.checksum_ok,
     });
 }

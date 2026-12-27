@@ -46,7 +46,7 @@ pub struct SaveInfo
 }
 
 #[cfg(test)]
-pub(crate) use sa_mod_manager_gta_sa_save::sample_save_bytes;
+pub(crate) use sa_mod_manager_gta_sa_save::{sample_save_bytes, sample_save_completed};
 
 #[derive(Clone, Debug, Serialize, serde::Deserialize)]
 pub struct DerivedSaveReport

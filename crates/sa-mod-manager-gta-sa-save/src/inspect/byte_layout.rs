@@ -29,6 +29,9 @@ pub(super) const BLOCK_15_INDEX: usize = 15;
 
 pub(super) const BLOCK_15_SIZE: u32 = 0x28;
 
+/// The statistics follow the player.
+pub(super) const STATS_BLOCK_INDEX: usize = 16;
+
 /// Block 15's payload opens with its size dword and then the money value.
 pub(super) const BLOCK_15_HEADER_BYTES: usize = 2 * U32_BYTES;
 
@@ -44,14 +47,10 @@ pub(super) const ON_MISSION_ADDRESS_OFFSET: usize = 0x0578;
 
 pub(super) const ON_MISSION_ADDRESS_END: usize = ON_MISSION_ADDRESS_OFFSET + U32_BYTES;
 
-pub(super) const MISSION_COUNT_OFFSET: usize = 0x08FA;
-
-pub(super) const MISSION_COUNT_END: usize = MISSION_COUNT_OFFSET + U32_BYTES;
-
 /// Blocks 2..14 carry an empty eight-byte payload in the canonical framing.
 pub(super) const EMPTY_BLOCK_PAYLOAD_BYTES: usize = 8;
 
 /// Fixed marker count a canonical save carries (header, script, 13 empties,
-/// player info).
+/// player info, statistics).
 #[cfg(test)]
-pub(super) const CANONICAL_BLOCK_COUNT: usize = 16;
+pub(super) const CANONICAL_BLOCK_COUNT: usize = 17;

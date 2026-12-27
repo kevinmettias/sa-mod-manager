@@ -3,11 +3,11 @@ use super::super::transaction::process_start_ticks;
 
 /// Fixture values: the runtime capture under judgment is what these name.
 const FIRST_MONEY: i32 = 11_000;
-const FIRST_MISSIONS: u32 = 5;
+const FIRST_POINTS: u16 = 5;
 const SECOND_MONEY: i32 = 9_000;
-const SECOND_MISSIONS: u32 = 3;
+const SECOND_POINTS: u16 = 3;
 const THIRD_MONEY: i32 = 9_500;
-const THIRD_MISSIONS: u32 = 4;
+const THIRD_POINTS: u16 = 4;
 
 #[test]
 fn refuses_a_stale_or_incapable_bridge()
@@ -91,7 +91,7 @@ fn a_cooperative_hook_serves_a_capture_request()
     let live = root.join("live");
     fs::create_dir_all(&live).fixture("live");
         let sample_save_bytes_value_4 =
-        super::super::save_inspect::sample_save_bytes(FIRST_MONEY, FIRST_MISSIONS);
+        super::super::save_inspect::sample_save_bytes(FIRST_MONEY, FIRST_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value_4,
     )
@@ -142,7 +142,7 @@ fn requests_and_ingests_a_runtime_capture_from_its_own_staging_directory()
     let live = root.join("live");
     fs::create_dir_all(&live).fixture("live");
         let sample_save_bytes_value_3 =
-        super::super::save_inspect::sample_save_bytes(SECOND_MONEY, SECOND_MISSIONS);
+        super::super::save_inspect::sample_save_bytes(SECOND_MONEY, SECOND_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value_3,
     )
@@ -164,7 +164,7 @@ fn requests_and_ingests_a_runtime_capture_from_its_own_staging_directory()
             .fixture("request");
     let staging = PathBuf::from(&report.request.artifact_root);
         let sample_save_bytes_value_2 =
-        super::super::save_inspect::sample_save_bytes(THIRD_MONEY, THIRD_MISSIONS);
+        super::super::save_inspect::sample_save_bytes(THIRD_MONEY, THIRD_POINTS);
     fs::write(
         staging.join("GTASAsf2.b"),sample_save_bytes_value_2,
     )

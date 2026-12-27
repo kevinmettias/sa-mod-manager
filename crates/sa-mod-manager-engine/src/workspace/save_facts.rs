@@ -4,7 +4,7 @@
 use crate::prelude::{BTreeMap, Serialize};
 use serde_json::Value;
 
-/// Named values of a save, such as `money` or `missions`. A stored save set
+/// Named values of a save, such as `money` or `completed`. A stored save set
 /// keeps them beside the save's name and slot.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, serde::Deserialize)]
 #[serde(transparent)]
@@ -34,7 +34,7 @@ impl SaveFacts
             .collect();
     }
 
-    /// The facts on one line: `missions 3, money 1200`.
+    /// The facts on one line: `completed 3%, money 1200`.
     pub fn summary(&self) -> String
     {
         let shown: Vec<String> =
@@ -66,7 +66,7 @@ impl SaveFacts
             .collect();
     }
 
-    /// [`Self::beside`] on one line: `missions 3 -> 4, money 1200 -> 900`.
+    /// [`Self::beside`] on one line: `completed 3% -> 4%, money 1200 -> 900`.
     pub fn progress(&self, later: &Self) -> String
     {
         let shown: Vec<String> = self

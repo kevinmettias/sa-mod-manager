@@ -5,7 +5,7 @@ use super::*;
 
 pub(super) const SAMPLE_MONEY: i32 = 5_000;
 
-pub(super) const SAMPLE_MISSIONS: u32 = 12;
+pub(super) const SAMPLE_POINTS: u16 = 12;
 
 pub(super) const SAMPLE_SLOT: u8 = 2;
 
@@ -117,7 +117,7 @@ fn captures_semantic_metadata_from_a_valid_save()
     let live = root.join("live");
     fs::create_dir_all(&live).fixture("live");
         let sample_save_bytes_value_9 =
-        super::super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
+        super::super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value_9,
     )
@@ -137,7 +137,7 @@ fn captures_semantic_metadata_from_a_valid_save()
         .fixture("save metadata");
     assert!(metadata.checksum_ok);
     assert_eq!(metadata.facts.get("money"), Some(&i64::from(SAMPLE_MONEY).into()));
-    assert_eq!(metadata.facts.get("missions"), Some(&SAMPLE_MISSIONS.into()));
+    assert_eq!(metadata.facts.get("completed"), Some(&super::super::super::save_inspect::sample_save_completed(SAMPLE_POINTS).into()));
     assert_eq!(metadata.slot, Some(SAMPLE_SLOT));
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

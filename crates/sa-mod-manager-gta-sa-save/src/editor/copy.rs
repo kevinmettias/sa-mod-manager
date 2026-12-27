@@ -138,9 +138,7 @@ pub fn copy_state(
         }
         if matched == 0
         {
-            notes.push(format!(
-                "address prefix `{prefix}` matched no named field"
-            ));
+            return Err(unknown_prefix(prefix));
         }
     }
     if !edits.is_empty()
@@ -273,7 +271,7 @@ pub fn copy_state_bytes(
         }
         if matched == 0
         {
-            notes.push(format!("address prefix `{prefix}` matched no named field"));
+            return Err(unknown_prefix(prefix));
         }
     }
     if !edits.is_empty()
@@ -293,6 +291,13 @@ pub fn copy_state_bytes(
     }
     notes.extend(reparsed.notes);
     return Ok((edited, copied, notes));
+}
+
+fn unknown_prefix(prefix: &str) -> AppError
+{
+    return AppError::Usage(format!(
+        "the source has no field `{prefix}`, so nothing was written; `saves dump` shows its fields, and `player` stands for all that start with `player.`"
+    ));
 }
 
 /// Rebuild the save block by block with the selected source payloads, then

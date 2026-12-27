@@ -5,11 +5,11 @@ use super::*;
 
 pub(super) const OLD_MONEY: i32 = 100;
 
-pub(super) const OLD_MISSIONS: u32 = 5;
+pub(super) const OLD_POINTS: u16 = 5;
 
 pub(super) const NEW_MONEY: i32 = 200;
 
-pub(super) const NEW_MISSIONS: u32 = 6;
+pub(super) const NEW_POINTS: u16 = 6;
 
 #[cfg(test)]
 #[test]
@@ -21,7 +21,7 @@ fn diff_reports_semantic_save_progress()
     let live = root.join("live");
     fs::create_dir_all(&live).fixture("live");
         let sample_save_bytes_value_8 =
-        super::super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_MISSIONS);
+        super::super::super::save_inspect::sample_save_bytes(OLD_MONEY, OLD_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value_8,
     )
@@ -39,7 +39,7 @@ fn diff_reports_semantic_save_progress()
         .id
         .clone();
         let sample_save_bytes_value_7 =
-        super::super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_MISSIONS);
+        super::super::super::save_inspect::sample_save_bytes(NEW_MONEY, NEW_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value_7,
     )
@@ -61,8 +61,8 @@ fn diff_reports_semantic_save_progress()
     );
     assert_eq!(diff.to_save.as_ref().and_then(|save| return save.facts.get("money")), Some(&i64::from(NEW_MONEY).into()));
     assert_eq!(
-        diff.to_save.as_ref().and_then(|save| return save.facts.get("missions")),
-        Some(&NEW_MISSIONS.into())
+        diff.to_save.as_ref().and_then(|save| return save.facts.get("completed")),
+        Some(&super::super::super::save_inspect::sample_save_completed(NEW_POINTS).into())
     );
     fs::remove_dir_all(&root).fixture("remove fixture");
 }

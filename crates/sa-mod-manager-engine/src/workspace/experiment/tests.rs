@@ -4,7 +4,7 @@ use super::results::ExperimentOutcome;
 /// Fixture values: the experiment under judgment is what these name.
 const SECONDS_PER_HOUR: u64 = 3600;
 const SAMPLE_MONEY: i32 = 7_500;
-const SAMPLE_MISSIONS: u32 = 9;
+const SAMPLE_POINTS: u16 = 9;
 
 // scope: allow: the counter only makes generated names unique within this process and carries no other state
 static NEXT_FIXTURE: std::sync::atomic::AtomicU64 =
@@ -191,7 +191,7 @@ fn record_includes_external_artifacts_linked_to_the_active_revision()
     let live = root.join("live-saves");
     fs::create_dir_all(&live).fixture("live saves");
         let sample_save_bytes_value =
-        super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_MISSIONS);
+        super::super::save_inspect::sample_save_bytes(SAMPLE_MONEY, SAMPLE_POINTS);
     fs::write(
         live.join("GTASAsf2.b"),sample_save_bytes_value,
     )
@@ -253,7 +253,7 @@ fn record_includes_external_artifacts_linked_to_the_active_revision()
     assert!(bundle.manifest_digest.starts_with("sha256:"));
     let save = set.save.fixture("semantic save metadata");
     assert_eq!(save.facts.get("money"), Some(&i64::from(SAMPLE_MONEY).into()));
-    assert_eq!(save.facts.get("missions"), Some(&SAMPLE_MISSIONS.into()));
+    assert_eq!(save.facts.get("completed"), Some(&super::super::save_inspect::sample_save_completed(SAMPLE_POINTS).into()));
 
     // An artifact edited after linking no longer matches its recorded hash;
     // verify must catch it even though the record's digest is unchanged.
