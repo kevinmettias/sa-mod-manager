@@ -5,7 +5,7 @@ use eframe::egui;
 use super::super::super::window::{
     PendingRunStatus, ManagerWindow,
 };
-use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{ListLine, fold_card, titled_card, told};
 use crate::theme::colors;
 
@@ -28,17 +28,6 @@ impl ManagerWindow
     {
         let runs: Vec<_> = self.pending_runs.iter().cloned().chain(self.untracked_pending_run()).collect();
         titled_card(ui, Icon::Remove, "Files of earlier runs", |ui| {
-            if runs.is_empty()
-            {
-                ui.horizontal(|ui| {
-                    if icon_button(ui, Icon::Reload, "Look again").clicked()
-                    {
-                        self.refresh_pending_runs();
-                    }
-                    ui.label(crate::theme::muted(ui, "No run left files of mods in the game folder."));
-                });
-                return;
-            }
             told(ui, "These runs left files of mods in the game folder. Those of a game that has ended can be taken out; a running game keeps its own.");
             let colors = colors(ui);
             for record in runs
@@ -80,6 +69,18 @@ impl ManagerWindow
                     self.refresh_pending_runs();
                 }
             });
+        });
+    }
+
+    /// That no run left anything, as a line among the others about the game folder.
+    pub(in crate::views) fn no_pending_runs(&mut self, ui: &mut egui::Ui)
+    {
+        fold_card(Icon::Remove, "Files of earlier runs", "None are left in the game folder").show(ui, |ui| {
+            told(ui, "The files of the mods are taken out when the game ends. Where that did not happen, the run is listed here with the way to clean it up.");
+            if labeled_button(ui, Icon::Reload, "Look again", Weight::Plain).clicked()
+            {
+                self.refresh_pending_runs();
+            }
         });
     }
 

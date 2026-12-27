@@ -13,7 +13,7 @@ use super::search_field::search_field;
 use super::super::window::{ModTelemetry, ManagerWindow, TelemetryEvent};
 use crate::theme::{self, colors};
 
-mod run_chart;
+pub(super) mod run_chart;
 
 const SEARCH_WIDTH: f32 = 280.0;
 
@@ -80,7 +80,7 @@ impl ManagerWindow
             }
         });
         self.telemetry_figures(ui);
-        self::run_chart::run_chart(ui, &self.telemetry.runs);
+        self::run_chart::run_chart(ui, "How long you played", 0.0, &self.telemetry.runs);
         ui.horizontal_wrapped(|ui| {
             search_field(ui, &mut self.telemetry_search, SEARCH_WIDTH, ["Search the telemetry", "Search"]);
             choice(ui, &mut self.filters.telemetry_kind, "all".to_string(), "All", None);

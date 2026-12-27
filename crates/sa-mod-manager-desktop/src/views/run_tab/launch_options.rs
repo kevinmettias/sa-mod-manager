@@ -1,17 +1,14 @@
-//! The head of the Play page with the state of the profile, and how the next
-//! launch of it is done.
+//! How the next launch of the profile is done.
 
 use eframe::egui;
 use crate::views::switch::switch_line;
 use super::super::super::window::{
     LaunchSaveSet, ManagerWindow,
 };
-use super::super::super::widgets::selected_profile_entries;
 use super::super::chips::choice;
 use super::super::icons::Icon;
-use super::super::page_parts::{Figure, figure_tiles, page_head, picker, titled_card, told};
-use super::{readiness_label, DeploymentMode};
-use crate::theme::colors;
+use super::super::page_parts::{picker, titled_card, told};
+use super::DeploymentMode;
 
 /// The names of the options stand in a column this wide.
 const OPTION_NAME: f32 = 110.0;
@@ -50,21 +47,6 @@ fn option_line(ui: &mut egui::Ui, name: &str, draw: impl FnOnce(&mut egui::Ui))
 
 impl ManagerWindow
 {
-    pub(in crate::views) fn run_panel_head(&mut self, ui: &mut egui::Ui)
-    {
-        let enabled = selected_profile_entries(&self.state, &self.selected_profile).iter().filter(|entry| return entry.enabled).count();
-        let profile = self.profile_label(&self.selected_profile);
-        let is_clean = self.pending_runs.is_empty();
-        let warning = colors(ui).warning;
-        page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
-        figure_tiles(ui, &[
-            Figure::new("Profile", profile),
-            Figure::new("Enabled mods", enabled),
-            Figure::new("Clean-up", if is_clean { "Nothing to do" } else { "Needed" }).colored_if(!is_clean, warning),
-            Figure::new("State", readiness_label(self)).colored_if(readiness_label(self) != "Ready", warning),
-        ]);
-    }
-
     pub(in crate::views) fn run_panel_launch_options(&mut self, ui: &mut egui::Ui)
     {
         let previous = self.deployment_mode();

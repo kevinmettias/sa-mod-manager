@@ -3,9 +3,10 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::page_columns::{PageColumn, page_columns};
-use super::page_parts::card_group;
+use super::page_parts::{card_group, page_head};
+use super::telemetry_tab::run_chart::run_chart;
 use super::super::window::ManagerWindow;
-use super::{CowStatus, human_bytes, LAUNCH_ARGS_FIELD_WIDTH, BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, list_profile_patches, COMPACT_FIELD_WIDTH, PresetDifference, PresetValueAt, ANALYSIS_NOTES_MAX_HEIGHT, readiness_label, DeploymentMode, vfs_provider_status};
+use super::{CowStatus, human_bytes, LAUNCH_ARGS_FIELD_WIDTH, BTreeSet, WIDE_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, list_profile_patches, COMPACT_FIELD_WIDTH, PresetDifference, PresetValueAt, ANALYSIS_NOTES_MAX_HEIGHT, DeploymentMode, vfs_provider_status};
 
 mod environment;
 mod skipped_files;
@@ -35,7 +36,9 @@ impl ManagerWindow
     pub(crate) fn run_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        self.run_panel_head(ui);
+        let top = ui.cursor().top();
+        page_head(ui, "Play", "How the selected profile is launched, and which of its files take part", |_| {});
+        self.next_step_card(ui);
         if !self.pending_runs.is_empty()
         {
             self.run_panel_pending_runs(ui);
@@ -61,6 +64,10 @@ impl ManagerWindow
                 });
             }),
         ]);
+        let of_this: Vec<_> = self.telemetry.runs.iter().filter(|run| return run.profile == self.selected_profile).cloned().collect();
+        // Measured from the top of the page, so that scrolling changes nothing.
+        let room = ui.clip_rect().height() - (ui.cursor().top() - top) - CARD_GAP;
+        run_chart(ui, &format!("How long you played {}", self.profile_label(&self.selected_profile)), room, &of_this);
     }
 
     fn what_is_in_the_folder(&mut self, ui: &mut egui::Ui)
@@ -68,10 +75,10 @@ impl ManagerWindow
         card_group(ui, "In the game folder", |ui| {
             self.run_panel_infrastructure(ui);
             self.overwrite_panel(ui);
+            if self.pending_runs.is_empty()
+            {
+                self.no_pending_runs(ui);
+            }
         });
-        if self.pending_runs.is_empty()
-        {
-            self.run_panel_pending_runs(ui);
-        }
     }
 }

@@ -121,8 +121,8 @@ impl ManagerWindow
         titled_card(ui, Icon::Check, "Before you play", |ui| {
             told(ui, "Both only look and tell. Play checks again by itself and stops when something is in the way.");
             ui.horizontal(|ui| {
-                check_preflight = labeled_button(ui, Icon::Check, "Check preflight", Weight::Plain)
-                    .on_hover_text("Review package shapes and semantic compatibility before launching")
+                check_preflight = labeled_button(ui, Icon::Check, "Check for problems", Weight::Plain)
+                    .on_hover_text("Look at the shapes of the mods and at what does not go together, as the command `preflight` does")
                     .clicked();
                 if labeled_button(ui, Icon::Eye, "Preview changes", Weight::Plain)
                     .on_hover_text("Count files, sizes and overwritten destinations without writing")

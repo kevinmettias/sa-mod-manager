@@ -1,5 +1,5 @@
-//! The first card of the Overview: the one thing to do next, with the button
-//! that does it.
+//! The first card of the Overview and of the Play page: the one thing to do
+//! next, with the button that does it.
 
 use eframe::egui::{self, CornerRadius, Margin, Stroke, Vec2, vec2};
 use super::super::super::state::UiTab;
@@ -100,9 +100,11 @@ fn next_step(window: &ManagerWindow) -> NextStep
 
 impl ManagerWindow
 {
-    pub(super) fn next_step_card(&mut self, ui: &mut egui::Ui)
+    pub(in crate::views) fn next_step_card(&mut self, ui: &mut egui::Ui)
     {
-        let step = next_step(self);
+        let mut step = next_step(self);
+        // A page does not lead to itself.
+        step.other = step.other.filter(|(_, _, tab)| return *tab != self.tab);
         let colors = colors(ui);
         let frame = egui::Frame::new()
             .fill(theme::mixed(colors.surface, colors.accent, 0.09))

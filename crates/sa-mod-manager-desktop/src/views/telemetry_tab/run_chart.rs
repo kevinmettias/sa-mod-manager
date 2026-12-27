@@ -9,7 +9,11 @@ use super::super::local_datetime;
 use super::super::super::window::PlayedRun;
 use crate::theme::{self, colors};
 
+/// The least height of the bars with their days, and the most that still reads as one row.
 const CHART_HEIGHT: f32 = 132.0;
+const MOST_CHART_HEIGHT: f32 = 280.0;
+/// The title and the words above the bars, with the margins of the card.
+const AROUND_THE_CHART: f32 = 96.0;
 /// The room for the lengths at the left, and for the days below.
 const AXIS_WIDTH: f32 = 52.0;
 const DAYS_HEIGHT: f32 = 20.0;
@@ -53,14 +57,16 @@ fn in_all(runs: &[PlayedRun]) -> Option<String>
     return Some(format!("{} in all, {} at the longest", lasting(whole), lasting(longest)));
 }
 
-/// The card with a bar for each run, the last at the right.
-pub(super) fn run_chart(ui: &mut egui::Ui, runs: &[PlayedRun])
+/// The card with a bar for each run, the last at the right. It takes the height
+/// of `room` as far as that makes sense.
+pub(in crate::views) fn run_chart(ui: &mut egui::Ui, title: &str, room: f32, runs: &[PlayedRun])
 {
     let Some(in_all) = in_all(runs) else
     {
         return;
     };
-    titled_card(ui, Icon::Telemetry, "How long you played", |ui| {
+    let height = (room - AROUND_THE_CHART).clamp(CHART_HEIGHT, MOST_CHART_HEIGHT);
+    titled_card(ui, Icon::Telemetry, title, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 14.0;
             ui.label(theme::muted(ui, in_all));
@@ -70,8 +76,12 @@ pub(super) fn run_chart(ui: &mut egui::Ui, runs: &[PlayedRun])
             {
                 legend(ui, ended_badly, "ended badly");
             }
+            if runs.iter().any(|run| return run.lasted.is_none() && !run.has_failed)
+            {
+                legend(ui, colors(ui).faint, "length not known");
+            }
         });
-        let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), CHART_HEIGHT), Sense::hover());
+        let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         bars(ui, area, runs);
     });
 }
@@ -188,7 +198,7 @@ mod tests
         assert_eq!(in_all(&runs).as_deref(), Some("58 min in all, 58 min at the longest"));
         let context = egui::Context::default();
         let drawn = context.run(egui::RawInput::default(), |context| {
-            egui::CentralPanel::default().show(context, |ui| run_chart(ui, &runs));
+            egui::CentralPanel::default().show(context, |ui| run_chart(ui, "Runs", 0.0, &runs));
         });
         assert!(!drawn.shapes.is_empty());
     }
