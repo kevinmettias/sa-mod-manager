@@ -222,6 +222,13 @@ to = 0x39C75
   other bits of its bytes stay as they are.
 - An edit that finishes or undoes checklist items also moves the save's own total of
   them, the category's `verify_count`, by as many, unless the edit sets the total too.
+  What a `mark` writes along with an item, such as the entry that is counted and its
+  share of the game's percentage, goes with an edit of the item's own field as well.
+- The limits and the totals hold for the edits of a save plugin too: the bytes it
+  returns are read with the layout before they are written.
+- Nothing is written into a save folder while a session of any game plays in it, by
+  whichever command and whichever game that command is about.
+- A file of nothing but zeros is damaged, also where the checksum of zeros is 0.
 - An edit is refused for a field whose confidence is `inferred` or `unknown`. An
   accepted one is backed up, written with a new checksum, read again and verified.
 

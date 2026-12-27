@@ -2,6 +2,7 @@
 //! fits, what a field shows, changing fields and marking checklist items.
 
 pub mod beside;
+pub(crate) mod codec_edit;
 pub mod display;
 pub mod edit;
 pub mod marks;

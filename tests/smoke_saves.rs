@@ -576,3 +576,58 @@ fn a_package_preset_is_listed_and_written_with_single_edits_on_top()
     assert_eq!(fs::read(&sample).expect("read the save again"), original, "the opened save is left alone");
     fs::remove_dir_all(&root).expect("remove fixture");
 }
+
+#[test]
+fn a_blank_save_is_told_as_damaged_and_never_edited()
+{
+    let root = temp_root("blank-save");
+    let save = root.join(PLAYED_SAVE);
+    let sample = fs::read(repo_fixture(&["packages", "saints-row-2", "fixtures", "progress_fixture.bbsave"])).expect("read the sample");
+    fs::write(&save, vec![0_u8; sample.len()]).expect("write zeros");
+    let (save, copy) = (save.display().to_string(), root.join("copy.bbsave").display().to_string());
+    let (packages, config) = (repo_packages().display().to_string(), root.join("manager-config.json").display().to_string());
+    let environment = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let shown = run_with_env(&root, &["progress", &save], &environment);
+    assert!(String::from_utf8_lossy(&shown.stdout).contains("does not match its own checksum"));
+    for (arguments, expected) in [
+        (vec!["saves", "patch", &save, "--set", "player.cash=5"], "does not match its own checksum"),
+        (vec!["saves", "copy", &save, &save, "--address", "player", "--output", &copy], "`saves patch`"),
+    ]
+    {
+        let refused = run_failing_with_env(&root, &arguments, &environment);
+        let told = String::from_utf8_lossy(&refused.stderr).into_owned();
+        assert!(told.contains(expected), "{arguments:?}: {told}");
+    }
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
+#[test]
+fn no_command_writes_into_a_folder_a_session_plays_in()
+{
+    let set = PlayedSet::new("edit-while-played");
+    let elsewhere = set.root.join("elsewhere");
+    fs::create_dir_all(&elsewhere).expect("create a folder that is no game");
+    let folder = set.live.display().to_string();
+    set.run(&["saves", "session", "begin", "--set", "main", "--save-root", &folder]);
+    let save = set.live.join(PLAYED_SAVE);
+    let before = fs::read(&save).expect("the played save");
+    let live = save.display().to_string();
+    let slot = set.live.join("_1080803623019110006212121026104804.bbsave").display().to_string();
+    for (root, arguments) in [
+        (&set.game, vec!["saves", "patch", &live, "--set", "player.cash=5"]),
+        (&set.game, vec!["saves", "mark", &live, "--done", "cds"]),
+        (&set.game, vec!["saves", "patch", &live, "--set", "player.cash=5", "--output", &slot]),
+        // The folder is played in, whatever game the command is asked about.
+        (&elsewhere, vec!["saves", "patch", &live, "--set", "player.cash=5"]),
+    ]
+    {
+        let refused = run_failing_with_env(root, &arguments, &set.environment());
+        let told = String::from_utf8_lossy(&refused.stderr).into_owned();
+        assert!(told.contains("a session is running on"), "{arguments:?}: {told}");
+    }
+    assert_eq!(fs::read(&save).expect("the played save"), before, "the game's file is as it was");
+    let copy = elsewhere.join(PLAYED_SAVE).display().to_string();
+    set.run(&["saves", "patch", &live, "--set", "player.cash=5", "--output", &copy]);
+    set.run(&["saves", "session", "end"]);
+    fs::remove_dir_all(&set.root).expect("remove the fixture");
+}

@@ -131,7 +131,7 @@ mod prelude
         apply_readme_compat_heuristic, evaluate_all_game_compat, evaluate_mod_game_compat,
         refresh_game_version, ImportRequest, OptionSelection, RootRefresh, import_package_with_options,
         import_package_with_options_as, preview_import, preview_import_operation, init_state, inspect_game,
-        list_profiles, load_instances, discovery_roots, print_last_run, export_profile_bundle,
+        list_profiles, load_instances, print_last_run, export_profile_bundle,
         import_profile_bundle, BundleImportRequest, set_profile_launch_executable, set_profile_variant,
         register_installs, unregister_instance, resolve_instance_root, preflight_profile_verified,
         browse_packages, read_active_profile, read_mod_meta, remove_mod_from_profile_json, rename_profile,

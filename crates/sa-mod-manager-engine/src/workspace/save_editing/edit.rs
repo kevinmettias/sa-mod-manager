@@ -184,8 +184,14 @@ fn check_editable(field: &AnnotatedField) -> Result<EditBounds, AppError>
     return Ok(edit);
 }
 
+/// The limits of a value the package itself writes: those of its type.
+pub(super) fn any_value() -> EditBounds
+{
+    return EditBounds { min: None, max: None };
+}
+
 /// Put a new value into the field's bytes.
-fn write_field(
+pub(super) fn write_field(
     bytes: &mut [u8],
     field: &AnnotatedField,
     edit: &EditBounds,
@@ -220,7 +226,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
     {
         by_path.entry(field.path.as_str()).or_insert(field);
     }
-    let any = EditBounds { min: None, max: None };
+    let any = any_value();
     // Fields lie at offsets in the decoded bytes.
     let mut bytes = route.decode_bytes(original)?;
     let mut previous = Vec::new();
@@ -251,6 +257,23 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
         if previous.is_empty()
         {
             return Err(AppError::Usage("the save already says so; nothing was written".to_string()));
+        }
+    }
+    let mut notes = Vec::new();
+    if let (Some(progress), [_, ..]) = (&progress, edits)
+    {
+        match progress.linked_writes(&annotated, &route.interpret_decoded(&bytes)?)
+        {
+            Ok(writes) => for write in writes
+            {
+                let Some(field) = by_path.get(write.path.as_str()) else
+                {
+                    continue;
+                };
+                write_field(&mut bytes, field, &any, annotated.endian, &write.value)?;
+                previous.push((write.path, display_field(field)));
+            },
+            Err(reason) => notes.push(format!("only the field itself was changed, and not what belongs to it: {reason}")),
         }
     }
     if let Some(progress) = &progress
@@ -317,7 +340,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             new,
         });
     }
-    let mut notes = followed_notes(&outcome);
+    notes.extend(followed_notes(&outcome));
     if marks.iter().any(|mark| return mark.done)
     {
         notes.extend(progress.and_then(|progress| return progress.mark_note));
@@ -336,7 +359,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
 }
 
 /// A total with `change` added, in the form its field takes.
-fn moved_total(field: &AnnotatedField, change: i64) -> Result<String, AppError>
+pub(super) fn moved_total(field: &AnnotatedField, change: i64) -> Result<String, AppError>
 {
     let unfit = || return AppError::Usage(format!("the save's total `{}` cannot follow the edit", field.path));
     if let Some(total) = field.value.as_i64()

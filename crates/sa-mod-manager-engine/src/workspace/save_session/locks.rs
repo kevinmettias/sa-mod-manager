@@ -7,7 +7,7 @@ use super::super::transaction::{
     LockHolder, overlapping_lock, parse_lock,
     has_resource_overlap,
 };
-use super::{Path, read_session, AppError, fs, PathBuf, Duration, state_directory, SaveSession};
+use super::{SessionState, Path, read_session, AppError, fs, PathBuf, Duration, state_directory, SaveSession};
 
 /// Lock acquisition retries and the hash prefix that names a lock file.
 pub(super) const LOCK_RETRY_ATTEMPTS: usize = 2;
@@ -289,6 +289,33 @@ pub(super) fn other_user(game_root: &Path, session_id: &str, folders: &[&Path]) 
         .iter()
         .filter_map(|folder| return overlapping_lock(&lock_dir, folder, &session_state))
         .find(|holder| return holder.session_id != session_id);
+}
+
+/// Whether a session, of whichever game, plays in the folder a save lies in.
+pub(crate) fn is_in_play(save: &Path) -> bool
+{
+    if !are_the_persons_folders_in_use()
+    {
+        // The locks of a test lie in its own game folder.
+        return false;
+    }
+    let locks = crate::settings::manager_config_directory().map(|folder| return folder.join(ROOT_LOCK_DIRECTORY));
+    let folder = std::path::absolute(save).ok().and_then(|save| return save.parent().map(Path::to_path_buf));
+    let Some((locks, folder)) = locks.zip(folder) else
+    {
+        return false;
+    };
+    return overlapping_lock(&locks, &folder, &session_state).is_some_and(|holder| {
+        let is_played = read_session(&holder.game_root, &holder.session_id)
+            .is_ok_and(|session| return session.session_state() == Some(SessionState::Materialized) && !session.waiting);
+        // A lock on a folder further in says nothing about this one.
+        return is_played && is_inside_or_same(&normalized_resource(&folder), &normalized_resource(&holder.resource));
+    });
+}
+
+fn is_inside_or_same(folder: &str, locked: &str) -> bool
+{
+    return folder == locked || folder.strip_prefix(locked).is_some_and(|rest| return rest.starts_with('/'));
 }
 
 #[derive(Debug)]

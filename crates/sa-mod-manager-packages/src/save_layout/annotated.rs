@@ -247,3 +247,18 @@ pub struct AnnotatedLayout
     pub checksum: Option<AnnotatedChecksum>,
     pub unmapped_ranges: Vec<ByteRange>,
 }
+
+impl AnnotatedLayout
+{
+    /// Where the save is, and whether what it says can be believed.
+    pub fn place_in_words(&self, place: String) -> String
+    {
+        return match &self.checksum
+        {
+            Some(checksum) if !checksum.verified => format!(
+                "{place} (it does not match its own checksum, so it is damaged or was changed by another program: what is read here can be wrong)"
+            ),
+            _ => place,
+        };
+    }
+}

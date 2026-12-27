@@ -8,7 +8,7 @@ use super::element_state::{ElementSearch, ElementState};
 use super::item_fields::record_of;
 use super::mark_schema::{LinkedField, LinkedValue, LinkedWrite, MarkList, MarkRule};
 use super::marks::ManualMarks;
-use super::report::evaluate_progress;
+use super::report::{ProgressReport, evaluate_progress};
 use super::save_fields::{ElementIndexKey, ElementMatch, SaveFields, element_path};
 use super::schema::{ProgressCategory, ProgressLayout};
 use super::state::{ConditionValue, ElementKey, ItemState, StateCondition, StateSpec};
@@ -78,6 +78,50 @@ pub fn plan_marks(
     }
     planner.finish_groups(progress)?;
     return Ok(planner.writes());
+}
+
+impl ProgressLayout
+{
+    /// The other fields that belong to the items an edit changed: the game keeps a
+    /// counter, the entry that is counted and its percentage apart, and a save in
+    /// which only one of them moved contradicts itself. What the edit wrote itself
+    /// is left out.
+    pub fn linked_writes(&self, before: &AnnotatedLayout, after: &AnnotatedLayout) -> Result<Vec<FieldWrite>, AppError>
+    {
+        let (then, now) = (own_report(self, before), own_report(self, after));
+        let mut marks = Vec::new();
+        for (category, (then, now)) in self.categories.iter().zip(then.categories.iter().zip(&now.categories))
+        {
+            for (index, item) in category.items.iter().enumerate()
+            {
+                let was_done = then.item_states.get(index).copied().flatten();
+                let is_done = now.item_states.get(index).copied().flatten();
+                let rule = category.item_marks.get(&index).unwrap_or(&category.mark);
+                if let (Some(was_done), Some(done)) = (was_done, is_done)
+                    && was_done != done
+                    && !rule.with.is_empty()
+                {
+                    marks.push(ItemMark { category: category.id.clone(), item: item.id.clone(), done });
+                }
+            }
+        }
+        if marks.is_empty()
+        {
+            return Ok(Vec::new());
+        }
+        let mut writes = plan_marks(self, before, &marks)?;
+        let stored = |annotated: &AnnotatedLayout, path: &str| {
+            return annotated.fields.iter().find(|field| return field.path == path).map(|field| return field.raw_bytes.clone());
+        };
+        writes.retain(|write| return stored(before, &write.path) == stored(after, &write.path));
+        return Ok(writes);
+    }
+}
+
+/// What the save alone says of its items.
+fn own_report(progress: &ProgressLayout, annotated: &AnnotatedLayout) -> ProgressReport
+{
+    return evaluate_progress(progress, annotated, &ManualMarks::default());
 }
 
 fn find_item(progress: &ProgressLayout, mark: &ItemMark) -> Result<(usize, usize), AppError>

@@ -1,5 +1,6 @@
 //! `saves edit`: write an edited copy of a save with its checksum recalculated; the original is never modified.
 
+use super::fields::refuse_layout_save;
 use super::{AppError, GAME_FLAG, PathBuf, game_flag_value, usage_error, open_save_document, print_json_report};
 
 pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -67,6 +68,7 @@ pub(in crate::cli) fn handle_save_edit_command(arguments: Vec<String>) -> Result
     {
         return Err(usage_error("saves edit needs at least one --set FIELD=VALUE"));
     }
+    refuse_layout_save("edit", &path, game.as_deref())?;
     let mut document = open_save_document(&path, game.as_deref())?;
     for (field, text) in &edits
     {

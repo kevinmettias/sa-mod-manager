@@ -192,8 +192,15 @@ pub(super) fn verify_checksum(layout: &LayoutContext<'_>) -> Result<AnnotatedChe
         },
         stored,
         recomputed,
-        verified: stored == recomputed,
+        verified: stored == recomputed && !is_blank(layout, from..to),
     });
+}
+
+/// Whether there is nothing but zeros where the save should be, as a crash
+/// while saving can leave it. Their checksum is right in some families.
+fn is_blank(layout: &LayoutContext<'_>, mut covered: std::ops::Range<usize>) -> bool
+{
+    return covered.all(|offset| return layout.padded_byte(offset) == 0);
 }
 
 /// Recompute a format's checksum over `bytes` and write it into its store.

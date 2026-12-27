@@ -92,7 +92,7 @@ fn standing_of(game_root: &Path) -> Result<Option<SaveStanding>, AppError>
         return Err(AppError::Usage(format!("no package has a checklist for {}", save.place())));
     };
     return Ok(Some(SaveStanding {
-        place: save.place(),
+        place: checklist.annotated.place_in_words(save.place()),
         written_unix: save.written_unix,
         report: checklist.report(&ManualMarks::default()),
     }));

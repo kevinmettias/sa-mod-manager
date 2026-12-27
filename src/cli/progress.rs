@@ -193,7 +193,7 @@ fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -
         DefaultSaveOrigin::Vault(save) => Some(save),
         DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => None,
     });
-    return Ok(OpenedChecklist { path, place, checklist, in_set });
+    return Ok(OpenedChecklist { path, place: checklist.annotated.place_in_words(place), checklist, in_set });
 }
 
 /// The save that the active profile goes on from.

@@ -4,6 +4,8 @@
 use crate::platform::user_folders::are_the_persons_folders_in_use;
 use crate::prelude::{AppError, Path, PathBuf, fs, sha256_file, unix_now, write_bytes_atomic};
 use super::content_identity::sha256_bytes;
+use super::save_editing::running_session::running_session_error;
+use super::save_session::is_in_play;
 use super::save_sets::SetSave;
 
 /// The bytes an edit started from and where they came from.
@@ -96,6 +98,7 @@ impl<'a> OpenedSave<'a>
     pub fn write_derived(&self, output: &Path, edited: &[u8]) -> Result<WrittenSave, AppError>
     {
         refuse_existing(output)?;
+        refuse_save_in_play(output)?;
         self.require_unchanged()?;
         write_bytes_atomic(output, edited)?;
         return WrittenSave::file(output, None);
@@ -124,6 +127,7 @@ impl<'a> OpenedSave<'a>
                 in_set: Some(written),
             });
         }
+        refuse_save_in_play(destination)?;
         if fs::metadata(self.path)?.permissions().readonly()
         {
             return Err(AppError::Usage(format!(
@@ -191,6 +195,13 @@ pub(crate) fn damaged_save_error(path: &Path) -> AppError
          nothing was written. Restore a good copy from its history or a backup and edit that",
         path.display()
     ));
+}
+
+/// Refuse to write into a save folder while a session of any game plays in it.
+/// The game goes on from what it has loaded, and would write over the edit.
+pub(crate) fn refuse_save_in_play(save: &Path) -> Result<(), AppError>
+{
+    return if is_in_play(save) { Err(running_session_error(save)) } else { Ok(()) };
 }
 
 pub(crate) fn refuse_existing(output: &Path) -> Result<(), AppError>

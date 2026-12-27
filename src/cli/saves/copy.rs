@@ -1,6 +1,7 @@
 //! `saves copy`: reproduce state by copying whole blocks or named-field prefixes from one save into a derived copy of another.
 
 use crate::prelude::{AppError, copy_state, PathBuf, SaveCodec};
+use super::fields::refuse_layout_save;
 use super::{GAME_FLAG, game_flag_value, usage_error, print_json_report};
 
 pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -58,6 +59,7 @@ pub(super) fn handle_save_copy_command(arguments: Vec<String>) -> Result<(), App
         [source, target] => (source.clone(), target.clone()),
         _ => return Err(usage_error("saves copy needs a source save and a target save")),
     };
+    refuse_layout_save("copy", &source, game.as_deref())?;
     let codec = SaveCodec::for_both_saves(&source, &target, game.as_deref())?;
     let report = copy_state(&codec, &source, &target, &output, &blocks, &prefixes)?;
     if json

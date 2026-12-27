@@ -6,7 +6,9 @@ use crate::capabilities::package_store::{ExternalPluginSpec, PackageSet};
 use crate::capabilities::{PluginOperation, PluginScope, operation_plugins, require_operation_plugin};
 use crate::prelude::*;
 use super::save_facts::SaveFacts;
-use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing};
+use super::save_editing::codec_edit::{SettledEdit, settle_codec_edit};
+use super::save_editing::route::load_route;
+use super::save_write::{OpenedSave, edit_reason, damaged_save_error, refuse_existing, refuse_save_in_play};
 use std::sync::OnceLock;
 
 #[cfg(test)]
@@ -182,6 +184,8 @@ const CODEC_FEATURE: &str = "the save codec plugin";
 pub struct SaveCodec
 {
     plugin: ExternalPluginSpec,
+    /// The folder of the game it was chosen for, when one was named.
+    game: Option<PathBuf>,
 }
 
 impl SaveCodec
@@ -193,6 +197,7 @@ impl SaveCodec
         let scope = PluginScope::for_save(save, game);
         return Ok(Self {
             plugin: require_operation_plugin(scope, PluginOperation::SaveCodec, CODEC_FEATURE)?,
+            game: game.map(Path::to_path_buf),
         });
     }
 
@@ -225,8 +230,18 @@ impl SaveCodec
     {
         return operation_plugins(packages, PluginOperation::SaveCodec)
             .into_iter()
-            .map(|(package, plugin)| return (package, Self { plugin }))
+            .map(|(package, plugin)| return (package, Self { plugin, game: None }))
             .collect();
+    }
+
+    /// The answer of an edit, held to what the package says of the save.
+    fn settle(&self, save: &Path, original: &[u8], edited: Vec<u8>) -> Result<SettledEdit, AppError>
+    {
+        return match load_route(save, original, self.game.as_deref())?
+        {
+            Some(route) => settle_codec_edit(&route, original, edited),
+            None => Ok(SettledEdit { bytes: edited, moved: Vec::new() }),
+        };
     }
 
     /// The edits this codec offers by name.
@@ -480,8 +495,11 @@ pub fn edit_save(
         "bytes_hex": CodecSet::encode_plugin_hex(opened.bytes),
         "edits": edits,
     }))?;
-    let edited = answer_bytes(&response)?;
-    let changes: Vec<EditChange> = answer_field(&response, "changes")?;
+    let mut changes: Vec<EditChange> = answer_field(&response, "changes")?;
+    let SettledEdit { bytes: edited, moved } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
+    changes.extend(moved.into_iter().map(|change| {
+        return EditChange { address: change.address, old: change.old, new: change.new };
+    }));
     let notes = codec.verify(&edited)?;
     let destination = output.unwrap_or(source);
     let written = if output.is_some()
@@ -525,6 +543,7 @@ pub fn copy_state(
         ));
     }
     refuse_existing(output_path)?;
+    refuse_save_in_play(output_path)?;
     if output_path == source_path || output_path == target_path
     {
         return Err(AppError::Usage(
@@ -548,9 +567,12 @@ pub fn copy_state(
         "blocks": blocks,
         "prefixes": address_prefixes,
     }))?;
-    let edited = answer_bytes(&response)?;
     let copied: Vec<String> = answer_field(&response, "copied")?;
     let mut notes: Vec<String> = answer_field(&response, "notes")?;
+    let SettledEdit { bytes: edited, moved } = codec.settle(target_path, &target_bytes, answer_bytes(&response)?)?;
+    notes.extend(moved.iter().map(|total| {
+        return format!("the save's own total {} went from {} to {}", total.address, total.old, total.new);
+    }));
     notes.extend(codec.verify(&edited)?);
     sa_mod_manager_file_system::write_bytes_atomic(output_path, &edited)
         .map_err(|err| return AppError::Io(err))?;
@@ -571,6 +593,32 @@ pub fn copy_state(
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn an_edit_keeps_to_the_limits_of_the_package_and_moves_the_totals_of_the_save()
+    {
+        let root = std::env::temp_dir().join(format!("sa-mod-manager-codec-edit-{}", std::process::id()));
+        fs::create_dir_all(&root).expect("create fixture root");
+        let source = root.join("GTASAsf1.b");
+        fs::write(&source, sample_save_for_editing()).expect("write source save");
+        let save = read_save(&source, None).expect("parse save through plugin");
+        let output = root.join("edited.b");
+        let edit = |edits: &[(&str, &str)]| {
+            let edits: Vec<(String, String)> = edits.iter().map(|(at, value)| return ((*at).to_string(), (*value).to_string())).collect();
+            return edit_save(&save.codec, save.opened(&source), Some(&output), None, &edits);
+        };
+        for (address, value) in [("player.0.wanted_level", "200"), ("player.0.health", "-5"), ("header.hour", "99")]
+        {
+            let refused = edit(&[(address, value)]).expect_err("a value beyond the limit").to_string();
+            assert!(refused.contains("the edit m"), "{address}: {refused}");
+            assert!(!output.exists(), "{address} was refused, so nothing is written");
+        }
+        let report = edit(&[("stunt_jump.1.completed", "true"), ("player.0.wanted_level", "2")]).expect("an edit within the limits");
+        let total = report.changes.iter().find(|change| return change.address == "stats.int[25]").expect("the total of the jumps");
+        assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "1"));
+        assert!(report.checksum_ok && read_save(&output, None).expect("read the edited save").checksum_ok());
+        fs::remove_dir_all(&root).expect("remove the fixture");
+    }
 
     #[test]
     fn save_editor_plugin_edits_copies_and_derives_a_save()

@@ -254,6 +254,21 @@ fn last_of_each(
     return Ok(edits);
 }
 
+/// `copy` and `edit` ask the codec of a game for more than single fields. A
+/// game whose package describes its saves field by field has none.
+pub(super) fn refuse_layout_save(command: &str, path: &Path, game: Option<&Path>) -> Result<(), AppError>
+{
+    let bytes = fs::read(path).map_err(|err| return AppError::Usage(format!("read save file {}: {err}", path.display())))?;
+    return match resolve_save_command_route(path, &bytes, game)?
+    {
+        SaveCommandRoute::PackageReader => Ok(()),
+        SaveCommandRoute::Interpreter(route) => Err(AppError::Usage(format!(
+            "`saves {command}` cannot change the saves of package `{}`; change single fields with `saves patch` and checklist items with `saves mark`",
+            route.package.id
+        ))),
+    };
+}
+
 /// The save the active profile goes on from, and the save set it is in. While
 /// the game runs that save is the game's, so it is not edited then.
 pub(super) fn save_to_play_on(game_root: &Path) -> Result<(PathBuf, Vec<u8>, Option<SetSave>), AppError>

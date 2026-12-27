@@ -286,6 +286,25 @@ fn two_groups_that_share_a_total_each_move_it()
 }
 
 #[test]
+fn an_edited_field_takes_along_what_belongs_to_its_items()
+{
+    let progress = parse_progress(CHECKLIST).expect("checklist parses");
+    let (friends, friends_met) = (22, 23);
+    let linked = |edits: &[(usize, u8)]| -> Vec<String> {
+        let mut bytes = save_bytes();
+        for (at, value) in edits
+        {
+            *bytes.get_mut(*at).expect("inside the save") = *value;
+        }
+        let writes = progress.linked_writes(&interpret(&save_bytes()), &interpret(&bytes)).expect("the edit fits");
+        return writes.into_iter().map(|write| return format!("{}={}", write.path, write.value)).collect();
+    };
+    assert_eq!(linked(&[(friends, 3)]), ["ann=1", "friends_met=1"]);
+    assert_eq!(linked(&[(friends, 3), (friends_met, 9)]), ["ann=1"], "what was edited itself stays");
+    assert!(linked(&[(friends, 1)]).is_empty(), "nothing belongs to the first alone");
+}
+
+#[test]
 fn items_that_share_a_field_do_not_undo_each_other()
 {
     assert_eq!(written(&[mark("flags:low", true), mark("flags:kept", true)]), Ok(vec!["flags=33".into()]));

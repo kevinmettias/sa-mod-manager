@@ -21,7 +21,7 @@ pub use self::journal_store::read_session;
 use self::journal_store::{new_session_id, session_directory, write_session};
 pub(crate) use self::save_roots::SaveSessionRoot;
 use self::save_roots::{manifests_for_session_roots, pre_root_directory, source_roots};
-pub(crate) use self::locks::{SaveRootLocks, SaveSessionLock};
+pub(crate) use self::locks::{SaveRootLocks, SaveSessionLock, is_in_play};
 use self::locks::{gone_user, other_user, release_root_locks, root_lock_directory};
 pub(crate) use self::progress_diff::SaveSessionDiff;
 use self::progress_diff::captured_diff;
