@@ -22,6 +22,7 @@ match = { name_glob = "SGTA5????" }
 route = true
 decode = "gta-v.save"
 encode = "gta-v.save"
+whole_when_same = ["container.checksum_stored", "container.checksum_computed"]
 endian = "big"
 
 # The end of the marker the progress table starts with; every offset of the

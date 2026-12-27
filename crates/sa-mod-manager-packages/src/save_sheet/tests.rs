@@ -67,6 +67,7 @@ fn a_record_is_called_by_what_it_holds_and_found_by_that_name()
     assert_eq!(names(&sheet.matching("pist", holding("22"))), ["Weapon 1"]);
     assert_eq!(names(&sheet.matching(" weapons ", holding("22"))), ["Weapon 1", "Fists"], "the name of a group stands for all of it");
     assert_eq!(names(&sheet.matching("Cash", holding("22"))), ["Money"], "it has another name as well");
+    assert_eq!(names(&sheet.matching("pist weapons", holding("22"))), ["Weapon 1"], "one word in the name, one in that of the group");
     assert_eq!(sheet.matching("nothing of it", holding("22")), SaveSheet::default());
 }
 

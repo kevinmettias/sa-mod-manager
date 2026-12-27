@@ -260,6 +260,9 @@ pub struct AnnotatedLayout
     /// a module of its own, that knows more of them than the layout describes.
     #[serde(skip)]
     pub lists_every_field: bool,
+    /// Two fields that are the same in a save that is whole are not.
+    #[serde(skip)]
+    pub is_not_whole: bool,
 }
 
 /// Told wherever something is read from a save that does not match its checksum.
@@ -271,7 +274,7 @@ impl AnnotatedLayout
     #[must_use]
     pub fn doubt(&self) -> Option<&'static str>
     {
-        let is_doubted = self.checksum.as_ref().is_some_and(|checksum| return !checksum.verified);
+        let is_doubted = self.is_not_whole || self.checksum.as_ref().is_some_and(|checksum| return !checksum.verified);
         return is_doubted.then_some(DOUBT);
     }
 

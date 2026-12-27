@@ -20,7 +20,7 @@ use crate::capabilities::world_map::{
     Danger, Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
-use crate::capabilities::world_map::route::{StopOrder, Travel, worth_the_way};
+use crate::capabilities::world_map::route::{StopOrder, RouteChoice, Travel};
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -593,33 +593,20 @@ impl MapPanelState
     /// missing, and go to its first stop.
     pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
     {
-        let is_closed = |marker: &&MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
+        let is_closed = |marker: &MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
         let shown = map.model.markers.iter().filter(|marker| return self.shows(map, marker) && self.pins.hiding(marker).is_none());
-        let (wanted, beyond) = worth_the_way(shown);
-        let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = wanted.into_iter().partition(is_closed);
-        let left = closed.len();
-        let route = MapRoute::plan(&map.model, (self.travel, self.order), start, open.into_iter());
-        self.route = route.map(|route| return route.around(closed.into_iter()));
+        let choice = RouteChoice::among(shown, is_closed);
+        let left = choice.closed.len();
+        let route = MapRoute::plan(&map.model, (self.travel, self.order), start, choice.open.into_iter());
+        self.route = route.map(|route| return route.without(choice.closed.into_iter(), choice.beyond.into_iter()));
         self.listing = MapListing::Stops;
         self.look_at_stop(map);
         self.notice = match (&self.route, left)
         {
-            (Some(_), _) =>
-            {
-                let beyond = (beyond > 0).then(|| return format!("Planned without {beyond} that need more money or skill than you have."));
-                let notices: Vec<String> = self.closed_notice().into_iter().chain(beyond).collect();
-                (!notices.is_empty()).then(|| return notices.join(" "))
-            }
+            (Some(route), _) => route.leaves_out(),
             (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
             (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now.")),
         };
-    }
-
-    /// Says what the planned route does not lead to, if there is anything.
-    fn closed_notice(&self) -> Option<String>
-    {
-        let left = self.route.as_ref().map_or(0, MapRoute::closed_off);
-        return (left > 0).then(|| return format!("Planned without {left} where the police hunts you now."));
     }
 
     /// Whether the player is hunted where a marker is, or cannot even get there.
@@ -638,7 +625,7 @@ impl MapPanelState
         {
             route.go_on_by(&map.model, (travel, order), |world| return !goes_anywhere && is_closed_at(map, world));
             self.look_at_stop(map);
-            self.notice = self.closed_notice();
+            self.notice = self.route.as_ref().and_then(MapRoute::leaves_out);
         }
     }
 

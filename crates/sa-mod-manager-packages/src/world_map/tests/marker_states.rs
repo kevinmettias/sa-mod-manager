@@ -3,7 +3,7 @@
 use crate::progress::{Availability, Facts, ItemStanding, LowSkill, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
-use crate::world_map::route::{StopOrder, Ways, stops_through, worth_the_way};
+use crate::world_map::route::{StopOrder, Ways, stops_through, RouteChoice};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
 use crate::world_map::tally::Tally;
@@ -151,11 +151,19 @@ fn a_route_leads_to_what_needs_no_money_or_skill_first()
     {
         home.standing = Some(standing.clone());
     }
-    let ids = |found: &[&MapMarker]| return found.iter().map(|marker| return marker.item_id.clone()).collect::<Vec<_>>();
-    let (wanted, beyond) = worth_the_way(all.iter());
-    assert_eq!((ids(&wanted), beyond), (["car-0", "car-1", "car-2", "home-2"].map(str::to_string).to_vec(), 1));
-    let (wanted, beyond) = worth_the_way(all.iter().filter(|marker| return marker.item_id == "home-1"));
-    assert_eq!((ids(&wanted), beyond), (vec!["home-1".to_string()], 0));
+    let told = |choice: &RouteChoice<'_>| {
+        let ids = |found: &[&MapMarker]| return found.iter().map(|marker| return marker.item_id.as_str()).collect::<Vec<_>>().join(" ");
+        return format!("{} | {} | {} | {}", ids(&choice.open), ids(&choice.closed), ids(&choice.beyond), choice.unplaced);
+    };
+    assert_eq!(told(&RouteChoice::among(all.iter(), |_| return false)), "car-0 car-1 car-2 home-2 |  | home-1 | 0");
+    let is_car = |marker: &MapMarker| return marker.category == "cars";
+    assert_eq!(told(&RouteChoice::among(all.iter(), is_car)), "home-2 | car-0 car-1 car-2 | home-1 | 0");
+    // What has no place, or lies where nobody can go now, is nothing to go to.
+    if let Some(home) = all.iter_mut().find(|marker| return marker.item_id == "home-2")
+    {
+        home.world = None;
+    }
+    assert_eq!(told(&RouteChoice::among(all.iter(), is_car)), "home-1 | car-0 car-1 car-2 |  | 1");
 }
 
 /// The figures of the whole map, of a region and of a place are the same wherever

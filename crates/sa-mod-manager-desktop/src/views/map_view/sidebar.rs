@@ -283,6 +283,7 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
 {
     let mut action = None;
     let hint = "A way through every marker that is shown, missing and can be done now. \
+                What needs more money or skill than you have stays out, unless there is nothing else. \
                 Hide categories or search first to leave the others out. \
                 By land or by air, and in which order, is chosen beside the route. \
                 Right-click the map to start from another place.";

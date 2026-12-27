@@ -6,6 +6,7 @@ sign = "$"
 [[purse]]
 name = "Michael"
 field = "michael.cash"
+only_if = { field = "story.michael_killed", equals = 0 }
 
 [[purse]]
 name = "Franklin"
@@ -14,6 +15,7 @@ field = "franklin.cash"
 [[purse]]
 name = "Trevor"
 field = "trevor.cash"
+only_if = { field = "story.trevor_killed", equals = 0 }
 
 [[price]]
 items = ["properties/property-bar-hen-house"]

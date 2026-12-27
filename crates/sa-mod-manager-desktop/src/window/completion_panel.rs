@@ -381,7 +381,7 @@ impl CompletionPanelState
         self.error = None;
         self.expanded.clear();
         self.search.clear();
-        self.save_marks.clear();
+        self.save_marks = SaveMarks::default();
         self.since = SincePanelState::default();
         self.history.forget();
         self.places = None;

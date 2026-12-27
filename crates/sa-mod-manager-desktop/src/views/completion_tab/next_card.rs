@@ -6,7 +6,7 @@ use eframe::egui::{self, CornerRadius, Rect, Vec2, pos2, vec2};
 use super::ChecklistAction;
 use super::listing::{ListedItem, ListingRequest, listed_groups};
 use super::super::cards::{card, heading};
-use super::super::compact_text::{distance_in_words, with_its_end};
+use super::super::compact_text::{distance_in_words, fits_in, with_its_end};
 use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
@@ -127,7 +127,7 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         }
         ui.add_space(4.0);
         let route = labeled_button(ui, Icon::Route, "Plan a route", Weight::Plain);
-        if route.on_hover_text(format!("Open the map with a way through all {all}")).clicked()
+        if route.on_hover_text("Open the map with a way through them. What needs more money or skill than you have stays out of it").clicked()
         {
             action = Some(ChecklistAction::PlanRoute);
         }
@@ -172,7 +172,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> eg
 
     let mut name = egui::text::LayoutJob::default();
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let words = ui.fonts(|fonts| return with_its_end(&item.name, right - left - 10.0, |letter| return fonts.glyph_width(&font, letter)));
+    let words = ui.fonts(|fonts| return with_its_end(&item.name, fits_in(fonts, &font, right - left - 10.0)));
     name.append(&words, 0.0, format(&font, colors.text));
     if let Some(person) = &item.person
     {

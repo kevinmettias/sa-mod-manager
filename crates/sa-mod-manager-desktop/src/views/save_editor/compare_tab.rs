@@ -76,7 +76,7 @@ pub(super) fn save_editor_compare_tab(ui: &mut egui::Ui, editor: &mut SaveEditor
         let fields = if total == 1 { format!("1 {thing} differs") } else { format!("{total} {thing}s differ") };
         let title = if listed == total { fields } else { format!("{fields}, {listed} shown") };
         ui.label(theme::strong(ui, title, theme::BODY_SIZE));
-        let is_narrowed = !comparison.search.trim().is_empty() || comparison.block_filter.is_some();
+        let is_narrowed = !comparison.search.trim().is_empty() || (!comparison.is_by_name() && comparison.block_filter.is_some());
         let can_take_all = open > 0 && (is_narrowed || open <= TAKEN_UNSEARCHED);
         let take_all = ui.add_enabled_ui(can_take_all, |ui| return labeled_button(ui, Icon::Import, &take_all_label(open), Weight::Plain));
         if take_all

@@ -4,6 +4,7 @@
 use super::BTreeMap;
 use super::save_source::{SaveLabel, SavePlace};
 use crate::capabilities::progress::{ItemMark, ProgressLayout, ProgressReport};
+use crate::workspace::save_editing::taking_back::WrittenEdit;
 
 /// The marks for one save. The checklist and the map share them.
 #[derive(Default)]
@@ -11,6 +12,19 @@ pub(crate) struct SaveMarks
 {
     save: Option<SaveLabel>,
     wanted: BTreeMap<(String, String), bool>,
+    /// The ones that were written last, until another save is shown.
+    pub(crate) written: Option<WrittenMarks>,
+}
+
+/// Marks that are in the save now, and the way back from them.
+#[derive(Clone)]
+pub(crate) struct WrittenMarks
+{
+    /// The save as it is with them.
+    pub(crate) place: SavePlace,
+    pub(crate) name: String,
+    pub(crate) count: usize,
+    pub(crate) edit: WrittenEdit,
 }
 
 impl SaveMarks
@@ -57,6 +71,7 @@ impl SaveMarks
     /// Drop the marks when another save is shown.
     fn follow_save(&mut self, save: &SaveLabel)
     {
+        self.written.take_if(|written| return !is_same_save(&written.place, &save.place));
         match &self.save
         {
             None => {}
@@ -84,6 +99,7 @@ impl SaveMarks
         });
     }
 
+    /// Drop what is not written yet.
     pub(crate) fn clear(&mut self)
     {
         self.save = None;

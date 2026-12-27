@@ -3,7 +3,7 @@
 use super::{MapArguments, in_area};
 use crate::capabilities::world_map::measures::{distance_in_words, travel_time_in_words};
 use crate::capabilities::world_map::roads::{Aim, Leg};
-use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, open_stops, worth_the_way};
+use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, RouteChoice, open_stops};
 use crate::capabilities::world_map::{Danger, MapMarker, WorldMapModel};
 use crate::prelude::AppError;
 use super::super::{print_json_report, usage_error};
@@ -52,10 +52,8 @@ pub(super) fn print_route(
         None if !model.has_roads() => Travel::Air,
         asked => asked.unwrap_or_default(),
     };
-    let (wanted, beyond) = worth_the_way(shown.iter().copied());
-    let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = wanted
-        .into_iter()
-        .partition(|marker| return !arguments.through_closed && is_in_closed_area(model, marker));
+    let is_closed = |marker: &MapMarker| return !arguments.through_closed && is_in_closed_area(model, marker);
+    let RouteChoice { open, closed, beyond, unplaced } = RouteChoice::among(shown.iter().copied(), is_closed);
     let ways = model.ways(travel);
     let unordered = open_stops(open.iter().copied());
     let places: Vec<([f64; 2], &str)> = unordered.iter().map(|stop| return (stop.world, stop.kind())).collect();
@@ -97,23 +95,22 @@ pub(super) fn print_route(
             "length": length,
             "seconds": seconds,
             "in_closed_areas": closed.len(),
-            "beyond_reach": beyond,
+            "beyond_reach": beyond.len(),
             "stops": rows,
         }));
     }
     println!("save: {save}");
-    let without = open.iter().filter(|marker| return marker.world.is_none()).count();
-    if without > 0
+    if unplaced > 0
     {
-        println!("{without} more can be done now and have no place on the map");
+        println!("{unplaced} more can be done now and have no place on the map");
     }
     if !closed.is_empty()
     {
         println!("{} more lie where the police hunts you now; --through-closed takes them in", closed.len());
     }
-    if beyond > 0
+    if !beyond.is_empty()
     {
-        println!("without {beyond} that need more money or skill than this save has");
+        println!("without {} that need more money or skill than this save has", beyond.len());
     }
     if stops.is_empty()
     {

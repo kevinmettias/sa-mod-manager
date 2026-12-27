@@ -136,19 +136,47 @@ impl StopOrder
     }
 }
 
-/// What a route leads to: what is missing and can be done at this point of the
-/// story, and how many others need more money or skill than the save has. Where
-/// there are only such, the route leads to them.
-pub fn worth_the_way<'m>(markers: impl Iterator<Item = &'m MapMarker>) -> (Vec<&'m MapMarker>, usize)
+/// The markers of a route: of all that is missing and can be done at this point of
+/// the story, what it leads to and what it leaves out.
+#[derive(Default)]
+pub struct RouteChoice<'m>
 {
-    let is_within_reach = |marker: &&MapMarker| return marker.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
-    let (within, beyond): (Vec<&MapMarker>, Vec<&MapMarker>) =
-        markers.filter(|marker| return marker.is_open() && !marker.is_shut()).partition(is_within_reach);
-    if within.is_empty()
+    pub open: Vec<&'m MapMarker>,
+    /// They lie where the player is not to go now.
+    pub closed: Vec<&'m MapMarker>,
+    /// They need more money or skill than the save has. A route leads to them where
+    /// there is nothing else to go to.
+    pub beyond: Vec<&'m MapMarker>,
+    /// How many have no place on the map.
+    pub unplaced: usize,
+}
+
+impl<'m> RouteChoice<'m>
+{
+    pub fn among(markers: impl Iterator<Item = &'m MapMarker>, is_closed: impl Fn(&MapMarker) -> bool) -> Self
     {
-        return (beyond, 0);
+        let mut choice = Self::default();
+        let mut closed_beyond = Vec::new();
+        for marker in markers.filter(|marker| return marker.is_open() && !marker.is_shut())
+        {
+            let is_within_reach = marker.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
+            match (marker.world.is_some(), is_closed(marker), is_within_reach)
+            {
+                (false, _, _) => choice.unplaced = choice.unplaced.saturating_add(1),
+                (true, false, true) => choice.open.push(marker),
+                (true, false, false) => choice.beyond.push(marker),
+                (true, true, true) => choice.closed.push(marker),
+                (true, true, false) => closed_beyond.push(marker),
+            }
+        }
+        if choice.open.is_empty()
+        {
+            choice.open = std::mem::take(&mut choice.beyond);
+            choice.closed.append(&mut closed_beyond);
+        }
+        choice.beyond.append(&mut closed_beyond);
+        return choice;
     }
-    return (within, beyond.len());
 }
 
 /// The places of `markers` where something is missing that can be done at this

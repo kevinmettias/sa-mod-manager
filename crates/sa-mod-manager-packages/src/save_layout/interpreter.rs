@@ -96,6 +96,8 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         &regions,
         checksum_report.as_ref(),
     );
+    let value_of = |path: &str| return output.fields.iter().find(|field| return field.path == path).map(|field| return &field.value);
+    let is_not_whole = format.whole_when_same.as_ref().is_some_and(|[left, right]| return value_of(left) != value_of(right));
     return Ok(AnnotatedLayout {
         format: format.id.clone(),
         endian: format.endian,
@@ -109,6 +111,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         checksum: checksum_report,
         unmapped_ranges,
         lists_every_field: format.route,
+        is_not_whole,
     });
 }
 

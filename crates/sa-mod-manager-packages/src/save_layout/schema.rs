@@ -120,6 +120,9 @@ pub(super) struct FormatSchema
     #[serde(default)]
     pub(super) anchor: Vec<AnchorSchema>,
     pub(super) checksum: Option<ChecksumSchema>,
+    /// Two fields with the same value in every save that is whole, such as the
+    /// checksum of the save and the one that the codec computed.
+    pub(super) whole_when_same: Option<[String; 2]>,
     #[serde(default)]
     pub(super) field: Vec<FieldSchema>,
     #[serde(default)]

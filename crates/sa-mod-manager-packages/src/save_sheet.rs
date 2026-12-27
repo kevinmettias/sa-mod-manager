@@ -154,19 +154,23 @@ impl SaveSheet
         return self;
     }
 
-    /// The values with `words` in the name of theirs or of their group.
+    /// The values with every one of `words` in a name of theirs or of their group.
     #[must_use]
     pub fn matching<'v>(&'v self, words: &str, held: impl Fn(&str) -> Option<&'v str>) -> Self
     {
-        let words = words.trim().to_lowercase();
-        let has_them = |name: &str| return name.to_lowercase().contains(&words);
-        let is_it = |value: &'v SheetValue| return has_them(value.title(&held)) || value.also_called.iter().any(|name| return has_them(name));
+        let words: Vec<String> = words.split_whitespace().map(str::to_lowercase).collect();
+        let has = |name: &str, word: &str| return name.to_lowercase().contains(word);
+        let is_it = |group: &str, value: &'v SheetValue| {
+            return words.iter().all(|word| {
+                return has(value.title(&held), word) || has(group, word) || value.also_called.iter().any(|name| return has(name, word));
+            });
+        };
         let mut found = self.clone();
         for (group, whole) in found.groups.iter_mut().zip(&self.groups)
         {
-            if !has_them(&whole.name)
+            if !words.iter().all(|word| return has(&whole.name, word))
             {
-                group.values = whole.values.iter().filter(|value| return is_it(value)).cloned().collect();
+                group.values = whole.values.iter().filter(|value| return is_it(&whole.name, value)).cloned().collect();
             }
         }
         found.groups.retain(|group| return !group.values.is_empty());

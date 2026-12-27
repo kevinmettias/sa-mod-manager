@@ -352,6 +352,7 @@ length = 6
     assert_eq!(bytes.get(..4), Some([0x6C, 0x1D, 0xC7, 0x47].as_slice()));
 
     let after = save_format.interpret(&bytes).expect("interpret after write");
+    assert!(before.doubt().is_some() && after.doubt().is_none());
     let checksum = after.checksum.as_ref().expect("checksum");
     assert_eq!(checksum.stored, 0x47C7_1D6C);
     assert_eq!(checksum.recomputed, 0x47C7_1D6C);
@@ -750,4 +751,23 @@ fn save_layout_refuses_a_condition_on_a_field_it_cannot_know_yet()
         1,
     );
     assert!(parse_error_message(&later).contains("not resolved before"));
+}
+
+/// A codec can check the save itself and tell both sums.
+#[test]
+fn a_save_whose_two_sums_differ_is_doubted()
+{
+    let text = r#"
+[[format]]
+id = "sums"
+match = { size = 2 }
+endian = "little"
+whole_when_same = ["stored", "computed"]
+field = [{ path = "stored", at = 0, type = "u8" }, { path = "computed", at = 1, type = "u8" }]
+"#;
+    let layout = parse_layout(text);
+    let doubted = |bytes: [u8; 2]| return layout.match_file("save", 2).expect("it matches").interpret(&bytes).expect("it reads").doubt().is_some();
+    assert_eq!([[7, 7], [7, 8]].map(doubted), [false, true]);
+    let refused = parse_save_layout(&text.replace("\"computed\"]", "\"other\"]")).expect_err("there is no such field").to_string();
+    assert!(refused.contains("whole_when_same names `other`"), "{refused}");
 }

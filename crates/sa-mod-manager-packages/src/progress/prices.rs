@@ -21,12 +21,14 @@ pub struct Prices
 }
 
 /// Money that the save holds.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 struct Purse
 {
     /// Whose it is, in a game with several characters.
     name: Option<String>,
     field: String,
+    /// What the save has to show for it to pay, such as that its owner is alive.
+    only_if: Option<ItemState>,
 }
 
 /// What some items cost.
@@ -71,6 +73,10 @@ impl Purse
 {
     fn held(&self, fields: &SaveFields<'_>) -> Option<u64>
     {
+        if self.only_if.as_ref().is_some_and(|state| return state.evaluate(fields) != Some(true))
+        {
+            return None;
+        }
         let held = fields.value(&self.field)?.as_f64()?;
         // A debt is no money, and cents buy nothing here.
         // cast: allow a whole number that is not negative, far below the limit of u64
@@ -83,7 +89,8 @@ impl Prices
     /// The states that are read from the save, for the index of its arrays.
     pub(super) fn states(&self) -> impl Iterator<Item = &ItemState>
     {
-        return self.tags.iter().filter_map(|tag| return tag.only_if.as_ref());
+        let of_purses = self.purses.iter().filter_map(|purse| return purse.only_if.as_ref());
+        return self.tags.iter().filter_map(|tag| return tag.only_if.as_ref()).chain(of_purses);
     }
 
     /// What everything costs in this save, by its key. Of two prices for the same

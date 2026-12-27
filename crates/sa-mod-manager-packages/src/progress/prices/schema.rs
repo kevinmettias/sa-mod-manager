@@ -24,6 +24,7 @@ struct PurseSchema
 {
     name: Option<String>,
     field: String,
+    only_if: Option<StateSchema>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,7 +47,7 @@ pub fn parse_prices(text: &str, progress: &ProgressLayout) -> Result<Prices, App
     {
         return Err(invalid("it declares no [[price]] table"));
     }
-    let purses = read_purses(file.purses).map_err(|reason| return invalid(&reason))?;
+    let purses = read_purses(file.purses)?;
     let known: BTreeSet<String> = progress
         .categories
         .iter()
@@ -66,11 +67,11 @@ fn invalid(reason: &str) -> AppError
     return AppError::Usage(format!("prices.toml: {reason}"));
 }
 
-fn read_purses(schemas: Vec<PurseSchema>) -> Result<Vec<Purse>, String>
+fn read_purses(schemas: Vec<PurseSchema>) -> Result<Vec<Purse>, AppError>
 {
     if schemas.is_empty()
     {
-        return Err("it declares no [[purse]] table".to_string());
+        return Err(invalid("it declares no [[purse]] table"));
     }
     let is_one_of_several = schemas.len() > 1;
     let mut names = BTreeSet::new();
@@ -79,14 +80,15 @@ fn read_purses(schemas: Vec<PurseSchema>) -> Result<Vec<Purse>, String>
     {
         if schema.field.is_empty()
         {
-            return Err("a purse needs a `field`".to_string());
+            return Err(invalid("a purse needs a `field`"));
         }
         let name = schema.name.filter(|name| return !name.trim().is_empty());
         if is_one_of_several && !name.as_ref().is_some_and(|name| return names.insert(name.clone()))
         {
-            return Err(format!("the purse `{}` needs a name of its own, as there are several", schema.field));
+            return Err(invalid(&format!("the purse `{}` needs a name of its own, as there are several", schema.field)));
         }
-        purses.push(Purse { name, field: schema.field });
+        let only_if = schema.only_if.map(|state| return resolve_event_state("purse", &state)).transpose()?;
+        purses.push(Purse { name, field: schema.field, only_if });
     }
     return Ok(purses);
 }

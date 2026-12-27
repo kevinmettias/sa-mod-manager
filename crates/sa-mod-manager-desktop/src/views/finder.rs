@@ -13,7 +13,7 @@ use super::mod_tile::paint_mod_tile;
 use super::navigation::{page_look, shortcut_of};
 use crate::state::UiTab;
 use crate::theme::{self, colors};
-use crate::window::{ChecklistFilter, ChecklistGrouping, LibrarySide, ManagerWindow, SaveEditorTab, SavePlace};
+use crate::window::{ChecklistFilter, ChecklistGrouping, LibrarySide, ManagerWindow, SavePlace};
 use std::path::PathBuf;
 
 mod findable;
@@ -310,7 +310,7 @@ impl ManagerWindow
         }
         if self.completion.checklist.as_ref().is_some_and(|checklist| return !checklist.mapped.is_empty())
         {
-            commands.push(command(Command::PlanRoute, Icon::Route, "Plan a route", "Through everything that can be done now".to_string()));
+            commands.push(command(Command::PlanRoute, Icon::Route, "Plan a route", "Through what you can do now".to_string()));
         }
         let mut again = command(Command::ReadAgain, Icon::Reload, "Read everything again", "Profiles, mods and the state from disk".to_string());
         again.end = "Ctrl+R".to_string();
@@ -370,8 +370,8 @@ impl ManagerWindow
                 if let Some((place, shown)) = self.save_of_checklist()
                 {
                     self.open_save_editor_for(&place, &shown);
-                    self.save_editor.tab = SaveEditorTab::Named;
-                    self.save_editor.named_search = self.finder.search.trim().to_string();
+                    let search = self.finder.search.trim().to_string();
+                    self.save_editor.search_named(search);
                 }
             }
             Goal::Place { name, is_region } if lists =>

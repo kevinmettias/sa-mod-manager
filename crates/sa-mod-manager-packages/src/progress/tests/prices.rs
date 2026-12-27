@@ -73,6 +73,9 @@ fn an_item_says_what_it_costs_and_how_much_is_missing()
     assert_eq!(told(&poor, "hut"), (Some("$10 short".to_string()), "Can be done now. Costs: $40, and Ann has $30.".to_string()));
     let rich = report(PRICES, 30, 123_456, false);
     assert_eq!(told(&rich, "hut"), (None, "Can be done now. Costs: $40, and Bob has $1,234.".to_string()), "the richest buys it");
+    let mortal = PRICES.replacen("field = \"counters.snapshots\"", "field = \"counters.snapshots\"\nonly_if = { field = \"flags.count\", equals = 0 }", 1);
+    assert_eq!(told(&report(&mortal, 30, 123_456, false), "hut"), told(&rich, "hut"));
+    assert_eq!(told(&report(&mortal, 30, 123_456, true), "hut").0.as_deref(), Some("$10 short"), "Bob is dead, and so is his money");
     assert_eq!(told(&rich, "villa").0.as_deref(), Some("$4,970 short"), "Bob cannot buy it");
     let in_debt = report(PRICES, -5, 0, false);
     assert_eq!(told(&in_debt, "hut").1, "Can be done now. Costs: $40, and Ann has $0.");

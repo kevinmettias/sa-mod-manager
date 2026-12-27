@@ -46,7 +46,7 @@ impl ManagerWindow
             {
                 if !written.is_copy
                 {
-                    self.save_editor_moved(&opened, &written.place);
+                    self.go_on_with_save(&opened, written.place.clone());
                 }
                 self.save_editor_go_on(written, &source);
             }
@@ -55,15 +55,6 @@ impl ManagerWindow
                 self.save_editor.error = Some(err.to_string());
                 self.save_editor.message = None;
             }
-        }
-    }
-
-    /// The panels that show the edited save go on with it as it is now.
-    fn save_editor_moved(&mut self, opened: &SavePlace, place: &SavePlace)
-    {
-        if self.save_source.picked() == Some(opened)
-        {
-            self.save_source.pick(place.clone());
         }
     }
 
@@ -99,7 +90,7 @@ impl ManagerWindow
         {
             Ok((taken_back, edit)) =>
             {
-                self.save_editor_moved(&opened, &taken_back.place);
+                self.go_on_with_save(&opened, taken_back.place.clone());
                 let summary = format!("taken back: {}", edit.reason);
                 self.save_editor_go_on(Written { summary, notes: Vec::new(), place: taken_back.place, is_copy: false }, &source);
             }

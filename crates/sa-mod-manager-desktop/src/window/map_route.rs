@@ -84,6 +84,8 @@ pub(crate) struct MapRoute
     stops: Vec<RouteStop>,
     /// The stops that lie where the player is not to go now.
     closed_off: Vec<RouteStop>,
+    /// What needs more money or skill than the save has.
+    beyond: Vec<RouteStop>,
     next: usize,
     /// The way behind: from the start over every stop before the next one.
     behind: Vec<Arc<Leg>>,
@@ -106,12 +108,33 @@ impl MapRoute
         return stops.collect();
     }
 
-    /// The same route, which knows of what it does not lead to because it is
-    /// closed off.
-    pub(crate) fn around<'m>(mut self, closed: impl Iterator<Item = &'m MapMarker>) -> Self
+    /// The same route, which knows what it does not lead to: what is closed off,
+    /// and what needs more money or skill.
+    pub(crate) fn without<'m>(
+        mut self,
+        closed: impl Iterator<Item = &'m MapMarker>,
+        beyond: impl Iterator<Item = &'m MapMarker>,
+    ) -> Self
     {
-        self.closed_off = Self::stops_of(closed);
+        (self.closed_off, self.beyond) = (Self::stops_of(closed), Self::stops_of(beyond));
         return self;
+    }
+
+    /// Says what the route does not lead to, if there is anything.
+    pub(crate) fn leaves_out(&self) -> Option<String>
+    {
+        let closed = self.closed_off();
+        let beyond: usize = self.beyond.iter().map(|stop| return stop.missing.len()).sum();
+        let mut left = Vec::new();
+        if closed > 0
+        {
+            left.push(format!("{closed} where the police hunts you now"));
+        }
+        if beyond > 0
+        {
+            left.push(format!("{beyond} that need more money or skill than you have"));
+        }
+        return (!left.is_empty()).then(|| return format!("Planned without {}.", left.join(" and ")));
     }
 
     /// How many places the route does not lead to because they are closed off.
@@ -142,6 +165,7 @@ impl MapRoute
             sequences: Vec::new(),
             stops: Vec::new(),
             closed_off: Vec::new(),
+            beyond: Vec::new(),
             next: 0,
             behind: Vec::new(),
             ahead: Vec::new(),
@@ -408,15 +432,21 @@ impl MapRoute
     pub(crate) fn follow_save(&mut self, map: &ShownMap, is_hidden: impl Fn(&MapMarker) -> bool) -> usize
     {
         let marker_of = |key: &MarkerKey| return map.model.markers.iter().find(|marker| return key.is(marker));
+        let still_missing = |stop: &RouteStop, before: &[MarkerKey]| -> Vec<MarkerKey> {
+            let is_left = |marker: &MapMarker| return marker.is_open() && !marker.is_shut() && !is_hidden(marker);
+            let is_missing = |key: &&MarkerKey| return marker_of(key).map_or_else(|| return before.contains(key), is_left);
+            return stop.items.iter().filter(is_missing).cloned().collect();
+        };
+        for stop in &mut self.beyond
+        {
+            let before = std::mem::take(&mut stop.missing);
+            stop.missing = still_missing(stop, &before);
+        }
         let mut done = 0usize;
         for stop in self.stops.iter_mut().chain(&mut self.closed_off)
         {
             let before = std::mem::take(&mut stop.missing);
-            let is_missing = |key: &&MarkerKey| {
-                let is_left = |marker: &MapMarker| return marker.is_open() && !marker.is_shut() && !is_hidden(marker);
-                return marker_of(key).map_or_else(|| return before.contains(key), is_left);
-            };
-            stop.missing = stop.items.iter().filter(is_missing).cloned().collect();
+            stop.missing = still_missing(stop, &before);
             let is_left = stop.items.iter().filter_map(marker_of).any(MapMarker::is_open);
             if !before.is_empty() && !stop.is_open() && !is_left
             {
@@ -617,7 +647,7 @@ mod tests
         let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = markers.iter().partition(|marker| return marker.item_id == "at-40");
         let by = (Travel::Air, StopOrder::Mixed);
         let route = MapRoute::plan(&model, by, [0.0, 0.0], open.into_iter()).expect("something is missing");
-        let mut route = route.around(closed.into_iter());
+        let mut route = route.without(closed.into_iter(), std::iter::empty());
         route.leave_out(&model, 1);
         assert_eq!((first_items(&route), route.closed_off()), (vec!["at-10", "at-30"], 1));
         route.go_on_by(&model, by, |_| return false);
@@ -625,6 +655,14 @@ mod tests
         assert_eq!(route.closed_off(), 0);
         route.go_on_by(&model, by, |[x, _]| return x > 25.0);
         assert_eq!((first_items(&route), route.closed_off()), (vec!["at-10"], 2));
+        assert_eq!(route.leaves_out().as_deref(), Some("Planned without 2 where the police hunts you now."));
+        let dear = marker("at-50", 50.0, MarkerState::Missing);
+        let route_and_dear = MapRoute::plan(&model, by, [0.0, 0.0], markers.iter().take(1)).expect("something is missing");
+        let mut route_and_dear = route_and_dear.without(markers.iter().skip(3), std::iter::once(&dear));
+        let both = "Planned without 1 where the police hunts you now and 1 that need more money or skill than you have.";
+        assert_eq!(route_and_dear.leaves_out().as_deref(), Some(both));
+        route_and_dear.go_on_by(&model, by, |_| return false);
+        assert_eq!(route_and_dear.leaves_out().as_deref(), Some("Planned without 1 that need more money or skill than you have."));
         route.go_on_by(&model, by, |_| return true);
         assert!(route.next_stop().is_none() && route.closed_off() == 3);
         route.go_on_by(&model, by, |_| return false);

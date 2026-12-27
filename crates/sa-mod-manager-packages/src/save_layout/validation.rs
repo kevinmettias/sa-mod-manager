@@ -109,6 +109,13 @@ fn validate_format(format: &FormatSchema) -> Result<(), AppError>
             ));
         }
     }
+    for path in format.whole_when_same.iter().flatten()
+    {
+        if !format.field.iter().any(|field| return field.path == *path)
+        {
+            return Err(format_error(format, &format!("whole_when_same names `{path}`, which is no field")));
+        }
+    }
     if let Some(codec) = &format.decode
     {
         if codec.trim().is_empty()

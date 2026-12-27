@@ -150,6 +150,17 @@ fn lines_of(group: &SheetGroup) -> f32
 
 impl SaveEditorState
 {
+    /// Show the values with these words on the page of the named ones, or the whole
+    /// page rather than nothing.
+    pub(in crate::views) fn search_named(&mut self, words: String)
+    {
+        let finds = self.loaded.as_ref().is_some_and(|loaded| {
+            return !loaded.sheet.matching(&words, |address| return held(loaded, address)).groups.is_empty();
+        });
+        self.named_search = if finds { words } else { String::new() };
+        self.tab = SaveEditorTab::Named;
+    }
+
     /// List what has these words in its address or its meaning, among all the
     /// fields of the save.
     fn show_in_list(&mut self, words: &str)

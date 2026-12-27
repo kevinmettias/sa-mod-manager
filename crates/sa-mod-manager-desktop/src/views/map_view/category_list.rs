@@ -8,7 +8,7 @@ use super::hover_card::hint_beside;
 use super::markers::look_of;
 use super::next_places::next_places;
 use super::super::cards::fold;
-use super::super::compact_text::{as_sentence, with_its_end};
+use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, share_of};
 use super::super::super::theme::{self, colors};
@@ -231,7 +231,7 @@ pub(super) fn shortened_small(ui: &egui::Ui, text: &str, width: f32, color: Colo
 fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
     return ui.fonts(|fonts| {
-        let text = with_its_end(text, width, |letter| return fonts.glyph_width(&font, letter));
+        let text = with_its_end(text, fits_in(fonts, &font, width));
         let mut job = egui::text::LayoutJob::simple_singleline(text, font, color);
         job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
         return fonts.layout_job(job);
