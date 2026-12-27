@@ -661,18 +661,18 @@ holds a second set 2.5 GB in; its twelve textures have the same pixels, so
 `x64b.rpf` is enough. *Confidence: verified by composing the tiles and by comparing
 the pixels.*
 
-**Texture dictionary**, GTA V Enhanced layout, little-endian. A pointer is 64 bits;
+**Texture dictionary**, the same in both games, little-endian. A pointer is 64 bits;
 its top four bits name the segment, 5 for system and 6 for graphics, and the rest is
 the offset. The inflated resource is the system segment (0x2000 bytes for a tile)
-followed by the graphics segment. *Confidence: verified on all twelve tiles.*
-*Source: CodeWalker `Texture.cs`; owner install.*
+followed by the graphics segment. *Confidence: verified on all twelve tiles of both
+games.* *Source: CodeWalker `Texture.cs`; owner installs.*
 
 | Offset | Dictionary |
 | --- | --- |
 | 0x08 | pointer to the page counts |
 | 0x30, 0x38 | pointer to the list of texture pointers, u16 count |
 
-| Offset | Texture record |
+| Offset | Texture record, GTA V Enhanced |
 | --- | --- |
 | 0x08, 0x0c | u32 pixel blocks, u32 bytes a block |
 | 0x18, 0x1a | u16 width, u16 height |
@@ -680,11 +680,23 @@ followed by the graphics segment. *Confidence: verified on all twelve tiles.*
 | 0x22 | mip levels |
 | 0x28, 0x38 | pointer to the name, pointer to the pixels |
 
+| Offset | Texture record, GTA V Legacy |
+| --- | --- |
+| 0x28 | pointer to the name |
+| 0x50, 0x52 | u16 width, u16 height |
+| 0x56 | u16 bytes in a line of pixels |
+| 0x58 | format in four letters: `DXT1` is BC1, `DXT5` is BC3 |
+| 0x5d | mip levels |
+| 0x70 | pointer to the pixels |
+
+A Legacy record has 0 at 0x1f, where an Enhanced one has its format; the reader
+tells the two apart by that. The `x64b.rpf` of the Legacy install holds the same
+twelve tiles, in the same sizes and formats, from 0xde3000 on.
+
 `read_map_image` in `sa-mod-manager-gta-v-codec` reads 30 MB of the archive, draws
 the `minimap_sea` tiles over the enlarged `minimap` tiles and returns an opaque
-2048x3072 picture. Run inside the sandbox by the real program, it gives the owner's
-map. The legacy game stores its textures in another record layout, which no install
-here could prove; the reader refuses it.
+2048x3072 picture. Run inside the sandbox by the real program, it gives the map of
+both installs.
 
 ### World bounds
 
@@ -760,4 +772,3 @@ It has no marker layer, and its `no_markers` line tells the user why. Its three
 - Whether the game loads an edited save. Every check above was made without starting it.
 - Whether the game sets its clock from `GameClockHour` and `GameClockMinute`, and whether a
   changed count of golds makes it give the achievement.
-- The legacy game's tiles and texture layout.

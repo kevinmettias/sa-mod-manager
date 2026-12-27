@@ -83,7 +83,7 @@ impl Layer
 /// # Errors
 ///
 /// When the archive cannot be read, or holds no complete set of base tiles in
-/// the texture layout GTA V Enhanced uses.
+/// the texture layout of GTA V Enhanced or of the older GTA V.
 pub fn read_map_image(
     archive_size: u64,
     read: &mut dyn FnMut(u64, usize) -> Option<Vec<u8>>,
@@ -97,7 +97,7 @@ pub fn read_map_image(
     if base.is_empty()
     {
         return Err(CodecError::usage(format!(
-            "`{MAP_ARCHIVE}` holds no map tiles in the texture layout of GTA V Enhanced"
+            "`{MAP_ARCHIVE}` holds no map tiles in a texture layout of GTA V"
         )));
     }
     let base = draw_layer(&base, BASE_PREFIX)?;

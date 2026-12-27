@@ -28,6 +28,17 @@ impl PixelFormat
         };
     }
 
+    /// The format that the four letters in a texture record of the older game name.
+    pub(super) fn from_letters(letters: [u8; 4]) -> Option<Self>
+    {
+        return match &letters
+        {
+            b"DXT1" => Some(Self::Bc1),
+            b"DXT5" => Some(Self::Bc3),
+            _ => None,
+        };
+    }
+
     pub(super) fn block_bytes(self) -> usize
     {
         return match self

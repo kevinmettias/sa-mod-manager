@@ -12,9 +12,18 @@ const NAME_AT: usize = 0x200;
 const PAGES_AT: usize = 0x300;
 const NOISE_AT: usize = 0x400;
 
+/// Which game a tile is stored for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layout
+{
+    Enhanced,
+    Legacy,
+}
+
 /// One made-up tile: every pixel block is the same.
 struct Tile
 {
+    layout: Layout,
     name: String,
     side: usize,
     format: u8,
@@ -40,6 +49,7 @@ fn solid_with_alpha(colour: u16, alpha: u8) -> Vec<u8>
 fn base_tile(index: usize, colour: u16) -> Tile
 {
     return Tile {
+        layout: Layout::Enhanced,
         name: format!("minimap_{}_{}", index / 2, index % 2),
         side: BASE_SIDE,
         format: 0x47,
@@ -50,6 +60,7 @@ fn base_tile(index: usize, colour: u16) -> Tile
 fn detail_tile(index: usize, colour: u16, alpha: u8) -> Tile
 {
     return Tile {
+        layout: Layout::Enhanced,
         name: format!("minimap_sea_{}_{}", index / 2, index % 2),
         side: DETAIL_SIDE,
         format: 0x4d,
@@ -86,16 +97,33 @@ impl Tile
         put(&mut bytes, 0x30, &system(LIST_AT));
         put(&mut bytes, 0x38, &1u16.to_le_bytes());
         put(&mut bytes, LIST_AT, &system(RECORD_AT));
-        put(&mut bytes, RECORD_AT + 0x08, &u32::try_from(blocks).expect("blocks").to_le_bytes());
-        let block_bytes = u32::try_from(self.block.len()).expect("block");
-        put(&mut bytes, RECORD_AT + 0x0c, &block_bytes.to_le_bytes());
         let side = u16::try_from(self.side).expect("side").to_le_bytes();
-        put(&mut bytes, RECORD_AT + 0x18, &side);
-        put(&mut bytes, RECORD_AT + 0x1a, &side);
-        put(&mut bytes, RECORD_AT + 0x1f, &[self.format]);
-        put(&mut bytes, RECORD_AT + 0x22, &[1]);
         put(&mut bytes, RECORD_AT + 0x28, &system(NAME_AT));
-        put(&mut bytes, RECORD_AT + 0x38, &0x6000_0000u64.to_le_bytes());
+        match self.layout
+        {
+            Layout::Enhanced =>
+            {
+                put(&mut bytes, RECORD_AT + 0x08, &u32::try_from(blocks).expect("blocks").to_le_bytes());
+                let block_bytes = u32::try_from(self.block.len()).expect("block");
+                put(&mut bytes, RECORD_AT + 0x0c, &block_bytes.to_le_bytes());
+                put(&mut bytes, RECORD_AT + 0x18, &side);
+                put(&mut bytes, RECORD_AT + 0x1a, &side);
+                put(&mut bytes, RECORD_AT + 0x1f, &[self.format]);
+                put(&mut bytes, RECORD_AT + 0x22, &[1]);
+                put(&mut bytes, RECORD_AT + 0x38, &0x6000_0000u64.to_le_bytes());
+            }
+            Layout::Legacy =>
+            {
+                put(&mut bytes, RECORD_AT + 0x50, &side);
+                put(&mut bytes, RECORD_AT + 0x52, &side);
+                put(&mut bytes, RECORD_AT + 0x54, &1u16.to_le_bytes());
+                let line_bytes = u16::try_from(self.side / 4 * self.block.len() / 4).expect("line");
+                put(&mut bytes, RECORD_AT + 0x56, &line_bytes.to_le_bytes());
+                put(&mut bytes, RECORD_AT + 0x58, if self.format == 0x47 { b"DXT1" } else { b"DXT5" });
+                put(&mut bytes, RECORD_AT + 0x5d, &[1]);
+                put(&mut bytes, RECORD_AT + 0x70, &0x6000_0000u64.to_le_bytes());
+            }
+        }
         put(&mut bytes, NAME_AT, self.name.as_bytes());
         // Unused system space; it makes the stream long enough for its own code.
         let filler: Vec<u8> = noise(0x1000, 7).iter().map(|byte| return byte & 0x3f).collect();
@@ -183,6 +211,35 @@ fn detail_tiles_cover_the_base_as_far_as_they_are_opaque()
     assert_eq!(pixel(&image, 16, 0), [0, 0, 255, 255], "transparent");
     assert_eq!(pixel(&image, 0, 16), [51, 0, 204, 255], "a fifth over the base");
     assert_eq!(image.rgba.len(), 32 * 48 * 4);
+}
+
+#[test]
+fn the_older_game_gives_the_same_picture()
+{
+    let tiles = |layout: Layout| -> Vec<Tile> {
+        let base = [RED, GREEN, BLUE, RED, GREEN, BLUE].into_iter().enumerate();
+        let base = base.map(|(index, colour)| return Tile { layout, ..base_tile(index, colour) });
+        return base.chain((0..6).map(|index| return Tile { layout, ..detail_tile(index, GREEN, 51) })).collect();
+    };
+    let older = read(&archive(&tiles(Layout::Legacy))).expect("map of the older game");
+    assert_eq!((older.width, older.height), (32, 48));
+    assert_eq!(older, read(&archive(&tiles(Layout::Enhanced))).expect("map"));
+}
+
+#[test]
+fn a_tile_of_the_older_game_with_a_wrong_line_is_refused()
+{
+    let tile = Tile { layout: Layout::Legacy, ..base_tile(0, BLUE) };
+    let mut stored = tile.resource();
+    put(&mut stored, RECORD_AT + 0x56, &64u16.to_le_bytes());
+    let mut bytes = noise(RESOURCE_HEADER, 99);
+    bytes.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(&stored, 6));
+    bytes.resize(bytes.len().next_multiple_of(BLOCK_BYTES), 0);
+    let error = read(&bytes).expect_err("a line that is too long");
+    assert_eq!(
+        error.to_string(),
+        "map tile `minimap_0_0` has a size or pixel format the map cannot use"
+    );
 }
 
 #[test]

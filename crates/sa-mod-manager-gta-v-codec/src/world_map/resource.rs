@@ -29,15 +29,24 @@ const GRAPHICS_START: u32 = 0x6000_0000;
 const PAGES_POINTER: usize = 0x08;
 const TEXTURE_LIST: usize = 0x30;
 const TEXTURE_COUNT: usize = 0x38;
-/// Offsets in a texture record.
+/// Where a texture record of either game has the name.
+const NAME_POINTER: usize = 0x28;
+/// Offsets in a texture record of GTA V Enhanced.
 const PIXEL_BLOCK_COUNT: usize = 0x08;
 const PIXEL_BLOCK_BYTES: usize = 0x0c;
 const WIDTH: usize = 0x18;
 const HEIGHT: usize = 0x1a;
 const FORMAT: usize = 0x1f;
 const LEVELS: usize = 0x22;
-const NAME_POINTER: usize = 0x28;
 const DATA_POINTER: usize = 0x38;
+/// The same in the older game, GTA V Legacy. It has the bytes in a line of pixels
+/// in place of the blocks.
+const LEGACY_WIDTH: usize = 0x50;
+const LEGACY_HEIGHT: usize = 0x52;
+const LEGACY_LINE_BYTES: usize = 0x56;
+const LEGACY_FORMAT: usize = 0x58;
+const LEGACY_LEVELS: usize = 0x5d;
+const LEGACY_DATA_POINTER: usize = 0x70;
 
 /// Fields of a dynamic deflate block's own header.
 const DYNAMIC_BLOCK: u128 = 2;
@@ -141,8 +150,8 @@ struct TextureRecord
     height: usize,
     format: PixelFormat,
     levels: u8,
-    block_count: usize,
-    block_bytes: usize,
+    /// How many bytes of pixels the record speaks of.
+    told_bytes: Option<usize>,
     data_pointer: u32,
 }
 
@@ -159,15 +168,43 @@ impl TextureRecord
         let record = system.get(system_offset(system, list)?..)?;
         let name = system.get(system_offset(record, NAME_POINTER)?..)?;
         let name = name.split(|byte| return *byte == 0).next()?;
+        let name = std::str::from_utf8(name).ok()?.to_ascii_lowercase();
+        // A record of the older game has no format where the newer one keeps it.
+        return match PixelFormat::from_code(record.get(FORMAT).copied()?)
+        {
+            Some(format) => Self::read_enhanced(record, name, format),
+            None => Self::read_legacy(record, name),
+        };
+    }
+
+    fn read_enhanced(record: &[u8], name: String, format: PixelFormat) -> Option<Self>
+    {
+        let count = usize::try_from(read_u32_le(record, PIXEL_BLOCK_COUNT)?).ok()?;
+        let block_bytes = usize::try_from(read_u32_le(record, PIXEL_BLOCK_BYTES)?).ok()?;
         return Some(Self {
-            name: std::str::from_utf8(name).ok()?.to_ascii_lowercase(),
+            name,
             width: usize::from(read_u16_le(record, WIDTH)?),
             height: usize::from(read_u16_le(record, HEIGHT)?),
-            format: PixelFormat::from_code(record.get(FORMAT).copied()?)?,
+            format,
             levels: record.get(LEVELS).copied()?,
-            block_count: usize::try_from(read_u32_le(record, PIXEL_BLOCK_COUNT)?).ok()?,
-            block_bytes: usize::try_from(read_u32_le(record, PIXEL_BLOCK_BYTES)?).ok()?,
+            told_bytes: count.checked_mul(block_bytes),
             data_pointer: read_u32_le(record, DATA_POINTER)?,
+        });
+    }
+
+    fn read_legacy(record: &[u8], name: String) -> Option<Self>
+    {
+        let letters = record.get(LEGACY_FORMAT..)?.first_chunk::<4>()?;
+        let height = usize::from(read_u16_le(record, LEGACY_HEIGHT)?);
+        let line_bytes = usize::from(read_u16_le(record, LEGACY_LINE_BYTES)?);
+        return Some(Self {
+            name,
+            width: usize::from(read_u16_le(record, LEGACY_WIDTH)?),
+            height,
+            format: PixelFormat::from_letters(*letters)?,
+            levels: record.get(LEGACY_LEVELS).copied()?,
+            told_bytes: line_bytes.checked_mul(height),
+            data_pointer: read_u32_le(record, LEGACY_DATA_POINTER)?,
         });
     }
 
@@ -176,14 +213,12 @@ impl TextureRecord
     fn data_bytes(&self) -> Option<usize>
     {
         let blocks = blocks_along(self.width)?.checked_mul(blocks_along(self.height)?)?;
-        if self.levels != 1
-            || self.data_pointer != GRAPHICS_START
-            || self.block_count != blocks
-            || self.block_bytes != self.format.block_bytes()
+        let bytes = blocks.checked_mul(self.format.block_bytes())?;
+        if self.levels != 1 || self.data_pointer != GRAPHICS_START || self.told_bytes != Some(bytes)
         {
             return None;
         }
-        return blocks.checked_mul(self.block_bytes);
+        return Some(bytes);
     }
 }
 
