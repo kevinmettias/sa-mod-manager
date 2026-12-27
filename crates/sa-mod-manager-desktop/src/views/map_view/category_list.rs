@@ -234,6 +234,22 @@ pub(super) fn shortened_small(ui: &egui::Ui, text: &str, width: f32, color: Colo
     return shortened_in(ui, text, egui::FontId::proportional(theme::TINY_SIZE + 0.5), width, color);
 }
 
+/// The line under a name: words with a dot between them, the most important
+/// first. The last ones go where there is no room for all.
+pub(super) fn whole_words(ui: &egui::Ui, words: &[&str], width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
+{
+    let font = egui::FontId::proportional(theme::TINY_SIZE + 0.5);
+    let line = ui.fonts(|fonts| return as_many_as_fit(words, fits_in(fonts, &font, width)));
+    return shortened_in(ui, &line, font, width, color);
+}
+
+/// The first word is there even without the room for it.
+fn as_many_as_fit(words: &[&str], fits: impl Fn(&str) -> bool) -> String
+{
+    let mut lines = (2..=words.len()).rev().map(|count| return words.iter().take(count).copied().collect::<Vec<_>>().join(" \u{b7} "));
+    return lines.find(|line| return fits(line)).unwrap_or_else(|| return words.first().copied().unwrap_or_default().to_string());
+}
+
 fn shortened_in(ui: &egui::Ui, text: &str, font: egui::FontId, width: f32, color: Color32) -> std::sync::Arc<egui::Galley>
 {
     return ui.fonts(|fonts| {
@@ -278,6 +294,17 @@ pub(super) mod tests
     use super::super::super::super::window::sample_map;
     use super::super::super::first_of_kind::tests::too_hard;
     use crate::capabilities::world_map::{MapMarker, MarkerState};
+
+    #[test]
+    fn the_line_under_a_name_leaves_out_whole_words()
+    {
+        let words = ["Sweet", "Ganton", "Missions"];
+        let in_room = |room: usize| return as_many_as_fit(&words, |line| return line.chars().count() <= room);
+        assert_eq!(in_room(30), "Sweet \u{b7} Ganton \u{b7} Missions");
+        assert_eq!(in_room(20), "Sweet \u{b7} Ganton");
+        assert_eq!(in_room(3), "Sweet", "the end of it is cut off when it is drawn");
+        assert_eq!(as_many_as_fit(&[], |_| return true), "");
+    }
 
     #[test]
     fn one_category_can_be_shown_alone()

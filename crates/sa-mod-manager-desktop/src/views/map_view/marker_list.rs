@@ -3,7 +3,7 @@
 use eframe::egui::{self, CornerRadius, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
-use super::category_list::{shortened_line, shortened_small};
+use super::category_list::{shortened_line, shortened_small, whole_words};
 use super::hover_card::hint_beside;
 use super::markers::look_of;
 use super::route_line::way_to;
@@ -166,7 +166,7 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     let name = shortened_line(ui, &marker.item_name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
     let words = [marker.person.as_deref(), marker.area.as_deref(), Some(map.category_name(&marker.category))];
-    let place = words.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
+    let place: Vec<&str> = words.into_iter().flatten().collect();
     let below = row.center().y + 2.0;
     let mut start = left;
     if let Some(hint) = hint
@@ -179,7 +179,7 @@ pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, 
     }
     if right - start > LEAST_PLACE
     {
-        ui.painter().galley(pos2(start, below), shortened_small(ui, &place, right - start, colors.faint), colors.faint);
+        ui.painter().galley(pos2(start, below), whole_words(ui, &place, right - start, colors.faint), colors.faint);
     }
     hint_beside(&response, |ui| row_hint(ui, map, marker));
     return response;

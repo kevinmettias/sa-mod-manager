@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2};
 use super::MapAction;
-use super::category_list::{shortened_line, shortened_small};
+use super::category_list::{shortened_line, whole_words};
 use super::hover_card::{hint_beside, marker_hint};
 use super::markers::look_of;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, length_in_words, time_in_words, way_in_words};
@@ -182,7 +182,8 @@ fn stop_row(
     }
     let title = shortened_line(ui, name, right - left, ink);
     ui.painter().galley(pos2(left, row.top() + 5.0), title, ink);
-    let words = shortened_small(ui, &about(map, stop, marker), right - left, colors.faint);
+    let words = about(map, stop, marker);
+    let words = whole_words(ui, &words.iter().map(String::as_str).collect::<Vec<_>>(), right - left, colors.faint);
     ui.painter().galley(pos2(left, row.center().y + 2.0), words, colors.faint);
     hint_beside(&response, |ui| {
         if let Some(marker) = marker
@@ -198,7 +199,7 @@ fn stop_row(
 }
 
 /// What stands below the name: `2 more here`, who gives it, where and what it is.
-fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> String
+fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> Vec<String>
 {
     let others = stop.stop.missing.len().saturating_sub(1);
     let others = (others > 0).then(|| return format!("{others} more here"));
@@ -207,7 +208,7 @@ fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> St
         return [marker.person.as_deref(), area, Some(map.category_name(&marker.category))];
     });
     let words = words.into_iter().flatten().flatten();
-    return others.as_deref().into_iter().chain(words).collect::<Vec<_>>().join(" \u{b7} ");
+    return others.into_iter().chain(words.map(str::to_string)).collect();
 }
 
 /// The number of a stop on the line that leads from one to the next.
