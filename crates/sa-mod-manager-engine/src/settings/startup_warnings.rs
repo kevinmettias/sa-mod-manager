@@ -1,6 +1,7 @@
 //! Start-up warnings for an explicitly configured game root, mod root or 7-Zip path that is wrong.
 
 use super::{log_warn, Path, game_executable_path, PathBuf};
+use crate::workspace::package_problems::{PackageProblemKind, collect_package_problems};
 
 pub(super) fn warn_if_configured_game_root_invalid(game_root: Option<&Path>)
 {
@@ -9,6 +10,13 @@ pub(super) fn warn_if_configured_game_root_invalid(game_root: Option<&Path>)
     };
     if game_executable_path(root).is_none()
     {
+        // Without packages no folder is a game, and the setting is not to blame.
+        let problems = collect_package_problems(&[]);
+        if let Some(problem) = problems.iter().find(|problem| return problem.kind == PackageProblemKind::NoGamePackage)
+        {
+            log_warn!("{}", problem.line());
+            return;
+        }
         log_warn!(
             "configured game root `{}` has no recognizable game executable; fix SA_MOD_MANAGER_GAME_ROOT or game_root in the config, or clear it to auto-detect",
             root.display()
