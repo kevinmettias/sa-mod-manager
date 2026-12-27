@@ -37,7 +37,11 @@ impl ManagerWindow
                 ui.spacing_mut().item_spacing.y = 1.0;
                 let name = self.profile_label(&self.selected_profile);
                 ui.add(egui::Label::new(theme::strong(ui, name, theme::TITLE_SIZE)).truncate());
-                let about = format!("{on} of {} mods on. A mod further down loads later, and its files win.", entries.len());
+                let about = match entries.len()
+                {
+                    0 => "The game starts as it is".to_string(),
+                    all => format!("{on} of {all} mods on. A mod further down loads later, and its files win."),
+                };
                 ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
             });
         });

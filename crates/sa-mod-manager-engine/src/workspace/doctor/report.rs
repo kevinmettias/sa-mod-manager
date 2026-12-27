@@ -28,6 +28,16 @@ pub struct Finding
     pub install_from: Option<String>,
 }
 
+impl Finding
+{
+    /// Whether this is about what mods need of the game's folder: their loaders, and
+    /// a program that these work with. The game by itself starts without it.
+    pub fn is_need_of_mods(&self) -> bool
+    {
+        return self.category == "bootstrap" || self.id.ends_with(".runtime_missing");
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct DoctorSummary
 {

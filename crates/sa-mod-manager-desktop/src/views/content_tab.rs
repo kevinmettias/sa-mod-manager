@@ -5,7 +5,7 @@ use super::cards::CARD_GAP;
 use super::chips::{choice, toggle};
 use super::compact_text::as_sentence;
 use super::icons::{Icon, Weight, labeled_button};
-use super::page_parts::{Figure, figure_tiles, page_head, titled_card, told};
+use super::page_parts::{Figure, figure_tiles, nothing_here, page_head, titled_card, told};
 use super::search_field::search_field;
 use super::super::window::ManagerWindow;
 use crate::theme::{self, colors};
@@ -91,10 +91,15 @@ impl ManagerWindow
 
     pub(super) fn content_body(&mut self, ui: &mut egui::Ui, index: &ContentIndex)
     {
+        if index.entries.is_empty() && index.not_indexed.is_empty()
+        {
+            nothing_here(ui, "No mod brings a file yet", "Once a mod is on, its files stand here, each with the mod that wins it.");
+            return;
+        }
         let warning = colors(ui).warning;
         figure_tiles(ui, &[
             Figure::new("Files", index.entries.len()),
-            Figure::new("Brought by several mods", index.conflict_count()).colored_if(index.conflict_count() > 0, warning),
+            Figure::new("In several mods", index.conflict_count()).colored_if(index.conflict_count() > 0, warning),
             Figure::new("Mods not read", index.not_indexed.len()).colored_if(!index.not_indexed.is_empty(), warning),
         ]);
         if !index.not_indexed.is_empty()

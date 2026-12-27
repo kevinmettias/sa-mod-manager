@@ -29,6 +29,19 @@ const FIGURE_HEIGHT: f32 = 62.0;
 const FIGURE_LEAST_WIDTH: f32 = 128.0;
 const FIGURE_GAP: f32 = 8.0;
 
+/// The room above the words that stand in place of a list.
+const EMPTY_LIST_TOP: f32 = 64.0;
+
+/// What stands in the place of a list without entries, and what to do about it.
+pub(super) fn nothing_here(ui: &mut egui::Ui, title: &str, advice: &str)
+{
+    ui.add_space(EMPTY_LIST_TOP);
+    ui.vertical_centered(|ui| {
+        ui.label(theme::strong(ui, title, theme::SUBTITLE_SIZE));
+        ui.label(theme::muted(ui, advice));
+    });
+}
+
 /// The name of a page and what it is for, with its commands at the right. The
 /// command drawn first stands furthest to the right.
 pub(super) fn page_head(ui: &mut egui::Ui, title: &str, told: &str, commands: impl FnOnce(&mut egui::Ui))

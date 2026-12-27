@@ -6,6 +6,7 @@ use super::super::state::UiTab;
 use super::super::window::{LibrarySide, ManagerWindow};
 use super::chips::choice;
 use super::icons::{Icon, Weight, labeled_button};
+use super::page_parts::nothing_here;
 use super::scroll_fade::show_faded;
 use super::search_field::search_field;
 use super::{ModInstallRootJson, PROFILE_COMBO_WIDTH};
@@ -35,7 +36,12 @@ impl ManagerWindow
             ui.with_layout(Layout::top_down(Align::Min), |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.label(theme::strong(ui, "Library", theme::TITLE_SIZE));
-                let about = format!("{all} imported mods, {inside} of them in {}", self.profile_label(&self.selected_profile));
+                let about = match all
+                {
+                    0 => "Every mod that you import is kept here".to_string(),
+                    1 => "One imported mod".to_string(),
+                    _ => format!("{all} imported mods, {inside} of them in {}", self.profile_label(&self.selected_profile)),
+                };
                 ui.add(egui::Label::new(theme::muted(ui, about)).truncate());
             });
         });
@@ -85,14 +91,4 @@ impl ManagerWindow
             }
         });
     }
-}
-
-/// What stands in the place of a list without entries.
-fn nothing_here(ui: &mut egui::Ui, title: &str, advice: &str)
-{
-    ui.add_space(64.0);
-    ui.vertical_centered(|ui| {
-        ui.label(theme::strong(ui, title, theme::SUBTITLE_SIZE));
-        ui.label(theme::muted(ui, advice));
-    });
 }

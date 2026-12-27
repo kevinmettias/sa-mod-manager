@@ -4,9 +4,9 @@
 use eframe::egui::{self, Margin};
 use super::super::window::ManagerWindow;
 use super::super::state::UiTab;
-use super::super::theme;
 use super::super::widgets::selected_profile_entries;
 use super::icons::{Icon, Weight, labeled_button};
+use super::page_parts::nothing_here;
 use super::{
     ANALYSIS_NOTES_MAX_HEIGHT, BTreeMap, BTreeSet, EffectiveDisplay, GameCompatEvaluation, GameCompatStatus, GameInstall,
     ModContentFlags, ModInstallRootJson, ModOverwriteState, PathBuf, ProfileModActivation, ProfileModEntry, ProfileRootOverride,
@@ -48,16 +48,17 @@ impl ManagerWindow
 
     fn no_mods_yet(&mut self, ui: &mut egui::Ui)
     {
-        ui.add_space(64.0);
+        let has_library = !self.state.mods.is_empty();
+        let advice = if has_library { "Take one from the library, or import a package." } else { "Drop a package on the window, or choose one." };
+        nothing_here(ui, "This profile has no mods yet", advice);
         ui.vertical_centered(|ui| {
-            ui.label(theme::strong(ui, "This profile has no mods yet", theme::SUBTITLE_SIZE));
-            ui.label(theme::muted(ui, "Import a package, or take a mod you already have from the library."));
             ui.add_space(8.0);
             if labeled_button(ui, Icon::Import, "Import a mod", Weight::Main).clicked()
             {
                 self.tab = UiTab::Import;
             }
-            if labeled_button(ui, Icon::Library, "Open the library", Weight::Plain).clicked()
+            // Not while it is open beside the list, or has nothing to take.
+            if has_library && self.tab != UiTab::Mods && labeled_button(ui, Icon::Library, "Open the library", Weight::Plain).clicked()
             {
                 self.tab = UiTab::Mods;
             }

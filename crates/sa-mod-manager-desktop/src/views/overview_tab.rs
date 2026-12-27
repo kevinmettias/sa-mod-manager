@@ -54,11 +54,29 @@ pub(super) fn has_cleanable_pending_run(ui_state: &ManagerWindow) -> bool
     return ui_state.pending_runs.iter().any(|record| return record.status != PendingRunStatus::Running);
 }
 
+/// What the last health check found, without what the user does not want to hear of.
+fn told_findings(ui_state: &ManagerWindow) -> impl Iterator<Item = &Finding>
+{
+    return ui_state.doctor.iter().flat_map(|report| return report.findings.iter()).filter(|finding| return !finding.suppressed);
+}
+
+/// What mods need and this game does not have, as long as no mod is on: nothing
+/// that keeps the user from playing, but good to know before the first mod.
+pub(super) fn needs_of_later_mods(ui_state: &ManagerWindow) -> Vec<&Finding>
+{
+    if enabled_profile_count(ui_state) > 0
+    {
+        return Vec::new();
+    }
+    return told_findings(ui_state).filter(|finding| return finding.severity != Severity::Info && finding.is_need_of_mods()).collect();
+}
+
 /// What the last health check found that can keep something from working: each
 /// error, and then each warning that can be mended here.
 pub(super) fn findings_to_mend(ui_state: &ManagerWindow) -> Vec<&Finding>
 {
-    let told = ui_state.doctor.iter().flat_map(|report| return report.findings.iter()).filter(|finding| return !finding.suppressed);
+    let has_mods_on = enabled_profile_count(ui_state) > 0;
+    let told = told_findings(ui_state).filter(|finding| return has_mods_on || !finding.is_need_of_mods());
     let is_error = |finding: &&Finding| return finding.severity == Severity::Error;
     let (mut errors, others): (Vec<&Finding>, Vec<&Finding>) = told.partition(is_error);
     errors.extend(others.into_iter().filter(|finding| return finding.severity == Severity::Warning && finding.install_from.is_some()));

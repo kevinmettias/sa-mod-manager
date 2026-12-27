@@ -206,12 +206,12 @@ impl ManagerWindow
 }
 
 #[cfg(test)]
-mod tests
+pub(super) mod tests
 {
     use super::*;
     use super::super::{WorkflowStatus, run_status};
     use crate::preferences::UiPreferences;
-    use crate::prelude::{FixtureValue, collect_doctor_report};
+    use crate::prelude::{FixtureValue, ProfileJson, ProfileModEntry, collect_doctor_report};
     use crate::test_support::test_fixture_root;
 
     const GAME: &str = "Some Game";
@@ -225,7 +225,16 @@ mod tests
         return window;
     }
 
-    fn finding(title: &str, severity: Severity, install_from: Option<&str>) -> Finding
+    /// The same with one mod in its profile, which is on or not.
+    pub(in super::super) fn window_with_mod(name: &str, is_on: bool) -> ManagerWindow
+    {
+        let mut window = window(name);
+        let entry = ProfileModEntry { id: "a_mod".to_string(), enabled: is_on, ..Default::default() };
+        window.state.selected_profile = Some(ProfileJson { name: window.selected_profile.clone(), mods: vec![entry], ..Default::default() });
+        return window;
+    }
+
+    pub(in super::super) fn finding(title: &str, severity: Severity, install_from: Option<&str>) -> Finding
     {
         return Finding {
             id: title.to_string(),
@@ -253,6 +262,21 @@ mod tests
         assert_ne!(next_step(&window, GAME).button.act, StepAct::Play);
         assert_eq!(run_status(&window), WorkflowStatus::Waiting);
         std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
+    }
+
+    #[test]
+    fn what_only_mods_need_stands_in_the_way_of_mods_alone()
+    {
+        for (is_on, status) in [(false, WorkflowStatus::Ready), (true, WorkflowStatus::Review)]
+        {
+            let mut window = window_with_mod(&format!("next-step-mod-on-{is_on}"), is_on);
+            let mut report = collect_doctor_report(&window.game_root()).fixture("the game is checked");
+            report.findings = vec![Finding { category: "bootstrap".to_string(), ..finding("no loader", Severity::Error, None) }];
+            window.doctor = Some(report);
+            assert_eq!(run_status(&window), status);
+            assert_eq!(next_step(&window, GAME).is_warning, is_on);
+            std::fs::remove_dir_all(window.game_root()).fixture("remove the game folder");
+        }
     }
 
     #[test]
