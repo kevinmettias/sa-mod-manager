@@ -32,6 +32,8 @@ pub(super) struct ListedCategory<'m>
     tally: Tally,
     /// How many of its items the filters look for; none while they let all through.
     wanted: Option<usize>,
+    /// How many can be done now, where no filter counts anything and the game tells.
+    now: Option<usize>,
 }
 
 /// The categories to list. In a region these are the ones it has something of.
@@ -47,6 +49,8 @@ impl<'m> ListedCategories<'m>
     pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
     {
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
+        let tells_when = map.model.markers.iter().any(|marker| return marker.standing.is_some());
+        let now = (wanted.is_none() && tells_when).then(|| return panel.let_through_now(map));
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
@@ -70,7 +74,8 @@ impl<'m> ListedCategories<'m>
                 return if wants_open { left_of(report, count) } else { count };
             });
             let part = if wanted == Some(0) { &mut listed.idle } else { &mut listed.fitting };
-            part.push(ListedCategory { report, tally, wanted });
+            let now = now.as_ref().and_then(|counts| return counts.get(layer.category.as_str()).copied());
+            part.push(ListedCategory { report, tally, wanted, now });
         }
         return listed;
     }
@@ -192,7 +197,8 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     let text_middle = row.top() + ROW_HEIGHT * 0.38;
     let mut figure_left = right - figure.size().x;
     painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
-    if let (Some(count), Some(word)) = (listed.wanted.filter(|count| return *count > 0), panel.wanted_word())
+    let wanted = listed.wanted.filter(|count| return *count > 0).zip(panel.wanted_word());
+    if let Some((count, word)) = wanted.or(listed.now.map(|count| return (count, "now")))
     {
         let ink = theme::ink(ui, colors.accent);
         let wanted = painter.layout_no_wrap(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
@@ -270,7 +276,8 @@ pub(super) mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
-    use crate::capabilities::world_map::MarkerState;
+    use super::super::super::first_of_kind::tests::too_hard;
+    use crate::capabilities::world_map::{MapMarker, MarkerState};
 
     #[test]
     fn one_category_can_be_shown_alone()
@@ -297,6 +304,25 @@ pub(super) mod tests
         panel.search = "quarry".to_string();
         panel.hidden_categories.insert("jumps".to_string());
         assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", Some(0))]), "a hidden category still counts");
+    }
+
+    #[test]
+    fn without_a_filter_the_list_says_what_can_be_done_now_where_the_game_tells()
+    {
+        let mut map = sample_map();
+        map.model.progress.categories = ["tags", "jumps"].map(category).to_vec();
+        let told = |panel: &MapPanelState, map: &ShownMap| -> Vec<Option<usize>> {
+            return ListedCategories::of(panel, map).fitting.iter().map(|category| return category.now).collect();
+        };
+        let mut panel = MapPanelState::default();
+        assert_eq!(told(&panel, &map), [None, None], "nothing is known of when");
+        let open: Vec<&MapMarker> = map.model.markers.iter().filter(|marker| return marker.can_be_done_now()).collect();
+        let of = |id: &str| return Some(open.iter().filter(|marker| return marker.category == id).count()).filter(|count| return *count > 0);
+        let counts = [of("tags"), of("jumps")];
+        map.model.markers.first_mut().expect("the sample has markers").standing = Some(too_hard());
+        assert_eq!(told(&panel, &map), counts);
+        panel.only_missing = true;
+        assert!(told(&panel, &map).iter().all(Option::is_none), "the filter counts what is left");
     }
 
     #[test]

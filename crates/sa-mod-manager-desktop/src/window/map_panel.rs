@@ -836,8 +836,19 @@ impl MapPanelState
     /// category is shown or not.
     pub(crate) fn let_through<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
     {
+        return self.counts_of(map, |_| return true);
+    }
+
+    /// How many of those can be done now.
+    pub(crate) fn let_through_now<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
+    {
+        return self.counts_of(map, MapMarker::can_be_done_now);
+    }
+
+    fn counts_of<'m>(&self, map: &'m ShownMap, is_counted: impl Fn(&MapMarker) -> bool) -> BTreeMap<&'m str, usize>
+    {
         let mut counts = BTreeMap::new();
-        for marker in map.model.markers.iter().filter(|marker| return self.lets_through(map, marker))
+        for marker in map.model.markers.iter().filter(|marker| return is_counted(marker) && self.lets_through(map, marker))
         {
             let count: &mut usize = counts.entry(marker.category.as_str()).or_default();
             *count = count.saturating_add(1);

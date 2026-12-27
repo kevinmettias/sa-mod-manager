@@ -1,7 +1,7 @@
 //! The parts of the map where the player is hunted or cannot go yet: a tint that
 //! says how long that lasts, the barriers on the roads, and a word on each.
 
-use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::ground_overlays::tint_part;
@@ -131,6 +131,13 @@ fn label_place(part: &AreaPart, placed: Rect, canvas: Rect, size: egui::Vec2, ta
         return Some((covered_share(plate, covered) * COVERED_WEIGHT + away, plate));
     });
     return weighed.min_by(|(one, _), (other, _)| return one.total_cmp(other)).map(|(_, plate)| return plate);
+}
+
+/// The room the barriers' marks take.
+pub(super) fn barrier_marks(shapes: &[ClosedShape], placed: Rect) -> impl Iterator<Item = Rect>
+{
+    let barriers = shapes.iter().flat_map(|shape| return &shape.barriers);
+    return barriers.map(move |barrier| return Rect::from_center_size(placed.lerp_inside(barrier.to_vec2()), Vec2::splat(BARRIER * 2.0)));
 }
 
 /// The barriers and the words. They lie over the names of the districts and

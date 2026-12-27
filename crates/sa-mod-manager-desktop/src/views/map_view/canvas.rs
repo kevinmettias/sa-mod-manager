@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
-use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels};
+use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
@@ -85,6 +85,10 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     obstacles.plates.extend(legend.iter().map(|legend| return legend.plate));
     let closed_words = if panel.closed_hidden { Vec::new() } else { closed_labels(&painter, &map.closed, placed, &obstacles) };
     obstacles.plates.extend(closed_words.iter().map(|label| return label.plate));
+    if !panel.closed_hidden
+    {
+        obstacles.marks.extend(barrier_marks(&map.closed, placed));
+    }
     if !panel.names_hidden
     {
         draw_district_names(&painter, &map.districts, placed, &obstacles, look);

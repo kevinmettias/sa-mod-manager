@@ -58,21 +58,29 @@ const NAME_OVERHANG: f32 = 1.25;
 /// The room two names keep between each other.
 const NAME_ROOM: f32 = 14.0;
 
+/// How much of itself a name lets marks cover rather than to go as far aside as
+/// its district is large.
+const NEARNESS: f32 = 0.25;
+
+/// The room a name keeps from a mark.
+const MARK_ROOM: f32 = 2.0;
+
 /// The room between the letters of a name, by their size.
 const NAME_SPACING: f32 = 0.05;
 
 /// How far a name may go up or down out of the way, in its own heights, and to
 /// the sides, in its own widths. What is tried first is nearer to the middle.
-const STEPS_DOWN: [f32; 9] = [0.0, -0.8, 0.8, -1.6, 1.6, -2.4, 2.4, -3.6, 3.6];
-const STEPS_ASIDE: [f32; 7] = [0.0, -0.25, 0.25, -0.5, 0.5, -0.8, 0.8];
+const STEPS_DOWN: [f32; 17] =
+    [0.0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2, -1.6, 1.6, -2.0, 2.0, -2.4, 2.4, -3.0, 3.0, -3.6, 3.6];
+const STEPS_ASIDE: [f32; 13] = [0.0, -0.12, 0.12, -0.25, 0.25, -0.37, 0.37, -0.5, 0.5, -0.65, 0.65, -0.8, 0.8];
 
 /// How far from its middle a district still counts as the same place, by its
 /// own size.
 const NAME_REACH: f32 = 0.4;
 
 /// The part of a name that marks may cover at the most: a region keeps its name
-/// even in a crowd.
-const MOST_COVERED: f32 = 0.06;
+/// even in a crowd. Of a part of one, a name with a letter hidden is worse than none.
+const MOST_COVERED: f32 = 0.004;
 const MOST_COVERED_REGION: f32 = 0.35;
 
 const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
@@ -112,6 +120,9 @@ fn free_place(canvas: Rect, middle: Pos2, size: egui::Vec2, letters: egui::Vec2,
     {
         return None;
     }
+    let along = |size: f32, letters: f32| return size * NAME_REACH * 2.0 + letters + MARK_ROOM * 2.0;
+    let reach = Rect::from_center_size(middle, vec2(along(size.x, letters.x), along(size.y, letters.y)));
+    let marks: Vec<Rect> = obstacles.marks.iter().filter(|mark| return mark.intersects(reach)).copied().collect();
     let mut best: Option<(f32, Rect)> = None;
     for aside in STEPS_ASIDE.map(|step| return step * letters.x)
     {
@@ -123,18 +134,20 @@ fn free_place(canvas: Rect, middle: Pos2, size: egui::Vec2, letters: egui::Vec2,
             {
                 continue;
             }
-            let share = covered_share(area.expand(2.0), &obstacles.marks);
+            let share = covered_share(area.expand(MARK_ROOM), &marks);
             if share <= 0.0
             {
                 return Some(area);
             }
-            if best.is_none_or(|(least, _)| return share < least)
+            let away = aside.abs() / size.x.max(1.0) + down.abs() / size.y.max(1.0);
+            let cost = share + away * NEARNESS;
+            if share <= most && best.is_none_or(|(least, _)| return cost < least)
             {
-                best = Some((share, area));
+                best = Some((cost, area));
             }
         }
     }
-    return best.filter(|(share, _)| return *share <= most).map(|(_, area)| return area);
+    return best.map(|(_, area)| return area);
 }
 
 /// The middle of a name that is whole on the canvas: near an edge it slides

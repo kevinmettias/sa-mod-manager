@@ -136,7 +136,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   out of both; the warning sign above the list takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
   categories then says how many there are of each, and folds away the categories without any.
-  Markers that crowd each other are one bubble with their number, and a click on it goes closer. The eye at
+  Markers that crowd each other are one bubble with the number of what is left there, dull where all of it
+  has to wait, and a click on it goes closer. What is done is a small green dot. The eye at
   the right edge of the map also turns the bubbles and the names of the districts off, dims the picture, and
   explains the signs.
 

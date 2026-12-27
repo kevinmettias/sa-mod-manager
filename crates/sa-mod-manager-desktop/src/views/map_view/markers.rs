@@ -7,7 +7,7 @@ use std::sync::Arc;
 use super::canvas::PLAYER_MARK;
 use super::lettering::covered_share;
 use super::mark_motion::{Travel, beat};
-use super::super::icons::{Icon, arc};
+use super::super::icons::arc;
 use super::super::progress_marks::share_of;
 use super::super::state_marks::{CategoryLook, Standing, category_color, ending_ring, state_color};
 use super::super::super::theme;
@@ -39,8 +39,13 @@ const UNGROUPED_ZOOM: f32 = 7.0;
 
 const SMALLEST_BUBBLE: f32 = 14.0;
 const LARGEST_BUBBLE: f32 = 25.0;
-/// Where nothing is left to do, the bubble leaves the room to the others.
-const DONE_BUBBLE: f32 = 9.0;
+/// The room between two bubbles, and around the mark of the player.
+const BUBBLE_GAP: f32 = 1.0;
+const PLAYER_ROOM: f32 = 13.0;
+/// A single place this close to the edge of a bubble is covered by it.
+const COVERED: f32 = 3.0;
+/// How far the colours of a bubble go towards its plate where all of it has to wait.
+const WAITING: f32 = 0.5;
 const BUBBLE_RING: f32 = 3.5;
 /// The gap between two colours of a bubble's ring, in turns.
 const RING_GAP: f32 = 0.012;
@@ -81,6 +86,15 @@ impl Bubble
         let count = self.spots.len() as f32;
         self.middle = self.middle.lerp(spot.at, 1.0 / (count + 1.0));
         self.spots.push(spot);
+    }
+
+    /// Take in the places of another one.
+    fn join(&mut self, other: Self)
+    {
+        // cast: allow a map has far fewer places than an f32 counts exactly
+        let [own, others] = [self.spots.len() as f32, other.spots.len() as f32];
+        self.middle = self.middle.lerp(other.middle, others / (own + others));
+        self.spots.extend(other.spots);
     }
 
     /// The part of the picture its places are in.
@@ -153,7 +167,8 @@ impl Marks
         let is_grouped = !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
         let least = if panel.ungrouped { CROWDED_MARKER } else { roomy_marker(vec2(placed.width() / zoom, placed.height() / zoom), spots.len()) };
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
-        let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom)) } else { (spots, Vec::new()) };
+        let players: Vec<Pos2> = map.model.players.iter().filter_map(|player| return map.place_of(player.world)).collect();
+        let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom), &players) } else { (spots, Vec::new()) };
         return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM, travel: Travel::default() };
     }
 
@@ -464,15 +479,17 @@ fn steady_size(placed: Rect, zoom: f32) -> Vec2
     return vec2(placed.width() * step / zoom, placed.height() * step / zoom);
 }
 
-/// Put places that are close to each other on a picture of `size` together.
-fn grouped(spots: Vec<Spot>, size: Vec2) -> (Vec<Spot>, Vec<Bubble>)
+/// Put places that are close to each other on a picture of `size` together. What
+/// is done or hidden makes no crowd: it is small, and lies between the others. The
+/// bubbles make room for the marks of the `players`.
+fn grouped(spots: Vec<Spot>, size: Vec2, players: &[Pos2]) -> (Vec<Spot>, Vec<Bubble>)
 {
-    let (faded, spots): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded);
+    let apart = |one: Pos2, other: Pos2| return vec2((one.x - other.x) * size.x, (one.y - other.y) * size.y).length();
+    let (quiet, open): (Vec<Spot>, Vec<Spot>) = spots.into_iter().partition(|spot| return spot.is_faded || spot.is_done);
     let mut bubbles: Vec<Bubble> = Vec::new();
-    for spot in spots
+    for spot in open
     {
-        let distance = |bubble: &Bubble| return vec2((bubble.middle.x - spot.at.x) * size.x, (bubble.middle.y - spot.at.y) * size.y).length();
-        let near = bubbles.iter_mut().map(|bubble| return (distance(bubble), bubble));
+        let near = bubbles.iter_mut().map(|bubble| return (apart(bubble.middle, spot.at), bubble));
         let nearest = near.filter(|(distance, _)| return *distance <= GROUP_REACH).min_by(|left, right| return left.0.total_cmp(&right.0));
         match nearest
         {
@@ -480,19 +497,66 @@ fn grouped(spots: Vec<Spot>, size: Vec2) -> (Vec<Spot>, Vec<Bubble>)
             None => bubbles.push(Bubble { middle: spot.at, spots: vec![spot] }),
         }
     }
-    let (bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
-    return (few.into_iter().flat_map(|bubble| return bubble.spots).chain(faded).collect(), bubbles);
+    let (mut bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
+    for bubble in &mut bubbles
+    {
+        for player in players
+        {
+            bubble.middle = beside(bubble.middle, *player, bubble_radius(bubble) + PLAYER_ROOM, size);
+        }
+    }
+    let mut bubbles = without_overlap(bubbles, apart);
+    let mut single = Vec::new();
+    for spot in few.into_iter().flat_map(|bubble| return bubble.spots).chain(quiet)
+    {
+        // What a bubble would cover belongs to it, and leaves it where it is.
+        let over = bubbles.iter_mut().filter(|_| return !spot.is_faded);
+        match over.into_iter().find(|bubble| return apart(bubble.middle, spot.at) <= bubble_radius(bubble) + COVERED)
+        {
+            Some(bubble) => bubble.spots.push(spot),
+            None => single.push(spot),
+        }
+    }
+    return (single, bubbles);
+}
+
+/// `middle` moved away from `mark` until it is as far from it as `room` on a
+/// picture of `size`.
+fn beside(middle: Pos2, mark: Pos2, room: f32, size: Vec2) -> Pos2
+{
+    let away = vec2((middle.x - mark.x) * size.x, (middle.y - mark.y) * size.y);
+    let far = away.length();
+    if far >= room || size.min_elem() <= 0.0
+    {
+        return middle;
+    }
+    let direction = if far > 0.5 { vec2(away.x / far, away.y / far) } else { vec2(0.0, -1.0) };
+    return pos2(mark.x + direction.x * room / size.x, mark.y + direction.y * room / size.y);
+}
+
+/// Make one of bubbles that would lie on each other.
+fn without_overlap(mut bubbles: Vec<Bubble>, apart: impl Fn(Pos2, Pos2) -> f32) -> Vec<Bubble>
+{
+    let mut kept: Vec<Bubble> = Vec::new();
+    while let Some(mut bubble) = bubbles.pop()
+    {
+        // One that has grown may lie on another one now.
+        while let Some(at) = kept.iter().position(|other| {
+            return apart(bubble.middle, other.middle) < bubble_radius(&bubble) + bubble_radius(other) + BUBBLE_GAP;
+        })
+        {
+            bubble.join(kept.swap_remove(at));
+        }
+        kept.push(bubble);
+    }
+    return kept;
 }
 
 fn bubble_radius(bubble: &Bubble) -> f32
 {
-    if bubble.spots.iter().all(|spot| return spot.is_done)
-    {
-        return DONE_BUBBLE;
-    }
     // cast: allow a map has far fewer places than an f32 counts exactly
-    let count = bubble.spots.len() as f32;
-    return (SMALLEST_BUBBLE + count.log2() * 1.8).min(LARGEST_BUBBLE);
+    let open = bubble.spots.iter().filter(|spot| return !spot.is_done).count().max(1) as f32;
+    return (SMALLEST_BUBBLE + open.log2() * 1.8).min(LARGEST_BUBBLE);
 }
 
 /// The number of items that are left, in a ring of the colours of their
@@ -504,30 +568,24 @@ fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: 
     let shares = shares_of(map, bubble);
     let all: usize = shares.iter().map(|share| return share.all).sum();
     let open: usize = shares.iter().map(|share| return share.open).sum();
-    let done = state_color(MarkerState::Done);
+    // Full colours are for what can be done now, here as on the single marks.
+    let has_now = bubble.items().filter_map(|index| return map.model.markers.get(index)).any(MapMarker::can_be_done_now);
+    let dull = if has_now { 0.0 } else { WAITING };
     painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
     painter.circle_filled(point, radius, PLATE);
-    if open == 0
+    let parts = shares.iter().map(|share| return (share.open, category_color(share.index)));
+    let parts = parts.chain([(all.saturating_sub(open), state_color(MarkerState::Done))]).filter(|(count, _)| return *count > 0);
+    let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
+    let mut from = -0.25;
+    for (count, color) in parts
     {
-        painter.circle_stroke(point, radius - 0.75, Stroke::new(1.5_f32, theme::mixed(done, PLATE, 0.35)));
-        Icon::Check.paint(painter, point, radius * 1.15, done);
+        let to = from + share_of(count, all);
+        let points = arc(point, radius - BUBBLE_RING / 2.0, from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
+        painter.add(egui::Shape::line(points, Stroke::new(BUBBLE_RING, theme::mixed(color, PLATE, dull))));
+        from = to;
     }
-    else
-    {
-        let parts = shares.iter().map(|share| return (share.open, category_color(share.index)));
-        let parts = parts.chain([(all.saturating_sub(open), done)]).filter(|(count, _)| return *count > 0);
-        let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
-        let mut from = -0.25;
-        for (count, color) in parts
-        {
-            let to = from + share_of(count, all);
-            let points = arc(point, radius - BUBBLE_RING / 2.0, from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
-            painter.add(egui::Shape::line(points, Stroke::new(BUBBLE_RING, color)));
-            from = to;
-        }
-        let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);
-        painter.text(point, egui::Align2::CENTER_CENTER, open, font, PLATE_TEXT);
-    }
+    let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);
+    painter.text(point, egui::Align2::CENTER_CENTER, open, font, theme::mixed(PLATE_TEXT, PLATE, dull * 0.6));
     if near > 0.0
     {
         painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5_f32, Color32::WHITE.gamma_multiply(near)));
@@ -587,7 +645,7 @@ mod tests
     fn three_places_in_a_crowd_are_one_bubble_and_two_stay_apart()
     {
         let crowd = vec![spot(0, 0.50, 0.50), spot(1, 0.52, 0.50), spot(2, 0.50, 0.53), spot(3, 0.90, 0.10), spot(4, 0.92, 0.10)];
-        let (single, bubbles) = grouped(crowd.clone(), PLACED.size());
+        let (single, bubbles) = grouped(crowd.clone(), PLACED.size(), &[]);
         assert_eq!(single.iter().map(|spot| return spot.front).collect::<Vec<_>>(), [3, 4]);
         let [bubble] = bubbles.as_slice() else
         {
@@ -596,7 +654,51 @@ mod tests
         assert_eq!(bubble.items().collect::<Vec<_>>(), [0, 1, 2]);
         assert!(bubble.part().contains(bubble.middle));
         // Ten times as large they do not touch any more.
-        assert!(grouped(crowd, PLACED.size() * 10.0).1.is_empty());
+        assert!(grouped(crowd, PLACED.size() * 10.0, &[]).1.is_empty());
+    }
+
+    #[test]
+    fn what_is_done_makes_no_crowd_and_lies_under_the_bubble_that_covers_it()
+    {
+        let done = |front: usize, x: f32, y: f32| return Spot { missing: 0, is_done: true, ..spot(front, x, y) };
+        let fronts = |spots: &[Spot]| return spots.iter().map(|spot| return spot.front).collect::<Vec<_>>();
+        let (single, bubbles) = grouped(vec![spot(0, 0.5, 0.5), done(1, 0.51, 0.5), done(2, 0.5, 0.51), done(3, 0.5, 0.49)], PLACED.size(), &[]);
+        assert_eq!((fronts(&single), bubbles.len()), (vec![0, 1, 2, 3], 0), "one thing to do is shown as what it is");
+
+        let crowd = vec![spot(0, 0.5, 0.5), spot(1, 0.52, 0.5), spot(2, 0.48, 0.5), done(3, 0.5, 0.52), done(4, 0.5, 0.7)];
+        let (single, bubbles) = grouped(crowd, PLACED.size(), &[]);
+        assert_eq!(fronts(&single), [4]);
+        let [bubble] = bubbles.as_slice() else
+        {
+            panic!("one bubble, not {}", bubbles.len());
+        };
+        assert_eq!(bubble.items().collect::<Vec<_>>(), [0, 1, 2, 3]);
+        assert!(bubble.middle.distance(pos2(0.5, 0.5)) < 1.0e-6, "what is done moves it nowhere");
+    }
+
+    #[test]
+    fn a_bubble_makes_room_for_the_mark_of_the_player()
+    {
+        let crowd = vec![spot(0, 0.5, 0.5), spot(1, 0.52, 0.5), spot(2, 0.48, 0.5)];
+        for player in [pos2(0.5, 0.5), pos2(0.51, 0.5), pos2(0.5, 0.46)]
+        {
+            let (_, bubbles) = grouped(crowd.clone(), PLACED.size(), &[player]);
+            let bubble = bubbles.first().expect("one bubble");
+            let far = (bubble.middle - player).length() * PLACED.width();
+            assert!(far + 0.01 >= bubble_radius(bubble) + PLAYER_ROOM, "{player:?}: {far}");
+        }
+    }
+
+    #[test]
+    fn bubbles_do_not_lie_on_each_other()
+    {
+        // Two crowds, each too wide to take in the other one place by place.
+        let row = |first: usize, x: f32| return [0.0, 0.01, 0.02].map(|down| return spot(first, x, 0.5 + down));
+        let crowds: Vec<Spot> = row(0, 0.40).into_iter().chain(row(1, 0.49)).chain(row(2, 0.80)).collect();
+        let (_, bubbles) = grouped(crowds, vec2(300.0, 300.0), &[]);
+        let mut sizes: Vec<usize> = bubbles.iter().map(|bubble| return bubble.spots.len()).collect();
+        sizes.sort_unstable();
+        assert_eq!(sizes, [3, 6]);
     }
 
     #[test]
