@@ -102,7 +102,7 @@ impl ManagerWindow
                         {
                             ui.add(egui::Label::new(text).wrap());
                         }
-                        None if lead.is_none() => told(ui, "Nothing is known about this mod yet. Read its texts again, or write something about it below."),
+                        None if lead.is_none() => told(ui, "This mod does not say what it does. Read its texts again, or write something about it below."),
                         None =>
                         {}
                     }
@@ -126,7 +126,7 @@ impl ManagerWindow
     {
         let config = &shown.item.config;
         let mut asked = None;
-        titled_card(ui, Icon::Health, "What is known of it", |ui| list_lines(ui, |ui| {
+        titled_card(ui, Icon::Clock, "Its versions", |ui| list_lines(ui, |ui| {
             let (words, button) = update_words(config);
             let color = colors(ui).muted;
             let line = ListLine { icon: Icon::Reload, color, title: "Updates", told: &words, is_chosen: false };

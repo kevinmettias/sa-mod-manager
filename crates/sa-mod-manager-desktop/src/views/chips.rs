@@ -48,15 +48,18 @@ impl<'a> Chip<'a>
     pub(super) fn show(self, ui: &mut egui::Ui) -> egui::Response
     {
         let colors = colors(ui);
-        let font = if self.is_on { theme::strong_font(ui.style(), theme::SMALL_SIZE) } else { egui::FontId::proportional(theme::SMALL_SIZE) };
-        let text = ui.painter().layout_no_wrap(self.text.to_string(), font, Color32::PLACEHOLDER);
+        // Every chip has room for its strong letters: none moves when another is chosen.
+        let strong = ui.painter().layout_no_wrap(self.text.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), Color32::PLACEHOLDER);
+        let plain = ui.painter().layout_no_wrap(self.text.to_string(), egui::FontId::proportional(theme::SMALL_SIZE), Color32::PLACEHOLDER);
+        let text_width = strong.size().x.max(plain.size().x);
+        let text = if self.is_on { strong } else { plain };
         let count = self.count.as_ref().map(|count| {
             let font = egui::FontId::proportional(theme::TINY_SIZE);
             return ui.painter().layout_no_wrap(count.clone(), font, Color32::PLACEHOLDER);
         });
         let icon_room = if self.icon.is_some() { CHIP_ICON + CHIP_GAP } else { 0.0 };
         let count_room = count.as_ref().map_or(0.0, |count| return count.size().x + CHIP_GAP);
-        let width = CHIP_PADDING * 2.0 + icon_room + text.size().x + count_room;
+        let width = CHIP_PADDING * 2.0 + icon_room + text_width + count_room;
         let (cell, response) = ui.allocate_exact_size(vec2(width, CHIP_HEIGHT), egui::Sense::click());
         let is_enabled = ui.is_enabled();
         response.widget_info(|| {
@@ -80,8 +83,7 @@ impl<'a> Chip<'a>
             icon.paint(painter, icon_at, CHIP_ICON, if self.is_on { colors.accent } else { ink });
         }
         left += icon_room;
-        let text_width = text.size().x;
-        painter.galley(pos2(left, middle - text.size().y / 2.0), text, ink);
+        painter.galley(pos2(left + (text_width - text.size().x) / 2.0, middle - text.size().y / 2.0), text, ink);
         if let Some(count) = count
         {
             painter.galley(pos2(left + text_width + CHIP_GAP, middle - count.size().y / 2.0), count, quiet);

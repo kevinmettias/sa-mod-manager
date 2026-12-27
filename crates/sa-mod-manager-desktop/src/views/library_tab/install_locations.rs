@@ -161,7 +161,7 @@ fn location_line(ui: &mut egui::Ui, saved: &ModInstallRootJson, key: &str, openn
     let end = area.right() - INSET;
     paint_fold_mark(ui.painter(), pos2(end - 6.0, middle), openness, if is_near { colors.text } else { colors.muted });
     let small = FontId::proportional(theme::SMALL_SIZE);
-    let kind = cut(ui, &saved.kind, small.clone(), colors.faint, 120.0);
+    let kind = cut(ui, &kind_words(&saved.kind), small.clone(), colors.faint, 160.0);
     let kind_at = end - 22.0 - kind.size().x;
     ui.painter().galley(pos2(kind_at, middle - kind.size().y / 2.0), kind, colors.faint);
 
@@ -187,6 +187,33 @@ fn place_words(target: &str) -> &str
     return if matches!(target.trim(), "" | "." | "./") { "the game's folder" } else { target };
 }
 
+/// The kind of files in words. The kinds of a game have the names that its package
+/// gives them; the others are those of the manager itself.
+fn kind_words(kind: &str) -> String
+{
+    let own = match kind.trim().to_ascii_lowercase().as_str()
+    {
+        "bootstrap" => "Loaded before the game",
+        "direct" | "direct-managed" | "root" => "Files of the game",
+        _ => "",
+    };
+    if !own.is_empty()
+    {
+        return own.to_string();
+    }
+    let rules = crate::settings::content_category_rules();
+    let named = rules.iter().find(|rule| return rule.match_kinds.iter().any(|known| return known.eq_ignore_ascii_case(kind)));
+    return named.map_or_else(|| return kind.to_string(), |rule| return rule.label.clone());
+}
+
+/// The same in the list to choose from, where two kinds with the same words are
+/// told apart by the name that the package's files use.
+fn kind_choice(kind: &str) -> String
+{
+    let words = kind_words(kind);
+    return if words.eq_ignore_ascii_case(kind) { words } else { format!("{words} ({kind})") };
+}
+
 fn location_fields(ui: &mut egui::Ui, key: &str, edit: &mut ModInstallRootJson, saved: &ModInstallRootJson, kinds: &[String]) -> Option<LocationAsk>
 {
     let margin = Margin { left: 58, right: 10, top: 2, bottom: 10 };
@@ -201,10 +228,10 @@ fn location_fields(ui: &mut egui::Ui, key: &str, edit: &mut ModInstallRootJson, 
             ui.add(path(&mut edit.target)).on_hover_text("Where it goes in the game's folder. A dot is the folder itself");
         });
         return ui.horizontal_wrapped(|ui| {
-            picker(("location_kind", key)).selected_text(edit.kind.clone()).width(PROFILE_COMBO_WIDTH).show_ui(ui, |ui| {
+            picker(("location_kind", key)).selected_text(kind_choice(&edit.kind)).width(PROFILE_COMBO_WIDTH).show_ui(ui, |ui| {
                 for kind in kinds
                 {
-                    ui.selectable_value(&mut edit.kind, kind.clone(), kind);
+                    ui.selectable_value(&mut edit.kind, kind.clone(), kind_choice(kind));
                 }
             });
             switch_line(ui, &mut edit.optional, "May be missing").on_hover_text("The mod still installs when these files are not in its package");
@@ -238,6 +265,15 @@ mod tests
         assert!(!is_changed(&saved.clone(), &saved));
         assert!(is_changed(&ModInstallRootJson { target: "models".to_string(), ..saved.clone() }, &saved));
         assert!(is_changed(&ModInstallRootJson { enabled: false, ..saved.clone() }, &saved));
+    }
+
+    #[test]
+    fn a_kind_is_told_in_words()
+    {
+        assert_eq!(kind_words("bootstrap"), "Loaded before the game");
+        assert_eq!(kind_words("something-new"), "something-new", "what nobody has words for keeps its name");
+        assert_eq!(kind_choice("something-new"), "something-new");
+        assert_ne!(kind_choice("direct"), kind_choice("root"), "the choices are told apart");
     }
 
     #[test]
