@@ -2,7 +2,9 @@
 //! set: a point for each save, folded in until somebody wants to see it.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos2, vec2};
+use super::super::cards::{card, heading};
 use super::super::human_datetime;
+use super::super::icons::{Icon, icon_button};
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
 use crate::workspace::{ProgressAtSave, SetHistory, SetProgress, SetSave};
 
@@ -72,7 +74,7 @@ impl Line
         {
             // cast: allow a percentage needs no more precision than f32
             Line::Game => save.game_percent.as_ref().map(|(percent, _)| return *percent as f32),
-            Line::Checklist => Some(super::super::state_marks::share_of(save.done, save.total) * 100.0),
+            Line::Checklist => Some(super::super::progress_marks::share_of(save.done, save.total) * 100.0),
         };
     }
 }
@@ -110,13 +112,28 @@ pub(super) fn progress_over_saves(
     {
         return;
     };
+    card(ui, |ui| chart_rows(ui, state, since, checklist, history));
+}
+
+fn chart_rows(
+    ui: &mut egui::Ui,
+    state: &mut HistoryPanelState,
+    since: &mut SincePanelState,
+    checklist: &Checklist,
+    history: &SetHistory,
+)
+{
     ui.horizontal(|ui| {
-        let text = format!("{} Progress over the saves", if state.is_open { "⏷" } else { "⏵" });
-        let fold = ui.add(egui::Button::new(text).frame(false)).on_hover_text("The game's percentage and the checklist in every save of the save set");
-        if fold.clicked()
-        {
-            state.is_open = !state.is_open;
-        }
+        heading(ui, Icon::Telemetry, "Progress over the saves");
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let (icon, name) = if state.is_open { (Icon::ChevronUp, "Hide the chart") } else { (Icon::ChevronDown, "Show the chart") };
+            if icon_button(ui, icon, name).clicked()
+            {
+                state.is_open = !state.is_open;
+            }
+        });
+    });
+    ui.horizontal(|ui| {
         if state.is_open && state.is_loading()
         {
             ui.spinner();

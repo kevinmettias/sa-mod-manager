@@ -4,7 +4,10 @@ use eframe::egui;
 use crate::prelude::RuntimeCapability;
 use super::super::window::ManagerWindow;
 use super::super::widgets::selected_profile_entries;
-use super::{readiness_label, RUNNING_STATUS_RED, RUNNING_STATUS_GREEN, RUNNING_STATUS_BLUE};
+use super::super::theme::colors;
+use super::icons::Icon;
+use super::overview_tab::{WorkflowStatus, run_status};
+use super::readiness_label;
 
 // folder-organization: coherent: the flat module files are the facade over the subsystem folders beside them; the two-level layout is deliberate
 /// The update progress bar reserves 120 px.
@@ -44,7 +47,16 @@ impl ManagerWindow
                 }
                 ui.separator();
             }
-            ui.strong(readiness_label(self));
+            let colors = colors(ui);
+            let (spot, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
+            let spot_color = match run_status(self)
+            {
+                WorkflowStatus::Ready => colors.done,
+                WorkflowStatus::Review => colors.warning,
+                WorkflowStatus::Waiting => colors.faint,
+            };
+            ui.painter().circle_filled(spot.center(), 4.0, spot_color);
+            ui.label(readiness_label(self));
             ui.separator();
 
             // At-a-glance state chips, so the status bar is more than a log line.
@@ -57,12 +69,8 @@ impl ManagerWindow
             if self.game_child.is_some()
             {
                 ui.separator();
-                let running_color = egui::Color32::from_rgb(
-                    RUNNING_STATUS_RED,
-                    RUNNING_STATUS_GREEN,
-                    RUNNING_STATUS_BLUE,
-                );
-                ui.colored_label(running_color, "? running");
+                Icon::Play.show(ui, 12.0, colors.done);
+                ui.colored_label(colors.done, "Game running");
             }
             if let Some(index) = &self.content.index
             {
@@ -83,7 +91,8 @@ impl ManagerWindow
             {
                 ui.separator();
                 let warn = ui.visuals().warn_fg_color;
-                ui.colored_label(warn, format!("⚠ {pending} to clean"));
+                Icon::Warning.show(ui, 14.0, warn);
+                ui.colored_label(warn, format!("{pending} to clean"));
             }
             // Post-scan reality checks: what the loader logged last run and
             // script health. Labels come from the package-declared categories.
@@ -130,7 +139,7 @@ impl ManagerWindow
             ui.separator();
             // Status message last, truncated so a long line can't push the chips
             // off-screen.
-            ui.add(egui::Label::new(&self.status).truncate());
+            ui.add(egui::Label::new(egui::RichText::new(&self.status).color(colors.muted)).truncate());
         });
     }
 }

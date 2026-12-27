@@ -1,0 +1,427 @@
+//! The icons of the window, drawn as lines: they are sharp at every size and
+//! need no font. Each is described on a square of 24 by 24.
+
+use eframe::egui::{self, Color32, CornerRadius, Pos2, Shape, Stroke, Vec2, pos2, vec2};
+use super::super::theme::{self, colors};
+
+const GRID: f32 = 24.0;
+
+/// The thickness of a line on the grid.
+const LINE: f32 = 2.0;
+
+/// The straight pieces a full circle is drawn with.
+const ARC_PIECES: u8 = 24;
+
+/// The side of an icon in a line of text, and of the button around one.
+pub(super) const ICON_SIDE: f32 = 16.0;
+pub(super) const ICON_BUTTON_SIDE: f32 = 28.0;
+
+/// One stroke of an icon.
+enum Part
+{
+    Path(&'static [[f32; 2]]),
+    /// A path that ends where it started.
+    Loop(&'static [[f32; 2]]),
+    Filled(&'static [[f32; 2]]),
+    /// A circle by its middle and its radius.
+    Ring(f32, f32, f32),
+    Dot(f32, f32, f32),
+    /// A part of a circle, from and to in turns, clockwise from the right.
+    Arc { middle: [f32; 2], radius: f32, from: f32, to: f32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Icon
+{
+    Overview,
+    Content,
+    Loader,
+    Import,
+    Play,
+    Library,
+    Telemetry,
+    Health,
+    Saves,
+    Completion,
+    Map,
+    Game,
+    Search,
+    Close,
+    ChevronLeft,
+    ChevronRight,
+    ChevronDown,
+    ChevronUp,
+    More,
+    Plus,
+    Minus,
+    WholeMap,
+    Sun,
+    Moon,
+    Reload,
+    Pin,
+    Route,
+    Clock,
+    Flag,
+    Eye,
+    EyeOff,
+    Folder,
+    Grip,
+    Check,
+    Locate,
+    Export,
+    Sidebar,
+    Remove,
+    Edit,
+    Warning,
+    Copy,
+    Sort,
+    OpenAll,
+    CloseAll,
+}
+
+impl Icon
+{
+    fn parts(self) -> &'static [Part]
+    {
+        use Part::{Arc, Dot, Filled, Loop, Path, Ring};
+        return match self
+        {
+            Icon::Overview => &[
+                Path(&[[3.0, 11.0], [12.0, 3.5], [21.0, 11.0]]),
+                Path(&[[5.5, 9.5], [5.5, 20.0], [18.5, 20.0], [18.5, 9.5]]),
+                Path(&[[10.0, 20.0], [10.0, 14.0], [14.0, 14.0], [14.0, 20.0]]),
+            ],
+            Icon::Content => &[
+                Loop(&[[12.0, 3.0], [21.0, 7.7], [12.0, 12.4], [3.0, 7.7]]),
+                Path(&[[3.0, 12.2], [12.0, 16.9], [21.0, 12.2]]),
+                Path(&[[3.0, 16.5], [12.0, 21.2], [21.0, 16.5]]),
+            ],
+            Icon::Loader => &[
+                Path(&[[4.0, 6.0], [20.0, 6.0]]),
+                Path(&[[4.0, 12.0], [20.0, 12.0]]),
+                Path(&[[4.0, 18.0], [20.0, 18.0]]),
+                Dot(9.0, 6.0, 2.6),
+                Dot(15.5, 12.0, 2.6),
+                Dot(7.5, 18.0, 2.6),
+            ],
+            Icon::Import => &[
+                Path(&[[12.0, 3.0], [12.0, 15.0]]),
+                Path(&[[7.0, 10.3], [12.0, 15.3], [17.0, 10.3]]),
+                Path(&[[4.0, 16.0], [4.0, 20.5], [20.0, 20.5], [20.0, 16.0]]),
+            ],
+            Icon::Play => &[Filled(&[[7.0, 4.0], [20.0, 12.0], [7.0, 20.0]])],
+            Icon::Library => &[
+                Loop(&[[4.0, 4.0], [10.0, 4.0], [10.0, 10.0], [4.0, 10.0]]),
+                Loop(&[[14.0, 4.0], [20.0, 4.0], [20.0, 10.0], [14.0, 10.0]]),
+                Loop(&[[4.0, 14.0], [10.0, 14.0], [10.0, 20.0], [4.0, 20.0]]),
+                Loop(&[[14.0, 14.0], [20.0, 14.0], [20.0, 20.0], [14.0, 20.0]]),
+            ],
+            Icon::Telemetry => &[
+                Path(&[[5.0, 20.0], [5.0, 12.0]]),
+                Path(&[[12.0, 20.0], [12.0, 4.0]]),
+                Path(&[[19.0, 20.0], [19.0, 9.0]]),
+            ],
+            Icon::Health => &[Path(&[[2.5, 12.0], [7.0, 12.0], [10.0, 4.5], [14.0, 19.5], [17.0, 12.0], [21.5, 12.0]])],
+            Icon::Saves => &[
+                Loop(&[[4.0, 4.0], [16.0, 4.0], [20.0, 8.0], [20.0, 20.0], [4.0, 20.0]]),
+                Path(&[[8.0, 4.0], [8.0, 9.0], [15.0, 9.0], [15.0, 4.0]]),
+                Path(&[[7.5, 20.0], [7.5, 14.0], [16.5, 14.0], [16.5, 20.0]]),
+            ],
+            Icon::Completion => &[Ring(12.0, 12.0, 9.0), Path(&[[7.8, 12.3], [10.9, 15.3], [16.3, 9.2]])],
+            Icon::Map => &[
+                Loop(&[
+                    [3.0, 6.0], [9.0, 3.5], [15.0, 6.0], [21.0, 3.5], [21.0, 18.0], [15.0, 20.5], [9.0, 18.0], [3.0, 20.5],
+                ]),
+                Path(&[[9.0, 3.5], [9.0, 18.0]]),
+                Path(&[[15.0, 6.0], [15.0, 20.5]]),
+            ],
+            Icon::Game => &[
+                Loop(&[
+                    [7.0, 6.5], [17.0, 6.5], [20.3, 9.5], [22.0, 17.0], [19.3, 18.8], [15.5, 15.3], [8.5, 15.3], [4.7, 18.8],
+                    [2.0, 17.0], [3.7, 9.5],
+                ]),
+                Path(&[[8.3, 9.2], [8.3, 12.8]]),
+                Path(&[[6.5, 11.0], [10.1, 11.0]]),
+                Dot(15.0, 11.0, 1.3),
+                Dot(18.0, 11.0, 1.3),
+            ],
+            Icon::Search => &[Ring(10.5, 10.5, 6.5), Path(&[[15.5, 15.5], [21.0, 21.0]])],
+            Icon::Close => &[Path(&[[6.0, 6.0], [18.0, 18.0]]), Path(&[[18.0, 6.0], [6.0, 18.0]])],
+            Icon::ChevronLeft => &[Path(&[[15.0, 5.5], [8.5, 12.0], [15.0, 18.5]])],
+            Icon::ChevronRight => &[Path(&[[9.0, 5.5], [15.5, 12.0], [9.0, 18.5]])],
+            Icon::ChevronDown => &[Path(&[[5.5, 9.0], [12.0, 15.5], [18.5, 9.0]])],
+            Icon::ChevronUp => &[Path(&[[5.5, 15.0], [12.0, 8.5], [18.5, 15.0]])],
+            Icon::More => &[Dot(5.0, 12.0, 1.8), Dot(12.0, 12.0, 1.8), Dot(19.0, 12.0, 1.8)],
+            Icon::Plus => &[Path(&[[12.0, 5.0], [12.0, 19.0]]), Path(&[[5.0, 12.0], [19.0, 12.0]])],
+            Icon::Minus => &[Path(&[[5.0, 12.0], [19.0, 12.0]])],
+            Icon::WholeMap => &[
+                Path(&[[4.0, 9.0], [4.0, 4.0], [9.0, 4.0]]),
+                Path(&[[15.0, 4.0], [20.0, 4.0], [20.0, 9.0]]),
+                Path(&[[20.0, 15.0], [20.0, 20.0], [15.0, 20.0]]),
+                Path(&[[9.0, 20.0], [4.0, 20.0], [4.0, 15.0]]),
+            ],
+            Icon::Sun => &[
+                Ring(12.0, 12.0, 4.0),
+                Path(&[[12.0, 2.0], [12.0, 4.5]]),
+                Path(&[[12.0, 19.5], [12.0, 22.0]]),
+                Path(&[[2.0, 12.0], [4.5, 12.0]]),
+                Path(&[[19.5, 12.0], [22.0, 12.0]]),
+                Path(&[[4.9, 4.9], [6.7, 6.7]]),
+                Path(&[[17.3, 17.3], [19.1, 19.1]]),
+                Path(&[[4.9, 19.1], [6.7, 17.3]]),
+                Path(&[[17.3, 6.7], [19.1, 4.9]]),
+            ],
+            Icon::Moon => &[Loop(&[
+                [12.3, 3.5], [9.0, 4.3], [5.9, 6.7], [4.0, 10.2], [4.0, 14.0], [5.8, 17.5], [9.0, 19.8], [12.8, 20.4], [16.6, 19.2],
+                [19.4, 16.5], [20.5, 13.2], [18.0, 14.3], [15.0, 14.1], [12.2, 12.6], [10.5, 10.0], [10.3, 7.0],
+            ])],
+            Icon::Reload => &[
+                Arc { middle: [12.0, 13.0], radius: 7.8, from: -0.05, to: 0.75 },
+                Path(&[[9.0, 1.8], [12.6, 5.2], [9.0, 8.6]]),
+            ],
+            Icon::Pin => &[
+                Loop(&[
+                    [12.0, 21.5], [6.3, 14.2], [5.0, 10.0], [6.0, 6.3], [8.8, 3.8], [12.0, 3.0], [15.2, 3.8], [18.0, 6.3], [19.0, 10.0],
+                    [17.7, 14.2],
+                ]),
+                Ring(12.0, 10.0, 2.6),
+            ],
+            Icon::Route => &[
+                Ring(5.5, 18.5, 2.5),
+                Ring(18.5, 5.5, 2.5),
+                Path(&[
+                    [8.0, 18.5], [15.0, 18.5], [17.8, 17.0], [17.8, 13.8], [15.0, 12.0], [9.0, 12.0], [6.2, 10.2], [6.2, 7.0],
+                    [9.0, 5.5], [16.0, 5.5],
+                ]),
+            ],
+            Icon::Clock => &[Ring(12.0, 12.0, 9.0), Path(&[[12.0, 6.8], [12.0, 12.0], [15.6, 14.2]])],
+            Icon::Flag => &[Path(&[[5.5, 21.5], [5.5, 3.5], [19.0, 3.5], [15.8, 8.0], [19.0, 12.5], [5.5, 12.5]])],
+            Icon::Eye => &[
+                Loop(&[
+                    [2.0, 12.0], [5.0, 8.0], [8.5, 5.9], [12.0, 5.2], [15.5, 5.9], [19.0, 8.0], [22.0, 12.0], [19.0, 16.0],
+                    [15.5, 18.1], [12.0, 18.8], [8.5, 18.1], [5.0, 16.0],
+                ]),
+                Ring(12.0, 12.0, 3.0),
+            ],
+            Icon::EyeOff => &[
+                Path(&[[2.0, 12.0], [5.0, 8.0], [8.5, 5.9], [12.0, 5.2], [15.5, 5.9], [19.0, 8.0], [22.0, 12.0]]),
+                Path(&[[4.0, 20.0], [20.0, 4.0]]),
+            ],
+            Icon::Folder => &[Loop(&[[3.0, 5.5], [9.0, 5.5], [11.5, 8.0], [21.0, 8.0], [21.0, 19.5], [3.0, 19.5]])],
+            Icon::Grip => &[
+                Dot(9.0, 5.5, 1.6),
+                Dot(15.0, 5.5, 1.6),
+                Dot(9.0, 12.0, 1.6),
+                Dot(15.0, 12.0, 1.6),
+                Dot(9.0, 18.5, 1.6),
+                Dot(15.0, 18.5, 1.6),
+            ],
+            Icon::Check => &[Path(&[[4.5, 12.5], [9.7, 17.7], [19.8, 6.8]])],
+            Icon::Locate => &[
+                Ring(12.0, 12.0, 6.5),
+                Dot(12.0, 12.0, 2.2),
+                Path(&[[12.0, 2.0], [12.0, 5.5]]),
+                Path(&[[12.0, 18.5], [12.0, 22.0]]),
+                Path(&[[2.0, 12.0], [5.5, 12.0]]),
+                Path(&[[18.5, 12.0], [22.0, 12.0]]),
+            ],
+            Icon::Export => &[
+                Path(&[[12.0, 15.0], [12.0, 3.5]]),
+                Path(&[[7.0, 8.2], [12.0, 3.2], [17.0, 8.2]]),
+                Path(&[[4.0, 14.0], [4.0, 20.5], [20.0, 20.5], [20.0, 14.0]]),
+            ],
+            Icon::Sidebar => &[Loop(&[[3.0, 4.5], [21.0, 4.5], [21.0, 19.5], [3.0, 19.5]]), Path(&[[9.0, 4.5], [9.0, 19.5]])],
+            Icon::Remove => &[
+                Path(&[[4.0, 6.5], [20.0, 6.5]]),
+                Path(&[[6.0, 6.5], [7.0, 20.5], [17.0, 20.5], [18.0, 6.5]]),
+                Path(&[[9.0, 6.5], [9.0, 3.5], [15.0, 3.5], [15.0, 6.5]]),
+            ],
+            Icon::Edit => &[Loop(&[[4.0, 20.0], [5.0, 15.5], [16.0, 4.5], [19.5, 8.0], [8.5, 19.0]])],
+            Icon::Warning => &[
+                Loop(&[[12.0, 3.5], [21.8, 20.0], [2.2, 20.0]]),
+                Path(&[[12.0, 9.5], [12.0, 14.3]]),
+                Dot(12.0, 17.2, 1.2),
+            ],
+            Icon::Copy => &[
+                Loop(&[[8.5, 8.5], [20.0, 8.5], [20.0, 20.0], [8.5, 20.0]]),
+                Path(&[[4.5, 15.5], [4.5, 4.0], [15.5, 4.0]]),
+            ],
+            Icon::Sort => &[
+                Path(&[[4.0, 6.5], [20.0, 6.5]]),
+                Path(&[[4.0, 12.0], [15.0, 12.0]]),
+                Path(&[[4.0, 17.5], [10.0, 17.5]]),
+            ],
+            Icon::OpenAll => &[
+                Path(&[[6.0, 9.0], [12.0, 3.5], [18.0, 9.0]]),
+                Path(&[[6.0, 15.0], [12.0, 20.5], [18.0, 15.0]]),
+            ],
+            Icon::CloseAll => &[
+                Path(&[[6.0, 3.5], [12.0, 9.0], [18.0, 3.5]]),
+                Path(&[[6.0, 20.5], [12.0, 15.0], [18.0, 20.5]]),
+            ],
+        };
+    }
+
+    /// Draw the icon as a square of `side` around `center`.
+    pub(super) fn paint(self, painter: &egui::Painter, center: Pos2, side: f32, color: Color32)
+    {
+        let scale = side / GRID;
+        let corner = pos2(center.x - side / 2.0, center.y - side / 2.0);
+        let at = |x: f32, y: f32| return pos2(corner.x + x * scale, corner.y + y * scale);
+        let place = |points: &[[f32; 2]]| return points.iter().map(|[x, y]| return at(*x, *y)).collect::<Vec<Pos2>>();
+        let stroke = Stroke::new((LINE * scale).max(1.2), color);
+        for part in self.parts()
+        {
+            match part
+            {
+                Part::Path(points) => painter.add(Shape::line(place(points), stroke)),
+                Part::Loop(points) => painter.add(Shape::closed_line(place(points), stroke)),
+                Part::Filled(points) => painter.add(Shape::convex_polygon(place(points), color, Stroke::NONE)),
+                Part::Ring(x, y, radius) => painter.circle_stroke(at(*x, *y), radius * scale, stroke),
+                Part::Dot(x, y, radius) => painter.circle_filled(at(*x, *y), radius * scale, color),
+                Part::Arc { middle: [x, y], radius, from, to } =>
+                {
+                    let points = arc(at(*x, *y), radius * scale, *from, *to);
+                    painter.add(Shape::line(points, stroke))
+                }
+            };
+        }
+    }
+
+    /// The icon in a line of text.
+    pub(super) fn show(self, ui: &mut egui::Ui, side: f32, color: Color32) -> egui::Response
+    {
+        let (cell, response) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
+        self.paint(ui.painter(), cell.center(), side, color);
+        return response;
+    }
+}
+
+/// The points of a part of a circle, from and to in turns.
+pub(super) fn arc(middle: Pos2, radius: f32, from: f32, to: f32) -> Vec<Pos2>
+{
+    return (0..=ARC_PIECES)
+        .map(|piece| {
+            let turn = from + (to - from) * f32::from(piece) / f32::from(ARC_PIECES);
+            let (sine, cosine) = (turn * std::f32::consts::TAU).sin_cos();
+            return pos2(middle.x + cosine * radius, middle.y + sine * radius);
+        })
+        .collect();
+}
+
+/// A square button that is only an icon. `name` is its hint, and what a screen
+/// reader says.
+pub(super) fn icon_button(ui: &mut egui::Ui, icon: Icon, name: &str) -> egui::Response
+{
+    return icon_toggle(ui, icon, name, false);
+}
+
+/// The same, drawn as chosen while `is_on`.
+pub(super) fn icon_toggle(ui: &mut egui::Ui, icon: Icon, name: &str, is_on: bool) -> egui::Response
+{
+    let (cell, response) = ui.allocate_exact_size(Vec2::splat(ICON_BUTTON_SIDE), egui::Sense::click());
+    let colors = colors(ui);
+    let is_enabled = ui.is_enabled();
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::Button, is_enabled, is_on, name));
+    let (fill, color) = if is_on
+    {
+        (colors.chosen, colors.accent)
+    }
+    else if response.is_pointer_button_down_on()
+    {
+        (colors.pressed, colors.text)
+    }
+    else if response.hovered() || response.has_focus()
+    {
+        (colors.hovered, colors.text)
+    }
+    else
+    {
+        (Color32::TRANSPARENT, colors.muted)
+    };
+    ui.painter().rect_filled(cell, CornerRadius::same(theme::CONTROL_CORNER), fill);
+    icon.paint(ui.painter(), cell.center(), ICON_SIDE, color);
+    return response.on_hover_text(name).on_disabled_hover_text(name);
+}
+
+/// How much a button wants to be seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Weight
+{
+    /// The one thing to do here.
+    Main,
+    Plain,
+}
+
+/// A button with an icon before its words.
+pub(super) fn labeled_button(ui: &mut egui::Ui, icon: Icon, text: &str, weight: Weight) -> egui::Response
+{
+    let colors = colors(ui);
+    let is_main = weight == Weight::Main;
+    let font = if is_main { theme::strong_font(ui.style(), theme::BODY_SIZE) } else { egui::TextStyle::Button.resolve(ui.style()) };
+    let galley = ui.painter().layout_no_wrap(text.to_string(), font, Color32::PLACEHOLDER);
+    let gap = if text.is_empty() { 0.0 } else { 7.0 };
+    let size = vec2(ICON_SIDE + gap + galley.size().x + 22.0, ICON_BUTTON_SIDE);
+    let (cell, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let is_enabled = ui.is_enabled();
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, is_enabled, text));
+    let is_near = response.hovered() || response.has_focus();
+    let (fill, edge, ink) = match (is_main, is_near)
+    {
+        (true, false) => (colors.accent, Stroke::NONE, colors.on_accent),
+        (true, true) => (theme::mixed(colors.accent, Color32::WHITE, 0.18), Stroke::NONE, colors.on_accent),
+        (false, false) => (colors.raised, Stroke::new(1.0_f32, colors.line), colors.text),
+        (false, true) => (colors.hovered, Stroke::new(1.0_f32, colors.faint), colors.text),
+    };
+    ui.painter().rect(cell, CornerRadius::same(theme::CONTROL_CORNER), fill, edge, egui::StrokeKind::Inside);
+    let left = cell.left() + 11.0;
+    icon.paint(ui.painter(), pos2(left + ICON_SIDE / 2.0, cell.center().y), ICON_SIDE * 0.9, ink);
+    let text_at = pos2(left + ICON_SIDE + gap, cell.center().y - galley.size().y / 2.0);
+    ui.painter().galley(text_at, galley, ink);
+    return response;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    const ALL: [Icon; 44] = [
+        Icon::Overview, Icon::Content, Icon::Loader, Icon::Import, Icon::Play, Icon::Library, Icon::Telemetry, Icon::Health,
+        Icon::Saves, Icon::Completion, Icon::Map, Icon::Game, Icon::Search, Icon::Close, Icon::ChevronLeft, Icon::ChevronRight, Icon::ChevronDown,
+        Icon::ChevronUp, Icon::More, Icon::Plus, Icon::Minus, Icon::WholeMap, Icon::Sun, Icon::Moon, Icon::Reload, Icon::Pin,
+        Icon::Route, Icon::Clock, Icon::Flag, Icon::Eye, Icon::EyeOff, Icon::Folder, Icon::Grip, Icon::Check, Icon::Locate,
+        Icon::Export, Icon::Sidebar, Icon::Remove, Icon::Edit, Icon::Warning, Icon::Copy, Icon::Sort, Icon::OpenAll,
+        Icon::CloseAll,
+    ];
+
+    #[test]
+    fn every_icon_stays_on_its_square()
+    {
+        for icon in ALL
+        {
+            for part in icon.parts()
+            {
+                let reached: Vec<[f32; 2]> = match part
+                {
+                    Part::Path(points) | Part::Loop(points) | Part::Filled(points) => points.to_vec(),
+                    Part::Ring(x, y, radius) | Part::Dot(x, y, radius) | Part::Arc { middle: [x, y], radius, .. } =>
+                    {
+                        vec![[x - radius, y - radius], [x + radius, y + radius]]
+                    }
+                };
+                assert!(!reached.is_empty(), "{icon:?} has an empty part");
+                assert!(reached.iter().flatten().all(|at| return (0.0..=GRID).contains(at)), "{icon:?}: {reached:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_whole_turn_comes_back_to_its_start()
+    {
+        let points = arc(pos2(5.0, 5.0), 2.0, 0.0, 1.0);
+        let (first, last) = (points.first().expect("a start"), points.last().expect("an end"));
+        assert!(first.distance(*last) < 0.001);
+        assert!(points.iter().all(|point| return (point.distance(pos2(5.0, 5.0)) - 2.0).abs() < 0.001));
+    }
+}

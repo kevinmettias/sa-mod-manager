@@ -6,6 +6,7 @@ mod launch_dialog;
 mod preferences;
 mod window;
 mod state;
+mod theme;
 mod views;
 mod widgets;
 

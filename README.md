@@ -67,8 +67,8 @@ cargo run -- import "E:\Mods\GTa Sa\New\Gravity_Fix.7z"
 
 ## Save editor, completion and map
 
-Three tabs of the app read the game's newest save, or one you pick, and follow it while
-you play. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints Row: The
+Three pages of the app read the game's newest save, or one you pick, and follow it while
+you play. Every page is in the list at the left; `Ctrl+L` opens Completion and `Ctrl+M` the map. They work for GTA San Andreas, GTA IV, GTA V and Saints Row 2; Saints Row: The
 Third has a small checklist and a picture of its map.
 
 - **Saves:** every known field of a save by name, with the ones that can be changed. An
@@ -83,14 +83,17 @@ Third has a small checklist and a picture of its map.
   writes the list to a page you can tick on your phone, a table or Markdown.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
   mission or a choice will take away and how many missions are left until then, and "By story part"
-  shows what each part of the story adds.
+  shows what each part of the story adds. How far you are stands at the left; at the right every category
+  is a card, and a click opens its items below it. Each filter says how many items it would list.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
   has it done. Right-click the map to set a pin of your own or to start a route there; a marker's
-  card also takes a note. The arrow in the corner of the map folds the list away.
+  card also takes a note. The button in the corner of the map folds the list away.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest.
+  Markers that crowd each other are one bubble with their number, and a click on it goes closer. The eye at
+  the right edge of the map turns the bubbles and the names of the districts off, and explains the signs.
 
 The checklist and the map of each game open the way you left them.
 

@@ -54,9 +54,11 @@ pub(super) use self::completion_panel::{Checklist, ChecklistFilter, ChecklistGro
 pub(super) use self::save_marks::Wish;
 pub(super) use self::save_history::HistoryPanelState;
 pub(super) use self::save_since::SincePanelState;
-pub(super) use self::map_panel::{MapPanelState, MapReading, ShownMap};
+pub(super) use self::frame_update::TAB_KEYS;
+pub(super) use self::map_panel::{DistrictLabel, MapListing, MapPanelState, MapReading, ShownMap};
 #[cfg(test)]
 pub(super) use self::map_panel::tests::sample_map;
+pub(super) use self::map_camera::MapCamera;
 pub(super) use self::map_picture::{MapPicture, TILE_SIDE};
 pub(super) use self::map_pins::PinBoard;
 pub(super) use self::map_route::{MapRoute, RouteStop};
@@ -156,7 +158,8 @@ pub fn run_ui(cli_game_root: Option<PathBuf>, opener: UiOpener, map: Option<MapO
         UiOpener::SteamPrompt => Some(SteamHandoff::default()),
     };
     let window_handoff = handoff.clone();
-    let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
+    let application_factory: eframe::AppCreator<'_> = Box::new(move |creation| {
+        crate::theme::install(&creation.egui_ctx);
         let mut application = ManagerWindow::new(game_root, preferences);
         application.open_for_steam(window_handoff);
         if let Some(map) = map

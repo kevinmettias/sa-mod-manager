@@ -18,6 +18,8 @@ pub(crate) struct MapPicture
 {
     /// Full size first, each next one half as large.
     levels: Vec<ColorImage>,
+    /// What most of the picture's edge looks like: the sea around an island.
+    edge: Option<Color32>,
 }
 
 impl MapPicture
@@ -48,7 +50,14 @@ impl MapPicture
             let next = halved(last);
             levels.push(next);
         }
-        return Some(Self { levels });
+        let edge = levels.last().and_then(edge_color);
+        return Some(Self { levels, edge });
+    }
+
+    /// The colour that goes on around the picture.
+    pub(crate) fn edge(&self) -> Option<Color32>
+    {
+        return self.edge;
     }
 
     /// Width and height of the full-size picture.
@@ -107,6 +116,38 @@ impl MapPicture
         }
         return Some(([width, height], ColorImage { size: bordered, pixels }));
     }
+}
+
+/// Colours that differ by less than this count as one along the edge.
+const EDGE_STEP: u8 = 24;
+
+/// The colour that most of the edge has, as the average of the pixels like it.
+/// `None` for a picture whose edge is see-through.
+fn edge_color(picture: &ColorImage) -> Option<Color32>
+{
+    let width = picture.width();
+    let rows = picture.pixels.chunks_exact(width.max(1));
+    let last_row = picture.height().saturating_sub(1);
+    let mut alike: std::collections::BTreeMap<[u8; 3], (u32, [u32; 3])> = std::collections::BTreeMap::new();
+    for (index, row) in rows.enumerate()
+    {
+        let is_end = index == 0 || index == last_row;
+        let inner = if is_end { row } else { &[] };
+        let sides = [row.first(), row.last()].into_iter().flatten().filter(|_| return !is_end);
+        for pixel in inner.iter().chain(sides).filter(|pixel| return pixel.is_opaque())
+        {
+            let channels = [pixel.r(), pixel.g(), pixel.b()];
+            let (count, sums) = alike.entry(channels.map(|channel| return channel / EDGE_STEP)).or_default();
+            *count = count.saturating_add(1);
+            for (sum, channel) in sums.iter_mut().zip(channels)
+            {
+                *sum = sum.saturating_add(u32::from(channel));
+            }
+        }
+    }
+    let (count, sums) = alike.into_values().max_by_key(|(count, _)| return *count)?;
+    let [red, green, blue] = sums.map(|sum| return u8::try_from(sum.checked_div(count).unwrap_or(0)).unwrap_or(u8::MAX));
+    return Some(Color32::from_rgb(red, green, blue));
 }
 
 /// The picture at half its size: every pixel is the average of the two by two
@@ -181,6 +222,24 @@ mod tests
         assert_eq!(smallest.pixels.first().copied(), Some(Color32::BLACK));
         assert_eq!(smallest.pixels.get(511).copied(), Some(Color32::WHITE));
         assert_eq!(smallest.pixels.len(), 512 * 256);
+    }
+
+    #[test]
+    fn what_most_of_the_edge_looks_like_goes_on_around_the_picture()
+    {
+        let mut image = two_halves(400, 300);
+        let picture = MapPicture::build(&image).expect("a picture");
+        assert!([Color32::BLACK, Color32::WHITE].contains(&picture.edge().expect("an edge")));
+        // A sea around an island that touches the top.
+        for (index, pixel) in image.rgba.chunks_exact_mut(4).enumerate()
+        {
+            let (x, y) = (index % 400, index / 400);
+            let is_land = (100..250).contains(&x) && y < 200;
+            pixel.copy_from_slice(if is_land { &[40, 120, 40, 255] } else { &[110, 140, 180, 255] });
+        }
+        assert_eq!(MapPicture::build(&image).expect("a picture").edge(), Some(Color32::from_rgb(110, 140, 180)));
+        image.rgba.fill(0);
+        assert_eq!(MapPicture::build(&image).expect("a picture").edge(), None);
     }
 
     #[test]

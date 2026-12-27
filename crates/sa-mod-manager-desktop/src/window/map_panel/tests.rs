@@ -1,7 +1,7 @@
 use super::*;
-use crate::capabilities::progress::parse_progress_with_codecs;
+use crate::capabilities::progress::{ProgressReport, parse_progress_with_codecs};
 use crate::capabilities::save_layout::UsedPackage;
-use crate::capabilities::world_map::MapImage;
+use crate::capabilities::world_map::{MapImage, MarkerState};
 use crate::capabilities::world_map::schema::parse_world_map;
 use crate::prelude::fs;
 
@@ -88,7 +88,7 @@ fn names(panel: &MapPanelState, map: &ShownMap) -> Vec<String>
         .model
         .markers
         .iter()
-        .filter(|marker| return panel.shows(marker))
+        .filter(|marker| return panel.shows(map, marker))
         .map(|marker| return marker.item_name.clone())
         .collect();
 }
@@ -159,7 +159,7 @@ fn a_link_waits_for_the_map_and_clears_what_would_hide_its_marker()
     let map = panel.map.clone().expect("the map is shown");
     let selected = panel.selected_marker(&map).expect("the linked marker is selected");
     assert_eq!(selected.item_name, "Bridge");
-    assert!(panel.shows(selected));
+    assert!(panel.shows(&map, selected));
 
     panel.follow_link("demo:jumps:jump-2".to_string());
     panel.open_link();
@@ -212,7 +212,11 @@ state = { count_field = "tags" }
             }],
         };
     };
-    restate(&mut map.model.markers, &progress, &report(vec![Some(true), Some(false)]));
+    let newer = report(vec![Some(true), Some(false)]);
+    for marker in &mut map.model.markers
+    {
+        marker.restate(&progress, &newer);
+    }
     let states: Vec<MarkerState> = map.model.markers.iter().map(|marker| return marker.state).collect();
     assert_eq!(
         states,

@@ -2,7 +2,7 @@
 //! by district, or by how far they are from where the player saved.
 
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, KnownPlace};
-use super::super::state_marks::share_of;
+use super::super::progress_marks::share_of;
 use super::story_card;
 use crate::capabilities::progress::{Availability, CategoryProgress, ExportedGroup, ExportedItem, ItemStanding, NeededPart, PartStanding};
 use crate::capabilities::world_map::MarkerState;
@@ -169,6 +169,64 @@ pub(super) fn grouping_to_show(wanted: ChecklistGrouping, is_known: bool, is_pla
         ChecklistGrouping::Story if !is_known => Some(ChecklistGrouping::Category),
         ChecklistGrouping::Category | ChecklistGrouping::Area | ChecklistGrouping::Nearest | ChecklistGrouping::Story => Some(wanted),
     };
+}
+
+/// How many items each filter would list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct FilterCounts
+{
+    to_do: usize,
+    now: usize,
+    ending: usize,
+    missed: usize,
+    all: usize,
+    done: usize,
+}
+
+impl FilterCounts
+{
+    pub(super) fn of(&self, filter: ChecklistFilter) -> usize
+    {
+        return match filter
+        {
+            ChecklistFilter::ToDo => self.to_do,
+            ChecklistFilter::Now => self.now,
+            ChecklistFilter::Ending => self.ending,
+            ChecklistFilter::Missed => self.missed,
+            ChecklistFilter::All => self.all,
+            ChecklistFilter::Done => self.done,
+        };
+    }
+
+    fn count(seen: &[Seen<'_>], search: &str) -> Self
+    {
+        let request = |filter: ChecklistFilter| {
+            return ListingRequest { grouping: ChecklistGrouping::Category, filter, counted_only: false, search };
+        };
+        let found: Vec<&Seen<'_>> = seen.iter().filter(|item| return request(ChecklistFilter::All).finds(item)).collect();
+        let count = |filter: ChecklistFilter| {
+            let request = request(filter);
+            return found.iter().filter(|item| return request.lets_through(item)).count();
+        };
+        return Self {
+            to_do: count(ChecklistFilter::ToDo),
+            now: count(ChecklistFilter::Now),
+            ending: count(ChecklistFilter::Ending),
+            missed: count(ChecklistFilter::Missed),
+            all: count(ChecklistFilter::All),
+            done: count(ChecklistFilter::Done),
+        };
+    }
+}
+
+pub(super) fn filter_counts(checklist: &Checklist, counted_only: bool, search: &str) -> FilterCounts
+{
+    let mut seen = every_item(checklist);
+    if counted_only
+    {
+        seen.retain(|item| return item.is_needed == Some(true));
+    }
+    return FilterCounts::count(&seen, search);
 }
 
 pub(super) fn listed_groups(checklist: &Checklist, request: &ListingRequest<'_>) -> Vec<ItemGroup>
@@ -641,6 +699,9 @@ mod tests
             let names = |group: &ItemGroup| return group.items.iter().map(|item| return item.name.clone()).collect::<Vec<_>>().join(" ");
             return groups.iter().map(names).collect::<Vec<String>>();
         };
+        let counts = FilterCounts::count(&items, "");
+        assert_eq!(counts, FilterCounts { to_do: 4, now: 3, ending: 1, missed: 1, all: 5, done: 1 });
+        assert_eq!(FilterCounts::count(&items, "ends").of(ChecklistFilter::ToDo), 1, "a search narrows the counts");
         assert_eq!(listed(ChecklistFilter::Now, ""), ["Open", "Ends", "Untold"]);
         assert_eq!(listed(ChecklistFilter::Ending, ""), ["", "Ends", ""]);
         assert_eq!(listed(ChecklistFilter::Missed, ""), ["", "Missed", ""]);

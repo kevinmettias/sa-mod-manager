@@ -9,12 +9,19 @@ use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 
 mod canvas;
+mod category_list;
+mod hover_card;
 mod keys;
+mod lettering;
 mod marker_card;
+mod marker_list;
+mod markers;
+mod own_map;
 mod own_pins;
 mod place;
 mod route_line;
 mod sidebar;
+mod view_controls;
 
 use self::canvas::map_canvas;
 use self::marker_card::{CardFacts, marker_card};
@@ -22,8 +29,8 @@ use self::own_pins::pin_card;
 use self::route_line::route_bar;
 use self::sidebar::map_sidebar;
 
-const SIDEBAR_WIDTH: f32 = 290.0;
-const NARROWEST_SIDEBAR: f32 = 220.0;
+const SIDEBAR_WIDTH: f32 = 330.0;
+const NARROWEST_SIDEBAR: f32 = 250.0;
 
 /// What the user did on the map, applied after it is drawn.
 enum MapAction
@@ -86,7 +93,7 @@ impl ManagerWindow
             self.completion.save_marks.follow_save(&map.save);
         }
         self.save_marks_bar(ui);
-        ui.separator();
+        ui.add_space(4.0);
         if let Some(error) = &self.map_panel.error
         {
             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -103,6 +110,7 @@ impl ManagerWindow
                 .resizable(true)
                 .default_width(SIDEBAR_WIDTH)
                 .min_width(NARROWEST_SIDEBAR)
+                .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 10, top: 2, bottom: 0 }))
                 .show_inside(ui, |ui| {
                     action = map_sidebar(ui, &mut self.map_panel, &map, &install_root);
                 });

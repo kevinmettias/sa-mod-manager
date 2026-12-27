@@ -1,8 +1,14 @@
 //! The user's own pins: on the map, in the sidebar, and the card in which a pin
 //! is named, described, done with or taken away.
 
-use eframe::egui::{self, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
+use super::category_list::shortened_line;
+use super::marker_card::{CARD_MARGIN, CARD_WIDTH, card_head};
+use super::marker_list::ROW_HEIGHT;
+use super::super::cards::floating_frame;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::super::theme::{self, colors};
 use super::super::super::window::{PinBoard, ShownMap};
 use crate::capabilities::world_map::pins::MapPin;
 
@@ -15,11 +21,6 @@ const PIN_HEAD: f32 = 7.0;
 /// How far beside a pin's head the pointer still finds it.
 const PIN_REACH: f32 = 3.0;
 
-const CARD_WIDTH: f32 = 280.0;
-const CARD_MARGIN: f32 = 12.0;
-
-/// The room the pins take in the sidebar before they scroll.
-const LIST_HEIGHT: f32 = 150.0;
 
 /// The middle of the head of a pin whose point is at `place`.
 fn head_of(place: Pos2) -> Pos2
@@ -63,60 +64,91 @@ pub(super) fn pin_at<'b>(map: &ShownMap, board: &'b PinBoard, placed: Rect, poin
     });
 }
 
-/// The pins in the sidebar; clicking one goes to it.
+/// The pins beside the map; clicking one goes to it.
 pub(super) fn pin_list(ui: &mut egui::Ui, board: &PinBoard) -> Option<MapAction>
 {
     let mut action = None;
-    let title = format!("Your pins ({})", board.pins().len());
-    let folded = egui::CollapsingHeader::new(title).id_salt("map_own_pins").show(ui, |ui| {
-        if let Some(problem) = board.problem()
-        {
-            ui.colored_label(ui.visuals().warn_fg_color, format!("They cannot be read: {problem}"));
-        }
-        else if board.pins().is_empty()
-        {
-            ui.weak("Right-click the map to set one.");
-        }
-        egui::ScrollArea::vertical().id_salt("map_pin_rows").max_height(LIST_HEIGHT).show(ui, |ui| {
-            for pin in board.pins()
-            {
-                let name = if pin.name.trim().is_empty() { "Pin without a name" } else { pin.name.as_str() };
-                let name = egui::RichText::new(name);
-                let name = if pin.is_done { name.weak().strikethrough() } else { name };
-                let hint = if pin.note.is_empty() { "Show it on the map" } else { pin.note.as_str() };
-                if ui.selectable_label(board.selected == Some(pin.id), name).on_hover_text(hint).clicked()
-                {
-                    action = Some(MapAction::GoToPin(pin.id));
-                }
-            }
+    if let Some(problem) = board.problem()
+    {
+        ui.colored_label(ui.visuals().warn_fg_color, format!("They cannot be read: {problem}"));
+    }
+    else if board.pins().is_empty()
+    {
+        ui.add_space(theme::BODY_SIZE);
+        ui.vertical_centered(|ui| {
+            ui.label("You set no pin yet.");
+            ui.label(theme::muted(ui, "Right-click the map to set one."));
         });
+    }
+    egui::ScrollArea::vertical().id_salt("map_pin_rows").auto_shrink([false, false]).min_scrolled_height(0.0).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for pin in board.pins()
+        {
+            if pin_row(ui, pin, board.selected == Some(pin.id)).clicked()
+            {
+                action = Some(MapAction::GoToPin(pin.id));
+            }
+        }
     });
-    folded.header_response.on_hover_text("Places you marked yourself. They are kept for this game, whatever the save.");
     return action;
+}
+
+fn pin_row(ui: &mut egui::Ui, pin: &MapPin, is_selected: bool) -> egui::Response
+{
+    let name = if pin.name.trim().is_empty() { "Pin without a name" } else { pin.name.as_str() };
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, name));
+    let colors = colors(ui);
+    if is_selected || response.hovered() || response.has_focus()
+    {
+        let fill = if is_selected { colors.chosen } else { colors.hovered };
+        ui.painter().rect_filled(row, egui::CornerRadius::same(theme::CONTROL_CORNER), fill);
+    }
+    let color = if pin.is_done { colors.faint } else { PIN_COLOR };
+    Icon::Pin.paint(ui.painter(), pos2(row.left() + 18.0, row.center().y), 18.0, color);
+    let ink = if pin.is_done { colors.muted } else { colors.text };
+    let left = row.left() + 38.0;
+    let line = shortened_line(ui, name, row.right() - left - 8.0, ink);
+    if pin.note.is_empty()
+    {
+        ui.painter().galley(pos2(left, row.center().y - line.size().y / 2.0), line, ink);
+        return response.on_hover_text("Show it on the map");
+    }
+    ui.painter().galley(pos2(left, row.top() + 4.0), line, ink);
+    let first = pin.note.lines().next().unwrap_or_default();
+    let below = shortened_line(ui, first, row.right() - left - 8.0, colors.faint);
+    ui.painter().galley(pos2(left, row.center().y + 1.0), below, colors.faint);
+    return response.on_hover_text(&pin.note);
 }
 
 /// `edition` keeps the text of one pin out of the undo of another.
 pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin, edition: u32) -> Option<MapAction>
 {
     let mut action = None;
-    let corner = pos2(canvas.right() - CARD_MARGIN, canvas.top() + CARD_MARGIN);
+    let corner = pos2(canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE, canvas.top() + CARD_MARGIN);
     egui::Area::new(egui::Id::new("map_pin_card")).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner).show(ui.ctx(), |ui| {
-        egui::Frame::popup(ui.style()).show(ui, |ui| {
+        floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);
             let mut changed = pin.clone();
-            let name = egui::TextEdit::singleline(&mut changed.name)
-                .id_salt(("map_pin_name", edition, pin.id))
-                .font(FontId::proportional(18.0))
-                .desired_width(f32::INFINITY)
-                .hint_text("Name");
-            ui.add(name);
             let [x, y] = pin.world;
-            let area = map.model.district_at(pin.world);
-            ui.weak(match area
+            let below = match map.model.district_at(pin.world)
             {
                 Some(area) => format!("{area}, {x:.0}, {y:.0}"),
                 None => format!("{x:.0}, {y:.0}"),
-            });
+            };
+            let tile = |ui: &mut egui::Ui| {
+                Icon::Pin.show(ui, 30.0, PIN_COLOR);
+            };
+            if card_head(ui, tile, "Your pin", &below)
+            {
+                action = Some(MapAction::Deselect);
+            }
+            ui.add_space(4.0);
+            let name = egui::TextEdit::singleline(&mut changed.name)
+                .id_salt(("map_pin_name", edition, pin.id))
+                .desired_width(f32::INFINITY)
+                .hint_text("Name");
+            ui.add(name);
             ui.add(
                 egui::TextEdit::multiline(&mut changed.note)
                     .id_salt(("map_pin_note", edition, pin.id))
@@ -126,17 +158,13 @@ pub(super) fn pin_card(ui: &egui::Ui, canvas: Rect, map: &ShownMap, pin: &MapPin
             );
             ui.horizontal(|ui| {
                 ui.checkbox(&mut changed.is_done, "Done");
-                if ui.button("Remove").clicked()
-                {
-                    action = Some(MapAction::RemovePin(pin.id));
-                }
-                if ui.button("Route from here").clicked()
+                if labeled_button(ui, Icon::Route, "Route from here", Weight::Plain).clicked()
                 {
                     action = Some(MapAction::PlanRoute(pin.world));
                 }
-                if ui.button("Close").clicked()
+                if icon_button(ui, Icon::Remove, "Take this pin away").clicked()
                 {
-                    action = Some(MapAction::Deselect);
+                    action = Some(MapAction::RemovePin(pin.id));
                 }
             });
             if action.is_none() && changed != *pin

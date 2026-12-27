@@ -5,7 +5,7 @@
 
 use eframe::egui;
 use super::{
-    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, Path, PathBuf, ManagerWindow, SaveEditorTab,
+    AppError, ChecklistFilter, ChecklistGrouping, Duration, Instant, MapListing, Path, PathBuf, ManagerWindow, SaveEditorTab,
     UiPreferences, UiTab, Wish,
 };
 use super::resolve_initial_game_root;
@@ -93,7 +93,8 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         apply_view(&mut application, &mut capture, key, value)?;
     }
     application.capture = Some(capture);
-    let application_factory: eframe::AppCreator<'_> = Box::new(move |_| {
+    let application_factory: eframe::AppCreator<'_> = Box::new(move |creation| {
+        crate::theme::install(&creation.egui_ctx);
         let boxed_application: Box<dyn eframe::App> = Box::new(application);
         return Ok(boxed_application);
     });
@@ -142,6 +143,9 @@ fn apply_view(
         }
         "fit" => ui.map_panel.fit_wanted = value == "true",
         "list" => ui.map_panel.list_folded = value != "true",
+        "markers" => ui.map_panel.listing = if value == "true" { MapListing::Markers } else { MapListing::Categories },
+        "names" => ui.map_panel.names_hidden = value != "true",
+        "grouped" => ui.map_panel.ungrouped = value != "true",
         "calibrating" => ui.map_panel.calibrating = value == "true",
         "hide" =>
         {
@@ -240,6 +244,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading();
         let Some(capture) = &mut self.capture else
         {

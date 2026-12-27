@@ -3,7 +3,11 @@
 
 use eframe::egui::{self, RichText};
 use super::ChecklistAction;
+use super::super::cards::{card, heading};
+use super::super::icons::Icon;
+use super::super::progress_marks::{progress_bar, share_of};
 use super::super::state_marks::{availability_color, missed_color, urgency_color};
+use super::super::super::theme::{self, colors};
 use super::super::super::window::{Checklist, ChecklistFilter};
 use crate::capabilities::progress::{Deadline, ItemStanding, PartStanding, PartState, StoryItem, StoryStanding, Urgency};
 
@@ -62,64 +66,96 @@ fn shown_deadlines(deadlines: &[Deadline]) -> Vec<&Deadline>
 pub(super) fn story_card(ui: &mut egui::Ui, checklist: &Checklist) -> Option<ChecklistAction>
 {
     let story = checklist.report.story.as_ref()?;
+    return card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.horizontal(|ui| heading(ui, Icon::Flag, "The story"));
+        return story_rows(ui, checklist, story);
+    });
+}
+
+fn story_rows(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Option<ChecklistAction>
+{
     let mut action = None;
-    egui::CollapsingHeader::new(RichText::new(title(story)).strong())
-        .id_salt("story_card")
-        .default_open(true)
-        .show(ui, |ui| {
-            for part in story.parts.iter().filter(|part| return part.state == PartState::Current)
-            {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(&part.name);
-                    ui.weak(format!("{} of {}; next:", part.done, part.total));
-                    for item in part.next.iter().take(NAMES_LISTED)
-                    {
-                        action = item_link(ui, checklist, item, None).or(action.take());
-                    }
-                    if let Some(more) = part.next.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
-                    {
-                        ui.weak(format!("and {more} more"));
-                    }
-                });
-            }
-            if let Some(mission) = &story.next_mission
-            {
-                ui.horizontal_wrapped(|ui| {
-                    ui.weak("No mission can be played yet; the next:");
-                    action = item_link(ui, checklist, mission, None).or(action.take());
-                    let standing = story.of(&mission.category_id, &mission.id);
-                    ui.weak(standing.map(ItemStanding::in_words).unwrap_or_default());
-                });
-            }
-            action = endings(ui, checklist, story).or(action.take());
-            action = pauses(ui, checklist, story).or(action.take());
-            let missed = story.missed();
-            if !missed.is_empty()
-            {
-                let text = match missed.len()
-                {
-                    1 => "1 item can no longer be done in this save".to_string(),
-                    count => format!("{count} items can no longer be done in this save"),
-                };
-                let link = ui.link(RichText::new(text).color(missed_color())).on_hover_text("List them");
-                if link.clicked()
-                {
-                    action = Some(ChecklistAction::List(ChecklistFilter::Missed));
-                }
-            }
+    if let Some(told) = where_it_waits(story)
+    {
+        ui.label(told);
+    }
+    for part in story.parts.iter().filter(|part| return part.state == PartState::Current)
+    {
+        action = current_part(ui, checklist, part).or(action.take());
+    }
+    if let Some(mission) = &story.next_mission
+    {
+        ui.horizontal_wrapped(|ui| {
+            ui.weak("No mission can be played yet; the next:");
+            action = item_link(ui, checklist, mission, None).or(action.take());
+            let standing = story.of(&mission.category_id, &mission.id);
+            ui.weak(standing.map(ItemStanding::in_words).unwrap_or_default());
         });
+    }
+    ui.separator();
+    action = endings(ui, checklist, story).or(action.take());
+    action = pauses(ui, checklist, story).or(action.take());
+    let missed = story.missed();
+    if !missed.is_empty()
+    {
+        let text = match missed.len()
+        {
+            1 => "1 item can no longer be done in this save".to_string(),
+            count => format!("{count} items can no longer be done in this save"),
+        };
+        let link = ui.link(RichText::new(text).color(missed_color())).on_hover_text("List them");
+        if link.clicked()
+        {
+            action = Some(ChecklistAction::List(ChecklistFilter::Missed));
+        }
+    }
     return action;
 }
 
-fn title(story: &StoryStanding) -> String
+/// A part of the story that is played: how much of it is done, and the
+/// missions that can be played next.
+fn current_part(ui: &mut egui::Ui, checklist: &Checklist, part: &PartStanding) -> Option<ChecklistAction>
 {
-    let current: Vec<&str> =
-        story.parts.iter().filter(|part| return part.state == PartState::Current).map(|part| return part.name.as_str()).collect();
-    if current.is_empty()
+    let mut action = None;
+    ui.horizontal(|ui| {
+        let count = theme::muted(ui, format!("{} of {}", part.done, part.total));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(count);
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(theme::strong(ui, part.name.as_str(), theme::BODY_SIZE)).truncate());
+            });
+        });
+    });
+    let width = ui.available_width();
+    progress_bar(ui, width, share_of(part.done, part.total));
+    if part.next.is_empty()
     {
-        return if story.next_mission.is_some() { "The story waits for something else" } else { "The story is told" }.to_string();
+        return None;
     }
-    return format!("Where you are in the story: {}", current.join(", "));
+    ui.label(theme::muted(ui, if part.next.len() == 1 { "Next mission" } else { "Next missions" }));
+    for item in part.next.iter().take(NAMES_LISTED)
+    {
+        ui.horizontal(|ui| {
+            Icon::ChevronRight.show(ui, 12.0, colors(ui).accent);
+            action = item_link(ui, checklist, item, None).or(action.take());
+        });
+    }
+    if let Some(more) = part.next.len().checked_sub(NAMES_LISTED).filter(|more| return *more > 0)
+    {
+        ui.weak(format!("and {more} more"));
+    }
+    return action;
+}
+
+/// What to say when no part of the story is played now.
+fn where_it_waits(story: &StoryStanding) -> Option<&'static str>
+{
+    if story.parts.iter().any(|part| return part.state == PartState::Current)
+    {
+        return None;
+    }
+    return Some(if story.next_mission.is_some() { "The story waits for something else" } else { "The story is told" });
 }
 
 fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> Option<ChecklistAction>
@@ -140,7 +176,7 @@ fn endings(ui: &mut egui::Ui, checklist: &Checklist, story: &StoryStanding) -> O
     {
         "What can be lost later"
     };
-    ui.label(RichText::new(heading).strong());
+    ui.label(theme::strong(ui, heading, theme::BODY_SIZE));
     let shown = shown_deadlines(&deadlines);
     for deadline in &shown
     {

@@ -1,9 +1,12 @@
 //! What the player did since the save before, over the checklist.
 
 use eframe::egui;
+use std::path::Path;
 use super::ChecklistAction;
 use super::story_card::item_link;
+use super::super::cards::{card, heading};
 use super::super::human_datetime;
+use super::super::icons::Icon;
 use super::super::super::window::{Checklist, SincePanelState};
 use crate::capabilities::progress::ChangedItem;
 use crate::workspace::{SetHistory, SetSave};
@@ -13,9 +16,30 @@ const LISTED_SAVES: usize = 40;
 
 const PICKER_WIDTH: f32 = 190.0;
 
+/// What was done between the shown save and another one of its save set.
+pub(super) fn since_card(
+    ui: &mut egui::Ui,
+    checklist: &Checklist,
+    state: &mut SincePanelState,
+    history: Option<&SetHistory>,
+    game_root: &Path,
+) -> Option<ChecklistAction>
+{
+    if state.shown.is_none() && state.error.is_none()
+    {
+        return None;
+    }
+    return card(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        ui.horizontal(|ui| heading(ui, Icon::Clock, "What changed"));
+        since_line(ui, state, history, game_root);
+        return what_changed(ui, checklist, state);
+    });
+}
+
 /// The line that says how much lies between the shown save and another one,
 /// with the choice of that other one.
-pub(super) fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SetHistory>)
+fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SetHistory>, game_root: &Path)
 {
     if let Some(error) = &state.error
     {
@@ -31,7 +55,7 @@ pub(super) fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history
         ui.label(if shown.is_later { "Until the save of" } else { "Since the save of" });
         if let Some(history) = history
         {
-            other_saves(ui, state, history, shown.written_unix);
+            other_saves(ui, state, (history, game_root), shown.written_unix);
         }
         else
         {
@@ -46,7 +70,7 @@ pub(super) fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history
 }
 
 /// The changes by name, folded in until somebody wants to see them.
-pub(super) fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelState) -> Option<ChecklistAction>
+fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelState) -> Option<ChecklistAction>
 {
     let shown = state.shown.as_ref().filter(|shown| return !shown.items.is_empty() || !shown.opened.is_empty())?;
     let (done, undone): (Vec<&ChangedItem>, Vec<&ChangedItem>) =
@@ -84,7 +108,7 @@ pub(super) fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &Sin
 }
 
 /// The other save to compare with.
-fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SetHistory, shown_unix: u64)
+fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, (history, game_root): (&SetHistory, &Path), shown_unix: u64)
 {
     let mut choice: Option<Option<SetSave>> = None;
     egui::ComboBox::from_id_salt("since_save")
@@ -95,8 +119,8 @@ fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SetHist
             {
                 choice = Some(None);
             }
-            let saves = history.revisions.iter().flat_map(|revision| return revision.saves.iter());
-            for save in saves.take(LISTED_SAVES)
+            // A save that several revisions hold is one save.
+            for save in history.timeline(game_root).into_iter().rev().take(LISTED_SAVES).map(|kept| return kept.listed)
             {
                 let text = format!("{}   {}", human_datetime(save.written_unix), save.save.file_name());
                 if ui.selectable_label(state.chosen() == Some(&save.save), text).clicked()

@@ -37,7 +37,7 @@ fn drawn(panel: &mut MapPanelState, room: Rect) -> Drawn
         for shape in &output.shapes
         {
             if let egui::Shape::Text(text) = &shape.shape
-                && text.galley.text().starts_with("Markers (")
+                && text.galley.text().ends_with(" markers")
             {
                 list_title_bottom = text.visual_bounding_rect().bottom();
             }
@@ -59,7 +59,7 @@ fn the_sidebar_stays_inside_a_low_window()
         assert!(drawn.bottom <= LOW.height() + 0.5, "open {is_open}: {}", drawn.bottom);
         // A marker is picked in the list, so it keeps some of its lines.
         let list = drawn.controls.top() - drawn.list_title_bottom;
-        assert!(drawn.list_title_bottom > 0.0 && list > ROW_HEIGHT, "open {is_open}: {list}");
+        assert!(drawn.list_title_bottom > 0.0 && list > LINE_HEIGHT, "open {is_open}: {list}");
     }
 }
 
@@ -72,6 +72,6 @@ fn the_controls_at_the_bottom_grow_when_they_are_opened()
         let closed = drawn(&mut panel, room).controls.height();
         panel.calibrating = true;
         let open = drawn(&mut panel, room).controls.height();
-        assert!(open > closed + 2.0 * ROW_HEIGHT, "{room:?}: {closed} closed, {open} open");
+        assert!(open > closed + 2.0 * LINE_HEIGHT, "{room:?}: {closed} closed, {open} open");
     }
 }

@@ -35,10 +35,11 @@ impl UiTab
         UiTab::Game,
     ];
 
-    /// Whether the tab takes the whole window instead of the right pane.
-    pub(crate) fn fills_window(self) -> bool
+    /// Whether the page is about the profile's mods, which then stand beside
+    /// it. The other pages have the window to themselves.
+    pub(crate) fn is_beside_mods(self) -> bool
     {
-        return matches!(self, UiTab::Completion | UiTab::Map);
+        return matches!(self, UiTab::Content | UiTab::Mods | UiTab::Loader | UiTab::Import);
     }
 
     /// Stable identifier used when persisting the last-open tab between sessions.

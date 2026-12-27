@@ -3,7 +3,14 @@
 
 use eframe::egui::{self, Key};
 use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping};
-use super::super::WIDE_FIELD_WIDTH;
+use super::super::chips::{Chip, choice};
+use super::super::icons::{Icon, icon_button};
+use super::super::super::theme::colors;
+use super::listing::FilterCounts;
+
+/// The search takes what the other controls leave it, between these widths.
+const NARROWEST_SEARCH: f32 = 200.0;
+const WIDEST_SEARCH: f32 = 420.0;
 
 /// What was clicked beside the filters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,45 +56,54 @@ impl Offered
     }
 }
 
-pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered) -> Option<ControlClick>
+pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offered, counts: &FilterCounts) -> Option<ControlClick>
 {
     let mut clicked = None;
+    let ViewSettings { search, filter, grouping, counted_only } = view;
+    ui.horizontal(|ui| {
+        search_field(ui, search);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            for (icon, hint, click) in [
+                (Icon::Export, "Export: write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
+                (Icon::CloseAll, "Close every group", ControlClick::CloseAll),
+                (Icon::OpenAll, "Open every group", ControlClick::OpenAll),
+            ]
+            {
+                if icon_button(ui, icon, hint).clicked()
+                {
+                    clicked = Some(click);
+                }
+            }
+        });
+    });
     ui.horizontal_wrapped(|ui| {
-        // A name that does not fit goes to the next line as a whole.
-        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        search_field(ui, view.search);
-        ui.selectable_value(view.filter, ChecklistFilter::ToDo, "To do");
+        ui.spacing_mut().item_spacing.x = 5.0;
+        let mut offer = |ui: &mut egui::Ui, own: ChecklistFilter, text: &str| {
+            return choice(ui, filter, own, text, Some(counts.of(own)));
+        };
+        offer(ui, ChecklistFilter::ToDo, "To do");
         if offered.has_story
         {
-            ui.selectable_value(view.filter, ChecklistFilter::Now, "Can do now")
-                .on_hover_text("What is left and can be done at this point of the story");
-            ui.selectable_value(view.filter, ChecklistFilter::Ending, "Ending")
-                .on_hover_text("What can be done now and no longer later in the story");
-            ui.selectable_value(view.filter, ChecklistFilter::Missed, "Missed")
-                .on_hover_text("What can no longer be done in this save");
+            offer(ui, ChecklistFilter::Now, "Can do now").on_hover_text("What is left and can be done at this point of the story");
+            offer(ui, ChecklistFilter::Ending, "Ending").on_hover_text("What can be done now and no longer later in the story");
+            offer(ui, ChecklistFilter::Missed, "Missed").on_hover_text("What can no longer be done in this save");
         }
-        ui.selectable_value(view.filter, ChecklistFilter::All, "Everything");
-        ui.selectable_value(view.filter, ChecklistFilter::Done, "Done");
+        offer(ui, ChecklistFilter::Done, "Done");
+        offer(ui, ChecklistFilter::All, "Everything");
         if offered.tells_needed
         {
-            ui.separator();
-            ui.toggle_value(view.counted_only, "Only what the game counts")
-                .on_hover_text("Leave out the extra content that the game's own 100% does not need");
-        }
-        ui.separator();
-        grouping_choice(ui, view.grouping, offered);
-        ui.separator();
-        for (text, hint, click) in [
-            ("Open all", "Show the items of every group", ControlClick::OpenAll),
-            ("Close all", "Show the groups alone", ControlClick::CloseAll),
-            ("Export…", "Write what is listed now to a page to tick on a phone, a text or a table", ControlClick::Export),
-        ]
-        {
-            if ui.button(text).on_hover_text(hint).clicked()
+            ui.add_space(6.0);
+            let chip = Chip::new("Only what the game counts", *counted_only).icon(Icon::Flag).show(ui);
+            if chip.on_hover_text("Leave out the extra content that the game's own 100% does not need").clicked()
             {
-                clicked = Some(click);
+                *counted_only = !*counted_only;
             }
         }
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 5.0;
+        ui.label(egui::RichText::new("Grouped by").color(colors(ui).muted));
+        grouping_choice(ui, grouping, offered);
     });
     return clicked;
 }
@@ -95,13 +111,14 @@ pub(super) fn controls(ui: &mut egui::Ui, view: ViewSettings<'_>, offered: &Offe
 /// The search. Ctrl+F gives it the keyboard, and Escape empties it.
 fn search_field(ui: &mut egui::Ui, search: &mut String)
 {
-    let field = ui
-        .add(
-            egui::TextEdit::singleline(search)
-                .desired_width(WIDE_FIELD_WIDTH)
-                .hint_text("Search items, categories and districts"),
-        )
-        .on_hover_text("Ctrl+F searches, Escape shows everything again");
+    let width = (ui.available_width() - 120.0).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
+    let field = egui::TextEdit::singleline(search)
+        .desired_width(width)
+        .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
+        .hint_text("Search items, categories and districts");
+    let field = ui.add(field).on_hover_text("Ctrl+F searches, Escape shows everything again");
+    let ink = colors(ui).muted;
+    Icon::Search.paint(ui.painter(), egui::pos2(field.rect.left() - 15.0, field.rect.center().y), 15.0, ink);
     let (is_asked, is_escaped) = ui.input_mut(|input| {
         return (input.consume_key(egui::Modifiers::COMMAND, Key::F), input.key_pressed(Key::Escape));
     });
@@ -114,33 +131,33 @@ fn search_field(ui: &mut egui::Ui, search: &mut String)
     {
         search.clear();
     }
-    if !search.is_empty() && ui.small_button("✖").on_hover_text("Empty the search").clicked()
+    if search.is_empty()
+    {
+        return;
+    }
+    let close = egui::Rect::from_center_size(egui::pos2(field.rect.right() + 16.0, field.rect.center().y), egui::Vec2::splat(28.0));
+    let empty = ui.allocate_new_ui(egui::UiBuilder::new().max_rect(close), |ui| return icon_button(ui, Icon::Close, "Empty the search"));
+    if empty.inner.clicked()
     {
         search.clear();
     }
 }
 
 /// How the items are put together. By place needs the game's files.
-fn grouping_choice(ui: &mut egui::Ui, choice: &mut ChecklistGrouping, offered: &Offered)
+fn grouping_choice(ui: &mut egui::Ui, choice_of: &mut ChecklistGrouping, offered: &Offered)
 {
-    // Each stands in the line itself: a part of its own would not wrap with it.
     let mut offer = |ui: &mut egui::Ui, is_offered: bool, grouping: ChecklistGrouping, text: &str| {
-        let label = ui.add_enabled(is_offered, egui::SelectableLabel::new(*choice == grouping, text));
-        if label.clicked()
-        {
-            *choice = grouping;
-        }
-        return label;
+        return ui.add_enabled_ui(is_offered, |ui| return choice(ui, choice_of, grouping, text, None)).inner;
     };
-    offer(ui, true, ChecklistGrouping::Category, "By category");
+    offer(ui, true, ChecklistGrouping::Category, "Category");
     if offered.has_story
     {
-        offer(ui, true, ChecklistGrouping::Story, "By story part")
+        offer(ui, true, ChecklistGrouping::Story, "Part of the story")
             .on_hover_text("Each item under the part of the story in which it can first be done");
     }
-    offer(ui, offered.has_places, ChecklistGrouping::Area, "By district")
+    offer(ui, offered.has_places, ChecklistGrouping::Area, "District")
         .on_disabled_hover_text("The game's files give no places for this checklist");
-    offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Nearest first")
+    offer(ui, offered.has_player, ChecklistGrouping::Nearest, "Distance")
         .on_hover_text("Starting from where you saved")
         .on_disabled_hover_text("This save does not say where the player is");
     if offered.is_placing

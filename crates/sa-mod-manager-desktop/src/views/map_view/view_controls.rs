@@ -1,0 +1,140 @@
+//! The buttons over the map: folding the list, zooming, going to where the
+//! player saved, and what is drawn on the map.
+
+use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
+use super::MapAction;
+use super::keys::KEYS_HINT;
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
+use super::super::state_marks::{Standing, legend_entry};
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{MapPanelState, ShownMap};
+
+pub(super) const OVERLAY_MARGIN: f32 = 12.0;
+
+/// The room a button has in its plate.
+const PLATE_PADDING: f32 = 4.0;
+
+/// One press of a zoom button, or a double click.
+pub(super) const ZOOM_STEP: f32 = 1.6;
+
+const OPTIONS_WIDTH: f32 = 250.0;
+
+/// The side of a plate with one button.
+pub(super) const PLATE_SIDE: f32 = ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
+
+/// Draw `count` buttons under each other on a plate whose corner is at `corner`.
+fn plate(ui: &mut egui::Ui, area: Rect, draw: impl FnOnce(&mut egui::Ui))
+{
+    let colors = colors(ui);
+    // The plate takes the clicks between its buttons, so none reaches the map.
+    ui.interact(area, ui.id().with(("map_plate", area.min.x.to_bits(), area.min.y.to_bits())), egui::Sense::click());
+    ui.painter().add(ui.visuals().popup_shadow.as_shape(area, CornerRadius::same(theme::CARD_CORNER)));
+    ui.painter().rect(
+        area,
+        CornerRadius::same(theme::CARD_CORNER),
+        colors.surface,
+        Stroke::new(1.0_f32, colors.line),
+        egui::StrokeKind::Inside,
+    );
+    ui.allocate_new_ui(UiBuilder::new().max_rect(area.shrink(PLATE_PADDING)), |ui| {
+        ui.spacing_mut().item_spacing = Vec2::ZERO;
+        draw(ui);
+    });
+}
+
+/// Folds the list away and brings it back.
+pub(super) fn fold_button(ui: &mut egui::Ui, panel: &mut MapPanelState, canvas: Rect)
+{
+    let area = Rect::from_min_size(canvas.min + Vec2::splat(OVERLAY_MARGIN), Vec2::splat(PLATE_SIDE));
+    let hint = if panel.list_folded { "Show the list (L)" } else { "Give the map the whole width (L)" };
+    let is_open = !panel.list_folded;
+    let mut is_clicked = false;
+    plate(ui, area, |ui| is_clicked = icon_toggle(ui, Icon::Sidebar, hint, is_open).clicked());
+    if is_clicked
+    {
+        panel.list_folded = is_open;
+    }
+}
+
+/// The buttons in the lower right corner.
+pub(super) fn corner_buttons(
+    ui: &mut egui::Ui,
+    panel: &mut MapPanelState,
+    map: &ShownMap,
+    [canvas, picture]: [Rect; 2],
+) -> Option<MapAction>
+{
+    let mut action = None;
+    let has_player = !map.model.players.is_empty();
+    let count: f32 = if has_player { 3.0 } else { 2.0 };
+    let right = canvas.right() - OVERLAY_MARGIN - PLATE_SIDE;
+    let zoom_height = 2.0 * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
+    let zoom = Rect::from_min_size(pos2(right, canvas.bottom() - OVERLAY_MARGIN - zoom_height), vec2(PLATE_SIDE, zoom_height));
+    plate(ui, zoom, |ui| {
+        for (icon, hint, factor) in [(Icon::Plus, "Zoom in (+)", ZOOM_STEP), (Icon::Minus, "Zoom out (-)", 1.0 / ZOOM_STEP)]
+        {
+            if icon_button(ui, icon, hint).clicked()
+            {
+                panel.camera.zoom_about(canvas, picture.size(), canvas.center(), factor);
+            }
+        }
+    });
+    let height = count * ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
+    let places = Rect::from_min_size(pos2(right, zoom.top() - 8.0 - height), vec2(PLATE_SIDE, height));
+    plate(ui, places, |ui| {
+        if has_player && icon_button(ui, Icon::Locate, "Go to where you saved").clicked()
+        {
+            action = Some(MapAction::GoToPlayer(0));
+        }
+        if icon_button(ui, Icon::WholeMap, &format!("Show the whole map (0)\n\n{KEYS_HINT}")).clicked()
+        {
+            panel.camera = Default::default();
+        }
+        draw_options(ui, panel, map);
+    });
+    return action;
+}
+
+/// The button that opens what is drawn on the map, and what the marks mean.
+fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+{
+    let id = ui.id().with("map_draw_options");
+    let is_open = ui.memory(|memory| return memory.is_popup_open(id));
+    let button = icon_toggle(ui, Icon::Eye, "What is drawn on the map", is_open);
+    if button.clicked()
+    {
+        ui.memory_mut(|memory| memory.toggle_popup(id));
+    }
+    // The popup lies to the left of the button, where the map is.
+    let corner = pos2(button.rect.left() - PLATE_PADDING - 8.0, button.rect.bottom() + PLATE_PADDING);
+    if !is_open
+    {
+        return;
+    }
+    let area = egui::Area::new(id).order(egui::Order::Foreground).pivot(egui::Align2::RIGHT_BOTTOM).fixed_pos(corner);
+    let shown = area.show(ui.ctx(), |ui| {
+        egui::Frame::popup(ui.style()).show(ui, |ui| {
+            ui.set_width(OPTIONS_WIDTH);
+            let mut is_grouped = !panel.ungrouped;
+            ui.checkbox(&mut is_grouped, "Group crowded markers")
+                .on_hover_text("Places that would cover each other are one bubble with the number of items left");
+            panel.ungrouped = !is_grouped;
+            let mut is_named = !panel.names_hidden;
+            ui.add_enabled_ui(!map.districts.is_empty(), |ui| {
+                ui.checkbox(&mut is_named, "Names of the districts").on_disabled_hover_text("This game's files name no districts");
+            });
+            panel.names_hidden = !is_named;
+            ui.separator();
+            for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
+            {
+                legend_entry(ui, standing.color(), standing.word());
+            }
+            ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
+        });
+    });
+    let is_outside = shown.response.clicked_elsewhere() && !button.clicked();
+    if is_outside || ui.input(|input| return input.key_pressed(egui::Key::Escape))
+    {
+        ui.memory_mut(|memory| memory.close_popup());
+    }
+}

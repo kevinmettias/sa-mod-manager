@@ -103,6 +103,67 @@ impl MapCamera
     }
 }
 
+/// How fast the map goes to where it was sent: the larger, the sooner.
+const GLIDE_SPEED: f32 = 11.0;
+
+/// Nearer than this the map has arrived.
+const ARRIVED: f32 = 0.0004;
+
+/// What the canvas shows on the way to where the camera was sent. A map that is
+/// moved by hand follows the hand at once.
+#[derive(Debug, Default)]
+pub(crate) struct Glide
+{
+    shown: Option<MapCamera>,
+}
+
+impl Glide
+{
+    /// Go on towards `wanted` for `seconds` and return what to show now.
+    pub(crate) fn follow(&mut self, wanted: MapCamera, seconds: f32) -> MapCamera
+    {
+        let shown = match self.shown
+        {
+            Some(shown) if !has_arrived(shown, wanted) =>
+            {
+                let part = 1.0 - (-GLIDE_SPEED * seconds).exp();
+                // Every doubling of the zoom takes as long as the one before.
+                let zoom = shown.zoom * (wanted.zoom / shown.zoom).powf(part);
+                let next = MapCamera { zoom, center: shown.center.lerp(wanted.center, part) };
+                if has_arrived(next, wanted) { wanted } else { next }
+            }
+            _ => wanted,
+        };
+        self.shown = Some(shown);
+        return shown;
+    }
+
+    pub(crate) fn is_moving(&self, wanted: MapCamera) -> bool
+    {
+        return self.shown.is_some_and(|shown| return !has_arrived(shown, wanted));
+    }
+
+    /// Move the map by hand, from what is on the screen now.
+    pub(crate) fn by_hand(&mut self, camera: &mut MapCamera, act: impl FnOnce(&mut MapCamera))
+    {
+        *camera = self.shown.unwrap_or(*camera);
+        act(camera);
+        self.shown = Some(*camera);
+    }
+
+    /// Be where the camera looks at once.
+    pub(crate) fn arrive(&mut self)
+    {
+        self.shown = None;
+    }
+}
+
+fn has_arrived(shown: MapCamera, wanted: MapCamera) -> bool
+{
+    let is_near = shown.center.distance(wanted.center) * wanted.zoom < ARRIVED;
+    return is_near && (shown.zoom / wanted.zoom - 1.0).abs() < ARRIVED * 4.0;
+}
+
 /// Screen points per picture pixel when the whole picture just fits.
 fn fit_scale(canvas: Rect, picture: Vec2) -> f32
 {
@@ -175,6 +236,29 @@ mod tests
         // One place has no size to fill the canvas with.
         camera.show_part(canvas, picture, Rect::from_min_max(part.min, part.min), 6.0);
         assert_eq!((camera.zoom, camera.center), (6.0, part.min));
+    }
+
+    #[test]
+    fn a_map_that_is_sent_somewhere_glides_there_and_the_hand_takes_over_at_once()
+    {
+        let mut glide = Glide::default();
+        let start = MapCamera::default();
+        assert_eq!(glide.follow(start, 0.016), start, "the first look needs no way");
+        let mut wanted = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1) };
+        let first = glide.follow(wanted, 0.016);
+        assert!(first.zoom > 1.0 && first.zoom < 2.0, "{first:?}");
+        assert!(glide.is_moving(wanted));
+        glide.by_hand(&mut wanted, |camera| camera.drag(CANVAS, PICTURE, vec2(5.0, 0.0)));
+        assert!((wanted.zoom - first.zoom).abs() < 0.001, "it stops where it is");
+        assert!(!glide.is_moving(wanted));
+        let far = MapCamera { zoom: 4.0, center: pos2(0.9, 0.1) };
+        let mut frames = 0;
+        while glide.follow(far, 0.016) != far
+        {
+            frames += 1;
+            assert!(frames < 90, "it arrives in a second or so");
+        }
+        assert!(frames > 10);
     }
 
     #[test]

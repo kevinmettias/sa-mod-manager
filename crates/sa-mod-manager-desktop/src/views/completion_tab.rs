@@ -1,19 +1,25 @@
-//! The Completion tab: the save's own percentage beside the full checklist,
-//! every category with its bar and counts, and its items by name.
+//! The Completion tab: how far the save is and where it stands in the story at
+//! the left, and beside it the checklist, a card for each group of items.
 
-use eframe::egui::{self, UiBuilder, vec2};
+use eframe::egui::{self, Margin, UiBuilder, vec2};
+use std::path::Path;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
+use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
-use self::listing::{ItemGroup, ListedItem, ListingRequest, grouping_to_show, listed_groups};
-use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, ManagerWindow, Wish};
-use super::CARD_VERTICAL_GAP;
+use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, grouping_to_show, listed_groups};
+use super::super::theme;
+use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
+use super::cards::{CARD_GAP, card_frame};
+use super::icons::{Icon, icon_button};
 use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
-use super::state_marks::{progress_bar, share_of};
+use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
+use crate::workspace::SetHistory;
 
 mod controls;
 mod export;
+mod group_cards;
 mod history_chart;
 mod item_cell;
 mod listing;
@@ -21,45 +27,13 @@ mod since;
 mod story_card;
 mod summary;
 
-const CATEGORY_ROW_HEIGHT: f32 = 26.0;
-/// Below this a group's line has no room for its percentage.
-const WIDE_ROW: f32 = 900.0;
-/// What the arrow and the spaces of a group's line take.
-const ROW_GAPS: f32 = 66.0;
-
-/// How a group's line is shared out.
-struct RowWidths
-{
-    name: f32,
-    bar: f32,
-    count: f32,
-    /// `None` where the window is too narrow for the percentage.
-    share: Option<f32>,
-}
-
-impl RowWidths
-{
-    fn of(width: f32) -> Self
-    {
-        // The end of the line is for what is left, in words.
-        let (bar, count, share, left) = if width < WIDE_ROW
-        {
-            ((width * 0.13).clamp(60.0, 90.0), 75.0, None, (width * 0.25).clamp(100.0, 200.0))
-        }
-        else
-        {
-            (160.0, 90.0, Some(70.0), 260.0)
-        };
-        let name = (width - ROW_GAPS - bar - count - share.unwrap_or(0.0) - left).clamp(100.0, 480.0);
-        return Self { name, bar, count, share };
-    }
-}
+/// From this width on, the figures stand beside the checklist.
+const SIDE_BY_SIDE: f32 = 1020.0;
+const FIGURES_WIDTH: f32 = 350.0;
 
 /// The narrowest column an item's name still reads well in.
-const ITEM_COLUMN_WIDTH: f32 = 340.0;
-
-/// How far the items stand in from their category.
-const ITEM_INDENT: f32 = 20.0;
+const ITEM_COLUMN_WIDTH: f32 = 330.0;
+const ITEM_COLUMN_GAP: f32 = 12.0;
 
 /// What the user clicked in the checklist, applied after it is drawn.
 enum ChecklistAction
@@ -105,7 +79,7 @@ impl ManagerWindow
             });
             self.save_marks_bar(ui);
         });
-        ui.separator();
+        ui.add_space(4.0);
         if let Some(error) = &self.completion.error
         {
             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -114,14 +88,11 @@ impl ManagerWindow
         {
             return;
         };
-        self::summary::summary(ui, checklist);
         let history = match &self.save_panel.set
         {
             Some(Ok(history)) => history.as_ref(),
             Some(Err(_)) | None => None,
         };
-        self::since::since_line(ui, &mut self.completion.since, history);
-        ui.add_space(CARD_VERTICAL_GAP);
         let offered = Offered::by(checklist, self.completion.is_placing());
         let is_known = match self.completion.grouping
         {
@@ -133,40 +104,53 @@ impl ManagerWindow
         let search = self.completion.search.trim().to_lowercase();
         let counted_only = self.completion.counted_only && offered.tells_needed;
         let filter = self.completion.filter.where_told(offered.has_story);
+        let counts = filter_counts(checklist, counted_only, &search);
         let listed = grouping.map(|grouping| {
             let request = ListingRequest { grouping, filter, counted_only, search: &search };
             return (grouping, listed_groups(checklist, &request));
         });
+        let mut action = None;
+        // The list borrows the whole panel, so these two are out of it meanwhile.
+        let mut since = std::mem::take(&mut self.completion.since);
+        let mut chart = std::mem::take(&mut self.completion.history);
+        let is_beside = ui.available_width() >= SIDE_BY_SIDE;
+        if is_beside
+        {
+            let frame = egui::Frame::new().inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 0 });
+            let side = egui::SidePanel::left("completion_figures").frame(frame).resizable(false).show_separator_line(false);
+            side.exact_width(FIGURES_WIDTH).show_inside(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]).show(ui, |ui| {
+                    action = figures(ui, checklist, (history, &install_root), (&mut since, &mut chart));
+                });
+            });
+        }
         let settings = ViewSettings {
             search: &mut self.completion.search,
             filter: &mut self.completion.filter,
             grouping: &mut self.completion.grouping,
             counted_only: &mut self.completion.counted_only,
         };
-        let clicked = controls(ui, settings, &offered);
-        ui.add_space(CARD_VERTICAL_GAP);
-        let mut action = None;
-        // The list borrows the whole panel, so these two are out of it meanwhile.
-        let mut since = std::mem::take(&mut self.completion.since);
-        let mut chart = std::mem::take(&mut self.completion.history);
+        let clicked = controls(ui, settings, &offered, &counts);
+        ui.add_space(4.0);
         egui::ScrollArea::vertical()
             .id_salt("completion_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 // What is searched for comes first.
-                if search.is_empty()
+                if !is_beside && search.is_empty()
                 {
-                    action = self::story_card::story_card(ui, checklist);
-                    action = self::since::what_changed(ui, checklist, &since).or(action.take());
-                    self::history_chart::progress_over_saves(ui, &mut chart, &mut since, checklist, history);
-                    ui.add_space(CARD_VERTICAL_GAP);
+                    action = figures(ui, checklist, (history, &install_root), (&mut since, &mut chart));
+                    ui.add_space(CARD_GAP);
                 }
                 match &listed
                 {
                     Some((_, listed)) => action = self.checklist_groups(ui, checklist, listed).or(action.take()),
                     None =>
                     {
-                        ui.weak("Reading from the game's files where the items are...");
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.weak("Reading from the game's files where the items are...");
+                        });
                     }
                 }
             });
@@ -252,26 +236,35 @@ impl ManagerWindow
         {
             ui.weak(if is_searching { "Nothing is found." } else { nothing_listed(filter) });
         }
-        for group in groups.iter().filter(is_shown)
+        let shown: Vec<&ItemGroup> = groups.iter().filter(is_shown).collect();
+        let is_open = |group: &ItemGroup| {
+            return opens_all || groups.len() == 1 || self.completion.expanded.contains(&group.key);
+        };
+        let (columns, width) = card_columns(ui.available_width());
+        ui.spacing_mut().item_spacing = vec2(CARD_GAP, CARD_GAP);
+        for row in shown.chunks(columns)
         {
-            let is_open = opens_all || groups.len() == 1 || self.completion.expanded.contains(&group.key);
-            if group_row(ui, group, is_open)
+            ui.horizontal(|ui| {
+                for group in row
+                {
+                    if group_card(ui, width, group, sign_of(checklist, group), is_open(group))
+                    {
+                        action = Some(ChecklistAction::Toggle(group.key.clone()));
+                    }
+                }
+            });
+            for group in row.iter().filter(|group| return is_open(group))
             {
-                action = Some(ChecklistAction::Toggle(group.key.clone()));
+                if let Some(clicked) = self.group_items(ui, checklist, group)
+                {
+                    action = Some(clicked);
+                }
             }
-            if !is_open
-            {
-                continue;
-            }
-            if let Some(clicked) = self.group_items(ui, checklist, group)
-            {
-                action = Some(clicked);
-            }
-            ui.add_space(CARD_VERTICAL_GAP);
         }
         return action;
     }
 
+    /// The items of an open group, on a plate as wide as the page.
     fn group_items(&self, ui: &mut egui::Ui, checklist: &Checklist, group: &ItemGroup) -> Option<ChecklistAction>
     {
         let mut action = None;
@@ -281,48 +274,55 @@ impl ManagerWindow
             .take(group.drawn)
             .map(|item| return (item, self.marking(checklist, &item.category_id, &item.id, item.state)))
             .collect();
-        ui.horizontal(|ui| {
-            ui.add_space(ITEM_INDENT);
-            ui.vertical(|ui| {
-                if let Some(category) = group.category
-                {
-                    action = category_head(ui, checklist, category, &drawn);
-                }
-                if let Some(note) = &group.note
-                {
-                    ui.weak(format!("{note}."));
-                }
-                if group.items.is_empty()
-                {
-                    if group.note.is_some()
+        let frame = card_frame(ui).stroke(egui::Stroke::new(1.0_f32, theme::colors(ui).accent));
+        frame.show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
+            ui.horizontal(|ui| {
+                ui.label(theme::strong(ui, group.name.as_str(), theme::SUBTITLE_SIZE));
+                ui.label(theme::muted(ui, format!("{} listed", group.items.len())));
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if icon_button(ui, Icon::Close, "Close this list").clicked()
                     {
-                        return;
+                        action = Some(ChecklistAction::Toggle(group.key.clone()));
                     }
-                    ui.weak(nothing_listed(self.completion.filter.where_told(checklist.report.story.is_some())));
-                    return;
-                }
-                let columns = column_count(ui.available_width());
-                // cast: allow the column count is a handful
-                let width = ui.available_width() / columns as f32 - ui.spacing().item_spacing.x;
-                for row in drawn.chunks(columns)
-                {
-                    ui.horizontal(|ui| {
-                        for (item, marking) in row
-                        {
-                            let cell = ItemCell {
-                                item,
-                                width,
-                                is_mapped: checklist.mapped.contains(&item.category_id),
-                                marking: *marking,
-                            };
-                            if let Some(clicked) = cell.show(ui)
-                            {
-                                action = Some(clicked);
-                            }
-                        }
-                    });
-                }
+                });
             });
+            if let Some(category) = group.category
+            {
+                action = category_head(ui, checklist, category, &drawn).or(action.take());
+            }
+            if let Some(note) = &group.note
+            {
+                ui.weak(format!("{note}."));
+            }
+            if group.items.is_empty()
+            {
+                if group.note.is_none()
+                {
+                    ui.weak(nothing_listed(self.completion.filter.where_told(checklist.report.story.is_some())));
+                }
+                return;
+            }
+            ui.add_space(4.0);
+            let (columns, width) = columns_in(ui.available_width(), ITEM_COLUMN_WIDTH, ITEM_COLUMN_GAP);
+            ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
+            // Down each column, as a list is read.
+            let rows = drawn.len().div_ceil(columns);
+            for row in 0..rows
+            {
+                ui.horizontal(|ui| {
+                    for (item, marking) in drawn.iter().skip(row).step_by(rows)
+                    {
+                        let is_mapped = checklist.mapped.contains(&item.category_id);
+                        let cell = ItemCell { item, width, is_mapped, marking: *marking };
+                        if let Some(clicked) = cell.show(ui)
+                        {
+                            action = Some(clicked);
+                        }
+                    }
+                });
+            }
         });
         return action;
     }
@@ -345,6 +345,40 @@ impl ManagerWindow
             None => Marking::InSave { wanted: self.completion.save_marks.wanted(category, item) },
         };
     }
+}
+
+/// What is told about the save beside the list of items: its figures, where it
+/// stands in the story, what changed, and the way it came.
+fn figures(
+    ui: &mut egui::Ui,
+    checklist: &Checklist,
+    (history, game_root): (Option<&SetHistory>, &Path),
+    (since, chart): (&mut SincePanelState, &mut HistoryPanelState),
+) -> Option<ChecklistAction>
+{
+    ui.spacing_mut().item_spacing.y = CARD_GAP;
+    self::summary::summary(ui, checklist);
+    let action = self::story_card::story_card(ui, checklist);
+    let action = self::since::since_card(ui, checklist, since, history, game_root).or(action);
+    self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
+    return action;
+}
+
+/// What the tile of a group shows: a category has the colour and the sign it
+/// has on the map.
+fn sign_of<'c>(checklist: &'c Checklist, group: &ItemGroup) -> GroupSign<'c>
+{
+    if let Some(category) = group.category
+    {
+        return GroupSign::Category(CategoryLook::new(category, checklist.symbols.get(&group.key).map(String::as_str)));
+    }
+    let kind = group.key.split_once(':').map_or(group.key.as_str(), |(kind, _)| return kind);
+    return GroupSign::Kind(match kind
+    {
+        "area" => Icon::Pin,
+        "story" => Icon::Flag,
+        _ => Icon::Locate,
+    });
 }
 
 /// Draw the lines this tab shares with others. One that is wider than the
@@ -402,51 +436,6 @@ fn category_head(
     return action;
 }
 
-/// How many item columns fit the width.
-fn column_count(width: f32) -> usize
-{
-    let mut columns = 1usize;
-    let mut taken = ITEM_COLUMN_WIDTH * 2.0;
-    while taken <= width
-    {
-        columns = columns.saturating_add(1);
-        taken += ITEM_COLUMN_WIDTH;
-    }
-    return columns;
-}
-
-/// One group's line. Returns whether it was clicked.
-fn group_row(ui: &mut egui::Ui, category: &ItemGroup, is_open: bool) -> bool
-{
-    let (row, response) =
-        ui.allocate_exact_size(vec2(ui.available_width(), CATEGORY_ROW_HEIGHT), egui::Sense::click());
-    response.widget_info(|| {
-        return egui::WidgetInfo::selected(egui::WidgetType::CollapsingHeader, true, is_open, &category.name);
-    });
-    let fill = if response.hovered() { ui.visuals().widgets.hovered.weak_bg_fill } else { ui.visuals().faint_bg_color };
-    ui.painter().rect_filled(row, 3.0, fill);
-    let layout = egui::Layout::left_to_right(egui::Align::Center);
-    let mut line = ui.new_child(UiBuilder::new().max_rect(row.shrink2(vec2(6.0, 0.0))).layout(layout));
-    line.style_mut().interaction.selectable_labels = false;
-    line.label(if is_open { "⏷" } else { "⏵" });
-    let cell = |line: &mut egui::Ui, width: f32, text: egui::RichText| {
-        line.allocate_ui_with_layout(vec2(width, CATEGORY_ROW_HEIGHT), layout, |ui| {
-            ui.set_min_width(width);
-            ui.add(egui::Label::new(text).truncate());
-        });
-    };
-    let widths = RowWidths::of(row.width());
-    cell(&mut line, widths.name, egui::RichText::new(&category.name).strong());
-    progress_bar(&mut line, widths.bar, share_of(category.done, category.total));
-    cell(&mut line, widths.count, egui::RichText::new(format!("{} of {}", category.done, category.total)));
-    if let Some(share) = widths.share
-    {
-        cell(&mut line, share, egui::RichText::new(format!("{:.2}%", category.percent)));
-    }
-    line.add(egui::Label::new(&category.left).truncate());
-    return response.clicked();
-}
-
 /// What stands where the list has nothing to show.
 fn nothing_listed(filter: ChecklistFilter) -> &'static str
 {
@@ -459,30 +448,4 @@ fn nothing_listed(filter: ChecklistFilter) -> &'static str
         ChecklistFilter::All => "There are no items here.",
         ChecklistFilter::Done => "Nothing done here yet.",
     };
-}
-
-#[cfg(test)]
-mod tests
-{
-    use super::*;
-
-    #[test]
-    fn columns_follow_the_width_and_never_vanish()
-    {
-        assert_eq!(column_count(0.0), 1);
-        assert_eq!(column_count(ITEM_COLUMN_WIDTH * 1.9), 1);
-        assert_eq!(column_count(ITEM_COLUMN_WIDTH * 3.2), 3);
-    }
-
-    #[test]
-    fn a_line_leaves_room_for_what_is_left_at_every_width()
-    {
-        for width in [460.0, 680.0, WIDE_ROW - 1.0, WIDE_ROW, 1280.0]
-        {
-            let widths = RowWidths::of(width);
-            let taken = ROW_GAPS + widths.name + widths.bar + widths.count + widths.share.unwrap_or(0.0);
-            assert!(width - taken >= 99.0, "{width}: {taken} taken");
-            assert!(widths.name >= 130.0, "{width}: a name of {}", widths.name);
-        }
-    }
 }

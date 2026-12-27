@@ -28,6 +28,8 @@ pub(crate) struct Checklist
     pub(crate) has_own_marks: bool,
     /// The categories whose items the package also puts on its map.
     pub(crate) mapped: BTreeSet<String>,
+    /// The sign that the package's map gives a category.
+    pub(crate) symbols: BTreeMap<String, String>,
     pub(crate) data: SaveChecklist,
     /// Why an item cannot be marked in the save; one that is missing here can.
     pub(crate) unmarkable: BTreeMap<(String, String), String>,
@@ -58,12 +60,14 @@ impl Checklist
             .as_ref()
             .map(|package| return mapped_categories(&package.id, &request.install_root))
             .unwrap_or_default();
+        let (mapped, symbols) = mapped;
         let unmarkable = unmarkable_items(&data.progress, &data.annotated);
         return Ok(Self {
             save: opened.label,
             report,
             has_own_marks,
             mapped,
+            symbols,
             data,
             unmarkable,
             places: Vec::new(),
@@ -134,13 +138,15 @@ pub(crate) fn no_package_reads(save: &SaveLabel) -> String
     return format!("No loaded game package can read the save {}.", save.path.display());
 }
 
-/// The map layers of one loaded package and of the user's own map file; none
-/// when the package has no map.
-fn mapped_categories(package_id: &str, install_root: &Path) -> BTreeSet<String>
+/// The categories on the map of one loaded package and of the user's own map
+/// file, and the signs the map gives them; none when the package has no map.
+fn mapped_categories(package_id: &str, install_root: &Path) -> (BTreeSet<String>, BTreeMap<String, String>)
 {
-    return load_map_layout(package_id, install_root)
-        .map(|layout| return layout.layers.into_iter().map(|layer| return layer.category).collect())
-        .unwrap_or_default();
+    let Ok(layout) = load_map_layout(package_id, install_root) else
+    {
+        return Default::default();
+    };
+    return (layout.layers.into_iter().map(|layer| return layer.category).collect(), layout.symbols);
 }
 
 /// One data file of a loaded package, when it has it.
@@ -547,7 +553,8 @@ mod tests
         let path = crate::capabilities::world_map::own_files::own_map_path(&game);
         fs::create_dir_all(path.parent().expect("a folder")).expect("create the map folder");
         fs::write(&path, "[[layer]]\ncategory = \"schools\"\npositions = [[1.0, 2.0]]\n").expect("write the map file");
-        let mapped = mapped_categories("gta-sa", &game);
+        let (mapped, symbols) = mapped_categories("gta-sa", &game);
+        assert!(!symbols.is_empty(), "the map gives its categories signs");
         assert!(mapped.contains("schools") && mapped.contains("tags"), "{mapped:?}");
         fs::remove_dir_all(&game).expect("clean up");
     }

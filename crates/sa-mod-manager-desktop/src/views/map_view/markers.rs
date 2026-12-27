@@ -1,0 +1,447 @@
+//! The markers on the map: one badge for each place, and one bubble for places
+//! that would lie on top of each other.
+
+use eframe::egui::{self, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use std::collections::HashMap;
+use super::super::icons::{Icon, arc};
+use super::super::progress_marks::share_of;
+use super::super::state_marks::{CategoryLook, Standing, category_color, ending_ring, state_color};
+use super::super::super::theme;
+use super::super::super::window::{MapPanelState, ShownMap};
+use crate::capabilities::world_map::{MapMarker, MarkerState};
+
+const SMALLEST_MARKER: f32 = 8.0;
+const LARGEST_MARKER: f32 = 14.0;
+/// With every marker drawn by itself, those of the whole map have to be small.
+const CROWDED_MARKER: f32 = 4.5;
+
+/// How far beside a marker the pointer still finds it.
+const MARKER_REACH: f32 = 4.0;
+
+/// Places closer than this on the screen go into one bubble.
+const GROUP_REACH: f32 = 34.0;
+/// Two places beside each other can still be told apart.
+const LEAST_GROUP: usize = 3;
+/// From this zoom on, every place is drawn by itself.
+const UNGROUPED_ZOOM: f32 = 7.0;
+
+const SMALLEST_BUBBLE: f32 = 14.0;
+const LARGEST_BUBBLE: f32 = 25.0;
+const BUBBLE_RING: f32 = 3.5;
+/// The gap between two colours of a bubble's ring, in turns.
+const RING_GAP: f32 = 0.012;
+
+const PLATE: Color32 = Color32::from_rgb(20, 25, 33);
+const PLATE_TEXT: Color32 = Color32::from_rgb(238, 242, 248);
+
+/// One place with the items that are shown there.
+#[derive(Clone, Debug)]
+pub(super) struct Spot
+{
+    /// On the picture, 0 to 1 on both axes.
+    pub(super) at: Pos2,
+    /// The item that stands for the place, by its place in the model's list.
+    pub(super) front: usize,
+    pub(super) items: Vec<usize>,
+    /// How many of them are missing.
+    missing: usize,
+}
+
+/// Places that would cover each other, drawn as one.
+#[derive(Clone, Debug)]
+pub(super) struct Bubble
+{
+    pub(super) middle: Pos2,
+    pub(super) spots: Vec<Spot>,
+}
+
+impl Bubble
+{
+    fn add(&mut self, spot: Spot)
+    {
+        // cast: allow a map has far fewer places than an f32 counts exactly
+        let count = self.spots.len() as f32;
+        self.middle = ((self.middle.to_vec2() * count + spot.at.to_vec2()) / (count + 1.0)).to_pos2();
+        self.spots.push(spot);
+    }
+
+    /// The part of the picture its places are in.
+    pub(super) fn part(&self) -> Rect
+    {
+        let mut part = Rect::from_min_max(self.middle, self.middle);
+        for spot in &self.spots
+        {
+            part.extend_with(spot.at);
+        }
+        return part;
+    }
+
+    pub(super) fn items(&self) -> impl Iterator<Item = usize> + '_
+    {
+        return self.spots.iter().flat_map(|spot| return spot.items.iter().copied());
+    }
+}
+
+/// How many items of one category a bubble holds.
+pub(super) struct CategoryShare
+{
+    /// The category's place in the checklist.
+    pub(super) index: usize,
+    pub(super) id: String,
+    pub(super) open: usize,
+    pub(super) all: usize,
+}
+
+/// What a bubble holds, the category with the most left to do first.
+pub(super) fn shares_of(map: &ShownMap, bubble: &Bubble) -> Vec<CategoryShare>
+{
+    let mut shares: Vec<CategoryShare> = Vec::new();
+    for marker in bubble.items().filter_map(|index| return map.model.markers.get(index))
+    {
+        let open = usize::from(marker.state != MarkerState::Done);
+        match shares.iter_mut().find(|share| return share.id == marker.category)
+        {
+            Some(share) =>
+            {
+                share.open = share.open.saturating_add(open);
+                share.all = share.all.saturating_add(1);
+            }
+            None => shares.push(CategoryShare {
+                index: map.category_index(&marker.category),
+                id: marker.category.clone(),
+                open,
+                all: 1,
+            }),
+        }
+    }
+    shares.sort_by_key(|share| return (std::cmp::Reverse(share.open), share.index));
+    return shares;
+}
+
+/// Everything the filters let through, laid out for one frame.
+pub(super) struct Marks
+{
+    pub(super) spots: Vec<Spot>,
+    pub(super) bubbles: Vec<Bubble>,
+    placed: Rect,
+    radius: f32,
+}
+
+/// What of the marks is at one point of the screen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Hit
+{
+    /// The marker at this place in the model's list.
+    Marker(usize),
+    /// The bubble at this place in [`Marks::bubbles`].
+    Bubble(usize),
+}
+
+impl Marks
+{
+    /// `placed` is where the picture lies on the screen at `zoom`.
+    pub(super) fn lay_out(panel: &MapPanelState, map: &ShownMap, placed: Rect, zoom: f32) -> Self
+    {
+        let spots = spots(panel, map);
+        let is_grouped = !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
+        let least = if panel.ungrouped { CROWDED_MARKER } else { SMALLEST_MARKER };
+        let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
+        let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom)) } else { (spots, Vec::new()) };
+        return Self { spots, bubbles, placed, radius };
+    }
+
+    pub(super) fn radius(&self) -> f32
+    {
+        return self.radius;
+    }
+
+    fn on_screen(&self, at: Pos2) -> Pos2
+    {
+        return self.placed.lerp_inside(at.to_vec2());
+    }
+
+    /// What is under the pointer. Of two places it is the nearer one, and a
+    /// place comes before a bubble.
+    pub(super) fn at(&self, pointer: Pos2) -> Option<Hit>
+    {
+        let near = |at: Pos2, reach: f32| -> Option<f32> {
+            let distance = self.on_screen(at).distance(pointer);
+            return (distance <= reach).then_some(distance);
+        };
+        let spots = self.spots.iter().filter_map(|spot| return Some((near(spot.at, self.radius + MARKER_REACH)?, spot.front)));
+        if let Some((_, front)) = spots.min_by(|(left, _), (right, _)| return left.total_cmp(right))
+        {
+            return Some(Hit::Marker(front));
+        }
+        let bubbles = self.bubbles.iter().enumerate();
+        let bubbles = bubbles.filter_map(|(index, bubble)| return Some((near(bubble.middle, bubble_radius(bubble) + 2.0)?, index)));
+        let nearest = bubbles.min_by(|(left, _), (right, _)| return left.total_cmp(right));
+        return nearest.map(|(_, index)| return Hit::Bubble(index));
+    }
+
+    /// Bubbles lie below single places, done places below those with something
+    /// left, and the selected marker on top of all.
+    pub(super) fn draw(&self, painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, hovered: Option<Hit>)
+    {
+        let area = painter.clip_rect().expand(LARGEST_BUBBLE);
+        for (index, bubble) in self.bubbles.iter().enumerate()
+        {
+            let point = self.on_screen(bubble.middle);
+            if area.contains(point)
+            {
+                draw_bubble(painter, map, bubble, point, hovered == Some(Hit::Bubble(index)));
+            }
+        }
+        let mut layered: Vec<(u8, &Spot, &MapMarker)> = self
+            .spots
+            .iter()
+            .filter(|spot| return area.contains(self.on_screen(spot.at)))
+            .filter_map(|spot| {
+                let marker = map.model.markers.get(spot.front)?;
+                return Some((std::cmp::Reverse(urgency_of(marker)).0, spot, marker));
+            })
+            .collect();
+        layered.sort_by_key(|(urgency, _, _)| return *urgency);
+        for (_, spot, marker) in layered
+        {
+            let is_hovered = hovered == Some(Hit::Marker(spot.front));
+            let radius = if is_hovered { self.radius + 2.0 } else { self.radius };
+            let point = self.on_screen(spot.at);
+            draw_marker(painter, map, marker, point, radius);
+            if is_hovered
+            {
+                painter.circle_stroke(point, radius + 3.0, Stroke::new(1.5_f32, Color32::WHITE));
+            }
+            if panel.pins.note(&marker.category, &marker.item_id).is_some()
+            {
+                painter.circle(point - Vec2::splat(radius * 0.8), 3.0, PLATE_TEXT, Stroke::new(1.0_f32, PLATE));
+            }
+            if spot.missing > 1
+            {
+                draw_count(painter, point + vec2(radius * 0.8, -radius * 0.8), spot.missing);
+            }
+        }
+        if let Some(marker) = panel.selected_marker(map)
+            && let Some(at) = map.place(marker)
+        {
+            let (point, radius) = (self.on_screen(at), self.radius.max(SMALLEST_MARKER) + 2.0);
+            painter.circle_filled(point, radius + 7.0, Color32::from_black_alpha(90));
+            painter.circle_stroke(point, radius + 6.0, Stroke::new(3.0_f32, Color32::WHITE));
+            draw_marker(painter, map, marker, point, radius);
+        }
+    }
+}
+
+/// How much a marker wants to be seen: what can be done now the most.
+fn urgency_of(marker: &MapMarker) -> u8
+{
+    return match Standing::of(marker)
+    {
+        Standing::Done => 0,
+        Standing::Missed => 1,
+        Standing::Later => 2,
+        Standing::Unknown => 3,
+        Standing::Open => 4,
+    };
+}
+
+fn spots(panel: &MapPanelState, map: &ShownMap) -> Vec<Spot>
+{
+    let mut spots: Vec<Spot> = Vec::new();
+    let mut places: HashMap<[u64; 2], usize> = HashMap::new();
+    for (index, marker) in map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows(map, marker))
+    {
+        let (Some(world), Some(at)) = (marker.world, map.place(marker)) else
+        {
+            continue;
+        };
+        let missing = usize::from(marker.state == MarkerState::Missing);
+        let place = *places.entry(world.map(f64::to_bits)).or_insert(spots.len());
+        let Some(spot) = spots.get_mut(place) else
+        {
+            spots.push(Spot { at, front: index, items: vec![index], missing });
+            continue;
+        };
+        spot.items.push(index);
+        spot.missing = spot.missing.saturating_add(missing);
+        let front = map.model.markers.get(spot.front).map_or(0, urgency_of);
+        if urgency_of(marker) > front
+        {
+            spot.front = index;
+        }
+    }
+    return spots;
+}
+
+/// The size of the picture on the screen at the nearest half doubling of the
+/// zoom below `zoom`, so bubbles stay as they are while the map moves a little.
+fn steady_size(placed: Rect, zoom: f32) -> Vec2
+{
+    let step = ((zoom.log2() * 2.0).floor() / 2.0).exp2();
+    return placed.size() * (step / zoom);
+}
+
+/// Put places that are close to each other on a picture of `size` together.
+fn grouped(spots: Vec<Spot>, size: Vec2) -> (Vec<Spot>, Vec<Bubble>)
+{
+    let mut bubbles: Vec<Bubble> = Vec::new();
+    for spot in spots
+    {
+        let distance = |bubble: &Bubble| return ((bubble.middle - spot.at) * size).length();
+        let near = bubbles.iter_mut().map(|bubble| return (distance(bubble), bubble));
+        let nearest = near.filter(|(distance, _)| return *distance <= GROUP_REACH).min_by(|left, right| return left.0.total_cmp(&right.0));
+        match nearest
+        {
+            Some((_, bubble)) => bubble.add(spot),
+            None => bubbles.push(Bubble { middle: spot.at, spots: vec![spot] }),
+        }
+    }
+    let (bubbles, few): (Vec<Bubble>, Vec<Bubble>) = bubbles.into_iter().partition(|bubble| return bubble.spots.len() >= LEAST_GROUP);
+    return (few.into_iter().flat_map(|bubble| return bubble.spots).collect(), bubbles);
+}
+
+fn bubble_radius(bubble: &Bubble) -> f32
+{
+    // cast: allow a map has far fewer places than an f32 counts exactly
+    let count = bubble.spots.len() as f32;
+    return (SMALLEST_BUBBLE + count.log2() * 1.8).min(LARGEST_BUBBLE);
+}
+
+/// The number of items that are left, in a ring of the colours of their
+/// categories. The green part of the ring is what is done.
+fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: Pos2, is_hovered: bool)
+{
+    let radius = bubble_radius(bubble) + if is_hovered { 2.0 } else { 0.0 };
+    let shares = shares_of(map, bubble);
+    let all: usize = shares.iter().map(|share| return share.all).sum();
+    let open: usize = shares.iter().map(|share| return share.open).sum();
+    let done = state_color(MarkerState::Done);
+    painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
+    painter.circle_filled(point, radius, PLATE);
+    if open == 0
+    {
+        painter.circle_stroke(point, radius - BUBBLE_RING / 2.0, Stroke::new(BUBBLE_RING, done));
+        Icon::Check.paint(painter, point, radius * 1.1, done);
+    }
+    else
+    {
+        let parts = shares.iter().map(|share| return (share.open, category_color(share.index)));
+        let parts = parts.chain([(all.saturating_sub(open), done)]).filter(|(count, _)| return *count > 0);
+        let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
+        let mut from = -0.25;
+        for (count, color) in parts
+        {
+            let to = from + share_of(count, all);
+            let points = arc(point, radius - BUBBLE_RING / 2.0, from + gap / 2.0, (to - gap / 2.0).max(from + gap / 2.0));
+            painter.add(egui::Shape::line(points, Stroke::new(BUBBLE_RING, color)));
+            from = to;
+        }
+        let font = theme::strong_font(&painter.ctx().style(), radius * 0.78);
+        painter.text(point, egui::Align2::CENTER_CENTER, open, font, PLATE_TEXT);
+    }
+    if is_hovered
+    {
+        painter.circle_stroke(point, radius + 2.5, Stroke::new(1.5_f32, Color32::WHITE));
+    }
+}
+
+fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
+{
+    if let Some(ring) = ending_ring(marker)
+    {
+        painter.circle_stroke(point, radius + 3.0, ring);
+    }
+    look_of(map, &marker.category).paint_marker(painter, point, radius, Standing::of(marker));
+}
+
+/// The colour and the sign of a category.
+pub(super) fn look_of<'m>(map: &'m ShownMap, category: &str) -> CategoryLook<'m>
+{
+    let symbol = map.model.layout.symbols.get(category).map(String::as_str);
+    return CategoryLook::new(map.category_index(category), symbol);
+}
+
+/// How many items are missing at a place that has several.
+fn draw_count(painter: &egui::Painter, point: Pos2, count: usize)
+{
+    let font = theme::strong_font(&painter.ctx().style(), theme::TINY_SIZE);
+    let galley = painter.layout_no_wrap(count.to_string(), font, PLATE_TEXT);
+    let plate = Rect::from_center_size(point, vec2((galley.size().x + 7.0).max(15.0), 15.0));
+    painter.rect(plate, 7.5, PLATE, Stroke::new(1.0_f32, PLATE_TEXT), egui::StrokeKind::Inside);
+    painter.galley(plate.center() - galley.size() / 2.0, galley, PLATE_TEXT);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+
+    const PLACED: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 400.0) };
+
+    fn spot(front: usize, x: f32, y: f32) -> Spot
+    {
+        return Spot { at: pos2(x, y), front, items: vec![front], missing: 1 };
+    }
+
+    #[test]
+    fn three_places_in_a_crowd_are_one_bubble_and_two_stay_apart()
+    {
+        let crowd = vec![spot(0, 0.50, 0.50), spot(1, 0.52, 0.50), spot(2, 0.50, 0.53), spot(3, 0.90, 0.10), spot(4, 0.92, 0.10)];
+        let (single, bubbles) = grouped(crowd.clone(), PLACED.size());
+        assert_eq!(single.iter().map(|spot| return spot.front).collect::<Vec<_>>(), [3, 4]);
+        let [bubble] = bubbles.as_slice() else
+        {
+            panic!("one bubble, not {}", bubbles.len());
+        };
+        assert_eq!(bubble.items().collect::<Vec<_>>(), [0, 1, 2]);
+        assert!(bubble.part().contains(bubble.middle));
+        // Ten times as large they do not touch any more.
+        assert!(grouped(crowd, PLACED.size() * 10.0).1.is_empty());
+    }
+
+    #[test]
+    fn bubbles_stay_while_the_map_moves_a_little()
+    {
+        let size = |zoom: f32| return steady_size(Rect::from_min_size(pos2(7.0, 9.0), PLACED.size() * zoom), zoom);
+        assert!((size(1.45) - size(2.0_f32.sqrt() + 0.001)).length() < 0.01);
+        assert!((size(2.1) - PLACED.size() * 2.0).length() < 0.01);
+    }
+
+    #[test]
+    fn the_place_under_the_pointer_is_the_nearest_one()
+    {
+        let map = sample_map();
+        let marks = Marks::lay_out(&MapPanelState::default(), &map, PLACED, 1.0);
+        assert_eq!(marks.spots.len(), 3, "a marker without a place is only listed");
+        assert_eq!(marks.at(pos2(303.0, 98.0)), Some(Hit::Marker(1)));
+        assert_eq!(marks.at(pos2(20.0, 390.0)), None);
+    }
+
+    #[test]
+    fn a_missing_item_stands_for_its_place()
+    {
+        let mut map = sample_map();
+        let place = map.model.markers.get(1).and_then(|marker| return marker.world);
+        for marker in &mut map.model.markers
+        {
+            marker.world = place;
+        }
+        let spots = spots(&MapPanelState::default(), &map);
+        let [spot] = spots.as_slice() else
+        {
+            panic!("one place, not {}", spots.len());
+        };
+        assert_eq!((spot.front, spot.items.len(), spot.missing), (1, 4, 2));
+    }
+
+    #[test]
+    fn a_bubble_says_what_is_left_of_each_category()
+    {
+        let map = sample_map();
+        let bubble = Bubble { middle: pos2(0.5, 0.5), spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
+        let shares = shares_of(&map, &bubble);
+        let told: Vec<(&str, usize, usize)> = shares.iter().map(|share| return (share.id.as_str(), share.open, share.all)).collect();
+        assert_eq!(told, [("tags", 1, 2), ("jumps", 1, 1)]);
+    }
+}

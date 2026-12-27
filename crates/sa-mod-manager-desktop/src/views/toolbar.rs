@@ -1,257 +1,244 @@
-//! The top toolbar: profile, run target, game folder and the game-instance selector.
+//! The bar at the top: which game and which profile are open, what is started,
+//! and the look of the window.
 
-use eframe::egui;
-use super::super::window::{
-    ROW_HEIGHT, ManagerWindow,
-};
-use super::{UI_TINY_GAP, PROFILE_COMBO_WIDTH, load_instances, Path};
+use eframe::egui::{self, Margin, RichText, vec2};
+use super::game_facts::GameFacts;
+use super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::theme::{self, colors};
+use super::super::window::{ManagerWindow, ROW_HEIGHT};
 
-pub(super) const NEW_PROFILE_FIELD_WIDTH: f32 = 110.0;
+const BAR_HEIGHT: f32 = 52.0;
+const NEW_PROFILE_FIELD_WIDTH: f32 = 170.0;
+const RUN_TARGET_COMBO_WIDTH: f32 = 180.0;
+const GAME_ROOT_FIELD_WIDTH: f32 = 420.0;
+const GAME_MENU_WIDTH: f32 = 460.0;
+const PROFILE_MENU_WIDTH: f32 = 300.0;
 
-pub(super) const RUN_TARGET_COMBO_WIDTH: f32 = 200.0;
-
-pub(super) const GAME_ROOT_FIELD_WIDTH: f32 = 340.0;
+/// The most a name in the bar takes before it is cut off.
+const NAME_WIDTH: f32 = 240.0;
+/// A window narrower than this has no room for the program's own name.
+const LEAST_FOR_TITLE: f32 = 1100.0;
 
 impl ManagerWindow
 {
-    /// The top toolbar: profile + run target on the first row (the things you
-    /// reach for constantly), game folder + maintenance on the second.
-    pub(crate) fn toolbar(&mut self, ui: &mut egui::Ui)
+    pub(crate) fn toolbar(&mut self, context: &egui::Context)
     {
-        ui.add_space(UI_TINY_GAP);
-        ui.horizontal_wrapped(|ui| {
-            ui.strong("SA Mod Manager");
-            ui.separator();
-
-            ui.label("Profile");
-            let mut changed_profile = false;
-            let selected_label = self.profile_label(&self.selected_profile);
-            let choices: Vec<(String, String, Option<String>)> = self
-                .state
-                .profiles
-                .iter()
-                .map(|profile| {
-                    (
-                        profile.clone(),
-                        self.profile_choice_label(profile),
-                        self.profile_description(profile).map(str::to_string),
-                    )
-                })
-                .collect();
-            egui::ComboBox::from_id_salt("toolbar_profile")
-                .selected_text(selected_label)
-                .width(PROFILE_COMBO_WIDTH)
-                .show_ui(ui, |ui| {
-                    for (profile, label, description) in choices
-                    {
-                        let response =
-                            ui.selectable_value(&mut self.selected_profile, profile, label);
-                        if response.changed()
-                        {
-                            changed_profile = true;
-                        }
-                        if let Some(description) = description
-                        {
-                            response.on_hover_text(description);
-                        }
-                    }
+        let fill = theme::Colors::of(&context.style().visuals).surface;
+        let frame = egui::Frame::new().fill(fill).inner_margin(Margin::symmetric(14, 0));
+        egui::TopBottomPanel::top("toolbar").frame(frame).exact_height(BAR_HEIGHT).show(context, |ui| {
+            ui.horizontal_centered(|ui| {
+                program_mark(ui);
+                self.game_menu(ui);
+                self.profile_menu(ui);
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    self.run_controls(ui);
+                    self.look_and_reload(ui);
+                    self.cleanup_notice(ui);
                 });
-            if changed_profile
-            {
-                self.refresh();
-            }
-            if ui
-                .button("Reload")
-                .on_hover_text("Reload the profile list and the selected profile from disk")
-                .clicked()
-            {
-                self.refresh();
-            }
-            ui.add_sized(
-                [NEW_PROFILE_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.profiles.new).hint_text("new profile"),
-            );
-            if ui.button("New").clicked()
-            {
-                self.create_profile();
-            }
-
-            ui.separator();
-
-            // Run target (MO2's run dropdown), always at hand in the toolbar.
-            // Target 0 is the current profile; target N is executable N - 1.
-            let selected_label = self
-                .selected_run_target
-                .checked_sub(1)
-                .and_then(|index| self.executables.get(index))
-                .map_or_else(|| "▶ Play current profile".to_string(), |tool| tool.name.clone());
-            let tool_names: Vec<String> = self
-                .executables
-                .iter()
-                .map(|tool| tool.name.clone())
-                .collect();
-            egui::ComboBox::from_id_salt("toolbar_run_target")
-                .selected_text(selected_label)
-                .width(RUN_TARGET_COMBO_WIDTH)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.selected_run_target, 0, "▶ Play current profile");
-                    for (index, name) in tool_names.iter().enumerate()
-                    {
-                        ui.selectable_value(&mut self.selected_run_target, index.saturating_add(1), name);
-                    }
-                });
-            let idle = !self.is_busy();
-            let plays_through_steam =
-                self.selected_run_target == 0 && self.steam_handoff.is_some();
-            let (run_label, run_hover) = if plays_through_steam {
-                (
-                    "Play through Steam ▶",
-                    "Make this profile active, close the manager, and let Steam launch it",
-                )
-            } else if self.selected_run_target == 0 {
-                ("Run ▶", "Launch the selected run target")
-            } else {
-                ("Run tool ▶", "Launch the selected run target")
-            };
-            if ui
-                .add_enabled(idle, egui::Button::new(run_label))
-                .on_hover_text(run_hover)
-                .on_disabled_hover_text("A background task is running")
-                .clicked()
-            {
-                self.run_selected_target(ui.ctx());
-            }
+            });
         });
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Game");
-            ui.add_sized(
-                [GAME_ROOT_FIELD_WIDTH, ROW_HEIGHT],
-                egui::TextEdit::singleline(&mut self.inputs.game_root),
-            );
-            if ui
-                .button("Browse…")
-                .on_hover_text("Pick the game folder")
-                .clicked()
+    }
+
+    /// The registered installs, the game's folder and its variants.
+    fn game_menu(&mut self, ui: &mut egui::Ui)
+    {
+        let facts = GameFacts::of(ui.ctx(), &self.inputs.game_root);
+        let title = bar_title(ui, "Game", &facts.name);
+        let menu = ui.menu_button(title, |ui| {
+            ui.set_width(GAME_MENU_WIDTH);
+            let current = self.inputs.game_root.trim().to_string();
+            for install in &facts.installs
             {
-                self.browse_game_folder();
-            }
-            if ui
-                .button("Reload")
-                .on_hover_text("Re-read manager state from disk (Ctrl+R)")
-                .clicked()
-            {
-                self.refresh();
-            }
-            if ui
-                .button("Initialize")
-                .on_hover_text("Create the .sa-mod-manager state folders in the game directory")
-                .clicked()
-            {
-                self.initialize_state();
-            }
-            let theme_label = if self.dark_mode { "Light" } else { "Dark" };
-            if ui
-                .button(theme_label)
-                .on_hover_text("Switch between light and dark appearance")
-                .clicked()
-            {
-                self.dark_mode = !self.dark_mode;
-            }
-            if let Some(summary) = self.pending_cleanup_summary()
-            {
-                ui.separator();
-                let warn = ui.visuals().warn_fg_color;
-                ui.colored_label(warn, summary);
-                if ui.button("Clean finished").clicked()
+                let text = RichText::new(&install.name);
+                let line = ui.selectable_label(install.root == current, text).on_hover_text(&install.root);
+                if line.clicked()
                 {
-                    self.request_cleanup_finished();
+                    self.inputs.game_root = install.root.clone();
+                    self.inputs.variant.clear();
+                    self.refresh();
+                    ui.close_menu();
                 }
             }
+            if facts.installs.is_empty()
+            {
+                ui.label(theme::muted(ui, "No installs are registered yet. Choose the game's folder below."));
+            }
+            ui.separator();
+            ui.label(theme::muted(ui, "Game folder"));
+            ui.add(egui::TextEdit::singleline(&mut self.inputs.game_root).desired_width(GAME_ROOT_FIELD_WIDTH));
+            ui.horizontal(|ui| {
+                if labeled_button(ui, Icon::Folder, "Browse\u{2026}", Weight::Plain).on_hover_text("Pick the game folder").clicked()
+                {
+                    self.browse_game_folder();
+                    ui.close_menu();
+                }
+                if labeled_button(ui, Icon::Plus, "Initialize", Weight::Plain)
+                    .on_hover_text("Create the .sa-mod-manager state folders in the game directory")
+                    .clicked()
+                {
+                    self.initialize_state();
+                    ui.close_menu();
+                }
+            });
+            if !facts.variants.is_empty()
+            {
+                ui.separator();
+                ui.label(theme::muted(ui, "Variant that is launched"));
+                ui.horizontal_wrapped(|ui| {
+                    if ui.selectable_label(self.inputs.variant.is_empty(), "The install's default").clicked()
+                    {
+                        self.inputs.variant.clear();
+                    }
+                    for (name, id) in &facts.variants
+                    {
+                        if ui.selectable_label(self.inputs.variant == *id, name).on_hover_text(id).clicked()
+                        {
+                            self.inputs.variant = id.clone();
+                        }
+                    }
+                });
+            }
         });
-        self.game_selector_row(ui);
+        menu.response.on_hover_text(self.inputs.game_root.trim());
+    }
+
+    fn profile_menu(&mut self, ui: &mut egui::Ui)
+    {
+        let title = bar_title(ui, "Profile", &self.profile_label(&self.selected_profile));
+        ui.menu_button(title, |ui| {
+            ui.set_width(PROFILE_MENU_WIDTH);
+            for profile in self.state.profiles.clone()
+            {
+                let line = ui.selectable_label(self.selected_profile == profile, self.profile_choice_label(&profile));
+                let line = match self.profile_description(&profile)
+                {
+                    Some(description) => line.on_hover_text(description),
+                    None => line,
+                };
+                if line.clicked()
+                {
+                    if self.selected_profile != profile
+                    {
+                        self.selected_profile = profile;
+                        self.refresh();
+                    }
+                    ui.close_menu();
+                }
+            }
+            ui.separator();
+            ui.label(theme::muted(ui, "New profile"));
+            ui.horizontal(|ui| {
+                let field = egui::TextEdit::singleline(&mut self.inputs.profiles.new).hint_text("Name");
+                let field = ui.add_sized([NEW_PROFILE_FIELD_WIDTH, ROW_HEIGHT], field);
+                let is_entered = field.lost_focus() && ui.input(|input| return input.key_pressed(egui::Key::Enter));
+                let is_named = !self.inputs.profiles.new.trim().is_empty();
+                let create = ui.add_enabled_ui(is_named, |ui| return labeled_button(ui, Icon::Plus, "Create", Weight::Plain)).inner;
+                if is_named && (create.clicked() || is_entered)
+                {
+                    self.create_profile();
+                    ui.close_menu();
+                }
+            });
+        });
+    }
+
+    /// What is started and the button that starts it. Target 0 is the current
+    /// profile; target N is executable N - 1.
+    fn run_controls(&mut self, ui: &mut egui::Ui)
+    {
+        const PROFILE_TARGET: &str = "Current profile";
+        let tool = self.selected_run_target.checked_sub(1).and_then(|index| return self.executables.get(index));
+        let selected = tool.map_or_else(|| return PROFILE_TARGET.to_string(), |tool| return tool.name.clone());
+        let is_profile = self.selected_run_target == 0;
+        let (text, hint) = match (is_profile, self.steam_handoff.is_some())
+        {
+            (true, true) => ("Play through Steam", "Make this profile active, close the manager, and let Steam launch it"),
+            (true, false) => ("Play", "Start the game with this profile"),
+            (false, _) => ("Run tool", "Start the chosen tool"),
+        };
+        let is_idle = !self.is_busy();
+        let button = ui.add_enabled_ui(is_idle, |ui| return labeled_button(ui, Icon::Play, text, Weight::Main)).inner;
+        if button.on_hover_text(hint).on_disabled_hover_text("A background task is running").clicked()
+        {
+            self.run_selected_target(ui.ctx());
+        }
+        if self.executables.is_empty()
+        {
+            return;
+        }
+        let names: Vec<String> = self.executables.iter().map(|tool| return tool.name.clone()).collect();
+        egui::ComboBox::from_id_salt("toolbar_run_target")
+            .selected_text(selected)
+            .width(RUN_TARGET_COMBO_WIDTH)
+            .truncate()
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut self.selected_run_target, 0, PROFILE_TARGET);
+                for (index, name) in names.iter().enumerate()
+                {
+                    ui.selectable_value(&mut self.selected_run_target, index.saturating_add(1), name);
+                }
+            })
+            .response
+            .on_hover_text("What the button beside it starts");
+    }
+
+    fn look_and_reload(&mut self, ui: &mut egui::Ui)
+    {
+        ui.add_space(4.0);
+        if icon_button(ui, Icon::Reload, "Read the profiles, the mods and the state from disk again (Ctrl+R)").clicked()
+        {
+            self.refresh();
+        }
+        let (icon, name) = if self.dark_mode { (Icon::Sun, "Light appearance") } else { (Icon::Moon, "Dark appearance") };
+        if icon_button(ui, icon, name).clicked()
+        {
+            self.dark_mode = !self.dark_mode;
+        }
+    }
+
+    fn cleanup_notice(&mut self, ui: &mut egui::Ui)
+    {
+        let Some(summary) = self.pending_cleanup_summary() else
+        {
+            return;
+        };
+        let warning = colors(ui).warning;
+        if ui.button("Clean finished").on_hover_text(&summary).clicked()
+        {
+            self.request_cleanup_finished();
+        }
+        let count = self.pending_runs.len();
+        let text = if count == 1 { "1 run to clean up".to_string() } else { format!("{count} runs to clean up") };
+        ui.colored_label(warning, text).on_hover_text(summary);
+        Icon::Warning.show(ui, 16.0, warning);
     }
 }
 
-impl ManagerWindow
+/// The program's sign and, where there is room, its name.
+fn program_mark(ui: &mut egui::Ui)
 {
-    /// Registered game instances and the launch variant for the current install.
-    /// Selecting an instance switches the manager's game folder in one click.
-    pub(super) fn game_selector_row(&mut self, ui: &mut egui::Ui)
+    let colors = colors(ui);
+    let (cell, _) = ui.allocate_exact_size(egui::Vec2::splat(28.0), egui::Sense::hover());
+    ui.painter().rect_filled(cell, egui::CornerRadius::same(8), colors.accent);
+    Icon::Content.paint(ui.painter(), cell.center(), 18.0, colors.on_accent);
+    if ui.ctx().screen_rect().width() >= LEAST_FOR_TITLE
     {
-        let current_root = self.inputs.game_root.trim().to_string();
-        ui.horizontal_wrapped(|ui| {
-            ui.label("Instance");
-            let selected_label = load_instances()
-                .into_iter()
-                .find(|instance| instance.root == current_root)
-                .map(|instance| instance.display_name)
-                .unwrap_or_else(|| "Choose registered install".to_string());
-            egui::ComboBox::from_id_salt("game-instance")
-                .selected_text(selected_label)
-                .show_ui(ui, |ui| {
-                    let instances = load_instances();
-                    if instances.is_empty()
-                    {
-                        ui.weak("No registered instances; run `games --register`");
-                    }
-                    for instance in instances
-                    {
-                        let selected = instance.root == current_root;
-                        let label = format!("{}  ({})", instance.display_name, instance.root);
-                        if ui.selectable_label(selected, label).clicked()
-                        {
-                            self.inputs.game_root = instance.root.clone();
-                            self.inputs.variant.clear();
-                            self.refresh();
-                        }
-                    }
-                });
-
-            let context = crate::game::GameContext::resolve(Path::new(&current_root));
-            let variant_options: Vec<(String, String)> = if let Some(install) =
-                context.install.as_ref()
-            {
-                install
-                    .variants
-                    .iter()
-                    .map(|variant| (variant.display_name.clone(), variant.id.clone()))
-                    .collect()
-            }
-            else
-            {
-                Vec::new()
-            };
-            if !variant_options.is_empty()
-            {
-                ui.label("Variant");
-                let selected_variant = if self.inputs.variant.is_empty()
-                {
-                    "Install default".to_string()
-                }
-                else
-                {
-                    self.inputs.variant.clone()
-                };
-                egui::ComboBox::from_id_salt("game-variant")
-                    .selected_text(selected_variant)
-                    .show_ui(ui, |ui| {
-                        if ui
-                            .selectable_label(self.inputs.variant.is_empty(), "Install default")
-                            .clicked()
-                        {
-                            self.inputs.variant.clear();
-                        }
-                        for (display_name, id) in &variant_options
-                        {
-                            let selected = self.inputs.variant == *id;
-                            let label = format!("{display_name} ({id})");
-                            if ui.selectable_label(selected, label).clicked()
-                            {
-                                self.inputs.variant = id.clone();
-                            }
-                        }
-                    });
-            }
-        });
+        ui.label(theme::strong(ui, "SA Mod Manager", theme::SUBTITLE_SIZE));
     }
+    ui.add_space(10.0);
+}
+
+/// A small word and the name it is about, on the button of a menu.
+fn bar_title(ui: &egui::Ui, word: &str, name: &str) -> std::sync::Arc<egui::Galley>
+{
+    let colors = colors(ui);
+    let format = |font: egui::FontId, color: egui::Color32| {
+        return egui::TextFormat { font_id: font, color, valign: egui::Align::Center, ..Default::default() };
+    };
+    let mut job = egui::text::LayoutJob::default();
+    job.append(word, 0.0, format(egui::FontId::proportional(theme::SMALL_SIZE), colors.faint));
+    job.append(name, 8.0, format(theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text));
+    job.append("\u{25be}", 8.0, format(egui::FontId::proportional(theme::SMALL_SIZE), colors.muted));
+    job.wrap = egui::text::TextWrapping::truncate_at_width(NAME_WIDTH + vec2(60.0, 0.0).x);
+    return ui.fonts(|fonts| return fonts.layout_job(job));
 }

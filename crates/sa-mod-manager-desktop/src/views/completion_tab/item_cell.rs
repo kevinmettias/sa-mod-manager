@@ -4,9 +4,10 @@ use eframe::egui::{self, vec2};
 use super::{ChecklistAction, ItemToMark};
 use super::listing::ListedItem;
 use super::super::state_marks::{availability_color, checklist_box};
+use super::super::super::theme::{self, colors};
 use crate::capabilities::world_map::MarkerState;
 
-const ITEM_ROW_HEIGHT: f32 = 20.0;
+const ITEM_ROW_HEIGHT: f32 = 25.0;
 
 /// The room the mark buttons need at the end of an item.
 const MARK_BUTTONS_WIDTH: f32 = 130.0;
@@ -61,6 +62,11 @@ impl ItemCell<'_>
         let layout = egui::Layout::left_to_right(egui::Align::Center);
         ui.allocate_ui_with_layout(vec2(self.width, ITEM_ROW_HEIGHT), layout, |ui| {
             ui.set_min_width(self.width);
+            let row = egui::Rect::from_min_size(ui.max_rect().min, vec2(self.width, ITEM_ROW_HEIGHT));
+            if ui.rect_contains_pointer(row)
+            {
+                ui.painter().rect_filled(row.expand2(vec2(4.0, 0.0)), egui::CornerRadius::same(5), colors(ui).hovered);
+            }
             action = self.tick_box(ui);
             let room = match self.marking
             {
@@ -72,7 +78,7 @@ impl ItemCell<'_>
                 .inner;
             let name = match &self.item.standing
             {
-                Some(standing) if standing.hint().is_some() => name.on_hover_text(standing.in_words()),
+                Some(standing) if standing.says_more() => name.on_hover_text(standing.in_words()),
                 _ => name,
             };
             let name = if self.is_mapped { name.on_hover_cursor(egui::CursorIcon::PointingHand) } else { name };
@@ -147,17 +153,20 @@ impl ItemCell<'_>
         let mut text = egui::text::LayoutJob::default();
         let font = egui::TextStyle::Body.resolve(style);
         let format = |color: egui::Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
-        text.append(&self.item.name, 0.0, format(style.visuals.text_color()));
+        let colors = colors(ui);
+        let quiet = egui::FontId::proportional(theme::SMALL_SIZE);
+        let is_done = self.item.state == MarkerState::Done;
+        text.append(&self.item.name, 0.0, format(if is_done { colors.muted } else { colors.text }));
         // Until when it can be done comes first: the end of a long line is cut off.
         if let Some(standing) = &self.item.standing
             && let Some(when) = standing.hint()
         {
-            let color = availability_color(&standing.availability).unwrap_or(style.visuals.weak_text_color());
-            text.append(&when, 8.0, format(color));
+            let color = availability_color(&standing.availability).unwrap_or(colors.muted);
+            text.append(&when, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(color) });
         }
         if !self.item.hint.is_empty()
         {
-            text.append(&self.item.hint, 8.0, format(style.visuals.weak_text_color()));
+            text.append(&self.item.hint, 8.0, egui::TextFormat { font_id: quiet, ..format(colors.faint) });
         }
         return egui::Label::new(text).truncate().selectable(false).sense(egui::Sense::click());
     }

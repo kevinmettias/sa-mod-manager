@@ -1,27 +1,60 @@
 //! How done, missing and unknown items look in the checklist and on the map,
-//! the marker shapes that tell the map's categories apart, and progress bars.
+//! and the colour, the symbol and the shape that tell categories apart.
 
-use eframe::egui::{self, Color32, CornerRadius, FontId, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
+use super::super::theme::{self, colors};
+use super::icons::Icon;
+use super::progress_marks::{INK, paint_sign, paint_tile};
 use crate::capabilities::progress::{Availability, Urgency};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
-const DONE: Color32 = Color32::from_rgb(92, 184, 92);
-const MISSING: Color32 = Color32::from_rgb(240, 110, 60);
-const UNKNOWN: Color32 = Color32::from_rgb(150, 156, 168);
+const DONE: Color32 = Color32::from_rgb(52, 178, 120);
+const MISSING: Color32 = Color32::from_rgb(240, 129, 63);
+const UNKNOWN: Color32 = Color32::from_rgb(140, 150, 166);
 const ENDS_NEXT: Color32 = Color32::from_rgb(255, 204, 64);
 const ENDS_SOON: Color32 = Color32::from_rgb(232, 184, 74);
 const ENDS_LATER: Color32 = Color32::from_rgb(196, 168, 108);
-const MISSED: Color32 = Color32::from_rgb(214, 104, 112);
+const MISSED: Color32 = Color32::from_rgb(222, 98, 108);
+/// What comes later in the story, on the map.
+const COMES_LATER: Color32 = Color32::from_rgb(128, 137, 152);
 
 /// The room one mark takes in a line of text.
-const MARK_CELL: f32 = 16.0;
+const MARK_CELL: f32 = 18.0;
 
 /// Half a mark's size in a list.
 const LIST_MARK: f32 = 5.0;
 
-const OUTLINE: Color32 = Color32::from_rgb(20, 22, 28);
+/// The colours of the categories, in the order of the checklist. Neighbours
+/// differ in hue, and dark signs can be read on all of them.
+const CATEGORY_COLORS: [Color32; 12] = [
+    Color32::from_rgb(98, 164, 255),
+    Color32::from_rgb(255, 148, 106),
+    Color32::from_rgb(74, 211, 170),
+    Color32::from_rgb(247, 201, 86),
+    Color32::from_rgb(190, 154, 255),
+    Color32::from_rgb(255, 128, 158),
+    Color32::from_rgb(102, 206, 245),
+    Color32::from_rgb(176, 217, 104),
+    Color32::from_rgb(236, 151, 229),
+    Color32::from_rgb(255, 172, 84),
+    Color32::from_rgb(146, 160, 255),
+    Color32::from_rgb(94, 216, 222),
+];
 
-const BAR_HEIGHT: f32 = 10.0;
+/// How much duller the colours are the second time they are used, and the third.
+const ROUND_SHADES: [f32; 3] = [0.0, 0.2, 0.38];
+
+const ROUND_SHADE: Color32 = Color32::from_rgb(60, 66, 78);
+
+/// The colour of the category at `index` in the checklist, the same in every
+/// tab.
+pub(super) fn category_color(index: usize) -> Color32
+{
+    let shaded = ROUND_SHADES.iter().flat_map(|part| {
+        return CATEGORY_COLORS.iter().map(move |color| return theme::mixed(*color, ROUND_SHADE, *part));
+    });
+    return shaded.cycle().nth(index).unwrap_or(UNKNOWN);
+}
 
 pub(super) fn state_color(state: MarkerState) -> Color32
 {
@@ -44,26 +77,61 @@ pub(super) fn urgency_color(urgency: Urgency) -> Color32
     };
 }
 
-/// The colour of a marker: its state, and paler when the story does not let it
-/// be done now.
-pub(super) fn marker_color(marker: &MapMarker) -> Color32
+/// How a marker stands to the player: what its look says besides the category.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Standing
 {
-    return match marker.standing.as_ref().map(|standing| return &standing.availability)
-    {
-        Some(Availability::Later(_)) if marker.state != MarkerState::Done => COMES_LATER,
-        Some(Availability::Missed { .. }) if marker.state != MarkerState::Done => MISSED,
-        _ => state_color(marker.state),
-    };
+    Open,
+    Done,
+    Unknown,
+    Later,
+    Missed,
 }
 
-/// What comes later in the story, on the map.
-pub(super) const COMES_LATER: Color32 = Color32::from_rgb(150, 116, 104);
+impl Standing
+{
+    pub(super) fn of(marker: &MapMarker) -> Self
+    {
+        return match (marker.state, marker.standing.as_ref().map(|standing| return &standing.availability))
+        {
+            (MarkerState::Done, _) => Self::Done,
+            (_, Some(Availability::Later(_))) => Self::Later,
+            (_, Some(Availability::Missed { .. })) => Self::Missed,
+            (MarkerState::Unknown, _) => Self::Unknown,
+            (MarkerState::Missing, _) => Self::Open,
+        };
+    }
+
+    pub(super) fn color(self) -> Color32
+    {
+        return match self
+        {
+            Self::Open => MISSING,
+            Self::Done => DONE,
+            Self::Unknown => UNKNOWN,
+            Self::Later => COMES_LATER,
+            Self::Missed => MISSED,
+        };
+    }
+
+    pub(super) fn word(self) -> &'static str
+    {
+        return match self
+        {
+            Self::Open => "missing",
+            Self::Done => "done",
+            Self::Unknown => "not recorded",
+            Self::Later => "comes later",
+            Self::Missed => "missed",
+        };
+    }
+}
 
 /// The ring around a marker whose time ends; none around the others.
 pub(super) fn ending_ring(marker: &MapMarker) -> Option<Stroke>
 {
     let ending = marker.standing.as_ref()?.availability.ending()?;
-    return Some(Stroke::new(2.0_f32, urgency_color(ending.urgency())));
+    return Some(Stroke::new(2.5_f32, urgency_color(ending.urgency())));
 }
 
 pub(super) fn missed_color() -> Color32
@@ -96,10 +164,8 @@ pub(super) fn state_word(state: MarkerState) -> &'static str
 /// The part of a mark's radius that what is inside it takes.
 const CORE_SHARE: f32 = 0.42;
 
-/// The height of a symbol against the radius of its badge.
-const SYMBOL_SHARE: f32 = 1.35;
-
-/// The outlines that tell categories apart, in the order the map lists them.
+/// The outlines that tell categories apart where the package gives them no
+/// symbol, in the order of the checklist.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MarkShape
 {
@@ -142,18 +208,17 @@ impl MarkShape
 
     fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, color: Color32)
     {
-        let outline = Stroke::new(1.2_f32, OUTLINE);
         let corners = self.corners();
         if corners.is_empty()
         {
-            painter.circle(center, radius, color, outline);
+            painter.circle_filled(center, radius, color);
             return;
         }
         let points = corners
             .into_iter()
             .map(|corner| return pos2(center.x + corner.x * radius, center.y + corner.y * radius))
             .collect();
-        painter.add(Shape::convex_polygon(points, color, outline));
+        painter.add(Shape::convex_polygon(points, color, Stroke::NONE));
     }
 }
 
@@ -162,15 +227,15 @@ impl MarkShape
 enum MarkCore
 {
     Empty,
-    DarkDot,
-    LightDot,
+    Dot,
     Bar,
     Post,
+    Ring,
 }
 
-/// The sign of one category on the map: a shape and what is inside it.
+/// The sign of one category without a symbol: a shape and what is inside it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct CategoryMark
+struct CategoryMark
 {
     shape: MarkShape,
     core: MarkCore,
@@ -178,22 +243,18 @@ pub(super) struct CategoryMark
 
 impl CategoryMark
 {
-    /// The mark that stands for a state and for no category.
-    pub(super) const PLAIN: CategoryMark = CategoryMark { shape: MarkShape::Circle, core: MarkCore::Empty };
-
-    const CORES: [MarkCore; 5] =
-        [MarkCore::Empty, MarkCore::DarkDot, MarkCore::LightDot, MarkCore::Bar, MarkCore::Post];
+    const CORES: [MarkCore; 5] = [MarkCore::Empty, MarkCore::Dot, MarkCore::Bar, MarkCore::Post, MarkCore::Ring];
 
     /// The mark of the category at `index`; they repeat after the last.
-    pub(super) fn of_category(index: usize) -> Self
+    fn of_category(index: usize) -> Self
     {
         let marks = Self::CORES
             .into_iter()
             .flat_map(|core| return MarkShape::ALL.map(|shape| return CategoryMark { shape, core }));
-        return marks.cycle().nth(index).unwrap_or(Self::PLAIN);
+        return marks.cycle().nth(index).unwrap_or(CategoryMark { shape: MarkShape::Circle, core: MarkCore::Empty });
     }
 
-    pub(super) fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, color: Color32)
+    fn paint(self, painter: &egui::Painter, center: Pos2, radius: f32, [color, ground]: [Color32; 2])
     {
         self.shape.paint(painter, center, radius, color);
         let reach = radius * CORE_SHARE;
@@ -201,132 +262,158 @@ impl CategoryMark
         {
             MarkCore::Empty =>
             {}
-            MarkCore::DarkDot =>
+            MarkCore::Dot =>
             {
-                painter.circle_filled(center, reach, OUTLINE);
+                painter.circle_filled(center, reach, ground);
             }
-            MarkCore::LightDot =>
+            MarkCore::Ring =>
             {
-                painter.circle_filled(center, reach, Color32::WHITE);
+                painter.circle_stroke(center, reach, Stroke::new(reach * 0.6, ground));
             }
             MarkCore::Bar =>
             {
                 let ends = [pos2(center.x - reach * 1.4, center.y), pos2(center.x + reach * 1.4, center.y)];
-                painter.line_segment(ends, Stroke::new(reach, OUTLINE));
+                painter.line_segment(ends, Stroke::new(reach, ground));
             }
             MarkCore::Post =>
             {
                 let ends = [pos2(center.x, center.y - reach * 1.4), pos2(center.x, center.y + reach * 1.4)];
-                painter.line_segment(ends, Stroke::new(reach, OUTLINE));
+                painter.line_segment(ends, Stroke::new(reach, ground));
             }
         }
     }
 }
 
-/// A badge in the color of the state with a category's symbol in it.
-pub(super) fn paint_symbol(painter: &egui::Painter, center: Pos2, radius: f32, color: Color32, symbol: &str)
+/// From this radius on, a marker has room for the sign of its category.
+const SIGN_RADIUS: f32 = 7.0;
+
+/// The height of a symbol against the radius of its badge.
+const SYMBOL_SHARE: f32 = 1.3;
+
+/// What a category looks like everywhere: its colour, and the symbol that the
+/// package gives it or a shape of its own.
+#[derive(Clone, Copy)]
+pub(super) struct CategoryLook<'a>
 {
-    painter.circle(center, radius, color, Stroke::new(1.5_f32, OUTLINE));
-    let galley = painter.layout_no_wrap(symbol.to_string(), FontId::proportional(radius * SYMBOL_SHARE), OUTLINE);
-    // The mesh bounds are those of the drawn character, which a line of text
-    // does not center.
-    let drawn = galley.mesh_bounds.center();
-    let corner = Pos2::new(center.x - drawn.x, center.y - drawn.y);
-    painter.galley(corner, galley, OUTLINE);
+    pub(super) color: Color32,
+    symbol: Option<&'a str>,
+    mark: CategoryMark,
 }
 
-/// One mark as wide as a letter, in a line of text.
-pub(super) fn mark_icon(ui: &mut egui::Ui, mark: CategoryMark, color: Color32) -> egui::Response
+impl<'a> CategoryLook<'a>
 {
-    let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), egui::Sense::hover());
-    mark.paint(ui.painter(), cell.center(), LIST_MARK, color);
-    return response;
+    /// The look of the category at `index` in the checklist.
+    pub(super) fn new(index: usize, symbol: Option<&'a str>) -> Self
+    {
+        return Self { color: category_color(index), symbol, mark: CategoryMark::of_category(index) };
+    }
+
+    /// The tile that stands before the category's name.
+    pub(super) fn paint_tile(self, painter: &egui::Painter, area: Rect)
+    {
+        paint_tile(painter, area, self.color);
+        self.paint_sign(painter, area.center(), area.height() * 0.48, self.color);
+    }
+
+    /// The tile in a line of text.
+    pub(super) fn tile(self, ui: &mut egui::Ui, side: f32) -> egui::Response
+    {
+        let (cell, response) = ui.allocate_exact_size(Vec2::splat(side), egui::Sense::hover());
+        self.paint_tile(ui.painter(), cell);
+        return response;
+    }
+
+    fn paint_sign(self, painter: &egui::Painter, center: Pos2, radius: f32, ground: Color32)
+    {
+        match self.symbol
+        {
+            Some(symbol) => paint_sign(painter, center, radius * SYMBOL_SHARE, INK, symbol),
+            None => self.mark.paint(painter, center, radius * 0.52, [INK, ground]),
+        }
+    }
+
+    /// A marker on the map. What can be done now is a bright badge, what comes
+    /// later is dull, and what is done is a small tick that leaves room.
+    pub(super) fn paint_marker(self, painter: &egui::Painter, center: Pos2, radius: f32, standing: Standing)
+    {
+        if standing == Standing::Done
+        {
+            let radius = (radius * 0.62).max(3.0);
+            painter.circle(center, radius, DONE, Stroke::new(1.2_f32, INK));
+            if radius >= 5.0
+            {
+                Icon::Check.paint(painter, center, radius * 1.5, Color32::WHITE);
+            }
+            return;
+        }
+        let (fill, edge) = match standing
+        {
+            Standing::Later => (theme::mixed(self.color, Color32::from_rgb(104, 112, 127), 0.75), Color32::from_rgb(38, 44, 54)),
+            Standing::Missed => (theme::mixed(self.color, Color32::from_rgb(92, 70, 76), 0.75), MISSED),
+            Standing::Open | Standing::Unknown | Standing::Done => (self.color, Color32::WHITE),
+        };
+        painter.circle_filled(pos2(center.x, center.y + 1.0), radius + 2.0, Color32::from_black_alpha(95));
+        painter.circle(center, radius, fill, Stroke::new((radius * 0.15).clamp(1.0, 2.0), edge));
+        // The spot from afar grows into a badge with a sign.
+        if radius >= SIGN_RADIUS
+        {
+            self.paint_sign(painter, center, radius, fill);
+        }
+        if standing == Standing::Unknown
+        {
+            painter.circle_stroke(center, radius + 2.5, Stroke::new(1.5_f32, UNKNOWN));
+        }
+    }
 }
 
 /// A mark with the word that explains it, which stay on one line.
 pub(super) fn legend_entry(ui: &mut egui::Ui, color: Color32, word: &str)
 {
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let text = ui.painter().layout_no_wrap(word.to_string(), font, color).size().x;
-    let gap = ui.spacing().item_spacing.x;
-    if ui.available_size_before_wrap().x < MARK_CELL + gap + text
-    {
-        ui.end_row();
-    }
-    mark_icon(ui, CategoryMark::PLAIN, color);
-    ui.weak(word);
+    let ink = colors(ui).muted;
+    let font = egui::FontId::proportional(theme::SMALL_SIZE);
+    let galley = ui.painter().layout_no_wrap(word.to_string(), font, ink);
+    let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL + galley.size().x, MARK_CELL), egui::Sense::hover());
+    response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Label, true, word));
+    ui.painter().circle_filled(pos2(cell.left() + LIST_MARK + 1.0, cell.center().y), LIST_MARK, color);
+    ui.painter().galley(pos2(cell.left() + MARK_CELL - 2.0, cell.center().y - galley.size().y / 2.0), galley, ink);
 }
 
-/// The checklist's own icon, framed when the user asked for another state: a filled dot with a tick when done, an empty ring
-/// when missing, a dash when the save does not say.
+/// The checklist's own box, framed when the user asked for another state: filled with a tick when done, empty when
+/// missing, a dash when the save does not say.
 pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bool, is_asked: bool) -> egui::Response
 {
     let sense = if can_click { egui::Sense::click() } else { egui::Sense::hover() };
     let (cell, response) = ui.allocate_exact_size(vec2(MARK_CELL, MARK_CELL), sense);
-    if can_click && response.hovered()
+    let colors = colors(ui);
+    let is_near = can_click && (response.hovered() || response.has_focus());
+    let square = Rect::from_center_size(cell.center(), Vec2::splat(MARK_CELL - 2.0));
+    let corner = CornerRadius::same(5);
+    let edge = match (is_asked, is_near)
     {
-        ui.painter().rect_filled(cell, CornerRadius::same(3), ui.visuals().widgets.hovered.weak_bg_fill);
-    }
-    if is_asked
-    {
-        let ring = Stroke::new(1.5_f32, ui.visuals().selection.bg_fill);
-        ui.painter().rect_stroke(cell, CornerRadius::same(3), ring, egui::StrokeKind::Inside);
-    }
-    let center = cell.center();
-    let from_center = |x: f32, y: f32| return pos2(center.x + x, center.y + y);
-    let color = state_color(state);
+        (true, _) => Stroke::new(2.0_f32, colors.accent),
+        (false, true) => Stroke::new(1.5_f32, colors.accent),
+        (false, false) => Stroke::new(1.4_f32, if can_click { colors.faint } else { colors.line }),
+    };
     let painter = ui.painter();
     match state
     {
         MarkerState::Done =>
         {
-            painter.circle_filled(center, LIST_MARK + 1.0, color);
-            let tick = Stroke::new(1.6_f32, Color32::WHITE);
-            painter.line_segment([from_center(-2.8, 0.2), from_center(-0.8, 2.4)], tick);
-            painter.line_segment([from_center(-0.8, 2.4), from_center(3.0, -2.2)], tick);
+            let edge = if is_asked || is_near { edge } else { Stroke::NONE };
+            painter.rect(square, corner, DONE, edge, egui::StrokeKind::Outside);
+            Icon::Check.paint(painter, square.center(), square.width() * 0.8, Color32::WHITE);
         }
         MarkerState::Missing =>
         {
-            painter.circle_stroke(center, LIST_MARK, Stroke::new(1.8_f32, color));
+            painter.rect(square, corner, colors.sunken, edge, egui::StrokeKind::Inside);
         }
         MarkerState::Unknown =>
         {
-            painter.circle_stroke(center, LIST_MARK, Stroke::new(1.2_f32, color));
-            painter.line_segment([from_center(-2.0, 0.0), from_center(2.0, 0.0)], Stroke::new(1.6_f32, color));
+            painter.rect(square, corner, colors.sunken, edge, egui::StrokeKind::Inside);
+            Icon::Minus.paint(painter, square.center(), square.width() * 0.7, UNKNOWN);
         }
     }
     return response.on_hover_text(state_word(state));
-}
-
-/// A thin bar for a share between 0 and 1.
-pub(super) fn progress_bar(ui: &mut egui::Ui, width: f32, share: f32) -> egui::Response
-{
-    let (cell, response) = ui.allocate_exact_size(vec2(width, BAR_HEIGHT), egui::Sense::hover());
-    let rounding = CornerRadius::same(3);
-    ui.painter().rect_filled(cell, rounding, ui.visuals().extreme_bg_color);
-    let filled = cell.width() * share.clamp(0.0, 1.0);
-    if filled > 0.0
-    {
-        let done = Rect::from_min_max(cell.min, pos2(cell.min.x + filled, cell.max.y));
-        ui.painter().rect_filled(done, rounding, DONE);
-    }
-    ui.painter().rect_stroke(
-        cell,
-        rounding,
-        Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color),
-        egui::StrokeKind::Inside,
-    );
-    return response;
-}
-
-/// The share `part` is of `whole`, for a progress bar.
-pub(super) fn share_of(part: usize, whole: usize) -> f32
-{
-    let (Ok(part), Ok(whole)) = (u16::try_from(part), u16::try_from(whole)) else
-    {
-        return 0.0;
-    };
-    return if whole == 0 { 0.0 } else { f32::from(part) / f32::from(whole) };
 }
 
 #[cfg(test)]
@@ -335,20 +422,17 @@ mod tests
     use super::*;
 
     #[test]
-    fn no_two_categories_of_a_game_share_a_mark()
+    fn no_two_categories_of_a_game_look_the_same()
     {
         let marks: Vec<CategoryMark> = (0..30).map(CategoryMark::of_category).collect();
         for (index, mark) in marks.iter().enumerate()
         {
             assert_eq!(marks.iter().position(|other| return other == mark), Some(index));
         }
-        assert_eq!(CategoryMark::of_category(30), CategoryMark::PLAIN, "then they start again");
-    }
-
-    #[test]
-    fn a_share_of_nothing_is_empty()
-    {
-        assert_eq!(share_of(3, 0).total_cmp(&0.0), std::cmp::Ordering::Equal);
-        assert_eq!(share_of(1, 4).total_cmp(&0.25), std::cmp::Ordering::Equal);
+        let colors: Vec<Color32> = (0..36).map(category_color).collect();
+        for (index, color) in colors.iter().enumerate()
+        {
+            assert_eq!(colors.iter().position(|other| return other == color), Some(index), "the colour of category {index}");
+        }
     }
 }

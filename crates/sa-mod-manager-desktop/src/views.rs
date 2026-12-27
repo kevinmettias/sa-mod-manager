@@ -10,6 +10,12 @@ mod save_editor;
 mod layout_metrics;
 mod palette;
 mod toolbar;
+mod navigation;
+mod game_facts;
+mod icons;
+mod cards;
+mod chips;
+mod progress_marks;
 mod status_bar;
 mod error_banner;
 mod modals;
@@ -40,7 +46,7 @@ mod map_view;
 mod game_tab;
 
 use self::layout_metrics::{
-    UI_TINY_GAP, UI_SMALL_GAP, PROFILE_COMBO_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, DETAIL_ROW_GAP,
+    UI_SMALL_GAP, PROFILE_COMBO_WIDTH, ANALYSIS_NOTES_MAX_HEIGHT, DETAIL_ROW_GAP,
     COMPACT_FIELD_WIDTH, MEDIUM_FIELD_WIDTH, WIDE_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH,
     CARD_VERTICAL_GAP, CONTENT_GRID_COLUMNS,
 };
@@ -49,11 +55,14 @@ use self::overview_tab::readiness_label;
 use self::summary_tile::{SummaryTile, summary_tile};
 use self::compact_text::{stat_inline, clip_text};
 
+/// The most a page of text and tables takes of a wide window.
+const WIDEST_PAGE: f32 = 1280.0;
+
 impl ManagerWindow
 {
 
-    /// The right detail pane: a top tab strip over the secondary views. The mod
-    /// list stays put in the centre; only this pane changes with the tab.
+    /// The page that is open: beside the mods when it is about them, and in
+    /// the whole window otherwise.
     pub(super) fn detail_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.tab == UiTab::Health && self.doctor.is_none()
@@ -82,37 +91,13 @@ impl ManagerWindow
         {
             self.refresh_environment();
         }
-        ui.add_space(UI_TINY_GAP);
-        let context = crate::game::GameContext::resolve(&self.game_root());
-        // The loader tab appears only when the game's package declares a
-        // runtime with folder priorities; its label is that runtime's name.
-        let loader_label = context
-            .infrastructure_spec()
-            .and_then(|spec| return spec.runtime_with(RuntimeCapability::FolderPriorities))
-            .map(|runtime| return runtime.name.clone());
-        let loader_runtime = loader_label.is_some();
-        if self.tab == UiTab::Loader && !loader_runtime
+        let facts = self::game_facts::GameFacts::of(ui.ctx(), &self.inputs.game_root);
+        // The loader's page is there only when the game's package declares a
+        // runtime with folder priorities; its name is that runtime's.
+        if self.tab == UiTab::Loader && facts.loader.is_none()
         {
             self.tab = UiTab::Game;
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.tab, UiTab::Content, "Content");
-            if let Some(loader_label) = loader_label
-            {
-                ui.selectable_value(&mut self.tab, UiTab::Loader, loader_label);
-            }
-            ui.selectable_value(&mut self.tab, UiTab::Import, "Import");
-            ui.selectable_value(&mut self.tab, UiTab::Run, "Play");
-            ui.selectable_value(&mut self.tab, UiTab::Mods, "Library");
-            ui.selectable_value(&mut self.tab, UiTab::Telemetry, "Telemetry");
-            ui.selectable_value(&mut self.tab, UiTab::Health, "Health");
-            ui.selectable_value(&mut self.tab, UiTab::Saves, "Saves");
-            ui.selectable_value(&mut self.tab, UiTab::Completion, "Completion");
-            ui.selectable_value(&mut self.tab, UiTab::Map, "Map");
-            ui.selectable_value(&mut self.tab, UiTab::Game, "Game");
-            ui.selectable_value(&mut self.tab, UiTab::Home, "Overview");
-        });
-        ui.separator();
         // Content, Library and the save views manage their own scrolling; wrap the rest so they
         // never overflow the pane.
         match self.tab
@@ -125,7 +110,10 @@ impl ManagerWindow
                 egui::ScrollArea::vertical()
                     .id_salt("detail_scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| match other {
+                    .show(ui, |ui| {
+                        // Long lines are hard to read, however wide the window is.
+                        ui.set_max_width(ui.available_width().min(WIDEST_PAGE));
+                        match other {
                         UiTab::Loader => self.modloader_panel(ui),
                         UiTab::Import => self.import_panel(ui),
                         UiTab::Run => self.run_panel(ui),
@@ -135,6 +123,7 @@ impl ManagerWindow
                         UiTab::Game => self.game_panel(ui),
                         // Overview, plus the retired Profiles tab, land here.
                         _ => self.home_panel(ui),
+                        }
                     });
             }
         }

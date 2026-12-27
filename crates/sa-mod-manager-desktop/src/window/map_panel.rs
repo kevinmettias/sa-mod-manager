@@ -4,18 +4,18 @@
 use eframe::egui;
 use super::{BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
-use super::map_camera::MapCamera;
+use super::map_camera::{Glide, MapCamera};
 use super::map_picture::MapPicture;
 use super::map_pins::PinBoard;
 use super::map_route::MapRoute;
 use super::panel_load::PanelLoad;
 use super::save_source::{SaveLabel, SaveRequest, SaveSource};
-use crate::capabilities::progress::{ManualMarks, ProgressLayout, ProgressReport};
+use crate::capabilities::progress::{ManualMarks, ProgressLayout};
 use crate::capabilities::world_map::model::{WorldMapLoadRequest, apply_user_calibration};
 use crate::capabilities::world_map::schema::CalibrationPoint;
 use crate::capabilities::world_map::transform::MapTransform;
 use crate::capabilities::world_map::{
-    Grounded, MapMarker, MarkerState, WorldMapModel, calibration, load_world_map_model, player_places,
+    Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use std::sync::Arc;
 
@@ -50,6 +50,25 @@ impl MarkerKey
     }
 }
 
+/// The name of a district on the picture, 0 to 1 on both axes.
+pub(crate) struct DistrictLabel
+{
+    pub(crate) name: String,
+    pub(crate) middle: egui::Pos2,
+    pub(crate) size: egui::Vec2,
+}
+
+/// What the list beside the map shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum MapListing
+{
+    #[default]
+    Categories,
+    Markers,
+    /// The places the user marked.
+    Pins,
+}
+
 /// One loaded map. The model's image is taken out: the picture holds it.
 pub(crate) struct ShownMap
 {
@@ -57,6 +76,8 @@ pub(crate) struct ShownMap
     pub(crate) model: WorldMapModel,
     pub(crate) picture: Option<Arc<MapPicture>>,
     transform: Option<MapTransform>,
+    /// Where the names of the districts go, the largest district first.
+    pub(crate) districts: Arc<Vec<DistrictLabel>>,
     /// The folder the image and the positions were read from.
     files_root: PathBuf,
 }
@@ -114,6 +135,7 @@ impl ShownMap
             model,
             picture,
             transform: None,
+            districts: Arc::default(),
             files_root,
         };
         map.fit_transform();
@@ -126,6 +148,13 @@ impl ShownMap
             let [width, height] = picture.size();
             return MapTransform::fit(&self.model.layout.transform, side(width), side(height)).ok();
         });
+        let labels = self.model.districts().into_iter().filter_map(|district| {
+            let ([x, y], [wide, high]) = (district.middle, district.sides);
+            let corner = |sign: f64| return self.place_of([x + sign * wide / 2.0, y + sign * high / 2.0]);
+            let size = corner(1.0)? - corner(-1.0)?;
+            return Some(DistrictLabel { name: district.name, middle: self.place_of(district.middle)?, size: size.abs() });
+        });
+        self.districts = Arc::new(labels.collect());
     }
 
     /// Whether the markers are those of this checklist. Games that share a
@@ -152,7 +181,10 @@ impl ShownMap
     fn with_checklist(&self, checklist: Checklist) -> Self
     {
         let mut model = self.model.clone();
-        restate(&mut model.markers, &checklist.data.progress, &checklist.report);
+        for marker in &mut model.markers
+        {
+            marker.restate(&checklist.data.progress, &checklist.report);
+        }
         let ground = Grounded { markers: &model.markers, landmarks: &model.landmarks };
         model.players =
             player_places(&model.layout.players, &checklist.data.annotated, &checklist.data.progress, &ground);
@@ -163,6 +195,7 @@ impl ShownMap
             model,
             picture: self.picture.clone(),
             transform: self.transform,
+            districts: self.districts.clone(),
             files_root: self.files_root.clone(),
         };
     }
@@ -213,6 +246,12 @@ impl ShownMap
         return Some([f64::from(point.x) * side(width), f64::from(point.y) * side(height)]);
     }
 
+    /// The place of a category in the checklist, which gives it its colour.
+    pub(crate) fn category_index(&self, id: &str) -> usize
+    {
+        return self.model.progress.categories.iter().position(|category| return category.id == id).unwrap_or(0);
+    }
+
     pub(crate) fn category_name<'a>(&'a self, id: &'a str) -> &'a str
     {
         return self
@@ -246,31 +285,6 @@ impl ShownMap
 fn picture_size(picture: &MapPicture) -> [u32; 2]
 {
     return picture.size().map(|length| return u32::try_from(length).unwrap_or(u32::MAX));
-}
-
-/// Give every marker its item's state in a newer report. An item the report no
-/// longer lists is unknown.
-fn restate(markers: &mut [MapMarker], progress: &ProgressLayout, report: &ProgressReport)
-{
-    for marker in markers
-    {
-        let position = progress
-            .categories
-            .iter()
-            .find(|category| return category.id == marker.category)
-            .and_then(|category| return category.items.iter().position(|item| return item.id == marker.item_id));
-        let state = position.and_then(|index| {
-            let category = report.categories.iter().find(|category| return category.id == marker.category)?;
-            return category.item_states.get(index).copied().flatten();
-        });
-        marker.state = match state
-        {
-            Some(true) => MarkerState::Done,
-            Some(false) => MarkerState::Missing,
-            None => MarkerState::Unknown,
-        };
-        marker.standing = report.story.as_ref().and_then(|story| return story.of(&marker.category, &marker.item_id)).cloned();
-    }
 }
 
 /// A plain sentence for a save whose package has no map; `None` when the load
@@ -321,7 +335,14 @@ pub(crate) struct MapPanelState
     /// The list is folded away, so the map has the whole width.
     pub(crate) list_folded: bool,
     pub(crate) selected: Option<MarkerKey>,
+    /// Where the map was sent, and what is seen on the way there.
     pub(crate) camera: MapCamera,
+    pub(crate) glide: Glide,
+    pub(crate) listing: MapListing,
+    /// Markers that crowd each other are drawn one by one all the same.
+    pub(crate) ungrouped: bool,
+    /// The names of the districts are not written on the map.
+    pub(crate) names_hidden: bool,
     pub(crate) calibrating: bool,
     /// The user's own pins and notes.
     pub(crate) pins: PinBoard,
@@ -435,7 +456,7 @@ impl MapPanelState
     /// missing, and go to its first stop.
     pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
     {
-        let shown = map.model.markers.iter().filter(|marker| return self.shows(marker));
+        let shown = map.model.markers.iter().filter(|marker| return self.shows(map, marker));
         self.route = MapRoute::plan(start, shown);
         self.notice = self.route.is_none().then(|| return "None of the shown markers is missing and can be done now.".to_string());
         self.look_at_stop(map);
@@ -474,6 +495,7 @@ impl MapPanelState
         self.fit_wanted = false;
         self.route_wanted = false;
         self.camera = MapCamera::default();
+        self.glide.arrive();
         self.calibrating = false;
         self.from_files = true;
     }
@@ -492,23 +514,21 @@ impl MapPanelState
     }
 
     /// Whether the filters let a marker be seen.
-    pub(crate) fn shows(&self, marker: &MapMarker) -> bool
+    pub(crate) fn shows(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
-        if self.hidden_categories.contains(&marker.category)
-            || (self.only_missing && marker.state != MarkerState::Missing)
+        if marker.is_left_out
+            || self.hidden_categories.contains(&marker.category)
+            || (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
         {
             return false;
         }
-        let wanted = self.search.trim().to_lowercase();
-        return wanted.is_empty()
-            || marker.item_name.to_lowercase().contains(&wanted)
-            || marker.item_id.to_lowercase().contains(&wanted)
-            || marker.area.as_ref().is_some_and(|area| return area.to_lowercase().contains(&wanted))
+        let words = self.search.trim();
+        return map.model.fits_search(marker, words)
             || self
                 .pins
                 .note(&marker.category, &marker.item_id)
-                .is_some_and(|note| return note.to_lowercase().contains(&wanted));
+                .is_some_and(|note| return note.to_lowercase().contains(&words.to_lowercase()));
     }
 
     pub(crate) fn selected_marker<'a>(&self, map: &'a ShownMap) -> Option<&'a MapMarker>
@@ -547,7 +567,7 @@ impl MapPanelState
     /// The smallest part of the picture that holds every marker that is shown.
     fn shown_part(&self, map: &ShownMap) -> Option<egui::Rect>
     {
-        let places = map.model.markers.iter().filter(|marker| return self.shows(marker));
+        let places = map.model.markers.iter().filter(|marker| return self.shows(map, marker));
         let mut places = places.filter_map(|marker| return map.place(marker));
         let first = places.next()?;
         return Some(places.fold(egui::Rect::from_min_max(first, first), |mut part, place| {
@@ -611,9 +631,13 @@ impl MapPanelState
             self.notice = Some(format!("This map has no marker `{link}`."));
             return;
         };
-        self.search.clear();
-        (self.only_missing, self.only_now) = (false, false);
-        self.hidden_categories.remove(&marker.category);
+        // The filters stay when they let the marker through.
+        if !self.shows(&map, marker)
+        {
+            self.search.clear();
+            (self.only_missing, self.only_now) = (false, false);
+            self.hidden_categories.remove(&marker.category);
+        }
         self.look_at(&map, marker);
         self.notice = marker.world.is_none().then(|| {
             return format!("{} has no position in the game's files.", marker.item_name);

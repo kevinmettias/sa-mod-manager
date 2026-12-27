@@ -1,0 +1,184 @@
+//! The markers beside the map, as a list: clicking one goes to it.
+
+use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
+use super::MapAction;
+use super::category_list::shortened_line;
+use super::markers::look_of;
+use super::super::icons::Icon;
+use super::super::state_marks::{Standing, availability_color, ending_ring};
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{MapPanelState, ShownMap};
+use crate::capabilities::world_map::MapMarker;
+
+pub(super) const ROW_HEIGHT: f32 = 42.0;
+
+/// Half the size of the badge before a name.
+const BADGE: f32 = 11.0;
+
+/// The markers the filters let through.
+pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let listed = listed_markers(panel, map);
+    ui.horizontal(|ui| {
+        let count = if listed.len() == 1 { "1 marker".to_string() } else { format!("{} markers", listed.len()) };
+        ui.label(theme::muted(ui, count));
+        if !map.model.players.is_empty()
+        {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.checkbox(&mut panel.nearest_first, "Nearest first").on_hover_text("From where you saved outwards");
+            });
+        }
+    });
+    if listed.is_empty()
+    {
+        ui.add_space(theme::BODY_SIZE);
+        ui.vertical_centered(|ui| {
+            ui.label("No marker fits the search and the filters.");
+            let is_filtered = !panel.search.is_empty() || panel.only_missing || panel.only_now || !panel.hidden_categories.is_empty();
+            if is_filtered && ui.button("Show every marker").clicked()
+            {
+                panel.search.clear();
+                (panel.only_missing, panel.only_now) = (false, false);
+                panel.hidden_categories.clear();
+            }
+        });
+        return None;
+    }
+    let mut action = None;
+    let rows = egui::ScrollArea::vertical().id_salt("map_markers").auto_shrink([false, false]).min_scrolled_height(0.0);
+    ui.spacing_mut().item_spacing.y = 1.0;
+    rows.show_rows(ui, ROW_HEIGHT, listed.len(), |ui, rows| {
+        for index in listed.get(rows).unwrap_or_default()
+        {
+            let Some(marker) = map.model.markers.get(*index) else
+            {
+                continue;
+            };
+            let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
+            if marker_row(ui, map, marker, is_selected).clicked()
+            {
+                action = Some(MapAction::GoTo(*index));
+            }
+        }
+    });
+    return action;
+}
+
+/// The places of the shown markers in the model's list, in the order of the list.
+fn listed_markers(panel: &MapPanelState, map: &ShownMap) -> Vec<usize>
+{
+    let shown = map.model.markers.iter().enumerate().filter(|(_, marker)| return panel.shows(map, marker));
+    let mut listed: Vec<usize> = shown.map(|(index, _)| return index).collect();
+    if panel.nearest_first
+    {
+        listed.sort_by_cached_key(|index| {
+            let distance = map.model.markers.get(*index).and_then(|marker| return map.distance(marker));
+            // A marker without a place comes last.
+            return (OrderedDistance(distance.unwrap_or(f64::MAX)), *index);
+        });
+    }
+    return listed;
+}
+
+fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, is_selected: bool) -> egui::Response
+{
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+    response.widget_info(|| {
+        return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
+    });
+    let colors = colors(ui);
+    let corner = CornerRadius::same(theme::CONTROL_CORNER);
+    if is_selected
+    {
+        ui.painter().rect(row, corner, colors.chosen, egui::Stroke::new(1.0_f32, colors.accent), egui::StrokeKind::Inside);
+    }
+    else if response.hovered() || response.has_focus()
+    {
+        ui.painter().rect_filled(row, corner, colors.hovered);
+    }
+    let standing = Standing::of(marker);
+    let badge = pos2(row.left() + 8.0 + BADGE, row.center().y);
+    look_of(map, &marker.category).paint_marker(ui.painter(), badge, BADGE, standing);
+
+    let left = badge.x + BADGE + 10.0;
+    let mut right = row.right() - 10.0;
+    if ending_ring(marker).is_some()
+    {
+        let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));
+        Icon::Clock.paint(ui.painter(), pos2(right - 7.0, row.center().y), 15.0, color.unwrap_or(colors.warning));
+        right -= 22.0;
+    }
+    else if marker.world.is_none()
+    {
+        let quiet = shortened_line(ui, "not on the map", 100.0, colors.faint);
+        right -= quiet.size().x;
+        ui.painter().galley(pos2(right, row.center().y - quiet.size().y / 2.0), quiet, colors.faint);
+        right -= 8.0;
+    }
+    let ink = if standing == Standing::Done { colors.muted } else { colors.text };
+    let name = shortened_line(ui, &marker.item_name, right - left, ink);
+    ui.painter().galley(pos2(left, row.top() + 4.0), name, ink);
+    let place = match &marker.area
+    {
+        Some(area) => format!("{area} \u{b7} {}", map.category_name(&marker.category)),
+        None => map.category_name(&marker.category).to_string(),
+    };
+    let below = Rect::from_min_max(pos2(left, row.center().y + 2.0), pos2(right, row.bottom()));
+    let place = ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).layout_no_wrap(
+        place,
+        egui::FontId::proportional(theme::TINY_SIZE + 0.5),
+        colors.faint,
+    );
+    ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).galley(below.min, place, colors.faint);
+    return response.on_hover_ui(|ui| row_hint(ui, map, marker));
+}
+
+fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)
+{
+    super::hover_card::marker_hint(ui, map, marker, None);
+    if let Some(distance) = map.distance(marker)
+    {
+        ui.label(theme::muted(ui, format!("{distance:.0} away from where you saved")));
+    }
+}
+
+/// A distance that lists can be sorted by.
+#[derive(PartialEq)]
+struct OrderedDistance(f64);
+
+impl Eq for OrderedDistance {}
+
+impl PartialOrd for OrderedDistance
+{
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering>
+    {
+        return Some(self.cmp(other));
+    }
+}
+
+impl Ord for OrderedDistance
+{
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering
+    {
+        return self.0.total_cmp(&other.0);
+    }
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+    use crate::capabilities::world_map::PlayerPlace;
+
+    #[test]
+    fn the_nearest_marker_comes_first_and_one_without_a_place_last()
+    {
+        let mut map = sample_map();
+        map.model.players.push(PlayerPlace { name: None, world: [-40.0, -40.0], area: None, is_start: false });
+        let mut panel = MapPanelState::default();
+        assert_eq!(listed_markers(&panel, &map), [0, 1, 2, 3]);
+        panel.nearest_first = true;
+        assert_eq!(listed_markers(&panel, &map), [2, 0, 1, 3]);
+    }
+}

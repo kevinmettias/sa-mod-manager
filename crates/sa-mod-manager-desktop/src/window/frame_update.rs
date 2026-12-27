@@ -12,13 +12,16 @@ use super::ManagerWindow;
 /// discrete changes (tab, profile, folder) still persist within this window.
 pub(super) const PREF_SAVE_INTERVAL: Duration = Duration::from_secs(1);
 
-pub(super) const TOOLBAR_HEIGHT: f32 = 34.0;
+const STATUS_HEIGHT: f32 = 30.0;
 
-pub(super) const LEFT_PANEL_WIDTH: f32 = 190.0;
+const FILTERS_WIDTH: f32 = 200.0;
 
-pub(super) const CENTER_PANEL_WIDTH: f32 = 560.0;
+/// The part of the room beside the mods that the page about them starts with.
+const PAGE_SHARE: f32 = 0.42;
+const NARROWEST_PAGE: f32 = 420.0;
 
-pub(super) const TAB_KEYS: [(Key, UiTab); 9] = [
+/// The keys that open a page, with Ctrl.
+pub(crate) const TAB_KEYS: [(Key, UiTab); 11] = [
     (Key::Num1, UiTab::Content),
     (Key::Num2, UiTab::Import),
     (Key::Num3, UiTab::Run),
@@ -28,23 +31,13 @@ pub(super) const TAB_KEYS: [(Key, UiTab); 9] = [
     (Key::Num7, UiTab::Health),
     (Key::Num8, UiTab::Saves),
     (Key::Num9, UiTab::Game),
+    (Key::L, UiTab::Completion),
+    (Key::M, UiTab::Map),
 ];
 
 impl ManagerWindow
 {
-    /// Apply the chosen light/dark palette. Cheap to call each frame, and doing so
-    /// keeps the window in sync the instant the toggle flips.
-    pub(super) fn apply_theme(&self, ctx: &egui::Context)
-    {
-        let visuals = if self.dark_mode {
-            egui::Visuals::dark()
-        } else {
-            egui::Visuals::light()
-        };
-        ctx.set_visuals(visuals);
-    }
-
-    /// Keyboard access: Ctrl/Cmd+1..9 jump to a tab,
+    /// Keyboard access: Ctrl/Cmd+1..9, L and M open a page,
     /// Ctrl/Cmd+R reloads, and Escape dismisses the error banner. The confirm
     /// modal owns Escape/backdrop while it is open (see `confirm_modal`).
     pub(super) fn handle_shortcuts(&mut self, ctx: &egui::Context)
@@ -68,7 +61,6 @@ impl ManagerWindow
         {
             return;
         }
-        // Detail-pane tabs, matching the strip order in `detail_panel`.
         for (key, tab) in TAB_KEYS
         {
             if ctx.input_mut(|input| input.consume_key(Modifiers::COMMAND, key))
@@ -122,7 +114,7 @@ impl eframe::App for ManagerWindow
 {
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame)
     {
-        self.apply_theme(context);
+        crate::theme::apply(context, self.dark_mode);
         self.handle_shortcuts(context);
         self.poll_task();
         self.poll_managed_launch();
@@ -137,31 +129,36 @@ impl eframe::App for ManagerWindow
         self.follow_open_game();
         context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
-        // MO2-style single-page shell: a top toolbar, a left filters column, the
-        // mod list as the centre, a right tabbed detail pane, and a bottom status
-        // bar. Only the tabs that are about the save and need the room (the map
-        // and the checklist) take the whole window.
-        egui::TopBottomPanel::top("toolbar").show(context, |ui| self.toolbar(ui));
+        let colors = crate::theme::Colors::of(&context.style().visuals);
+        self.toolbar(context);
         self.error_banner(context);
         self.unloaded_packages_banner(context);
+        let bar = egui::Frame::new().fill(colors.surface).inner_margin(egui::Margin::symmetric(14, 0));
         egui::TopBottomPanel::bottom("status")
-            .exact_height(TOOLBAR_HEIGHT)
+            .frame(bar)
+            .exact_height(STATUS_HEIGHT)
             .show(context, |ui| self.status_bar(ui));
-        if self.tab.fills_window()
+        self.navigation(context);
+        let page = egui::Frame::new().fill(colors.window).inner_margin(egui::Margin { left: 14, right: 14, top: 12, bottom: 10 });
+        if self.tab.is_beside_mods()
         {
-            egui::CentralPanel::default().show(context, |ui| self.detail_panel(ui));
+            let room = context.available_rect().width();
+            egui::SidePanel::left("filters")
+                .frame(page)
+                .resizable(true)
+                .default_width(FILTERS_WIDTH)
+                .show(context, |ui| self.filters_panel(ui));
+            egui::SidePanel::right("detail")
+                .frame(page)
+                .resizable(true)
+                .default_width((room * PAGE_SHARE).max(NARROWEST_PAGE))
+                .width_range(NARROWEST_PAGE..=(room * 0.7).max(NARROWEST_PAGE))
+                .show(context, |ui| self.detail_panel(ui));
+            egui::CentralPanel::default().frame(page).show(context, |ui| self.mods_center_panel(ui));
         }
         else
         {
-            egui::SidePanel::left("filters")
-                .resizable(true)
-                .default_width(LEFT_PANEL_WIDTH)
-                .show(context, |ui| self.filters_panel(ui));
-            egui::SidePanel::right("detail")
-                .resizable(true)
-                .default_width(CENTER_PANEL_WIDTH)
-                .show(context, |ui| self.detail_panel(ui));
-            egui::CentralPanel::default().show(context, |ui| self.mods_center_panel(ui));
+            egui::CentralPanel::default().frame(page).show(context, |ui| self.detail_panel(ui));
         }
         self.mod_details_window(context);
         self.save_editor_window(context);

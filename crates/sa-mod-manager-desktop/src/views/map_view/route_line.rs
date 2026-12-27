@@ -1,8 +1,11 @@
 //! The route on the map: the line through its stops, the numbers of the next
 //! ones, and the bar that leads from stop to stop.
 
-use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, pos2, vec2};
+use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
+use super::super::cards::floating_frame;
+use super::super::icons::{Icon, icon_button};
+use super::super::super::theme;
 use super::super::super::window::{MapRoute, RouteStop, ShownMap};
 
 const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
@@ -11,7 +14,8 @@ const LINE_WIDTH: f32 = 2.5;
 /// How many of the next stops have their number on the map.
 const NUMBERED_STOPS: usize = 9;
 
-const NUMBER_SIZE: f32 = 12.0;
+const NUMBER_SIZE: f32 = 11.5;
+const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
 
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
@@ -60,11 +64,11 @@ pub(super) fn draw_stop_numbers(painter: &egui::Painter, map: &ShownMap, route: 
             continue;
         };
         let number = index.saturating_add(1).to_string();
-        let galley = painter.layout_no_wrap(number, FontId::proportional(NUMBER_SIZE), Color32::BLACK);
-        let corner = pos2(point.x - radius * 0.6 - galley.size().x, point.y + radius * 0.4);
-        let plate = Rect::from_min_size(corner, galley.size()).expand2(vec2(4.0, 1.0));
-        painter.rect(plate, 6.0, LINE_COLOR, Stroke::new(1.0_f32, Color32::BLACK), egui::StrokeKind::Outside);
-        painter.galley(corner, galley, Color32::BLACK);
+        let font = theme::strong_font(&painter.ctx().style(), NUMBER_SIZE);
+        let galley = painter.layout_no_wrap(number, font, NUMBER_COLOR);
+        let plate = Rect::from_center_size(pos2(point.x - radius * 0.9, point.y + radius * 0.9), vec2(18.0, 18.0));
+        painter.rect(plate, 9.0, LINE_COLOR, Stroke::new(1.5_f32, NUMBER_COLOR), egui::StrokeKind::Outside);
+        painter.galley(plate.center() - galley.size() / 2.0, galley, NUMBER_COLOR);
     }
 }
 
@@ -77,7 +81,7 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, map: &ShownMap, route: &Map
     let width = canvas.width() - 2.0 * BAR_SIDE_ROOM;
     egui::Area::new(egui::Id::new("map_route_bar")).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
         ui.set_max_width(width);
-        egui::Frame::popup(ui.style()).show(ui, |ui| {
+        floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 match route.next_stop()
                 {
@@ -87,7 +91,7 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, map: &ShownMap, route: &Map
                         ui.label("Nothing on this route is missing in this save.");
                     }
                 }
-                if ui.button("End route").clicked()
+                if icon_button(ui, Icon::Close, "End the route").clicked()
                 {
                     action = Some(MapAction::EndRoute);
                 }
@@ -101,7 +105,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
 {
     let mut action = None;
     let number = route.next_index().saturating_add(1);
-    if ui.add_enabled(route.can_step(false), egui::Button::new("\u{25c0}")).on_hover_text("The stop before (P)").clicked()
+    if step_button(ui, route.can_step(false), Icon::ChevronLeft, "The stop before (P)")
     {
         action = Some(MapAction::StepRoute(false));
     }
@@ -110,7 +114,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     {
         action = Some(MapAction::ShowStop);
     }
-    if ui.add_enabled(route.can_step(true), egui::Button::new("\u{25b6}")).on_hover_text("The stop after (N)").clicked()
+    if step_button(ui, route.can_step(true), Icon::ChevronRight, "The stop after (N)")
     {
         action = Some(MapAction::StepRoute(true));
     }
@@ -119,7 +123,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     });
     if let Some(marker) = marker
     {
-        ui.strong(shortened(&marker.item_name)).on_hover_text(&marker.item_name);
+        ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).on_hover_text(&marker.item_name);
         if stop.missing.len() > 1
         {
             ui.label(format!("and {} more", stop.missing.len().saturating_sub(1)));
@@ -137,6 +141,11 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
         action = Some(MapAction::SkipStop);
     }
     return action;
+}
+
+fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, hint: &str) -> bool
+{
+    return ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint).clicked()).inner;
 }
 
 /// The start of a long name.

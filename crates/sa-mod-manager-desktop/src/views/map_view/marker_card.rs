@@ -1,24 +1,34 @@
 //! The card of the selected marker, over the top right corner of the map.
 
 use std::path::Path;
-use eframe::egui::{self, pos2};
+use eframe::egui::{self, Color32, CornerRadius, Vec2, pos2, vec2};
 use super::MapAction;
-use super::canvas::{own_part, mark_of};
+use super::category_list::shortened_line;
+use super::hover_card::own_part;
+use super::markers::look_of;
 use super::place::Place;
-use super::super::state_marks::{availability_color, mark_icon, marker_color, state_color, state_word};
+use super::super::cards::floating_frame;
+use super::super::chips::badge;
+use super::super::icons::{Icon, Weight, icon_button, labeled_button};
+use super::super::progress_marks::{progress_bar, share_of};
+use super::super::state_marks::{Standing, availability_color};
+use super::super::super::theme::{self, colors};
 use super::super::super::window::ShownMap;
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
-const CARD_WIDTH: f32 = 280.0;
-const CARD_MARGIN: f32 = 12.0;
+pub(super) const CARD_WIDTH: f32 = 320.0;
+pub(super) const CARD_MARGIN: f32 = 12.0;
 
-/// The room of the zoom buttons below the card.
-const BUTTONS_ROOM: f32 = 140.0;
+/// What the frame of a card takes of its height.
+const FRAME_ROOM: f32 = 40.0;
 
-/// In a very low window the card goes over them and not out of use.
+/// In a very low window the card scrolls and does not vanish.
 const LEAST_HEIGHT: f32 = 160.0;
 /// The part of the map's height the items of one place may take before they scroll.
-const ITEMS_SHARE: f32 = 0.5;
+const ITEMS_SHARE: f32 = 0.4;
+
+const TILE_SIDE: f32 = 36.0;
+const ITEM_ROW: f32 = 28.0;
 
 /// What the card needs beside the map.
 pub(super) struct CardFacts<'a>
@@ -40,11 +50,13 @@ pub(super) fn marker_card(
     card: &CardFacts<'_>,
 ) -> Option<MapAction>
 {
-    let corner = pos2(canvas.right() - CARD_MARGIN, canvas.top() + CARD_MARGIN);
-    let height = (canvas.height() - CARD_MARGIN - BUTTONS_ROOM).max(LEAST_HEIGHT);
+    // The buttons over the map keep the edge of it, so the card stands beside them.
+    let right = canvas.right() - 2.0 * CARD_MARGIN - super::view_controls::PLATE_SIDE;
+    let corner = pos2(right, canvas.top() + CARD_MARGIN);
+    let height = (canvas.height() - 2.0 * CARD_MARGIN - FRAME_ROOM).max(LEAST_HEIGHT);
     let area = egui::Area::new(egui::Id::new("map_marker_card")).pivot(egui::Align2::RIGHT_TOP).fixed_pos(corner);
     let shown = area.show(ui.ctx(), |ui| {
-        let frame = egui::Frame::popup(ui.style()).show(ui, |ui| {
+        let frame = floating_frame(ui).show(ui, |ui| {
             ui.set_width(CARD_WIDTH);
             let rows = egui::ScrollArea::vertical().id_salt("map_card_rows").max_height(height);
             return rows.show(ui, |ui| return card_rows(ui, canvas, map, marker, card)).inner;
@@ -52,6 +64,25 @@ pub(super) fn marker_card(
         return frame.inner;
     });
     return shown.inner;
+}
+
+/// The top of a card: the tile of the category, the name with a line under it,
+/// and the button that closes the card. Returns whether that was clicked.
+pub(super) fn card_head(ui: &mut egui::Ui, tile: impl FnOnce(&mut egui::Ui), name: &str, below: &str) -> bool
+{
+    let mut is_closed = false;
+    ui.horizontal_top(|ui| {
+        tile(ui);
+        let width = ui.available_width() - super::super::icons::ICON_BUTTON_SIDE - ui.spacing().item_spacing.x;
+        ui.vertical(|ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = 1.0;
+            ui.add(egui::Label::new(theme::strong(ui, name, theme::SUBTITLE_SIZE)).wrap());
+            ui.add(egui::Label::new(theme::muted(ui, below)).wrap());
+        });
+        is_closed = icon_button(ui, Icon::Close, "Close (Escape)").clicked();
+    });
+    return is_closed;
 }
 
 fn card_rows(
@@ -65,34 +96,45 @@ fn card_rows(
     let CardFacts { game_root, wanted, note, edition } = *card;
     let mut action = None;
     let place = Place::of(map, marker);
-    ui.horizontal(|ui| {
-        ui.add(egui::Label::new(egui::RichText::new(place.name(marker)).heading()).wrap());
-    });
+    let look = look_of(map, &marker.category);
+    let tile = |ui: &mut egui::Ui| {
+        look.tile(ui, TILE_SIDE);
+    };
+    if card_head(ui, tile, place.name(marker), map.category_name(&marker.category))
+    {
+        action = Some(MapAction::Deselect);
+    }
+    ui.add_space(4.0);
     if place.is_shared()
     {
-        ui.label(place.summary());
-        action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE);
+        ui.horizontal(|ui| {
+            ui.label(theme::muted(ui, place.summary()));
+            let width = ui.available_width();
+            progress_bar(ui, width, share_of(place.count(MarkerState::Done), place.items.len()));
+        });
+        action = place_items(ui, map, &place, marker, canvas.height() * ITEMS_SHARE).or(action.take());
         ui.separator();
-        ui.add(egui::Label::new(egui::RichText::new(&marker.item_name).strong()).wrap());
+        ui.add(egui::Label::new(theme::strong(ui, marker.item_name.as_str(), theme::BODY_SIZE)).wrap());
     }
+    let standing = Standing::of(marker);
     ui.horizontal(|ui| {
-        ui.label(map.category_name(&marker.category));
-        ui.colored_label(state_color(marker.state), state_word(marker.state));
+        badge(ui, standing.word(), standing.color());
+        if let Some(area) = &marker.area
+        {
+            ui.label(area);
+        }
     });
-    if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.hint().is_some())
+    if let Some(standing) = marker.standing.as_ref().filter(|standing| return standing.says_more())
     {
-        let color = availability_color(&standing.availability).unwrap_or(ui.visuals().text_color());
-        ui.add(egui::Label::new(egui::RichText::new(standing.in_words()).color(color)).wrap());
+        let color = availability_color(&standing.availability).unwrap_or(colors(ui).muted);
+        fact_line(ui, Icon::Clock, color, &standing.in_words());
     }
     match marker.world
     {
-        Some([x, y]) => ui.monospace(format!("{x:.1}, {y:.1}")).on_hover_text("Position in the game world"),
-        None => ui.weak("The game's files give no position for it."),
-    };
-    if let Some(area) = &marker.area
-    {
-        ui.label(area);
+        Some([x, y]) => fact_line(ui, Icon::Pin, colors(ui).muted, &format!("{x:.1}, {y:.1}")),
+        None => fact_line(ui, Icon::EyeOff, colors(ui).muted, "The game's files give no position for it."),
     }
+    ui.add_space(4.0);
     // A mark counts only where the save knows items one by one.
     if let Some(reason) = map.count_only_reason(&marker.category)
     {
@@ -102,7 +144,7 @@ fn card_rows(
     {
         ui.weak("The save does not record this item. You can mark it yourself:");
         ui.horizontal(|ui| {
-            if ui.button("Done").clicked()
+            if labeled_button(ui, Icon::Check, "Done", Weight::Plain).clicked()
             {
                 action = Some(MapAction::MarkSelected(true));
             }
@@ -117,22 +159,20 @@ fn card_rows(
         action = Some(clicked);
     }
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Find in save").on_hover_text("Open the save editor on this item's record").clicked()
-        {
-            action = Some(MapAction::EditSelected);
-        }
-        if ui.button("Copy link").on_hover_text("The command that opens the map on this marker").clicked()
-        {
-            ui.ctx().copy_text(marker_command(game_root, map, marker));
-        }
         if let Some(world) = marker.world.filter(|_| return map.can_place_markers())
-            && ui.button("Route from here").on_hover_text("Through every shown marker that is missing").clicked()
+            && labeled_button(ui, Icon::Route, "Route from here", Weight::Plain)
+                .on_hover_text("Through every shown marker that is missing")
+                .clicked()
         {
             action = Some(MapAction::PlanRoute(world));
         }
-        if ui.button("Close").clicked()
+        if icon_button(ui, Icon::Edit, "Find it in the save editor").clicked()
         {
-            action = Some(MapAction::Deselect);
+            action = Some(MapAction::EditSelected);
+        }
+        if icon_button(ui, Icon::Copy, "Copy the command that opens the map on this marker").clicked()
+        {
+            ui.ctx().copy_text(marker_command(game_root, map, marker));
         }
     });
     if let Some(written) = note_field(ui, marker, note, edition)
@@ -140,6 +180,15 @@ fn card_rows(
         action = Some(MapAction::NoteSelected(written));
     }
     return action;
+}
+
+/// One fact with its icon.
+fn fact_line(ui: &mut egui::Ui, icon: Icon, color: Color32, text: &str)
+{
+    ui.horizontal_top(|ui| {
+        icon.show(ui, 15.0, color);
+        ui.add(egui::Label::new(egui::RichText::new(text).size(theme::SMALL_SIZE + 0.5)).wrap());
+    });
 }
 
 /// The user's note on the item, or the button that starts one. Returns the
@@ -150,7 +199,7 @@ fn note_field(ui: &mut egui::Ui, marker: &MapMarker, note: &str, edition: u32) -
     let is_open = !note.is_empty() || ui.data(|data| return data.get_temp::<bool>(id)).unwrap_or(false);
     if !is_open
     {
-        if ui.button("Add a note").clicked()
+        if labeled_button(ui, Icon::Edit, "Add a note", Weight::Plain).clicked()
         {
             ui.data_mut(|data| data.insert_temp(id, true));
             ui.memory_mut(|memory| memory.request_focus(id.with("text")));
@@ -179,12 +228,24 @@ fn mark_in_save(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, wanted: O
     if let Some(done) = wanted
     {
         let text = if done { "To be marked done in the save" } else { "To be marked not done in the save" };
-        ui.colored_label(ui.visuals().selection.bg_fill, text);
-        return ui.button("Take it back").clicked().then_some(MapAction::WantSelected(!done));
+        let color = colors(ui).accent;
+        let mut is_taken_back = false;
+        ui.horizontal_wrapped(|ui| {
+            badge(ui, text, color);
+            is_taken_back = ui.button("Take it back").clicked();
+        });
+        return is_taken_back.then_some(MapAction::WantSelected(!done));
     }
     let done = marker.state != MarkerState::Done;
-    let text = if done { "Mark done in the save" } else { "Mark not done in the save" };
-    return ui.button(text).clicked().then_some(MapAction::WantSelected(done));
+    let button = if done
+    {
+        labeled_button(ui, Icon::Check, "Mark done in the save", Weight::Main)
+    }
+    else
+    {
+        labeled_button(ui, Icon::Close, "Mark not done in the save", Weight::Plain)
+    };
+    return button.clicked().then_some(MapAction::WantSelected(done));
 }
 
 /// Everything at the place of the selected item; clicking one selects it.
@@ -200,28 +261,36 @@ fn place_items(
     let name = place.name(selected);
     let is_of_one_category = place.is_of_one_category();
     egui::ScrollArea::vertical().id_salt("map_place_items").max_height(height).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
         for (index, item) in &place.items
         {
-            ui.horizontal(|ui| {
-                mark_icon(ui, mark_of(map, item), marker_color(item));
-                let text = own_part(&item.item_name, name);
-                let text = if is_of_one_category
-                {
-                    text.to_string()
-                }
-                else
-                {
-                    format!("{text} ({})", map.category_name(&item.category))
-                };
-                let is_selected = std::ptr::eq(*item, selected);
-                if ui.add(egui::SelectableLabel::new(is_selected, text)).clicked()
-                {
-                    action = Some(MapAction::Select(*index));
-                }
-            });
+            let text = own_part(&item.item_name, name);
+            let text = if is_of_one_category { text.to_string() } else { format!("{text} ({})", map.category_name(&item.category)) };
+            if item_row(ui, map, item, &text, std::ptr::eq(*item, selected)).clicked()
+            {
+                action = Some(MapAction::Select(*index));
+            }
         }
     });
     return action;
+}
+
+fn item_row(ui: &mut egui::Ui, map: &ShownMap, item: &MapMarker, text: &str, is_selected: bool) -> egui::Response
+{
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ITEM_ROW), egui::Sense::click());
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, text));
+    let colors = colors(ui);
+    if is_selected || response.hovered() || response.has_focus()
+    {
+        let fill = if is_selected { colors.chosen } else { colors.hovered };
+        ui.painter().rect_filled(row, CornerRadius::same(theme::CONTROL_CORNER), fill);
+    }
+    let middle = row.center().y;
+    look_of(map, &item.category).paint_marker(ui.painter(), pos2(row.left() + 15.0, middle), 8.0, Standing::of(item));
+    let ink = if item.state == MarkerState::Done { colors.muted } else { colors.text };
+    let galley = shortened_line(ui, text, row.width() - 40.0, ink);
+    ui.painter().galley(row.left_center() + Vec2::new(32.0, -galley.size().y / 2.0), galley, ink);
+    return response;
 }
 
 /// The command that opens this marker again: in this game, and in this save

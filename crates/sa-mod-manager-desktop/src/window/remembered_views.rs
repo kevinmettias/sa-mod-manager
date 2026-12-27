@@ -27,6 +27,10 @@ pub(crate) struct GameView
     /// The list beside the map is folded away.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     list_folded: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    ungrouped: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    names_hidden: bool,
     /// The zoom and the middle of the map, unless all of it was shown.
     #[serde(skip_serializing_if = "Option::is_none")]
     looked_at: Option<(f32, [f32; 2])>,
@@ -164,6 +168,8 @@ impl ManagerWindow
             only_now: map.only_now,
             nearest_first: map.nearest_first,
             list_folded: map.list_folded,
+            ungrouped: map.ungrouped,
+            names_hidden: map.names_hidden,
             looked_at: (map.camera.zoom > 1.0).then_some((map.camera.zoom, [center.x, center.y])),
             listed: filter_name(self.completion.filter).to_string(),
             counted_only: self.completion.counted_only,
@@ -179,6 +185,8 @@ impl ManagerWindow
         self.map_panel.only_now = view.only_now;
         self.map_panel.nearest_first = view.nearest_first;
         self.map_panel.list_folded = view.list_folded;
+        self.map_panel.ungrouped = view.ungrouped;
+        self.map_panel.names_hidden = view.names_hidden;
         self.map_panel.camera = Default::default();
         if let Some((zoom, [x, y])) = view.looked_at
         {

@@ -1,8 +1,6 @@
 //! Gaps, field widths and grid sizes that several views lay out against.
 
 
-pub(super) const UI_TINY_GAP: f32 = 2.0;
-
 pub(super) const UI_SMALL_GAP: f32 = 4.0;
 
 pub(super) const PROFILE_COMBO_WIDTH: f32 = 160.0;
