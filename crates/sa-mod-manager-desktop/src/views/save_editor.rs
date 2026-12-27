@@ -868,6 +868,22 @@ mod tests
     }
 
     #[test]
+    fn the_editor_opens_on_a_value_by_what_it_is_called()
+    {
+        let root = fixture_root("gta-sa-on-a-value");
+        let path = root.join("GTASAsf1.b");
+        std::fs::write(&path, sa_mod_manager_gta_sa_save::sample_save_for_editing()).expect("write GTA SA sample save");
+        let mut ui = ManagerWindow::new(root.clone(), crate::preferences::UiPreferences::default());
+        ui.save_editor.tab = SaveEditorTab::Raw;
+        ui.open_save_editor_on(&SavePlace::File(path.clone()), &path, "player_info.money");
+        assert!(ui.save_editor.open && ui.save_editor.tab == SaveEditorTab::Named, "{:?}", ui.save_editor.error);
+        assert_eq!(ui.save_editor.named_search, "Money");
+        ui.open_save_editor_on(&SavePlace::File(path.clone()), &path, "no.such.field");
+        assert_eq!(ui.save_editor.named_search, "", "the whole page rather than nothing");
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
+    #[test]
     fn save_editor_does_not_apply_edits_to_a_save_written_after_it_was_opened()
     {
         let root = fixture_root("gta-sa-written-meanwhile");

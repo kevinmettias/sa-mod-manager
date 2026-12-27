@@ -3,6 +3,7 @@
 //! is, and found in the other save by that as well.
 
 use super::SaveSheet;
+use crate::save_layout::annotated::AnnotatedLayout;
 use std::collections::{BTreeMap, VecDeque};
 
 /// One value of a save that has a name.
@@ -13,6 +14,8 @@ pub struct ToldValue
     pub group: String,
     /// What it is called, with the column where the group has several.
     pub name: String,
+    /// What else a player may look for it by.
+    pub also_called: Vec<String>,
     pub address: String,
     /// What the save holds.
     pub value: String,
@@ -62,12 +65,28 @@ impl SaveSheet
                     told.push(ToldValue {
                         group: group.name.clone(),
                         name: column.map_or_else(|| return title.to_string(), |column| return format!("{title}, {column}")),
+                        also_called: value.also_called.clone(),
                         address: field.address.clone(),
                         value: holds.to_string(),
                         told: field.called(holds).unwrap_or_else(|| return format!("{} {}", short(holds), value.unit).trim_end().to_string()),
                     });
                 }
             }
+        }
+        return told;
+    }
+
+    /// Every named value of an interpreted save. One that only the reader of its
+    /// package knows is there without what the save holds.
+    #[must_use]
+    pub fn told_in(&self, save: &AnnotatedLayout) -> Vec<ToldValue>
+    {
+        let held: BTreeMap<&str, String> = save.fields.iter().map(|field| return (field.path.as_str(), field.shown())).collect();
+        let unread = (!save.lists_every_field).then_some("");
+        let mut told = self.told(|address| return held.get(address).map(String::as_str).or(unread));
+        for value in told.iter_mut().filter(|value| return value.value.is_empty())
+        {
+            value.told.clear();
         }
         return told;
     }

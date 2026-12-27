@@ -140,6 +140,7 @@ fn empty_layout(bytes: &[u8]) -> AnnotatedLayout
             from: 0,
             to: bytes.len(),
         }],
+        lists_every_field: false,
     };
 }
 

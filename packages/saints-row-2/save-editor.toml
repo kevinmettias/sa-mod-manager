@@ -138,11 +138,13 @@ name = "Money and respect"
 
 [[group.value]]
 name = "Cash"
+also_called = ["money"]
 unit = "$"
 field = "player.cash"
 
 [[group.value]]
 name = "Cash waiting in the crib"
+also_called = ["money"]
 note = "When it loads, the game cuts it to what the cribs you own can hold."
 unit = "$"
 field = "cribs.cash"
@@ -266,11 +268,13 @@ name = "Abilities"
 
 [[group.value]]
 name = "Sprint without limit"
+also_called = ["stamina", "running"]
 field = "player.unlimited_sprint"
 names = "yes-no"
 
 [[group.value]]
 name = "Longer sprint"
+also_called = ["stamina", "running"]
 note = "0 is normal, 1 is twice as long, 2 is three times as long."
 field = "player.sprint_bonus"
 min = 0
@@ -352,12 +356,14 @@ name = "Time and place"
 
 [[group.value]]
 name = "Hour"
+also_called = ["clock", "time"]
 field = "clock.hour"
 min = 0
 max = 23
 
 [[group.value]]
 name = "Minute"
+also_called = ["clock", "time"]
 field = "clock.minute"
 min = 0
 max = 59

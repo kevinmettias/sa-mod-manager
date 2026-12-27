@@ -38,6 +38,8 @@ pub struct SheetGroup
 pub struct SheetValue
 {
     pub name: String,
+    /// What else a player may look for it by.
+    pub also_called: Vec<String>,
     /// What the save itself calls the record, when its place tells nothing.
     pub called_by: Option<RecordName>,
     pub note: String,
@@ -158,16 +160,25 @@ impl SaveSheet
     {
         let words = words.trim().to_lowercase();
         let has_them = |name: &str| return name.to_lowercase().contains(&words);
+        let is_it = |value: &'v SheetValue| return has_them(value.title(&held)) || value.also_called.iter().any(|name| return has_them(name));
         let mut found = self.clone();
         for (group, whole) in found.groups.iter_mut().zip(&self.groups)
         {
             if !has_them(&whole.name)
             {
-                group.values = whole.values.iter().filter(|value| return has_them(value.title(&held))).cloned().collect();
+                group.values = whole.values.iter().filter(|value| return is_it(value)).cloned().collect();
             }
         }
         found.groups.retain(|group| return !group.values.is_empty());
         return found;
+    }
+
+    /// The value that this field is a part of.
+    #[must_use]
+    pub fn value_at(&self, address: &str) -> Option<&SheetValue>
+    {
+        let mut values = self.groups.iter().flat_map(|group| return &group.values);
+        return values.find(|value| return value.fields.iter().flatten().any(|field| return field.address == address));
     }
 
     /// What a field is called in a sentence: its value, and its column behind

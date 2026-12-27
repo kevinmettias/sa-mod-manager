@@ -54,6 +54,8 @@ struct ValueRowSchema
 {
     name: String,
     #[serde(default)]
+    also_called: Vec<String>,
+    #[serde(default)]
     note: String,
     #[serde(default)]
     unit: String,
@@ -223,5 +225,9 @@ fn read_value(row: ValueRowSchema, wanted: usize, lists: &BTreeMap<String, Arc<V
         None => None,
         Some(record) => Some(RecordName { address: record.field, names: list_of(&record.names)? }),
     };
-    return Ok(SheetValue { name: row.name, called_by, note: row.note, unit: row.unit, fields });
+    if row.also_called.iter().any(|name| return name.trim().is_empty())
+    {
+        return Err(format!("`{}` is also called by an empty name", row.name));
+    }
+    return Ok(SheetValue { name: row.name, also_called: row.also_called, called_by, note: row.note, unit: row.unit, fields });
 }

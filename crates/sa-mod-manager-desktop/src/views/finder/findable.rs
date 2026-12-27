@@ -9,6 +9,7 @@ use super::super::state_marks::CategoryLook;
 use super::super::super::state::UiTab;
 use super::super::super::window::{Checklist, LibraryEntry};
 use crate::capabilities::progress::Availability;
+use crate::capabilities::save_sheet::ToldValue;
 
 /// How many of a kind are listed beside other kinds, and alone.
 const BESIDE_OTHERS: usize = 6;
@@ -28,6 +29,8 @@ pub(super) enum Kind
     Category,
     Place,
     Item,
+    /// A value of the save, in the save editor.
+    Value,
     Mod,
     Profile,
     Game,
@@ -36,8 +39,9 @@ pub(super) enum Kind
 impl Kind
 {
     /// The kinds that things are of.
-    const ALL: [Self; 8] =
-        [Self::Page, Self::Command, Self::Category, Self::Place, Self::Item, Self::Mod, Self::Profile, Self::Game];
+    const ALL: [Self; 9] = [
+        Self::Page, Self::Command, Self::Category, Self::Place, Self::Item, Self::Value, Self::Mod, Self::Profile, Self::Game,
+    ];
 
     pub(super) fn title(self) -> &'static str
     {
@@ -49,6 +53,7 @@ impl Kind
             Self::Category => "Categories",
             Self::Place => "Places",
             Self::Item => "Checklist and map",
+            Self::Value => "Save editor",
             Self::Mod => "Mods",
             Self::Profile => "Profiles",
             Self::Game => "Games",
@@ -73,6 +78,8 @@ pub(super) enum Goal
     Command(Command),
     Item { category: String, item: String, name: String, is_on_map: bool },
     Category(String),
+    /// A named value of the save, by its address.
+    Value(String),
     /// A district on the map, or a whole city or county.
     Place { name: String, is_region: bool },
     Mod(String),
@@ -94,6 +101,7 @@ impl Goal
         {
             Self::Item { category, item, .. } => Some(format!("item:{category}:{item}")),
             Self::Category(category) => Some(format!("category:{category}")),
+            Self::Value(address) => Some(format!("value:{address}")),
             Self::Place { name, .. } => Some(format!("place:{name}")),
             Self::Mod(id) => Some(format!("mod:{id}")),
             Self::Page(_) | Self::Command(_) | Self::Profile(_) | Self::Game(_) | Self::List(_) => None,
@@ -208,7 +216,7 @@ pub(super) fn find(entries: Vec<Entry>, search: &str, recent: &[String]) -> Vec<
         .into_iter()
         .map(|(_, mut found)| {
             // The others are few.
-            let are_many = matches!(found.kind, Kind::Item | Kind::Category | Kind::Place | Kind::Mod);
+            let are_many = matches!(found.kind, Kind::Item | Kind::Category | Kind::Place | Kind::Value | Kind::Mod);
             let most = if !are_many { usize::MAX } else if has_others { BESIDE_OTHERS } else { ALONE };
             found.more = found.entries.len().saturating_sub(most);
             found.entries.truncate(most);
@@ -261,6 +269,18 @@ fn of_places(places: BTreeMap<&str, Tally>, is_region: bool) -> impl Iterator<It
         // A city comes before the districts whose names fit as well.
         entry.order = (u8::from(!is_region), 0);
         entry.is_done = left == 0;
+        return entry;
+    });
+}
+
+/// What the save editor shows first, with what the save holds.
+pub(super) fn of_save(values: &[ToldValue]) -> impl Iterator<Item = Entry>
+{
+    return values.iter().enumerate().map(|(place, value)| {
+        let mut entry = Entry::new((Kind::Value, Goal::Value(value.address.clone())), Sign::Icon(Icon::Edit), &value.name, &value.group);
+        entry.end.clone_from(&value.told);
+        entry.words = format!("save edit {}", value.also_called.join(" "));
+        entry.order = (0, u64::try_from(place).unwrap_or(u64::MAX));
         return entry;
     });
 }
@@ -417,6 +437,20 @@ mod tests
         let lines: Vec<[&str; 3]> = entries.iter().map(|entry| return [entry.name.as_str(), entry.told.as_str(), entry.end.as_str()]).collect();
         assert_eq!(lines, [["Ganton", "5 missing \u{b7} 2 now", "4 / 9"], ["Jefferson", "complete", "3 / 3"]]);
         assert_eq!(entries.iter().map(|entry| return entry.is_done).collect::<Vec<_>>(), [false, true]);
+    }
+
+    #[test]
+    fn a_value_of_the_save_is_found_by_its_name_and_its_group()
+    {
+        let value = |group: &str, name: &str, told: &str| {
+            return ToldValue { group: group.to_string(), name: name.to_string(), also_called: vec!["cash".to_string()], address: format!("{group}.{name}"), value: String::new(), told: told.to_string() };
+        };
+        let values = [value("Player", "Money", "7120 $"), value("Ammo", "Pistol", "1498"), value("Ammo", "Sniper rifle", "")];
+        let entries: Vec<Entry> = of_save(&values).collect();
+        assert_eq!(names(&find(entries.clone(), "money", &[])), [("Save editor", vec!["Money"])]);
+        assert_eq!(names(&find(entries.iter().take(1).cloned().collect(), "cash", &[])), [("Save editor", vec!["Money"])], "by its other name");
+        assert_eq!(names(&find(entries.clone(), "ammo", &[])), [("Save editor", vec!["Pistol", "Sniper rifle"])], "in the order of the page");
+        assert_eq!(entries.iter().map(|entry| return entry.end.as_str()).collect::<Vec<_>>(), ["7120 $", "1498", ""]);
     }
 
     #[test]

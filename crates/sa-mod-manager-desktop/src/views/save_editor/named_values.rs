@@ -102,7 +102,7 @@ pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEdito
 }
 
 /// What the save holds at an address.
-fn held<'l>(loaded: &'l SaveEditorLoaded, address: &str) -> Option<&'l str>
+pub(super) fn held<'l>(loaded: &'l SaveEditorLoaded, address: &str) -> Option<&'l str>
 {
     return loaded.row(address).map(|row| return row.value.as_str());
 }
@@ -423,7 +423,7 @@ mod tests
     fn group(name: &str, columns: usize, values: usize) -> SheetGroup
     {
         let value =
-            SheetValue { name: "Money".to_string(), called_by: None, note: String::new(), unit: String::new(), fields: Vec::new() };
+            SheetValue { name: "Money".to_string(), also_called: Vec::new(), called_by: None, note: String::new(), unit: String::new(), fields: Vec::new() };
         return SheetGroup {
             name: name.to_string(),
             note: String::new(),

@@ -11,6 +11,7 @@ columns = ["Michael", "Franklin", "Trevor"]
 
 [[group.value]]
 name = "Cash"
+also_called = ["money"]
 unit = "$"
 fields = ["michael.cash", "franklin.cash", "trevor.cash"]
 
@@ -23,6 +24,7 @@ max = 100
 
 [[group.value]]
 name = "Stamina"
+also_called = ["energy", "running"]
 fields = ["michael.stamina", "franklin.stamina", "trevor.stamina"]
 min = 0
 max = 100
@@ -59,12 +61,14 @@ max = 100
 
 [[group.value]]
 name = "Lung capacity"
+also_called = ["breath", "diving"]
 fields = ["michael.lung_capacity", "franklin.lung_capacity", "trevor.lung_capacity"]
 min = 0
 max = 100
 
 [[group.value]]
 name = "Armour"
+also_called = ["armor"]
 note = "100 is a full vest."
 fields = ["michael.armour", "franklin.armour", "trevor.armour"]
 min = 0
@@ -75,12 +79,14 @@ name = "Time of day"
 
 [[group.value]]
 name = "Hour"
+also_called = ["clock", "time"]
 field = "clock.hour"
 min = 0
 max = 23
 
 [[group.value]]
 name = "Minute"
+also_called = ["clock", "time"]
 field = "clock.minute"
 min = 0
 max = 59

@@ -1681,7 +1681,8 @@ formats of one package is not read at all.
 ### `save-editor.toml`
 
 Capability `save-editor`. The first page of the save editor: the few dozen values a player looks for, by the
-names a player uses, in groups. `saves values <save file>` prints them, and two saves are compared by them. It needs the fields of
+names a player uses, in groups. `saves values <save file>` prints them, two saves are compared by them, and the search over everything (Ctrl+K)
+finds them. It needs the fields of
 `save-layout.toml` or of a [`save_codec`](#save_codec) plugin, and can only offer to change what those let a
 user change. The list of all fields shows the names too, where the layout says nothing about a field.
 
@@ -1697,6 +1698,7 @@ address given twice are errors.
 | `[[group]] note` | string | empty | One sentence under the heading. |
 | `[[group]] columns` | list of strings | none | What the fields beside each other stand for, such as three characters. |
 | `[[group.value]] name` | string | **required** in the table | What a player calls it. |
+| `[[group.value]] also_called` | list of strings | none | What else a player may look for it by, such as `cash` for "Money". The search finds it by these, and they are not shown. |
 | `[[group.value]] field` | address | – | The field, in a group without columns. |
 | `[[group.value]] fields` | list of addresses | – | One for each column. `""` leaves a place empty. |
 | `[[group.value]] also` | list of addresses | none | Fields the game keeps the same as `field`. They are written with it, and undone with it. |

@@ -108,6 +108,7 @@ pub(super) fn interpret_layout(format: &FormatSchema, bytes: &[u8]) -> Result<An
         regions,
         checksum: checksum_report,
         unmapped_ranges,
+        lists_every_field: format.route,
     });
 }
 

@@ -22,6 +22,7 @@ name = "Player"
 
 [[group.value]]
 name = "Money"
+also_called = ["cash"]
 unit = "$"
 field = "player.money"
 also = ["player.display_money"]
@@ -35,11 +36,13 @@ max = 200
 
 [[group.value]]
 name = "Armour"
+also_called = ["armor"]
 note = "100 is a full bar."
 field = "player.armor"
 
 [[group.value]]
 name = "Highest armour"
+also_called = ["maximum armor"]
 note = "The most that body armour can give; 100 is normal."
 field = "player.max_armor"
 
@@ -275,6 +278,7 @@ name = "Time and police"
 
 [[group.value]]
 name = "Hour"
+also_called = ["clock", "time"]
 note = "The hour of the day the game goes on at."
 field = "simple_vars.hour"
 min = 0
@@ -282,10 +286,12 @@ max = 23
 
 [[group.value]]
 name = "Minute"
+also_called = ["clock", "time"]
 field = "simple_vars.minute"
 
 [[group.value]]
 name = "Highest wanted level"
+also_called = ["stars", "police"]
 note = "The most stars the police give you now."
 unit = "stars"
 field = "player.max_wanted_level"

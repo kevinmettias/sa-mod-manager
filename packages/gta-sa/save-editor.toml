@@ -195,6 +195,7 @@ name = "Player"
 
 [[group.value]]
 name = "Money"
+also_called = ["cash"]
 unit = "$"
 field = "player_info.money"
 also = ["player_info.money_on_screen"]
@@ -216,6 +217,7 @@ max = 1000
 
 [[group.value]]
 name = "Armour"
+also_called = ["armor"]
 note = "100 is a full vest, 150 with the reward of the vigilante missions."
 field = "player.0.armor"
 min = 0
@@ -223,6 +225,7 @@ max = 150
 
 [[group.value]]
 name = "Maximum armour"
+also_called = ["maximum armor"]
 note = "100 in a new game; level 12 of the vigilante missions makes it 150."
 field = "player_info.max_armor"
 min = 100
@@ -231,6 +234,7 @@ max = 150
 # The stars follow from the chaos once a second.
 [[group.value]]
 name = "Wanted level"
+also_called = ["stars", "police"]
 note = "The game lowers it to the most stars that it allows now, 4 at the start."
 field = "player.0.chaos"
 names = "wanted-level"
@@ -245,6 +249,7 @@ name = "Body and respect"
 
 [[group.value]]
 name = "Muscle"
+also_called = ["strength"]
 field = "stats.float.23"
 min = 0
 max = 1000
@@ -258,12 +263,14 @@ max = 1000
 
 [[group.value]]
 name = "Stamina"
+also_called = ["energy", "running"]
 field = "stats.float.22"
 min = 0
 max = 1000
 
 [[group.value]]
 name = "Lung capacity"
+also_called = ["breath", "diving"]
 field = "stats.int.105"
 min = 0
 max = 1000
@@ -295,12 +302,14 @@ max = 1000
 
 [[group.value]]
 name = "Motorbike"
+also_called = ["bike"]
 field = "stats.int.109"
 min = 0
 max = 1000
 
 [[group.value]]
 name = "Cycling"
+also_called = ["bicycle", "bike", "BMX"]
 field = "stats.int.110"
 min = 0
 max = 1000
@@ -433,11 +442,13 @@ names = ["rifles", ""]
 
 [[group.value]]
 name = "Heavy weapons"
+also_called = ["rocket launcher", "minigun", "flamethrower"]
 fields = ["player.0.weapon.7.type", "player.0.weapon.7.ammo"]
 names = ["heavy-weapons", ""]
 
 [[group.value]]
 name = "Thrown weapons"
+also_called = ["grenades", "molotovs", "satchel charges"]
 fields = ["player.0.weapon.8.type", "player.0.weapon.8.ammo"]
 names = ["thrown-weapons", ""]
 
@@ -471,12 +482,14 @@ name = "Time and weather"
 
 [[group.value]]
 name = "Hour"
+also_called = ["clock", "time"]
 field = "header.hour"
 min = 0
 max = 23
 
 [[group.value]]
 name = "Minute"
+also_called = ["clock", "time"]
 field = "header.minute"
 min = 0
 max = 59
@@ -509,11 +522,13 @@ name = "Rewards and extras"
 
 [[group.value]]
 name = "Never gets tired"
+also_called = ["run without limit"]
 note = "The reward for burglaries."
 field = "player_info.infinite_run"
 
 [[group.value]]
 name = "Cannot be set on fire"
+also_called = ["fireproof"]
 note = "The reward of the firefighter missions."
 field = "player_info.fireproof"
 
@@ -534,6 +549,7 @@ field = "header.prostitutes_pay"
 
 [[group.value]]
 name = "Free resprays"
+also_called = ["Pay 'n' Spray"]
 note = "The spray shops take no money."
 field = "garage.free_resprays"
 names = "yes-no"
@@ -594,6 +610,7 @@ field = "stats.int.16"
 
 [[group.value]]
 name = "People wasted"
+also_called = ["kills"]
 field = "stats.int.1"
 
 [[group.value]]

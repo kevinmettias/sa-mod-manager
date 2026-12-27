@@ -256,6 +256,10 @@ pub struct AnnotatedLayout
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checksum: Option<AnnotatedChecksum>,
     pub unmapped_ranges: Vec<ByteRange>,
+    /// Every value of the save is a field here. Where the package reads saves with
+    /// a module of its own, that knows more of them than the layout describes.
+    #[serde(skip)]
+    pub lists_every_field: bool,
 }
 
 /// Told wherever something is read from a save that does not match its checksum.

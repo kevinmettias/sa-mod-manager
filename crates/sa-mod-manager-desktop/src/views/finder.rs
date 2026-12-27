@@ -1,9 +1,9 @@
 //! One search over everything: the pages and commands, the checklist and its
-//! places on the map, the mods, the profiles and the games. Ctrl+K opens it over
-//! any page.
+//! places on the map, the values of the save, the mods, the profiles and the
+//! games. Ctrl+K opens it over any page.
 
 use eframe::egui::{self, Align, Align2, CornerRadius, Key, Layout, Margin, Modifiers, Rect, Sense, Stroke, Vec2, pos2, vec2};
-use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_library};
+use self::findable::{Command, Entry, Found, Goal, Kind, MOST_RECENT, Sign, find, of_checklist, of_library, of_save};
 use self::matching::{found_letters, plain};
 use super::cards::overline;
 use super::completion_tab::map_link;
@@ -13,7 +13,8 @@ use super::mod_tile::paint_mod_tile;
 use super::navigation::{page_look, shortcut_of};
 use crate::state::UiTab;
 use crate::theme::{self, colors};
-use crate::window::{ChecklistFilter, ChecklistGrouping, LibrarySide, ManagerWindow};
+use crate::window::{ChecklistFilter, ChecklistGrouping, LibrarySide, ManagerWindow, SaveEditorTab, SavePlace};
+use std::path::PathBuf;
 
 mod findable;
 mod matching;
@@ -262,6 +263,7 @@ impl ManagerWindow
         if let Some(checklist) = &self.completion.checklist
         {
             entries.extend(of_checklist(checklist));
+            entries.extend(of_save(&checklist.named_values));
         }
         let in_profile = |id: &str| return self.state.mods.iter().any(|item| return item.in_selected_profile && item.config.id == id);
         entries.extend(of_library(&library, in_profile));
@@ -283,6 +285,13 @@ impl ManagerWindow
             entries.push(entry);
         }
         return entries;
+    }
+
+    /// The save whose values are found here.
+    fn save_of_checklist(&self) -> Option<(SavePlace, PathBuf)>
+    {
+        let save = &self.completion.checklist.as_ref()?.save;
+        return Some((save.place.clone(), save.path.clone()));
     }
 
     fn findable_commands(&self) -> Vec<Entry>
@@ -348,6 +357,22 @@ impl ManagerWindow
                 self.list_in_checklist(String::new());
                 self.completion.expanded.clear();
                 self.completion.expanded.insert(category);
+            }
+            Goal::Value(address) =>
+            {
+                if let Some((place, shown)) = self.save_of_checklist()
+                {
+                    self.open_save_editor_on(&place, &shown, &address);
+                }
+            }
+            Goal::List(Kind::Value) =>
+            {
+                if let Some((place, shown)) = self.save_of_checklist()
+                {
+                    self.open_save_editor_for(&place, &shown);
+                    self.save_editor.tab = SaveEditorTab::Named;
+                    self.save_editor.named_search = self.finder.search.trim().to_string();
+                }
             }
             Goal::Place { name, is_region } if lists =>
             {
@@ -432,9 +457,11 @@ impl ManagerWindow
         let edge = theme::mixed(colors.line, colors.accent, near * 0.6);
         ui.painter().rect(area, CornerRadius::same(theme::CONTROL_CORNER), fill, Stroke::new(1.0_f32, edge), egui::StrokeKind::Inside);
         Icon::Search.paint(ui.painter(), pos2(area.left() + 17.0, area.center().y), 15.0, colors.muted);
-        let font = egui::FontId::proportional(theme::BODY_SIZE);
-        ui.painter().text(pos2(area.left() + 32.0, area.center().y), Align2::LEFT_CENTER, "Search everything", font, colors.muted);
-        key_cap(ui, pos2(area.right() - 7.0, area.center().y), "Ctrl+K");
+        let cap = key_cap(ui, pos2(area.right() - 7.0, area.center().y), "Ctrl+K");
+        let words = |text: &str| return ui.painter().layout_no_wrap(text.to_string(), egui::FontId::proportional(theme::BODY_SIZE), colors.muted);
+        let (start, whole) = (area.left() + 32.0, words("Search everything"));
+        let line = if start + whole.size().x + 8.0 <= cap.left() { whole } else { words("Search") };
+        ui.painter().galley(pos2(start, area.center().y - line.size().y / 2.0), line, colors.muted);
         if response.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && self.can_find()
         {
             self.open_finder();
@@ -450,6 +477,7 @@ fn with_lists(mut found: Vec<Found>) -> Vec<Found>
         let (icon, place) = match kind.kind
         {
             Kind::Item | Kind::Category => (Icon::Completion, "in the checklist"),
+            Kind::Value => (Icon::Edit, "in the save editor"),
             Kind::Mod => (Icon::Library, "in the library"),
             Kind::Recent | Kind::Page | Kind::Command | Kind::Place | Kind::Profile | Kind::Game => continue,
         };

@@ -76,7 +76,7 @@ categories and items of the checklist, its cities and districts, the mods, the p
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
 checklist instead. Without a word typed, the search offers what you opened with it last.
 
-- **Saves:** the save editor opens on what most people look for, by name: money, health, skills, weapons and
+- **Saves:** the save editor opens on what most people look for, by name, and Ctrl+K finds each of them: money, health, skills, weapons and
   ammunition, friends, the clock. "All fields" has every known field of the save. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields

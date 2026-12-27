@@ -2,6 +2,7 @@
 //! and what the package's layout says about the fields of a built-in reader.
 
 use super::super::super::window::{ManagerWindow, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace};
+use super::named_values::held;
 use super::{AppError, BTreeMap, package_details, resolve};
 use crate::capabilities::progress::{FieldItem, ItemFields, items_label, record_of};
 use crate::capabilities::save_layout::Transfer;
@@ -117,6 +118,19 @@ impl ManagerWindow
     {
         self.open_save_editor_for(place, shown);
         self.show_item_in_editor(wanted.category, wanted.id);
+    }
+
+    /// Open the Save Editor on one of the values that have a name.
+    pub(in crate::views) fn open_save_editor_on(&mut self, place: &SavePlace, shown: &Path, address: &str)
+    {
+        self.open_save_editor_for(place, shown);
+        let Some(loaded) = self.save_editor.loaded.as_ref().filter(|_| return self.save_editor.waiting.is_none()) else
+        {
+            return;
+        };
+        let named = loaded.sheet.value_at(address).map(|value| return value.title(|address| return held(loaded, address)).to_string());
+        self.save_editor.named_search = named.unwrap_or_default();
+        self.save_editor.tab = SaveEditorTab::Named;
     }
 
     /// List only the record that holds one checklist item of the opened save.

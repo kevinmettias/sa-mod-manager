@@ -14,6 +14,7 @@ name = "Player"
 
 [[group.value]]
 name = "Money"
+also_called = ["cash"]
 unit = "$"
 field = "player.money"
 also = ["player.shown_money"]
@@ -65,6 +66,7 @@ fn a_record_is_called_by_what_it_holds_and_found_by_that_name()
     };
     assert_eq!(names(&sheet.matching("pist", holding("22"))), ["Weapon 1"]);
     assert_eq!(names(&sheet.matching(" weapons ", holding("22"))), ["Weapon 1", "Fists"], "the name of a group stands for all of it");
+    assert_eq!(names(&sheet.matching("Cash", holding("22"))), ["Money"], "it has another name as well");
     assert_eq!(sheet.matching("nothing of it", holding("22")), SaveSheet::default());
 }
 
@@ -166,4 +168,20 @@ fn what_only_one_save_has_stands_in_its_group()
         .map(|one| return (one.either().map_or("", |value| return value.name.as_str()), one.ours.as_ref().map(|value| return value.told.as_str())))
         .collect();
     assert_eq!(lines, [("Pistols, Ammo", Some("200")), ("Pistols, Weapon", None), ("Money", None)]);
+}
+
+#[test]
+fn what_only_the_reader_of_a_game_knows_is_named_without_a_value()
+{
+    let sheet = parse_save_sheet(SHEET).expect("the sheet");
+    let layout = |route: &str| {
+        let text = format!("[[format]]\nid = \"demo\"\nmatch = {{ size = 4 }}\nendian = \"little\"\n{route}\n[[format.field]]\npath = \"player.money\"\nat = 0\ntype = \"u32\"\n");
+        let layout = crate::parse_save_layout(&text).expect("the layout");
+        return layout.match_file("demo.sav", 4).expect("the format fits").interpret(&[7, 0, 0, 0]).expect("the save reads");
+    };
+    let told = |route: &str| return sheet.told_in(&layout(route)).into_iter().map(|value| return (value.name, value.told)).collect::<Vec<_>>();
+    assert_eq!(told("route = true"), [("Money".to_string(), "7 $".to_string())]);
+    let with_the_rest = told("");
+    assert!(with_the_rest.contains(&("Money".to_string(), "7 $".to_string())));
+    assert!(with_the_rest.contains(&("Pistols, Ammo".to_string(), String::new())), "{with_the_rest:?}");
 }

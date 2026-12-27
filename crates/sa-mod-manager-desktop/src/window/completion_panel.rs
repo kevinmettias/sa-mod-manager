@@ -14,6 +14,7 @@ pub(crate) use crate::capabilities::progress::KnownPlace;
 use crate::capabilities::progress::{
     ManualMarks, PlacedItems, ProgressReport, SaveChecklist, SaveToCheck, load_checklist, unmarkable_items,
 };
+use crate::capabilities::save_sheet::{ToldValue, sheet_of_package};
 use crate::capabilities::world_map::{ChecklistPlaces, ChecklistPlacesRequest, PlayerPlace};
 use crate::capabilities::world_map::model::load_map_layout;
 use crate::workspace::SaveReading;
@@ -38,6 +39,8 @@ pub(crate) struct Checklist
     /// Where each item is, category by category, once the game's files were read.
     pub(crate) places: Vec<Vec<Option<KnownPlace>>>,
     pub(crate) players: Vec<PlayerPlace>,
+    /// What the save editor shows first, by its name.
+    pub(crate) named_values: Vec<ToldValue>,
 }
 
 impl Checklist
@@ -63,6 +66,9 @@ impl Checklist
             .map(|package| return OnMap::of(&package.id, &request.install_root))
             .unwrap_or_default();
         let unmarkable = unmarkable_items(&data.progress, &data.annotated);
+        // Without the names of the package only the search is poorer.
+        let sheet = data.annotated.package.as_ref().and_then(|package| return sheet_of_package(&package.id).ok().flatten());
+        let named_values = sheet.map(|sheet| return sheet.told_in(&data.annotated)).unwrap_or_default();
         return Ok(Self {
             save: opened.label.with_doubt(report.save_doubt),
             report,
@@ -74,6 +80,7 @@ impl Checklist
             unmarkable,
             places: Vec::new(),
             players: Vec::new(),
+            named_values,
         });
     }
 
