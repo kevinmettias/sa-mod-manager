@@ -18,6 +18,7 @@ mod ground_overlays;
 mod hidden_list;
 mod hover_card;
 mod keys;
+mod land_around;
 mod lettering;
 mod mark_motion;
 mod marker_card;
@@ -98,6 +99,16 @@ enum MapAction
 
 impl ManagerWindow
 {
+    /// Read the map of the save that is shown, when it is not read yet.
+    fn follow_map(&mut self, context: &egui::Context)
+    {
+        let install_root = self.game_root();
+        self.map_panel.follow(context, &self.save_source, MapReading {
+            install_root: &install_root,
+            marks: &self.completion.marks,
+        });
+    }
+
     pub(crate) fn map_panel(&mut self, ui: &mut egui::Ui)
     {
         if self.package_notice(ui)
@@ -105,10 +116,7 @@ impl ManagerWindow
             return;
         }
         let install_root = self.game_root();
-        self.map_panel.follow(ui.ctx(), &self.save_source, MapReading {
-            install_root: &install_root,
-            marks: &self.completion.marks,
-        });
+        self.follow_map(ui.ctx());
         let map = self.map_panel.map.clone();
         self.save_picker(ui, &PickerStatus {
             shown: map.as_ref().map(|map| return &map.save),

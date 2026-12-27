@@ -7,7 +7,6 @@ use super::super::super::window::{Checklist, ManagerWindow};
 use super::super::cards::{card, heading, overline};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::progress_marks::{figure_ring, progress_bar, share_of};
-use super::super::save_picker::{origin_line, readable_name};
 use crate::capabilities::progress::{CategoryProgress, PartState};
 use crate::theme::{self, colors};
 
@@ -41,6 +40,9 @@ impl ManagerWindow
     {
         let root = self.game_root();
         self.completion.follow(ui.ctx(), &self.save_source, &root);
+        let name = self.completion.checklist.as_ref().map(|checklist| return self.name_of_shown(&checklist.save));
+        self.save_titles.read_wanted(ui.ctx(), &root);
+        let has_map_below = self.has_land_to_show();
         card(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 6.0;
             ui.horizontal(|ui| heading(ui, Icon::Completion, "Your progress"));
@@ -58,7 +60,7 @@ impl ManagerWindow
                 ui.add(egui::Label::new(theme::muted(ui, told)).wrap());
                 return;
             };
-            progress_figures(ui, checklist);
+            progress_figures(ui, checklist, &name.unwrap_or_default());
             next_missions(ui, checklist);
             unfinished(ui, checklist);
             ui.add_space(6.0);
@@ -67,7 +69,7 @@ impl ManagerWindow
                 {
                     self.tab = UiTab::Completion;
                 }
-                if labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
+                if !has_map_below && labeled_button(ui, Icon::Map, "Open the map", Weight::Plain).clicked()
                 {
                     self.tab = UiTab::Map;
                 }
@@ -76,7 +78,7 @@ impl ManagerWindow
     }
 }
 
-fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist)
+fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist, save_name: &str)
 {
     let report = &checklist.report;
     let done: usize = report.categories.iter().map(|category| return category.done).sum();
@@ -96,9 +98,7 @@ fn progress_figures(ui: &mut egui::Ui, checklist: &Checklist)
             {
                 ui.label(theme::muted(ui, format!("The game itself says {text}%")));
             }
-            let file = checklist.save.file_name();
-            let name = readable_name(&file).map_or_else(|| return origin_line(&checklist.save), str::to_string);
-            ui.add(egui::Label::new(theme::muted(ui, name)).truncate()).on_hover_text(checklist.save.place.describe());
+            ui.add(egui::Label::new(theme::muted(ui, save_name)).truncate()).on_hover_text(checklist.save.place.describe());
         });
     });
 }

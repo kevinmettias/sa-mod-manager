@@ -10,7 +10,6 @@ pub struct InfrastructureItem
     pub label: String,
     pub relative: String,
     pub present: bool,
-    pub is_game_executable: bool,
     pub(crate) provider_files: Vec<String>,
     pub requirement: Option<String>,
     pub(crate) from_settings: bool,
@@ -21,26 +20,20 @@ pub struct InfrastructureItem
     pub(crate) runtime_kind: Option<String>,
 }
 
-fn infrastructure_item(
-    game_root: &Path,
-    executable_names: &[String],
-    label: &str,
-    relative: &str,
-) -> InfrastructureItem
+/// Whether a program of the game is in this folder. Every package names them for
+/// finding the game; only some list what else their game needs to run mods.
+pub fn has_game_program(game_root: &Path) -> bool
 {
-    let executable = relative
-        .rsplit(['/', '\\'])
-        .next()
-        .is_some_and(|name| {
-            executable_names
-                .iter()
-                .any(|known| known.eq_ignore_ascii_case(name))
-        });
+    let programs = crate::game::GameContext::resolve(game_root).package_executables();
+    return programs.iter().any(|program| return game_root.join(program).is_file());
+}
+
+fn infrastructure_item(game_root: &Path, label: &str, relative: &str) -> InfrastructureItem
+{
     return InfrastructureItem {
         label: label.to_string(),
         relative: relative.to_string(),
         present: game_root.join(relative).exists(),
-        is_game_executable: executable,
         provider_files: Vec::new(),
         requirement: None,
         from_settings: false,
@@ -66,7 +59,6 @@ fn runtime_item(
         label: runtime.name.clone(),
         present: installed.is_some(),
         relative: installed.unwrap_or_else(|| runtime.library.clone()),
-        is_game_executable: false,
         provider_files: Vec::new(),
         requirement: Some(format!(
             "Mods in {}/ load only with {} ({}).",
@@ -98,14 +90,13 @@ pub(crate) fn runtime_library_folders(
 pub fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
 {
     let context = crate::game::GameContext::resolve(game_root);
-    let executable_names = context.package_executables();
     let mut items = Vec::new();
     if let Some(spec) = context.infrastructure_spec()
     {
         for check in &spec.checks
         {
             let mut item =
-                infrastructure_item(game_root, &executable_names, &check.label, &check.path);
+                infrastructure_item(game_root, &check.label, &check.path);
             item.missing_severity = check.missing_severity.map(|severity| severity.id().to_string());
             items.push(item);
         }
@@ -120,7 +111,6 @@ pub fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
                 label: loader.label.clone(),
                 relative: relative.to_string(),
                 present: installed.is_some(),
-                is_game_executable: false,
                 provider_files: loader.provider_files.clone(),
                 requirement: Some(loader.requirement.clone()),
                 from_settings: false,
@@ -144,7 +134,7 @@ pub fn inspect_infrastructure(game_root: &Path) -> Vec<InfrastructureItem>
     for (label, relative) in crate::settings::extra_infrastructure_checks()
     {
         let mut item =
-            infrastructure_item(game_root, &executable_names, label, relative);
+            infrastructure_item(game_root, label, relative);
         item.from_settings = true;
         items.push(item);
     }
@@ -212,19 +202,24 @@ mod tests
         assert_eq!(by_relative("modloader"), Some(true));
         assert_eq!(by_relative("modloader.asi"), Some(false));
         assert_eq!(by_relative("CLEO"), Some(false));
-        let by_relative_item = |relative: &str| {
-            items.iter().find(|item| item.relative == relative)
-        };
-        assert!(
-            by_relative_item("gta_sa.exe").is_some_and(|item| item.is_game_executable),
-            "the package-declared game executable is identified without matching its display label"
-        );
-        assert!(
-            !by_relative_item("modloader").is_some_and(|item| item.is_game_executable),
-            "a loader folder is not the game executable"
-        );
 
         fs::remove_dir_all(&root).expect("remove the test fixture");
+    }
+
+    #[test]
+    fn a_game_without_a_runtime_checklist_is_found_by_its_program()
+    {
+        // GTA IV and Saints Row 2 list no loaders. The Overview looked for the
+        // game among those and said that it was not in its own folder.
+        for program in ["GTAIV.exe", "SR2_pc.exe", "gta_sa.exe"]
+        {
+            let root = env::temp_dir().join(format!("sa-mod-manager-program-{program}-{}-{}", std::process::id(), unix_now()));
+            fs::create_dir_all(&root).expect("create the game folder");
+            assert!(!has_game_program(&root), "an empty folder has no {program}");
+            fs::write(root.join(program), b"exe").expect("write the program");
+            assert!(has_game_program(&root), "{program} is there");
+            fs::remove_dir_all(&root).expect("remove the test fixture");
+        }
     }
 
     #[test]

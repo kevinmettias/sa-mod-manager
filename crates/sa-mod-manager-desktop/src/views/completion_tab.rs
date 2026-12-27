@@ -8,11 +8,12 @@ use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
 use self::next_card::{Narrowed, next_card};
+pub(super) use self::next_card::nearest_of_each_kind;
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
 use self::sections::{SectionHead, When, sections_by_distance, sections_of};
 use super::super::state::UiTab;
 use super::super::theme;
-use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
+use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, MarkerKey, SincePanelState, Wish};
 use super::cards::{CARD_GAP, card_frame};
 use super::compact_text::{as_sentence, distance_in_words};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
@@ -102,6 +103,8 @@ enum ChecklistAction
     ListRegion(WantedList),
     /// Open the map on the region that is listed.
     ShowRegionOnMap,
+    /// The pointer is on this item: a map beside the list shows where it is.
+    Point(MarkerKey),
     /// List what can be done now by its distance.
     ListNearest,
     /// Open the map with a way through what can be done now.
@@ -156,6 +159,7 @@ impl ManagerWindow
                 self.plan_route_through_the_rest(checklist.report.story.is_some());
             }
             Some(ChecklistAction::ShowOnMap { category, item }) => self.open_map_marker(map_link(&checklist, &category, &item)),
+            Some(ChecklistAction::Point(marker)) => self.map_panel.pointed = Some(marker),
             _ => {}
         }
         self.completion.checklist = Some(checklist);
@@ -346,6 +350,8 @@ impl ManagerWindow
                 self.map_panel.fit_wanted = true;
                 self.tab = UiTab::Map;
             }
+            // There is no map on this page.
+            Some(ChecklistAction::Point(_)) => {}
             Some(ChecklistAction::ListNearest) => self.list_nearest(),
             Some(ChecklistAction::PlanRoute) =>
             {

@@ -89,6 +89,28 @@ impl ManagerWindow
         return OfferedSave { title, ..save };
     }
 
+    /// What the game calls the save that a page shows and when it was written,
+    /// or as much of that as is known.
+    pub(super) fn name_of_shown(&self, shown: &SaveLabel) -> String
+    {
+        let file = shown.file_name();
+        let known = readable_name(&file).map_or_else(|| return origin_line(shown), str::to_string);
+        let Some(save) = self.offered(&shown.place) else
+        {
+            return known;
+        };
+        let title = self.save_titles.of(&save.place, save.unix).and_then(|title| return title.name.clone());
+        let name = title.unwrap_or(known);
+        return if save.unix == 0 { name } else { format!("{name} \u{b7} {}", ago(save.unix)) };
+    }
+
+    /// The save at this place, if it is one that the picker lists.
+    fn offered(&self, place: &SavePlace) -> Option<OfferedSave>
+    {
+        let set_saves = self.set_saves().map(|(_, saves)| return saves).unwrap_or_default();
+        return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
+    }
+
     /// The saves in the game's own folder.
     fn folder_saves(&self) -> Vec<OfferedSave>
     {
@@ -121,10 +143,7 @@ impl ManagerWindow
     {
         let mut choice = None;
         let shown_place = self.save_source.picked().or(status.shown.map(|save| return &save.place));
-        let offered = shown_place.and_then(|place| {
-            let set_saves = self.set_saves().map(|(_, saves)| return saves).unwrap_or_default();
-            return self.folder_saves().into_iter().chain(set_saves).find(|save| return save.place == *place);
-        });
+        let offered = shown_place.and_then(|place| return self.offered(place));
         let offered = offered.map(|save| return self.titled(save));
         ui.horizontal(|ui| {
             let name = offered.as_ref().map_or_else(|| return picked_text(self.save_source.picked(), status.shown), |save| {

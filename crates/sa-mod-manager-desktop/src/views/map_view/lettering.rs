@@ -175,11 +175,27 @@ pub(super) fn draw_district_names(
     }
 }
 
+fn note_galley(painter: &egui::Painter, text: &str) -> std::sync::Arc<egui::Galley>
+{
+    return painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, painter.clip_rect().width() * 0.6);
+}
+
+fn plate_of(galley: &egui::Galley) -> egui::Vec2
+{
+    return vec2(galley.size().x + 20.0, galley.size().y + 11.0);
+}
+
+/// The room that [`note`] takes for this text.
+pub(super) fn note_size(painter: &egui::Painter, text: &str) -> egui::Vec2
+{
+    return plate_of(&note_galley(painter, text));
+}
+
 /// Text on a dark plate.
 pub(super) fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str) -> Rect
 {
-    let galley = painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, painter.clip_rect().width() * 0.6);
-    let area = anchor.anchor_size(position, vec2(galley.size().x + 20.0, galley.size().y + 11.0));
+    let galley = note_galley(painter, text);
+    let area = anchor.anchor_size(position, plate_of(&galley));
     painter.rect(area, 7.0, PLATE, Stroke::new(1.0_f32, PLATE_EDGE), egui::StrokeKind::Inside);
     painter.galley(pos2(area.left() + 10.0, area.top() + 5.5), galley, PLATE_TEXT);
     return area;

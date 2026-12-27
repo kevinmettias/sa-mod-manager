@@ -6,7 +6,7 @@ use super::super::super::state::UiTab;
 use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::moments::ago;
-use super::{enabled_profile_count, has_cleanable_pending_run, is_game_executable_present};
+use super::{enabled_profile_count, has_cleanable_pending_run};
 use crate::theme::{self, colors};
 
 const TILE_SIDE: f32 = 52.0;
@@ -58,7 +58,7 @@ fn next_step(window: &ManagerWindow) -> NextStep
             other: Some((Icon::Play, "Look at the runs", UiTab::Run)),
         };
     }
-    if !is_game_executable_present(window)
+    if !window.state.has_game_program
     {
         return NextStep {
             icon: Icon::Game,

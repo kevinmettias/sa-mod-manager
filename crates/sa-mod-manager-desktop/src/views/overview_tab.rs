@@ -24,6 +24,9 @@ impl ManagerWindow
     pub(crate) fn home_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
+        let top = ui.cursor().top();
+        // The list says anew what the pointer is on.
+        self.map_panel.pointed = None;
         ui.label(theme::strong(ui, "Overview", theme::TITLE_SIZE));
         self.next_step_card(ui);
         let progress = |share: f32| return PageColumn::new(share, |window, ui| window.progress_card(ui));
@@ -38,17 +41,15 @@ impl ManagerWindow
         {
             columns_from(LEAST_OF_TWO, ui, self, [progress(0.42), state(0.58)]);
         }
+        // Measured from the top of the page, so that scrolling changes nothing.
+        let used = ui.cursor().top() - top;
+        self.land_around(ui, ui.clip_rect().height() - used, MOST_KINDS);
     }
 }
 
 pub(super) fn has_cleanable_pending_run(ui_state: &ManagerWindow) -> bool
 {
     return ui_state.pending_runs.iter().any(|record| return record.status != PendingRunStatus::Running);
-}
-
-pub(super) fn is_game_executable_present(ui_state: &ManagerWindow) -> bool
-{
-    return ui_state.state.infrastructure.iter().any(|item| return item.present && item.is_game_executable);
 }
 
 #[derive(Clone, Copy)]

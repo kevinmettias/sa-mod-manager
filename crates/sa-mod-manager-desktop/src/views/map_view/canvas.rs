@@ -293,7 +293,7 @@ fn move_camera(ui: &egui::Ui, panel: &mut MapPanelState, response: &egui::Respon
     }
 }
 
-fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
+pub(super) fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<MapPicture>, look: MapLook, placed: Rect)
 {
     let context = painter.ctx();
     let sharpness = context.pixels_per_point();
@@ -341,7 +341,7 @@ fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<
 
 /// Mark where the player was when the game was saved. Returns what to say about
 /// the one under the pointer, and where.
-fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: Option<Pos2>) -> Option<(Pos2, String)>
+pub(super) fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: Option<Pos2>) -> Option<(Pos2, String)>
 {
     let mut hinted = None;
     // The one who is played comes first in the list, and is drawn over the others.

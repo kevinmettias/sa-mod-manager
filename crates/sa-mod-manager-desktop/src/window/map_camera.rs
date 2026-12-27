@@ -2,7 +2,7 @@
 //! its middle. Both are independent of the window's size, so resizing keeps
 //! the place in view.
 
-use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
+use eframe::egui::{Pos2, Rangef, Rect, Vec2, pos2, vec2};
 
 /// The whole map fits the canvas.
 const WHOLE_MAP: f32 = 1.0;
@@ -19,6 +19,9 @@ const PART_SHARE: f32 = 0.85;
 
 /// The same for all the land there is: around it is only the sea.
 const LAND_SHARE: f32 = 0.95;
+
+/// How much of the canvas the sea beyond the shore may take.
+const SHORE_SHARE: f32 = 0.03;
 
 const MIDDLE: Pos2 = pos2(0.5, 0.5);
 
@@ -103,6 +106,23 @@ impl MapCamera
             return Self::default();
         }
         return Self { zoom, center: land.center().clamp(pos2(0.0, 0.0), pos2(1.0, 1.0)) };
+    }
+
+    /// The same view slid over the land, as far as there is some beside it: the
+    /// open sea says nothing. What it showed of the land stays in sight.
+    pub(crate) fn slid_over(self, canvas: Rect, picture: Vec2, land: Rect) -> Self
+    {
+        let whole = self.placed(canvas, picture).size();
+        let along = |center: f32, seen: f32, land: Rangef| {
+            let shore = seen * SHORE_SHARE;
+            let (least, most) = (land.min - shore + seen / 2.0, land.max + shore - seen / 2.0);
+            return if least < most { center.clamp(least, most) } else { land.center() };
+        };
+        let center = pos2(
+            along(self.center.x, canvas.width() / whole.x, land.x_range()),
+            along(self.center.y, canvas.height() / whole.y, land.y_range()),
+        );
+        return Self { zoom: self.zoom, center };
     }
 
     /// The middle of the canvas always stays on the picture, so the map cannot
@@ -216,6 +236,22 @@ mod tests
     fn assert_near(left: Pos2, right: Pos2)
     {
         assert!(left.distance(right) < 0.01, "{left:?} is not {right:?}");
+    }
+
+    #[test]
+    fn a_view_at_the_shore_slides_over_the_land_with_its_place_still_in_sight()
+    {
+        let land = Rect::from_min_max(pos2(0.1, 0.1), pos2(0.9, 0.9));
+        let harbour = pos2(0.88, 0.5);
+        let at_harbour = MapCamera { zoom: 6.0, center: harbour };
+        let slid = at_harbour.slid_over(CANVAS, PICTURE, land);
+        let placed = slid.placed(CANVAS, PICTURE);
+        let shore = placed.lerp_inside(vec2(land.max.x, 0.5)).x;
+        assert!(CANVAS.right() - shore < CANVAS.width() * 0.04, "the shore is at {shore}, next to the edge of the canvas");
+        assert!(CANVAS.contains(placed.lerp_inside(harbour.to_vec2())));
+        assert!((slid.zoom - at_harbour.zoom).abs() < 0.001 && (slid.center.y - 0.5).abs() < 0.001);
+        let inland = MapCamera { zoom: 6.0, center: MIDDLE };
+        assert_eq!(inland.slid_over(CANVAS, PICTURE, land), inland);
     }
 
     #[test]

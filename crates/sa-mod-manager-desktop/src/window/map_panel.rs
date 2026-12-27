@@ -113,6 +113,20 @@ pub(crate) struct ShownMap
 
 impl ShownMap
 {
+    /// This part of the picture with the land around it, no closer than
+    /// `closest`, or all of the land.
+    pub(crate) fn view_around(&self, canvas: egui::Rect, part: Option<egui::Rect>, closest: f32) -> Option<MapCamera>
+    {
+        let picture = self.picture_size()?;
+        let Some(part) = part else
+        {
+            return Some(MapCamera::on_land(canvas, picture, self.land));
+        };
+        let mut camera = MapCamera::default();
+        camera.show_part(canvas, picture, part, closest);
+        return Some(camera.slid_over(canvas, picture, self.land));
+    }
+
     pub(crate) fn picture_size(&self) -> Option<egui::Vec2>
     {
         let [width, height] = self.picture.as_ref()?.size();

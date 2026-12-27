@@ -219,7 +219,7 @@ pub(crate) use game_version::detect_game_version;
 pub use gc::{DEFAULT_GC_KEEP, GcOptions, run_gc, run_gc_with};
 pub use gc::GcReport;
 pub use infrastructure::{
-    infrastructure_provider_files, infrastructure_requirement, inspect_infrastructure,
+    infrastructure_provider_files, infrastructure_requirement, has_game_program, inspect_infrastructure,
 };
 pub use import::{
     ImportRequest, OptionSelection, RootRefresh, import_package_with_options,

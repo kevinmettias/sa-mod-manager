@@ -105,6 +105,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files. It opens with the land as large as the window has room for; "0" goes back to that.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
+  The Overview has a picture of the map around the save, with the places of "Next up" on it by name; a click on
+  one opens the map there.
   Where the list beside the map has room, "Next up" under the categories names the nearest place of each
   kind, and how far away it is where the package knows that, out of what the filters and the shown
   categories leave.

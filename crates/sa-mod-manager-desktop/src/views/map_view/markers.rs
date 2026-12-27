@@ -290,7 +290,7 @@ impl Marks
 const FADED: f32 = 0.28;
 
 /// How much a mark grows under the pointer, in points.
-const HOVER_GROWTH: f32 = 2.5;
+pub(super) const HOVER_GROWTH: f32 = 2.5;
 
 /// About the room that the name of a person takes under a marker.
 const PERSON_ROOM: Vec2 = vec2(64.0, 17.0);
@@ -496,7 +496,7 @@ fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: 
     }
 }
 
-fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
+pub(super) fn draw_marker(painter: &egui::Painter, map: &ShownMap, marker: &MapMarker, point: Pos2, radius: f32)
 {
     if let Some(ring) = ending_ring(marker)
     {

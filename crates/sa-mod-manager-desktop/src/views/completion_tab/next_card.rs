@@ -11,7 +11,7 @@ use super::super::fact_table::{HINT_WIDTH, fact_table};
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::state_marks::{CategoryLook, availability_color};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping};
+use super::super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, MarkerKey};
 
 const ROW_HEIGHT: f32 = 44.0;
 const TILE_SIDE: f32 = 28.0;
@@ -47,8 +47,8 @@ fn first_of_each_kind(items: &[ListedItem]) -> Vec<NextItem<'_>>
     return firsts;
 }
 
-/// The card with so many kinds at most; nothing while no place of an item is known.
-pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
+/// Everything that can be done now, the nearest first.
+fn nearest_first(checklist: &Checklist, narrowed: Narrowed<'_>) -> Option<Vec<ListedItem>>
 {
     let request = ListingRequest {
         grouping: ChecklistGrouping::Nearest,
@@ -57,13 +57,28 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         region: narrowed.region,
         search: "",
     };
-    let nearest = listed_groups(checklist, &request).pop()?;
-    let kinds = first_of_each_kind(&nearest.items);
+    return listed_groups(checklist, &request).pop().map(|group| return group.items);
+}
+
+/// What the card lists with so many kinds at most, for a map to mark.
+pub(in super::super) fn nearest_of_each_kind(checklist: &Checklist, most: usize) -> Vec<MarkerKey>
+{
+    let everywhere = Narrowed { counted_only: false, region: None };
+    let items = nearest_first(checklist, everywhere).unwrap_or_default();
+    let kinds = first_of_each_kind(&items).into_iter().take(most);
+    return kinds.map(|next| return MarkerKey { category: next.item.category_id.clone(), item: next.item.id.clone() }).collect();
+}
+
+/// The card with so many kinds at most; nothing while no place of an item is known.
+pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narrowed<'_>, most: usize) -> Option<ChecklistAction>
+{
+    let nearest = nearest_first(checklist, narrowed)?;
+    let kinds = first_of_each_kind(&nearest);
     if kinds.is_empty()
     {
         return None;
     }
-    let all = nearest.items.len();
+    let all = nearest.len();
     let mut action = None;
     card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
@@ -82,9 +97,15 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
         ui.label(theme::muted(ui, format!("Nearest of its kind to {from}")));
         for next in kinds.iter().take(most)
         {
-            if next_row(ui, checklist, next)
+            let row = next_row(ui, checklist, next);
+            let (category, item) = (next.item.category_id.clone(), next.item.id.clone());
+            if row.clicked()
             {
-                action = Some(ChecklistAction::ShowOnMap { category: next.item.category_id.clone(), item: next.item.id.clone() });
+                action = Some(ChecklistAction::ShowOnMap { category, item });
+            }
+            else if row.hovered()
+            {
+                action.get_or_insert(ChecklistAction::Point(MarkerKey { category, item }));
             }
         }
         ui.add_space(4.0);
@@ -97,15 +118,15 @@ pub(super) fn next_card(ui: &mut egui::Ui, checklist: &Checklist, narrowed: Narr
     return action;
 }
 
-/// One kind with its nearest item. Returns whether it was clicked.
-fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> bool
+/// One kind with its nearest item.
+fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> egui::Response
 {
     let item = next.item;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| return egui::WidgetInfo::labeled(egui::WidgetType::Button, true, format!("{}: show on the map", item.name)));
     if !ui.is_rect_visible(row)
     {
-        return response.clicked();
+        return response;
     }
     let colors = colors(ui);
     // The rows reach a little beyond the words above them, so that the words stand in one line.
@@ -161,7 +182,7 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> bo
     painter.galley(pos2(left, row.center().y + 1.0), below, colors.muted);
     painter.galley(pos2(right, row.center().y - 3.0 - distance.size().y), distance, colors.muted);
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let response = response.on_hover_ui(|ui| {
+    return response.on_hover_ui(|ui| {
         ui.set_width(HINT_WIDTH);
         ui.label(theme::strong(ui, &item.name, theme::BODY_SIZE));
         if let Some(standing) = item.standing.as_ref().filter(|standing| return standing.says_more())
@@ -170,7 +191,6 @@ fn next_row(ui: &mut egui::Ui, checklist: &Checklist, next: &NextItem<'_>) -> bo
         }
         ui.label(theme::muted(ui, "Click to see it on the map"));
     });
-    return response.clicked();
 }
 
 #[cfg(test)]

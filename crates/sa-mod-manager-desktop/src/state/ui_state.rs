@@ -10,4 +10,6 @@ pub(crate) struct UiState
     pub(crate) selected_profile: Option<ProfileJson>,
     pub mods: Vec<ModConfigItem>,
     pub infrastructure: Vec<InfrastructureItem>,
+    /// Whether a program of the game is in its folder.
+    pub(crate) has_game_program: bool,
 }
