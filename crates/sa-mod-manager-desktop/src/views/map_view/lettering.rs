@@ -86,9 +86,9 @@ const NAME_REACH: f32 = 0.4;
 const MOST_COVERED: f32 = 0.004;
 const MOST_COVERED_REGION: f32 = 0.35;
 
-const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
-const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
-const PLATE_TEXT: Color32 = Color32::from_rgb(232, 237, 244);
+pub(super) const PLATE: Color32 = Color32::from_rgba_premultiplied(17, 21, 28, 225);
+pub(super) const PLATE_EDGE: Color32 = Color32::from_rgb(58, 68, 82);
+pub(super) const PLATE_TEXT: Color32 = Color32::from_rgb(232, 237, 244);
 
 /// The room a name keeps from the edge of the map and from a plate.
 const PLATE_ROOM: f32 = 6.0;

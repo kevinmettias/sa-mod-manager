@@ -158,7 +158,7 @@ pub(super) fn draw_closed_labels(painter: &egui::Painter, shapes: &[ClosedShape]
 }
 
 /// What stands on the map: `San Fierro is closed until “The Green Sabre”`.
-fn label_of(area: &ClosedArea) -> String
+pub(super) fn label_of(area: &ClosedArea) -> String
 {
     return match area.danger
     {

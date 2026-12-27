@@ -6,7 +6,7 @@ use super::MapAction;
 use super::area_boundary::{boundary_note, draw_boundary};
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels, barrier_marks};
 use super::floating_windows::WindowsOverMap;
-use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
+use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend};
 use super::hover_card::{bubble_hint, hint_at_mark, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{NameChoice, Obstacles, draw_district_names, note, note_plate, note_within};
@@ -21,6 +21,9 @@ use super::super::super::theme::colors;
 use super::super::super::window::{MapCamera, MapLook, MapPanelState, MapPicture, MarkerKey, ShownMap, TILE_SIDE};
 use std::sync::Arc;
 use crate::capabilities::world_map::PlayerPlace;
+
+mod place_note;
+use self::place_note::place_note;
 
 /// Zoom per point the wheel scrolls.
 const WHEEL_ZOOM: f32 = 0.0025;
@@ -182,7 +185,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     if let Some(place) = pointer.and_then(|pointer| return map.world_at(picture_point(placed, pointer)))
     {
-        place_note(&painter, panel, map, canvas, place);
+        place_note(&painter, panel, map, canvas, place, legend.as_ref().map(|legend| return legend.plate));
     }
     if let Some((point, text)) = player
     {
@@ -273,26 +276,6 @@ fn hover_text(response: &egui::Response, panel: &MapPanelState, map: &ShownMap, 
         {
             response.on_hover_cursor(egui::CursorIcon::PointingHand);
         }
-    }
-}
-
-/// Where the pointer is in the game's world, in the lower left corner.
-fn place_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect, place: [f64; 2])
-{
-    let [x, y] = place;
-    let corner = pos2(canvas.left() + OVERLAY_MARGIN, canvas.bottom() - OVERLAY_MARGIN);
-    let text = match map.model.district_at(place)
-    {
-        Some(district) => format!("{district}   {x:.0}, {y:.0}"),
-        None => format!("{x:.0}, {y:.0}"),
-    };
-    let mut plate = note(painter, corner, Align2::LEFT_BOTTOM, &text);
-    let turf = if panel.turf_hidden { None } else { turf_note(map, place) };
-    let closed = map.model.closed_at(place);
-    let closed = closed.map(|area| return format!("{} {}: {}", area.name, area.end_in_words(), area.effect_in_words()));
-    for text in turf.into_iter().chain(closed)
-    {
-        plate = note(painter, pos2(plate.left(), plate.top() - 6.0), Align2::LEFT_BOTTOM, &text);
     }
 }
 

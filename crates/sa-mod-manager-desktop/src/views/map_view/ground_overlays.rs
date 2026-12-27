@@ -213,16 +213,16 @@ pub(super) fn draw_turf_legend(ui: &egui::Ui, painter: &egui::Painter, legend: T
     }
 }
 
-/// Who has the ground at a place: `East Beach: held by Los Santos Vagos`.
-pub(super) fn turf_note(map: &ShownMap, place: [f64; 2]) -> Option<String>
+/// Who has the ground at a place, with the gang's colour: `Held by Los Santos Vagos`.
+pub(super) fn turf_note(map: &ShownMap, place: [f64; 2]) -> Option<(Option<Color32>, String)>
 {
     let territories = map.model.territories.as_ref()?;
     let territory = territories.at(place)?;
     return Some(match territories.holder_of(territory)
     {
-        Some(gang) if gang.is_yours => format!("{}: yours", territory.name),
-        Some(gang) => format!("{}: held by {}", territory.name, gang.name),
-        None => format!("{}: nobody holds it", territory.name),
+        Some(gang) if gang.is_yours => (Some(turf_color(territories, gang)), format!("Yours: {}", gang.name)),
+        Some(gang) => (Some(turf_color(territories, gang)), format!("Held by {}", gang.name)),
+        None => (None, "No gang holds it".to_string()),
     });
 }
 
