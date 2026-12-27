@@ -810,7 +810,7 @@ item = [
 # statistic from 0 to 100, which its script writes from a number of its own.
 [[category]]
 id = "girlfriends"
-name = "Not counted by the game: girlfriends at 100%"
+name = "Girlfriends at 100%"
 item = [
     { id = "girlfriend-denise", name = "Denise", state = { field = "stats.int[132]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 0, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[359]", done = 100, undone = 99 } ] } },
     { id = "girlfriend-michelle", name = "Michelle", state = { field = "stats.int[133]", at_least = 100 }, mark = { done = 100, undone = 99, needs = { field = "script.global[406]", bit = 1, reason = "CJ has not met her yet, and the game starts her at the beginning when he does" }, with = [ { field = "script.global[360]", done = 100, undone = 99 } ] } },
@@ -825,7 +825,7 @@ item = [
 # of a test, bronze, silver and gold.
 [[category]]
 id = "school_gold_medals"
-name = "Not counted by the game: gold medals of the schools"
+name = "Gold medals of the schools"
 mark = { done = 100, undone = 99 }
 item = [
     { id = "driving-school-01", name = "Driving school: The 360", state = { field = "script.global[107]", at_least = 100 } },
@@ -866,7 +866,7 @@ item = [
 # Two triathlons are run, and the script notes only that one of them was won.
 [[category]]
 id = "triathlon"
-name = "Not counted by the game: triathlon"
+name = "Triathlon"
 mark = { done = 1, undone = 0 }
 item = [
     { id = "beat-the-cock", name = "Beat the Cock! (either triathlon)", state = { field = "script.global[1806]" } },
