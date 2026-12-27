@@ -62,6 +62,12 @@ pub(crate) struct DistrictLabel
     pub(crate) size: egui::Vec2,
 }
 
+/// Whether the player is hunted at a place, or cannot even get there.
+fn is_closed_at(map: &ShownMap, world: [f64; 2]) -> bool
+{
+    return map.model.closed_at(world).is_some_and(|area| return area.danger >= Danger::Police);
+}
+
 /// What the list beside the map shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum MapListing
@@ -69,6 +75,8 @@ pub(crate) enum MapListing
     #[default]
     Categories,
     Markers,
+    /// The stops of the planned route.
+    Stops,
     /// The places the user marked.
     Pins,
     /// What the user hid.
@@ -248,6 +256,12 @@ impl ShownMap
             .min_by(f64::total_cmp);
     }
 
+    /// The marker of an item; none where this map does not have it.
+    pub(crate) fn marker(&self, key: &MarkerKey) -> Option<&MapMarker>
+    {
+        return self.model.markers.iter().find(|marker| return key.is(marker));
+    }
+
     /// Where a marker lies on the picture, 0 to 1 on both axes; `None` without
     /// a position or a transform.
     pub(crate) fn place(&self, marker: &MapMarker) -> Option<egui::Pos2>
@@ -369,6 +383,8 @@ pub(crate) struct MapPanelState
     /// The list is folded away, so the map has the whole width.
     pub(crate) list_folded: bool,
     pub(crate) selected: Option<MarkerKey>,
+    /// What the pointer is on in the list beside the map.
+    pub(crate) pointed: Option<MarkerKey>,
     /// Where the map was sent, and what is seen on the way there.
     pub(crate) camera: MapCamera,
     pub(crate) glide: Glide,
@@ -490,7 +506,7 @@ impl MapPanelState
         let was_at_stop = route.next_stop().is_some_and(|stop| {
             return self.selected.as_ref().is_some_and(|selected| return stop.missing.contains(selected));
         });
-        let done = route.follow_save(map);
+        let done = route.follow_save(map, |marker| return self.pins.hiding(marker).is_some());
         if done == 0
         {
             return;
@@ -513,33 +529,82 @@ impl MapPanelState
             return self.shows(map, marker) && self.pins.hiding(marker).is_none() && marker.is_open() && !marker.is_shut();
         });
         let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = shown.partition(is_closed);
+        let left = closed.len();
         let route = MapRoute::plan(&map.model, (self.travel, self.order), start, open.into_iter());
-        self.route = route;
+        self.route = route.map(|route| return route.around(closed.into_iter()));
+        self.listing = MapListing::Stops;
         self.look_at_stop(map);
-        self.notice = match (&self.route, closed.len())
+        self.notice = match (&self.route, left)
         {
-            (Some(_), 0) => None,
+            (Some(_), _) => self.closed_notice(),
             (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
-            (Some(_), left) => Some(format!("Planned without {left} where the police hunts you now.")),
             (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now.")),
         };
+    }
+
+    /// Says what the planned route does not lead to, if there is anything.
+    fn closed_notice(&self) -> Option<String>
+    {
+        let left = self.route.as_ref().map_or(0, MapRoute::closed_off);
+        return (left > 0).then(|| return format!("Planned without {left} where the police hunts you now."));
     }
 
     /// Whether the player is hunted where a marker is, or cannot even get there.
     pub(crate) fn is_in_closed_area(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
-        let area = marker.world.and_then(|world| return map.model.closed_at(world));
-        return area.is_some_and(|area| return area.danger >= Danger::Police);
+        return marker.world.is_some_and(|world| return is_closed_at(map, world));
     }
 
     /// Travel routes this way and in this order from now on, the one that is
-    /// planned as well.
+    /// planned as well, and go to its next stop.
     pub(crate) fn travel_by(&mut self, map: &ShownMap, travel: Travel, order: StopOrder)
     {
         (self.travel, self.order) = (travel, order);
+        let goes_anywhere = self.through_closed;
         if let Some(route) = &mut self.route
         {
-            route.go_on_by(&map.model, (travel, order));
+            route.go_on_by(&map.model, (travel, order), |world| return !goes_anywhere && is_closed_at(map, world));
+            self.look_at_stop(map);
+            self.notice = self.closed_notice();
+        }
+    }
+
+    /// Go on with this stop of the route. One where nothing is left to do is
+    /// only shown.
+    pub(crate) fn go_to_stop(&mut self, map: &ShownMap, index: usize)
+    {
+        let Some(route) = &mut self.route else
+        {
+            return;
+        };
+        if route.go_to(&map.model, index)
+        {
+            self.look_at_stop(map);
+            return;
+        }
+        let item = route.stops().get(index).and_then(|stop| return stop.first_item()).cloned();
+        if let Some(marker) = item.and_then(|item| return map.marker(&item))
+        {
+            self.look_at(map, marker);
+        }
+    }
+
+    /// Leave a stop out of the route. The map only moves when that was the next.
+    pub(crate) fn leave_out(&mut self, map: &ShownMap, index: usize)
+    {
+        let Some(route) = &mut self.route else
+        {
+            return;
+        };
+        let was_next = route.next_index() == index;
+        route.leave_out(&map.model, index);
+        if route.stops().is_empty() && route.closed_off() == 0
+        {
+            self.route = None;
+        }
+        if was_next
+        {
+            self.look_at_stop(map);
         }
     }
 
@@ -631,6 +696,8 @@ impl MapPanelState
     pub(crate) fn hide(&mut self, map: &ShownMap, keys: &[MarkerKey], hiding: Option<Hiding>) -> Result<(), String>
     {
         self.pins.set_hiding(keys, hiding)?;
+        // A planned route passes by what is hidden.
+        self.follow_route(map);
         let is_gone = hiding == Some(Hiding::Invisible) && self.selected.as_ref().is_some_and(|key| return keys.contains(key));
         if is_gone
         {
@@ -688,8 +755,7 @@ impl MapPanelState
 
     pub(crate) fn selected_marker<'a>(&self, map: &'a ShownMap) -> Option<&'a MapMarker>
     {
-        let key = self.selected.as_ref()?;
-        return map.model.markers.iter().find(|marker| return key.is(marker));
+        return map.marker(self.selected.as_ref()?);
     }
 
     pub(crate) fn hiding_of(&self, key: &MarkerKey) -> Option<Hiding>

@@ -11,6 +11,7 @@ use super::keys::search_id;
 use super::marker_list::marker_list;
 use super::own_map::{calibration_controls, map_notes, own_map_hint};
 use super::own_pins::pin_list;
+use super::stop_list::stop_list;
 use super::super::chips::{NamePicker, choice, toggle};
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme::{self, colors};
@@ -93,6 +94,10 @@ pub(super) fn map_sidebar(
     }
     ui.add_space(2.0);
     ui.separator();
+    if panel.route.is_none() && panel.listing == MapListing::Stops
+    {
+        panel.listing = MapListing::Categories;
+    }
     let categories = ListedCategories::of(panel, map);
     listing_choice(ui, panel, map, categories.fitting.len());
     // What is searched for, and what is placed by hand, is in the markers.
@@ -101,6 +106,7 @@ pub(super) fn map_sidebar(
     {
         _ if is_picking => marker_list(ui, panel, map),
         MapListing::Markers => marker_list(ui, panel, map),
+        MapListing::Stops => stop_list(ui, panel, map),
         MapListing::Pins => pin_list(ui, &panel.pins),
         MapListing::Hidden => hidden_list(ui, panel, map),
         MapListing::Categories =>
@@ -260,7 +266,8 @@ fn closed_choice(ui: &mut egui::Ui, panel: &mut MapPanelState) -> Option<MapActi
         return None;
     }
     panel.through_closed = !panel.through_closed;
-    return panel.route.as_ref().map(|route| return MapAction::PlanRoute(route.here()));
+    // The route keeps its stops, and those in closed areas leave it or come back.
+    return panel.route.as_ref().map(|route| return MapAction::TravelBy(route.travel(), route.order()));
 }
 
 /// Plan a route through what is shown and missing.
@@ -306,8 +313,14 @@ fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, 
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
     let pins = panel.pins.pins().len();
     let hidden = hidden_markers(panel, map).len();
+    let stops = panel.route.as_ref().map(|route| return route.stops().len());
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
+        if stops.is_some()
+        {
+            choice(ui, &mut panel.listing, MapListing::Stops, "Stops", stops)
+                .on_hover_text("Where the planned route leads, one stop after the other.");
+        }
         choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(categories));
         choice(ui, &mut panel.listing, MapListing::Markers, "Markers", Some(shown));
         choice(ui, &mut panel.listing, MapListing::Pins, "Pins", Some(pins))

@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, pos2, vec2};
 use super::MapAction;
+use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
 use super::super::compact_text::distance_in_words;
@@ -13,14 +14,18 @@ use crate::capabilities::world_map::roads::{Aim, Leg};
 use crate::capabilities::world_map::route::{OrderFigures, StopOrder, Travel};
 use crate::capabilities::world_map::schema::RoadsSpec;
 
-const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
+pub(super) const LINE_COLOR: Color32 = Color32::from_rgb(90, 200, 250);
 const LINE_WIDTH: f32 = 2.5;
+const NEXT_WIDTH: f32 = 5.0;
+
+/// The legs after the next one get fainter, over so many of them.
+const FADING_LEGS: usize = 10;
 
 /// How many of the next stops have their number on the map.
 const NUMBERED_STOPS: usize = 9;
 
 const NUMBER_SIZE: f32 = 11.5;
-const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
+pub(super) const NUMBER_COLOR: Color32 = Color32::from_rgb(8, 22, 34);
 
 /// How far the bar is above the lower edge of the map.
 const BAR_MARGIN: f32 = 12.0;
@@ -53,14 +58,50 @@ pub(super) fn draw_route(painter: &egui::Painter, map: &ShownMap, route: &MapRou
     for (index, leg) in route.ahead().iter().enumerate().rev()
     {
         let points = points_of(map, leg, placed);
-        let width = if index == 0 { LINE_WIDTH * 1.8 } else { LINE_WIDTH };
-        let color = if index == 0 { LINE_COLOR } else { LINE_COLOR.gamma_multiply(0.75) };
-        draw_leg(painter, &points, leg, width, color);
-        if index == 0
+        if index > 0
         {
-            draw_arrows(painter, &points);
+            draw_leg(painter, &points, leg, LINE_WIDTH, LINE_COLOR.gamma_multiply(strength_of(index)));
+            continue;
         }
+        // The way to the next stop is drawn from here to there.
+        let ends = [route.here(), route.next_stop().map_or([0.0; 2], |stop| return stop.world)];
+        let part = drawn_part(painter.ctx(), egui::Id::new("map_next_leg"), ends.map(|end| return end.map(f64::to_bits)));
+        let points = first_part(&points, part);
+        draw_leg(painter, &points, leg, NEXT_WIDTH, LINE_COLOR);
+        draw_arrows(painter, &points);
     }
+}
+
+/// How much of the colour a leg has that is so many legs after the next one.
+fn strength_of(after: usize) -> f32
+{
+    // cast: allow both are small counts
+    let share = after.min(FADING_LEGS) as f32 / FADING_LEGS as f32;
+    return egui::lerp(0.9..=0.38, share);
+}
+
+/// The first part of a line, for one that is still being drawn.
+fn first_part(points: &[Pos2], part: f32) -> Vec<Pos2>
+{
+    if part >= 1.0
+    {
+        return points.to_vec();
+    }
+    let pairs = || return points.iter().zip(points.iter().skip(1));
+    let mut left = pairs().map(|(from, to)| return from.distance(*to)).sum::<f32>() * part;
+    let mut drawn: Vec<Pos2> = points.iter().take(1).copied().collect();
+    for (from, to) in pairs()
+    {
+        let length = from.distance(*to);
+        if length >= left
+        {
+            drawn.push(from.lerp(*to, left / length.max(f32::EPSILON)));
+            break;
+        }
+        drawn.push(*to);
+        left -= length;
+    }
+    return drawn;
 }
 
 fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
@@ -73,7 +114,8 @@ fn points_of(map: &ShownMap, leg: &Leg, placed: Rect) -> Vec<Pos2>
 /// uses no road is solid as well: that is how an aircraft goes.
 fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, width: f32, color: Color32)
 {
-    let shade = Stroke::new(width + 2.0, Color32::from_black_alpha(130));
+    let strength = f32::from(color.a()) / 255.0;
+    let shade = Stroke::new(width + 2.0, Color32::from_black_alpha(130).gamma_multiply(strength));
     let [from, to] = leg.on_road;
     if from >= to
     {
@@ -81,10 +123,11 @@ fn draw_leg(painter: &egui::Painter, points: &[Pos2], leg: &Leg, width: f32, col
         painter.add(egui::Shape::line(points.to_vec(), Stroke::new(width, color)));
         return;
     }
-    let road = points.get(from..to).unwrap_or_default().to_vec();
+    // A line that is still being drawn has only its first points.
+    let road = points.get(from..to.min(points.len())).unwrap_or_default().to_vec();
     painter.add(egui::Shape::line(road.clone(), shade));
     painter.add(egui::Shape::line(road, Stroke::new(width, color)));
-    let ends = [points.get(..=from), points.get(to.saturating_sub(1)..)];
+    let ends = [points.get(..from.saturating_add(1).min(points.len())), points.get(to.saturating_sub(1)..)];
     for beside in ends.into_iter().flatten()
     {
         painter.extend(egui::Shape::dashed_line(beside, Stroke::new(width, color), DASH, DASH_GAP));
@@ -156,7 +199,11 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                     Some(stop) => action = stop_controls(ui, map, route, stop),
                     None =>
                     {
-                        ui.label("Nothing on this route is missing in this save.");
+                        ui.label(match route.closed_off()
+                        {
+                            0 => "Nothing on this route is missing in this save.",
+                            _ => "What is left of this route lies where the police hunts you now.",
+                        });
                     }
                 }
                 if is_wide
@@ -200,14 +247,16 @@ fn remove_button(ui: &mut egui::Ui) -> Option<MapAction>
 /// How long all of the way ahead is.
 fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
 {
-    let (length, seconds) = route.left();
     Icon::Route.show(ui, 15.0, LINE_COLOR);
-    let all = match seconds
-    {
-        Some(seconds) => format!("{} in all, about {}", length_in_words(map, length), time_in_words(seconds)),
-        None => format!("{} in all", length_in_words(map, length)),
-    };
+    let all = format!("{} in all", way_in_words(map, route.left()));
     ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
+}
+
+/// `46.4 km, about 42 min`.
+pub(super) fn way_in_words(map: &ShownMap, (length, seconds): (f64, Option<f64>)) -> String
+{
+    let time = seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
+    return format!("{}{time}", length_in_words(map, length));
 }
 
 fn travel_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
@@ -311,8 +360,7 @@ pub(super) fn order_choice(ui: &mut egui::Ui, map: &ShownMap, order: StopOrder, 
 /// `47.7 km, about 1 h 11 min, 38 changes of activity`.
 fn order_in_words(map: &ShownMap, figures: &OrderFigures) -> String
 {
-    let time = figures.seconds.map_or_else(String::new, |seconds| return format!(", about {}", time_in_words(seconds)));
-    return format!("{}{time}, {}", length_in_words(map, figures.length), figures.changes_in_words());
+    return format!("{}, {}", way_in_words(map, (figures.length, figures.seconds)), figures.changes_in_words());
 }
 
 fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &RouteStop) -> Option<MapAction>
@@ -332,9 +380,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     {
         action = Some(MapAction::StepRoute(true));
     }
-    let marker = stop.missing.first().and_then(|key| {
-        return map.model.markers.iter().find(|marker| return key.is(marker));
-    });
+    let marker = stop.missing.first().and_then(|key| return map.marker(key));
     if let Some(marker) = marker
     {
         ui.label(theme::strong(ui, shortened(&marker.item_name), theme::BODY_SIZE)).on_hover_text(&marker.item_name);
@@ -358,7 +404,7 @@ fn stop_controls(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute, stop: &Rou
     }
     if ui.button("Skip").on_hover_text("Leave this stop out").clicked()
     {
-        action = Some(MapAction::SkipStop);
+        action = Some(MapAction::LeaveOut(route.next_index()));
     }
     return action;
 }
@@ -372,7 +418,7 @@ pub(super) fn length_in_words(map: &ShownMap, length: f64) -> String
 }
 
 /// `45 s`, `12 min` or `1 h 5 min`.
-fn time_in_words(seconds: f64) -> String
+pub(super) fn time_in_words(seconds: f64) -> String
 {
     if seconds < 59.5
     {
@@ -405,6 +451,17 @@ mod tests
 {
     use super::*;
     use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn a_line_is_drawn_from_its_start_and_what_comes_later_is_fainter()
+    {
+        let line = [pos2(0.0, 0.0), pos2(10.0, 0.0), pos2(10.0, 30.0)];
+        assert_eq!(first_part(&line, 1.0), line);
+        assert_eq!(first_part(&line, 0.5), [pos2(0.0, 0.0), pos2(10.0, 0.0), pos2(10.0, 10.0)]);
+        assert_eq!(first_part(&line, 0.0), [pos2(0.0, 0.0), pos2(0.0, 0.0)]);
+        assert!(strength_of(1) > strength_of(5) && strength_of(5) > strength_of(10));
+        assert_eq!(strength_of(10).to_bits(), strength_of(58).to_bits());
+    }
 
     #[test]
     fn times_are_told_as_people_say_them()

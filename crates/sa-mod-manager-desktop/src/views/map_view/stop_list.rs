@@ -1,0 +1,298 @@
+//! The stops of the planned route beside the map, in the order in which the way
+//! leads to them. A click goes on with that stop.
+
+use eframe::egui::{self, Align2, Color32, CornerRadius, Rect, Stroke, pos2, vec2};
+use super::MapAction;
+use super::category_list::shortened_line;
+use super::hover_card::{hint_beside, marker_hint};
+use super::markers::look_of;
+use super::route_line::{LINE_COLOR, NUMBER_COLOR, length_in_words, time_in_words, way_in_words};
+use super::super::icons::{Icon, icon_button};
+use super::super::state_marks::Standing;
+use super::super::super::theme::{self, colors};
+use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding};
+use crate::capabilities::world_map::MapMarker;
+
+const ROW_HEIGHT: f32 = 44.0;
+
+/// Half the height of the plate with the number of a stop.
+const PLATE: f32 = 10.0;
+
+/// How far the line through the numbers is from the left edge.
+const RAIL: f32 = 22.0;
+
+/// Half the size of the badge before a name.
+const BADGE: f32 = 11.0;
+
+/// The room of the button that leaves a stop out.
+const BUTTON_ROOM: f32 = 30.0;
+
+pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
+{
+    let route = panel.route.as_ref()?;
+    let stops = route.on_the_way();
+    ui.horizontal(|ui| {
+        let left = stops.iter().filter(|stop| return stop.standing != StopStanding::Finished).count();
+        let count = if left == stops.len() { format!("{left} stops") } else { format!("{left} of {} stops left", stops.len()) };
+        ui.label(theme::muted(ui, count));
+        if route.closed_off() > 0
+        {
+            ui.label(theme::muted(ui, format!("{} closed off", route.closed_off())))
+                .on_hover_text("They lie where the police hunts you now. The warning sign above takes them in.");
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // The rows end before the scroll bar.
+            ui.add_space(10.0 + ui.spacing().scroll.allocated_width());
+            ui.label(theme::muted(ui, way_in_words(map, route.left())));
+        });
+    });
+    let has_moved_on = has_moved_on(ui, route);
+    let mut clicked = None;
+    let mut pointed = None;
+    // The line through the numbers has no gaps.
+    ui.spacing_mut().item_spacing.y = 0.0;
+    let rows = egui::ScrollArea::vertical().id_salt("map_stops").auto_shrink([false, false]).min_scrolled_height(0.0);
+    rows.show_rows(ui, ROW_HEIGHT, stops.len(), |ui, shown| {
+        if has_moved_on
+        {
+            // cast: allow a count of stops is far below what an f32 holds exactly
+            let below = (route.next_index() as f32 - shown.start as f32) * ROW_HEIGHT;
+            let next = Rect::from_min_size(pos2(ui.max_rect().left(), ui.max_rect().top() + below), vec2(1.0, ROW_HEIGHT));
+            ui.scroll_to_rect(next, Some(egui::Align::Center));
+        }
+        for index in shown
+        {
+            let Some(stop) = stops.get(index) else
+            {
+                continue;
+            };
+            let after = stops.get(index.saturating_add(1)).map(|stop| return stop.standing);
+            let key = stop.stop.first_item();
+            let marker = key.and_then(|key| return map.marker(key));
+            let is_hidden = marker.is_some_and(|marker| return panel.pins.hiding(marker).is_some());
+            let (response, leaves_out) = stop_row(ui, map, (index, stop, after), (marker, is_hidden));
+            if ui.rect_contains_pointer(response.rect)
+            {
+                pointed = marker.map(MarkerKey::of);
+            }
+            if leaves_out
+            {
+                clicked = Some(MapAction::LeaveOut(index));
+            }
+            else if response.clicked()
+            {
+                clicked = Some(MapAction::GoToStop(index));
+            }
+        }
+    });
+    panel.pointed = pointed;
+    return clicked;
+}
+
+/// Whether another stop is the next one since the list was last drawn, so that
+/// it has to come into sight.
+fn has_moved_on(ui: &egui::Ui, route: &MapRoute) -> bool
+{
+    let id = egui::Id::new("map_stops_next");
+    let now = (route.next_index(), route.stops().len());
+    let before = ui.data_mut(|data| return std::mem::replace(data.get_temp_mut_or_insert_with(id, || return (usize::MAX, 0)), now));
+    return before != now;
+}
+
+/// How strongly the way to a stop is drawn here.
+fn rail_color(ui: &egui::Ui, standing: StopStanding) -> Color32
+{
+    return match standing
+    {
+        StopStanding::Next => LINE_COLOR,
+        StopStanding::Ahead => theme::mixed(LINE_COLOR, colors(ui).surface, 0.55),
+        StopStanding::Passed | StopStanding::Finished => colors(ui).line,
+    };
+}
+
+/// One stop, and whether it is to be left out.
+fn stop_row(
+    ui: &mut egui::Ui,
+    map: &ShownMap,
+    (index, stop, after): (usize, &StopOnWay<'_>, Option<StopStanding>),
+    (marker, is_hidden): (Option<&MapMarker>, bool),
+) -> (egui::Response, bool)
+{
+    let name = marker.map_or("On another map", |marker| return marker.item_name.as_str());
+    let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+    let is_next = stop.standing == StopStanding::Next;
+    response.widget_info(|| return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_next, name));
+    let is_near = ui.rect_contains_pointer(row) || response.has_focus();
+    let colors = colors(ui);
+    let plate = row.shrink2(vec2(0.0, 1.0));
+    let corner = CornerRadius::same(theme::CONTROL_CORNER);
+    if is_next
+    {
+        ui.painter().rect(plate, corner, colors.chosen, Stroke::new(1.0_f32, colors.accent), egui::StrokeKind::Inside);
+    }
+    else if is_near
+    {
+        ui.painter().rect_filled(plate, corner, colors.hovered);
+    }
+    draw_number(ui, row, (index, stop.standing, after));
+
+    let ink = match stop.standing
+    {
+        StopStanding::Next | StopStanding::Ahead => colors.text,
+        StopStanding::Passed | StopStanding::Finished => colors.faint,
+    };
+    let mut left = row.left() + RAIL + PLATE + 10.0;
+    if let Some(marker) = marker
+    {
+        let badge = pos2(left + BADGE, row.center().y);
+        look_of(map, &marker.category).paint_marker(ui.painter(), badge, BADGE, Standing::of(marker));
+        left = badge.x + BADGE + 9.0;
+    }
+    let mut right = row.right() - 10.0;
+    let mut leaves_out = false;
+    if is_near && stop.standing != StopStanding::Finished
+    {
+        let button = Rect::from_center_size(pos2(row.right() - BUTTON_ROOM / 2.0 - 4.0, row.center().y), vec2(BUTTON_ROOM, BUTTON_ROOM));
+        let mut corner = ui.new_child(egui::UiBuilder::new().id_salt(("map_stop_out", index)).max_rect(button));
+        leaves_out = icon_button(&mut corner, Icon::Close, "Leave this stop out").clicked();
+        right = button.left() - 4.0;
+    }
+    if let Some(leg) = stop.leg
+    {
+        let ink = if is_next { colors.text } else { colors.muted };
+        let length = ui.painter().layout_no_wrap(length_in_words(map, leg.length), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
+        let mut widest = length.size().x;
+        ui.painter().galley(pos2(right - length.size().x, row.top() + 6.0), length, ink);
+        if let Some(seconds) = leg.seconds
+        {
+            let font = egui::FontId::proportional(theme::TINY_SIZE + 0.5);
+            let time = ui.painter().layout_no_wrap(time_in_words(seconds), font, colors.faint);
+            widest = widest.max(time.size().x);
+            ui.painter().galley(pos2(right - time.size().x, row.center().y + 2.0), time, colors.faint);
+        }
+        right -= widest + 10.0;
+    }
+    if is_hidden
+    {
+        Icon::EyeOff.paint(ui.painter(), pos2(right - 7.0, row.center().y), 15.0, colors.faint);
+        right -= 22.0;
+    }
+    let title = shortened_line(ui, name, right - left, ink);
+    ui.painter().galley(pos2(left, row.top() + 5.0), title, ink);
+    let below = Rect::from_min_max(pos2(left, row.center().y + 2.0), pos2(right, row.bottom()));
+    let painter = ui.painter().with_clip_rect(below.intersect(ui.clip_rect()));
+    let words = painter.layout_no_wrap(about(map, stop, marker), egui::FontId::proportional(theme::TINY_SIZE + 0.5), colors.faint);
+    painter.galley(below.min, words, colors.faint);
+    hint_beside(&response, |ui| {
+        if let Some(marker) = marker
+        {
+            marker_hint(ui, map, marker, None);
+        }
+        if stop.standing == StopStanding::Ahead
+        {
+            ui.label(theme::muted(ui, format!("{} until there", way_in_words(map, stop.way))));
+        }
+    });
+    return (response, leaves_out);
+}
+
+/// What stands below the name: `2 more here`, who gives it, where and what it is.
+fn about(map: &ShownMap, stop: &StopOnWay<'_>, marker: Option<&MapMarker>) -> String
+{
+    let others = stop.stop.missing.len().saturating_sub(1);
+    let others = (others > 0).then(|| return format!("{others} more here"));
+    let words = marker.map(|marker| {
+        let area = marker.area.as_deref().filter(|area| return !marker.item_name.contains(area));
+        return [marker.person.as_deref(), area, Some(map.category_name(&marker.category))];
+    });
+    let words = words.into_iter().flatten().flatten();
+    return others.as_deref().into_iter().chain(words).collect::<Vec<_>>().join(" \u{b7} ");
+}
+
+/// The number of a stop on the line that leads from one to the next.
+fn draw_number(ui: &egui::Ui, row: Rect, (index, standing, after): (usize, StopStanding, Option<StopStanding>))
+{
+    let colors = colors(ui);
+    let middle = pos2(row.left() + RAIL, row.center().y);
+    if index > 0
+    {
+        ui.painter().vline(middle.x, row.top()..=middle.y, Stroke::new(2.0_f32, rail_color(ui, standing)));
+    }
+    if let Some(after) = after
+    {
+        ui.painter().vline(middle.x, middle.y..=row.bottom(), Stroke::new(2.0_f32, rail_color(ui, after)));
+    }
+    let (fill, edge, ink) = match standing
+    {
+        StopStanding::Next => (LINE_COLOR, LINE_COLOR, NUMBER_COLOR),
+        StopStanding::Ahead => (colors.surface, rail_color(ui, standing), colors.text),
+        StopStanding::Passed | StopStanding::Finished => (colors.surface, colors.line, colors.faint),
+    };
+    let number = index.saturating_add(1).to_string();
+    let galley = ui.painter().layout_no_wrap(number, theme::strong_font(ui.style(), theme::TINY_SIZE), ink);
+    let size = vec2((galley.size().x + 9.0).max(PLATE * 2.0), PLATE * 2.0);
+    let plate = Rect::from_center_size(middle, size);
+    ui.painter().rect(plate, PLATE, fill, Stroke::new(1.5_f32, edge), egui::StrokeKind::Inside);
+    let place = Align2::CENTER_CENTER.anchor_size(plate.center(), galley.size());
+    ui.painter().galley(place.min, galley, ink);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+    use crate::capabilities::world_map::MarkerState;
+
+    const ROOM: Rect = Rect { min: pos2(0.0, 0.0), max: pos2(400.0, 600.0) };
+
+    /// What a click at a place of the list does, and what the list points to
+    /// before it.
+    fn click(panel: &mut MapPanelState, map: &ShownMap, at: egui::Pos2) -> (Option<MapAction>, Option<MarkerKey>)
+    {
+        let context = egui::Context::default();
+        let button = |pressed: bool| {
+            return egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        };
+        let mut action = None;
+        let mut pointed = None;
+        let steps = [vec![], vec![egui::Event::PointerMoved(at)], vec![], vec![button(true)], vec![button(false)]];
+        for (step, events) in steps.into_iter().enumerate()
+        {
+            let input = egui::RawInput { screen_rect: Some(ROOM), events, ..Default::default() };
+            let _ = context.run(input, |context| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(context, |ui| {
+                    action = stop_list(ui, panel, map).or(action.take());
+                });
+            });
+            if step == 2
+            {
+                pointed.clone_from(&panel.pointed);
+            }
+        }
+        return (action, pointed);
+    }
+
+    #[test]
+    fn a_click_goes_on_with_a_stop_and_the_cross_leaves_it_out()
+    {
+        let mut map = sample_map();
+        for marker in &mut map.model.markers
+        {
+            (marker.state, marker.standing) = (MarkerState::Missing, None);
+        }
+        let mut panel = MapPanelState::default();
+        panel.plan_route(&map, [0.0, 0.0]);
+        let stops = panel.route.as_ref().map_or(0, |route| return route.stops().len());
+        assert!(stops >= 2, "the sample has {stops} stops");
+        // Below the line with the count, in the second row.
+        let second = 24.0 + ROW_HEIGHT * 1.5;
+        let (action, pointed) = click(&mut panel, &map, pos2(120.0, second));
+        assert!(matches!(action, Some(MapAction::GoToStop(1))));
+        let named = panel.route.as_ref().and_then(|route| return route.stops().get(1)?.first_item().cloned());
+        assert!(named.is_some() && pointed == named, "{pointed:?} is not {named:?}");
+        let cross = ROOM.right() - egui::Spacing::default().scroll.allocated_width() - 4.0 - BUTTON_ROOM / 2.0;
+        let (action, _) = click(&mut panel, &map, pos2(cross, second));
+        assert!(matches!(action, Some(MapAction::LeaveOut(1))));
+    }
+}

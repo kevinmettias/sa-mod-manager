@@ -16,6 +16,9 @@ const FIRST_SIZE: f32 = 0.45;
 const BEAT: f64 = 1.15;
 const BEATS: f64 = 3.0;
 
+/// How long the way to the next stop takes to be drawn, in seconds.
+const DRAWING: f64 = 0.8;
+
 /// Where every item was drawn, on the picture from 0 to 1, by its place in the
 /// model's list.
 type Homes = HashMap<usize, Pos2>;
@@ -116,15 +119,9 @@ impl Kept
     }
 }
 
-/// How far the current beat of `subject` is, from 0 to 1. A subject that is new
-/// under `id` beats a few times; after that there is nothing to draw, and the
-/// window rests.
-pub(super) fn beat(context: &egui::Context, id: Id, subject: impl std::hash::Hash) -> Option<f32>
+/// How long `subject` has been the one under `id`, in seconds.
+fn seconds_of(context: &egui::Context, id: Id, subject: impl std::hash::Hash) -> f64
 {
-    if context.style().animation_time <= 0.0
-    {
-        return None;
-    }
     let now = context.input(|input| return input.time);
     let subject = Id::new(subject);
     let began = context.data_mut(|data| {
@@ -135,7 +132,35 @@ pub(super) fn beat(context: &egui::Context, id: Id, subject: impl std::hash::Has
         }
         return kept.1;
     });
-    let beats = (now - began) / BEAT;
+    return now - began;
+}
+
+/// How much of a line that is new under `id` has been drawn, from 0 to 1.
+pub(super) fn drawn_part(context: &egui::Context, id: Id, subject: impl std::hash::Hash) -> f32
+{
+    if context.style().animation_time <= 0.0
+    {
+        return 1.0;
+    }
+    let part = (seconds_of(context, id, subject) / DRAWING).clamp(0.0, 1.0);
+    if part < 1.0
+    {
+        context.request_repaint();
+    }
+    // cast: allow a share between 0 and 1
+    return 1.0 - (1.0 - part as f32).powi(3);
+}
+
+/// How far the current beat of `subject` is, from 0 to 1. A subject that is new
+/// under `id` beats a few times; after that there is nothing to draw, and the
+/// window rests.
+pub(super) fn beat(context: &egui::Context, id: Id, subject: impl std::hash::Hash) -> Option<f32>
+{
+    if context.style().animation_time <= 0.0
+    {
+        return None;
+    }
+    let beats = seconds_of(context, id, subject) / BEAT;
     if beats >= BEATS
     {
         return None;

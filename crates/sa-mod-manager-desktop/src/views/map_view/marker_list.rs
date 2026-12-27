@@ -4,12 +4,13 @@ use eframe::egui::{self, CornerRadius, Rect, pos2, vec2};
 use crate::views::switch::switch_line;
 use super::MapAction;
 use super::category_list::shortened_line;
+use super::hover_card::hint_beside;
 use super::markers::look_of;
 use super::route_line::length_in_words;
 use super::super::icons::Icon;
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
-use super::super::super::window::{MapPanelState, ShownMap};
+use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
 use crate::capabilities::world_map::MapMarker;
 
 pub(super) const ROW_HEIGHT: f32 = 42.0;
@@ -21,6 +22,7 @@ const BADGE: f32 = 11.0;
 pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
     let listed = listed_markers(panel, map);
+    let mut pointed = None;
     ui.horizontal(|ui| {
         let count = if listed.len() == 1 { "1 marker".to_string() } else { format!("{} markers", listed.len()) };
         ui.label(theme::muted(ui, count));
@@ -55,12 +57,18 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             };
             let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
             let is_faded = panel.pins.hiding(marker).is_some();
-            if marker_row(ui, map, marker, RowLook { is_selected, is_faded }).clicked()
+            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded });
+            if row.hovered()
+            {
+                pointed = Some(MarkerKey::of(marker));
+            }
+            if row.clicked()
             {
                 action = Some(MapAction::GoTo(*index));
             }
         }
     });
+    panel.pointed = pointed;
     return action;
 }
 
@@ -141,7 +149,8 @@ fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLo
         colors.faint,
     );
     ui.painter().with_clip_rect(below.intersect(ui.clip_rect())).galley(below.min, place, colors.faint);
-    return response.on_hover_ui(|ui| row_hint(ui, map, marker));
+    hint_beside(&response, |ui| row_hint(ui, map, marker));
+    return response;
 }
 
 fn row_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker)

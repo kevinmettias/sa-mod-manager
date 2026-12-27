@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use std::collections::BTreeSet;
+use super::hover_card::hint_beside;
 use super::markers::look_of;
 use super::super::cards::fold;
 use super::super::compact_text::as_sentence;
@@ -188,7 +189,8 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
         panel.hidden_categories = all_but(map, category);
         return;
     }
-    if response.on_hover_ui(|ui| row_hint(ui, report, is_shown, has_positions)).clicked() && !panel.hidden_categories.remove(category)
+    hint_beside(&response, |ui| row_hint(ui, report, is_shown, has_positions));
+    if response.clicked() && !panel.hidden_categories.remove(category)
     {
         panel.hidden_categories.insert(category.to_string());
     }

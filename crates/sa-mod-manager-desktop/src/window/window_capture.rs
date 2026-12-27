@@ -42,6 +42,8 @@ pub(super) struct WindowCapture
     opened: Instant,
     /// Do not take the picture before this long, to see a change arrive.
     wait: Duration,
+    /// Where the pointer is in the picture, in points from the corner.
+    pointer: Option<egui::Pos2>,
     settled: u32,
     is_requested: bool,
     outcome: CaptureOutcome,
@@ -83,6 +85,7 @@ pub fn run_ui_capture(cli_game_root: Option<PathBuf>, request: CaptureRequest) -
         output: request.output,
         opened: Instant::now(),
         wait: Duration::ZERO,
+        pointer: None,
         settled: 0,
         is_requested: false,
         outcome: outcome.clone(),
@@ -153,6 +156,7 @@ fn apply_view(
                 "markers" => MapListing::Markers,
                 "pins" => MapListing::Pins,
                 "hidden" => MapListing::Hidden,
+                "stops" => MapListing::Stops,
                 _ => MapListing::Categories,
             };
         }
@@ -275,6 +279,7 @@ fn apply_view(
             }
         }
         "light" => ui.dark_mode = value != "true",
+        "pointer" => capture.pointer = Some(view_point(key, value)?),
         "wait" => capture.wait = Duration::from_secs_f32(view_number(key, value)?),
         _ => return Err(AppError::Usage(format!("unknown view setting `{key}`"))),
     }
@@ -295,6 +300,24 @@ fn view_number(key: &str, value: &str) -> Result<f32, AppError>
         .ok()
         .filter(|number| return number.is_finite() && *number >= 0.0)
         .ok_or_else(|| return AppError::Usage(format!("view setting `{key}` needs a number, not `{value}`")));
+}
+
+fn view_point(key: &str, value: &str) -> Result<egui::Pos2, AppError>
+{
+    let (x, y) = value
+        .split_once(',')
+        .ok_or_else(|| return AppError::Usage(format!("view setting `{key}` needs a place as X,Y, not `{value}`")))?;
+    return Ok(egui::pos2(view_number(key, x.trim())?, view_number(key, y.trim())?));
+}
+
+impl WindowCapture
+{
+    /// Hold the pointer where the picture wants it. The window is off the
+    /// screen, so the real one never comes near it.
+    pub(super) fn hold_pointer(&self, input: &mut egui::RawInput)
+    {
+        input.events.extend(self.pointer.map(egui::Event::PointerMoved));
+    }
 }
 
 impl ManagerWindow

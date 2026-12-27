@@ -12,6 +12,7 @@ use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
+use super::pointed::draw_pointed;
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
 use super::super::super::theme::colors;
@@ -98,6 +99,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     }
     let hovered = if let Some(Under::Mark(hit)) = &under { Some(*hit) } else { None };
     marks.draw(&painter, panel, map, hovered);
+    draw_pointed(&painter, panel, map, placed, marks.radius());
     if let Some(route) = &panel.route
     {
         draw_stop_numbers(&painter, map, route, placed, marks.radius());

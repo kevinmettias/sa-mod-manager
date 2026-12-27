@@ -110,6 +110,14 @@ impl ManagerWindow
 
 impl eframe::App for ManagerWindow
 {
+    fn raw_input_hook(&mut self, _context: &egui::Context, input: &mut egui::RawInput)
+    {
+        if let Some(capture) = &self.capture
+        {
+            capture.hold_pointer(input);
+        }
+    }
+
     fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame)
     {
         crate::theme::apply(context, self.dark_mode);

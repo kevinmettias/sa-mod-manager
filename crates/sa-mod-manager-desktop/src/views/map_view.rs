@@ -26,9 +26,11 @@ mod no_map;
 mod open_sea;
 mod own_map;
 mod own_pins;
+mod pointed;
 mod place;
 mod route_line;
 mod sidebar;
+mod stop_list;
 mod view_controls;
 
 use self::canvas::map_canvas;
@@ -73,7 +75,10 @@ enum MapAction
     /// Go to the stop after this one, or before it.
     StepRoute(bool),
     ShowStop,
-    SkipStop,
+    /// Go on with this stop of the route.
+    GoToStop(usize),
+    /// Leave this stop out of the route.
+    LeaveOut(usize),
     EndRoute,
     /// Travel routes by land or by air from now on, and in this order.
     TravelBy(Travel, StopOrder),
@@ -109,6 +114,8 @@ impl ManagerWindow
         }
         self.save_marks_bar(ui);
         ui.add_space(4.0);
+        // The list says anew what the pointer is on, if there is a list.
+        self.map_panel.pointed = None;
         if let Some(error) = &self.map_panel.error
         {
             ui.colored_label(ui.visuals().error_fg_color, error);
@@ -225,15 +232,8 @@ impl ManagerWindow
                 self.map_panel.look_at_stop(map);
             }
             MapAction::ShowStop => self.map_panel.look_at_stop(map),
-            MapAction::SkipStop =>
-            {
-                if let Some(route) = &mut self.map_panel.route
-                {
-                    route.skip(&map.model);
-                }
-                self.map_panel.route = self.map_panel.route.take().filter(|route| return !route.stops().is_empty());
-                self.map_panel.look_at_stop(map);
-            }
+            MapAction::GoToStop(index) => self.map_panel.go_to_stop(map, index),
+            MapAction::LeaveOut(index) => self.map_panel.leave_out(map, index),
             MapAction::EndRoute =>
             {
                 self.map_panel.route = None;
@@ -242,7 +242,6 @@ impl ManagerWindow
             MapAction::TravelBy(travel, order) =>
             {
                 self.map_panel.travel_by(map, travel, order);
-                self.map_panel.look_at_stop(map);
             }
             MapAction::Hide(keys, hiding) =>
             {
