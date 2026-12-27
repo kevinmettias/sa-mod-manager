@@ -123,6 +123,14 @@ fn game_executable_path_for_variant_impl(
             }
             None => install.variants.iter().collect(),
         };
+        let preferred = context
+            .launch_spec()
+            .map(|spec| spec.preferred_programs)
+            .unwrap_or_default();
+        if let Some(path) = first_preferred_executable(&install_root, &selected, &preferred)
+        {
+            return Ok(Some(path));
+        }
         if let Some(path) = first_existing_executable(&install_root, &selected)
         {
             return Ok(Some(path));
@@ -137,6 +145,37 @@ fn game_executable_path_for_variant_impl(
         }
     }
     return Ok(None);
+}
+
+/// The first of the package's preferred programs that one of the candidate
+/// variants names and that exists under `root`. A preferred name no candidate
+/// variant lists is ignored, so a preference cannot start another variant's
+/// program.
+fn first_preferred_executable(
+    root: &Path,
+    candidates: &[&GameVariant],
+    preferred: &[String],
+) -> Option<PathBuf>
+{
+    for name in preferred
+    {
+        let listed = candidates.iter().any(|candidate| {
+            return candidate
+                .executables
+                .iter()
+                .any(|executable| executable.eq_ignore_ascii_case(name));
+        });
+        if !listed
+        {
+            continue;
+        }
+        let path = root.join(name);
+        if path.is_file()
+        {
+            return Some(path);
+        }
+    }
+    return None;
 }
 
 /// The first executable one of the candidate variants names under `root`.

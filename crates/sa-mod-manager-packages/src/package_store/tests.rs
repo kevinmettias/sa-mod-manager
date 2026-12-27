@@ -3036,6 +3036,56 @@ fn package_store_rejects_duplicate_launch_programs()
 }
 
 #[test]
+fn package_store_keeps_preferred_programs_in_order_and_refuses_an_undeclared_one()
+{
+    let root = temp_root("preferred-launch-programs");
+    let roots = roots_under(&root);
+    for (id, launch) in [
+        (
+            "preferred-ok",
+            "[launch]\nstrategy = \"exe\"\ndirect_programs = [\"game.exe\", \"game-alt.exe\"]\npreferred_programs = [\"game-alt.exe\", \"game.exe\"]\n",
+        ),
+        (
+            "preferred-unknown",
+            "[launch]\nstrategy = \"exe\"\ndirect_programs = [\"game.exe\"]\npreferred_programs = [\"other.exe\"]\n",
+        ),
+    ]
+    {
+        let directory = roots.bundled.join(id);
+        fs::create_dir_all(&directory).expect("create package directory");
+        fs::write(
+            directory.join(PACKAGE_MANIFEST_NAME),
+            format!(
+                "id = \"{id}\"\nversion = \"{TEST_VERSION}\"\ncontract = \"{PACKAGE_CONTRACT}\"\nadapter = \"{id}-game\"\ncapabilities = [\"launch\"]\n"
+            ),
+        )
+        .expect("write package manifest");
+        fs::write(directory.join("launch.toml"), launch).expect("write launch spec");
+    }
+    let set = load_packages(&roots).expect("load packages");
+    match loaded_record_outcome(&set, "preferred-ok")
+    {
+        PackageOutcome::Loaded(package) =>
+        {
+            let launch = package.launch.as_ref().expect("launch is declared");
+            assert_eq!(launch.preferred_programs, vec!["game-alt.exe", "game.exe"]);
+            assert_eq!(launch.direct_programs, vec!["game.exe", "game-alt.exe"]);
+        }
+        outcome => panic!("a declared preference must load, got {outcome:?}"),
+    }
+    match loaded_record_outcome(&set, "preferred-unknown")
+    {
+        PackageOutcome::Rejected { reason } =>
+        {
+            assert!(reason.contains("other.exe"), "{reason}");
+            assert!(reason.contains("not one of"), "{reason}");
+        }
+        outcome => panic!("an undeclared preference must be rejected, got {outcome:?}"),
+    }
+    fs::remove_dir_all(&root).expect("remove test root");
+}
+
+#[test]
 fn package_store_rejects_duplicate_normalized_baseline_folders()
 {
     let root = temp_root("duplicate-baseline-folders");

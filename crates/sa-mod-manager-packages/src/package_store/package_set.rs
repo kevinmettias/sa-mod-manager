@@ -759,6 +759,12 @@ impl PackageSet
                         launch.direct_programs.push(program);
                     }
                 }
+                // An order of preference is the package's whole list or the
+                // dependency's, never the two interleaved.
+                if launch.preferred_programs.is_empty()
+                {
+                    launch.preferred_programs = dependency_launch.preferred_programs;
+                }
                 for game in dependency_launch.platform_launcher_games
                 {
                     if !launch.platform_launcher_games.contains(&game)

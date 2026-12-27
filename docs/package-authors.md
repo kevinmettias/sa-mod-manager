@@ -674,6 +674,7 @@ Capability `launch`. How the game is started. **Without it the game cannot be st
 |---|---|---|---|
 | `[launch] strategy` | strategy | `exe` | See [Level 2](#level-2-choosing-a-strategy). |
 | `[launch] direct_programs` | list of names | empty | Programs that are the game itself. |
+| `[launch] preferred_programs` | list of names | empty | Which of the game's programs a launch starts, most preferred first, when the install has more than one. |
 | `[launch] platform_launcher_games` | list of names | empty | Programs that hand over to a store launcher, which then starts the game. |
 | `[[launch.platform_launcher]] program` | name | **required** in its table | The program of that store launcher. |
 | `[[launch.platform_launcher]] folder` | string | **required** in its table | A piece of the path it is installed in, with `\` and without `/`. It tells the launcher from another program with the same name. |
@@ -691,6 +692,25 @@ refused as well.
 The difference matters because the manager puts the game folder back when the game ends. A program that
 ends soon after its start may have handed over to another one, so the manager waits for the game to appear.
 It takes this for much less likely with `direct_programs`.
+
+Without `preferred_programs` a launch starts the first program of the variant's `executables` that is in the
+folder. With it, the first name of `preferred_programs` that the variant lists and the folder has goes first;
+when none is there, the variant's own order decides. It changes nothing else: finding the game, telling
+variants apart and noticing a game update still read `executables` in their order. A profile's own launcher
+(`profile-launcher`) still wins over both. Each name must also be one of `direct_programs` or
+`platform_launcher_games`; a name twice is refused.
+
+GTA San Andreas uses it to start as `gta-sa.exe`. Windows' compatibility database knows the same file
+as `gta_sa.exe` and loads fixes into it that loop with anything that hooks Direct3D 9, such as the Steam
+overlay or ENB, until the game crashes at its start.
+
+```toml
+# launch.toml
+[launch]
+strategy = "exe"
+direct_programs = ["gta_sa.exe", "gta-sa.exe"]
+preferred_programs = ["gta-sa.exe", "gta_sa.exe"]
+```
 
 ### `special-k.toml`
 

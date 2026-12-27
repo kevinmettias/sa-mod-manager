@@ -27,6 +27,14 @@ pub struct LaunchSpec
     // strategy-selection: strategy
     pub strategy: Option<crate::strategies::LaunchStrategy>,
     pub direct_programs: Vec<String>,
+    /// The programs a launch starts, most preferred first, when the install
+    /// has one of them: a choice of which of the game's own executables to
+    /// run. It changes nothing else: discovery, variants and the game-version
+    /// fingerprint keep reading the variant's executables in their order.
+    /// A game uses it when Windows' compatibility database matches one name of
+    /// its program and loads fixes into it that break the game, while the same
+    /// file under another name gets none.
+    pub preferred_programs: Vec<String>,
     pub platform_launcher_games: Vec<String>,
     pub platform_launchers: Vec<PlatformLauncherSpec>,
 }
@@ -34,7 +42,7 @@ pub struct LaunchSpec
 /// Every field this file may have.
 const FIELDS: &KnownFields = &[
     ("", &["launch"]),
-    ("launch", &["strategy", "direct_programs", "platform_launcher_games", "platform_launcher"]),
+    ("launch", &["strategy", "direct_programs", "preferred_programs", "platform_launcher_games", "platform_launcher"]),
     ("launch.platform_launcher", &["program", "folder"]),
 ];
 
@@ -64,6 +72,19 @@ pub(super) fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
         {
             return Err(format!(
                 "{} direct program `{program}` is declared more than once",
+                path.display()
+            ));
+        }
+    }
+    let preferred_programs = optional_string_list(table, "preferred_programs")?;
+    let mut preferred_seen = BTreeSet::new();
+    for program in &preferred_programs
+    {
+        validate_discovery_name("preferred program", program)?;
+        if !preferred_seen.insert(program.to_ascii_lowercase())
+        {
+            return Err(format!(
+                "{} preferred program `{program}` is declared more than once",
                 path.display()
             ));
         }
@@ -114,6 +135,20 @@ pub(super) fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
             platform_launchers.push(PlatformLauncherSpec { program, folder });
         }
     }
+    for program in &preferred_programs
+    {
+        let declared = direct_programs
+            .iter()
+            .chain(platform_launcher_games.iter())
+            .any(|known| known.eq_ignore_ascii_case(program));
+        if !declared
+        {
+            return Err(format!(
+                "{} preferred program `{program}` is not one of the direct programs or platform launcher games",
+                path.display()
+            ));
+        }
+    }
     if direct_programs.is_empty()
         && platform_launcher_games.is_empty()
         && platform_launchers.is_empty()
@@ -126,6 +161,7 @@ pub(super) fn parse_launch_spec(path: &Path) -> Result<LaunchSpec, String>
     return Ok(LaunchSpec {
         strategy,
         direct_programs,
+        preferred_programs,
         platform_launcher_games,
         platform_launchers,
     });

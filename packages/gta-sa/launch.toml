@@ -1,3 +1,8 @@
 [launch]
 strategy = "exe"
 direct_programs = ["gta_sa.exe", "gta-sa.exe"]
+# Start the game as gta-sa.exe when the install has it. Windows' built-in
+# compatibility database matches gta_sa.exe and loads shims that loop with
+# any Direct3D 9 hook (the Steam overlay, ENB) until the game overflows its
+# stack. The same file under the other name gets none of them.
+preferred_programs = ["gta-sa.exe", "gta_sa.exe"]

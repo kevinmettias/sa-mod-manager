@@ -68,6 +68,33 @@ fn resolves_variant_executable_and_rejects_unknown_variant()
 }
 
 #[test]
+fn a_launch_starts_the_packages_preferred_program_when_the_install_has_it()
+{
+    // San Andreas lists gta_sa.exe first for finding the game and telling its
+    // version, but starts as gta-sa.exe: Windows' compatibility fixes for
+    // gta_sa.exe loop with the Steam overlay's Direct3D 9 hook and crash it.
+    let root = temporary_root("preferred_program");
+    fs::write(root.join("gta_sa.exe"), b"exe").expect("write fixture");
+    let only_classic = game_executable_path_for_variant(&root, None)
+        .expect("the install resolves")
+        .expect("an executable exists");
+    assert_eq!(only_classic.file_name().and_then(OsStr::to_str), Some("gta_sa.exe"));
+
+    fs::write(root.join("gta-sa.exe"), b"exe").expect("write fixture");
+    let both = game_executable_path_for_variant(&root, None)
+        .expect("the install resolves")
+        .expect("an executable exists");
+    assert_eq!(both.file_name().and_then(OsStr::to_str), Some("gta-sa.exe"));
+
+    // A profile's own launcher still wins over the package's preference.
+    let chosen = game_executable_path_for_launch(&root, None, Some("gta_sa.exe"))
+        .expect("the launcher resolves")
+        .expect("the launcher exists");
+    assert_eq!(chosen.file_name().and_then(OsStr::to_str), Some("gta_sa.exe"));
+    fs::remove_dir_all(&root).expect("remove fixture");
+}
+
+#[test]
 fn a_game_that_plays_itself_is_waited_on_briefly_and_a_launcher_long()
 {
     // Saints Row 2 starts no launcher: a session it ran for 30 seconds was
