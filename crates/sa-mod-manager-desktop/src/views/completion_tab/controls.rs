@@ -14,6 +14,10 @@ use std::collections::BTreeSet;
 const NARROWEST_SEARCH: f32 = 200.0;
 const WIDEST_SEARCH: f32 = 420.0;
 
+/// What the field takes beside the width of its text: the glass, the cross, and
+/// the gap to what stands next to it.
+const SEARCH_MARGINS: f32 = 76.0;
+
 /// What the picker of the region and the icons beside the search take.
 const REGION_WIDTH: f32 = 170.0;
 const ICONS_WIDTH: f32 = 120.0;
@@ -176,7 +180,7 @@ fn keep_apart(before: &(Option<String>, ChecklistGrouping), region: &mut Option<
 /// the keyboard, and Escape empties it.
 fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
 {
-    let width = (ui.available_width() - ICONS_WIDTH - taken).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
+    let width = (ui.available_width() - ICONS_WIDTH - taken - SEARCH_MARGINS).clamp(NARROWEST_SEARCH, WIDEST_SEARCH);
     let field = egui::TextEdit::singleline(search)
         .desired_width(width)
         .margin(egui::Margin { left: 32, right: 32, top: 6, bottom: 6 })
@@ -201,8 +205,9 @@ fn search_field(ui: &mut egui::Ui, search: &mut String, taken: f32)
         return;
     }
     let close = egui::Rect::from_center_size(egui::pos2(field.rect.right() + 16.0, field.rect.center().y), egui::Vec2::splat(28.0));
-    let empty = ui.allocate_new_ui(egui::UiBuilder::new().max_rect(close), |ui| return icon_button(ui, Icon::Close, "Empty the search"));
-    if empty.inner.clicked()
+    // A child of its own, which moves nothing that stands beside the field.
+    let mut over_field = ui.new_child(egui::UiBuilder::new().max_rect(close));
+    if icon_button(&mut over_field, Icon::Close, "Empty the search").clicked()
     {
         search.clear();
     }

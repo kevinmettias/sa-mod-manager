@@ -27,6 +27,9 @@ const BAR_MARGIN: f32 = 12.0;
 /// What stays free beside the bar: the zoom buttons with their margins.
 const BAR_SIDE_ROOM: f32 = 56.0;
 
+/// From this width on, the length of the route and every choice stand on one line.
+const WIDE_BAR: f32 = 745.0;
+
 /// Letters of a name the bar shows.
 const LONGEST_NAME: usize = 36;
 
@@ -143,6 +146,9 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
     egui::Area::new(egui::Id::new("map_route_bar")).pivot(Align2::CENTER_BOTTOM).fixed_pos(middle).show(ui.ctx(), |ui| {
         ui.set_max_width(width);
         floating_frame(ui).inner_margin(egui::Margin::symmetric(12, 9)).show(ui, |ui| {
+            // What does not fit beside the rest gets a line of its own, so that no
+            // choice is torn in two.
+            let is_wide = width >= WIDE_BAR;
             ui.horizontal_wrapped(|ui| {
                 match route.next_stop()
                 {
@@ -152,37 +158,69 @@ pub(super) fn route_bar(ui: &egui::Ui, canvas: Rect, panel: &MapPanelState, map:
                         ui.label("Nothing on this route is missing in this save.");
                     }
                 }
+                if is_wide
+                {
+                    action = remove_button(ui).or(action.take());
+                }
             });
             ui.horizontal_wrapped(|ui| {
-                let (length, seconds) = route.left();
-                Icon::Route.show(ui, 15.0, LINE_COLOR);
-                let all = match seconds
-                {
-                    Some(seconds) => format!("{} in all, about {}", length_in_words(map, length), time_in_words(seconds)),
-                    None => format!("{} in all", length_in_words(map, length)),
-                };
-                ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
-                ui.separator();
-                if let Some(travel) = travel_choice(ui, map, route.travel())
-                {
-                    action = Some(MapAction::TravelBy(travel, route.order()));
-                }
-                if !route.orders().is_empty()
+                whole_way(ui, map, route);
+                if is_wide
                 {
                     ui.separator();
-                    if let Some(order) = order_choice(ui, map, route.order(), route.orders())
+                    action = travel_buttons(ui, map, route).or(action.take());
+                    if !route.orders().is_empty()
                     {
-                        action = Some(MapAction::TravelBy(route.travel(), order));
+                        ui.separator();
+                        action = order_buttons(ui, map, route).or(action.take());
                     }
                 }
-                if labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map").clicked()
+                else
                 {
-                    action = Some(MapAction::EndRoute);
+                    action = remove_button(ui).or(action.take());
                 }
             });
+            if !is_wide
+            {
+                ui.horizontal_wrapped(|ui| action = travel_buttons(ui, map, route).or(action.take()));
+                ui.horizontal_wrapped(|ui| action = order_buttons(ui, map, route).or(action.take()));
+            }
         });
     });
     return action;
+}
+
+fn remove_button(ui: &mut egui::Ui) -> Option<MapAction>
+{
+    let button = labeled_button(ui, Icon::Remove, "Remove route", Weight::Plain).on_hover_text("Take the lines off the map");
+    return button.clicked().then_some(MapAction::EndRoute);
+}
+
+/// How long all of the way ahead is.
+fn whole_way(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute)
+{
+    let (length, seconds) = route.left();
+    Icon::Route.show(ui, 15.0, LINE_COLOR);
+    let all = match seconds
+    {
+        Some(seconds) => format!("{} in all, about {}", length_in_words(map, length), time_in_words(seconds)),
+        None => format!("{} in all", length_in_words(map, length)),
+    };
+    ui.label(theme::muted(ui, all)).on_hover_text(how_long(map, route.travel()));
+}
+
+fn travel_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
+{
+    return travel_choice(ui, map, route.travel()).map(|travel| return MapAction::TravelBy(travel, route.order()));
+}
+
+fn order_buttons(ui: &mut egui::Ui, map: &ShownMap, route: &MapRoute) -> Option<MapAction>
+{
+    if route.orders().is_empty()
+    {
+        return None;
+    }
+    return order_choice(ui, map, route.order(), route.orders()).map(|order| return MapAction::TravelBy(route.travel(), order));
 }
 
 /// What the time of a way is reckoned from.

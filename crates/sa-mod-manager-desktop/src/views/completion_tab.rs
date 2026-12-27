@@ -8,6 +8,7 @@ use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
 use self::listing::{ItemGroup, ListedItem, ListingRequest, filter_counts, listed_groups, region_tallies};
 use self::region_table::{RegionClick, WantedList, fits_a_table, region_head, region_table};
+use self::sections::{SectionHead, When, sections_of, unsectioned};
 use super::super::state::UiTab;
 use super::super::theme;
 use super::super::window::{Checklist, ChecklistFilter, ChecklistGrouping, HistoryPanelState, ManagerWindow, SincePanelState, Wish};
@@ -27,6 +28,7 @@ mod history_chart;
 mod item_cell;
 mod listing;
 mod region_table;
+mod sections;
 mod since;
 mod skills_card;
 mod story_card;
@@ -358,21 +360,32 @@ impl ManagerWindow
             ui.add_space(4.0);
             let (columns, width) = columns_in(ui.available_width(), ITEM_COLUMN_WIDTH, ITEM_COLUMN_GAP);
             ui.spacing_mut().item_spacing = vec2(ITEM_COLUMN_GAP, 1.0);
-            // Down each column, as a list is read.
-            let rows = drawn.len().div_ceil(columns);
-            for row in 0..rows
+            let items: Vec<&ListedItem> = drawn.iter().map(|(item, _)| return *item).collect();
+            // The nearest stand by their distance, which sections would hide.
+            let sections = if group.is_by_distance() { unsectioned(items.len()) } else { sections_of(&items) };
+            for section in &sections
             {
-                ui.horizontal(|ui| {
-                    for (item, marking) in drawn.iter().skip(row).step_by(rows)
-                    {
-                        let is_mapped = checklist.mapped.contains(&item.category_id);
-                        let cell = ItemCell { item, width, is_mapped, marking: *marking };
-                        if let Some(clicked) = cell.show(ui)
+                if let Some(head) = &section.head
+                {
+                    section_head(ui, head, section.items.len());
+                }
+                let told: Vec<&(&ListedItem, Marking<'_>)> = section.items.iter().filter_map(|index| return drawn.get(*index)).collect();
+                // Down each column, as a list is read.
+                let rows = told.len().div_ceil(columns);
+                for row in 0..rows
+                {
+                    ui.horizontal(|ui| {
+                        for (item, marking) in told.iter().skip(row).step_by(rows)
                         {
-                            action = Some(clicked);
+                            let is_mapped = checklist.mapped.contains(&item.category_id);
+                            let cell = ItemCell { item, width, is_mapped, marking: *marking, is_reason_told: section.is_reason_told };
+                            if let Some(clicked) = cell.show(ui)
+                            {
+                                action = Some(clicked);
+                            }
                         }
-                    }
-                });
+                    });
+                }
             }
         });
         return action;
@@ -396,6 +409,33 @@ impl ManagerWindow
             None => Marking::InSave { wanted: self.completion.save_marks.wanted(category, item) },
         };
     }
+}
+
+/// The line over items that can be done at the same time.
+fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
+{
+    ui.add_space(6.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 7.0;
+        let colors = theme::colors(ui);
+        let (icon, color) = match head.when
+        {
+            When::Now => (Icon::Play, colors.accent),
+            When::Later => (Icon::Clock, colors.muted),
+            When::Unsaid => (Icon::Flag, colors.muted),
+            When::Missed => (Icon::Close, colors.danger),
+            When::Done => (Icon::Check, colors.done),
+        };
+        icon.show(ui, 14.0, color);
+        let count = theme::muted(ui, count.to_string());
+        // The count keeps its place behind a reason that is cut off.
+        let room = ui.available_width() - 40.0;
+        ui.scope(|ui| {
+            ui.set_max_width(room);
+            ui.add(egui::Label::new(theme::strong(ui, head.text.as_str(), theme::SMALL_SIZE)).truncate()).on_hover_text(&head.text);
+        });
+        ui.label(count);
+    });
 }
 
 /// What is told about the save beside the list of items: its figures, where it

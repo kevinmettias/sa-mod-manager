@@ -53,6 +53,8 @@ pub(super) struct ItemCell<'a>
     pub(super) width: f32,
     pub(super) is_mapped: bool,
     pub(super) marking: Marking<'a>,
+    /// The heading above says already what the item waits for.
+    pub(super) is_reason_told: bool,
 }
 
 impl ItemCell<'_>
@@ -167,7 +169,7 @@ impl ItemCell<'_>
             text.append(person, 8.0, egui::TextFormat { font_id: quiet.clone(), ..format(colors.muted) });
         }
         // Until when it can be done comes first: the end of a long line is cut off.
-        if let Some(standing) = &self.item.standing
+        if let Some(standing) = self.item.standing.as_ref().filter(|_| return !self.is_reason_told)
             && let Some(when) = standing.hint()
         {
             let color = availability_color(&standing.availability).map_or(colors.muted, |mark| return theme::ink(ui, mark));

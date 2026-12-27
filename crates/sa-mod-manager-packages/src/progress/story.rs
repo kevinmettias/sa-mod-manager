@@ -17,7 +17,7 @@ use self::facts::Risk;
 
 pub use self::facts::{FactKind, Facts, LowSkill};
 pub use self::schema::parse_story;
-pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding};
+pub use self::standing::{Availability, Deadline, Ending, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Waiting};
 pub use self::words::{Urgency, WhenRow};
 
 /// The story of one package, with every reference resolved.

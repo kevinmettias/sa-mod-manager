@@ -11,6 +11,9 @@ use crate::capabilities::world_map::regions::{ELSEWHERE, RegionTallies, region_n
 /// How many items the list of the nearest ones shows.
 const NEAREST_DRAWN: usize = 200;
 
+/// What the list by distance is remembered by.
+const NEAREST: &str = "nearest";
+
 /// The group of items whose place the game's files do not give.
 const NO_PLACE: &str = "Place not known";
 /// The group of items that lie in no district.
@@ -61,6 +64,12 @@ pub(super) struct ItemGroup
 
 impl ItemGroup
 {
+    /// Whether its items stand by how far they are from the player.
+    pub(super) fn is_by_distance(&self) -> bool
+    {
+        return self.key == NEAREST;
+    }
+
     /// The group as it is written to a file.
     pub(super) fn exported(&self) -> ExportedGroup
     {
@@ -539,7 +548,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
         })
         .collect();
     return vec![ItemGroup {
-        key: "nearest".to_string(),
+        key: NEAREST.to_string(),
         name: name.to_string(),
         done,
         total,

@@ -407,6 +407,8 @@ pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bo
         (false, true) => Stroke::new(1.5_f32, colors.accent),
         (false, false) => Stroke::new(1.4_f32, if can_click { colors.faint } else { colors.line }),
     };
+    // On a light plate a gray box looks as if it could not be clicked.
+    let hollow = if can_click && !ui.visuals().dark_mode { colors.surface } else { colors.sunken };
     let painter = ui.painter();
     match state
     {
@@ -418,11 +420,11 @@ pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bo
         }
         MarkerState::Missing =>
         {
-            painter.rect(square, corner, colors.sunken, edge, egui::StrokeKind::Inside);
+            painter.rect(square, corner, hollow, edge, egui::StrokeKind::Inside);
         }
         MarkerState::Unknown =>
         {
-            painter.rect(square, corner, colors.sunken, edge, egui::StrokeKind::Inside);
+            painter.rect(square, corner, hollow, edge, egui::StrokeKind::Inside);
             Icon::Minus.paint(painter, square.center(), square.width() * 0.7, UNKNOWN);
         }
     }

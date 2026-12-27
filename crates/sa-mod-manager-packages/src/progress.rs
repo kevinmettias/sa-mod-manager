@@ -48,7 +48,7 @@ pub use self::report::{CategoryProgress, ProgressReport, evaluate_progress};
 pub use self::schema::parse_progress;
 pub use self::skills::{SkillGoal, SkillStanding, Training, time_in_words, train_next};
 pub use self::schema::{ProgressCategory, ProgressItem, ProgressLayout, parse_progress_with_codecs};
-pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, WhenRow, item_key};
+pub use self::story::{Availability, Deadline, Ending, FactKind, Facts, ItemStanding, MissedBy, PartStanding, PartState, StoryItem, StoryStanding, Urgency, Waiting, WhenRow, item_key};
 
 /// One save to check, with the place its companion files are read from.
 pub struct SaveToCheck<'a>

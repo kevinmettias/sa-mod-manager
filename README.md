@@ -88,9 +88,10 @@ Third has a small checklist and a picture of its map.
   In San Andreas and GTA V "Skills to train" says which skill to train next, the best way at this point of
   the story, and about how long it takes to the maximum.
   It also knows the story: "Can do now" leaves out what a later mission opens, "Ending" lists what a
-  mission or a choice will take away and how many missions are left until then, and "By story part"
+  mission or a choice will take away and how many missions are left until then, and "Part of the story"
   shows what each part of the story adds; "Given by" puts the missions of each person together. How far you are stands at the left; at the right every category
-  is a card, and a click opens its items below it. Each filter says how many items it would list.
+  is a card, and a click opens its items below it: first what you can do now, then what waits, under the
+  mission it waits for. Each filter says how many items it would list.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
