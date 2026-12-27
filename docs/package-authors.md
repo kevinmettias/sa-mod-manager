@@ -2057,10 +2057,14 @@ An unknown field is an error in this file.
 | `[routes] roads` | `{ codec = "…" }` | – | The codec that gives the [`roads`](#codec-operations). With them a route can go over land, by the fastest or by the shortest way. |
 | `[routes] speeds` | `{ highway, street, lane, off_road }`, km/h | **required** with `roads` | How fast each kind of road is driven, and the ground beside them. |
 | `[[closed]] name` | string | **required** in the table | A part of the world to keep out of, as the user reads it. |
-| `[[closed]] area` | `{ codec = "…", name = "…" }` | **required** in the table | Its outline: every area of this name that the codec gives with [`areas`](#codec-operations). |
-| `[[closed]] until` | `category/item` | – | The item that opens it. Without it, it is always guarded. |
+| `[[closed]] area` | `{ name = "…" }` | **required** in the table | Its outline: that of the district or the region with this name on the map. With `codec = "…"` too, it is every area of this name that the codec gives with [`areas`](#codec-operations). |
+| `[[closed]] after` | `category/item` | – | The item that closes it. Without it, it is closed from the start. |
+| `[[closed]] until` | `category/item` | – | The item that opens it. Without it, it is always guarded. A save whose checklist does not have the category, such as that of another episode, does not have the area either. |
 | `[[closed]] stars` | 0 to 6 | 0 | The wanted stars the player has there at once. |
-| `[[closed]] barriers` | `{ codec = "…" }` | – | The codec that gives the places where roads are barred, with [`marker_positions`](#codec-operations). |
+| `[[closed]] barred` | true/false | false | The roads into it are barred. |
+| `[[closed]] barriers` | `{ codec = "…" }` | – | The codec that gives the places where the roads are barred, with [`marker_positions`](#codec-operations). It says `barred` too. |
+| `[[closed]] effect` | string | – | What happens there when it is not the police: "Raiders shoot at once". An area needs `stars`, `barred`, `barriers` or an `effect`. |
+| `[[closed]] only_with` | category id | – | Only a save whose checklist has this category has the area, such as one of an episode. |
 | `[[closed]] note` | string | – | What else to know about it. |
 | `[territories] category` | category id | **required** in the table | The category with an item for each part of the city that gangs hold. The save has to have a record for each. |
 | `[territories] outlines` | `{ codec = "…" }` | **required** in the table | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
@@ -2069,8 +2073,13 @@ An unknown field is an error in this file.
 | `[[territories.gang]] yours` | true/false | false | The player's own. Exactly one is. |
 | `[[territories.gang]] owner_is` | number | **required** with `owner` | The gang's number in that field. |
 | `[[territories.gang]] strength` | field of the record | **required** without `owner` | How strong the gang is there. The strongest holds it. |
-| `[explored] array`, `field` | array path, field of an element | **required** in the table | The squares of the map the player has been to; 0 is not yet. Column by column from the west, each from the north down. |
-| `[explored] grid` | `[columns, rows]` | **required** in the table | Over the whole of `world_min` and `world_max`, which it needs. |
+| `[explored] array`, `field` | array path, field of an element | – | The squares of the map the player has been to; 0 is not yet. |
+| `[explored] bytes`, `seen_from` | field of type `bytes`, 1 to 255 | –, 1 | The same in one field, with a byte for each square. A square counts as seen from this value on. |
+| `[explored] grid` | `[columns, rows]` | **required** with squares | At most 256 each way. |
+| `[explored] order` | `"columns"`, `"rows"` | `"columns"` | Column by column from the west, each from the north down; or row by row from the north, each from the west. |
+| `[explored] world_min`, `world_max` | as in `[transform]` | those of `[transform]` | What the grid lies over, when it is not the whole picture. Ground beyond it is shown like the square next to it. |
+| `[explored] category` | category id | – | Instead of squares: the checklist has an item for each part of the city, done once the player has been there. |
+| `[explored] outlines` | `{ codec = "…" }` | **required** with `category` | The codec that gives their outlines with [`areas`](#codec-operations), by the ids of the items. |
 | `[[player]] played` | `{ field = "…", equals = 0 }` | – | The save field that says who is played, and its value for this character. The one that is played comes first, and routes start there. |
 
 ```toml
@@ -2104,7 +2113,7 @@ speeds = { highway = 120, street = 60, lane = 40, off_road = 30 }
 
 [[closed]]
 name = "The islands"
-area = { codec = "skylark.areas", name = "Islands" }
+area = { name = "Islands" }
 until = "missions/storm"
 stars = 3
 

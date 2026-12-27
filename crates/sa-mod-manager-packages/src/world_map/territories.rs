@@ -3,6 +3,7 @@
 //! the territories, and where a territory's record in the save says who has it.
 
 use super::NamedArea;
+use super::explored::outlines_of;
 use crate::prelude::*;
 use crate::progress::{ItemFields, ProgressLayout, ProgressReport, record_of};
 use crate::save_layout::annotated::AnnotatedLayout;
@@ -125,7 +126,7 @@ pub(super) fn territories_in(
             item: item.id.clone(),
             name: item.name.clone(),
             holder: yours.filter(|_| return is_won).or_else(|| return spec.holder(number, is_judged)),
-            outlines: outlines.iter().filter(|area| return area.name == item.id).map(|area| return area.outline.clone()).collect(),
+            outlines: outlines_of(outlines, &item.id),
         };
     });
     return Some(Territories {
@@ -179,9 +180,9 @@ pub(super) struct TerritoriesSchema
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct OutlinesSchema
+pub(super) struct OutlinesSchema
 {
-    codec: String,
+    pub(super) codec: String,
 }
 
 #[derive(Debug, Deserialize)]

@@ -33,6 +33,12 @@ at = 7
 count = 4
 stride = 1
 element = { fields = [ { path = "seen", at = 0, type = "u8" } ] }
+
+[[format.field]]
+path = "fog"
+at = 7
+type = "bytes"
+length = 4
 "#;
 
 const CHECKLIST: &str = r#"
@@ -65,24 +71,27 @@ gang = [
     { name = "Us", color = "#00FF00", strength = "ours", yours = true },
     { name = "Them", color = "#FF0000", strength = "theirs" },
 ]
-
-[explored]
-array = "squares"
-field = "seen"
-grid = [2, 2]
 "##;
 
+const SQUARES: &str = "[explored]\narray = \"squares\"\nfield = \"seen\"\ngrid = [2, 2]\n";
+
 fn read(bytes: &[u8; 11]) -> (Territories, Explored)
+{
+    return read_with(SQUARES, bytes);
+}
+
+/// `explored` is the table of the map that says where the player has been.
+fn read_with(explored: &str, bytes: &[u8; 11]) -> (Territories, Explored)
 {
     let save = crate::save_layout::parse_save_layout(SAVE).expect("the save layout parses");
     let annotated = save.match_file("slot", 11).expect("the format matches").interpret(bytes).expect("the save is read");
     let progress = parse_progress(CHECKLIST).expect("the checklist parses");
     let report = evaluate_progress(&progress, &annotated, &Default::default());
-    let map = parse_world_map(MAP).expect("the map parses");
+    let map = parse_world_map(&format!("{MAP}\n{explored}")).expect("the map parses");
     let square = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
     let outlines = [NamedArea { name: "dock".to_string(), region: None, outline: square }];
     let territories = map.territories.as_ref().and_then(|spec| return territories_in(spec, &outlines, &progress, &report, &annotated));
-    let explored = map.explored.as_ref().and_then(|spec| return explored_in(spec, &annotated));
+    let explored = map.explored.as_ref().and_then(|spec| return explored_in(spec, &outlines, &progress, &report, &annotated, map.transform.bounds));
     return (territories.expect("the package names the gangs"), explored.expect("the save has the squares"));
 }
 
@@ -116,7 +125,39 @@ fn before_the_wars_begin_the_save_still_says_who_is_there()
 fn the_squares_are_read_in_the_order_of_the_save()
 {
     let (_, explored) = read(&[0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0]);
-    assert_eq!(explored.seen_count(), 1);
-    assert_eq!(explored.is_seen(0, 1), Some(true), "the western column, its southern square");
-    assert_eq!(explored.corner(0, 1), [0.0, 10.0]);
+    assert_eq!(explored.counts(), (1, 4));
+    let Explored::Squares(squares) = explored else
+    {
+        panic!("they are squares");
+    };
+    assert_eq!(squares.is_seen(0, 1), Some(true), "the western column, its southern square");
+    assert_eq!(squares.corner(0, 1), [0.0, 10.0]);
+}
+
+#[test]
+fn squares_in_one_field_are_read_along_the_rows()
+{
+    let table = "[explored]\nbytes = \"fog\"\nseen_from = 100\ngrid = [2, 2]\norder = \"rows\"\nworld_min = [5, 5]\nworld_max = [15, 15]\n";
+    let (_, explored) = read_with(table, &[0, 0, 0, 0, 0, 0, 1, 99, 100, 0, 0]);
+    let Explored::Squares(squares) = explored else
+    {
+        panic!("they are squares");
+    };
+    assert_eq!(squares.seen, [false, false, true, false], "the northern row, its eastern square");
+    assert_eq!([squares.corner(0, 0), squares.corner(1, 1)], [[0.0, 20.0], [10.0, 10.0]], "the outer ones reach the end of the map");
+}
+
+#[test]
+fn parts_of_the_city_are_seen_as_the_checklist_says()
+{
+    let table = "[explored]\ncategory = \"quarters\"\noutlines = { codec = \"demo.quarters\" }\n";
+    let (_, explored) = read_with(table, &[9, 2, 3, 8, 0, 0, 1, 0, 0, 0, 0]);
+    assert_eq!((explored.counts(), explored.names_left().as_deref()), ((1, 3), Some("Hill, Wood")));
+    let Explored::Parts(explored) = explored else
+    {
+        panic!("they are parts");
+    };
+    let drawn: Vec<(&str, bool, usize)> =
+        explored.parts.iter().map(|part| return (part.item.as_str(), part.is_seen, part.outlines.len())).collect();
+    assert_eq!(drawn, [("dock", true, 1), ("hill", false, 0), ("wood", false, 0)]);
 }

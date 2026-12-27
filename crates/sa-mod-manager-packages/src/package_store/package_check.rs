@@ -339,9 +339,12 @@ fn read_world_map(directory: &Path, path: &Path) -> Result<(), String>
     {
         return Ok(());
     };
-    let opening = map.closed.iter().filter_map(|closed| return closed.until.as_ref()).map(|(category, _)| return category);
-    let named = map.layers.iter().map(|layer| return &layer.category).chain(map.symbols.keys()).chain(opening);
-    let unknown: Vec<&str> = named.filter(|category| return !known.contains(*category)).map(String::as_str).collect();
+    let closed = map.closed.iter().flat_map(|closed| return closed.categories());
+    let overlays = map.territories.iter().map(|spec| return spec.category.as_str());
+    let overlays = overlays.chain(map.explored.iter().filter_map(|spec| return spec.category()));
+    let named = map.layers.iter().map(|layer| return &layer.category).chain(map.symbols.keys()).chain(closed);
+    let named = named.map(String::as_str).chain(overlays);
+    let unknown: Vec<&str> = named.filter(|category| return !known.iter().any(|known| return known == category)).collect();
     return match unknown.as_slice()
     {
         [] => Ok(()),

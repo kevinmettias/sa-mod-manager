@@ -158,10 +158,18 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
     }
     if let Some(explored) = explored
     {
-        switch_line(ui, &mut panel.unseen_covered, "Unexplored parts").on_hover_text("Covers what you have not been to, as the game's own map does");
+        switch_line(ui, &mut panel.unseen_covered, "Unexplored parts").on_hover_text("Covers what you have not been to yet, as the save says it");
         if panel.unseen_covered
         {
-            legend_entry(ui, UNSEEN, &format!("Not explored yet: {} of {} squares", map.unseen.squares.len(), explored.seen.len()));
+            match explored.left_in_words()
+            {
+                Some(left) => legend_entry(ui, UNSEEN, &format!("Not explored yet: {left}")),
+                None => legend_entry(ui, UNSEEN, "You have been everywhere"),
+            }
+            if let Some(names) = explored.names_left()
+            {
+                ui.add(egui::Label::new(theme::muted(ui, names)).wrap());
+            }
         }
     }
     if !map.closed.is_empty()

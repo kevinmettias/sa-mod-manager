@@ -12,7 +12,7 @@ use super::areas::{DistrictPlace, Districts};
 use super::at_once::{answer_of, each_of};
 use super::boundary::AreaGround;
 use super::closed::{ClosedArea, Opening, closed_in};
-use super::explored::{Explored, explored_in};
+use super::explored::{Explored, ExploredSpec, explored_in};
 use super::tally::{Tally, leaves_some_open, tallies};
 use super::territories::{Territories, territories_in};
 use super::own_files::OtherInstalls;
@@ -170,7 +170,9 @@ impl WorldMapModel
         let territories = self.layout.territories.as_ref();
         self.territories =
             territories.and_then(|spec| return territories_in(spec, &self.landmarks.turf, progress, report, annotated));
-        self.explored = self.layout.explored.as_ref().and_then(|spec| return explored_in(spec, annotated));
+        let (quarters, bounds) = (&self.landmarks.quarters, self.layout.transform.bounds);
+        let explored = self.layout.explored.as_ref();
+        self.explored = explored.and_then(|spec| return explored_in(spec, quarters, progress, report, annotated, bounds));
     }
 
     /// Find one marker by package, category and item id.
@@ -597,6 +599,8 @@ pub struct Landmarks
     pub closed: Vec<Arc<ClosedArea>>,
     /// The outlines of the gang territories, by the ids of their items.
     pub(super) turf: Vec<NamedArea>,
+    /// The outlines of the parts of the city that can be explored, in the same way.
+    pub(super) quarters: Vec<NamedArea>,
     pub(super) roads: Option<RoadNetwork>,
 }
 
@@ -625,30 +629,36 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
             Err(reason) => notes.push(format!("A save made indoors shows no door: {reason}")),
         }
     }
-    let closed = read_closed(context, &mut notes);
-    let turf = context.layout.territories.as_ref().map(|spec| return read_areas(context, &spec.codec));
-    let turf = turf.transpose().unwrap_or_else(|reason| {
-        notes.push(format!("No borders of the gang territories: {}", own_words(&reason)));
-        return None;
-    });
-    let landmarks = Landmarks { districts, doors, closed, turf: turf.unwrap_or_default(), roads: None };
+    let closed = read_closed(context, &districts, &mut notes);
+    let mut outlines_by = |codec: &str, whose: &str| {
+        return read_areas(context, codec).unwrap_or_else(|reason| {
+            notes.push(format!("No borders of the {whose}: {}", own_words(&reason)));
+            return Vec::new();
+        });
+    };
+    let turf_codec = context.layout.territories.as_ref().map(|spec| return spec.codec.as_str());
+    let turf = turf_codec.map(|codec| return outlines_by(codec, "gang territories")).unwrap_or_default();
+    let quarters = match context.layout.explored.as_ref().and_then(ExploredSpec::codec)
+    {
+        // The same outlines are read from the game once.
+        codec if codec.is_some() && codec == turf_codec => turf.clone(),
+        Some(codec) => outlines_by(codec, "parts of the city to explore"),
+        None => Vec::new(),
+    };
+    let landmarks = Landmarks { districts, doors, closed, turf, quarters, roads: None };
     return Ground { markers, landmarks, notes };
 }
 
-/// The closed areas of the map. One that cannot be read is left out with a note.
-fn read_closed(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Arc<ClosedArea>>
+/// The closed areas of the map. What another story of the package opens or closes
+/// is left out, and with a note one that cannot be read.
+fn read_closed(context: &MarkerContext<'_>, districts: &Districts, notes: &mut Vec<String>) -> Vec<Arc<ClosedArea>>
 {
+    let is_listed = |category: &String| return context.progress.categories.iter().any(|known| return known.id == *category);
     let mut areas_of: BTreeMap<&str, Vec<NamedArea>> = BTreeMap::new();
     let mut closed = Vec::new();
-    for spec in &context.layout.closed
+    for spec in context.layout.closed.iter().filter(|spec| return spec.categories().all(is_listed))
     {
-        let known = areas_of.get(spec.codec.as_str()).cloned();
-        let areas = known.map_or_else(|| return read_areas(context, &spec.codec), Ok);
-        match areas.and_then(|areas| {
-            let area = closed_area(context, spec, &areas)?;
-            areas_of.insert(&spec.codec, areas);
-            return Ok(area);
-        })
+        match closed_outlines(context, spec, districts, &mut areas_of).and_then(|outlines| return closed_area(context, spec, outlines))
         {
             Ok(area) => closed.push(Arc::new(area)),
             Err(reason) => notes.push(format!("Not marked as closed: {}: {reason}", spec.name)),
@@ -657,20 +667,45 @@ fn read_closed(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Arc<
     return closed;
 }
 
-fn closed_area(context: &MarkerContext<'_>, spec: &ClosedSpec, areas: &[NamedArea]) -> Result<ClosedArea, AppError>
+/// The lines around a closed area: those its codec gives, or those of the
+/// district or the region of the map that has its name. `areas_of` keeps what a
+/// codec has given for the next one.
+fn closed_outlines<'s>(
+    context: &MarkerContext<'s>,
+    spec: &'s ClosedSpec,
+    districts: &Districts,
+    areas_of: &mut BTreeMap<&'s str, Vec<NamedArea>>,
+) -> Result<Vec<Vec<[f64; 2]>>, AppError>
 {
-    let outlines: Vec<Vec<[f64; 2]>> =
-        areas.iter().filter(|area| return area.name == spec.area).map(|area| return area.outline.clone()).collect();
-    if outlines.is_empty()
+    let Some(codec) = spec.codec.as_deref() else
     {
-        return Err(AppError::Usage(format!("codec `{}` gives no area `{}`", spec.codec, spec.area)));
+        let ground = districts.ground_of(&spec.area);
+        return ground.map(|ground| return ground.outer_lines()).ok_or_else(|| return AppError::Usage(format!("the map has no area `{}`", spec.area)));
+    };
+    if !areas_of.contains_key(codec)
+    {
+        areas_of.insert(codec, read_areas(context, codec)?);
     }
-    let until = spec.until.as_ref().map(|(category, item)| {
+    let named = areas_of.get(codec).into_iter().flatten().filter(|area| return area.name == spec.area);
+    let outlines: Vec<_> = named.map(|area| return area.outline.clone()).collect();
+    return if outlines.is_empty()
+    {
+        Err(AppError::Usage(format!("codec `{codec}` gives no area `{}`", spec.area)))
+    }
+    else
+    {
+        Ok(outlines)
+    };
+}
+
+fn closed_area(context: &MarkerContext<'_>, spec: &ClosedSpec, outlines: Vec<Vec<[f64; 2]>>) -> Result<ClosedArea, AppError>
+{
+    let named = |(category, item): &(String, String)| {
         let items = context.progress.categories.iter().filter(|known| return known.id == *category).flat_map(|known| return &known.items);
         let known = items.into_iter().find(|known| return known.id == *item);
-        let known = known.ok_or_else(|| return AppError::Usage(format!("the checklist has no item `{category}/{item}` that opens it")))?;
+        let known = known.ok_or_else(|| return AppError::Usage(format!("the checklist has no item `{category}/{item}`")))?;
         return Ok::<_, AppError>(Opening { category: category.clone(), item: item.clone(), name: known.name.clone() });
-    });
+    };
     let barriers = match &spec.barriers
     {
         None => Vec::new(),
@@ -678,9 +713,11 @@ fn closed_area(context: &MarkerContext<'_>, spec: &ClosedSpec, areas: &[NamedAre
     };
     return Ok(ClosedArea {
         name: spec.name.clone(),
-        danger: ClosedArea::danger_of(spec.stars, spec.barriers.is_some()),
+        danger: ClosedArea::danger_of(spec.stars, spec.is_barred),
         stars: spec.stars,
-        until: until.transpose()?,
+        after: spec.after.as_ref().map(named).transpose()?,
+        until: spec.until.as_ref().map(named).transpose()?,
+        effect: spec.effect.clone(),
         note: spec.note.clone(),
         outlines,
         barriers: barriers.into_iter().map(|barrier| return barrier.world).collect(),

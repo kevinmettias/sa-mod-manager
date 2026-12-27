@@ -20,6 +20,7 @@ mod characters;
 mod collection_edits;
 mod decoded;
 mod edits;
+mod explored;
 mod items;
 mod list_edit;
 mod player_place;
@@ -34,6 +35,7 @@ pub(crate) use self::decoded::DecodedSave;
 pub(crate) use self::edits::writes_for;
 pub(crate) use self::table::append_progress_table;
 
+use self::explored::UncoveredSquares;
 use self::player_place::Whereabouts;
 use self::results::Results;
 use crate::jooat::{member_hash, stat_hash};
@@ -93,10 +95,13 @@ pub(crate) struct Progress
     /// `SP_PSTAT_BOOL0` to `SP_PSTAT_BOOL2`.
     pub(crate) packed: [Option<u64>; 3],
     pub(crate) counters: Vec<Option<i32>>,
+    /// How long the story was played, in seconds.
+    pub(crate) played: Option<i32>,
     pub(crate) results: Results,
     /// The values of [`Characters::values`].
     pub(crate) characters: Vec<Option<i32>>,
     pub(crate) whereabouts: Whereabouts,
+    pub(crate) uncovered: Option<UncoveredSquares>,
 }
 
 impl Progress
@@ -135,12 +140,14 @@ impl Progress
                 .iter()
                 .map(|name| return int_stat(container, name))
                 .collect(),
+            played: wide("PLAYING_TIME").and_then(|milliseconds| return i32::try_from(milliseconds.checked_div(1000)?).ok()),
             results: script.as_ref().map(Results::read).unwrap_or_default(),
             characters: Characters::find(container).map_or_else(
                 || return vec![None; characters::VALUE_COUNT],
                 |characters| return characters.values(),
             ),
             whereabouts: Whereabouts::read(container, script.as_ref()),
+            uncovered: UncoveredSquares::find(container),
         };
     }
 

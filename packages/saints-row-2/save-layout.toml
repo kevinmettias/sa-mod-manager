@@ -595,7 +595,8 @@ stride = 0xc
 element = { fields = [
     { path = "name_hash", at = 0x0, type = "u32", category = "progress", description = "Name hash: CRC-32 (0xEDB88320, initial value 0, no final xor) of the lower-case name.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
     { path = "owner", at = 0x4, type = "u32", category = "progress", description = "Owning team; 0 is the Saints.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
-    { path = "flags", at = 0x8, type = "u8", category = "progress", description = "Four flag bits; their meaning is not proven.", confidence = "unknown", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "explored", at = 0x8, type = "bits", bit_offset = 0, bit_count = 1, category = "progress", description = "Set once the player has been there.", confidence = "verified", source = "docs/formats/saints-row-2-save.md, Progress" },
+    { path = "flags", at = 0x8, type = "bits", bit_offset = 1, bit_count = 3, category = "progress", description = "Three more flag bits; their meaning is not proven.", confidence = "unknown", source = "docs/formats/saints-row-2-save.md, Progress" },
 ] }
 
 [[format.array]]

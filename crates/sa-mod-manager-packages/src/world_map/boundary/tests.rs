@@ -139,4 +139,8 @@ fn a_gap_in_a_city_is_the_city_unless_it_is_another_place()
     let with_lake = around.into_iter().chain([boxed("Lake", [40.0, 40.0], [60.0, 60.0])]).collect();
     let city = Districts::new(with_lake).ground_of("City").expect("it has ground");
     assert_eq!(shape(&city), (vec![4, 4], 9600.0));
+    // Who only asks for the lines around it does not get the lake's.
+    let outer = city.outer_lines();
+    assert_eq!(outer.iter().map(|line| return line.len()).collect::<Vec<_>>(), [4], "{outer:?}");
+    assert!(outer.iter().flatten().all(|corner| return corner.iter().all(|along| return [0.0, 100.0].contains(along))));
 }

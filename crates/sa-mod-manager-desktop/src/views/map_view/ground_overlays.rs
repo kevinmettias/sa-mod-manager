@@ -150,6 +150,10 @@ pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed
     }
     painter.add(cover);
     let edge = Stroke::new(1.5_f32, theme::mixed(UNSEEN, Color32::WHITE, 0.45).gamma_multiply(UNSEEN_EDGE));
+    for part in &ground.parts
+    {
+        painter.add(egui::Shape::closed_line(tint_part(painter, part, placed, color), edge));
+    }
     for side in &ground.borders
     {
         painter.line_segment(side.map(|corner| return placed.lerp_inside(corner.to_vec2())), edge);

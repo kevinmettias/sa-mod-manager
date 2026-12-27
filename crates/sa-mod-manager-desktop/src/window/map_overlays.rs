@@ -4,7 +4,7 @@
 use eframe::egui::{Color32, Pos2};
 use super::area_part::AreaPart;
 use super::map_panel::ShownMap;
-use crate::capabilities::world_map::{Gang, Territories};
+use crate::capabilities::world_map::{Explored, ExploredSquares, Gang, Territories};
 use crate::theme;
 
 /// The grey that a gang's colour goes towards while its ground cannot be fought
@@ -23,12 +23,15 @@ pub(crate) struct TurfShape
     pub(crate) parts: Vec<AreaPart>,
 }
 
-/// The squares the player has not been to, whose places are 0 to 1 on both axes
-/// of the picture.
+/// What the player has not been to, whose places are 0 to 1 on both axes of the
+/// picture.
 #[derive(Default)]
 pub(crate) struct UnseenGround
 {
-    /// The corners of each square, one after the other around it.
+    /// The parts of the city, where the save has a mark for each.
+    pub(crate) parts: Vec<AreaPart>,
+    /// The corners of the squares, one after the other around each. Those below
+    /// one another are one piece.
     pub(crate) squares: Vec<[Pos2; 4]>,
     /// The lines between what was seen and what was not.
     pub(crate) borders: Vec<[Pos2; 2]>,
@@ -72,18 +75,31 @@ pub(crate) fn turf_color(territories: &Territories, gang: &Gang) -> Color32
 
 pub(super) fn unseen_ground(map: &ShownMap) -> UnseenGround
 {
-    let mut ground = UnseenGround::default();
-    let Some(grid) = &map.model.explored else
+    return match &map.model.explored
     {
-        return ground;
+        Some(Explored::Squares(grid)) => unseen_squares(map, grid),
+        Some(Explored::Parts(explored)) =>
+        {
+            let outlines = explored.parts.iter().filter(|part| return !part.is_seen).flat_map(|part| return &part.outlines);
+            let corners = outlines.map(|outline| return outline.iter().filter_map(|world| return map.place_of(*world)).collect::<Vec<Pos2>>());
+            UnseenGround { parts: corners.filter_map(AreaPart::new).collect(), ..UnseenGround::default() }
+        }
+        None => UnseenGround::default(),
     };
+}
+
+fn unseen_squares(map: &ShownMap, grid: &ExploredSquares) -> UnseenGround
+{
+    let mut ground = UnseenGround::default();
     let corner = |column: usize, row: usize| return map.place_of(grid.corner(column, row));
     for column in 0..grid.columns
     {
+        let mut has_piece_above = false;
         for row in 0..grid.rows
         {
             if grid.is_seen(column, row) != Some(false)
             {
+                has_piece_above = false;
                 continue;
             }
             let (right, down) = (column.saturating_add(1), row.saturating_add(1));
@@ -92,7 +108,12 @@ pub(super) fn unseen_ground(map: &ShownMap) -> UnseenGround
             {
                 continue;
             };
-            ground.squares.push([north_west, north_east, south_east, south_west]);
+            match ground.squares.last_mut().filter(|_| return has_piece_above)
+            {
+                Some([_, _, end_east, end_west]) => (*end_east, *end_west) = (south_east, south_west),
+                None => ground.squares.push([north_west, north_east, south_east, south_west]),
+            }
+            has_piece_above = true;
             let beside = |column: Option<usize>, row: Option<usize>| return column.zip(row).and_then(|(column, row)| return grid.is_seen(column, row));
             let sides = [
                 (beside(Some(column), row.checked_sub(1)), [north_west, north_east]),

@@ -749,6 +749,67 @@ item = [
     { id = "sr2_ho_shantytown01", name = "Old Stilwater", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x3618E0AB }, field = "owner", equals = 0 } },
 ]
 
+# The game counts them in its statistics as "neighborhoods explored". The sea,
+# the 53rd in the save, cannot be explored.
+[[category]]
+id = "explored_hoods"
+name = "Neighborhoods explored"
+mark = { never = "The game counts one as soon as you are in it." }
+item = [
+    { id = "sr2_ro_subexpansion01", name = "New Hennequet", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x1804D8EE }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_subexpansion02", name = "Quinbecca", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x810D8954 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_subexpansion03", name = "Mourning Woods Cemetery", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xF60AB9C2 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_subexpansion04", name = "Elysian Fields", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xAECD0A74 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_suburbs01", name = "Misty Lane", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xDF3E6366 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_suburbs02", name = "Tidal Spring", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x463732DC }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_downtown01", name = "Filmore", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x865CDD31 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_highend01", name = "Nob Hill", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB6B0E493 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_hotelmarina01", name = "Stilwater Boardwalk", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xCC9DA431 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_hotelmarina03", name = "Centennial Beach", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x2293C51D }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_museum01", name = "Humbolt Park", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xA50F93EC }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_museum02", name = "Amberbrook", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x3C06C256 }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_downtown02", name = "Union Square", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x1F558C8B }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_downtown03", name = "Adept Way", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x6852BC1D }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_downtown04", name = "Brighton", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xF63629BE }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_arena01", name = "Pleasant View", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x2129FA81 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_university01", name = "Frat Row", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xC8010129 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_university02", name = "Stilwater University", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x51085093 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_arena02", name = "Ultor Dome", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB820AB3B }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_arena03", name = "Sunsinger", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xCF279BAD }, field = "explored", equals = 1 } },
+    { id = "sr2_br_apartments01", name = "Sommerset", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x5E8DE99C }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_projects01", name = "Sunnyvale Gardens", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x71328D02 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_projects02", name = "Shivington", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xE83BDCB8 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_chinatown01", name = "Little Shanghai", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x64B58690 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_chinatown02", name = "Imperial Square", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xFDBCD72A }, field = "explored", equals = 1 } },
+    { id = "sr2_br_barrio01", name = "Cecil Park", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x93CF5370 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_airport01", name = "Huntersfield", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xE5535691 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_airport02", name = "Wardill Airport", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x7C5A072B }, field = "explored", equals = 1 } },
+    { id = "sr2_ro_redlight01", name = "Rebadeaux", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xCA9ABA0A }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_redlight02", name = "Bavogian Plaza", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x87179248 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_redlight03", name = "Prawn Court", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xF010A2DE }, field = "explored", equals = 1 } },
+    { id = "sr2_br_truckyard01", name = "Copperton", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x9F926558 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_barrio02", name = "Encanto", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x0AC602CA }, field = "explored", equals = 1 } },
+    { id = "sr2_br_barrio03", name = "Ezpata", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x7DC1325C }, field = "explored", equals = 1 } },
+    { id = "sr2_br_barrio04", name = "Southern Cross", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xE3A5A7FF }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_factory01", name = "The Mills", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x56041881 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_factory02", name = "Pilsen", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xCF0D493B }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_factory03", name = "Black Bottom", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB80A79AD }, field = "explored", equals = 1 } },
+    { id = "sr2_br_docks01", name = "Poseidon Alley", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB472487A }, field = "explored", equals = 1 } },
+    { id = "sr2_br_docks02", name = "Charlestown", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x2D7B19C0 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_docks03", name = "Stoughton", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x5A7C2956 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_docks04", name = "Fox Drive", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xC418BCF5 }, field = "explored", equals = 1 } },
+    { id = "sr2_ul_mall01", name = "Rounds Square Shopping Center", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB1268446 }, field = "explored", equals = 1 } },
+    { id = "sr2_ho_caverns01", name = "Stilwater Caverns", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xB7B11EA5 }, field = "explored", equals = 1 } },
+    { id = "sr2_ho_shantytown01", name = "Old Stilwater", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x3618E0AB }, field = "explored", equals = 1 } },
+    { id = "sr2_ul_saintsrow01", name = "Harrowgate", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x4D01623A }, field = "explored", equals = 1 } },
+    { id = "sr2_ul_saintsrow02", name = "Mission Beach", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xD4083380 }, field = "explored", equals = 1 } },
+    { id = "sr2_ul_saintsrow03", name = "Athos Bay", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0xA30F0316 }, field = "explored", equals = 1 } },
+    { id = "sr2_br_nuke01", name = "Stilwater Nuclear", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x9144C83D }, field = "explored", equals = 1 } },
+    { id = "sr2_ul_ultorbase01", name = "The Pyramid", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x4818101E }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_prison01", name = "Stilwater Penitentiary", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x0B057D43 }, field = "explored", equals = 1 } },
+    { id = "sr2_ss_prison02", name = "Hangman's Wharf", state = { array = "territories.hoods", where = { field = "name_hash", equals = 0x920C2CF9 }, field = "explored", equals = 1 } },
+]
+
 # Levels of the diversions that have no record in the save. The game keeps them
 # in profile.dat, one file for all slots, and loading a save does not put them
 # back. So every save shows the same levels, those the file had when it was last

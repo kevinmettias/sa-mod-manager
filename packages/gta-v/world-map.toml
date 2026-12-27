@@ -58,6 +58,55 @@ districts = [
     "Stab City", "Zancudo River",
 ]
 
+# Where the police or somebody else comes at once, outside of missions. Read from the
+# scripts restrictedareas.c and exile_city_denial.c of the public decompiled ones. The
+# airfield, Merryweather's yard, the inner rooms of a police station and the golf course
+# are guarded too, but are only a part of the district they are in, so the map does not
+# outline them.
+[[closed]]
+name = "Fort Zancudo"
+area = { name = "Fort Zancudo" }
+stars = 4
+note = "Who flies in is warned and has 8 seconds to leave."
+
+[[closed]]
+name = "Bolingbroke Penitentiary"
+area = { name = "Bolingbroke Penitentiary" }
+stars = 4
+note = "You have 8 seconds to leave."
+
+[[closed]]
+name = "Humane Labs"
+area = { name = "Humane Labs and Research" }
+stars = 4
+note = "Who flies in has 8 seconds to leave."
+
+[[closed]]
+name = "The film studio"
+area = { name = "Richards Majestic" }
+until = "missions/m_sol2"
+stars = 2
+note = "Michael and Trevor may enter after “Mr. Richards”."
+
+[[closed]]
+name = "Los Santos"
+area = { name = "Los Santos" }
+after = "missions/m_mar1"
+until = "missions/m_fib5"
+effect = "Madrazo's gunmen hunt Michael and Trevor"
+note = "Franklin may go anywhere, and nobody notices an aircraft."
+
+# The game covers what nobody has been to on its own map, and keeps how much of
+# each square is uncovered. The bounds are those the game's program has
+# ("Uncovered map" in docs/formats/gta-v-save.md).
+[explored]
+bytes = "map.uncovered"
+seen_from = 128
+grid = [128, 128]
+order = "rows"
+world_min = [-3447.0, -3646.0]
+world_max = [4200.0, 7722.0]
+
 # The place the game last noted for each of the three. The one who is played
 # goes on there after loading.
 [[player]]

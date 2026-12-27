@@ -808,9 +808,21 @@ fn a_closed_area_says_what_is_bad_about_it_and_what_opens_it()
 {
     let closed = |rest: &str| return with_table(&format!("[[closed]]\nname = \"North\"\narea = {{ codec = \"demo.areas\", name = \"N\" }}\n{rest}"));
     let spec = closed("stars = 4\nuntil = \"missions/bridge\"").expect("it parses").closed.remove(0);
-    assert_eq!((spec.area.as_str(), spec.stars), ("N", 4));
-    assert_eq!(spec.until, Some(("missions".to_string(), "bridge".to_string())));
-    for (rest, reason) in [("", "`stars`"), ("stars = 7", "`stars`"), ("stars = 1\nuntil = \"bridge\"", "category/item")]
+    assert_eq!((spec.codec.as_deref(), spec.area.as_str(), spec.stars, spec.is_barred), (Some("demo.areas"), "N", 4, false));
+    assert_eq!((spec.after, spec.until), (None, Some(("missions".to_string(), "bridge".to_string()))));
+    assert!(closed("barriers = { codec = \"demo.bars\" }").expect("it parses").closed.remove(0).is_barred);
+    let own = with_table("[[closed]]\nname = \"North\"\narea = { name = \"N\" }\nafter = \"missions/war\"\nbarred = true").expect("it parses").closed.remove(0);
+    assert_eq!((own.codec, own.after, own.is_barred), (None, Some(("missions".to_string(), "war".to_string())), true));
+    let raided = closed("effect = \"Raiders\"\nafter = \"a/b\"\nuntil = \"c/d\"\nonly_with = \"e\"").expect("it parses").closed.remove(0);
+    assert_eq!(raided.categories().collect::<Vec<_>>(), ["a", "c", "e"]);
+    let refused = [
+        ("", "`stars`"),
+        ("stars = 7", "`stars`"),
+        ("stars = 1\nuntil = \"bridge\"", "category/item"),
+        ("stars = 1\nafter = \"war\"", "`after`"),
+        ("effect = \" \"", "`effect`"),
+    ];
+    for (rest, reason) in refused
     {
         let error = closed(rest).expect_err(rest).to_string();
         assert!(error.contains(reason), "{error}");

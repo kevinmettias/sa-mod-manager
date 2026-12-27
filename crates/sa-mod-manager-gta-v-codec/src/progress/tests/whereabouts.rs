@@ -48,6 +48,22 @@ fn a_character_whose_place_is_not_known_has_none()
 }
 
 #[test]
+fn the_table_says_where_the_uncovered_squares_of_the_map_are()
+{
+    let squares = vec![0, 90, 255, 7];
+    let save = Fixture { uncovered: squares.clone(), ..Fixture::default() }.save();
+    let table = Table::of(save.clone());
+    assert_eq!(table.u32(super::super::table::UNCOVERED_AT + 4), 4);
+    let back = usize::try_from(table.i32(super::super::table::UNCOVERED_AT).unsigned_abs()).expect("a place");
+    let decoded = decrypt_save_with_key(&save, &[0u8; 32]).expect("a plain save");
+    let at = table.origin - back;
+    assert_eq!(decoded.get(at..at + 4), Some(squares.as_slice()));
+
+    let bare = Table::of(Fixture::default().save());
+    assert_eq!([bare.u32(super::super::table::UNCOVERED_AT), bare.u32(super::super::table::UNCOVERED_AT + 4)], [0, 0]);
+}
+
+#[test]
 fn the_clock_can_be_set_and_only_to_a_time_of_day()
 {
     let key = [0u8; 32];

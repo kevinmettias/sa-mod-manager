@@ -67,6 +67,14 @@ pub struct AreaGround
 
 impl AreaGround
 {
+    /// The lines around it, without those around what is cut out of it. Unlike
+    /// in `lines`, the corner a line begins with is not there again at its end.
+    pub(super) fn outer_lines(&self) -> Vec<Vec<Place>>
+    {
+        let outer = self.lines.iter().filter(|line| return double_surface_left_of(line) >= 0.0);
+        return outer.map(|line| return line.iter().skip(1).copied().collect()).collect();
+    }
+
     /// Find the ground that `owns` holds. Its boundary runs only along the sides
     /// of these `outlines`. A hole in it is closed where `closes` says so of a
     /// place in it.

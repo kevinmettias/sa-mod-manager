@@ -58,7 +58,7 @@ pub struct NamedArea
 pub use self::areas::DistrictPlace;
 pub use self::boundary::AreaGround;
 pub use self::closed::{ClosedArea, Danger, Opening, closed_in};
-pub use self::explored::Explored;
+pub use self::explored::{Explored, ExploredPart, ExploredParts, ExploredSquares};
 pub use self::model::{
     ChecklistPlaces, ChecklistPlacesRequest, Grounded, MapMarker, MarkerState, PlayerPlace, WorldMapModel,
     load_world_map_model, player_places,

@@ -151,7 +151,7 @@ fn markers_are_filtered_by_category_state_and_name()
 #[test]
 fn gang_territory_and_unseen_squares_lie_where_the_world_has_them()
 {
-    use crate::capabilities::world_map::{Explored, Gang, Territories, Territory};
+    use crate::capabilities::world_map::{Explored, ExploredPart, ExploredParts, ExploredSquares, Gang, Territories, Territory};
     let mut map = sample_map();
     let square = |from: f64, to: f64| return vec![vec![[from, from], [to, from], [to, to], [from, to]]];
     let turf = |item: &str, holder: Option<usize>, outlines: Vec<Vec<[f64; 2]>>| {
@@ -164,15 +164,31 @@ fn gang_territory_and_unseen_squares_lie_where_the_world_has_them()
         held: vec![turf("ours", Some(0), square(-100.0, 0.0)), turf("theirs", Some(1), square(0.0, 100.0)), turf("cave", Some(1), Vec::new())],
         not_counted: None,
     });
+    let world = ([-100.0, -100.0], [100.0, 100.0]);
+    let seen = vec![true, true, false, false];
     map.model.explored =
-        Some(Explored { columns: 2, rows: 1, seen: vec![true, false], world_min: [-100.0, -100.0], world_max: [100.0, 100.0] });
+        Some(Explored::Squares(ExploredSquares { columns: 2, rows: 2, seen, world_min: world.0, world_max: world.1, reach: world }));
     map.lay_overlays();
     let drawn: Vec<bool> = map.turf.iter().map(|shape| return shape.is_yours).collect();
     assert_eq!(drawn, [false, true], "the player's own is drawn last, and what has no outline not at all");
     let ours = map.turf.last().and_then(|shape| return shape.parts.first()).expect("it has a part").bounds;
     assert_eq!((ours.min, ours.max), (egui::pos2(0.0, 0.5), egui::pos2(0.5, 1.0)), "the south-west of the picture");
-    assert_eq!(map.unseen.squares.len(), 1);
-    assert_eq!(map.unseen.borders, [[egui::pos2(0.5, 1.0), egui::pos2(0.5, 0.0)]], "one line, between the two halves");
+    assert_eq!(map.unseen.squares, [[egui::pos2(0.5, 0.0), egui::pos2(1.0, 0.0), egui::pos2(1.0, 1.0), egui::pos2(0.5, 1.0)]], "two squares, one below the other, are one piece");
+    assert_eq!(
+        map.unseen.borders,
+        [[egui::pos2(0.5, 0.5), egui::pos2(0.5, 0.0)], [egui::pos2(0.5, 1.0), egui::pos2(0.5, 0.5)]],
+        "a line between the two halves"
+    );
+
+    let part = |name: &str, is_seen: bool, outlines: Vec<Vec<[f64; 2]>>| {
+        return ExploredPart { item: name.to_string(), name: name.to_string(), is_seen, outlines };
+    };
+    let parts = vec![part("seen", true, square(-100.0, 0.0)), part("not seen", false, square(0.0, 100.0)), part("cave", false, Vec::new())];
+    map.model.explored = Some(Explored::Parts(ExploredParts { category: "quarters".to_string(), parts }));
+    map.lay_overlays();
+    let covered: Vec<egui::Rect> = map.unseen.parts.iter().map(|part| return part.bounds).collect();
+    assert_eq!(covered, [egui::Rect::from_min_max(egui::pos2(0.5, 0.0), egui::pos2(1.0, 0.5))], "the north-east of the picture");
+    assert!(map.unseen.squares.is_empty() && map.unseen.borders.is_empty());
 }
 
 #[test]

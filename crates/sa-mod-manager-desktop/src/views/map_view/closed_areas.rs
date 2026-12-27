@@ -51,7 +51,7 @@ pub(super) fn closed_color(area: &ClosedArea) -> Color32
 /// What the colours of these areas mean, for the legend.
 pub(super) fn closed_legend(shapes: &[ClosedShape]) -> Vec<(Color32, &'static str)>
 {
-    let meanings = [(ORANGE, "Closed until the story opens it"), (RED, "Always guarded"), (YELLOW, "Watched: a wanted star or two")];
+    let meanings = [(ORANGE, "Closed until the story opens it"), (RED, "Always guarded"), (YELLOW, "Take care: a wanted star or two, or somebody waits")];
     let is_used = |color: Color32| return shapes.iter().any(|shape| return closed_color(&shape.area) == color);
     return meanings.into_iter().filter(|(color, _)| return is_used(*color)).collect();
 }
@@ -163,6 +163,8 @@ pub(super) fn label_of(area: &ClosedArea) -> String
     return match area.danger
     {
         Danger::Barred => format!("{} is closed {}", area.name, area.end_in_words()),
+        // Somebody else than the police, whom the line below names.
+        Danger::Caution if area.stars == 0 => format!("{}: beware {}", area.name, area.end_in_words()),
         Danger::Police | Danger::Caution if area.until.is_some() => format!("{}: police {}", area.name, area.end_in_words()),
         Danger::Police | Danger::Caution => format!("{}: always guarded", area.name),
     };
@@ -222,6 +224,8 @@ mod tests
     fn an_area_says_what_it_is_and_until_when()
     {
         let mut area = ClosedArea {
+            after: None,
+            effect: None,
             name: "The mainland".to_string(),
             danger: Danger::Barred,
             stars: 4,
@@ -239,6 +243,8 @@ mod tests
         assert_eq!(closed_color(&area), RED, "nothing opens it");
         area.danger = Danger::Caution;
         assert_eq!(closed_color(&area), YELLOW, "a star or two");
+        (area.stars, area.until) = (0, Some(Opening { category: "missions".to_string(), item: "peace".to_string(), name: "Peace".to_string() }));
+        assert_eq!(label_of(&area), "The mainland: beware until “Peace”");
     }
 
     #[test]

@@ -14,7 +14,7 @@ const MANY_STARS: u8 = 3;
 #[serde(rename_all = "lowercase")]
 pub enum Danger
 {
-    /// A star or two.
+    /// A star or two, or somebody else than the police.
     Caution,
     /// Three stars or more at once.
     Police,
@@ -22,7 +22,7 @@ pub enum Danger
     Barred,
 }
 
-/// A checklist item that opens an area.
+/// A checklist item that opens or closes an area.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Opening
 {
@@ -39,9 +39,15 @@ pub struct ClosedArea
     pub danger: Danger,
     /// The wanted stars the player has there at once.
     pub stars: u8,
+    /// What closes it; nothing for one that is closed from the start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub after: Option<Opening>,
     /// What opens it; nothing for one that is always guarded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub until: Option<Opening>,
+    /// What else happens there: `Raiders shoot at once`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
     /// It can have several parts.
@@ -85,7 +91,7 @@ impl ClosedArea
             stars => Some(format!("{stars} wanted stars at once")),
         };
         let barred = (self.danger == Danger::Barred).then(|| return "roads barred".to_string());
-        return stars.into_iter().chain(barred).collect::<Vec<_>>().join(", ");
+        return stars.into_iter().chain(barred).chain(self.effect.clone()).collect::<Vec<_>>().join(", ");
     }
 
     /// How long that lasts: `until “The Green Sabre”`.
@@ -94,18 +100,18 @@ impl ClosedArea
         return self.until.as_ref().map_or_else(|| return "always".to_string(), |until| return format!("until “{}”", until.name));
     }
 
-    /// Whether a save still has it closed. One that does not say counts as closed.
+    /// Whether a save has it closed now. What it does not say of an item counts as
+    /// not done.
     fn is_closed_in(&self, progress: &ProgressLayout, report: &ProgressReport) -> bool
     {
-        let Some(until) = &self.until else
-        {
-            return true;
+        let is_done = |wanted: &Opening| {
+            let definition = progress.categories.iter().find(|category| return category.id == wanted.category);
+            let index = definition.and_then(|definition| return definition.items.iter().position(|item| return item.id == wanted.item));
+            let category = report.categories.iter().find(|category| return category.id == wanted.category);
+            let state = index.zip(category).and_then(|(index, category)| return category.item_states.get(index).copied().flatten());
+            return state == Some(true);
         };
-        let definition = progress.categories.iter().find(|category| return category.id == until.category);
-        let index = definition.and_then(|definition| return definition.items.iter().position(|item| return item.id == until.item));
-        let category = report.categories.iter().find(|category| return category.id == until.category);
-        let state = index.zip(category).and_then(|(index, category)| return category.item_states.get(index).copied().flatten());
-        return state != Some(true);
+        return self.after.as_ref().is_none_or(is_done) && !self.until.as_ref().is_some_and(is_done);
     }
 }
 
@@ -130,7 +136,9 @@ mod tests
             name: "The mainland".to_string(),
             danger: ClosedArea::danger_of(stars, is_barred),
             stars,
+            after: None,
             until: None,
+            effect: None,
             note: None,
             outlines: vec![
                 vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
@@ -161,6 +169,8 @@ mod tests
     {
         assert_eq!(area(4, true).effect_in_words(), "4 wanted stars at once, roads barred");
         assert_eq!(area(1, false).effect_in_words(), "1 wanted star at once");
+        let hunted = ClosedArea { effect: Some("raiders shoot at once".to_string()), ..area(0, false) };
+        assert_eq!((hunted.effect_in_words().as_str(), hunted.danger), ("raiders shoot at once", Danger::Caution));
         assert_eq!(area(5, false).end_in_words(), "always");
         let until = Opening { category: "missions".to_string(), item: "bridge".to_string(), name: "The Bridge".to_string() };
         assert_eq!(ClosedArea { until: Some(until), ..area(4, true) }.end_in_words(), "until “The Bridge”");

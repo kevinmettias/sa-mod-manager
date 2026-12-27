@@ -29,14 +29,50 @@ air_speed = 160
 roads = { codec = "gta-iv.roads" }
 speeds = { highway = 110, street = 65, lane = 35, off_road = 25 }
 
+# Before the story opens an island, being there brings six stars at once, on foot, on the
+# water and in the air too, and the police bar the bridges. In the episodes all islands are
+# open. The airfield and the grounds of the Civilization Committee are guarded for good, but
+# are only a part of the district they are in, so the map does not outline them. Sources:
+# gta.wiki, "Restricted Areas"; grandtheftwiki.com has the same numbers of stars.
+[[closed]]
+name = "Algonquin"
+area = { name = "Algonquin" }
+until = "story_missions/mission-33"
+stars = 6
+barred = true
+note = "On foot, by boat and by air too."
+
+[[closed]]
+name = "Alderney"
+area = { name = "Alderney" }
+until = "story_missions/mission-60"
+stars = 6
+barred = true
+note = "On foot, by boat and by air too."
+
+# Niko may walk into the prison. In the episodes it raises the alarm.
+[[closed]]
+name = "The prison"
+area = { name = "Alderney State Correctional Facility" }
+only_with = "tlad_story_missions"
+stars = 3
+note = "The guards shoot."
+
+[[closed]]
+name = "The prison"
+area = { name = "Alderney State Correctional Facility" }
+only_with = "tbogt_story_missions"
+stars = 3
+note = "The guards shoot."
+
 # Where the game was saved. After loading, the player stands at the safehouse.
 [[player]]
 position = ["player.coords.x", "player.coords.y"]
 
 # Every category with a place in the world has a layer. These have none:
 # `friend_abilities` and `tlad_friend_abilities` are ordered by phone wherever
-# the player is, `vigilante` starts in any police car, and Roman gives `taxi_jobs`
-# by phone.
+# the player is, `vigilante` starts in any police car, Roman gives `taxi_jobs` by
+# phone, and `friendships` grow wherever the player takes a friend.
 # Where one thing can be done at several places, its marker is at the first;
 # the section named above says which place each layer shows.
 

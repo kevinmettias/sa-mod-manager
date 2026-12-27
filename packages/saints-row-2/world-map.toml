@@ -44,6 +44,11 @@ gang = [
     { name = "Ultor", color = "#7F93A8", owner_is = 6 },
 ]
 
+# The hoods the player has been to, which the game counts in its statistics.
+[explored]
+category = "explored_hoods"
+outlines = { codec = "saints-row-2.territory-areas" }
+
 # The save has no place of the player, only the crib nearest to where it was
 # written, and that is where the game goes on ("Where the player is" in
 # docs/formats/saints-row-2-save.md).
@@ -117,6 +122,10 @@ position = { codec = "saints-row-2.crib-positions" }
 category = "territories"
 position = { codec = "saints-row-2.territory-positions" }
 
+[[layer]]
+category = "explored_hoods"
+position = { codec = "saints-row-2.territory-positions" }
+
 # The character that stands for each category on a marker that is large enough.
 [symbols]
 cds = "💿"
@@ -132,6 +141,7 @@ chop_shops = "🔧"
 races = "🏁"
 cribs = "🏠"
 territories = "🚩"
+explored_hoods = "👣"
 diversion_levels = "⭐"
 race_golds = "🏅"
 optional_activities = "🎲"

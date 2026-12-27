@@ -6,7 +6,7 @@ use super::saved_results::SavedResults;
 use crate::{HEADER_SIZE, TITLE_END, title_checksum};
 use crate::jooat::{jooat_digest, jooat_update, member_hash, stat_hash};
 use crate::pso::{
-    CHECKSUM_SEED, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, KIND_UNSIGNED,
+    CHECKSUM_SEED, KIND_ARRAY, KIND_FLOAT, KIND_INT, KIND_STRING, KIND_STRUCTURE, KIND_UNSIGNED,
 };
 
 const SCRIPT_BLOCK: u32 = 0xb000_0001;
@@ -14,6 +14,9 @@ const LIST: u32 = 0xb000_0002;
 const LIST_ARRAY: u32 = 0xb000_0003;
 const LIST_ENTRY: u32 = 0xb000_0004;
 const MOSAICS: u32 = 0xb000_0005;
+const MAP_VARIABLES: u32 = 0xb000_0006;
+/// What of the block of squares stands before the first.
+const UNCOVERED_BEFORE: usize = 3;
 const ENTRY_SIZE: usize = 96;
 /// Space before the list, so its members need the 18-bit member offset.
 const SCRIPT_PADDING: usize = 0x1_2340;
@@ -33,6 +36,9 @@ pub(super) struct Fixture
     pub(super) results: Option<SavedResults>,
     /// Hour and minute, for a save that keeps the game's own variables.
     pub(super) clock: Option<[u32; 2]>,
+    /// How much of each square of the map is uncovered. The pointer to them and
+    /// their number stand in a block of their own.
+    pub(super) uncovered: Vec<u8>,
 }
 
 impl Default for Fixture
@@ -54,6 +60,7 @@ impl Default for Fixture
             skipped_label: None,
             results: None,
             clock: None,
+            uncovered: Vec::new(),
         };
     }
 }
@@ -109,6 +116,16 @@ impl Fixture
                     (member_hash("GameClockMinute"), KIND_UNSIGNED, 4, 0),
                 ],
             });
+        }
+        if !self.uncovered.is_empty()
+        {
+            let count = u16::try_from(self.uncovered.len()).expect("the made-up map is small");
+            blocks.push(Block { name: 2, bytes: [&[0xEE; UNCOVERED_BEFORE], self.uncovered.as_slice()].concat() });
+            let number = u32::try_from(blocks.len()).expect("a few blocks");
+            let pointer = u32::try_from(UNCOVERED_BEFORE).expect("a few bytes") << 12 | number;
+            let bytes = [&[0; 4], &pointer.to_be_bytes()[..], &[0x7f; 4], &count.to_be_bytes(), &count.to_be_bytes()].concat();
+            blocks.push(Block { name: MAP_VARIABLES, bytes });
+            structures.push(Structure { name: MAP_VARIABLES, size: 16, members: vec![(member_hash("fogOfWar"), KIND_ARRAY, 4, 31)] });
         }
         let mut body = b"PSIN\0\0\0\0\x70\x70\x70\x70\x70\x70\x70\x70".to_vec();
         let mut entries = Vec::new();

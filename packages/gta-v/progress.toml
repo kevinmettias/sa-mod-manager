@@ -12,6 +12,10 @@
 field = "header.title"
 before = " ("
 
+[play_time]
+field = "counters.seconds_played"
+unit = "s"
+
 [game_percent]
 field = "header.title"
 extract = "percent"

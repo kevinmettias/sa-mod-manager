@@ -1,4 +1,5 @@
 use super::*;
+use crate::world_map::explored::ExploredSpec;
 use crate::world_map::schema::parse_world_map;
 
 const PACKAGE_MAP: &str = r#"
@@ -141,7 +142,11 @@ grid = [2, 2]
     let mut layout = parse_world_map(map).expect("the package map parses");
     apply_own_files(&root, &no_other_install, &mut layout);
     assert_eq!(layout.transform.bounds, Some(([-10.0, -20.0], [10.0, 20.0])), "the picture shows more");
-    assert_eq!(layout.explored.map(|spec| return spec.world), Some(([-3.0, -4.0], [3.0, 4.0])));
+    let Some(ExploredSpec::Squares(squares)) = layout.explored else
+    {
+        panic!("the map has squares");
+    };
+    assert_eq!(squares.world, ([-3.0, -4.0], [3.0, 4.0]));
     let _ = fs::remove_dir_all(root);
 }
 

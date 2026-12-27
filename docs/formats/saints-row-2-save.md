@@ -19,6 +19,11 @@ Sources:
   completion went from 36 to 50 percent. That game runs Gentlemen of the Row.
 - **Game tables** — the `.xtbl` and `.cts` files in the owner's `.vpp_pc`
   archives, for the names behind the hashes.
+- **Public pages**, for who gives a mission and what an item brings, read on
+  2026-12-27: `saintsrow.wiki` (missions, strongholds, activities and the list of
+  unlockables), the text walkthrough on `cyberly.org`, the English Wikipedia article,
+  and the randomizer `SaintsRow2Archipelago` on GitHub, which carries a copy of
+  the game's mission table and pairs rewards with the hash of their unlock.
 
 ## Files
 
@@ -574,6 +579,101 @@ laboratory of "Burning Down the House" and the top of the Ultor tower, and no co
 Not proven: that CDs and barnstorming are open after the first mission (no switch was found, so they may
 open one mission later), and that CD 41, outside the burned laboratory, can still be taken afterwards.
 
+## Who gives which mission
+
+The game does not tie a mission to a person: `sr2_city_missions.xtbl` names a gang
+for each and nobody else. The `[[person]]` tables in `story.toml` therefore follow
+the story: the person who calls the Boss about the job, or talks it over with them
+in the scene before it.
+
+- In "Three Kings" the Boss hands the Ronin to Pierce, the Sons of Samedi to Shaundi
+  and the Brotherhood to Carlos (wiki, Wikipedia). Where several people are in the
+  scene, the one with that gang is taken.
+- Carlos does not hold for the whole Brotherhood arc: he dies in "Red Asphalt". The
+  missions after it go to whoever brings them.
+- A stronghold is explained by phone, by one voice.
+
+| Person | Missions and strongholds |
+|---|---|
+| Carlos | `tss01`, `bh01`, `bh03` |
+| Johnny Gat | `tss03`, `tss04`, `rn03`, `rn04`, `rn07`, `rn09`, `ep04`; the caverns |
+| Pierce | `rn01`, `rn02`, `rn05`, `rn06`, `rn10`, `ss07`, `bh06`; the four of the Ronin, the pagodas |
+| Shaundi | `ss01` to `ss03`, `ss05`, `ss06`, `ss08` to `ss11`, `bh05`, `bh09`, `ep02`; the four of the Samedi, the Sommerset apartments, the airport hangars |
+| One mission each | Dane Vogel `rn08`, Jessica `bh04`, Maero `bh11`, Dex `em01` |
+| Eric Gryphon | `dlc04`, `dlc05` |
+| Nobody | `tss02`, `bh02`, `bh08`, `bh10`, `rn11`, `ss04`, `ep01`, `ep03`: the Boss sets out alone, is attacked, or hears of it from the news or a stranger |
+
+*Left out*, because only the wiki names a person: `bh07` and the docks (Pierce) and
+Rounds Square (Johnny Gat). *Inferred:* `rn02`, `rn06`, `rn10`, `ss08`, `ss09`, the
+trailer park and the student union go to the lieutenant who has that gang. Two sources
+give them the gang; that they ask for this very job is in one source or not said.
+
+## What the rewards are
+
+The `reward` texts in `story.toml` are those of the stock game.
+
+| What | Where it comes from |
+|---|---|
+| Missions | `Unlockables` in the mission table, with the wiki for what each unlock is |
+| Activities, levels 3 and 6 | the wiki's list. The level and the reward agree with the unlock names: the randomizer pairs rewards with a CRC-32, and those are the hashes of `Crowd_1_half`, `Crowd_1_whole` and so on |
+| Strongholds, territories | the territory from the mission table; more homies at 12 and 23 territories from the wiki |
+| Races, chop shops, hitman lists, stunt jumps, diversions | the wiki, and a public guide to the rewards of Gentlemen of the Row, which leaves these as they are |
+
+`_half` is the reward of level 3 and `_whole` that of level 6. The number in the name
+is the place:
+
+| Unlock | 1 | 2 |
+|---|---|---|
+| `Crowd` | Hotels and Marina | Suburbs |
+| `Drug` | Airport | Hotels and Marina |
+| `Escort` | Red Light | University |
+| `Fightclub` | Arena | Prison |
+| `Fraud` | Factories | Museum |
+| `FUZZ` | Projects | Suburbs Expansion |
+| `Heli` | Barrio | Trailer Park |
+| `Mayhem` | Nuclear Power Plant | Shantytown |
+| `Septic` | Suburbs Expansion | Red Light |
+| `Snatch` | Chinatown | Downtown |
+| `Torch` | Downtown | Apartments |
+
+The place is the wiki's word, not the hash's. The randomizer has no entry for
+`Escort_1` and `Fightclub_2`. The free drive-up homie of `Escort_1_whole` stands under
+[Stores, weapons and unlocks](#stores-weapons-and-unlocks); other public guides have the
+same two homies at the prison, though one puts Legal Lee at level 4.
+
+The territory counts agree with three saves: with 19 territories `HomieSlot2` is set
+and `HomieSlot3` is not.
+
+**Gentlemen of the Row** changes many of the activity rewards. One public guide lists
+them level by level, but it does not hold everywhere: it puts the faster fall
+of the Ronin notoriety at level 6, while three saves of the mod have the 15% with only
+four levels done. It also names "Veteran Child" for the melee style of the Samedi, where
+the stock mission table has "Bad Trip". So a card says what the mod does only where
+something else agrees:
+
+- `Drug_2_half` gives the 15% already (the saves), and so does `Mayhem_2_half` (the table
+  of unlocks under [Stores, weapons and unlocks](#stores-weapons-and-unlocks));
+- `SS03_Heli` gives Legal Lee and not the news helicopter, so he is there before the
+  Fight Club at the prison;
+- CDs give outfits and barnstorming gives ammunition, which the mod's own list of
+  features says too.
+
+Everywhere else that the guide reports a change, the card only says that the reward
+can differ.
+
+## Hoods explored
+
+Bit 0 of the hood byte at `+8` is set once the player has been in the hood, and adds one
+to the statistic "neighborhoods explored" (`0x4B1750`). The save has 53 hoods. The sea,
+`sr2_cv_ocean01`, has the flag `Unexplorable` in `neighborhoods.xtbl`; of the other 52 only
+the penitentiary, where the game begins, has `Explored At Start`. *Verified:* 49 are set in
+three saves of the owner, and the four that are not are the sea, the nuclear plant, the
+shopping center and the Pyramid, of which the last two lie under the streets.
+
+The checklist counts them as `explored_hoods`. Marking one is not offered: whether the
+statistic follows the flag when a save is loaded was not tried. The ways into the Pyramid
+are from the Saints Row wiki and a player's answer on supercheats.com.
+
 ## Collectible positions
 
 CD positions are `$Navpoint` entries `cds_sr2_city_01` … `_50` in
@@ -583,8 +683,8 @@ whichever the install loads (patch archive or a Juiced loose file).
 
 ## Open questions
 
-1. The hood byte at `+8`. Bit 0 is *explored*: setting it adds one to the
-   statistic "neighborhoods explored" (`0x4B1750`). Bits 1, 2 and 3 are copied from
+1. The hood byte at `+8`. Bit 0 is *explored* ([Hoods explored](#hoods-explored)).
+   Bits 1, 2 and 3 are copied from
    three flags of the running game (`0x692590`) whose meaning is not known. Whether
    the Saints ever get the seven land hoods no mission lists is open too:
    Harrowgate, Mission Beach, Athos Bay, Stilwater Nuclear, The Pyramid, Stilwater

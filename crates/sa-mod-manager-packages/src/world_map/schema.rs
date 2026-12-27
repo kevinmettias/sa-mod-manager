@@ -132,15 +132,32 @@ pub enum PlayerAt
 pub struct ClosedSpec
 {
     pub name: String,
-    /// The codec whose areas of the name `area` are its outlines.
-    pub codec: String,
+    /// The codec whose areas of the name `area` are its outlines. Without one it
+    /// is a district or a region of the map itself.
+    pub codec: Option<String>,
     pub area: String,
-    /// The checklist item, by category and id, that opens it.
+    /// The checklist items, by category and id, that close it and open it.
+    pub after: Option<(String, String)>,
     pub until: Option<(String, String)>,
     pub stars: u8,
+    /// The roads into it are barred, whether or not it is known where.
+    pub is_barred: bool,
+    /// What else happens there.
+    pub effect: Option<String>,
+    /// Only a save whose checklist has this category has the area.
+    pub only_with: Option<String>,
     /// The codec whose positions are the barriers on the roads.
     pub barriers: Option<String>,
     pub note: Option<String>,
+}
+
+impl ClosedSpec
+{
+    /// Every category of the checklist that it names.
+    pub fn categories(&self) -> impl Iterator<Item = &String>
+    {
+        return self.after.iter().chain(&self.until).map(|(category, _)| return category).chain(&self.only_with);
+    }
 }
 
 /// How the ways between places are found and how long they take.
@@ -215,8 +232,14 @@ struct ClosedSchema
 {
     name: String,
     area: ClosedAreaSchema,
+    after: Option<String>,
     until: Option<String>,
+    #[serde(default)]
     stars: u8,
+    #[serde(default)]
+    barred: bool,
+    effect: Option<String>,
+    only_with: Option<String>,
     barriers: Option<CodecSchema>,
     note: Option<String>,
 }
@@ -225,7 +248,7 @@ struct ClosedSchema
 #[serde(deny_unknown_fields)]
 struct ClosedAreaSchema
 {
-    codec: String,
+    codec: Option<String>,
     name: String,
 }
 
@@ -428,27 +451,36 @@ const MOST_STARS: u8 = 6;
 fn parse_closed(schema: ClosedSchema) -> Result<ClosedSpec, AppError>
 {
     let wrong = |reason: &str| return AppError::Usage(format!("world-map.toml closed area `{}` {reason}", schema.name));
-    if schema.name.trim().is_empty() || schema.area.codec.is_empty() || schema.area.name.is_empty()
+    if schema.name.trim().is_empty() || schema.area.codec.as_ref().is_some_and(String::is_empty) || schema.area.name.is_empty()
     {
-        return Err(wrong("needs a `name`, and an `area` with a `codec` and the `name` it gives"));
+        return Err(wrong("needs a `name`, and an `area` with the `name` that the map or its `codec` gives it"));
     }
     let barriers = schema.barriers.as_ref().map(|barriers| return barriers.codec.clone());
-    if schema.stars > MOST_STARS || (schema.stars == 0 && barriers.is_none())
+    let is_barred = schema.barred || barriers.is_some();
+    let effect = schema.effect.filter(|effect| return !effect.trim().is_empty());
+    if schema.stars > MOST_STARS || (schema.stars == 0 && !is_barred && effect.is_none())
     {
-        return Err(wrong(&format!("needs 1 to {MOST_STARS} `stars`, or `barriers`")));
+        return Err(wrong(&format!("needs 1 to {MOST_STARS} `stars`, or `barred`, `barriers` or an `effect`")));
     }
-    let until = match schema.until.as_deref().map(|until| return until.split_once('/'))
-    {
-        None => None,
-        Some(Some((category, item))) if !category.is_empty() && !item.is_empty() => Some((category.to_string(), item.to_string())),
-        Some(_) => return Err(wrong("needs an `until` such as `category/item`")),
+    let item = |field: &str, item: &Option<String>| {
+        return match item.as_deref().map(|item| return item.split_once('/'))
+        {
+            None => Ok(None),
+            Some(Some((category, item))) if !category.is_empty() && !item.is_empty() => Ok(Some((category.to_string(), item.to_string()))),
+            Some(_) => Err(wrong(&format!("needs an `{field}` such as `category/item`"))),
+        };
     };
+    let (after, until) = (item("after", &schema.after)?, item("until", &schema.until)?);
     return Ok(ClosedSpec {
         name: schema.name,
         codec: schema.area.codec,
         area: schema.area.name,
+        after,
         until,
         stars: schema.stars,
+        is_barred,
+        effect,
+        only_with: schema.only_with,
         barriers,
         note: schema.note,
     });

@@ -193,6 +193,7 @@ fn numbers_are_read_and_the_checksum_is_verified()
 {
     let fixture = Fixture {
         int_stats: vec![("NUM_MISSIONS_COMPLETED", 34), ("SP_KNIFE_FLIGHTS_COUNT", 1)],
+        wide_stats: vec![("PLAYING_TIME", 89_347_970)],
         ..Fixture::default()
     };
     let save = fixture.save();
@@ -205,6 +206,9 @@ fn numbers_are_read_and_the_checksum_is_verified()
     assert_eq!(table.i32(COUNTERS), 34);
     assert_eq!(table.i32(COUNTERS + 4), -1);
     assert_eq!(table.i32(COUNTERS + 18 * 4), 1);
+    assert_eq!(table.i32(COUNTERS + 19 * 4), 89_347, "the seconds played");
+    let without = Table::of(Fixture { wide_stats: Vec::new(), ..Fixture::default() }.save());
+    assert_eq!(without.i32(COUNTERS + 19 * 4), -1);
     let mut damaged = save;
     *damaged.get_mut(HEADER_SIZE + 0x20).expect("data byte") ^= 0xff;
     let table = Table::of(damaged);

@@ -259,27 +259,31 @@ fn the_character_that_is_played_comes_first()
 #[test]
 fn an_area_is_closed_until_the_save_has_done_what_opens_it()
 {
-    let area = |name: &str, danger: Danger, until: Option<(&str, &str)>| {
+    let home = |item: &str| return Opening { category: "homes".to_string(), item: item.to_string(), name: item.to_string() };
+    let between = |name: &str, danger: Danger, after: Option<&str>, until: Option<&str>| {
         return Arc::new(ClosedArea {
             name: name.to_string(),
             danger,
             stars: 3,
-            until: until.map(|(category, item)| {
-                return Opening { category: category.to_string(), item: item.to_string(), name: item.to_string() };
-            }),
+            after: after.map(home),
+            until: until.map(home),
+            effect: None,
             note: None,
             outlines: Vec::new(),
             barriers: Vec::new(),
         });
     };
+    let area = |name: &str, danger: Danger, until: Option<&str>| return between(name, danger, None, until);
     let areas = [
-        area("opened", Danger::Barred, Some(("homes", "home-0"))),
-        area("shut", Danger::Barred, Some(("homes", "home-1"))),
+        area("opened", Danger::Barred, Some("home-0")),
+        area("shut", Danger::Barred, Some("home-1")),
         area("guarded", Danger::Police, None),
-        area("unknown", Danger::Caution, Some(("homes", "home-9"))),
+        area("unknown", Danger::Caution, Some("home-9")),
+        between("closed by now", Danger::Police, Some("home-0"), Some("home-1")),
+        between("not closed yet", Danger::Barred, Some("home-1"), None),
     ];
     let (_, progress, report) = read(&[0, 1, 0, 0]);
     let closed: Vec<String> = closed_in(&areas, &progress, &report).iter().map(|area| return area.name.clone()).collect();
     // What stays closed for good comes last and so is drawn on top.
-    assert_eq!(closed, ["unknown", "shut", "guarded"]);
+    assert_eq!(closed, ["unknown", "closed by now", "shut", "guarded"]);
 }

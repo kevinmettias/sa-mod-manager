@@ -27,6 +27,7 @@ pub(crate) const KIND_UNSIGNED: u8 = 0x06;
 pub(crate) const KIND_FLOAT: u8 = 0x07;
 pub(crate) const KIND_STRING: u8 = 0x0b;
 pub(crate) const KIND_STRUCTURE: u8 = 0x0c;
+pub(crate) const KIND_ARRAY: u8 = 0x0d;
 
 /// One block of the data chunk, holding one structure or an array of them.
 #[derive(Clone, Copy, Debug)]

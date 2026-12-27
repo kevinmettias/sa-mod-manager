@@ -223,7 +223,9 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     }
     if let Some(explored) = &model.explored
     {
-        println!("explored: {} of {} squares of the map", explored.seen_count(), explored.seen.len());
+        let left = explored.left_in_words().map_or("everything".to_string(), |left| return format!("all but {left}"));
+        let names = explored.names_left().map_or(String::new(), |names| return format!(": {names}"));
+        println!("explored: {left}{names}");
     }
     for (category, total, done, missing) in model.category_counts()
     {

@@ -29,7 +29,7 @@ endian = "big"
 # table is counted from here.
 [[format.anchor]]
 id = "table"
-marker = "GTA-V-PROGRESS-4"
+marker = "GTA-V-PROGRESS-5"
 position = "after"
 
 [[format.field]]
@@ -650,6 +650,44 @@ category = "counters"
 description = "The game's own counter SP_KNIFE_FLIGHTS_COUNT; -1 when not recorded."
 confidence = "verified"
 source = "stat name in the game executable; owner saves 2026-12-23"
+
+[[format.field]]
+path = "counters.seconds_played"
+at = { anchor = "table", plus = 0x7c }
+type = "i32"
+category = "counters"
+description = "How long the story was played, from the stat PLAYING_TIME; -1 when not recorded."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "map.uncovered_at"
+at = { anchor = "table", plus = 0x80 }
+type = "i32"
+category = "map"
+description = "Where the uncovered squares of the map begin, counted from the end of the table's marker."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "map.uncovered_squares"
+at = { anchor = "table", plus = 0x84 }
+type = "u32"
+category = "map"
+description = "How many squares there are, 128 rows of 128; 0 when not recorded."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
+
+[[format.field]]
+path = "map.uncovered"
+at = { anchor = "table", add = [{ field = "map.uncovered_at", mul = 1 }] }
+type = "bytes"
+length = 16384
+when = { field = "map.uncovered_squares", equals = 16384 }
+category = "map"
+description = "How much of each square of the map the player has uncovered, 0 to 255, row by row from the north-west."
+confidence = "verified"
+source = "docs/formats/gta-v-save.md"
 
 [[format.field]]
 path = "table.missions_count"

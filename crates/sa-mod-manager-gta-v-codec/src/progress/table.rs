@@ -19,7 +19,7 @@ use crate::HEADER_SIZE;
 use crate::pso::Container;
 
 /// Marks the start of the progress table; package data anchors on it.
-pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-4";
+pub const TABLE_MARKER: &[u8; 16] = b"GTA-V-PROGRESS-5";
 
 /// The container could not be read; every count is 0.
 const STATUS_UNREADABLE: u32 = 0;
@@ -38,6 +38,9 @@ pub(super) const ENCRYPTED_AT: usize = 0x2c;
 const COUNTERS_AT: usize = 0x30;
 /// Where the game's own counters end.
 pub(super) const COUNTERS_END: usize = 0x7c;
+/// Where the uncovered squares of the map begin, and how many there are.
+#[cfg(test)]
+pub(super) const UNCOVERED_AT: usize = 0x80;
 const SECTION_COUNTS_AT: usize = 0x90;
 /// Where the section contents begin, after the numbers and the section counts.
 const SECTIONS_AT: usize = 0x100;
@@ -150,6 +153,11 @@ fn write_numbers(numbers: &mut Vec<u8>, progress: &Progress, origin: usize)
     {
         put_i32(numbers, counter.unwrap_or(NOT_RECORDED));
     }
+    put_i32(numbers, progress.played.unwrap_or(NOT_RECORDED));
+    let squares = progress.uncovered.and_then(|squares| return Some((relative_offset(squares.at, origin)?, count_u32(squares.count))));
+    let (squares_at, square_count) = squares.unwrap_or((0, 0));
+    put_i32(numbers, squares_at);
+    put_u32(numbers, square_count);
 }
 
 fn write_sections(sections: &mut Sections, progress: &Progress)
@@ -342,9 +350,11 @@ impl Progress
             stunt_jumps_completed: None,
             packed: [None; 3],
             counters: vec![None; items::COUNTERS.len()],
+            played: None,
             results: Results::default(),
             characters: vec![None; VALUE_COUNT],
             whereabouts: Whereabouts::default(),
+            uncovered: None,
         };
     }
 

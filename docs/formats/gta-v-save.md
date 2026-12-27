@@ -286,6 +286,11 @@ owner saves.*
 | `USJS_FOUND`, `USJS_COMPLETED` | stunt jumps found and completed | 0 and 0 / 3 and 1 / 3 and 1 |
 | `USJS_FOUND_MASK`, `USJS_COMPLETED_MASK` | one bit a stunt jump | bits as many as the counters |
 
+`PLAYING_TIME`, a 64-bit stat, is how long the story was played, in milliseconds. In
+the owner's saves it is the sum of `SP0_`, `SP1_` and `SP2_TOTAL_PLAYING_TIME` to the
+millisecond, and between two saves of one evening it grew by as much as the one of the
+character who was played. *Confidence: verified.*
+
 **Packed flags.** A script flag number `n` from 705 up is bit `(n - 705) % 64` of
 the 64-bit stat `SP_PSTAT_BOOL<(n - 705) / 64>`. *Confidence: verified by the 321
 completion flags and letter scrap 45.* *Source: `letterscraps.c` in
@@ -311,7 +316,7 @@ flights, not all of them. The checklist counts all 50, 53 and 15. *Source:
 
 Fixed offsets cannot describe the body, so `sa-mod-manager-gta-v-codec` appends a
 table after the decrypted save, and `packages/gta-v/save-layout.toml` describes
-that. It starts with the text `GTA-V-PROGRESS-4`; offsets count from the end of
+that. It starts with the text `GTA-V-PROGRESS-5`; offsets count from the end of
 this marker, and every number is big-endian. A different layout needs a different
 marker.
 
@@ -327,6 +332,8 @@ marker.
 | 0x28 | gold medals by the game's own counter |
 | 0x2c | 1 when the body of the file was encrypted, else 0 |
 | 0x30 | 19 counters, in the order of `COUNTERS` in `progress/items.rs` |
+| 0x7c | how long the story was played, in seconds, -1 when not recorded |
+| 0x80, 0x84 | where the uncovered squares of the map start (from the marker's end, negative) and how many there are, 0 when not recorded |
 | 0x90 | 28 item counts, one a section, the last at 0xfc |
 | 0x100 | the sections |
 
@@ -629,6 +636,37 @@ menu offers all three endings afterwards and marks them done too, so the mission
 Not proven: which script belongs to two of the random events (`re16`, `re20`), and when the peyote plants
 first appear. No save with an ending was at hand.
 
+### Who gives a mission
+
+A `[[person]]` in `story.toml` is the one whose letter or icon stands on the map, not the one who asks in the
+scene. `standard_global_init.c` lists the icon of every story mission and who of the three can start it. So
+Minor Turbulence belongs to Michael, whose letter it carries, but only Franklin can start it. The heists have an
+icon of their own; Lester plans them. For the strangers it is the person who stands at the mark
+(`randomchar_controller.c`), with the name that gta.wiki gives. Minute Man Blues stays with Joe and Josef, whose
+icon it has, although another man asks there. Hao sends the message for each street race (`comms_controller.c`),
+Maude the ones for the bail bonds (`bailbond_launcher.c`), and Oscar Guzman directs the arms runs (gta.wiki,
+"Oscar Guzman"). A gold medal goes with its mission. Nobody gives the Prologue, the rampages and the random events.
+
+### Where the details of a card come from
+
+| Detail | Source |
+|---|---|
+| Who can start it | the two tables above, for story missions and strangers. A story mission says it only where the name of its giver does not |
+| Hours of the strangers | the same table of `randomchar_controller.c`: Mary-Ann, Tyler, Kerry and Mark 7:00 to 20:00, Barry's last mission 8:00 to 20:00, Hao 20:00 to 5:00. The hours of a story mission only make the clock jump, so they are not on the card |
+| Hours of the hobbies | `launcher_golf.c`, `launcher_tennis.c`, `launcher_offroadracing.c` (only the third race), `launcher_racing.c`; Solomon's office in `murdermystery.c` |
+| Fees and vehicles of the races | `launcher_racing.c`, `launcher_offroadracing.c` |
+| Incomes of the properties | `main.c` and its texts; free rides, car work and golf: gta.wiki, "Properties in GTA V" |
+| Cheaper weapons for medals | `gunclub_shop.c`: 10, 15 and 25 %; per character: gta.wiki, "Shooting Range" |
+| Epsilon | `epscars.c`, `epsrobes.c`, `epsdesert.c`; gifts and the two ends of the last mission: gta.wiki |
+| Money for each barrel, the burial, the case | `main.c`, `re_burials.c`, `re_dealgonewrong.c` |
+| Whole collections, outfits, vehicles won | texts of the scripts, and the page of each on gta.wiki |
+| Plans and crews of the heists | gta.wiki, "Heist Crew Members in GTA V" and the page of each heist |
+| Shares and Lester's targets | gta.wiki, "Lester's Assassinations"; that the BAWSAQ needs an account: a text of `main.c` |
+| Film studio | `restrictedareas.c`: open to Michael and Trevor after Mr. Richards, to Franklin after The Ballad of Rocco |
+
+gta.wiki and the older GTA Wiki on Fandom agree on each point taken from them, but one began as a copy of the
+other, so that is weaker than a script. *Confidence: documented where a script is named, else inferred.*
+
 ## The map
 
 ### Reading the tiles needs no key
@@ -728,6 +766,22 @@ verified for Franklin, who is played in all three saves: his place is within hal
 in two of them, inside the map's bounds; Michael's in none, so for these two the meaning
 rests on the script that writes all three the same way. Source: `standard_global_reg.c`,
 `animal_controller.c`; owner saves.* The map shows every place that is recorded.
+
+### Uncovered map
+
+The game covers what the player has not been to on its own map. The save keeps how
+much of it is gone in the array `fogOfWar` of the block that holds the game's simple
+variables (structure `0x660fb7c3`, member at 136): 128 rows of 128 bytes, 0 for a
+covered square and 255 for an open one, with steps in between at the edge.
+
+The rows go from north to south and each from west to east, over x -3447 to 4200 and
+y -3646 to 7722. *Confidence: verified.* *Source: the four numbers -3447, -7722, 7647
+and 11368 (west, north with its sign turned, width and height) stand one after the
+other in the game's program; with them all 210 places that the save SGTA50000 has as
+done lie on open squares.* That these four belong to the covered map is *inferred*
+from this fit; other bounds near them would fit those places as well.
+
+A square counts as seen from 128 on, which is a choice of the package.
 
 ### Names of the districts
 
