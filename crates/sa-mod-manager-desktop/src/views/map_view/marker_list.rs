@@ -8,6 +8,7 @@ use super::hover_card::hint_beside;
 use super::markers::look_of;
 use super::route_line::way_to;
 use super::super::icons::Icon;
+use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::{Standing, availability_color, ending_ring};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
@@ -52,9 +53,10 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
         return None;
     }
     let mut action = None;
+    end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_markers").auto_shrink([false, false]).min_scrolled_height(0.0);
     ui.spacing_mut().item_spacing.y = 1.0;
-    rows.show_rows(ui, ROW_HEIGHT, listed.len(), |ui, rows| {
+    let drawn = rows.show_rows(ui, ROW_HEIGHT, listed.len(), |ui, rows| {
         for index in listed.get(rows).unwrap_or_default()
         {
             let Some(marker) = map.model.markers.get(*index) else
@@ -76,6 +78,7 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             }
         }
     });
+    fade_ends(ui, &drawn);
     panel.pointed = pointed;
     return action;
 }

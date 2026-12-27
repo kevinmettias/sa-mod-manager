@@ -8,6 +8,7 @@ use super::hover_card::{hint_beside, marker_hint};
 use super::markers::look_of;
 use super::route_line::{LINE_COLOR, NUMBER_COLOR, length_in_words, time_in_words, way_in_words};
 use super::super::icons::{Icon, icon_button};
+use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MapRoute, MarkerKey, ShownMap, StopOnWay, StopStanding};
@@ -54,8 +55,9 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
     let mut pointed = None;
     // The line through the numbers has no gaps.
     ui.spacing_mut().item_spacing.y = 0.0;
+    end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_stops").auto_shrink([false, false]).min_scrolled_height(0.0);
-    rows.show_rows(ui, ROW_HEIGHT, stops.len(), |ui, shown| {
+    let drawn = rows.show_rows(ui, ROW_HEIGHT, stops.len(), |ui, shown| {
         if has_moved_on
         {
             // cast: allow a count of stops is far below what an f32 holds exactly
@@ -88,6 +90,7 @@ pub(super) fn stop_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Show
             }
         }
     });
+    fade_ends(ui, &drawn);
     panel.pointed = pointed;
     return clicked;
 }

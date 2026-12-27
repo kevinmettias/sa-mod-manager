@@ -11,6 +11,7 @@ use super::super::cards::fold;
 use super::super::compact_text::{as_sentence, fits_in, with_its_end};
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, share_of};
+use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::CategoryProgress;
@@ -123,6 +124,7 @@ pub(super) fn category_list(
             }
         });
     });
+    end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0);
     let drawn = rows.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
@@ -143,6 +145,7 @@ pub(super) fn category_list(
         }
         return next_places(ui, panel, map);
     });
+    fade_ends(ui, &drawn);
     return drawn.inner;
 }
 

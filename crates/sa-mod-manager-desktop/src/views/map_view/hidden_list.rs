@@ -6,6 +6,7 @@ use super::MapAction;
 use super::category_list::shortened_line;
 use super::markers::look_of;
 use super::super::icons::{ICON_BUTTON_SIDE, Icon, icon_button, icon_toggle};
+use super::super::scroll_fade::{end_exactly, fade_ends};
 use super::super::state_marks::Standing;
 use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, MarkerKey, ShownMap};
@@ -57,9 +58,10 @@ pub(super) fn hidden_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownM
             }
         });
     });
+    end_exactly(ui);
     let rows = egui::ScrollArea::vertical().id_salt("map_hidden").auto_shrink([false, false]).min_scrolled_height(0.0);
     ui.spacing_mut().item_spacing.y = 1.0;
-    rows.show_rows(ui, ROW_HEIGHT, hidden.len(), |ui, rows| {
+    let drawn = rows.show_rows(ui, ROW_HEIGHT, hidden.len(), |ui, rows| {
         for (index, hiding) in hidden.get(rows).unwrap_or_default()
         {
             if let Some(marker) = map.model.markers.get(*index)
@@ -68,6 +70,7 @@ pub(super) fn hidden_list(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownM
             }
         }
     });
+    fade_ends(ui, &drawn);
     return action;
 }
 

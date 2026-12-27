@@ -23,6 +23,7 @@ mod file_drops;
 mod finder;
 mod overview_tab;
 mod mod_tile;
+mod scroll_fade;
 mod search_field;
 mod switch;
 mod compact_text;
