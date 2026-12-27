@@ -175,7 +175,9 @@ Three independent checks prove the list (*Confidence: verified*):
 
 The label and group of all 320 named entries equal the published list. The names
 in `progress.toml` are the in-game texts that `standard_global_reg.c` gives beside
-each label. `FHPB` and `DHP1` have no text there. The table gives `FHPB` the number of
+each label. The triathlons and sea races are named as the races themselves are on the
+screen (`triathlonsp.c`, `offroad_races.c`): the list's own names for them are of other
+places, such as South Coast for the northernmost race. `FHPB` and `DHP1` have no text there. The table gives `FHPB` the number of
 the mission `finale_heist2_intro.c`, the planning meeting of the Big Score, and `DHP1`
 that of `docks_prep1.c`, so they are named after their heist.
 
@@ -493,7 +495,7 @@ member away.
 | off-road 1–6 | `OFFROAD_RANKS_BestRank_n` | `OFFROAD_eCurrentRace`, the last open one |
 | triathlons 1–3 | `TRI_RANKS_BestRank_n` | `TRIATHLON_eCurrentUnlock`, the last open one |
 | street races | `iStreetRaceWon`, bits 0–4: South Los Santos, City Circuit, Airport, Freeway, Vespucci Canals | `iStreetRaceUnlocked`, the same bits; `eStreetRaceToUnlock` |
-| sea races | `iSeaRaceWon`, bits 0–3: North Coast, South Coast, Canyon, Los Santos | all open |
+| sea races | `iSeaRaceWon`, bits 0–3: East Coast, North East Coast, Raton Canyon, Los Santos | all open |
 
 `initial.c` places the races on the map from these at every start. Marking a race stores
 third place, the least that counts, when there is none, and opens the next; a race that is

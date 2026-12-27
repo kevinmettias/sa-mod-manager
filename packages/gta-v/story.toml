@@ -1125,7 +1125,8 @@ items = ["optional-strangers/sc_rc_mrs2"]
 after = ["optional-strangers/sc_rc_mrs1"]
 until = ["event/trevor-gone"]
 
-# The rampages come in the order 1, 3, 4, 5, 2. A gold medal can be tried again when all five are done.
+# The medals are numbered like the scripts of the rampages, whose order is 1, 3, 4, 5, 2; the checklist of the
+# game counts them in the order they come. A gold medal can be tried again when all five are done.
 
 [[available]]
 items = ["optional-jobs/sc_rc_ram1", "gold-rampages/gold-rampage-1"]
@@ -1133,38 +1134,38 @@ after = ["missions/m_chn1"]
 until = ["event/trevor-gone"]
 
 [[available]]
-items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-3"]
+items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_trv3"]
 until = ["missions/m_mar1"]
 
 [[available]]
-items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-3"]
+items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-3"]
 after = ["optional-jobs/sc_rc_ram1", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 
 [[available]]
-items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-4"]
+items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
+after = ["optional-jobs/sc_rc_ram2"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram3", "gold-rampages/gold-rampage-4"]
+after = ["optional-jobs/sc_rc_ram2", "missions/m_fib5"]
+until = ["event/trevor-gone"]
+
+[[available]]
+items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-5"]
 after = ["optional-jobs/sc_rc_ram3"]
-until = ["missions/m_mar1"]
-
-[[available]]
-items = ["optional-jobs/sc_rc_ram4", "gold-rampages/gold-rampage-4"]
-after = ["optional-jobs/sc_rc_ram3", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 
 [[available]]
-items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-5"]
+items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
 after = ["optional-jobs/sc_rc_ram4"]
-until = ["event/trevor-gone"]
-
-[[available]]
-items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-2"]
-after = ["optional-jobs/sc_rc_ram5"]
 until = ["missions/m_mar1"]
 
 [[available]]
-items = ["optional-jobs/sc_rc_ram2", "gold-rampages/gold-rampage-2"]
-after = ["optional-jobs/sc_rc_ram5", "missions/m_fib5"]
+items = ["optional-jobs/sc_rc_ram5", "gold-rampages/gold-rampage-2"]
+after = ["optional-jobs/sc_rc_ram4", "missions/m_fib5"]
 until = ["event/trevor-gone"]
 
 # --------------------

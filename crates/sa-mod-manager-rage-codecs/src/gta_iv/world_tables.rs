@@ -105,12 +105,6 @@ impl WorldTables
         });
     }
 
-    /// The place in the row with this number.
-    pub(super) fn map_place(&self, number: i32) -> Option<Point>
-    {
-        return self.map_places.get(&number).map(|(_, point)| return *point);
-    }
-
     /// Every place with the icon, in the order of the rows.
     pub(super) fn all_with(&self, icon: MapIcon) -> Vec<Point>
     {

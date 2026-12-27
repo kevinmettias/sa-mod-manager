@@ -583,6 +583,23 @@ fn friends_are_away_only_once_both_of_their_last_missions_are_done()
 }
 
 #[test]
+fn each_rampage_opens_with_its_own_medal_after_the_one_before_it()
+{
+    // The medals are numbered like the scripts, the jobs in the order they come.
+    let pairs = [("ram2", "3"), ("ram3", "4"), ("ram4", "5"), ("ram5", "2")];
+    let mut done = vec!["missions/m_chn1".to_string(), "missions/m_trv3".to_string(), "optional-jobs/sc_rc_ram1".to_string()];
+    for (job, medal) in pairs
+    {
+        let next = [format!("optional-jobs/sc_rc_{job}"), format!("gold-rampages/gold-rampage-{medal}")];
+        let last = "optional-jobs/sc_rc_ram5";
+        let items = [next[0].as_str(), next[1].as_str(), last];
+        let states = shipped_states(ADAPTER_V, &done.iter().map(String::as_str).collect::<Vec<_>>(), "", items).map(|(_, state)| return state);
+        assert_eq!(states, ["now", "now", if job == "ram5" { "now" } else { "later" }], "{job}");
+        done.push(next[0].clone());
+    }
+}
+
+#[test]
 fn every_shipped_story_covers_its_checklist_and_can_be_played_to_the_end()
 {
     let set = shipped_packages();

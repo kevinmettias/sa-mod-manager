@@ -99,12 +99,13 @@ fn main_script(
 fn a_mission_starts_at_its_contact_or_where_its_script_first_marks_the_map()
 {
     let main = main_script(
-        &[(1, [100.5, -20.0]), (36, [-5.0, 6.0]), (15, [-1.0, -1.0])],
+        &[(1, [100.5, -20.0]), (36, [-5.0, 6.0]), (23, [7.0, 8.0]), (15, [-1.0, -1.0])],
         &[
             (0, 1, 2, "at_contact"),
             (1, 1, 4, "by_phone"),
             (0, 15, 5, "nowhere"),
             (1, 0, 91, "ending"),
+            (1, 0, 60, "by_phone"),
             (0, 1, 0, "scene"),
         ],
         &[(2, [1610.5, 2350.0], 57)],
@@ -139,6 +140,7 @@ fn a_mission_starts_at_its_contact_or_where_its_script_first_marks_the_map()
         named(&[
             ("mission-2", [100.5, -20.0]),
             ("mission-4", [-2210.5, 2444.0]),
+            ("mission-60", [7.0, 8.0]),
             ("mission-91", [-5.0, 6.0]),
         ])
     );

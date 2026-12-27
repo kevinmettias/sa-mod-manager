@@ -14,16 +14,18 @@ use super::world_tables::WorldTables;
 /// Missions that start at a contact although the table of missions does not
 /// say so, with that contact.
 ///
+/// - 41, 49 and 70 count as the second parts of what 40, 48 and 69 begin, each
+///   at its contact.
+/// - 60, 84 and 87 are started by the story's script, at the house of the family
+///   or the boss that gives the missions around them.
 /// - 91 is either ending's last mission; which one, the player decides at the
 ///   contact of the scene before it.
 /// - Tony gives his missions at the clubs. His launcher script waits at
 ///   contact 1 or 2 when the story has set a flag for that, else at 3.
-const BASE_CONTACTS: &[(i32, i32)] = &[(91, 36)];
+const BASE_CONTACTS: &[(i32, i32)] =
+    &[(41, 13), (49, 19), (60, 23), (70, 26), (84, 35), (87, 35), (91, 36)];
 const TONY_CONTACTS: &[(i32, i32)] =
     &[(122, 2), (123, 1), (124, 3), (125, 2), (127, 1), (128, 1)];
-/// `No. 1`: the script takes the place from the table of map places.
-const BRUCIE_MISSION: i32 = 41;
-const BRUCIE_MAP_PLACE: i32 = 2;
 /// `Blog This!` counts as its second part but starts with the first.
 const BLOG_FIRST_PART: i32 = 124;
 const BLOG_SECOND_PART: i32 = 126;
@@ -70,14 +72,7 @@ pub fn story_missions<S: FileSource>(scripts: &Scripts<'_, S>) -> Result<ItemPla
 {
     let tables = WorldTables::read(scripts)?;
     let starts = Starts { scripts, tables, contacts: BASE_CONTACTS };
-    let places = starts.numbers().into_iter().map(|number| {
-        let place = match number
-        {
-            BRUCIE_MISSION => starts.tables.map_place(BRUCIE_MAP_PLACE),
-            _ => starts.of(number),
-        };
-        return (format!("mission-{number}"), place);
-    });
+    let places = starts.numbers().into_iter().map(|number| return (format!("mission-{number}"), starts.of(number)));
     return named("story missions", places.collect::<Vec<_>>());
 }
 

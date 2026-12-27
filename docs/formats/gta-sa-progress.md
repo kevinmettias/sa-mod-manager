@@ -104,6 +104,9 @@ reports all of them as unknown with the reason instead of guessing.
 
 ## Collectibles
 
+The game numbers them from 0, and so do the ids. Their names count from 1, like those
+of the other games.
+
 | Category | Items | State | Count checked against | Confidence |
 |---|---|---|---|---|
 | Gang tags | 100 | `tags[i]` at least 229 | the award "all tags" | measured |
@@ -206,7 +209,7 @@ title. The text keys were matched to the mission names in `text/american.gxt`.
 | Properties | the sale pickups (0517 and 0518), by the global that keeps the handle, `[1685]` to `[1716]` as in the checklist | 32 of 32 |
 | Gold medals | the school they are won at. The pilot school is where Learning to Fly starts | 33 of 33 |
 | Triathlon | the first of the two markers of `TRI` | 1 of 1 |
-| Girlfriends | the jump table (0871) with six cases in `GFAGNT`: where each is met, in front of her home. Its case number is the index of the statistic | 6 of 6 |
+| Girlfriends | the jump table (0871) with six cases in `GFAGNT`: where each is met for a date, in front of her home. Michelle, Helena, Barbara and Katie are met elsewhere at first, which their story window says. Its case number is the index of the statistic | 6 of 6 |
 | Gym fighting styles | the only door outside of the interiors `GYM1`, `GYM2` and `GYM3` (`enex` sections of the `.ipl` files). The script starts the gym missions in the same interiors | 3 of 3 |
 | Shooting range | a door of an Ammu-Nation with a range, see below | 4 of 4, one place |
 | Gang territories | the centre of the zone in `data/info.zon`; an item's id is the zone's name in small letters | 53 of 53 |

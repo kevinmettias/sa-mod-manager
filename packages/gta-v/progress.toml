@@ -119,19 +119,19 @@ item = [
     { id = "sc_mg_bjum", name = "Parachuting - Base Jumps" },
     { id = "sc_mg_skyd", name = "Parachuting - Heli Jumps" },
     { id = "sc_mg_dart", name = "Darts" },
-    { id = "sc_mg_strp", name = "Stripclub" },
-    { id = "sc_mg_snca", name = "Sea Race: North Coast" },
-    { id = "sc_mg_ssc", name = "Sea Race: South Coast" },
-    { id = "sc_mg_scaa", name = "Sea Race: Canyon" },
+    { id = "sc_mg_strp", name = "Strip club" },
+    { id = "sc_mg_snca", name = "Sea Race: East Coast" },
+    { id = "sc_mg_ssc", name = "Sea Race: North East Coast" },
+    { id = "sc_mg_scaa", name = "Sea Race: Raton Canyon" },
     { id = "sc_mg_scab", name = "Sea Race: Los Santos" },
     { id = "sc_mg_srcc", name = "Street Race: City Circuit" },
     { id = "sc_mg_srap", name = "Street Race: Airport" },
     { id = "sc_mg_srfw", name = "Street Race: Freeway" },
     { id = "sc_mg_srvc", name = "Street Race: Vespucci Canals" },
     { id = "sc_mg_srls", name = "Street Race: South Los Santos" },
-    { id = "sc_mg_tri1", name = "Triathlon 1: Trailer Park" },
-    { id = "sc_mg_tri2", name = "Triathlon 2: Muscle Beach" },
-    { id = "sc_mg_tri3", name = "Triathlon 3: Mountain Road" },
+    { id = "sc_mg_tri1", name = "Triathlon 1: Vespucci" },
+    { id = "sc_mg_tri2", name = "Triathlon 2: Alamo Sea" },
+    { id = "sc_mg_tri3", name = "Triathlon 3: Coyote Cross Country" },
     { id = "sc_mgps1", name = "Flight School - Training Take Off", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
     { id = "sc_mgps2", name = "Flight School - Runway Landing", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
     { id = "sc_mgps3", name = "Flight School - Inverted Flight", mark = { never = "the game gives it with the first medal of the lesson, which one of the characters has to earn" } },
@@ -612,10 +612,10 @@ name = "Gold medals: rampages"
 state = { array = "results.medals", field = "result", equals = 3 }
 item = [
     { id = "gold-rampage-1", name = "Rampage 1", mark = { undone = 2, needs = { field = "results.medals[0].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
-    { id = "gold-rampage-2", name = "Rampage 2", mark = { undone = 2, needs = { field = "results.medals[1].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
-    { id = "gold-rampage-3", name = "Rampage 3", mark = { undone = 2, needs = { field = "results.medals[2].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
-    { id = "gold-rampage-4", name = "Rampage 4", mark = { undone = 2, needs = { field = "results.medals[3].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
-    { id = "gold-rampage-5", name = "Rampage 5", mark = { undone = 2, needs = { field = "results.medals[4].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
+    { id = "gold-rampage-2", name = "Rampage 5", mark = { undone = 2, needs = { field = "results.medals[1].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
+    { id = "gold-rampage-3", name = "Rampage 2", mark = { undone = 2, needs = { field = "results.medals[2].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
+    { id = "gold-rampage-4", name = "Rampage 3", mark = { undone = 2, needs = { field = "results.medals[3].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
+    { id = "gold-rampage-5", name = "Rampage 4", mark = { undone = 2, needs = { field = "results.medals[4].done", equals = 1, reason = "the game has to give the first medal for it itself" } } },
 ]
 
 [[category]]
@@ -673,9 +673,9 @@ id = "first-places"
 name = "First places: triathlons and off-road races"
 state = { array = "results.places", field = "result", equals = 1 }
 item = [
-    { id = "first-tri1", name = "Triathlon 1: Trailer Park", mark = { undone = 2, needs = { field = "results.places[0].done", equals = 1, reason = "the race has to be done before its place can change" } } },
-    { id = "first-tri2", name = "Triathlon 2: Muscle Beach", mark = { undone = 2, needs = { field = "results.places[1].done", equals = 1, reason = "the race has to be done before its place can change" } } },
-    { id = "first-tri3", name = "Triathlon 3: Mountain Road", mark = { undone = 2, needs = { field = "results.places[2].done", equals = 1, reason = "the race has to be done before its place can change" } } },
+    { id = "first-tri1", name = "Triathlon 1: Vespucci", mark = { undone = 2, needs = { field = "results.places[0].done", equals = 1, reason = "the race has to be done before its place can change" } } },
+    { id = "first-tri2", name = "Triathlon 2: Alamo Sea", mark = { undone = 2, needs = { field = "results.places[1].done", equals = 1, reason = "the race has to be done before its place can change" } } },
+    { id = "first-tri3", name = "Triathlon 3: Coyote Cross Country", mark = { undone = 2, needs = { field = "results.places[2].done", equals = 1, reason = "the race has to be done before its place can change" } } },
     { id = "first-off1", name = "Off-road Race 1", mark = { undone = 2, needs = { field = "results.places[3].done", equals = 1, reason = "the race has to be done before its place can change" } } },
     { id = "first-off2", name = "Off-road Race 2", mark = { undone = 2, needs = { field = "results.places[4].done", equals = 1, reason = "the race has to be done before its place can change" } } },
     { id = "first-off3", name = "Off-road Race 3", mark = { undone = 2, needs = { field = "results.places[5].done", equals = 1, reason = "the race has to be done before its place can change" } } },

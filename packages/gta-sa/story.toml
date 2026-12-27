@@ -1168,7 +1168,7 @@ note = "The key card for the heist can still be had then."
 [[available]]
 items = ["girlfriends/girlfriend-michelle"]
 after = ["missions_los_santos/the-green-sabre"]
-place = "The driving school in Doherty"
+place = "At first the driving school in Doherty; the marker is her home"
 needs = ["A heavy build"]
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 note = "All 50 oysters bring her back when you lose her."
@@ -1176,7 +1176,7 @@ note = "All 50 oysters bring her back when you lose her."
 [[available]]
 items = ["girlfriends/girlfriend-katie"]
 after = ["missions_los_santos/the-green-sabre"]
-place = "The country club in San Fierro"
+place = "At first the country club in San Fierro; the marker is her home"
 needs = ["Muscles"]
 risk = { text = "Police hunt you here with four stars", until = "missions_los_santos/the-green-sabre" }
 note = "All 50 oysters bring her back when you lose her."
@@ -1184,7 +1184,7 @@ note = "All 50 oysters bring her back when you lose her."
 [[available]]
 items = ["girlfriends/girlfriend-barbara"]
 after = ["missions_san_fierro/yay-ka-boom-boom"]
-place = "The police station of El Quebrados"
+place = "At first the police station of El Quebrados; the marker is her home"
 needs = ["A heavy build"]
 risk = { text = "Police hunt you here with four stars", until = "missions_san_fierro/yay-ka-boom-boom" }
 note = "All 50 oysters bring her back when you lose her."
@@ -1192,6 +1192,6 @@ note = "All 50 oysters bring her back when you lose her."
 [[available]]
 items = ["girlfriends/girlfriend-helena"]
 after = ["missions_los_santos/the-green-sabre"]
-place = "By the Ammu-Nation in Blueberry"
+place = "At first the Ammu-Nation in Blueberry; the marker is her home"
 needs = ["A slim build"]
 note = "All 50 oysters bring her back when you lose her."
