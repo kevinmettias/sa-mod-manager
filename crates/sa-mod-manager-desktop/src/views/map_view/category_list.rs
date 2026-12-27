@@ -49,8 +49,7 @@ impl<'m> ListedCategories<'m>
     pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
     {
         let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
-        let tells_when = map.model.markers.iter().any(|marker| return marker.standing.is_some());
-        let now = (wanted.is_none() && tells_when).then(|| return panel.let_through_now(map));
+        let now = (wanted.is_none() && tells_when(map)).then(|| return panel.let_through_now(map));
         let wants_open = panel.only_missing || panel.only_now;
         let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
         let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
@@ -192,23 +191,10 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
         (false, false) => inner.right() - EYE_ROOM,
     };
 
-    let ink = if tally.is_complete() { colors.done } else { colors.muted };
-    let figure = painter.layout_no_wrap(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
-    let text_middle = row.top() + ROW_HEIGHT * 0.38;
-    let mut figure_left = right - figure.size().x;
-    painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
     let wanted = listed.wanted.filter(|count| return *count > 0).zip(panel.wanted_word());
-    if let Some((count, word)) = wanted.or(listed.now.map(|count| return (count, "now")))
-    {
-        let ink = theme::ink(ui, colors.accent);
-        let wanted = painter.layout_no_wrap(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
-        figure_left -= wanted.size().x + 12.0;
-        painter.galley(pos2(figure_left, text_middle - wanted.size().y / 2.0), wanted, ink);
-    }
-    let name = shortened_line(ui, &report.name, figure_left - 8.0 - left, colors.text);
-    painter.galley(pos2(left, text_middle - name.size().y / 2.0), name, colors.text);
-    let bar = Rect::from_min_max(pos2(left, row.bottom() - 11.0), pos2(right, row.bottom() - 7.0));
-    paint_bar(&painter, bar, share_of(tally.done, tally.total), [colors.done, if is_near { colors.pressed } else { colors.line }]);
+    let counted = wanted.or(listed.now.map(|count| return (count, "now")));
+    let room = Rect::from_x_y_ranges(left..=right, row.y_range());
+    tally_line(ui, &painter, room, &report.name, &tally, counted, if is_near { colors.pressed } else { colors.line });
 
     if is_near && ui.put(only, egui::Button::new(theme::muted(ui, "Only")).small()).on_hover_text("Show this category alone").clicked()
     {
@@ -220,6 +206,43 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, li
     {
         panel.hidden_categories.insert(category.to_string());
     }
+}
+
+/// Whether the game's package says of anything when it can be done.
+pub(super) fn tells_when(map: &ShownMap) -> bool
+{
+    return map.model.markers.iter().any(|marker| return marker.standing.is_some());
+}
+
+/// How much of a category is done: its name, a count such as `3 now`, the figures,
+/// and below them a bar on this `ground`.
+pub(super) fn tally_line(
+    ui: &egui::Ui,
+    painter: &egui::Painter,
+    room: Rect,
+    name: &str,
+    tally: &Tally,
+    counted: Option<(usize, &str)>,
+    ground: Color32,
+)
+{
+    let colors = colors(ui);
+    let ink = if tally.is_complete() { colors.done } else { colors.muted };
+    let figure = painter.layout_no_wrap(tally.figures(), egui::FontId::proportional(theme::SMALL_SIZE), ink);
+    let text_middle = room.top() + room.height() * 0.38;
+    let mut figure_left = room.right() - figure.size().x;
+    painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
+    if let Some((count, word)) = counted
+    {
+        let ink = theme::ink(ui, colors.accent);
+        let counted = painter.layout_no_wrap(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
+        figure_left -= counted.size().x + 12.0;
+        painter.galley(pos2(figure_left, text_middle - counted.size().y / 2.0), counted, ink);
+    }
+    let name = shortened_line(ui, name, figure_left - 8.0 - room.left(), colors.text);
+    painter.galley(pos2(room.left(), text_middle - name.size().y / 2.0), name, colors.text);
+    let bar = Rect::from_min_max(pos2(room.left(), room.bottom() - 11.0), pos2(room.right(), room.bottom() - 7.0));
+    paint_bar(painter, bar, share_of(tally.done, tally.total), [colors.done, ground]);
 }
 
 /// One line of text that ends in a dot when it is wider than `width`.

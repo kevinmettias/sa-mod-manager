@@ -120,8 +120,7 @@ pub(super) struct CategoryShare
     /// The category's place in the checklist.
     pub(super) index: usize,
     pub(super) id: String,
-    pub(super) open: usize,
-    pub(super) all: usize,
+    pub(super) tally: Tally,
 }
 
 /// What a bubble holds, the category with the most left to do first.
@@ -129,10 +128,10 @@ pub(super) fn shares_of(map: &ShownMap, bubble: &Bubble) -> Vec<CategoryShare>
 {
     let tallies = map.model.tallies(bubble.items().filter_map(|index| return map.model.markers.get(index)));
     let share = |(id, tally): (&str, Tally)| {
-        return CategoryShare { index: map.category_index(id), id: id.to_string(), open: tally.left(), all: tally.total };
+        return CategoryShare { index: map.category_index(id), id: id.to_string(), tally };
     };
     let mut shares: Vec<CategoryShare> = tallies.into_iter().map(share).collect();
-    shares.sort_by_key(|share| return (std::cmp::Reverse(share.open), share.index));
+    shares.sort_by_key(|share| return (std::cmp::Reverse(share.tally.left()), share.index));
     return shares;
 }
 
@@ -566,14 +565,14 @@ fn draw_bubble(painter: &egui::Painter, map: &ShownMap, bubble: &Bubble, point: 
 {
     let radius = bubble_radius(bubble) * grown + HOVER_GROWTH * near;
     let shares = shares_of(map, bubble);
-    let all: usize = shares.iter().map(|share| return share.all).sum();
-    let open: usize = shares.iter().map(|share| return share.open).sum();
+    let all: usize = shares.iter().map(|share| return share.tally.total).sum();
+    let open: usize = shares.iter().map(|share| return share.tally.left()).sum();
     // Full colours are for what can be done now, here as on the single marks.
     let has_now = bubble.items().filter_map(|index| return map.model.markers.get(index)).any(MapMarker::can_be_done_now);
     let dull = if has_now { 0.0 } else { WAITING };
     painter.circle_filled(pos2(point.x, point.y + 1.5), radius + 2.0, Color32::from_black_alpha(100));
     painter.circle_filled(point, radius, PLATE);
-    let parts = shares.iter().map(|share| return (share.open, category_color(share.index)));
+    let parts = shares.iter().map(|share| return (share.tally.left(), category_color(share.index)));
     let parts = parts.chain([(all.saturating_sub(open), state_color(MarkerState::Done))]).filter(|(count, _)| return *count > 0);
     let gap = if parts.clone().count() > 1 { RING_GAP } else { 0.0 };
     let mut from = -0.25;
@@ -758,7 +757,7 @@ mod tests
         let tags = spots.iter().find(|spot| return spot.items == [0, 1]).expect("both tags are at one place");
         assert_eq!(tags.missing, 1);
         let shares = shares_of(&map, &Bubble { middle: tags.at, spots: vec![tags.clone()] });
-        assert_eq!(shares.iter().map(|share| return (share.open, share.all)).collect::<Vec<_>>(), [(1, 2)]);
+        assert_eq!(shares.iter().map(|share| return (share.tally.left(), share.tally.total)).collect::<Vec<_>>(), [(1, 2)]);
     }
 
     #[test]
@@ -767,7 +766,7 @@ mod tests
         let map = sample_map();
         let bubble = Bubble { middle: pos2(0.5, 0.5), spots: vec![spot(0, 0.5, 0.5), spot(1, 0.5, 0.5), spot(2, 0.5, 0.5)] };
         let shares = shares_of(&map, &bubble);
-        let told: Vec<(&str, usize, usize)> = shares.iter().map(|share| return (share.id.as_str(), share.open, share.all)).collect();
+        let told: Vec<(&str, usize, usize)> = shares.iter().map(|share| return (share.id.as_str(), share.tally.left(), share.tally.total)).collect();
         // As much is left of both, and this map has no checklist that orders them.
         assert_eq!(told, [("jumps", 1, 1), ("tags", 1, 2)]);
     }

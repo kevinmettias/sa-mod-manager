@@ -1,6 +1,7 @@
 //! What is said about the marker, the place or the bubble under the pointer.
 
-use eframe::egui;
+use eframe::egui::{self, Rect, pos2, vec2};
+use super::category_list::{tally_line, tells_when};
 use super::markers::{Bubble, look_of, shares_of};
 use super::place::Place;
 use super::super::chips::badge;
@@ -22,7 +23,10 @@ const BESIDE: f32 = 26.0;
 
 const TILE_SIDE: f32 = 22.0;
 
-/// One item with its state, or a place with what is missing there.
+/// The card of a bubble, and one category in it.
+const BUBBLE_WIDTH: f32 = 290.0;
+const SHARE_HEIGHT: f32 = 38.0;
+
 /// Say more of a row in the list beside the map. This opens over the map: below
 /// the row it would cover the ones that are looked at next.
 pub(super) fn hint_beside(row: &egui::Response, add_contents: impl FnOnce(&mut egui::Ui))
@@ -32,6 +36,7 @@ pub(super) fn hint_beside(row: &egui::Response, add_contents: impl FnOnce(&mut e
     beside.on_hover_ui(add_contents);
 }
 
+/// One item with its state, or a place with what is missing there.
 pub(super) fn marker_hint(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, note: Option<&str>)
 {
     let place = Place::of(map, marker);
@@ -97,23 +102,72 @@ pub(super) fn closed_unsaid<'m>(map: &'m ShownMap, marker: &MapMarker) -> Option
     return map.model.closed_at(marker.world?).map(AsRef::as_ref);
 }
 
-/// What the places under a bubble hold.
+/// The districts that these markers are in, the one with the most of them first:
+/// `Jefferson, Glen Park and 2 more`.
+fn districts_of(markers: &[&MapMarker]) -> Option<String>
+{
+    let mut counts: Vec<(&str, usize)> = Vec::new();
+    for area in markers.iter().filter_map(|marker| return marker.area.as_deref())
+    {
+        match counts.iter_mut().find(|(name, _)| return *name == area)
+        {
+            Some((_, count)) => *count = count.saturating_add(1),
+            None => counts.push((area, 1)),
+        }
+    }
+    counts.sort_by_key(|(_, count)| return std::cmp::Reverse(*count));
+    let names: Vec<&str> = counts.iter().map(|(name, _)| return *name).collect();
+    return Some(match names.as_slice()
+    {
+        [] => return None,
+        [only] => (*only).to_string(),
+        [one, other] => format!("{one} and {other}"),
+        [one, other, rest @ ..] => format!("{one}, {other} and {} more", rest.len()),
+    });
+}
+
+/// What the places under a bubble hold, and how much of it can be done now.
 pub(super) fn bubble_hint(ui: &mut egui::Ui, map: &ShownMap, bubble: &Bubble)
 {
     let shares = shares_of(map, bubble);
-    let open: usize = shares.iter().map(|share| return share.open).sum();
-    let title = if open == 0 { "Everything here is done".to_string() } else { format!("{open} left in {} places", bubble.spots.len()) };
-    ui.label(theme::strong(ui, title, theme::SUBTITLE_SIZE));
-    egui::Grid::new("map_bubble_hint").num_columns(3).spacing([10.0, 5.0]).show(ui, |ui| {
-        for share in shares.iter().take(NAMED_CATEGORIES)
+    let markers: Vec<&MapMarker> = bubble.items().filter_map(|index| return map.model.markers.get(index)).collect();
+    let open: usize = shares.iter().map(|share| return share.tally.left()).sum();
+    let tells_when = tells_when(map);
+    let now_of = |category: Option<&str>| {
+        let of_it = markers.iter().filter(|marker| return category.is_none_or(|category| return marker.category == category));
+        return Some(of_it.filter(|marker| return marker.can_be_done_now()).count()).filter(|_| return tells_when);
+    };
+    ui.set_width(BUBBLE_WIDTH);
+    ui.horizontal(|ui| {
+        let title = if open == 0 { "Everything here is done".to_string() } else { format!("{open} left here") };
+        ui.label(theme::strong(ui, title, theme::SUBTITLE_SIZE));
+        let now = now_of(None).filter(|_| return open > 0);
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| match now
         {
-            look_of(map, &share.id).tile(ui, TILE_SIDE);
-            ui.label(map.category_name(&share.id));
-            let done = share.all.saturating_sub(share.open);
-            ui.label(egui::RichText::new(format!("{done} / {}", share.all)).color(colors(ui).muted));
-            ui.end_row();
-        }
+            None => {}
+            Some(0) => _ = ui.label(theme::muted(ui, "none now")),
+            Some(count) =>
+            {
+                let ink = theme::ink(ui, colors(ui).accent);
+                ui.label(theme::strong(ui, format!("{count} now"), theme::BODY_SIZE).color(ink));
+            }
+        });
     });
+    if let Some(districts) = districts_of(&markers)
+    {
+        ui.label(theme::muted(ui, districts));
+    }
+    ui.spacing_mut().item_spacing.y = 0.0;
+    for share in shares.iter().take(NAMED_CATEGORIES)
+    {
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), SHARE_HEIGHT), egui::Sense::hover());
+        let tile = Rect::from_center_size(pos2(row.left() + TILE_SIDE / 2.0, row.center().y), vec2(TILE_SIDE, TILE_SIDE));
+        look_of(map, &share.id).paint_tile(ui.painter(), tile);
+        let room = Rect::from_x_y_ranges(tile.right() + 10.0..=row.right(), row.y_range());
+        let now = now_of(Some(&share.id)).filter(|count| return *count > 0 && *count < open).map(|count| return (count, "now"));
+        tally_line(ui, ui.painter(), room, map.category_name(&share.id), &share.tally, now, colors(ui).line);
+    }
+    ui.add_space(4.0);
     let unnamed = shares.len().saturating_sub(NAMED_CATEGORIES);
     if unnamed > 0
     {
@@ -129,4 +183,27 @@ pub(super) fn own_part<'a>(item: &'a str, place: &str) -> &'a str
     let rest = item.strip_prefix(place).filter(|rest| return rest.starts_with(is_break));
     let own = rest.unwrap_or(item).trim_start_matches(is_break);
     return if own.is_empty() { item } else { own };
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+    use super::super::super::super::window::sample_map;
+
+    #[test]
+    fn a_bubble_names_the_districts_with_the_most_in_it()
+    {
+        let map = sample_map();
+        let marker = map.model.markers.first().expect("the sample has markers");
+        let told = |areas: &[&str]| {
+            let markers: Vec<MapMarker> =
+                areas.iter().map(|area| return MapMarker { area: Some((*area).to_string()), ..marker.clone() }).collect();
+            return districts_of(&markers.iter().collect::<Vec<_>>());
+        };
+        assert_eq!(told(&[]), None);
+        assert_eq!(told(&["Ganton"]).as_deref(), Some("Ganton"));
+        assert_eq!(told(&["Ganton", "Idlewood", "Idlewood"]).as_deref(), Some("Idlewood and Ganton"));
+        assert_eq!(told(&["Ganton", "Idlewood", "Idlewood", "Jefferson", "Market"]).as_deref(), Some("Idlewood, Ganton and 2 more"));
+    }
 }
