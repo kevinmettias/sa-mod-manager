@@ -188,13 +188,19 @@ impl ManagerWindow
                 let taken: Option<f32> = ui.data(|data| return data.get_temp(kept));
                 let spare = taken.map_or(0.0, |taken| return ui.available_width() - taken);
                 let between = (spare / gaps).clamp(LEAST_BETWEEN, MOST_BETWEEN);
-                let grid = egui::Grid::new("telemetry_mod_history").num_columns(columns.len().saturating_add(2)).striped(true).spacing([between, 8.0]).show(ui, |ui| {
+                // What few columns leave over is an empty one, so that the stripes go to the end.
+                let rest = Some(spare - between * gaps).filter(|rest| return *rest > between).unwrap_or_default();
+                let grid = egui::Grid::new("telemetry_mod_history").num_columns(columns.len().saturating_add(3)).striped(true).spacing([between, 8.0]).show(ui, |ui| {
                     ui.label(theme::muted(ui, "Mod"));
                     for (title, _) in &columns
                     {
                         figure_cell(ui, theme::muted(ui, *title));
                     }
                     ui.label(theme::muted(ui, "Last seen"));
+                    if rest > 0.0
+                    {
+                        ui.allocate_space(egui::vec2(rest - between, 0.0));
+                    }
                     ui.end_row();
                     for row in rows.iter().take(shown)
                     {
@@ -210,7 +216,7 @@ impl ManagerWindow
                         ui.end_row();
                     }
                 });
-                let taken = grid.response.rect.width() - between * gaps;
+                let taken = grid.response.rect.width() - between * gaps - rest;
                 ui.data_mut(|data| data.insert_temp(kept, taken));
             });
             list.more_button(ui);

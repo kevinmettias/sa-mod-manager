@@ -23,6 +23,7 @@ mod file_drops;
 mod finder;
 mod overview_tab;
 mod mod_tile;
+pub(crate) mod mod_words;
 mod scroll_fade;
 mod search_field;
 mod switch;

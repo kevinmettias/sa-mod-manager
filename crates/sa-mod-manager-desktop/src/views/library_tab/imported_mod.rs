@@ -7,6 +7,7 @@ use super::super::super::window::{LibraryEntry, ManagerWindow};
 use super::super::cards::overline;
 use super::super::icons::{ICON_SIDE, Icon, Weight, icon_button, labeled_button};
 use super::super::mod_tile::{cut, paint_mod_tile};
+use super::super::mod_words::{about_mod, places_in_words};
 use super::super::paths::path_line;
 use crate::theme::{self, colors};
 
@@ -171,20 +172,7 @@ impl ManagerWindow
 /// is or how many places its files go to.
 fn about(entry: &LibraryEntry, item: &ModConfigItem) -> String
 {
-    let places = match item.config.install_roots.len()
-    {
-        0 => "It is not known where its files go".to_string(),
-        1 => "Its files go to one place".to_string(),
-        count => format!("Its files go to {count} places"),
-    };
-    let version = entry.display.version.as_ref().map(|version| {
-        return if version.starts_with(|sign: char| return sign.is_ascii_digit()) { format!("v{version}") } else { version.clone() };
-    });
-    // A summary that starts as the name does says nothing new.
-    let title = entry.display.title.trim_end_matches(['.', '…']);
-    let summary = entry.display.summary.clone().filter(|summary| return title.is_empty() || !summary.starts_with(title));
-    let told = [entry.display.author.clone(), version, Some(summary.unwrap_or(places))];
-    return told.into_iter().flatten().filter(|text| return !text.trim().is_empty()).collect::<Vec<_>>().join("  ·  ");
+    return about_mod(&entry.display, Some(places_in_words(item.config.install_roots.len()))).unwrap_or_default();
 }
 
 #[cfg(test)]

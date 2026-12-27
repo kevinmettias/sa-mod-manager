@@ -7,6 +7,7 @@ use super::super::icons::{ICON_BUTTON_SIDE, ICON_SIDE, Icon};
 use super::drag_reorder::CarriedMod;
 use super::flags::FlagSources;
 use super::super::mod_tile::{cut, paint_mod_tile};
+use super::super::mod_words::about_mod;
 use super::super::switch::switch;
 use super::{EffectiveDisplay, ProfileModEntry};
 use crate::theme::{self, colors};
@@ -286,7 +287,7 @@ impl ModRow<'_>
         let (title_ink, note_ink) = if self.entry.enabled { (colors.text, colors.muted) } else { (colors.faint, colors.faint) };
         let note_room = if self.has_note { 18.0 } else { 0.0 };
         let title = cut(ui, &self.display.title, theme::strong_font(ui.style(), theme::BODY_SIZE), title_ink, room.width() - note_room);
-        let about = self.about();
+        let about = about_mod(self.display, None);
         let painter = ui.painter();
         let title_height = title.size().y;
         let title_end = room.left() + title.size().x;
@@ -302,17 +303,6 @@ impl ModRow<'_>
         {
             Icon::Edit.paint(painter, pos2(title_end + 10.0, top + title_height / 2.0), 11.0, colors.accent);
         }
-    }
-
-    /// The line under the name: who made the mod, and what it says it does.
-    fn about(&self) -> Option<String>
-    {
-        let first_line = |text: &String| return text.lines().map(str::trim).find(|line| return !line.is_empty()).map(str::to_string);
-        let author = self.display.author.as_ref().and_then(first_line);
-        let version = self.display.version.as_ref().and_then(first_line);
-        let summary = self.display.summary.as_ref().and_then(first_line);
-        let parts: Vec<String> = [author, version, summary].into_iter().flatten().collect();
-        return (!parts.is_empty()).then(|| return parts.join("  ·  "));
     }
 
     fn menu(&self, ui: &mut egui::Ui) -> Option<RowAsk>

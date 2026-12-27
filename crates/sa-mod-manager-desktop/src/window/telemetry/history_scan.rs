@@ -1,5 +1,6 @@
 //! Scanning library import manifests and install/run journals into the telemetry summary's per-mod rows and recent events.
 
+use crate::views::mod_words::import_in_words;
 use crate::views::moments::lasting;
 use super::{Path, TelemetrySummary, AppError, fs, read_import_manifest, TelemetryEvent, read_capped, read_run_outcome_for_journal, RUN_RESULT_LAUNCH_FAILED, file_name, RunOutcome, unescape_value, RUN_RESULT_SUCCESS, ModTelemetry, PlayedRun};
 
@@ -39,20 +40,15 @@ pub(in crate::window) fn load_import_telemetry(
             import.id
         };
         let created_unix = import.imported_unix;
-        let operations = import.operation_count;
         upsert_mod_telemetry(summary, &id, |mod_row| {
             mod_row.imports = mod_row.imports.saturating_add(1);
-            mod_row.copied_files = mod_row.copied_files.saturating_add(operations);
             mod_row.last_seen_unix = mod_row.last_seen_unix.max(created_unix);
         });
         summary.recent_events.push(TelemetryEvent {
             created_unix,
             kind: "import".to_string(),
             title: id,
-            detail: format!(
-                "{} entries, {} operations",
-                import.entry_count, import.operation_count
-            ),
+            detail: import_in_words(import.operation_count, import.entry_count),
             has_failed: false,
         });
     }

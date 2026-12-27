@@ -4,7 +4,7 @@ use crate::prelude::*;
 
 /// Fixture values: the UI summary under judgment is what these name.
 const SAMPLE_EVENT_COUNT: usize = 2;
-const SAMPLE_COPIED_FILES: usize = 3;
+const SAMPLE_COPIED_FILES: usize = 1;
 
 
 
