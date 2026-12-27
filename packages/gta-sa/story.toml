@@ -1060,9 +1060,10 @@ items = [
     "territories/sun1", "territories/sun3a", "territories/sun3b", "territories/sun3c", "territories/sun4",
     "territories/vin2",
 ]
+after = ["missions_los_santos/doberman"]
 until = ["missions_los_santos/the-green-sabre"]
 risk = "The Green Sabre takes it away"
-note = "Yours from the start. You win it back after Home Coming."
+note = "Grove Street's from the start, so it counts once Doberman opens the gang wars. You win it back after Home Coming."
 
 [[available]]
 items = [

@@ -4,8 +4,10 @@
 mod applies;
 mod changes;
 mod companions;
+mod counts_while;
 mod element_state;
 mod export;
+mod game_gain;
 mod item_counts;
 mod item_fields;
 mod items;
@@ -33,6 +35,7 @@ use crate::prelude::{AppError, Path, fs};
 pub use self::changes::{ChangedItem, ChecklistKind, Evaluated, can_lead_to, changed_items, done_on_the_way};
 pub(crate) use self::companions::ReadBeside;
 pub use self::export::{ExportFormat, ExportedChecklist, ExportedGroup, ExportedItem};
+pub use self::game_gain::{GameGain, NextGain};
 pub use self::item_counts::count_changes;
 pub use self::item_fields::{FieldItem, ItemFields, common_name, items_label, record_of};
 pub use self::known_places::{KnownPlace, PlacedItems};

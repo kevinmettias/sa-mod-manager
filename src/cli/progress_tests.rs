@@ -18,6 +18,12 @@ fn repo_path(parts: &[&str]) -> PathBuf
 
 fn gta_progress_report() -> ProgressReport
 {
+    return gta_progress_report_with(&[]);
+}
+
+/// The checklist of the San Andreas fixture with some fields set otherwise.
+fn gta_progress_report_with(set: &[(&str, serde_json::Value)]) -> ProgressReport
+{
     let bytes = fs::read(repo_path(&[
         "packages",
         "gta-sa",
@@ -25,11 +31,16 @@ fn gta_progress_report() -> ProgressReport
         "progress_fixture.b",
     ]))
     .expect("read the fixture save");
-    return package_report("gta-sa", "progress_fixture.b", &bytes);
+    return package_report_with("gta-sa", "progress_fixture.b", &bytes, set);
 }
 
 /// The checklist of one package's data for a save given as bytes.
 fn package_report(package: &str, file_name: &str, bytes: &[u8]) -> ProgressReport
+{
+    return package_report_with(package, file_name, bytes, &[]);
+}
+
+fn package_report_with(package: &str, file_name: &str, bytes: &[u8], set: &[(&str, serde_json::Value)]) -> ProgressReport
 {
     let layout_text = fs::read_to_string(repo_path(&["packages", package, "save-layout.toml"]))
         .expect("read the save layout");
@@ -41,7 +52,12 @@ fn package_report(package: &str, file_name: &str, bytes: &[u8]) -> ProgressRepor
     let save_format = layout
         .match_file(file_name, size)
         .expect("the layout matches the save");
-    let annotated = save_format.interpret(bytes).expect("interpret the save");
+    let mut annotated = save_format.interpret(bytes).expect("interpret the save");
+    for (path, value) in set
+    {
+        let field = annotated.fields.iter_mut().find(|field| return field.path == *path).expect("a field of the save");
+        field.value = value.clone();
+    }
     assert!(
         annotated
             .checksum
@@ -117,8 +133,20 @@ fn gta_progress_fixture_reports_literal_collectibles()
     assert_eq!((oysters.done, oysters.missing, oysters.unknown), (0, 50, 0));
     let jumps = category(&report, "unique_stunt_jumps");
     assert_eq!((jumps.done, jumps.missing, jumps.unknown), (2, 68, 0));
-    let territories = category(&report, "territories");
-    assert_eq!((territories.done, territories.missing, territories.total), (2, 51, 53));
+}
+
+#[test]
+fn districts_count_only_while_gang_wars_are_open()
+{
+    let of = |is_open: bool| {
+        let report = gta_progress_report_with(&[("gang_wars.enabled", serde_json::json!(is_open))]);
+        let territories = category(&report, "territories");
+        return (territories.done, territories.missing, territories.total, territories.not_counted.clone());
+    };
+    assert_eq!(of(true), (2, 51, 53, None));
+    let (done, missing, total, note) = of(false);
+    assert_eq!((done, missing, total), (0, 53, 53), "nobody won what Grove Street has in a new game");
+    assert!(note.is_some_and(|note| return note.starts_with("the save holds 2 that") && note.contains("Doberman")));
 }
 
 #[test]

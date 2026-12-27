@@ -1,7 +1,7 @@
 //! Printing the checklist of one save, for people and as JSON.
 
 use crate::capabilities::progress::{
-    CategoryProgress, ItemStanding, ManualMarks, NeededPart, ProgressCategory, ProgressItem, ProgressReport, StoryStanding,
+    CategoryProgress, GameGain, ItemStanding, ManualMarks, NeededPart, ProgressCategory, ProgressItem, ProgressReport, StoryStanding,
     unmarkable_items,
 };
 use crate::capabilities::UsedPackage;
@@ -40,6 +40,10 @@ struct PrintedCategory
     /// What the game's own 100% needs of it; left out when that is nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     game_needs: Option<NeededPart>,
+    /// What it adds to the game's own percentage; left out when that is nothing
+    /// or the package does not say it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    game_gain: Option<GameGain>,
 }
 
 #[derive(serde::Serialize)]
@@ -54,7 +58,8 @@ pub(super) fn print_checklist(opened: &OpenedChecklist, only: Only, json: bool) 
 {
     let checklist = &opened.checklist;
     let report = checklist.report(&ManualMarks::default());
-    let mut categories = printed_categories(&checklist.progress.categories, &report, only.needed);
+    let gains = checklist.progress.game_gains(&report);
+    let mut categories = printed_categories(&checklist.progress.categories, &report, &gains, only.needed);
     if only.now
     {
         keep_what_can_be_done(&mut categories, story_of(&report)?);
@@ -112,16 +117,18 @@ fn when(story: Option<&StoryStanding>, category: &str, item: &str) -> String
 fn printed_categories(
     definitions: &[ProgressCategory],
     report: &ProgressReport,
+    gains: &[Option<GameGain>],
     only_needed: bool,
 ) -> Vec<PrintedCategory>
 {
     return definitions
         .iter()
         .zip(&report.categories)
-        .map(|(definition, report)| {
+        .zip(gains)
+        .map(|((definition, report), gain)| {
             let game_needs = definition.needed_part(report);
             let report = if only_needed { definition.needed_report(report) } else { report.clone() };
-            return PrintedCategory { report, game_needs };
+            return PrintedCategory { report, game_needs, game_gain: *gain };
         })
         .filter(|category| return !only_needed || category.game_needs.is_some())
         .collect();
@@ -141,20 +148,27 @@ fn print_for_people(
     }
     if let Some(game_percent) = report.game_percent_text()
     {
-        println!("game percent: {game_percent}");
+        let other = opened.checklist.progress.other_game_percent(report);
+        let other = other.map_or_else(String::new, |other| return format!(", and the checklist adds up to {other:.2}"));
+        println!("game percent: {game_percent}{other}");
     }
     if let Some(needs) = game_needs
     {
-        println!("what the game counts: {} of {} ({:.2}%)", needs.done, needs.total, needs.percent());
+        let weighed = if opened.checklist.progress.weighs_items() { "; its own figure gives some of them more than others" } else { "" };
+        println!("what the game counts: {} of {} ({:.2}%){weighed}", needs.done, needs.total, needs.percent());
+    }
+    if let Some(steps) = opened.checklist.progress.best_gains_in_words(report)
+    {
+        println!("adds the most to it now: {steps}");
     }
     println!(
         "true percent: {:.2}% by item, {:.2}% by category",
         report.true_percent_by_item, report.true_percent_by_category
     );
-    for PrintedCategory { report: category, game_needs } in categories
+    for PrintedCategory { report: category, game_needs, game_gain } in categories
     {
         println!(
-            "{} ({}) {}/{} {:.2}% missing {} unknown {}{}",
+            "{} ({}) {}/{} {:.2}% missing {} unknown {}{}{}",
             category.name,
             category.id,
             category.done,
@@ -163,7 +177,12 @@ fn print_for_people(
             category.missing,
             category.unknown,
             game_needs.as_ref().and_then(needs_in_words).unwrap_or_default(),
+            game_gain.and_then(|gain| return gain.next_in_words()).map_or_else(String::new, |gain| return format!(", {gain} in the game")),
         );
+        if let Some(note) = &category.not_counted
+        {
+            println!("  {note}");
+        }
         for item in &category.missing_items
         {
             println!("  missing {} ({}){}", item.id, item.name, when(report.story.as_ref(), &category.id, &item.id));

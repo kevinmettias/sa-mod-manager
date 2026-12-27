@@ -13,6 +13,8 @@ use std::sync::OnceLock;
 
 #[cfg(test)]
 pub(crate) use sa_mod_manager_gta_sa_save::sample_save_for_editing;
+#[cfg(test)]
+use sa_mod_manager_gta_sa_save::sample_save_with_districts;
 
 #[cfg(test)]
 mod layout_parity_tests;
@@ -240,7 +242,7 @@ impl SaveCodec
         return match load_route(save, original, self.game.as_deref())?
         {
             Some(route) => settle_codec_edit(&route, original, edited),
-            None => Ok(SettledEdit { bytes: edited, moved: Vec::new() }),
+            None => Ok(SettledEdit::as_edited(edited)),
         };
     }
 
@@ -496,11 +498,11 @@ pub fn edit_save(
         "edits": edits,
     }))?;
     let mut changes: Vec<EditChange> = answer_field(&response, "changes")?;
-    let SettledEdit { bytes: edited, moved } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
+    let SettledEdit { bytes: edited, moved, mut notes } = codec.settle(source, opened.bytes, answer_bytes(&response)?)?;
     changes.extend(moved.into_iter().map(|change| {
         return EditChange { address: change.address, old: change.old, new: change.new };
     }));
-    let notes = codec.verify(&edited)?;
+    notes.extend(codec.verify(&edited)?);
     let destination = output.unwrap_or(source);
     let written = if output.is_some()
     {
@@ -569,9 +571,10 @@ pub fn copy_state(
     }))?;
     let copied: Vec<String> = answer_field(&response, "copied")?;
     let mut notes: Vec<String> = answer_field(&response, "notes")?;
-    let SettledEdit { bytes: edited, moved } = codec.settle(target_path, &target_bytes, answer_bytes(&response)?)?;
-    notes.extend(moved.iter().map(|total| {
-        return format!("the save's own total {} went from {} to {}", total.address, total.old, total.new);
+    let SettledEdit { bytes: edited, moved, notes: untold } = codec.settle(target_path, &target_bytes, answer_bytes(&response)?)?;
+    notes.extend(untold);
+    notes.extend(moved.iter().map(|field| {
+        return format!("{} went with it, from {} to {}", field.address, field.old, field.new);
     }));
     notes.extend(codec.verify(&edited)?);
     sa_mod_manager_file_system::write_bytes_atomic(output_path, &edited)
@@ -617,6 +620,13 @@ mod tests
         let total = report.changes.iter().find(|change| return change.address == "stats.int[25]").expect("the total of the jumps");
         assert_eq!((total.old.as_str(), total.new.as_str()), ("0", "1"));
         assert!(report.checksum_ok && read_save(&output, None).expect("read the edited save").checksum_ok());
+        fs::remove_file(&output).expect("make room for the next edit");
+        fs::write(&source, sample_save_with_districts()).expect("write a save with districts");
+        let save = read_save(&source, None).expect("parse the save with districts");
+        let edits = [("zone.pop.166.gang.1".to_string(), "90".to_string())];
+        let taken = edit_save(&save.codec, save.opened(&source), Some(&output), None, &edits).expect("take a district");
+        let with_it: Vec<&str> = taken.changes.iter().map(|change| return change.address.as_str()).collect();
+        assert!(["stats.int[116]", "zone.pop[166].color_g"].iter().all(|field| return with_it.contains(field)), "{with_it:?}");
         fs::remove_dir_all(&root).expect("remove the fixture");
     }
 

@@ -4,7 +4,9 @@
 use crate::adapter_codecs::CodecSet;
 use crate::prelude::*;
 use super::applies::AppliesWhen;
+use super::counts_while::CountsWhile;
 use super::mark_schema::{MarkRule, MarkSchema};
+use super::game_gain::{Adds, AddsSchema, check_points};
 use super::needed::{Needed, NeededSchema};
 use super::state::StateSpec;
 use super::state_schema::{StateSchema, resolve_states};
@@ -56,6 +58,8 @@ pub struct ProgressCategory
     pub counts_toward_game_percent: bool,
     /// What the game's own 100% needs of the items.
     pub(super) needed: Needed,
+    /// What the category adds to the game's own percentage, and when.
+    pub(super) adds: Option<Adds>,
     /// The file beside the save that holds the states, when it is not the save.
     pub companion: Option<String>,
     /// The items, by index, that a game may not have. They are left out of the
@@ -63,6 +67,8 @@ pub struct ProgressCategory
     pub optional: BTreeSet<usize>,
     /// The saves the category is for, when several games share the format.
     pub when: Option<AppliesWhen>,
+    /// When its items count, where a save can hold them before that.
+    pub(super) counts_while: Option<CountsWhile>,
     /// How its items are marked in the save.
     pub(super) mark: MarkRule,
     /// The items, by index, that are marked in a way of their own.
@@ -125,7 +131,7 @@ struct GamePercentSchema
     total_field: Option<String>,
     #[serde(default)]
     extract: Option<String>,
-    when: Option<AppliesWhen>,
+    pub(super) when: Option<AppliesWhen>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -142,8 +148,10 @@ struct CategorySchema
     #[serde(default)]
     counts_toward_game_percent: bool,
     needed_for_game_percent: Option<NeededSchema>,
+    adds_to_game_percent: Option<AddsSchema>,
     companion: Option<String>,
     when: Option<AppliesWhen>,
+    counts_while: Option<CountsWhile>,
     mark: Option<MarkSchema>,
 }
 
@@ -222,6 +230,7 @@ pub fn parse_progress_with_codecs(
         }
         categories.push(category);
     }
+    check_points(&categories).map_err(|reason| return AppError::Usage(format!("progress.toml: {reason}")))?;
     let first = game_percents.first().cloned();
     let mut layout = ProgressLayout {
         game_percent_field: None,
@@ -366,6 +375,17 @@ fn validate_category(
     };
     let needed = Needed::resolve(schema.needed_for_game_percent, schema.counts_toward_game_percent, &own_needs)
         .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
+    let adds = schema
+        .adds_to_game_percent
+        .as_ref()
+        .map(|adds| return Adds::resolve(adds, &items, &needed))
+        .transpose()
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
+    schema
+        .counts_while
+        .as_ref()
+        .map_or(Ok(()), |rule| return rule.check(schema.counts_toward_game_percent))
+        .map_err(|reason| return AppError::Usage(format!("progress.toml category `{}` {reason}", schema.id)))?;
     let weight = schema.weight.map_or(1.0, |weight| weight.0);
     if weight.total_cmp(&0.0) == std::cmp::Ordering::Less
     {
@@ -382,8 +402,10 @@ fn validate_category(
         weight,
         counts_toward_game_percent: schema.counts_toward_game_percent,
         needed,
+        adds,
         companion: schema.companion.clone(),
         when: schema.when.clone(),
+        counts_while: schema.counts_while.clone(),
         optional,
         mark,
         item_marks,

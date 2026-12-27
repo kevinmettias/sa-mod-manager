@@ -206,7 +206,7 @@ impl SaveDocument
         {
             let known: Vec<&str> = self.fields.keys().map(String::as_str).collect();
             return Err(AppError::Usage(format!(
-                "this save has no field `{name}` to edit; it has {}",
+                "this save has no field `{name}` to edit here, only {}; `saves patch --set` edits every field `saves layout` lists",
                 known.join(", ")
             )));
         }

@@ -603,6 +603,7 @@ mod tests
             percent: 48.0,
             count: None,
             unknown_reason: None,
+            not_counted: None,
             missing_items: Vec::new(),
             unknown_items: Vec::new(),
             left_out_items: Vec::new(),

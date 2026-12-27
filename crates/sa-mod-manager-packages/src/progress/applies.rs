@@ -11,7 +11,7 @@ mod tests;
 
 /// `when = { field = "<path>", equals = <value> }`: the part is for saves whose
 /// field holds the value. A save without the field is another game's.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AppliesWhen
 {

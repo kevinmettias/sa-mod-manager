@@ -150,6 +150,10 @@ impl ExportedChecklist
         {
             notes.push(format!("What the game counts: {} of {} ({:.2}%)", needed.done, needed.total, needed.percent()));
         }
+        if let Some(steps) = progress.best_gains_in_words(report)
+        {
+            notes.push(format!("Adds the most to the game's percentage now: {steps}"));
+        }
         notes.push(format!("The whole checklist: {done} of {total} items ({:.2}%)", report.true_percent_by_item));
         return Self { title: format!("{} checklist", game_name(&package)), package, notes, groups: Vec::new() };
     }

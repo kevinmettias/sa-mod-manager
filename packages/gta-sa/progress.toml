@@ -730,9 +730,12 @@ item = [
 
 # Not part of the game's 187 points. A territory is held while Grove Street's
 # strength in it is above Ballas and Vagos together; gangs can take it back.
+# Eleven are Grove Street's in a new game, so none counts while the game has the
+# gang wars switched off: before Doberman, and from The Green Sabre to Home Coming.
 [[category]]
 id = "territories"
 name = "Gang territories"
+counts_while = { field = "gang_wars.enabled", equals = true, note = "gang wars are closed until Doberman, and from The Green Sabre until Home Coming" }
 # A won war gives the enemy's strength to Grove Street and repaints the district
 # on the map. The strongest districts have a strength of 40, and the colors are the
 # ones the game computes for it. A district that is not held goes to the gang that

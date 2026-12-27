@@ -273,7 +273,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
                 write_field(&mut bytes, field, &any, annotated.endian, &write.value)?;
                 previous.push((write.path, display_field(field)));
             },
-            Err(reason) => notes.push(format!("only the field itself was changed, and not what belongs to it: {reason}")),
+            Err(reason) => notes.push(only_the_field_itself(&reason)),
         }
     }
     if let Some(progress) = &progress
@@ -356,6 +356,12 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
             marks => marks_reason(marks),
         },
     });
+}
+
+/// What to tell when the other fields of an item could not follow its edit.
+pub(super) fn only_the_field_itself(reason: &AppError) -> String
+{
+    return format!("only the field itself was changed, and not what belongs to it: {reason}");
 }
 
 /// A total with `change` added, in the form its field takes.

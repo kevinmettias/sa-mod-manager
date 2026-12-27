@@ -121,6 +121,7 @@ fn with_states(category: &super::super::schema::ProgressCategory, states: Vec<Op
         percent: 0.0,
         count: None,
         unknown_reason: None,
+        not_counted: None,
         missing_items,
         unknown_items: pick(None),
         left_out_items: Vec::new(),

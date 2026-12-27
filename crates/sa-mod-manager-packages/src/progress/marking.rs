@@ -88,7 +88,10 @@ impl ProgressLayout
     /// is left out.
     pub fn linked_writes(&self, before: &AnnotatedLayout, after: &AnnotatedLayout) -> Result<Vec<FieldWrite>, AppError>
     {
-        let (then, now) = (own_report(self, before), own_report(self, after));
+        // What the save holds is linked whether it counts yet or not, and nothing
+        // moves with an edit that only lets it count.
+        let always = self.counting_always();
+        let (then, now) = (own_report(&always, before), own_report(&always, after));
         let mut marks = Vec::new();
         for (category, (then, now)) in self.categories.iter().zip(then.categories.iter().zip(&now.categories))
         {
@@ -109,7 +112,7 @@ impl ProgressLayout
         {
             return Ok(Vec::new());
         }
-        let mut writes = plan_marks(self, before, &marks)?;
+        let mut writes = plan_marks(&always, before, &marks)?;
         let stored = |annotated: &AnnotatedLayout, path: &str| {
             return annotated.fields.iter().find(|field| return field.path == path).map(|field| return field.raw_bytes.clone());
         };
@@ -322,6 +325,10 @@ impl<'a> MarkPlanner<'a>
         {
             return Err(format!("it is kept in {companion}, beside the save"));
         }
+        if let Some(reason) = category.why_not_counted(&self.fields)
+        {
+            return Err(reason);
+        }
         let state = match &category.state
         {
             StateSpec::Count { field, in_order } =>
@@ -346,6 +353,10 @@ impl<'a> MarkPlanner<'a>
 
     fn mark(&mut self, category: &ProgressCategory, index: usize, done: bool) -> Result<(), Refusal>
     {
+        if let Some(reason) = category.why_not_counted(&self.fields)
+        {
+            return Err(reason);
+        }
         self.write_item(category, index, done)?;
         if self.is_done(category, index)? != done
         {

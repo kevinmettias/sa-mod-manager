@@ -29,6 +29,8 @@ pub(super) struct SaveStates
     pub(super) count: Option<usize>,
     pub(super) recorded: Recorded,
     pub(super) unknown_reason: Option<String>,
+    /// What the save holds that does not count yet, and why.
+    pub(super) not_counted: Option<String>,
 }
 
 impl SaveStates
@@ -42,6 +44,7 @@ impl SaveStates
             count: None,
             recorded: Recorded::ByItem,
             unknown_reason: Some(reason),
+            not_counted: None,
         };
     }
 
@@ -72,7 +75,22 @@ impl SaveStates
     }
 }
 
+/// The states of a category as they count.
 pub(super) fn save_states(
+    category: &ProgressCategory,
+    fields: &SaveFields<'_>,
+) -> SaveStates
+{
+    let mut read = held_states(category, fields);
+    if let Some(rule) = &category.counts_while
+    {
+        rule.hold_back(&mut read, fields);
+    }
+    return read;
+}
+
+/// The states of a category as the save holds them.
+fn held_states(
     category: &ProgressCategory,
     fields: &SaveFields<'_>,
 ) -> SaveStates
@@ -93,6 +111,7 @@ pub(super) fn save_states(
                     count: Some(count),
                     recorded: Recorded::ByItem,
                     unknown_reason: None,
+                    not_counted: None,
                 };
             }
             return SaveStates {
@@ -101,6 +120,7 @@ pub(super) fn save_states(
                 count,
                 recorded: Recorded::AsCount,
                 unknown_reason: Some("the save stores only a count".to_string()),
+                not_counted: None,
             };
         }
         StateSpec::PerItem { states, verify_count } => (states, verify_count),
@@ -119,6 +139,7 @@ pub(super) fn save_states(
         count: None,
         recorded: Recorded::ByItem,
         unknown_reason: None,
+        not_counted: None,
     };
     let count = verify_count
         .as_ref()

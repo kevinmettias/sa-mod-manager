@@ -26,6 +26,9 @@ pub struct CategoryProgress
     pub count: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unknown_reason: Option<String>,
+    /// What the save holds that does not count yet, and why.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub not_counted: Option<String>,
     pub missing_items: Vec<ProgressItem>,
     pub unknown_items: Vec<ProgressItem>,
     /// The optional items the save has no record of. No figure counts them.
@@ -70,10 +73,16 @@ impl ProgressReport
         let value = self.game_percent.as_ref()?;
         return Some(match value.as_f64()
         {
-            Some(number) => format!("{number:.2}").trim_end_matches('0').trim_end_matches('.').to_string(),
+            Some(number) => percent_text(number),
             None => value.to_string(),
         });
     }
+}
+
+/// A percentage as people read it: two decimals at most.
+pub(super) fn percent_text(percent: f64) -> String
+{
+    return format!("{percent:.2}").trim_end_matches('0').trim_end_matches('.').to_string();
 }
 
 /// Evaluate every category of `progress` against one annotated save and the
@@ -240,6 +249,7 @@ fn category_progress(
             percent: progress_percent(done, total),
             count: evaluated.count,
             unknown_reason: evaluated.unknown_reason,
+            not_counted: evaluated.not_counted,
             missing_items: Vec::new(),
             unknown_items: listed_items.into_iter().map(|(_, item)| return item.clone()).collect(),
             left_out_items,
@@ -274,6 +284,7 @@ fn category_progress(
         percent: progress_percent(done, total),
         count: evaluated.count,
         unknown_reason: evaluated.unknown_reason,
+        not_counted: evaluated.not_counted,
         missing_items,
         unknown_items,
         left_out_items,

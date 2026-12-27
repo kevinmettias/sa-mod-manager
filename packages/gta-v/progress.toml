@@ -15,6 +15,7 @@ extract = "percent"
 id = "missions"
 name = "Missions"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 55 }
 state = { array = "completion.missions", field = "done", equals = 1, verify_count = "counters.missions_completed" }
 mark = { never = "the game decides what the story offers next from other records, so the mission would still be waiting" }
 item = [
@@ -93,6 +94,7 @@ item = [
 id = "hobbies"
 name = "Hobbies and pastimes"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 10 }
 state = { array = "completion.hobbies", field = "done", equals = 1, verify_count = "counters.hobbies_completed" }
 item = [
     { id = "sc_mg_off1", name = "Off-road Race 1" },
@@ -143,6 +145,7 @@ item = [
 id = "strangers"
 name = "Strangers and freaks"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 10 }
 state = { array = "completion.strangers", field = "done", equals = 1, verify_count = "counters.strangers_completed" }
 mark = { never = "what a stranger offers next, and what the mission leaves behind, is kept in other records" }
 item = [
@@ -175,6 +178,7 @@ item = [
 id = "random-events"
 name = "Random events (the game asks for 14)"
 needed_for_game_percent = 14
+adds_to_game_percent = { points = 5 }
 state = { array = "completion.random_events", field = "done", equals = 1, verify_count = "progress.random_events_done" }
 item = [
     { id = "re8a", name = "Abandoned vehicle: Grand Senora Desert" },
@@ -243,6 +247,7 @@ item = [
 id = "miscellaneous"
 name = "Miscellaneous"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 15 }
 state = { array = "completion.miscellaneous", field = "done", equals = 1 }
 item = [
     { id = "sc_co_ufop1", name = "Collect Omega Spaceship Parts", mark = { never = "the game gives it when the player has brought all of them in" } },
@@ -263,6 +268,7 @@ item = [
 id = "friends"
 name = "Friend activities"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 state = { array = "completion.friends", field = "done", equals = 1 }
 item = [
     { id = "sc_fr_bar", name = "Friends: Bar Visit" },

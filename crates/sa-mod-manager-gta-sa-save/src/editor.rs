@@ -24,7 +24,7 @@ use std::path::Path;
 pub use address::{FieldEntry, FieldKind, ResolvedField, enumerate, list_fields, resolve};
 pub use copy::{CopyReport, copy_state};
 pub use edit::{EditChange, EditReport, edit_save};
-pub use fixture::sample_save_for_editing;
+pub use fixture::{sample_save_for_editing, sample_save_with_districts};
 pub use layout::{SaSaveFile, SaveBlock};
 pub use presets::{PRESETS, PresetInfo, preset_edits, preset_list};
 pub use views::SaSaveDump;

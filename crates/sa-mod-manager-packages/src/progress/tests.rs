@@ -2,6 +2,8 @@ use super::*;
 use crate::parse_save_layout;
 
 mod companion_files;
+mod counts_while;
+mod game_gain;
 mod item_names;
 mod marking;
 mod needed;

@@ -22,6 +22,7 @@ when = { field = "header.globals_size", equals = 43847 }
 id = "story_missions"
 name = "Story missions"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
@@ -121,6 +122,7 @@ item = [
 id = "races"
 name = "Brucie's races won"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the races come in an order drawn for each playthrough, and the save keeps in other places how far it is" }
@@ -140,6 +142,7 @@ item = [
 id = "minigames"
 name = "Minigames"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
 # The game's own flags. A win in the statistics is not always enough: the game does
@@ -157,6 +160,7 @@ item = [
 id = "exotic_exports"
 name = "Exotic Exports"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the save keeps how many cars are delivered, not which" }
@@ -180,6 +184,7 @@ item = [
 id = "assassinations"
 name = "The Fixer: assassinations"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the job itself keeps the target it is at, in a place the editor does not know" }
@@ -201,6 +206,7 @@ item = [
 id = "friend_activities"
 name = "Activities with friends"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5, together = ["friend-jacob-", "friend-brucie-", "friend-packie-"] }
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
 # The three friends whose activities the game counts. A friend counts once every
@@ -307,6 +313,7 @@ item = [
 id = "friend_abilities"
 name = "Friends' special abilities"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the friend's entry in the phone holds the ability too, and the editor does not know that place" }
@@ -321,6 +328,7 @@ item = [
 id = "random_characters"
 name = "Random characters"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 65055 }
 # The ten that count toward 100%, in the order of the game's table. Beside it the
@@ -443,6 +451,7 @@ item = [
 id = "vigilante"
 name = "Vigilante missions"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 20, id_format = "vigilante-{:02}", name_format = "Vigilante mission {n}" }
@@ -458,6 +467,7 @@ mark = { with = [
 id = "drug_deliveries"
 name = "Drug deliveries for Little Jacob"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the job itself keeps the delivery it is at, in a place the editor does not know" }
@@ -480,6 +490,7 @@ item = [
 id = "car_thefts"
 name = "Car thefts for Stevie"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2, together = true }
 weight = 2
 when = { field = "header.globals_size", equals = 65055 }
 mark = { never = "the job itself keeps its own count of the cars, in a place the editor does not know" }
@@ -490,6 +501,7 @@ state = { count_field = "stats.cars_sold_to_stevie", in_order = true }
 id = "unique_stunt_jumps"
 name = "Unique stunt jumps"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 50, id_format = "stunt_jump-{:02}", name_format = "Stunt jump {n}" }
@@ -508,6 +520,7 @@ mark = { done = 1, undone = 0, with = [
 id = "pigeons"
 name = "Pigeons"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 items = { count = 200, id_format = "pigeon-{:03}", name_format = "Pigeon {n}" }
@@ -523,6 +536,7 @@ mark = { done = -1, never_undone = "the game gives the place of a shot bird in t
 id = "most_wanted"
 name = "Most wanted"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 65055 }
 # The police computer's records 1 to 30, in its order.
@@ -596,6 +610,7 @@ item = [
 id = "tlad_story_missions"
 name = "Story missions"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 39279 }
 mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
@@ -630,6 +645,7 @@ item = [
 id = "tlad_bike_thefts"
 name = "Bikes delivered for Angus"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5, together = true }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 mark = { never = "the job itself keeps the bike it is at, in a place the editor does not know" }
@@ -652,6 +668,7 @@ item = [
 id = "tlad_dirty_laundry"
 name = "Stubbs' dirty laundry"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5, together = true }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 mark = { never = "the job itself keeps the delivery it is at, in a place the editor does not know" }
@@ -669,6 +686,7 @@ item = [
 id = "tlad_minigames"
 name = "Minigames"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 state = { array = "completion.tlad.minigames", field = "done", equals = 1, verify_count = "completion.tlad.category[2].done" }
@@ -684,6 +702,7 @@ item = [
 id = "tlad_friend_activities"
 name = "Activities with friends"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5, together = true }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 mark = { with = [
@@ -705,6 +724,7 @@ item = [
 id = "tlad_friend_abilities"
 name = "Friends' special abilities"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 mark = { never = "the friend's entry in the phone holds the ability too, and the editor does not know that place" }
@@ -717,6 +737,7 @@ item = [
 id = "tlad_random_characters"
 name = "Random characters"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 39279 }
 state = { array = "completion.tlad.random_characters", field = "done", equals = 1, verify_count = "completion.tlad.category[5].done" }
@@ -749,6 +770,7 @@ item = [
 id = "tlad_seagulls"
 name = "Seagulls"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 3.3333333333333335, together = true }
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 50, id_format = "tlad_seagulls-{:02}", name_format = "Seagull {n}" }
@@ -761,6 +783,7 @@ mark = { done = -1, never_undone = "the game gives the place of a shot bird in t
 id = "tlad_gang_wars"
 name = "Gang wars"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 3.3333333333333335, together = true }
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 25, id_format = "tlad_gang_wars-{:02}", name_format = "Gang war {n}" }
@@ -776,6 +799,7 @@ mark = { with = [
 id = "tlad_bike_races"
 name = "Bike races"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 3.3333333333333335, together = true }
 weight = 3.3333333333333335
 when = { field = "header.globals_size", equals = 39279 }
 # In the order of the list in racelauncher.sco.
@@ -817,6 +841,7 @@ mark = { done = 1, undone = 0, with = [
 id = "tbogt_story_missions"
 name = "Story missions"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 60 }
 weight = 60
 when = { field = "header.globals_size", equals = 43847 }
 mark = { never = "what the story offers next is kept in other places of the save, which the editor does not know" }
@@ -854,6 +879,7 @@ item = [
 id = "tbogt_club_management"
 name = "Club management"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 10, together = true }
 weight = 10
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 8, id_format = "tbogt_club_management-{:02}", name_format = "Club shift {n}" }
@@ -870,6 +896,7 @@ mark = { with = [
 id = "tbogt_minigames"
 name = "Minigames"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 10 }
 weight = 10
 when = { field = "header.globals_size", equals = 43847 }
 state = { array = "completion.tbogt.minigames", field = "done", equals = 1, verify_count = "completion.tbogt.category[2].done" }
@@ -888,6 +915,7 @@ item = [
 id = "tbogt_friend_activities"
 name = "Activities with friends"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5, together = true }
 weight = 5
 when = { field = "header.globals_size", equals = 43847 }
 mark = { with = [
@@ -909,6 +937,7 @@ item = [
 id = "tbogt_random_characters"
 name = "Random characters"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 5 }
 weight = 5
 when = { field = "header.globals_size", equals = 43847 }
 state = { array = "completion.tbogt.random_characters", field = "done", equals = 1, verify_count = "completion.tbogt.category[5].done" }
@@ -952,6 +981,7 @@ item = [
 id = "tbogt_seagulls"
 name = "Seagulls"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 50, id_format = "tbogt_seagulls-{:02}", name_format = "Seagull {n}" }
@@ -964,6 +994,7 @@ mark = { done = -1, never_undone = "the game gives the place of a shot bird in t
 id = "tbogt_drug_wars"
 name = "Drug wars"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 25, id_format = "tbogt_drug_wars-{:02}", name_format = "Drug war {n}" }
@@ -979,6 +1010,7 @@ mark = { with = [
 id = "tbogt_triathlons"
 name = "Triathlons"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 mark = { done = 1, undone = 0, with = [
@@ -997,6 +1029,7 @@ item = [
 id = "tbogt_base_jumps"
 name = "Base jumps"
 needed_for_game_percent = true
+adds_to_game_percent = { points = 2.5, together = true }
 weight = 2.5
 when = { field = "header.globals_size", equals = 43847 }
 # In the order of the list in basejumplauncher.sco. The statistic counts repeats too.

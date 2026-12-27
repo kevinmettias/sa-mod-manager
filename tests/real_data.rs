@@ -15,6 +15,10 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// How many categories of a save are marked at the same time.
+const MARKED_AT_ONCE: usize = 4;
 
 /// The scratch folder of one check. It holds copies of real saves, so it goes
 /// when the check ends, a failed one included.
@@ -214,6 +218,18 @@ impl Checked<'_>
         );
     }
 
+    /// What the categories add to the game's own percentage comes to the figure
+    /// the game wrote, which can be without its decimals.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_gains_add_up(&self, tolerance: f64)
+    {
+        let categories = self.progress["categories"].as_array().expect("categories");
+        let sum = |part: &str| -> f64 { categories.iter().filter_map(|category| return category["game_gain"][part].as_f64()).sum() };
+        let shown = self.progress["game_percent"].as_f64().expect("a completion figure");
+        assert!((sum("percent") - 100.0).abs() < 0.001, "{}: {} in all", self.save.display(), sum("percent"));
+        assert!((sum("reached") - shown).abs() <= tolerance, "{}: {} beside {shown}", self.save.display(), sum("reached"));
+    }
+
     /// The categories a game counts carry its own weights, so the checklist is
     /// complete exactly when the game says 100%, and never before.
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -236,24 +252,33 @@ impl Checked<'_>
     /// Mark every category done, and then not done, each in a copy of the save.
     /// The copy must read as asked, with nothing unknown that was known before.
     /// Returns the categories of which nothing can be marked.
-    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn assert_marks(&self) -> Vec<String>
     {
-        let mut fixed = Vec::new();
-        for category in self.categories()
-        {
-            let id = category["id"].as_str().expect("a category id");
-            let [missing, done] = ["missing", "done"].map(|figure| return self.count(id, figure));
-            let ways = [("--done", missing, "missing"), ("--not-done", done, "done")];
-            let marked = ways.map(|(way, items, figure)| {
-                return items > 0 && self.marks_leave_fewer(id, way, figure);
-            });
-            if missing + done > 0 && !marked.contains(&true)
-            {
-                fixed.push(id.to_string());
-            }
-        }
+        // Each mark is two runs of the program, so a few categories go at once.
+        let next = AtomicUsize::new(0);
+        let ids = self.category_ids();
+        let mut fixed: Vec<String> = std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..MARKED_AT_ONCE)
+                .map(|_| {
+                    return scope.spawn(|| {
+                        let mine = std::iter::from_fn(|| return ids.get(next.fetch_add(1, Ordering::Relaxed)));
+                        return mine.filter(|id| return !self.can_be_marked(id)).cloned().collect::<Vec<String>>();
+                    });
+                })
+                .collect();
+            return workers.into_iter().flat_map(|worker| return worker.join().expect("every mark reads as asked")).collect();
+        });
+        fixed.sort_by_key(|id| return ids.iter().position(|other| return other == id));
         return fixed;
+    }
+
+    /// Whether a category that has items could be marked one way or the other.
+    fn can_be_marked(&self, id: &str) -> bool
+    {
+        let [missing, done] = ["missing", "done"].map(|figure| return self.count(id, figure));
+        let ways = [("--done", missing, "missing"), ("--not-done", done, "done")];
+        let marked = ways.map(|(way, items, figure)| return items > 0 && self.marks_leave_fewer(id, way, figure));
+        return (missing, done) == (0, 0) || marked.contains(&true);
     }
 
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
@@ -411,6 +436,7 @@ fn saints_row_2_checklists_agree_with_the_games_own_figures()
     check_saves("SR2", |name| return name.ends_with(".bbsave"), |save| {
         save.assert_checksum();
         save.assert_game_percent(save.number("progress.percent_complete"), 0.0);
+        save.assert_gains_add_up(1.0);
         for (category, total) in [("cds", 50), ("tags", 50), ("missions", 44), ("strongholds", 14)]
         {
             assert_eq!(save.count(category, "total"), total, "{category}");
@@ -435,10 +461,16 @@ fn gta_san_andreas_awards_add_up_to_the_games_own_progress()
         assert_same(sum("done"), save.number("stats.float[0]"), "progress points");
         assert_same(sum("total"), save.number("stats.float[1]"), "possible points");
         save.assert_game_percent(save.number("stats.float[0]") / save.number("stats.float[1]") * 100.0, 0.01);
+        save.assert_gains_add_up(0.01);
         save.assert_done_equals("oysters", "stats.int[123]");
         save.assert_done_equals("horseshoes", "stats.int[121]");
         save.assert_done_equals("snapshots", "stats.int[111]");
-        save.assert_done_equals("territories", "stats.int[116]");
+        // The districts of a new game are not won, and count once the wars are open.
+        match save.field("gang_wars.enabled") == true
+        {
+            true => save.assert_done_equals("territories", "stats.int[116]"),
+            false => assert_eq!(save.count("territories", "done"), 0, "{}", save.save.display()),
+        }
         save.assert_map(1536, 556, 0);
     });
 }
@@ -470,6 +502,7 @@ fn gta_iv_checklists_belong_to_the_game_or_episode_that_wrote_the_save()
         }
         let stored = save.number(&format!("{statistics}.game_progress"));
         save.assert_game_percent(stored, 0.01);
+        save.assert_gains_add_up(0.01);
         // The game's own table of what counts must add up to its percentage.
         let own_table: f64 = (0..8)
             .map(|index| {
@@ -512,6 +545,8 @@ fn gta_v_checklists_agree_with_the_percentage_in_the_saves_title()
         let title = save.field("header.title").as_str().expect("a title");
         let percent = title_percentage(title).unwrap_or_else(|| panic!("no percentage in `{title}`"));
         save.assert_game_percent(percent, 0.051);
+        // Before the fourteenth random event each adds a little less than its part.
+        save.assert_gains_add_up(0.4);
         for (category, total) in [
             ("missions", 69), ("hobbies", 42), ("strangers", 20), ("random-events", 60),
             ("under-the-bridge", 53), ("optional-jobs", 20), ("optional-friends", 2),

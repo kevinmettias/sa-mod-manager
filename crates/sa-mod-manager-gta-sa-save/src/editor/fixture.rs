@@ -43,6 +43,18 @@ fn put_f32(payload: &mut [u8], offset: usize, value: f32)
 /// Build a structurally valid save with a few recognizable values.
 pub fn sample_save_for_editing() -> Vec<u8>
 {
+    return sample_save(1);
+}
+
+/// The same save with the population of as many zones as the game has gang
+/// districts among.
+pub fn sample_save_with_districts() -> Vec<u8>
+{
+    return sample_save(400);
+}
+
+fn sample_save(zone_count: u16) -> Vec<u8>
+{
     let mut bytes = Vec::new();
     // 0: header
     let mut header = payload_with_len(0x138);
@@ -98,9 +110,9 @@ pub fn sample_save_for_editing() -> Vec<u8>
     bytes.extend(block_bytes(8, payload_with_len(2 + 2 + 0x37)));
     // 9: radar blips, fixed
     bytes.extend(block_bytes(9, payload_with_len(0x1B58)));
-    // 10: one zone population, with a gang of strength 30
-    let mut zones = payload_with_len(10 + 0x11 + 100 + 4);
-    put_u32(&mut zones, 4, 1 << 16);
+    // 10: the zone populations, the first with a gang of strength 30
+    let mut zones = payload_with_len(10 + 0x11 * usize::from(zone_count) + 100 + 4);
+    put_u32(&mut zones, 4, u32::from(zone_count) << 16);
     put_u32(&mut zones, 10, 30 << 8);
     bytes.extend(block_bytes(10, zones));
     // 11: gangs, fixed

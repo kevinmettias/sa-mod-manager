@@ -145,6 +145,10 @@ that contains it, as `text/american.gxt` calls it, with its number.
 
 Not part of the 187 points, and not permanent: gangs can take a zone back.
 
+They count only while `gang_wars.enabled` is set (`counts_while`). The script switches the wars
+on (command 0879) in Doberman, off in The Green Sabre and on again after Home Coming; the eleven
+zones that Grove Street holds in a new game are nobody's doing before that.
+
 `CGangWars::UpdateTerritoryUnderControlPercentage` (reversed, `GangWars.cpp`,
 0x443DE0) counts a zone as held when its Grove Street strength is above the
 Ballas and Vagos strengths together, and as another gang's when one of those two
