@@ -18,6 +18,13 @@ calibration = [
     { world = [-2244.0, 2526.0], pixel = [2048.0, 2048.0] },
 ]
 
+# The game measures in metres: its own tables say so of the range of a weapon
+# (weapons.xtbl, "in meters"), the speed of a projectile ("in meters/second") and
+# the highest a vehicle flies (gameplay_constants.xtbl). How fast Stilwater is
+# crossed is not known, so routes have a length and no time.
+[routes]
+unit = "metre"
+
 # The hoods as the pause map names them, with their borders from the city file
 # ("Hoods as areas" on the same page).
 [areas]
