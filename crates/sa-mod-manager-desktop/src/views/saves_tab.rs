@@ -15,7 +15,7 @@ use super::super::window::{
 use crate::theme::colors;
 use crate::workspace::SetRevisionSaves;
 use std::path::{Path, PathBuf};
-use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, human_datetime, human_bytes};
+use super::{COMPACT_FIELD_WIDTH, LAUNCH_ARGS_FIELD_WIDTH, local_datetime, human_bytes};
 
 /// How many lines a list shows before somebody asks for all of them.
 const FIRST_SAVES: usize = 8;
@@ -104,7 +104,7 @@ fn revision_lines(ui: &mut egui::Ui, revision: &SetRevisionSaves, followed: Opti
         let line = SaveLine {
             name: save.save.file_name(),
             told: format!("{}  ·  {}  ·  {}", ago(when), human_bytes(save.bytes), revision.reason),
-            hint: format!("Saved {}\nRevision {}, stored {}", human_datetime(when), revision.id, human_datetime(revision.captured_unix)),
+            hint: format!("Saved {}\nRevision {}, stored {}", local_datetime(when), revision.id, local_datetime(revision.captured_unix)),
             is_followed: followed == Some(path.as_path()),
             can_edit: revision.is_active,
             earlier: (!revision.is_active).then_some([save.save.set.as_str(), revision.id.as_str()]),
@@ -261,7 +261,7 @@ impl ManagerWindow
                     let line = SaveLine {
                         name: &save.name,
                         told: format!("{}  ·  {}{slot}", ago(save.mtime_unix), human_bytes(save.size)),
-                        hint: format!("Saved {}\n{}", human_datetime(save.mtime_unix), save.path),
+                        hint: format!("Saved {}\n{}", local_datetime(save.mtime_unix), save.path),
                         is_followed: followed.as_deref() == Some(path.as_path()),
                         can_edit: true,
                         earlier: None,
@@ -302,7 +302,7 @@ impl ManagerWindow
                             restored = Some(snapshot.id.clone());
                         }
                     });
-                    response.on_hover_text(format!("Taken {}", human_datetime(snapshot.created_unix)));
+                    response.on_hover_text(format!("Taken {}", local_datetime(snapshot.created_unix)));
                 }
             });
             list.more_button(ui);
@@ -391,7 +391,7 @@ impl ManagerWindow
             let (when, what) = provenance_line(record);
             ui.scope(|ui| fact_line(ui, &when.map(ago).unwrap_or_default(), &what))
                 .response
-                .on_hover_text(format!("{}\n{record}", when.map(human_datetime).unwrap_or_default()));
+                .on_hover_text(format!("{}\n{record}", when.map(local_datetime).unwrap_or_default()));
         }
         list.more_button(ui);
     }

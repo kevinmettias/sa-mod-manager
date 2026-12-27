@@ -3,7 +3,7 @@
 use crate::capabilities::progress::{Deadline, PartState, ProgressReport, StoryItem, StoryStanding};
 use crate::cli::print_json_report;
 use crate::prelude::{AppError, Path, PathBuf};
-use crate::reporting::human_datetime;
+use crate::reporting::local_datetime;
 use crate::workspace::game_standings::{GameStanding, SaveStanding, game_folders, game_standings};
 
 /// This many names are written out; the rest is a number.
@@ -157,7 +157,7 @@ fn lines_of(standing: &GameStanding, with_folder: bool) -> Vec<String>
     };
     let (done, total) = counted(&save.report);
     let of_the_game = save.report.game_percent_text().map_or_else(String::new, |percent| return format!("{percent}% in the game, "));
-    let written = save.written_unix.map_or_else(String::new, |written| return format!(", saved {}", human_datetime(written)));
+    let written = save.written_unix.map_or_else(String::new, |written| return format!(", saved {}", local_datetime(written)));
     let mut lines = vec![
         format!("{name}: {of_the_game}{done} of {total} things done, {} can be done now", open_now(&save.report)),
         format!("  save: {}{written}", save.place),

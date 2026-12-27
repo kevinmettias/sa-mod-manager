@@ -87,10 +87,7 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
     let Some(model) = load_world_map_model(&request)?
     else
     {
-        return Err(AppError::Usage(format!(
-            "no loaded package save layout matches {}",
-            save.display()
-        )));
+        return Err(crate::workspace::save_editing::route::unread_save_error(&save, bytes.len()));
     };
     if let Some(spec) = &arguments.marker
     {

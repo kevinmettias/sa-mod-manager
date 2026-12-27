@@ -2,7 +2,7 @@
 //! taking its values over as staged edits.
 
 use eframe::egui::{self, Align, Layout, Margin};
-use super::super::human_datetime;
+use super::super::local_datetime;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, picker, told};
 use super::super::search_field::search_field;
@@ -108,10 +108,10 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
         let selected = match (listed, chosen)
         {
             (Some(candidate), _) => candidate_label(candidate),
-            (None, Some(place)) => place.describe(),
+            (None, Some(place)) => place.file_name(),
             (None, None) => "another save".to_string(),
         };
-        picker("save_editor_compare_with")
+        let picker = picker("save_editor_compare_with")
             .width(PICKER_WIDTH)
             .selected_text(selected)
             .show_ui(ui, |ui| {
@@ -128,6 +128,10 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
                     }
                 }
             });
+        if let Some(place) = chosen
+        {
+            picker.response.on_hover_text(place.describe());
+        }
         if labeled_button(ui, Icon::Folder, "Choose a file…", Weight::Plain).clicked()
             && let Some(path) = rfd::FileDialog::new().set_title("Select a save to compare with").pick_file()
         {
@@ -143,7 +147,7 @@ fn other_save(ui: &mut egui::Ui, comparison: &SaveComparison, action: &mut Optio
 fn candidate_label(candidate: &SaveCandidate) -> String
 {
     let name = candidate.shown.file_name().map(|name| return name.to_string_lossy().into_owned()).unwrap_or_default();
-    let written = if candidate.written_unix == 0 { "no date".to_string() } else { human_datetime(candidate.written_unix) };
+    let written = if candidate.written_unix == 0 { "no date".to_string() } else { local_datetime(candidate.written_unix) };
     return format!("{written}   {name}{}", if candidate.is_edited { "   (edited here)" } else { "" });
 }
 
