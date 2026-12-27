@@ -23,7 +23,7 @@ const TILE_SIDE: f32 = 30.0;
 const TILE_ROOM: f32 = 56.0;
 
 /// The names of facts stand in a column this wide.
-const FACT_NAME: f32 = 130.0;
+pub(super) const FACT_NAME: f32 = 130.0;
 
 const FIGURE_HEIGHT: f32 = 62.0;
 const FIGURE_LEAST_WIDTH: f32 = 128.0;

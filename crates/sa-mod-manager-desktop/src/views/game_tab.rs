@@ -1,12 +1,14 @@
 //! The Game tab: the selected install, its variants, placement rules and known installs.
 
 use eframe::egui;
+use std::path::Path;
 use crate::views::switch::switch_line;
 use super::cards::CARD_GAP;
 use super::chips::badge;
 use super::compact_text::as_sentence;
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::page_columns::{PageColumn, page_columns};
+use super::paths::path_fact;
 use super::page_parts::{ListLine, card_group, fact_line, fold_card, page_head, picker, titled_card, told, text_field};
 use super::super::window::{
     ROW_HEIGHT, ManagerWindow,
@@ -124,19 +126,25 @@ impl ManagerWindow
             return;
         };
         titled_card(ui, Icon::Game, &install.display_name, |ui| {
-            fact_line(ui, "Folder", &install.root);
-            fact_line(ui, "Package", install.adapter.as_str());
+            path_fact(ui, "Folder", Path::new(&install.root));
             for evidence in &install.evidence
             {
                 let (name, value) = evidence.split_once(": ").unwrap_or(("recognized by", evidence));
-                fact_line(ui, as_sentence(name).trim_end_matches('.'), value);
+                let name = as_sentence(name);
+                let name = name.trim_end_matches('.');
+                if Path::new(value).is_absolute()
+                {
+                    path_fact(ui, name, Path::new(value));
+                }
+                else
+                {
+                    fact_line(ui, name, value);
+                }
             }
-            if labeled_button(ui, Icon::Pin, "Register this install", Weight::Plain)
-                .on_hover_text(
-                    "Record this folder in the instance registry so it can be switched to by id \
-                     later and used as the last-used default",
-                )
-                .clicked()
+            fact_line(ui, "Package", install.adapter.as_str());
+            let is_known = load_instances().iter().any(|known| return known.id == install.id);
+            let hint = "Keep this folder in the list of known installs, to switch to it with one click";
+            if !is_known && labeled_button(ui, Icon::Pin, "Remember this install", Weight::Plain).on_hover_text(hint).clicked()
             {
                 self.register_current_install();
             }

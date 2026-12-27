@@ -1,6 +1,7 @@
 //! The texts that came with a mod, and what they say it does not go with.
 
 use eframe::egui;
+use std::collections::BTreeSet;
 use super::super::super::state::ModConfigItem;
 use super::super::super::window::ManagerWindow;
 use super::super::icons::{Icon, Weight, labeled_button};
@@ -39,10 +40,14 @@ impl ManagerWindow
             }
             many =>
             {
+                let folders: BTreeSet<&str> = many.iter().map(|(path, _)| return folder_and_name(path).0).collect();
                 for (path, text) in many
                 {
-                    let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
-                    fold_card(Icon::Text, name, folder).keyed(path).show(ui, |ui| written(ui, text));
+                    let (folder, name) = folder_and_name(path);
+                    let length = length_of(text);
+                    // A folder that all of them are in tells nothing.
+                    let about = if folders.len() > 1 && !folder.is_empty() { format!("{folder}  ·  {length}") } else { length };
+                    fold_card(Icon::Text, name, &about).keyed(path).show(ui, |ui| written(ui, text));
                 }
             }
         }
@@ -56,6 +61,22 @@ impl ManagerWindow
             }));
         }
     }
+}
+
+fn folder_and_name(path: &str) -> (&str, &str)
+{
+    return path.rsplit_once('/').unwrap_or(("", path));
+}
+
+/// How much there is to read, without the empty lines.
+fn length_of(text: &str) -> String
+{
+    return match text.lines().filter(|line| return !line.trim().is_empty()).count()
+    {
+        0 => "Empty".to_string(),
+        1 => "1 line".to_string(),
+        lines => format!("{lines} lines"),
+    };
 }
 
 /// The address in a file that is a shortcut to a page.
@@ -97,5 +118,13 @@ mod tests
         assert_eq!(address_in("[InternetShortcut]\r\nIDList=\r\nURL=https://example.org/mod\r\n"), Some("https://example.org/mod"));
         assert_eq!(address_in("[InternetShortcut]\nURL=file:///C:/run.exe"), None, "only pages are opened");
         assert_eq!(address_in("Set URL=https://example.org in the settings"), None);
+    }
+
+    #[test]
+    fn the_length_of_a_text_leaves_empty_lines_out()
+    {
+        assert_eq!(length_of("Copy it\r\n\r\n  \r\nPlay\r\n"), "2 lines");
+        assert_eq!(length_of("Copy it"), "1 line");
+        assert_eq!(length_of(" \n"), "Empty");
     }
 }

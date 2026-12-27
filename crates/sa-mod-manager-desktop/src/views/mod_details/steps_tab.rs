@@ -35,6 +35,11 @@ impl ManagerWindow
             return;
         }
         self.steps_card(ui, item);
+        if item.config.manual_payloads.iter().all(|step| return kind_without_tool(&step.tool).is_some())
+        {
+            // Only a package for a tool says which files it writes.
+            return;
+        }
         let Some(details) = &self.mod_info else
         {
             return;
@@ -70,12 +75,12 @@ impl ManagerWindow
         let peers = self.mod_info.as_ref().map(|details| return &details.manual_step_peers);
         let warning = colors(ui).warning;
         titled_card(ui, Icon::Edit, "To do by hand", |ui| {
-            told(ui, "The manager does not copy these. Open each with the tool that it names.");
+            told(ui, "The manager does not copy these files. Each line says what to do with it.");
             list_lines(ui, |ui| {
                 for step in &item.config.manual_payloads
                 {
                     let name = step.path.rsplit('/').next().unwrap_or(&step.path);
-                    let about = format!("With {}", step.tool);
+                    let about = what_to_do(&step.tool);
                     let line = ListLine { icon: Icon::Edit, color: colors(ui).accent, title: name, told: &about, is_chosen: false };
                     let others: Vec<&str> = peers
                         .and_then(|peers| return peers.get(&step.path.to_ascii_lowercase()))
@@ -104,6 +109,25 @@ impl ManagerWindow
             });
         });
     }
+}
+
+/// What a step asks for.
+fn what_to_do(tool: &str) -> String
+{
+    return kind_without_tool(tool).map_or_else(|| return format!("Open it with {tool}"), str::to_string);
+}
+
+/// Most steps name a tool. The others name a kind of file that needs none.
+fn kind_without_tool(tool: &str) -> Option<&'static str>
+{
+    return match tool
+    {
+        "game executable" => Some("The game's own program"),
+        "game saves" => Some("Saved games"),
+        "uninstall" => Some("Only for removing the mod"),
+        "manual placement" => Some("Put it in its place yourself"),
+        _ => None,
+    };
 }
 
 /// The files that the tools write, and which mod's is used where several do.
@@ -148,4 +172,20 @@ fn written_files(ui: &mut egui::Ui, targets: &[ManualStepTarget], id: &str) -> O
         });
     }
     return asked;
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn only_a_tool_is_something_to_open_a_file_with()
+    {
+        assert_eq!(what_to_do("OpenIV"), "Open it with OpenIV");
+        for kind in ["game executable", "game saves", "uninstall", "manual placement"]
+        {
+            assert!(!what_to_do(kind).contains(kind), "{kind} is not the name of a tool");
+        }
+    }
 }

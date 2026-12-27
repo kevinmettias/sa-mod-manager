@@ -3,7 +3,7 @@
 use eframe::egui::{self, Align, Layout};
 use std::path::{Path, PathBuf};
 use super::icons::{Icon, icon_button};
-use super::page_parts::left_label;
+use super::page_parts::{FACT_NAME, left_label};
 use crate::theme;
 
 /// The room of the words before a path.
@@ -12,10 +12,21 @@ const PATH_LABEL: f32 = 72.0;
 /// A path that can be copied, or opened in the file browser.
 pub(super) fn path_line(ui: &mut egui::Ui, name: &str, path: &Path)
 {
+    path_after(ui, name, PATH_LABEL, path);
+}
+
+/// A path among facts, with its name in their column.
+pub(super) fn path_fact(ui: &mut egui::Ui, name: &str, path: &Path)
+{
+    path_after(ui, name, FACT_NAME, path);
+}
+
+fn path_after(ui: &mut egui::Ui, name: &str, name_width: f32, path: &Path)
+{
     let path: PathBuf = path.components().collect();
     let text = path.display().to_string();
     ui.horizontal(|ui| {
-        left_label(ui, name, PATH_LABEL);
+        left_label(ui, name, name_width);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if icon_button(ui, Icon::Folder, "Show it in its folder").clicked()
             {

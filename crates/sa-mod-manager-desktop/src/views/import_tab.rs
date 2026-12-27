@@ -49,7 +49,7 @@ impl ManagerWindow
         titled_card(ui, Icon::Import, "A package or a folder", |ui| {
             ui.horizontal(|ui| {
                 let width = (ui.available_width() - PATH_BUTTONS).max(MEDIUM_FIELD_WIDTH);
-                let field = text_field(&mut self.inputs.import_path).hint_text("Choose a file, or drop one onto this window");
+                let field = text_field(&mut self.inputs.import_path).hint_text("Choose or drop a file");
                 if ui.add_sized([width, ROW_HEIGHT], field).changed()
                 {
                     // Editing the path invalidates proposals from the last review, so
