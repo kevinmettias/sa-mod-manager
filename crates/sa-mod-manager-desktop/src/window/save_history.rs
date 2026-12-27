@@ -25,8 +25,10 @@ struct Wanted
 #[derive(Default)]
 pub(crate) struct HistoryPanelState
 {
-    /// The user unfolded it. Nothing is read before.
+    /// The chart is drawn. Nothing is read before.
     pub(crate) is_open: bool,
+    /// The user unfolded it or folded it in; else the page decides by its room.
+    pub(crate) chosen: Option<bool>,
     /// `None` while nothing was read, and for a profile without any save.
     pub(crate) shown: Option<HistoryProgress>,
     pub(crate) error: Option<String>,
@@ -42,10 +44,10 @@ impl HistoryPanelState
         return self.load.is_running();
     }
 
-    /// Drop what was read for another game. The chart stays open.
+    /// Drop what was read for another game. The chart stays as it is.
     pub(super) fn forget(&mut self)
     {
-        *self = Self { is_open: self.is_open, ..Self::default() };
+        *self = Self { is_open: self.is_open, chosen: self.chosen, ..Self::default() };
     }
 
     /// Read the saves that came since the last look. `revision` grows when a

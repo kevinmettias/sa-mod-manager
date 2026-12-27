@@ -119,7 +119,7 @@ impl ManagerWindow
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         // Long lines are hard to read, however wide the window is.
-                        let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Game);
+                        let has_columns = matches!(other, UiTab::Home | UiTab::Profiles | UiTab::Run | UiTab::Telemetry | UiTab::Health | UiTab::Saves | UiTab::Game);
                         let widest = if has_columns { WIDEST_PAGE } else { self::page_columns::WIDEST_COLUMN };
                         ui.set_max_width(ui.available_width().min(widest));
                         match other {

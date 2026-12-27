@@ -57,7 +57,10 @@ pub(super) fn marker_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sh
             };
             let is_selected = panel.selected.as_ref().is_some_and(|key| return key.is(marker));
             let is_faded = panel.pins.hiding(marker).is_some();
-            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded });
+            // The order is read off the distances, so they are shown with it.
+            let distance = map.distance(marker).filter(|_| return panel.nearest_first);
+            let distance = distance.map(|distance| return length_in_words(map, distance));
+            let row = marker_row(ui, map, marker, RowLook { is_selected, is_faded, distance: distance.as_deref() });
             if row.hovered()
             {
                 pointed = Some(MarkerKey::of(marker));
@@ -79,26 +82,35 @@ fn listed_markers(panel: &MapPanelState, map: &ShownMap) -> Vec<usize>
     let mut listed: Vec<usize> = shown.map(|(index, _)| return index).collect();
     if panel.nearest_first
     {
-        listed.sort_by_cached_key(|index| {
-            let distance = map.model.markers.get(*index).and_then(|marker| return map.distance(marker));
-            // A marker without a place comes last.
-            return (OrderedDistance(distance.unwrap_or(f64::MAX)), *index);
-        });
+        sort_by_distance(map, &mut listed);
     }
     return listed;
 }
 
-#[derive(Clone, Copy)]
-struct RowLook
+/// Order markers, named by their number in the model, from where the player
+/// saved outwards.
+pub(super) fn sort_by_distance(map: &ShownMap, listed: &mut [usize])
 {
-    is_selected: bool,
-    /// The user hid it, and it is still there.
-    is_faded: bool,
+    listed.sort_by_cached_key(|index| {
+        let distance = map.model.markers.get(*index).and_then(|marker| return map.distance(marker));
+        // A marker without a place comes last.
+        return (OrderedDistance(distance.unwrap_or(f64::MAX)), *index);
+    });
 }
 
-fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook) -> egui::Response
+#[derive(Clone, Copy)]
+pub(super) struct RowLook<'a>
 {
-    let RowLook { is_selected, is_faded } = look;
+    pub(super) is_selected: bool,
+    /// The user hid it, and it is still there.
+    pub(super) is_faded: bool,
+    /// How far away it is, in words, where the list is about that.
+    pub(super) distance: Option<&'a str>,
+}
+
+pub(super) fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLook<'_>) -> egui::Response
+{
+    let RowLook { is_selected, is_faded, distance } = look;
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
     response.widget_info(|| {
         return egui::WidgetInfo::selected(egui::WidgetType::SelectableLabel, true, is_selected, &marker.item_name);
@@ -119,6 +131,13 @@ fn marker_row(ui: &mut egui::Ui, map: &ShownMap, marker: &MapMarker, look: RowLo
 
     let left = badge.x + BADGE + 10.0;
     let mut right = row.right() - 10.0;
+    if let Some(distance) = distance
+    {
+        let figure = ui.painter().layout_no_wrap(distance.to_string(), theme::strong_font(ui.style(), theme::SMALL_SIZE), colors.muted);
+        right -= figure.size().x;
+        ui.painter().galley(pos2(right, row.center().y - figure.size().y / 2.0), figure, colors.muted);
+        right -= 10.0;
+    }
     if ending_ring(marker).is_some()
     {
         let color = marker.standing.as_ref().and_then(|standing| return availability_color(&standing.availability));

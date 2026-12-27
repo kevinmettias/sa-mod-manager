@@ -4,7 +4,7 @@
 use eframe::egui::{self, Align2, Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use super::MapAction;
 use super::closed_areas::{closed_labels, draw_closed_areas, draw_closed_labels};
-use super::ground_overlays::{draw_turf, draw_unseen, turf_legend, turf_note};
+use super::ground_overlays::{draw_turf, draw_unseen, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
 use super::lettering::{draw_district_names, note};
@@ -167,7 +167,14 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     top_note(&painter, panel, map, canvas);
     if let Some(territories) = map.model.territories.as_ref().filter(|_| return !panel.turf_hidden)
     {
-        turf_legend(ui, &painter, territories, canvas);
+        // Away from the gangs' ground their names only cover the map.
+        let presence = ui.ctx().animate_bool(ui.id().with("turf_legend"), is_turf_in_view(&map.turf, placed, canvas));
+        if presence > 0.0
+        {
+            let mut faded = painter.clone();
+            faded.multiply_opacity(presence);
+            turf_legend(ui, &faded, territories, canvas);
+        }
     }
     hover_text(&response, panel, map, &marks, under);
     if let Some(clicked) = corner_buttons(ui, panel, map, [canvas, Rect::from_min_size(Pos2::ZERO, picture_size)])

@@ -1,5 +1,6 @@
 //! How the game's percentage and the checklist grew over the saves of the save
-//! set: a point for each save, folded in until somebody wants to see it.
+//! set: a point for each save. Where the page is narrow it is folded in until
+//! somebody wants to see it.
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos2, vec2};
 use super::super::cards::{card, heading};
@@ -18,6 +19,12 @@ const TOP_MARGIN: f32 = 10.0;
 const SIDE_MARGIN: f32 = 12.0;
 
 const AXIS_FONT: f32 = 11.0;
+
+/// The gap between the lines of the card.
+const LINE_GAP: f32 = 6.0;
+
+/// In a column narrower than this the names of the lines stand below each other.
+const LEGEND_IN_A_ROW: f32 = 480.0;
 
 /// The least part of the scale the chart shows, so that one item does not look
 /// like a leap.
@@ -123,6 +130,7 @@ fn chart_rows(
     history: &SaveHistory,
 )
 {
+    ui.spacing_mut().item_spacing.y = LINE_GAP;
     ui.horizontal(|ui| {
         heading(ui, Icon::Telemetry, "Progress over the saves");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -130,6 +138,12 @@ fn chart_rows(
             if icon_button(ui, icon, name).clicked()
             {
                 state.is_open = !state.is_open;
+                state.chosen = Some(state.is_open);
+            }
+            // In the heading it moves nothing when the reading ends.
+            if state.is_open && state.is_loading()
+            {
+                ui.spinner().on_hover_text("Reading the saves...");
             }
         });
     });
@@ -137,20 +151,16 @@ fn chart_rows(
     {
         return;
     }
-    // The line keeps its height, so nothing below it moves when the reading ends.
-    ui.horizontal(|ui| {
-        if state.is_loading()
-        {
-            ui.spinner();
-            ui.weak("Reading the saves...");
-        }
-    });
     if let Some(error) = &state.error
     {
         ui.weak(format!("The saves could not be read: {error}"));
     }
     let Some(progress) = &state.shown else
     {
+        if state.is_loading()
+        {
+            ui.weak("Reading the saves...");
+        }
         return;
     };
     // Only a save of the history has saves before it to be compared with.
@@ -182,8 +192,21 @@ fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, h
         return;
     };
     let is_newest_shown = shown == Some(progress.saves.len().saturating_sub(1));
-    ui.horizontal_wrapped(|ui| {
-        ui.add_space(AXIS_WIDTH);
+    let is_in_a_row = ui.available_width() >= LEGEND_IN_A_ROW;
+    let layout = if is_in_a_row
+    {
+        egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true)
+    }
+    else
+    {
+        egui::Layout::top_down(egui::Align::Min)
+    };
+    let room = vec2(ui.available_width(), 0.0);
+    ui.allocate_ui_with_layout(room, layout, |ui| {
+        if is_in_a_row
+        {
+            ui.add_space(AXIS_WIDTH);
+        }
         for line in [Line::Game, Line::Checklist]
         {
             let Some(value) = line.value(newest) else

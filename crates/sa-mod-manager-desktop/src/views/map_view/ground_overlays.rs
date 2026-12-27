@@ -63,6 +63,13 @@ pub(super) fn draw_turf(painter: &egui::Painter, shapes: &[TurfShape], placed: R
     }
 }
 
+/// Whether any ground that a gang holds is seen on the canvas.
+pub(super) fn is_turf_in_view(shapes: &[TurfShape], placed: Rect, canvas: Rect) -> bool
+{
+    let held = shapes.iter().filter(|shape| return shape.color.is_some());
+    return held.flat_map(|shape| return &shape.parts).any(|part| return on_screen(placed, part).intersects(canvas));
+}
+
 /// Cover what the player has not been to, without a line between two such squares.
 pub(super) fn draw_unseen(painter: &egui::Painter, ground: &UnseenGround, placed: Rect)
 {

@@ -214,7 +214,7 @@ fn apply_view(
             };
         }
         "counted" => ui.completion.counted_only = value == "true",
-        "history" => ui.completion.history.is_open = value == "true",
+        "history" => ui.completion.history.chosen = Some(value == "true"),
         "group" =>
         {
             (ui.completion.grouping, ui.map_panel.nearest_first) = match value

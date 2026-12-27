@@ -573,6 +573,8 @@ fn figures(
         self::skills_card::skills_card(ui, checklist);
     }
     let action = self::since::since_card(ui, checklist, since, history).or(action);
+    // Beside a list with cards at both sides this is the last card of a column with room below it.
+    chart.is_open = chart.chosen.unwrap_or(shape == PageShape::TwoSides);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
     return action;
 }

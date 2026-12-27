@@ -100,10 +100,12 @@ checklist instead. Without a word typed, the search offers what you opened with 
   mission it waits for. Each filter says how many items it would list. "Next up" names the nearest item of
   each kind that you can do now, and until when where the story takes it away; a click shows it on the map,
   and "Plan a route" leads through what is left. A wide window has "Next up" and the skills in a column of
-  their own at the right, and cards wide enough for whole names.
+  their own at the right, cards wide enough for whole names, and "Progress over the saves" open.
 - **Map:** the same items where they are in the world, with the place where you saved, read from
   your own game files.
   Click an item in the checklist to see it on the map; right-click it to find it in the save.
+  Where the list beside the map has room, "Next up" under the categories names the nearest place of each
+  kind and how far away it is, out of what the filters and the shown categories leave.
   "Plan a route" leads through what is still missing, stop by stop, and drops a stop once a save
   has it done; "Remove route" takes its lines off the map. The list "Stops" beside the map names them in
   their order, each with the length and the time of the way to it: a click goes on from there, the cross
@@ -121,8 +123,8 @@ checklist instead. Without a word typed, the search offers what you opened with 
   An item's card says when, where and with what it can be done. "On the map" there fades the item or makes
   it invisible, and the list "Hidden" keeps all of those and brings them back.
   Three things can be laid over the map, each with its own switch under the eye at the right edge. Gang
-  territory has the color of the gang that holds it, with the number each one has at the foot of the map (San
-  Andreas and Saints Row 2). Unexplored parts are covered in blue, as on the game's own map (San Andreas).
+  territory has the color of the gang that holds it, with the number each one has at the foot of the map while
+  any of it is in view (San Andreas and Saints Row 2). Unexplored parts are covered in blue, as on the game's own map (San Andreas).
   Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
   out of both; the warning sign above the list takes what lies there into the route, and out of it again.
   What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of

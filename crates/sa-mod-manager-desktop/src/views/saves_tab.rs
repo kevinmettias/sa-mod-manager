@@ -8,6 +8,7 @@ use super::chips::{badge, choice};
 use super::icons::{Icon, Weight, icon_button, labeled_button};
 use super::moments::{ago, when as moment};
 use super::save_picker::readable_name;
+use super::page_columns::{PageColumn, page_columns};
 use super::page_parts::{ListLine, LongList, card_group, list_lines, fact_line, fold_card, page_head, titled_card, told, text_field};
 use super::super::state::UiTab;
 use super::super::window::{
@@ -162,10 +163,21 @@ impl ManagerWindow
         {
             return;
         }
-        self.set_saves_list(ui);
-        self.save_slots(ui);
-        self.save_snapshots(ui);
+        page_columns(ui, self, [
+            PageColumn::new(1.0, |window, ui| {
+                window.set_saves_list(ui);
+                window.save_slots(ui);
+            }),
+            PageColumn::new(1.0, |window, ui| {
+                window.save_snapshots(ui);
+                window.more_about_saves(ui);
+            }),
+        ]);
         self.save_titles.read_wanted(ui.ctx(), &self.game_root());
+    }
+
+    fn more_about_saves(&mut self, ui: &mut egui::Ui)
+    {
         card_group(ui, "More about saves", |ui| {
             fold_card(Icon::Loader, "Backups and save folder", "What is copied before a launch, how many copies stay, and where").show(ui, |ui| self.save_policy(ui));
             fold_card(Icon::Search, "Which mods was a save made with?", "Compares the date of a save with the mods that were there").show(ui, |ui| self.save_reconstruction(ui));

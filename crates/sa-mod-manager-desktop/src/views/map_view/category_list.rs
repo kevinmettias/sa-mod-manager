@@ -3,8 +3,10 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use std::collections::BTreeSet;
+use super::MapAction;
 use super::hover_card::hint_beside;
 use super::markers::look_of;
+use super::next_places::next_places;
 use super::super::cards::fold;
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
@@ -93,7 +95,12 @@ fn idle_title(panel: &MapPanelState, count: usize) -> String
     return format!("{what} ({count})");
 }
 
-pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategories<'_>)
+pub(super) fn category_list(
+    ui: &mut egui::Ui,
+    panel: &mut MapPanelState,
+    map: &ShownMap,
+    listed: &ListedCategories<'_>,
+) -> Option<MapAction>
 {
     let is_hidden = |panel: &MapPanelState, listed: &ListedCategory<'_>| return panel.hidden_categories.contains(&listed.report.id);
     let hidden = listed.fitting.iter().filter(|category| return is_hidden(panel, category)).count();
@@ -112,25 +119,27 @@ pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &
             }
         });
     });
-    egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0).show(ui, |ui| {
+    let rows = egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0);
+    let drawn = rows.show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         for category in &listed.fitting
         {
             category_row(ui, panel, map, category);
         }
-        if listed.idle.is_empty()
+        if !listed.idle.is_empty()
         {
-            return;
+            ui.add_space(6.0);
+            let title = theme::muted(ui, idle_title(panel, listed.idle.len()));
+            fold(title).id_salt("map_idle_categories").show_unindented(ui, |ui| {
+                for category in &listed.idle
+                {
+                    category_row(ui, panel, map, category);
+                }
+            });
         }
-        ui.add_space(6.0);
-        let title = theme::muted(ui, idle_title(panel, listed.idle.len()));
-        fold(title).id_salt("map_idle_categories").show_unindented(ui, |ui| {
-            for category in &listed.idle
-            {
-                category_row(ui, panel, map, category);
-            }
-        });
+        return next_places(ui, panel, map);
     });
+    return drawn.inner;
 }
 
 /// One category: a click shows or hides its markers.

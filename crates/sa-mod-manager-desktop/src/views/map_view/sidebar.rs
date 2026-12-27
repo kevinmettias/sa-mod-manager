@@ -109,11 +109,7 @@ pub(super) fn map_sidebar(
         MapListing::Stops => stop_list(ui, panel, map),
         MapListing::Pins => pin_list(ui, &panel.pins),
         MapListing::Hidden => hidden_list(ui, panel, map),
-        MapListing::Categories =>
-        {
-            category_list(ui, panel, map, &categories);
-            None
-        }
+        MapListing::Categories => category_list(ui, panel, map, &categories),
     };
     return clicked.or(action);
 }
