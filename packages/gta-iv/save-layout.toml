@@ -2188,6 +2188,16 @@ confidence = "verified"
 source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-25"
 
 [[format.field]]
+path = "stats.taxi_fares_completed"
+when = { field = "header.globals_size", equals = 65055 }
+at = { anchor = "block", index = 13, plus = -4813, add = [ { field = "stats.block_size", mul = 1 } ] }
+type = "i32"
+category = "stats"
+description = "Taxi fares completed for Roman (ID 258). Base game only."
+confidence = "verified"
+source = "GTAMods List of statistics (GTA4); SGTA400, SGTA404 and SGTA412 saves 2026-12-27"
+
+[[format.field]]
 path = "stats.vigilante_levels_done"
 when = { field = "header.globals_size", equals = 65055 }
 at = { anchor = "block", index = 13, plus = -4409, add = [ { field = "stats.block_size", mul = 1 } ] }

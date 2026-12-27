@@ -240,7 +240,7 @@ after = ["story_missions/mission-27", "story_missions/mission-20"]
 [[available]]
 items = ["story_missions/mission-11"]
 after = ["story_missions/mission-28"]
-note = "Roman's taxi jobs and the first safehouse are gone after this mission. Neither counts for 100%."
+note = "The first safehouse and the cab depot are gone after this mission. Neither counts for 100%."
 
 [[available]]
 items = ["story_missions/mission-38"]
@@ -619,6 +619,15 @@ note = "Stevie asks for the cars in text messages, one at a time. Do not leave t
 items = ["assassinations/*"]
 after = ["story_missions/mission-82"]
 note = "Use the payphone in Alderney that is marked on the map."
+
+[[available]]
+items = ["taxi_jobs/*"]
+after = ["story_missions/mission-6"]
+until = ["story_missions/mission-28"]
+call = "Ring Roman and choose Job"
+place = "Take one of his taxis at the cab depot in Broker"
+reward = "19 to 63 dollars for each fare"
+note = "Too slow a drive fails the fare, though no time is shown. They do not count for 100%."
 
 [[available]]
 items = ["vigilante/*"]

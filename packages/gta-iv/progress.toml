@@ -2,8 +2,7 @@
 # three share one save format; the size of the saved script data, in
 # header.globals_size, tells them apart. Sources: docs/formats/gta-iv-save.md.
 # The weights are the shares the games' own 100% gives the categories. A category
-# the game does not count says so in its name and weighs 0, so that only the
-# percentage by item includes it.
+# the game does not count weighs 0, so that only the percentage by item includes it.
 # `needed_for_game_percent` says which ones the 100% needs.
 
 [[game_percent]]
@@ -580,9 +579,20 @@ item = [
     { id = "most_wanted-29", name = "Sergi Szerbin" },
 ]
 
+# Roman gives them by phone. The game counts them only in its statistics, which
+# has all ten in SGTA412, and offers no more after the tenth.
+[[category]]
+id = "taxi_jobs"
+name = "Roman's taxi jobs"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+items = { count = 10, id_format = "taxi-{:02}", name_format = "Taxi fare {n}" }
+state = { count_field = "stats.taxi_fares_completed", in_order = true }
+mark = { never = "which passengers were driven is kept in a place of the save that the editor does not know" }
+
 [[category]]
 id = "random_characters_met"
-name = "Not counted by the game: random characters met"
+name = "Random characters met"
 weight = 0
 when = { field = "header.globals_size", equals = 65055 }
 # The game has fourteen and counts ten of them. The other four are Cherise, Clarence,
@@ -827,7 +837,7 @@ item = [
 
 [[category]]
 id = "tlad_unique_stunt_jumps"
-name = "Not counted by the game: unique stunt jumps"
+name = "Unique stunt jumps"
 weight = 0
 when = { field = "header.globals_size", equals = 39279 }
 items = { count = 50, id_format = "tlad_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
@@ -1159,7 +1169,7 @@ item = [
 
 [[category]]
 id = "tbogt_unique_stunt_jumps"
-name = "Not counted by the game: unique stunt jumps"
+name = "Unique stunt jumps"
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 items = { count = 50, id_format = "tbogt_stunt_jump-{:02}", name_format = "Stunt jump {n}" }
@@ -1171,7 +1181,7 @@ mark = { done = 1, undone = 0, with = [
 
 [[category]]
 id = "tbogt_full_scores"
-name = "Not counted by the game: missions with a score of 100%"
+name = "Missions with a score of 100%"
 weight = 0
 when = { field = "header.globals_size", equals = 43847 }
 # The best score of each mission, which the game shows as a percentage after it.

@@ -214,6 +214,9 @@ saves 2026-12-26.*
   | Pigeons | by `main.sco` within five seconds, once statistic 361 is 200, with the reward | global 64894, 1 once counted |
 
   *Source: the scripts named; the values in SGTA400, 404 and 412 agree.*
+- **Roman's taxi jobs** count for nothing but statistic 258, "Number of Taxi Fares completed". There are ten, from
+  "Jamaican Heat" to "Russian Revolution", and Roman offers none after the tenth. *Verified:* 10 in SGTA412, 8 in
+  SGTA404, and 0 in SGTA400, the save with 100%.
 - **Series in a drawn order.** Four series are drawn anew for each playthrough. Each
   keeps two arrays by place in that order: whether the place is done, and which job
   has that place. So job *k* is done when the place that holds *k* is done. In each
