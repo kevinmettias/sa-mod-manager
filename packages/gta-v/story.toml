@@ -175,7 +175,7 @@ after = ["missions/sc_jwl_p_choice"]
 [[available]]
 items = ["missions/m_trv1", "gold-missions/gold-trv1"]
 after = ["missions/m_jh2a"]
-note = "From here to Friends Reunited you play only Trevor, and he stays outside the city."
+note = "From here to Friends Reunited you play only Trevor."
 
 [[available]]
 items = ["missions/m_chn1", "gold-missions/gold-chn1"]
@@ -410,6 +410,60 @@ note = "Best after the ending, with the heist money: GoldCoast before it, and no
 
 # All that the 100 % needs are his. None of them can be lost, but he is away while only Trevor can be played.
 # The gold medal of a mission that is done stays open, because the pause menu replays it.
+
+# What a mission warns of is over once it is done: of two windows that never close the last one speaks.
+
+[[available]]
+items = ["gold-strangers/gold-rc_tonya_1"]
+after = ["strangers/sc_rc_ton1"]
+
+[[available]]
+items = ["gold-missions/gold-trv1"]
+after = ["missions/m_trv1"]
+
+[[available]]
+items = ["gold-missions/gold-ass1"]
+after = ["missions/ass1"]
+
+[[available]]
+items = ["gold-missions/gold-mar1"]
+after = ["missions/m_mar1"]
+
+[[available]]
+items = ["gold-missions/gold-mic1"]
+after = ["missions/m_mic1"]
+
+[[available]]
+items = ["gold-missions/gold-fh2"]
+after = ["missions/m_fh2a"]
+
+[[available]]
+items = ["gold-missions/gold-ending"]
+after = ["missions/sc_fin_k_choice"]
+
+[[available]]
+items = ["gold-missions/gold-ass2"]
+after = ["missions/ass2"]
+
+[[available]]
+items = ["gold-missions/gold-ass3"]
+after = ["missions/ass3"]
+
+[[available]]
+items = ["gold-missions/gold-ass4"]
+after = ["missions/ass4"]
+
+[[available]]
+items = ["gold-missions/gold-ass5"]
+after = ["missions/ass5"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_fanatic_3"]
+after = ["strangers/sc_rc_fan3"]
+
+[[available]]
+items = ["gold-strangers/gold-rc_thelastone"]
+after = ["optional-strangers/sc_rc_sas1"]
 
 [[available]]
 items = ["strangers/sc_rc_ton2", "gold-strangers/gold-rc_tonya_2"]
@@ -1130,17 +1184,12 @@ after = ["missions/m_arm1"]
 items = ["hobbies/sc_mg_golf"]
 after = ["missions/m_arm3"]
 
-# The courts are in the city, so both of them have gaps.
+# The courts are in the city, which neither of the two may enter after Caida Libre. Before Friends Reunited Trevor may:
+# only Caida Libre starts the script that keeps them out.
 
 [[available]]
 items = ["hobbies/sc_mg_tenn"]
 after = ["missions/m_arm3"]
-until = ["missions/m_trv1"]
-note = "Only Michael and Trevor play tennis."
-
-[[available]]
-items = ["hobbies/sc_mg_tenn"]
-after = ["missions/m_trv3"]
 until = ["missions/m_mar1"]
 note = "Only Michael and Trevor play tennis."
 
@@ -1254,17 +1303,34 @@ after = ["strangers/sc_rc_ext1"]
 # Friends, shops and other things to do
 # -------------------------------------
 
+# While only Trevor can be played he has nobody to call. Tennis with a friend has the gap of the courts as well.
+
 [[available]]
 items = ["friends/sc_fr_bar", "friends/sc_fr_cin", "friends/sc_fr_str"]
 after = ["missions/m_arm2"]
+until = ["missions/m_trv1"]
 
 [[available]]
-items = ["friends/sc_fr_dar"]
-after = ["missions/m_chn2"]
+items = ["friends/sc_fr_bar", "friends/sc_fr_cin", "friends/sc_fr_str", "friends/sc_fr_dar"]
+after = ["missions/m_trv3"]
 
 [[available]]
 items = ["optional-friends/sc_fr_gol", "optional-friends/sc_fr_ten"]
 after = ["missions/m_arm3"]
+until = ["missions/m_trv1"]
+
+[[available]]
+items = ["optional-friends/sc_fr_gol"]
+after = ["missions/m_trv3"]
+
+[[available]]
+items = ["optional-friends/sc_fr_ten"]
+after = ["missions/m_trv3"]
+until = ["missions/m_mar1"]
+
+[[available]]
+items = ["optional-friends/sc_fr_ten"]
+after = ["missions/m_fib5"]
 
 [[available]]
 items = [

@@ -529,7 +529,15 @@ impl MapPanelState
             self.last_read = None;
         }
         self.open_link();
-        if let Some(map) = self.map.clone().filter(|_| return self.route_wanted)
+        self.plan_wanted_route();
+    }
+
+    /// Plan the route that was asked for elsewhere, from where the game goes on. The
+    /// save being read may have other things left, and another place to start from.
+    fn plan_wanted_route(&mut self)
+    {
+        let is_settled = !self.load.is_running();
+        if let Some(map) = self.map.clone().filter(|_| return self.route_wanted && is_settled)
         {
             self.route_wanted = false;
             if let Some(player) = map.model.players.first()

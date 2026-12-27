@@ -72,8 +72,8 @@ good_for = "how much harm you survive"
 
 [[skill.way]]
 do = "Finish level 12 of the paramedic missions in one go"
-place = "any ambulance, best in a flat town such as Angel Pine or Fort Carson"
-note = "It fills the bar at once, and counts for the checklist."
+place = "any ambulance"
+note = "It fills the bar at once, and counts for the checklist. Easiest in a small flat town: Angel Pine, where four stars wait until The Green Sabre, or Fort Carson, where they wait until Yay Ka-Boom-Boom."
 takes = 2700
 until = ["vehicle_jobs/paramedic"]
 

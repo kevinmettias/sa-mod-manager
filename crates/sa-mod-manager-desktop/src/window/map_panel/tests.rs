@@ -1,7 +1,7 @@
 use super::*;
 use crate::capabilities::progress::{ProgressReport, parse_progress_with_codecs};
 use crate::capabilities::save_layout::UsedPackage;
-use crate::capabilities::world_map::{MapImage, MarkerState};
+use crate::capabilities::world_map::{MapImage, MarkerState, PlayerPlace};
 use crate::capabilities::world_map::schema::parse_world_map;
 use crate::prelude::fs;
 
@@ -473,6 +473,42 @@ fn a_read_that_still_runs_never_reaches_the_next_game()
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert!(!panel.is_loading());
     assert!(panel.load.take_finished().is_none(), "the old game's map is dropped");
+}
+
+/// The map on the screen can be that of the save before.
+#[test]
+fn a_route_asked_for_while_a_save_is_read_starts_from_that_save()
+{
+    let context = egui::Context::default();
+    let mut panel = MapPanelState::default();
+    let (before, now) = ([1.0, 1.0], [30.0, 40.0]);
+    let map_from = |place: [f64; 2]| {
+        let mut map = sample_map();
+        map.model.players = vec![PlayerPlace { name: None, world: place, area: None, is_start: false, is_played: true }];
+        return map;
+    };
+    panel.show(Ok(map_from(before)));
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    let read = map_from(now);
+    panel.load.start_if_behind(&context, 1, move || {
+        let _ = wait.recv_timeout(std::time::Duration::from_secs(20));
+        return Ok(read);
+    });
+    panel.route_wanted = true;
+    panel.plan_wanted_route();
+    assert!(panel.route.is_none() && panel.route_wanted, "the save is still being read");
+    let _ = release.send(());
+    let result = loop
+    {
+        if let Some(result) = panel.load.take_finished()
+        {
+            break result;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    };
+    panel.show(result);
+    panel.plan_wanted_route();
+    assert_eq!(panel.route.as_ref().map(MapRoute::here), Some(now));
 }
 
 #[test]

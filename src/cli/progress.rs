@@ -159,6 +159,10 @@ fn parse_progress_arguments(arguments: Vec<String>) -> Result<ProgressArguments,
     {
         return Err(usage_error("--history goes with --json alone"));
     }
+    if parsed.history && parsed.save.is_some()
+    {
+        return Err(usage_error("--history reads the saves of the active profile and takes no save file"));
+    }
     if parsed.story && (narrows || parsed.skills)
     {
         return Err(usage_error("--story goes with --json alone"));

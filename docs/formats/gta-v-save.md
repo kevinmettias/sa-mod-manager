@@ -606,7 +606,7 @@ script of each activity.
 | What | How the game decides it |
 |---|---|
 | Missions | strands that wait for each other. Of Lester's targets the story needs only the first |
-| Only Trevor | from Mr. Philips to Friends Reunited the others cannot be played, so what belongs to them pauses |
+| Only Trevor | from Mr. Philips to Friends Reunited the others cannot be played, so what belongs to them pauses, and he has no friend to call. He may enter the city: `exile_city_denial`, which keeps people out, is started only with Caida Libre |
 | Out of the city | from Caida Libre to Monkey Business Michael and Trevor are kept out of Los Santos, and with them their strangers there |
 | Without Michael | from Bury the Hatchet to Fresh Meat he is a prisoner and cannot be played, so what belongs to him pauses |
 | Skills | each of the three trains his own, so they pause and end with him. The exile is no gap: most ways work outside the city |

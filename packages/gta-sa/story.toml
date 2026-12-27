@@ -1133,6 +1133,20 @@ after = ["missions_return/home-coming"]
 risk = "Grove 4 Life gives it to the Ballas once more"
 note = "Leave it alone until then. Later, defend it or take it again."
 
+# Of two windows that never close the last one speaks: after the mission the districts are like the others.
+
+[[available]]
+items = ["territories/gln1"]
+after = ["missions_return/beat-down-on-b-dup"]
+risk = "Enemy gangs can attack it later"
+note = "Go there and defend it, or take it again."
+
+[[available]]
+items = ["territories/iwd1", "territories/iwd3a", "territories/iwd3b", "territories/iwd4"]
+after = ["missions_return/grove-4-life"]
+risk = "Enemy gangs can attack it later"
+note = "Go there and defend it, or take it again."
+
 # -----------
 # Girlfriends
 # -----------
