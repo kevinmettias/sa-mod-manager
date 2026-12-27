@@ -69,7 +69,8 @@ impl<'a> LayoutContext<'a>
                     return Err(format_error(
                         &self.format.id,
                         &format!(
-                            "{context}: anchor `{anchor}` has {} occurrence(s), no index {index}",
+                            "{context}: this needs the part `{anchor}` number {}, and the file has {} of them, so it was cut off or is damaged",
+                            index.saturating_add(1),
                             bases.len()
                         ),
                     ));
@@ -208,7 +209,7 @@ fn resolve_anchors(format: &FormatSchema, bytes: &[u8]) -> Result<ResolvedAnchor
         {
             return Err(format_error(
                 &format.id,
-                &format!("anchor `{}` marker `{}` was not found", anchor.id, anchor.marker),
+                &format!("nothing in the file is marked `{}` as the part `{}` is, so it was cut off or is damaged", anchor.marker, anchor.id),
             ));
         }
         for (index, offset) in bases.iter().enumerate()

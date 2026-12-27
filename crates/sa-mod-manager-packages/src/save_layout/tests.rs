@@ -413,6 +413,12 @@ covers = { from = 0, to = "store" }
     assert_eq!(writable.get(12..16), Some([0x00, 0x00, 0x02, 0x60].as_slice()));
     let after = save_format.interpret(&writable).expect("interpret after write");
     assert!(after.checksum.as_ref().expect("checksum").verified);
+
+    let mut cut = bytes;
+    cut.truncate(6);
+    cut.resize(16, 0);
+    let told = save_format.interpret(&cut).expect_err("one frame is missing").to_string();
+    assert!(told.contains("needs the part `frame` number 2, and the file has 1 of them, so it was cut off or is damaged"), "{told}");
 }
 
 #[test]
@@ -601,6 +607,9 @@ element = { fields = [ { path = "low", at = 0, type = "u8" }, { path = "high", a
     assert_eq!(items.count, 8);
     assert_eq!(field_by_path(&annotated, "items[7].low").value, serde_json::json!(7));
     assert_eq!(field_by_path(&annotated, "items[7].high").value, serde_json::json!(16));
+
+    let empty = save_format.interpret(&[0u8; 27]).expect_err("nothing marks a block").to_string();
+    assert!(empty.contains("nothing in the file is marked `BLK` as the part `block` is, so it was cut off or is damaged"), "{empty}");
 }
 
 
