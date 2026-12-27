@@ -13,6 +13,8 @@ const CARD_HEIGHT: f32 = 78.0;
 const PADDING: f32 = 13.0;
 const TILE_SIDE: f32 = 36.0;
 const CARD_BAR: f32 = 5.0;
+/// Between what is left, what can be done now and what ends.
+const WORDS_GAP: f32 = 9.0;
 
 /// The narrowest card whose name and figures still read well.
 const LEAST_CARD: f32 = 300.0;
@@ -94,7 +96,27 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let percent = line(&format!("{:.0}%", group.percent), small.clone(), if is_complete { colors.done } else { colors.muted }, 60.0);
     let left = tile.right() + 11.0;
     let name = line(&group.name, theme::strong_font(ui.style(), theme::BODY_SIZE), colors.text, right - count.size().x - 10.0 - left);
-    let words = line(&group.left, small, colors.muted, card.right() - PADDING - percent.size().x - 10.0 - left);
+    let words = {
+        let mut job = egui::text::LayoutJob::default();
+        job.append(&group.left, 0.0, egui::TextFormat::simple(small.clone(), colors.muted));
+        if let Some(now) = group.open.now_in_words()
+        {
+            // Where something waits to be done, the eye finds it first.
+            let format = match group.open.now
+            {
+                0 => egui::TextFormat::simple(small.clone(), theme::mixed(colors.muted, colors.faint, 0.6)),
+                _ => egui::TextFormat::simple(theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.accent)),
+            };
+            job.append(&now, WORDS_GAP, format);
+        }
+        if let Some(ending) = group.open.ending_in_words()
+        {
+            let format = egui::TextFormat::simple(theme::strong_font(ui.style(), theme::SMALL_SIZE), theme::ink(ui, colors.warning));
+            job.append(&ending, WORDS_GAP, format);
+        }
+        job.wrap = egui::text::TextWrapping::truncate_at_width((card.right() - PADDING - percent.size().x - 10.0 - left).max(0.0));
+        ui.fonts(|fonts| return fonts.layout_job(job))
+    };
     painter.galley(pos2(right - count.size().x, first_line - count.size().y / 2.0), count, ink);
     painter.galley(pos2(card.right() - PADDING - percent.size().x, second_line - percent.size().y / 2.0), percent, colors.muted);
     painter.galley(pos2(left, first_line - name.size().y / 2.0), name, colors.text);
@@ -108,7 +130,7 @@ pub(super) fn group_card(ui: &mut egui::Ui, width: f32, group: &ItemGroup, sign:
     let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = response.on_hover_ui(|ui| {
         ui.strong(&group.name);
-        ui.label(&group.left);
+        ui.label(group.left_in_words());
         ui.weak(format!("{:.2}%", group.percent));
     });
     return response.clicked();

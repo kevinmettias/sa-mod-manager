@@ -101,7 +101,8 @@ Third has a small checklist and a picture of its map.
   roads or by air in straight lines. By land there is the fastest way, which takes the highways, and the
   shortest, which has the fewest metres; the times come from a speed the package assumes for
   each kind of road. "Mixed" does whatever lies next to each other, "One kind at a time" finishes all
-  stunt jumps before the first race; a planned route shows the time of both. Right-click the map to set a pin of your own or to start a route there; a marker's
+  stunt jumps before the first race. All of this is chosen in the bar of the planned route, which shows the
+  time of both orders. Right-click the map to set a pin of your own or to start a route there; a marker's
   card also takes a note. The button in the corner of the map folds the list away.
   Missions carry the name of who gives them, and one list beside "Can do now" shows one person's alone.
   The other shows one city or region alone, and how much of it is done.
@@ -112,7 +113,8 @@ Third has a small checklist and a picture of its map.
   Andreas and Saints Row 2). Unexplored parts are covered in blue, as on the game's own map (San Andreas).
   Closed areas are orange until the story opens them and red where they are guarded for good. Routes keep
   out of both.
-  What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest.
+  What comes later in the story is paler, and what ends has a ring; "Can do now" hides the rest. The list of
+  categories then says how many there are of each, and folds away the categories without any.
   Markers that crowd each other are one bubble with their number, and a click on it goes closer. The eye at
   the right edge of the map also turns the bubbles and the names of the districts off, dims the picture, and
   explains the signs.

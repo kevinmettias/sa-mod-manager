@@ -129,6 +129,12 @@ impl MapTextures
         }
         return self.is_waiting;
     }
+
+    /// Whether the last frame drew a place from a coarser tile than it wanted.
+    pub(crate) fn is_waiting(&self) -> bool
+    {
+        return self.is_waiting;
+    }
 }
 
 /// The part of a texture that shows a square of its tile. `size` is the tile

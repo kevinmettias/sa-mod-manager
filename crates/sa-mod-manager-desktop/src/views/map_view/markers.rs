@@ -13,9 +13,16 @@ use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::world_map::{MapMarker, MarkerState};
 
 const SMALLEST_MARKER: f32 = 8.0;
+/// The most that a marker takes with the whole map in sight.
+const ROOMY_MARKER: f32 = 12.0;
+/// How much of the way to the next place a marker takes, were they spread evenly.
+const MARKER_SHARE: f32 = 0.125;
 const LARGEST_MARKER: f32 = 14.0;
 /// With every marker drawn by itself, those of the whole map have to be small.
 const CROWDED_MARKER: f32 = 4.5;
+
+/// How long markers take to a new size.
+const RESIZE_SECONDS: f32 = 0.18;
 
 /// How far beside a marker the pointer still finds it.
 const MARKER_REACH: f32 = 4.0;
@@ -155,7 +162,7 @@ impl Marks
     {
         let spots = spots(panel, map);
         let is_grouped = !panel.ungrouped && !panel.calibrating && panel.route.is_none() && zoom < UNGROUPED_ZOOM;
-        let least = if panel.ungrouped { CROWDED_MARKER } else { SMALLEST_MARKER };
+        let least = if panel.ungrouped { CROWDED_MARKER } else { roomy_marker(vec2(placed.width() / zoom, placed.height() / zoom), spots.len()) };
         let radius = (least + zoom - 1.0).clamp(least, LARGEST_MARKER);
         let (spots, bubbles) = if is_grouped { grouped(spots, steady_size(placed, zoom)) } else { (spots, Vec::new()) };
         return Self { spots, bubbles, placed, radius, is_named: zoom >= NAMED_ZOOM, travel: Travel::default() };
@@ -169,6 +176,7 @@ impl Marks
         let homes = single.chain(together).collect();
         let picture = map.picture.as_ref().map_or(0, |picture| return Arc::as_ptr(picture).addr());
         self.travel = Travel::follow(context, picture, homes);
+        self.radius = context.animate_value_with_time(egui::Id::new("map_marker_radius"), self.radius, RESIZE_SECONDS);
         return self;
     }
 
@@ -299,6 +307,15 @@ const HOVER_GROWTH: f32 = 2.5;
 
 /// About the room that the name of a person takes under a marker.
 const PERSON_ROOM: Vec2 = vec2(64.0, 17.0);
+
+/// How large a marker is with the whole map in sight: the fewer places there
+/// are and the larger the window is, the more of the map each of them gets.
+fn roomy_marker(whole: Vec2, places: usize) -> f32
+{
+    // cast: allow a count of places is far below what an f32 holds exactly
+    let apart = (whole.x * whole.y / places.max(1) as f32).max(0.0).sqrt();
+    return (apart * MARKER_SHARE).clamp(SMALLEST_MARKER, ROOMY_MARKER);
+}
 
 /// The same painter, through which everything is this visible.
 fn at_opacity(painter: &egui::Painter, opacity: f32) -> egui::Painter
@@ -517,6 +534,15 @@ mod tests
     fn spot(front: usize, x: f32, y: f32) -> Spot
     {
         return Spot { at: pos2(x, y), front, items: vec![front], missing: 1, is_faded: false, is_done: false };
+    }
+
+    #[test]
+    fn few_places_on_a_large_map_get_larger_markers()
+    {
+        let sizes = [(1280.0, 59), (1280.0, 300), (860.0, 590)].map(|(side, places)| return roomy_marker(Vec2::splat(side), places));
+        assert!(sizes.is_sorted_by(|larger, smaller| return larger > smaller), "{sizes:?}");
+        assert!(sizes.iter().all(|size| return (SMALLEST_MARKER..=ROOMY_MARKER).contains(size)), "{sizes:?}");
+        assert!((SMALLEST_MARKER..=ROOMY_MARKER).contains(&roomy_marker(Vec2::ZERO, 0)));
     }
 
     #[test]

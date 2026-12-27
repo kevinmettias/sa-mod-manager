@@ -2,7 +2,7 @@
 //! selected one, where the camera looks, and the user's calibration.
 
 use eframe::egui::{self, vec2};
-use super::{BTreeSet, Path, PathBuf};
+use super::{BTreeMap, BTreeSet, Path, PathBuf};
 use super::completion_panel::{Checklist, no_package_reads, package_file};
 use super::map_camera::{Glide, MapCamera};
 use super::map_closed::{ClosedShape, closed_shapes};
@@ -607,6 +607,18 @@ impl MapPanelState
             || !self.hidden_categories.is_empty();
     }
 
+    /// What the filters are looking for, as a word after a figure: `12 now`.
+    /// None while they let every item through.
+    pub(crate) fn wanted_word(&self) -> Option<&'static str>
+    {
+        return match (self.only_now, self.only_missing)
+        {
+            (true, _) => Some("now"),
+            (false, true) => Some("left"),
+            _ => (self.person.is_some() || !self.search.trim().is_empty()).then_some("found"),
+        };
+    }
+
     pub(crate) fn clear_filters(&mut self)
     {
         self.search.clear();
@@ -635,11 +647,29 @@ impl MapPanelState
         return Ok(());
     }
 
-    /// Whether the filters let a marker be seen.
+    /// Whether a marker is seen: its category is shown and the filters let it through.
     pub(crate) fn shows(&self, map: &ShownMap, marker: &MapMarker) -> bool
     {
+        return !self.hidden_categories.contains(&marker.category) && self.lets_through(map, marker);
+    }
+
+    /// How many items of each category the filters let through, whether the
+    /// category is shown or not.
+    pub(crate) fn let_through<'m>(&self, map: &'m ShownMap) -> BTreeMap<&'m str, usize>
+    {
+        let mut counts = BTreeMap::new();
+        for marker in map.model.markers.iter().filter(|marker| return self.lets_through(map, marker))
+        {
+            let count: &mut usize = counts.entry(marker.category.as_str()).or_default();
+            *count = count.saturating_add(1);
+        }
+        return counts;
+    }
+
+    /// Whether the filters let a marker be seen, whatever its category.
+    fn lets_through(&self, map: &ShownMap, marker: &MapMarker) -> bool
+    {
         if marker.is_left_out
-            || self.hidden_categories.contains(&marker.category)
             || (self.only_missing && !marker.is_open())
             || (self.only_now && !marker.can_be_done_now())
             || (self.person.is_some() && self.person != marker.person)

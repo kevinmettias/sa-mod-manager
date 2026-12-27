@@ -10,6 +10,7 @@ use super::keys::map_keys;
 use super::lettering::{draw_district_names, note};
 use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
+use super::open_sea::draw_open_sea;
 use super::own_pins::{draw_pins, marker_menu, pin_at, pin_text, place_menu};
 use super::route_line::{draw_route, draw_stop_numbers};
 use super::view_controls::{OVERLAY_MARGIN, PLATE_SIDE, ZOOM_STEP, corner_buttons, fold_button};
@@ -48,8 +49,6 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
         return None;
     };
     let look = MapLook::of(panel.dimmed, ui.visuals().dark_mode);
-    // The sea around an island goes on to the edges of the window.
-    painter.rect_filled(canvas, 0.0, picture.edge().map_or(colors(ui).sunken, |edge| return look.graded(edge)));
     let [width, height] = picture.size();
     // cast: allow a picture side is far below what an f32 holds exactly
     let picture_size = vec2(width as f32, height as f32);
@@ -58,6 +57,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     panel.fit_if_wanted(map, canvas, picture_size);
     let shown = glided_camera(ui, panel);
     let placed = shown.placed(canvas, picture_size);
+    draw_open_sea(&painter, &picture, look, placed, colors(ui).sunken);
     draw_tiles(&painter, panel, &picture, look, placed);
     let marks = Marks::lay_out(panel, map, placed, shown.zoom).moving(ui.ctx(), map);
     if panel.unseen_covered
@@ -292,7 +292,7 @@ fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<
         let corner = placed.lerp_inside(vec2(column as f32 / width as f32, row as f32 / height as f32));
         return pos2((corner.x * sharpness).round() / sharpness, (corner.y * sharpness).round() / sharpness);
     };
-    panel.textures.begin(picture, look);
+    let mut in_sight: Vec<(Rect, [usize; 2])> = Vec::new();
     for row in 0..height.div_ceil(TILE_SIDE)
     {
         for column in 0..width.div_ceil(TILE_SIDE)
@@ -302,14 +302,21 @@ fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<
             let right = left.saturating_add(TILE_SIDE).min(width);
             let bottom = top.saturating_add(TILE_SIDE).min(height);
             let area = Rect::from_min_max(snapped(left, top), snapped(right, bottom));
-            if !area.intersects(painter.clip_rect())
+            if area.intersects(painter.clip_rect())
             {
-                continue;
+                in_sight.push((area, [column, row]));
             }
-            if let Some((texture, part)) = panel.textures.part(context, picture, (level, column, row))
-            {
-                painter.image(texture, area, part, Color32::WHITE);
-            }
+        }
+    }
+    // A frame has only so much time for new tiles: the middle gets sharp first.
+    let middle = painter.clip_rect().center();
+    in_sight.sort_by(|(one, _), (other, _)| return one.center().distance_sq(middle).total_cmp(&other.center().distance_sq(middle)));
+    panel.textures.begin(picture, look);
+    for (area, [column, row]) in in_sight
+    {
+        if let Some((texture, part)) = panel.textures.part(context, picture, (level, column, row))
+        {
+            painter.image(texture, area, part, Color32::WHITE);
         }
     }
     if panel.textures.finish()

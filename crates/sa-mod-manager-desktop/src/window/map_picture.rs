@@ -11,8 +11,26 @@ pub(crate) const TILE_SIDE: usize = 512;
 /// Halving stops once the longer side is this short.
 const SMALLEST_SIDE: usize = 512;
 
+/// In how many parts the rim is told along each side.
+const RIM_PARTS: usize = 32;
+
+/// What differs more than this from the edge's colour is land, and ends where
+/// the picture does.
+const RIM_REACH: u8 = 30;
+
 /// Bytes of one RGBA pixel.
 const PIXEL_BYTES: usize = 4;
+
+/// The colours along the four sides of a picture, each from left to right or
+/// from top to bottom, with both corners.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Rim
+{
+    pub(crate) top: Vec<Color32>,
+    pub(crate) bottom: Vec<Color32>,
+    pub(crate) left: Vec<Color32>,
+    pub(crate) right: Vec<Color32>,
+}
 
 pub(crate) struct MapPicture
 {
@@ -20,6 +38,8 @@ pub(crate) struct MapPicture
     levels: Vec<ColorImage>,
     /// What most of the picture's edge looks like: the sea around an island.
     edge: Option<Color32>,
+    /// How the sides look where they are not quite of that colour.
+    rim: Option<Rim>,
 }
 
 impl MapPicture
@@ -51,13 +71,21 @@ impl MapPicture
             levels.push(next);
         }
         let edge = levels.last().and_then(edge_color);
-        return Some(Self { levels, edge });
+        let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
+        return Some(Self { levels, edge, rim });
     }
 
     /// The colour that goes on around the picture.
     pub(crate) fn edge(&self) -> Option<Color32>
     {
         return self.edge;
+    }
+
+    /// What has to go over into that colour around the picture; none when the
+    /// sides have it already.
+    pub(crate) fn rim(&self) -> Option<&Rim>
+    {
+        return self.rim.as_ref();
     }
 
     /// Width and height of the full-size picture.
@@ -196,6 +224,55 @@ fn average(above: &[Color32], below: &[Color32]) -> Color32
     return Color32::from_rgba_premultiplied(red, green, blue, alpha);
 }
 
+/// The colours along the sides of a picture whose edge is mostly of one colour.
+fn rim_of(picture: &ColorImage, edge: Color32) -> Option<Rim>
+{
+    let ([width, height], [last_column, last_row]) = (picture.size, picture.size.map(|side| return side.saturating_sub(1)));
+    let at = |column: usize, row: usize| return picture.pixels.get(row.saturating_mul(width).saturating_add(column)).copied().unwrap_or(edge);
+    let along = |length: usize, pixel: &dyn Fn(usize) -> Color32| -> Vec<Color32> {
+        let last = length.saturating_sub(1);
+        let parts = (0..=RIM_PARTS).map(|part| {
+            let middle = part.saturating_mul(last) / RIM_PARTS;
+            // A corner belongs to two sides, which have to agree on it.
+            let reach = if part == 0 || part == RIM_PARTS { 0 } else { length / RIM_PARTS / 2 };
+            let near = middle.saturating_sub(reach)..=middle.saturating_add(reach).min(last);
+            let sea = near.map(pixel).filter(|color| return color.is_opaque() && distance(*color, edge) <= RIM_REACH);
+            return mean_color(sea).unwrap_or(edge);
+        });
+        return parts.collect();
+    };
+    let rim = Rim {
+        top: along(width, &|column| return at(column, 0)),
+        bottom: along(width, &|column| return at(column, last_row)),
+        left: along(height, &|row| return at(0, row)),
+        right: along(height, &|row| return at(last_column, row)),
+    };
+    let is_seen = [&rim.top, &rim.bottom, &rim.left, &rim.right].into_iter().flatten().any(|color| return distance(*color, edge) > 1);
+    return is_seen.then_some(rim);
+}
+
+/// The largest difference of one channel.
+fn distance(one: Color32, other: Color32) -> u8
+{
+    let channels = one.to_array().into_iter().zip(other.to_array());
+    return channels.map(|(one, other)| return one.abs_diff(other)).max().unwrap_or(0);
+}
+
+fn mean_color(colors: impl Iterator<Item = Color32>) -> Option<Color32>
+{
+    let (mut count, mut sums) = (0u32, [0u32; 4]);
+    for color in colors
+    {
+        count = count.saturating_add(1);
+        for (sum, channel) in sums.iter_mut().zip(color.to_array())
+        {
+            *sum = sum.saturating_add(u32::from(channel));
+        }
+    }
+    let [red, green, blue, alpha] = sums.map(|sum| return sum.checked_div(count).and_then(|mean| return u8::try_from(mean).ok()));
+    return Some(Color32::from_rgba_premultiplied(red?, green?, blue?, alpha?));
+}
+
 #[cfg(test)]
 mod tests
 {
@@ -246,6 +323,27 @@ mod tests
         assert_eq!(MapPicture::build(&image).expect("a picture").edge(), Some(Color32::from_rgb(110, 140, 180)));
         image.rgba.fill(0);
         assert_eq!(MapPicture::build(&image).expect("a picture").edge(), None);
+    }
+
+    #[test]
+    fn a_sea_that_changes_along_the_sides_goes_on_from_there()
+    {
+        let side = 64u32;
+        // Darker towards the bottom, with land that reaches the right side in the middle.
+        let pixel = |column: u32, row: u32| -> [u8; 4] {
+            let is_land = column > 50 && (24..40).contains(&row);
+            return if is_land { [200, 180, 90, 255] } else { [20, 40, 100 - u8::try_from(row / 2).unwrap_or(0), 255] };
+        };
+        let rgba = (0..side).flat_map(|row| return (0..side).flat_map(move |column| return pixel(column, row))).collect();
+        let picture = MapPicture::build(&MapImage { width: side, height: side, rgba }).expect("a picture");
+        let (edge, rim) = (picture.edge().expect("an edge"), picture.rim().expect("a rim"));
+        assert_eq!((rim.top.first(), rim.top.last()), (rim.left.first(), rim.right.first()), "two sides agree on their corner");
+        assert_eq!((rim.bottom.first(), rim.bottom.last()), (rim.left.last(), rim.right.last()));
+        assert!(rim.left.first().map(|color| return color.b()) > rim.left.last().map(|color| return color.b()));
+        assert_eq!(rim.right.get(RIM_PARTS / 2), Some(&edge), "land ends where the picture does");
+
+        let plain = MapImage { width: side, height: side, rgba: [20, 40, 100, 255].repeat(64 * 64) };
+        assert_eq!(MapPicture::build(&plain).expect("a picture").rim(), None);
     }
 
     #[test]

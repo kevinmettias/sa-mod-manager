@@ -4,6 +4,7 @@
 use eframe::egui::{self, Color32, CornerRadius, Rect, pos2, vec2};
 use std::collections::BTreeSet;
 use super::markers::look_of;
+use super::super::cards::fold;
 use super::super::compact_text::as_sentence;
 use super::super::icons::Icon;
 use super::super::progress_marks::{paint_bar, share_of};
@@ -11,7 +12,6 @@ use super::super::super::theme::{self, colors};
 use super::super::super::window::{MapPanelState, ShownMap};
 use crate::capabilities::progress::CategoryProgress;
 use crate::capabilities::world_map::regions::Tally;
-use crate::capabilities::world_map::schema::LayerSpec;
 
 const ROW_HEIGHT: f32 = 40.0;
 const TILE_SIDE: f32 = 24.0;
@@ -21,33 +21,80 @@ const EYE_ROOM: f32 = 26.0;
 /// The room of the word that shows one category alone.
 const ONLY_ROOM: f32 = 40.0;
 
-/// The categories to list. In a region these are the ones it has something of,
-/// each with how much of that is done.
-pub(super) fn listed_layers<'m>(panel: &MapPanelState, map: &'m ShownMap) -> Vec<(&'m LayerSpec, Option<Tally>)>
+/// One category in the list.
+pub(super) struct ListedCategory<'m>
 {
-    let layers = map.model.layout.layers.iter();
-    let Some(region) = &panel.region else
-    {
-        return layers.map(|layer| return (layer, None)).collect();
-    };
-    let tallies = map.model.regions();
-    let there = layers.map(|layer| return (layer, tallies.cell(region, &layer.category)));
-    return there.filter(|(_, tally)| return tally.total > 0).map(|(layer, tally)| return (layer, Some(tally))).collect();
+    report: &'m CategoryProgress,
+    /// How much of it is done, in the chosen region.
+    tally: Tally,
+    /// How many of its items the filters let through; none while they let all.
+    wanted: Option<usize>,
 }
 
-pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+/// The categories to list. In a region these are the ones it has something of.
+pub(super) struct ListedCategories<'m>
 {
-    let layers = listed_layers(panel, map);
-    let hidden = layers.iter().filter(|(layer, _)| return panel.hidden_categories.contains(&layer.category)).count();
+    pub(super) fitting: Vec<ListedCategory<'m>>,
+    /// The filters let nothing of these through.
+    pub(super) idle: Vec<ListedCategory<'m>>,
+}
+
+impl<'m> ListedCategories<'m>
+{
+    pub(super) fn of(panel: &MapPanelState, map: &'m ShownMap) -> Self
+    {
+        let wanted = panel.wanted_word().map(|_| return panel.let_through(map));
+        let tallies = panel.region.as_ref().map(|region| return (region, map.model.regions()));
+        let mut listed = Self { fitting: Vec::new(), idle: Vec::new() };
+        for layer in &map.model.layout.layers
+        {
+            let Some(report) = map.model.progress.categories.iter().find(|report| return report.id == layer.category) else
+            {
+                continue;
+            };
+            let tally = match &tallies
+            {
+                Some((region, tallies)) => tallies.cell(region, &layer.category),
+                None => Tally { done: report.done, total: report.total },
+            };
+            if tallies.is_some() && tally.total == 0
+            {
+                continue;
+            }
+            let wanted = wanted.as_ref().map(|counts| return counts.get(layer.category.as_str()).copied().unwrap_or(0));
+            let part = if wanted == Some(0) { &mut listed.idle } else { &mut listed.fitting };
+            part.push(ListedCategory { report, tally, wanted });
+        }
+        return listed;
+    }
+}
+
+/// The title over the categories that the filters let nothing of through.
+fn idle_title(panel: &MapPanelState, count: usize) -> String
+{
+    let what = match panel.wanted_word()
+    {
+        Some("now") => "Nothing to do now",
+        Some("left") => "Nothing left",
+        _ => "Nothing found",
+    };
+    return format!("{what} ({count})");
+}
+
+pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategories<'_>)
+{
+    let is_hidden = |panel: &MapPanelState, listed: &ListedCategory<'_>| return panel.hidden_categories.contains(&listed.report.id);
+    let hidden = listed.fitting.iter().filter(|category| return is_hidden(panel, category)).count();
     ui.horizontal(|ui| {
-        let shown = layers.len().saturating_sub(hidden);
-        ui.label(theme::muted(ui, format!("{shown} of {} shown", layers.len())));
+        let shown = listed.fitting.len().saturating_sub(hidden);
+        ui.label(theme::muted(ui, format!("{shown} of {} shown", listed.fitting.len())));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.add_enabled(shown > 0, egui::Button::new("None")).on_hover_text("Hide every category").clicked()
             {
-                panel.hidden_categories.extend(layers.iter().map(|(layer, _)| return layer.category.clone()));
+                let all = listed.fitting.iter().chain(&listed.idle);
+                panel.hidden_categories.extend(all.map(|category| return category.report.id.clone()));
             }
-            if ui.add_enabled(hidden > 0, egui::Button::new("All")).on_hover_text("Show every category").clicked()
+            if ui.add_enabled(!panel.hidden_categories.is_empty(), egui::Button::new("All")).on_hover_text("Show every category").clicked()
             {
                 panel.hidden_categories.clear();
             }
@@ -55,21 +102,29 @@ pub(super) fn category_list(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &
     });
     egui::ScrollArea::vertical().id_salt("map_categories").auto_shrink([false, false]).min_scrolled_height(0.0).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        for (layer, tally) in &layers
+        for category in &listed.fitting
         {
-            let report = map.model.progress.categories.iter().find(|report| return report.id == layer.category);
-            if let Some(report) = report
-            {
-                let tally = tally.unwrap_or(Tally { done: report.done, total: report.total });
-                category_row(ui, panel, map, (report, tally));
-            }
+            category_row(ui, panel, map, category);
         }
+        if listed.idle.is_empty()
+        {
+            return;
+        }
+        ui.add_space(6.0);
+        let title = theme::muted(ui, idle_title(panel, listed.idle.len()));
+        fold(title).id_salt("map_idle_categories").show_unindented(ui, |ui| {
+            for category in &listed.idle
+            {
+                category_row(ui, panel, map, category);
+            }
+        });
     });
 }
 
 /// One category: a click shows or hides its markers.
-fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (report, tally): (&CategoryProgress, Tally))
+fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, listed: &ListedCategory<'_>)
 {
+    let (report, tally) = (listed.report, listed.tally);
     let category = &report.id;
     let is_shown = !panel.hidden_categories.contains(category);
     let (row, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
@@ -114,8 +169,15 @@ fn category_row(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, (r
     let ink = if tally.is_complete() { colors.done } else { colors.muted };
     let figure = painter.layout_no_wrap(format!("{}/{}", tally.done, tally.total), egui::FontId::proportional(theme::SMALL_SIZE), ink);
     let text_middle = row.top() + ROW_HEIGHT * 0.38;
-    let figure_left = right - figure.size().x;
+    let mut figure_left = right - figure.size().x;
     painter.galley(pos2(figure_left, text_middle - figure.size().y / 2.0), figure, ink);
+    if let (Some(count), Some(word)) = (listed.wanted.filter(|count| return *count > 0), panel.wanted_word())
+    {
+        let ink = theme::ink(ui, colors.accent);
+        let wanted = painter.layout_no_wrap(format!("{count} {word}"), theme::strong_font(ui.style(), theme::SMALL_SIZE), ink);
+        figure_left -= wanted.size().x + 12.0;
+        painter.galley(pos2(figure_left, text_middle - wanted.size().y / 2.0), wanted, ink);
+    }
     let name = shortened_line(ui, &report.name, figure_left - 8.0 - left, colors.text);
     painter.galley(pos2(left, text_middle - name.size().y / 2.0), name, colors.text);
     let bar = Rect::from_min_max(pos2(left, row.bottom() - 11.0), pos2(right, row.bottom() - 7.0));
@@ -178,5 +240,45 @@ mod tests
     {
         let map = sample_map();
         assert_eq!(all_but(&map, "tags"), BTreeSet::from(["jumps".to_string()]));
+    }
+
+    #[test]
+    fn what_the_filters_let_nothing_of_through_is_listed_apart()
+    {
+        let mut map = sample_map();
+        map.model.progress.categories = ["tags", "jumps"].map(category).to_vec();
+        let mut panel = MapPanelState::default();
+        let told = |panel: &MapPanelState| {
+            let listed = ListedCategories::of(panel, &map);
+            let part = |part: &[ListedCategory<'_>]| {
+                return part.iter().map(|category| return (category.report.id.clone(), category.wanted)).collect::<Vec<_>>();
+            };
+            return (part(&listed.fitting), part(&listed.idle));
+        };
+        let named = |id: &str, wanted: Option<usize>| return (id.to_string(), wanted);
+        assert_eq!(told(&panel), (vec![named("tags", None), named("jumps", None)], Vec::new()));
+        panel.search = "quarry".to_string();
+        panel.hidden_categories.insert("jumps".to_string());
+        assert_eq!(told(&panel), (vec![named("jumps", Some(1))], vec![named("tags", Some(0))]), "a hidden category still counts");
+    }
+
+    fn category(id: &str) -> CategoryProgress
+    {
+        return CategoryProgress {
+            id: id.to_string(),
+            name: id.to_string(),
+            done: 1,
+            missing: 1,
+            unknown: 0,
+            total: 2,
+            percent: 50.0,
+            count: None,
+            unknown_reason: None,
+            not_counted: None,
+            missing_items: Vec::new(),
+            unknown_items: Vec::new(),
+            left_out_items: Vec::new(),
+            item_states: Vec::new(),
+        };
     }
 }

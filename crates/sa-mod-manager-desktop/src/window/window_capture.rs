@@ -310,6 +310,7 @@ impl ManagerWindow
             || self.completion.history.is_loading()
             || self.completion.since.is_loading()
             || self.map_panel.is_loading()
+            || self.map_panel.textures.is_waiting()
             || self.map_panel.glide.is_moving(self.map_panel.camera)
             || self.save_editor.comparison.is_loading();
         let Some(capture) = &mut self.capture else

@@ -5,13 +5,12 @@ use eframe::egui::{self, vec2};
 use std::path::Path;
 use super::MapAction;
 use super::canvas::player_text;
-use super::category_list::{category_list, listed_layers};
+use super::category_list::{ListedCategories, category_list};
 use super::hidden_list::{hidden_list, hidden_markers};
 use super::keys::search_id;
 use super::marker_list::marker_list;
 use super::own_map::{calibration_controls, map_notes, own_map_hint};
 use super::own_pins::pin_list;
-use super::route_line::{order_choice, travel_choice};
 use super::super::chips::{NamePicker, choice, toggle};
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme::{self, colors};
@@ -94,7 +93,8 @@ pub(super) fn map_sidebar(
     }
     ui.add_space(2.0);
     ui.separator();
-    listing_choice(ui, panel, map);
+    let categories = ListedCategories::of(panel, map);
+    listing_choice(ui, panel, map, categories.fitting.len());
     // What is searched for, and what is placed by hand, is in the markers.
     let is_picking = panel.calibrating || !panel.search.trim().is_empty();
     let clicked = match panel.listing
@@ -105,7 +105,7 @@ pub(super) fn map_sidebar(
         MapListing::Hidden => hidden_list(ui, panel, map),
         MapListing::Categories =>
         {
-            category_list(ui, panel, map);
+            category_list(ui, panel, map, &categories);
             None
         }
     };
@@ -243,32 +243,6 @@ fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> 
             action = closed_choice(ui, panel).or(action.take());
         }
     });
-    if map.can_place_markers() && panel.route.is_none()
-    {
-        action = route_settings(ui, panel, map).or(action);
-    }
-    return action;
-}
-
-/// How a route is travelled and in which order. A planned one has these choices
-/// in its bar, where each order shows its time.
-fn route_settings(ui: &mut egui::Ui, panel: &MapPanelState, map: &ShownMap) -> Option<MapAction>
-{
-    let mut action = None;
-    ui.horizontal_wrapped(|ui| {
-        if let Some(travel) = travel_choice(ui, map, panel.travel)
-        {
-            action = Some(MapAction::TravelBy(travel, panel.order));
-        }
-        if map.model.has_roads()
-        {
-            ui.separator();
-        }
-        if let Some(order) = order_choice(ui, map, panel.order, &[])
-        {
-            action = Some(MapAction::TravelBy(panel.travel, order));
-        }
-    });
     return action;
 }
 
@@ -290,6 +264,7 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
     let mut action = None;
     let hint = "A way through every marker that is shown, missing and can be done now. \
                 Hide categories or search first to leave the others out. \
+                By land or by air, and in which order, is chosen beside the route. \
                 Right-click the map to start from another place.";
     match map.model.players.as_slice()
     {
@@ -321,12 +296,11 @@ fn route_button(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
     return action;
 }
 
-fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+fn listing_choice(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap, categories: usize)
 {
     let shown = map.model.markers.iter().filter(|marker| return panel.shows(map, marker)).count();
     let pins = panel.pins.pins().len();
     let hidden = hidden_markers(panel, map).len();
-    let categories = listed_layers(panel, map).len();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
         choice(ui, &mut panel.listing, MapListing::Categories, "Categories", Some(categories));

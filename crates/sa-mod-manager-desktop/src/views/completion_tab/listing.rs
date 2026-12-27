@@ -54,6 +54,8 @@ pub(super) struct ItemGroup
     pub(super) percent: f64,
     /// What is left, in words.
     pub(super) left: String,
+    /// How much of that can be done now.
+    pub(super) open: OpenNow,
     /// The category it is, when it is one.
     pub(super) category: Option<usize>,
     pub(super) items: Vec<ListedItem>,
@@ -69,6 +71,13 @@ impl ItemGroup
     pub(super) fn is_by_distance(&self) -> bool
     {
         return self.key == NEAREST;
+    }
+
+    /// All that is said of what is left: `7 missing, 3 now, 1 ends`.
+    pub(super) fn left_in_words(&self) -> String
+    {
+        let open = [self.open.now_in_words(), self.open.ending_in_words()];
+        return std::iter::once(self.left.clone()).chain(open.into_iter().flatten()).collect::<Vec<_>>().join(", ");
     }
 
     /// The group as it is written to a file.
@@ -365,6 +374,7 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 total: category.total,
                 percent: category.percent,
                 left: left_over(category.missing, category.unknown, category.unknown_reason.as_deref()),
+                open: OpenNow::of(seen.iter().filter(|item| return item.category_index == index)),
                 category: Some(index),
                 items: Vec::new(),
                 drawn: usize::MAX,
@@ -382,7 +392,6 @@ fn by_category(checklist: &Checklist, request: &ListingRequest<'_>, seen: &[Seen
                 }
                 Some(part) => group.left.push_str(&enough_in_words(&part)),
             }
-            group.left.push_str(&open_in_words(seen.iter().filter(|item| return item.category_index == index)));
             return Some(group);
         })
         .collect();
@@ -474,14 +483,13 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
 {
     let count = |state: MarkerState| return items.iter().filter(|item| return item.state == state).count();
     let (done, missing, unknown) = (count(MarkerState::Done), count(MarkerState::Missing), count(MarkerState::Unknown));
-    let mut left = left_over(missing, unknown, None);
-    left.push_str(&open_in_words(items.iter().copied()));
     return ItemGroup {
         key,
         done,
         total: items.len(),
         percent: f64::from(share_of(done, items.len())) * 100.0,
-        left,
+        left: left_over(missing, unknown, None),
+        open: OpenNow::of(items.iter().copied()),
         category: None,
         items: items
             .iter()
@@ -494,36 +502,60 @@ fn mixed_group(key: String, name: String, request: &ListingRequest<'_>, items: &
     };
 }
 
-/// How many of the items that are left can be done now, and how many of those
-/// end: `, 12 now, 3 end`. No figure where all of them can.
-fn open_in_words<'s>(items: impl Iterator<Item = &'s Seen<'s>>) -> String
+/// How many of the items that are left can be done now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct OpenNow
 {
-    let (mut now, mut ending, mut shut) = (0usize, 0usize, 0usize);
-    for standing in items.filter_map(|item| return item.standing)
+    pub(super) now: usize,
+    /// How many of those end.
+    ending: usize,
+    /// How many have to wait or were missed.
+    shut: usize,
+}
+
+impl OpenNow
+{
+    fn of<'s>(items: impl Iterator<Item = &'s Seen<'s>>) -> Self
     {
-        match &standing.availability
+        let mut open = Self::default();
+        for standing in items.filter_map(|item| return item.standing)
         {
-            Availability::Now { .. } =>
+            match &standing.availability
             {
-                now = now.saturating_add(1);
-                ending = ending.saturating_add(usize::from(standing.availability.ending().is_some()));
+                Availability::Now { .. } =>
+                {
+                    open.now = open.now.saturating_add(1);
+                    open.ending = open.ending.saturating_add(usize::from(standing.availability.ending().is_some()));
+                }
+                Availability::Later(_) | Availability::Missed { .. } => open.shut = open.shut.saturating_add(1),
+                Availability::Unsaid =>
+                {}
             }
-            Availability::Later(_) | Availability::Missed { .. } => shut = shut.saturating_add(1),
-            Availability::Unsaid =>
-            {}
         }
+        return open;
     }
-    let mut words = match (now, shut)
+
+    /// `12 now` or `none now`; nothing where all of them can.
+    pub(super) fn now_in_words(&self) -> Option<String>
     {
-        (_, 0) => String::new(),
-        (0, _) => ", none now".to_string(),
-        _ => format!(", {now} now"),
-    };
-    if ending > 0
-    {
-        words.push_str(&format!(", {ending} {}", if ending == 1 { "ends" } else { "end" }));
+        return match (self.now, self.shut)
+        {
+            (_, 0) => None,
+            (0, _) => Some("none now".to_string()),
+            (now, _) => Some(format!("{now} now")),
+        };
     }
-    return words;
+
+    /// `3 end`.
+    pub(super) fn ending_in_words(&self) -> Option<String>
+    {
+        return match self.ending
+        {
+            0 => None,
+            1 => Some("1 ends".to_string()),
+            ending => Some(format!("{ending} end")),
+        };
+    }
 }
 
 fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<ItemGroup>
@@ -564,6 +596,7 @@ fn nearest(request: &ListingRequest<'_>, seen: &[Seen<'_>], name: &str) -> Vec<I
             total if total > NEAREST_DRAWN => format!("{NEAREST_DRAWN} of {total} listed"),
             total => format!("{total} items"),
         },
+        open: OpenNow::default(),
         category: None,
         items,
         drawn: NEAREST_DRAWN,
@@ -853,7 +886,7 @@ mod tests
         let groups = by_story(&parts, &request(ChecklistGrouping::Story, "missed"), &items);
         let told: Vec<bool> = groups.iter().map(|group| return group.note.is_some()).collect();
         assert_eq!(told, [false, true, false], "a part without a hit is not in the way");
-        let left: Vec<&str> = groups.iter().map(|group| return group.left.as_str()).collect();
+        let left: Vec<String> = groups.iter().map(ItemGroup::left_in_words).collect();
         assert_eq!(left, ["1 missing", "2 missing, 1 now, 1 ends", "1 missing"]);
     }
 

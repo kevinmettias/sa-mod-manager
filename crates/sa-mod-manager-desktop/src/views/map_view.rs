@@ -23,6 +23,7 @@ mod marker_card;
 mod marker_list;
 mod markers;
 mod no_map;
+mod open_sea;
 mod own_map;
 mod own_pins;
 mod place;
