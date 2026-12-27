@@ -389,6 +389,71 @@ The friends' last pause begins when missions 14 and 72 are both done, in either 
 first of the things that end it, so each item has two windows, one until 14 and one until 72, and is open while
 one of them is. Packie is away until 72 is done, so his last window only ends with 14.
 
+### Who gives what, and the details
+
+`[[person]]` in `story.toml` names whoever asks for a job: the one whose mark is on the map, or who rings. The
+game's own list of contacts gives most of them, and the names of the missions in the checklist begin with
+it. Seven missions stand there under somebody else than the one who asks, so for these the person comes from the
+wikis, which agree with each other:
+
+| Mission | Contact list | Who asks |
+|---|---|---|
+| Crime and Punishment | Faustin | Roman |
+| The Master and the Molotov, Russian Revolution | Faustin | Dimitri |
+| Undertaker | Francis | Packie, by phone |
+| Weekend at Florian's | Roman | Ray, by phone |
+| That Special Someone | Roman | the contact at the United Liberty Paper |
+| Buyer's Market (The Lost and Damned) | Billy | Elizabeta |
+
+The two missions after the choice stand under "Finale": Roman's wedding is his, the last one is Little Jacob's.
+The choice itself, police computers, minigames, birds, stunt jumps, gang wars, bike races, triathlons and base
+jumps have nobody.
+
+Hours, clothes, rewards and calls are not in the save. They come from gta.wiki and Grand Theft Wiki, and one was
+written down only where two sources agree, or one of them with the scripts or a save:
+
+| What | What to know about it |
+|---|---|
+| Special help needs a friend's liking at 75% | guides give 60 for Roman, Little Jacob and Dwayne, 70 or 75 for Brucie and 75 for Packie. The friend's record in the save holds 75 for all five, see below |
+| Packie goes out from 15:00 | gta.wiki has 16:00, Grand Theft Wiki and gamepressure 15:00 |
+| Eddie Low between 20:00 and 4:00 | from his script; the wikis have 22:00 |
+| Sara's second meeting costs 500 dollars, and one of the two is only at night | the sources do not agree on which one |
+| Prizes after 10 to 50 gang wars and drug wars | the 100% needs 25 of them |
+| A bird on the airfield, six on Happiness Island, two jumps on the water, one jump at the Civilization Committee | read from the places on the map |
+
+*Confidence: community sources, checked against each other.* The prizes and hours were not tried in the game. All
+nine races, all exports, all of the Fixer's jobs and all stunt jumps have no prize of their own.
+
+### How friendships rise
+
+The checklist has a category for the five friends of Niko, with the liking of each, and
+[`skills.toml`](../../packages/gta-iv/skills.toml) the ways to raise it.
+
+- **The level is 75.** Word 69 of a friend's record is 0 at first and 75 once his special help is set up, with three
+  numbers of the help behind it. It is 75 for all five friends in SGTA400, and for Roman and Little Jacob in SGTA412.
+  *Confidence: verified* that the number is there; that the game compares the liking with it is inferred from two
+  wikis, which name the same number.
+- **It begins at 50.** Respect and liking are both 50 in the records of Brucie, Packie and Dwayne in SGTA404, before Niko
+  works for them. Missions move them from there. *Confidence: verified.*
+- **In the episodes no level brings anything**, so their friends are not in the checklist: no word of the records of
+  Terry, Clay, Armando and Henrique holds 75 in SGTA401 and 414, and gta.wiki says that their help does not wait
+  for the friendship.
+- **90 for the achievement** Liberty City (5): all friends who are still alive. It is no item.
+
+| What | Points of liking | Source |
+|---|---|---|
+| An outing with three stops | about 20 | seen with Little Jacob (talk page of Grand Theft Wiki); gta.wiki gives for Roman 8 for a strip club, 7 for Burger Shot, 5 for a bar and 4 for darts, which comes to the same |
+| A drug delivery | 1, and 3 of respect | gta.wiki; the talk page saw the same 1 |
+| Coming late | -5 | both |
+| Leaving the friend behind | -10, and -5 of respect | gta.wiki; the talk page saw 10 for not driving him home |
+| Saying yes to his plan and ringing back at once to cancel | 0 | Grand Theft Wiki, gta4.net |
+| A race for Brucie | 1 | gta.wiki alone, so it is not in `skills.toml` |
+
+What an outing brings with Brucie, Dwayne and Packie is not published, so their ways have no time. The activity scripts of the game would tell. The minutes of an outing are an estimate. *Confidence:
+community sources, not tried in the game.* When Roman cannot be reached comes from gta.wiki alone; both saves in
+which he is a friend agree. He is dead after the deal: mission number 91 is the deal and 92 the other way, for SGTA400
+has 92 done and Roman still a friend.
+
 ## Values that can be edited
 
 An edit is offered only where the save holds the value once, or where every other place
@@ -447,6 +512,7 @@ in the sections above.
 | Gang wars, drug wars, club management | both counters; the entry with the last one | yes |
 | Bike races, triathlons, base jumps | the bit or the word, their counters; the entry with the last one | yes |
 | Mission scores of The Ballad of Gay Tony | score and statistic | yes, as never scored |
+| Friendships | the liking in the friend's record, and nothing else; the special help is an item of its own and stays read-only | yes, as one point below |
 
 - The game's own percentage (statistics 0, 133 and 187) moves by the share of the entry.
 - A random character who is marked before the story brings them up is still brought up

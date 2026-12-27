@@ -597,6 +597,25 @@ items = { count = 10, id_format = "taxi-{:02}", name_format = "Taxi fare {n}" }
 state = { count_field = "stats.taxi_fares_completed", in_order = true }
 mark = { never = "which passengers were driven is kept in a place of the save that the editor does not know" }
 
+# How much a friend likes Niko. At 75 he offers his special help: the friend's record
+# holds that number. The 100% asks for the help of three of them, not for the number.
+# `skills.toml` says how to raise it.
+[[category]]
+id = "friendships"
+name = "Friendships"
+weight = 0
+when = { field = "header.globals_size", equals = 65055 }
+# Marking writes the number and nothing else: nobody has tried whether the game then
+# offers the special help too.
+mark = { done = 75, undone = 74 }
+item = [
+    { id = "friendship-roman", name = "Roman: friendship at 75%", state = { field = "friends.roman.liking", at_least = 75 } },
+    { id = "friendship-jacob", name = "Little Jacob: friendship at 75%", state = { field = "friends.jacob.liking", at_least = 75 } },
+    { id = "friendship-brucie", name = "Brucie: friendship at 75%", state = { field = "friends.brucie.liking", at_least = 75 } },
+    { id = "friendship-dwayne", name = "Dwayne: friendship at 75%", state = { field = "friends.dwayne.liking", at_least = 75 } },
+    { id = "friendship-packie", name = "Packie: friendship at 75%", state = { field = "friends.packie.liking", at_least = 75 } },
+]
+
 [[category]]
 id = "random_characters_met"
 name = "Random characters met"

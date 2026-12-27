@@ -13,10 +13,6 @@ pub(super) fn print_skills(opened: &OpenedChecklist, json: bool) -> Result<(), A
 {
     let report = opened.checklist.report(&ManualMarks::default());
     let skills = &report.skills;
-    if skills.is_empty()
-    {
-        return Err(AppError::Usage("the game's package does not say what can be trained in this game".to_string()));
-    }
     let next = train_next(skills, NEXT);
     if json
     {
@@ -28,6 +24,11 @@ pub(super) fn print_skills(opened: &OpenedChecklist, json: bool) -> Result<(), A
         }));
     }
     println!("save: {}", opened.place);
+    if skills.is_empty()
+    {
+        println!("there is nothing to train: the package names no skills for the game of this save");
+        return Ok(());
+    }
     let done = skills.iter().filter(|skill| return skill.is_done()).count();
     let left = skills.iter().filter_map(|skill| return skill.seconds_left).fold(0u64, u64::saturating_add);
     println!("skills at the maximum: {done} of {}; {} of training for the rest", skills.len(), time_in_words(left));

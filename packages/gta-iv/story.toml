@@ -120,6 +120,330 @@ items = [
     "tbogt_story_missions/tbogt-mission-132",
 ]
 
+# --------------
+# Who gives what
+# --------------
+
+# The one whose mark is on the map or who rings. The game's own list of contacts names most of them. Where it
+# files a mission under somebody else than the one who asks for it, the person here is the one who asks:
+# Crime and Punishment, The Master and the Molotov, Russian Revolution, That Special Someone, Undertaker,
+# Weekend at Florian's, and Buyer's Market. The choice before the end, A Dish Served Cold or If the Price is
+# Right, has nobody.
+
+# GTA IV. Elizabeta and Ray give work in The Lost and Damned too.
+[[person]]
+name = "Roman"
+items = [
+    "story_missions/mission-1", "story_missions/mission-2", "story_missions/mission-3",
+    "story_missions/mission-4", "story_missions/mission-5", "story_missions/mission-6",
+    "story_missions/mission-7", "story_missions/mission-22", "story_missions/mission-9",
+    "story_missions/mission-11", "story_missions/mission-12", "story_missions/mission-93", "taxi_jobs/*",
+    "friendships/friendship-roman",
+]
+
+[[person]]
+name = "Vlad"
+items = [
+    "story_missions/mission-15", "story_missions/mission-16", "story_missions/mission-17",
+    "story_missions/mission-18",
+]
+
+[[person]]
+name = "Michelle"
+items = ["story_missions/mission-96"]
+
+[[person]]
+name = "Little Jacob"
+items = [
+    "story_missions/mission-19", "story_missions/mission-20", "story_missions/mission-50094",
+    "drug_deliveries/*", "friend_activities/friend-jacob-*", "friend_abilities/ability-jacob",
+    "friendships/friendship-jacob",
+]
+
+[[person]]
+name = "Faustin"
+items = [
+    "story_missions/mission-23", "story_missions/mission-24", "story_missions/mission-25",
+    "story_missions/mission-26",
+]
+
+[[person]]
+name = "Dimitri"
+items = ["story_missions/mission-27", "story_missions/mission-28"]
+
+[[person]]
+name = "Manny"
+items = ["story_missions/mission-29", "story_missions/mission-30", "story_missions/mission-31"]
+
+[[person]]
+name = "Elizabeta"
+items = [
+    "story_missions/mission-32", "story_missions/mission-33", "story_missions/mission-34",
+    "story_missions/mission-35", "tlad_story_missions/tlad-mission-101",
+    "tlad_story_missions/tlad-mission-115", "tlad_story_missions/tlad-mission-116",
+    "tlad_story_missions/tlad-mission-117",
+]
+
+[[person]]
+name = "Brucie"
+items = [
+    "story_missions/mission-38", "story_missions/mission-39", "story_missions/mission-41",
+    "story_missions/mission-42", "races/*", "exotic_exports/*", "friend_activities/friend-brucie-*",
+    "friend_abilities/ability-brucie", "friendships/friendship-brucie",
+]
+
+[[person]]
+name = "Playboy X"
+items = ["story_missions/mission-45", "story_missions/mission-44", "story_missions/mission-46"]
+
+[[person]]
+name = "Dwayne"
+items = ["story_missions/mission-36", "story_missions/mission-37", "friendships/friendship-dwayne"]
+
+[[person]]
+name = "Francis"
+items = [
+    "story_missions/mission-47", "story_missions/mission-49", "story_missions/mission-50",
+    "story_missions/mission-51", "story_missions/mission-52",
+]
+
+[[person]]
+name = "United Liberty Paper"
+items = [
+    "story_missions/mission-54", "story_missions/mission-55", "story_missions/mission-56",
+    "story_missions/mission-57", "story_missions/mission-14",
+]
+
+[[person]]
+name = "Packie"
+items = [
+    "story_missions/mission-58", "story_missions/mission-59", "story_missions/mission-60",
+    "story_missions/mission-53", "friend_activities/friend-packie-*", "friend_abilities/ability-packie",
+    "friendships/friendship-packie",
+]
+
+[[person]]
+name = "Ray"
+items = [
+    "story_missions/mission-61", "story_missions/mission-62", "story_missions/mission-63",
+    "story_missions/mission-64", "story_missions/mission-65", "story_missions/mission-66",
+    "story_missions/mission-13", "tlad_story_missions/tlad-mission-118",
+    "tlad_story_missions/tlad-mission-119", "tlad_story_missions/tlad-mission-120",
+]
+
+[[person]]
+name = "Gerald"
+items = [
+    "story_missions/mission-67", "story_missions/mission-68", "story_missions/mission-70",
+    "story_missions/mission-71", "story_missions/mission-72",
+]
+
+[[person]]
+name = "Derrick"
+items = ["story_missions/mission-73", "story_missions/mission-74", "story_missions/mission-75"]
+
+[[person]]
+name = "Bernie"
+items = ["story_missions/mission-76", "story_missions/mission-77", "story_missions/mission-78"]
+
+[[person]]
+name = "Phil Bell"
+items = [
+    "story_missions/mission-82", "story_missions/mission-79", "story_missions/mission-81",
+    "story_missions/mission-83",
+]
+
+[[person]]
+name = "Pegorino"
+items = [
+    "story_missions/mission-84", "story_missions/mission-85", "story_missions/mission-86",
+    "story_missions/mission-87",
+]
+
+[[person]]
+name = "Gravelli"
+items = ["story_missions/mission-88", "story_missions/mission-89", "story_missions/mission-90"]
+
+[[person]]
+name = "Stevie"
+items = ["car_thefts/*"]
+
+[[person]]
+name = "The Fixer"
+items = ["assassinations/*"]
+
+# The strangers of GTA IV. Each gives nothing but the meetings with him or her.
+[[person]]
+name = "Brian Meech"
+items = ["random_characters/character-brian", "random_characters_met/character_met-brian"]
+
+[[person]]
+name = "Real Badman"
+items = ["random_characters/character-badman", "random_characters_met/character_met-badman"]
+
+[[person]]
+name = "Mel Toblowsky"
+items = ["random_characters/character-mel", "random_characters_met/character_met-mel"]
+
+[[person]]
+name = "Hossan Ramzy"
+items = ["random_characters/character-hossan", "random_characters_met/character_met-hossan"]
+
+[[person]]
+name = "Ilyena Faustin"
+items = ["random_characters/character-ilyena", "random_characters_met/character_met-ilyena"]
+
+[[person]]
+name = "Pathos"
+items = ["random_characters/character-pathos", "random_characters_met/character_met-pathos"]
+
+[[person]]
+name = "Sara"
+items = ["random_characters/character-sara", "random_characters_met/character_met-sara"]
+
+[[person]]
+name = "Marnie Allen"
+items = ["random_characters/character-marnie", "random_characters_met/character_met-marnie"]
+
+[[person]]
+name = "Eddie Low"
+items = ["random_characters/character-eddie", "random_characters_met/character_met-eddie"]
+
+[[person]]
+name = "Gracie Ancelotti"
+items = ["random_characters/character-gracie", "random_characters_met/character_met-gracie"]
+
+[[person]]
+name = "Jeff Harlingford"
+items = ["random_characters_met/character_met-jeff"]
+
+[[person]]
+name = "Ivan Bytchkov"
+items = ["random_characters_met/character_met-ivan"]
+
+[[person]]
+name = "Cherise Glover"
+items = ["random_characters_met/character_met-cherise"]
+
+[[person]]
+name = "Clarence Little"
+items = ["random_characters_met/character_met-clarence"]
+
+# The Lost and Damned
+[[person]]
+name = "Billy"
+items = [
+    "tlad_story_missions/tlad-mission-97", "tlad_story_missions/tlad-mission-98",
+    "tlad_story_missions/tlad-mission-99", "tlad_story_missions/tlad-mission-100",
+    "tlad_story_missions/tlad-mission-102",
+]
+
+[[person]]
+name = "Jim"
+items = [
+    "tlad_story_missions/tlad-mission-103", "tlad_story_missions/tlad-mission-104",
+    "tlad_story_missions/tlad-mission-106", "tlad_story_missions/tlad-mission-107",
+    "tlad_story_missions/tlad-mission-108",
+]
+
+[[person]]
+name = "Stubbs"
+items = [
+    "tlad_story_missions/tlad-mission-109", "tlad_story_missions/tlad-mission-110",
+    "tlad_story_missions/tlad-mission-112", "tlad_dirty_laundry/*",
+]
+
+[[person]]
+name = "Ashley"
+items = ["tlad_story_missions/tlad-mission-113", "tlad_story_missions/tlad-mission-114"]
+
+[[person]]
+name = "Angus"
+items = ["tlad_bike_thefts/*"]
+
+[[person]]
+name = "Terry and Clay"
+items = ["tlad_friend_activities/*", "tlad_friend_abilities/*"]
+
+[[person]]
+name = "Dave Grossman"
+items = ["tlad_random_characters/tlad-character-dave"]
+
+[[person]]
+name = "Malc"
+items = ["tlad_random_characters/tlad-character-malc"]
+
+# The Ballad of Gay Tony. A full score belongs to the one who gives the mission.
+[[person]]
+name = "Tony"
+items = [
+    "tbogt_story_missions/tbogt-mission-121", "tbogt_story_missions/tbogt-mission-122",
+    "tbogt_story_missions/tbogt-mission-123", "tbogt_story_missions/tbogt-mission-125",
+    "tbogt_story_missions/tbogt-mission-126", "tbogt_story_missions/tbogt-mission-127",
+    "tbogt_story_missions/tbogt-mission-128", "tbogt_story_missions/tbogt-mission-129",
+    "tbogt_story_missions/tbogt-mission-130", "tbogt_story_missions/tbogt-mission-131",
+    "tbogt_story_missions/tbogt-mission-132", "tbogt_full_scores/tbogt-score-121",
+    "tbogt_full_scores/tbogt-score-122", "tbogt_full_scores/tbogt-score-123",
+    "tbogt_full_scores/tbogt-score-124", "tbogt_full_scores/tbogt-score-125",
+    "tbogt_full_scores/tbogt-score-126", "tbogt_full_scores/tbogt-score-127",
+    "tbogt_full_scores/tbogt-score-128", "tbogt_full_scores/tbogt-score-129",
+    "tbogt_full_scores/tbogt-score-130", "tbogt_full_scores/tbogt-score-131",
+    "tbogt_full_scores/tbogt-score-132", "tbogt_club_management/*",
+]
+
+[[person]]
+name = "Mori"
+items = [
+    "tbogt_story_missions/tbogt-mission-133", "tbogt_story_missions/tbogt-mission-134",
+    "tbogt_story_missions/tbogt-mission-135", "tbogt_full_scores/tbogt-score-133",
+    "tbogt_full_scores/tbogt-score-134", "tbogt_full_scores/tbogt-score-135",
+]
+
+[[person]]
+name = "Yusuf"
+items = [
+    "tbogt_story_missions/tbogt-mission-137", "tbogt_story_missions/tbogt-mission-138",
+    "tbogt_story_missions/tbogt-mission-139", "tbogt_story_missions/tbogt-mission-140",
+    "tbogt_full_scores/tbogt-score-137", "tbogt_full_scores/tbogt-score-138",
+    "tbogt_full_scores/tbogt-score-139", "tbogt_full_scores/tbogt-score-140",
+]
+
+[[person]]
+name = "Armando and Henrique"
+items = [
+    "tbogt_story_missions/tbogt-mission-141", "tbogt_story_missions/tbogt-mission-142",
+    "tbogt_full_scores/tbogt-score-141", "tbogt_full_scores/tbogt-score-142", "tbogt_friend_activities/*",
+    "tbogt_drug_wars/*",
+]
+
+[[person]]
+name = "Luis' mother"
+items = ["tbogt_story_missions/tbogt-mission-143", "tbogt_full_scores/tbogt-score-143"]
+
+[[person]]
+name = "Bulgarin"
+items = [
+    "tbogt_story_missions/tbogt-mission-144", "tbogt_story_missions/tbogt-mission-145",
+    "tbogt_story_missions/tbogt-mission-146", "tbogt_full_scores/tbogt-score-144",
+    "tbogt_full_scores/tbogt-score-145", "tbogt_full_scores/tbogt-score-146",
+]
+
+[[person]]
+name = "Rocco"
+items = ["tbogt_story_missions/tbogt-mission-147", "tbogt_full_scores/tbogt-score-147"]
+
+[[person]]
+name = "Arnaud"
+items = ["tbogt_random_characters/tbogt-character-arnaud"]
+
+[[person]]
+name = "Daisie"
+items = ["tbogt_random_characters/tbogt-character-daisie"]
+
+[[person]]
+name = "Margot"
+items = ["tbogt_random_characters/tbogt-character-margot"]
+
 # ---------------------------------
 # What a save tells about the story
 # ---------------------------------
@@ -151,6 +475,13 @@ name = "Out of the Closet, first half"
 decided_in = ["story_missions/mission-41"]
 state = { field = "completion.missions[95].flags", bit = 3 }
 
+# The number of the last mission says which way Niko chose. Roman does not live through the deal.
+[[story_event]]
+id = "deal-chosen"
+name = "If the Price is Right was chosen"
+decided_in = ["story_missions/mission-91"]
+state = { array = "completion.missions", where = { field = "number", equals = 91 }, field = "flags", bit = 3 }
+
 [[story_event]]
 id = "blog-this-begun"
 name = "Blog This!, first part"
@@ -172,7 +503,12 @@ items = [
 in_order = true
 
 [[available]]
-items = ["story_missions/mission-4", "story_missions/mission-96"]
+items = ["story_missions/mission-4"]
+after = ["story_missions/mission-3"]
+reward = "Roman as a friend. He sends free taxis once he likes you enough"
+
+[[available]]
+items = ["story_missions/mission-96"]
 after = ["story_missions/mission-3"]
 
 [[available]]
@@ -194,7 +530,7 @@ after = ["story_missions/mission-16"]
 [[available]]
 items = ["story_missions/mission-18"]
 after = ["story_missions/mission-17"]
-note = "Help Ivan up at the end instead of letting him fall, or he can never be met again. He does not count for 100%."
+risk = "Help Ivan up at the end instead of letting him fall, or he can never be met again. He does not count for 100%"
 
 [[available]]
 items = ["story_missions/mission-7"]
@@ -215,14 +551,19 @@ after = ["story_missions/mission-22"]
 [[available]]
 items = ["story_missions/mission-20"]
 after = ["story_missions/mission-19", "story_missions/mission-23"]
-note = "Gives Little Jacob as a friend and his drug deliveries."
+reward = "Little Jacob as a friend, with his drug deliveries"
 
 [[available]]
 items = ["story_missions/mission-24"]
 after = ["story_missions/mission-23"]
 
 [[available]]
-items = ["story_missions/mission-9", "story_missions/mission-25"]
+items = ["story_missions/mission-9"]
+after = ["story_missions/mission-24"]
+reward = "Brucie's lists of cars to steal by email, the Exotic Exports"
+
+[[available]]
+items = ["story_missions/mission-25"]
 after = ["story_missions/mission-24"]
 
 [[available]]
@@ -232,6 +573,7 @@ after = ["story_missions/mission-25", "story_missions/mission-9"]
 [[available]]
 items = ["story_missions/mission-27"]
 after = ["story_missions/mission-26"]
+risk = "Little Jacob is away afterwards until Roman's Sorrow is done"
 
 [[available]]
 items = ["story_missions/mission-28"]
@@ -240,7 +582,8 @@ after = ["story_missions/mission-27", "story_missions/mission-20"]
 [[available]]
 items = ["story_missions/mission-11"]
 after = ["story_missions/mission-28"]
-note = "The first safehouse and the cab depot are gone after this mission. Neither counts for 100%."
+reward = "The safehouse in South Bohan"
+risk = "The first safehouse and the cab depot are gone afterwards. Neither counts for 100%"
 
 [[available]]
 items = ["story_missions/mission-38"]
@@ -262,7 +605,7 @@ in_order = true
 [[available]]
 items = ["story_missions/mission-33"]
 after = ["story_missions/mission-32"]
-note = "Opens the bridges to Algonquin."
+reward = "The bridges to Algonquin open"
 
 [[available]]
 items = ["story_missions/mission-41"]
@@ -272,6 +615,7 @@ note = "Brucie sends you to an internet cafe to arrange a date; the mission goes
 [[available]]
 items = ["story_missions/mission-42"]
 after = ["story_missions/mission-41"]
+reward = "Brucie as a friend, his races, and a Comet to keep"
 note = "Optional for the story, but Brucie's activities, the races and the car thefts need it."
 
 [[available]]
@@ -281,7 +625,7 @@ after = ["story_missions/mission-33"]
 [[available]]
 items = ["story_missions/mission-36"]
 after = ["story_missions/mission-45"]
-note = "Let Cherise go at the end, or she can never be met again. She does not count for 100%."
+risk = "Let Cherise go at the end, or she can never be met again. She does not count for 100%"
 
 [[available]]
 items = ["story_missions/mission-37"]
@@ -294,18 +638,21 @@ after = ["story_missions/mission-45"]
 [[available]]
 items = ["story_missions/mission-46"]
 after = ["story_missions/mission-44", "story_missions/mission-37"]
-note = "Optional for the story. Go for Playboy X: Dwayne stays a friend and you get the loft. The other way brings only money."
+reward = "Playboy X's loft and Dwayne as a friend, or 25,000 dollars"
+risk = "Go for Playboy X to get the loft and Dwayne. The other way brings only the money"
+note = "Optional for the story. Answer Dwayne's email kindly afterwards, or he does not become a friend."
 
 # The Puerto Rican Connection waits for the first half of Out of the Closet, not for the date itself.
 [[available]]
 items = ["story_missions/mission-31"]
 after = ["story_missions/mission-30", "story_missions/mission-33"]
 after_any = ["event/closet-begun", "story_missions/mission-41"]
+risk = "Little Jacob is away afterwards until The Snow Storm is done"
 
 [[available]]
 items = ["story_missions/mission-34"]
 after = ["story_missions/mission-31"]
-note = "Michelle can no longer be dated after this mission."
+risk = "Michelle can no longer be dated afterwards"
 
 [[available]]
 items = ["story_missions/mission-35"]
@@ -314,7 +661,8 @@ after = ["story_missions/mission-34"]
 [[available]]
 items = ["story_missions/mission-12"]
 after = ["story_missions/mission-35", "story_missions/mission-44"]
-note = "Gives the safehouse in Algonquin."
+call = "Mallorie rings when it opens"
+reward = "The safehouse in Middle Park East, Algonquin"
 
 [[available]]
 items = ["story_missions/mission-47"]
@@ -323,12 +671,13 @@ after = ["story_missions/mission-31"]
 [[available]]
 items = ["story_missions/mission-49"]
 after = ["story_missions/mission-47"]
+needs = ["A suit and smart shoes from Perseus"]
 note = "First apply for the job on the website of the law firm, then wait for the answer by email."
 
 [[available]]
 items = ["story_missions/mission-50"]
 after = ["story_missions/mission-49"]
-note = "Let Clarence go at the end, or he can never be met again. He does not count for 100%."
+risk = "Let Clarence go at the end, or he can never be met again. He does not count for 100%"
 
 [[available]]
 items = ["story_missions/mission-51"]
@@ -361,11 +710,14 @@ after = ["story_missions/mission-58"]
 [[available]]
 items = ["story_missions/mission-60"]
 after = ["story_missions/mission-59"]
-note = "Wear a suit and smart shoes from Perseus. Opens the bridges to Alderney."
+when = "From 6:00 to 19:00"
+needs = ["A suit and smart shoes from Perseus"]
+reward = "250,000 dollars, Packie as a friend, and the bridges to Alderney open"
 
 [[available]]
 items = ["story_missions/mission-61"]
 after = ["story_missions/mission-59"]
+reward = "The safehouse in Alderney, once Smackdown is done too"
 
 [[available]]
 items = [
@@ -379,8 +731,13 @@ after = ["story_missions/mission-61", "story_missions/mission-60"]
 in_order = true
 
 [[available]]
-items = ["story_missions/mission-67", "story_missions/mission-73"]
+items = ["story_missions/mission-67"]
 after = ["story_missions/mission-60"]
+
+[[available]]
+items = ["story_missions/mission-73"]
+after = ["story_missions/mission-60"]
+reward = "The safehouse in Alderney, once A Long Way to Fall is done too"
 
 [[available]]
 items = ["story_missions/mission-68"]
@@ -397,11 +754,16 @@ after = ["story_missions/mission-74"]
 [[available]]
 items = ["story_missions/mission-52"]
 after = ["story_missions/mission-51", "story_missions/mission-68", "story_missions/mission-75"]
-note = "Shoot Derrick, and Francis can be called later to get rid of a wanted level. Nothing in the checklist depends on it."
+reward = "Shoot Derrick: 10,000 dollars, or 20,000 if you ring Francis from the roof first"
+risk = "Shoot Francis, and there is no money and nobody to call off the police. Nothing in the checklist depends on it"
+note = "With Derrick dead, a call to Francis later clears up to three wanted stars."
 
 [[available]]
 items = ["story_missions/mission-53"]
 after = ["story_missions/mission-52"]
+call = "Packie rings"
+place = "The church in Suffolk, Algonquin"
+needs = ["A suit"]
 
 [[available]]
 items = ["story_missions/mission-70"]
@@ -410,19 +772,22 @@ after = ["story_missions/mission-68", "story_missions/mission-53"]
 [[available]]
 items = ["story_missions/mission-71"]
 after = ["story_missions/mission-70", "story_missions/mission-66", "story_missions/mission-44"]
+risk = "Packie is away afterwards until Diamonds are a Girl's Best Friend is done"
 
 [[available]]
 items = ["story_missions/mission-72"]
 after = ["story_missions/mission-71"]
+risk = "Once this and That Special Someone are both done, all friends are away until the story has ended"
 
 [[available]]
 items = ["story_missions/mission-13"]
 after = ["story_missions/mission-12", "story_missions/mission-65"]
+call = "Ray rings"
 
 [[available]]
 items = ["story_missions/mission-76"]
 after = ["story_missions/mission-13"]
-note = "Bernie does not wait between 22:00 and 4:00."
+when = "From 4:00 to 22:00"
 
 [[available]]
 items = ["story_missions/mission-77"]
@@ -431,7 +796,8 @@ after = ["story_missions/mission-76"]
 [[available]]
 items = ["story_missions/mission-78"]
 after = ["story_missions/mission-77"]
-note = "Can only be started between 5:45 and 18:45."
+when = "From 5:45 to 18:45"
+reward = "An Infernus to keep"
 
 [[available]]
 items = ["story_missions/mission-82"]
@@ -440,7 +806,7 @@ after = ["story_missions/mission-66"]
 [[available]]
 items = ["story_missions/mission-84"]
 after = ["story_missions/mission-82"]
-note = "Wear smart clothes and smart shoes."
+needs = ["Smart clothes and smart shoes"]
 
 [[available]]
 items = ["story_missions/mission-85"]
@@ -484,16 +850,17 @@ after = [
     "story_missions/mission-13", "story_missions/mission-57", "story_missions/mission-53",
     "story_missions/mission-78", "story_missions/mission-87", "story_missions/mission-90",
 ]
-note = "After this and Diamonds are a Girl's Best Friend, all friends are away until the story has ended."
+risk = "Once this and Diamonds are a Girl's Best Friend are both done, all friends are away until the story has ended"
 
 [[available]]
 items = ["story_missions/mission-91"]
 after = ["story_missions/mission-14", "story_missions/mission-72"]
-note = "Choose freely: both ways keep everything for 100%. Each costs Niko somebody close to him."
+risk = "Each way costs Niko somebody close to him. Choose freely: both keep everything for 100%"
 
 [[available]]
 items = ["story_missions/mission-93"]
 after = ["story_missions/mission-91"]
+needs = ["A suit"]
 
 [[available]]
 items = ["story_missions/mission-50094"]
@@ -511,33 +878,120 @@ after = ["story_missions/mission-93"]
 # alone. Packie is back only after the second of them, so for him the first is enough.
 
 [[available]]
-items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+items = ["friend_activities/friend-jacob-*", "friendships/friendship-jacob"]
 after = ["story_missions/mission-20"]
 until = ["story_missions/mission-27"]
-note = "Choose Activity or Job when you call him. His gun van needs his friendship at 75%."
+when = "From 13:00 to 4:00"
+call = "Ring Little Jacob and choose Activity"
 
 [[available]]
-items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+items = ["friend_abilities/ability-jacob"]
+after = ["story_missions/mission-20"]
+until = ["story_missions/mission-27"]
+needs = ["Little Jacob's friendship at 75%"]
+reward = "He brings guns in his car, cheaper than in a shop and also during a mission"
+
+[[available]]
+items = ["drug_deliveries/*"]
+after = ["story_missions/mission-20"]
+until = ["story_missions/mission-27"]
+call = "Ring Little Jacob and choose Job"
+place = "The car stands beside the Homebrew Cafe in Beechwood City"
+reward = "A Huntley Sport to keep for all ten"
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friendships/friendship-jacob"]
 after = ["story_missions/mission-11"]
 until = ["story_missions/mission-31"]
+when = "From 13:00 to 4:00"
+call = "Ring Little Jacob and choose Activity"
 note = "Little Jacob is away after The Puerto Rican Connection until The Snow Storm is done."
 
 [[available]]
-items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+items = ["friend_abilities/ability-jacob"]
+after = ["story_missions/mission-11"]
+until = ["story_missions/mission-31"]
+needs = ["Little Jacob's friendship at 75%"]
+reward = "He brings guns in his car, cheaper than in a shop and also during a mission"
+note = "Little Jacob is away after The Puerto Rican Connection until The Snow Storm is done."
+
+[[available]]
+items = ["drug_deliveries/*"]
+after = ["story_missions/mission-11"]
+until = ["story_missions/mission-31"]
+call = "Ring Little Jacob and choose Job"
+place = "The car stands beside the Homebrew Cafe in Beechwood City"
+reward = "A Huntley Sport to keep for all ten"
+note = "Little Jacob is away after The Puerto Rican Connection until The Snow Storm is done."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friendships/friendship-jacob"]
 after = ["story_missions/mission-34"]
 until = ["story_missions/mission-14"]
+when = "From 13:00 to 4:00"
+call = "Ring Little Jacob and choose Activity"
 note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
-items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+items = ["friend_abilities/ability-jacob"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-14"]
+needs = ["Little Jacob's friendship at 75%"]
+reward = "He brings guns in his car, cheaper than in a shop and also during a mission"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["drug_deliveries/*"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-14"]
+call = "Ring Little Jacob and choose Job"
+place = "The car stands beside the Homebrew Cafe in Beechwood City"
+reward = "A Huntley Sport to keep for all ten"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friendships/friendship-jacob"]
 after = ["story_missions/mission-34"]
 until = ["story_missions/mission-72"]
+when = "From 13:00 to 4:00"
+call = "Ring Little Jacob and choose Activity"
 note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
-items = ["friend_activities/friend-jacob-*", "friend_abilities/ability-jacob", "drug_deliveries/*"]
+items = ["friend_abilities/ability-jacob"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-72"]
+needs = ["Little Jacob's friendship at 75%"]
+reward = "He brings guns in his car, cheaper than in a shop and also during a mission"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["drug_deliveries/*"]
+after = ["story_missions/mission-34"]
+until = ["story_missions/mission-72"]
+call = "Ring Little Jacob and choose Job"
+place = "The car stands beside the Homebrew Cafe in Beechwood City"
+reward = "A Huntley Sport to keep for all ten"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friend_activities/friend-jacob-*", "friendships/friendship-jacob"]
 after = ["story_missions/mission-50094"]
-note = "Choose Activity or Job when you call him. His gun van needs his friendship at 75%."
+when = "From 13:00 to 4:00"
+call = "Ring Little Jacob and choose Activity"
+
+[[available]]
+items = ["friend_abilities/ability-jacob"]
+after = ["story_missions/mission-50094"]
+needs = ["Little Jacob's friendship at 75%"]
+reward = "He brings guns in his car, cheaper than in a shop and also during a mission"
+
+[[available]]
+items = ["drug_deliveries/*"]
+after = ["story_missions/mission-50094"]
+call = "Ring Little Jacob and choose Job"
+place = "The car stands beside the Homebrew Cafe in Beechwood City"
+reward = "A Huntley Sport to keep for all ten"
 
 # No. 1 is optional, so it stands again in the rules for the time after the story.
 
@@ -545,61 +999,186 @@ note = "Choose Activity or Job when you call him. His gun van needs his friendsh
 items = [
     "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
     "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
-    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+    "friend_activities/friend-brucie-strip_club", "friendships/friendship-brucie",
 ]
 after = ["story_missions/mission-42"]
 until = ["story_missions/mission-14"]
-note = "His helicopter taxi needs his friendship at 75%."
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friend_abilities/ability-brucie"]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-14"]
+needs = ["Brucie's friendship at 75%"]
+reward = "He flies you across the city in his helicopter"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
 items = [
     "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
     "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
-    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+    "friend_activities/friend-brucie-strip_club", "friendships/friendship-brucie",
 ]
 after = ["story_missions/mission-42"]
 until = ["story_missions/mission-72"]
-note = "His helicopter taxi needs his friendship at 75%."
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friend_abilities/ability-brucie"]
+after = ["story_missions/mission-42"]
+until = ["story_missions/mission-72"]
+needs = ["Brucie's friendship at 75%"]
+reward = "He flies you across the city in his helicopter"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
 items = [
     "friend_activities/friend-brucie-bowling", "friend_activities/friend-brucie-drinking",
     "friend_activities/friend-brucie-eating", "friend_activities/friend-brucie-show",
-    "friend_activities/friend-brucie-strip_club", "friend_abilities/ability-brucie",
+    "friend_activities/friend-brucie-strip_club", "friendships/friendship-brucie",
 ]
 after = ["story_missions/mission-42", "story_missions/mission-50094"]
-note = "His helicopter taxi needs his friendship at 75%."
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
+
+[[available]]
+items = ["friend_abilities/ability-brucie"]
+after = ["story_missions/mission-42", "story_missions/mission-50094"]
+needs = ["Brucie's friendship at 75%"]
+reward = "He flies you across the city in his helicopter"
 
 [[available]]
 items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-14"]
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
 items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-72"]
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
 
 [[available]]
 items = ["friend_activities/friend-brucie-boating", "friend_activities/friend-brucie-helicopter"]
 after = ["story_missions/mission-42", "story_missions/mission-50094"]
+when = "From 7:00 to 1:00"
+call = "Ring Brucie and choose Activity"
 
 [[available]]
-items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+items = ["friend_activities/friend-packie-*", "friendships/friendship-packie"]
 after = ["story_missions/mission-60"]
 until = ["story_missions/mission-71"]
-note = "His car bombs need his friendship at 75%."
+when = "From 15:00 to 6:00"
+call = "Ring Packie and choose Activity"
 
 [[available]]
-items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+items = ["friend_abilities/ability-packie"]
+after = ["story_missions/mission-60"]
+until = ["story_missions/mission-71"]
+needs = ["Packie's friendship at 75%"]
+reward = "He brings a bomb for a car, set off with the phone"
+
+[[available]]
+items = ["friend_activities/friend-packie-*", "friendships/friendship-packie"]
 after = ["story_missions/mission-72"]
 until = ["story_missions/mission-14"]
-note = "His car bombs need his friendship at 75%."
+when = "From 15:00 to 6:00"
+call = "Ring Packie and choose Activity"
 
 [[available]]
-items = ["friend_activities/friend-packie-*", "friend_abilities/ability-packie"]
+items = ["friend_abilities/ability-packie"]
+after = ["story_missions/mission-72"]
+until = ["story_missions/mission-14"]
+needs = ["Packie's friendship at 75%"]
+reward = "He brings a bomb for a car, set off with the phone"
+
+[[available]]
+items = ["friend_activities/friend-packie-*", "friendships/friendship-packie"]
 after = ["story_missions/mission-50094"]
-note = "His car bombs need his friendship at 75%."
+when = "From 15:00 to 6:00"
+call = "Ring Packie and choose Activity"
+
+[[available]]
+items = ["friend_abilities/ability-packie"]
+after = ["story_missions/mission-50094"]
+needs = ["Packie's friendship at 75%"]
+reward = "He brings a bomb for a car, set off with the phone"
+
+# Roman and Dwayne have no activities in the checklist, only their friendship. Roman is out of reach after Uncle
+# Vlad, and again when he is kidnapped: Mallorie rings once Hostile Negotiation can begin, so two tables end with
+# the two missions it waits for. After the deal he is gone.
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-4"]
+until = ["story_missions/mission-7"]
+call = "Ring Roman and choose Activity, at any hour"
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-23"]
+until = ["story_missions/mission-35"]
+call = "Ring Roman and choose Activity, at any hour"
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-23"]
+until = ["story_missions/mission-44"]
+call = "Ring Roman and choose Activity, at any hour"
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-12"]
+until = ["story_missions/mission-14"]
+call = "Ring Roman and choose Activity, at any hour"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-12"]
+until = ["story_missions/mission-72"]
+call = "Ring Roman and choose Activity, at any hour"
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friendships/friendship-roman"]
+after = ["story_missions/mission-50094"]
+until = ["event/deal-chosen"]
+call = "Ring Roman and choose Activity, at any hour"
+
+[[available]]
+items = ["friendships/friendship-dwayne"]
+after = ["story_missions/mission-46"]
+until = ["story_missions/mission-14"]
+when = "From 11:00 to 3:00"
+call = "Ring Dwayne and choose Activity"
+needs = ["Dwayne spared in The Holland Play", "A kind answer to his email"]
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friendships/friendship-dwayne"]
+after = ["story_missions/mission-46"]
+until = ["story_missions/mission-72"]
+when = "From 11:00 to 3:00"
+call = "Ring Dwayne and choose Activity"
+needs = ["Dwayne spared in The Holland Play", "A kind answer to his email"]
+note = "He is away once That Special Someone and Diamonds are a Girl's Best Friend are both done, until the story has ended."
+
+[[available]]
+items = ["friendships/friendship-dwayne"]
+after = ["story_missions/mission-46", "story_missions/mission-50094"]
+when = "From 11:00 to 3:00"
+call = "Ring Dwayne and choose Activity"
+needs = ["Dwayne spared in The Holland Play", "A kind answer to his email"]
 
 # Brucie's races, by the island they start on. They rest with him in the last missions.
 
@@ -607,42 +1186,63 @@ note = "His car bombs need his friendship at 75%."
 items = ["races/race-south_broker", "races/race-airport_run", "races/race-dukes_boulevard"]
 after = ["story_missions/mission-42"]
 until = ["story_missions/mission-14"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-south_broker", "races/race-airport_run", "races/race-dukes_boulevard"]
 after = ["story_missions/mission-42"]
 until = ["story_missions/mission-72"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-south_algonquin", "races/race-star_junction", "races/race-road_to_bohan"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-14"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-south_algonquin", "races/race-star_junction", "races/race-road_to_bohan"]
 after = ["story_missions/mission-42", "story_missions/mission-33"]
 until = ["story_missions/mission-72"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-north_alderney", "races/race-elevated", "races/race-south_alderney"]
 after = ["story_missions/mission-42", "story_missions/mission-60"]
 until = ["story_missions/mission-14"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/race-north_alderney", "races/race-elevated", "races/race-south_alderney"]
 after = ["story_missions/mission-42", "story_missions/mission-60"]
 until = ["story_missions/mission-72"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 [[available]]
 items = ["races/*"]
 after = ["story_missions/mission-42", "story_missions/mission-50094"]
-note = "Call Brucie and choose Race. He offers the races of the island you are on."
+call = "Ring Brucie and choose Race"
+needs = ["A car of your own"]
+reward = "500 dollars for each win"
+note = "He offers the races of the island you are on."
 
 # ------------------------
 # GTA IV: work on the side
@@ -651,17 +1251,34 @@ note = "Call Brucie and choose Race. He offers the races of the island you are o
 [[available]]
 items = ["exotic_exports/*"]
 after = ["story_missions/mission-9"]
+place = "Bring them to his lockup in East Hook, Broker"
+reward = "Up to 1,000 dollars a car, less when it is damaged"
 note = "Brucie sends a list of cars by email: read it at an internet cafe."
 
 [[available]]
 items = ["car_thefts/*"]
 after = ["story_missions/mission-42", "story_missions/mission-73", "story_missions/mission-61"]
-note = "Stevie asks for the cars in text messages, one at a time. Do not leave the phone in sleep mode."
+call = "Stevie sends a text message for each car, one at a time"
+place = "Bring them to his garage in Chase Point, Bohan"
+reward = "Cash for each car. After all thirty he buys any car you bring"
+risk = "Do not leave the phone in sleep mode, or his messages may never come"
 
 [[available]]
-items = ["assassinations/*"]
+items = [
+    "assassinations/assassination-1", "assassinations/assassination-2", "assassinations/assassination-3",
+    "assassinations/assassination-4", "assassinations/assassination-5", "assassinations/assassination-7",
+    "assassinations/assassination-8", "assassinations/assassination-9",
+]
 after = ["story_missions/mission-82"]
-note = "Use the payphone in Alderney that is marked on the map."
+call = "Phil Bell rings when they open"
+place = "The payphone in Port Tudor, Alderney, marked on the map"
+
+[[available]]
+items = ["assassinations/assassination-6"]
+after = ["story_missions/mission-82"]
+call = "Phil Bell rings when they open"
+place = "The payphone in Port Tudor, Alderney, marked on the map"
+reward = "Pick up 10,000 dollars in a bag on the walkway between the towers"
 
 [[available]]
 items = ["taxi_jobs/*"]
@@ -675,27 +1292,39 @@ note = "Too slow a drive fails the fare, though no time is shown. They do not co
 [[available]]
 items = ["vigilante/*"]
 after = ["story_missions/mission-22"]
-note = "Stop in a police car, open the computer and choose the current crimes."
+needs = ["A police car"]
+note = "Stop in it, open the computer and choose the current crimes."
 
 # The first ten are in Broker, Dukes and Bohan, the next ten in Algonquin, the last ten in Alderney.
 [[available]]
 items = ["most_wanted/most_wanted-0*"]
 after = ["story_missions/mission-22"]
-note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+needs = ["A police car"]
+note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 [[available]]
 items = ["most_wanted/most_wanted-1*"]
 after = ["story_missions/mission-33"]
-note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+needs = ["A police car"]
+note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 [[available]]
 items = ["most_wanted/most_wanted-2*"]
 after = ["story_missions/mission-60"]
-note = "Stop in a police car and open the computer. It only lists the targets of the island you are on."
+needs = ["A police car"]
+note = "Stop in it and open the computer. It only lists the targets of the island you are on."
 
 # Pool, bowling, darts and QUB3D need nothing from the story.
 [[available]]
-items = ["minigames/*"]
+items = ["minigames/pool", "minigames/darts"]
+
+[[available]]
+items = ["minigames/bowling"]
+note = "Play a full game: the short one does not count."
+
+[[available]]
+items = ["minigames/qub3d"]
+note = "Score more than 10,950 points, then end the game."
 
 # -------------------------
 # GTA IV: random characters
@@ -725,12 +1354,15 @@ items = [
 after = ["story_missions/mission-31"]
 
 [[available]]
-items = [
-    "random_characters/character-pathos", "random_characters_met/character_met-pathos",
-    "random_characters/character-sara", "random_characters_met/character_met-sara",
-]
+items = ["random_characters/character-pathos", "random_characters_met/character_met-pathos"]
 after = ["story_missions/mission-31"]
 note = "Two meetings, some time apart."
+
+[[available]]
+items = ["random_characters/character-sara", "random_characters_met/character_met-sara"]
+after = ["story_missions/mission-31"]
+needs = ["500 dollars for the second meeting"]
+note = "Two meetings, some time apart. One of them is only at night."
 
 [[available]]
 items = ["random_characters_met/character_met-jeff"]
@@ -740,12 +1372,14 @@ note = "Do not hurt the woman in the first meeting if you want to see how it goe
 [[available]]
 items = ["random_characters/character-marnie", "random_characters_met/character_met-marnie"]
 after = ["story_missions/mission-60"]
-note = "Two meetings, some time apart. Carry some cash."
+needs = ["500 dollars"]
+note = "Two meetings, some time apart."
 
 [[available]]
 items = ["random_characters/character-eddie", "random_characters_met/character_met-eddie"]
 after = ["story_missions/mission-60"]
-note = "Two meetings, only between 20:00 and 4:00."
+when = "From 20:00 to 4:00"
+note = "Two meetings."
 
 [[available]]
 items = ["random_characters/character-gracie", "random_characters_met/character_met-gracie"]
@@ -757,19 +1391,19 @@ note = "She turns up some time after the mission."
 items = ["random_characters_met/character_met-ivan"]
 after = ["story_missions/mission-60"]
 until = ["event/ivan-gone"]
-note = "Only if you helped him up in Ivan the Not So Terrible."
+needs = ["Ivan helped up in Ivan the Not So Terrible"]
 
 [[available]]
 items = ["random_characters_met/character_met-cherise"]
 after = ["story_missions/mission-46"]
 until = ["event/cherise-gone"]
-note = "Only if you let her go in Ruff Rider."
+needs = ["Cherise let go in Ruff Rider"]
 
 [[available]]
 items = ["random_characters_met/character_met-clarence"]
 after = ["story_missions/mission-52"]
 until = ["event/clarence-gone"]
-note = "Only if you let him go in Holland Nights."
+needs = ["Clarence let go in Holland Nights"]
 
 # -------------------------------
 # GTA IV: pigeons and stunt jumps
@@ -779,13 +1413,21 @@ note = "Only if you let him go in Holland Nights."
 
 [[available]]
 items = [
-    "pigeons/pigeon-00*", "pigeons/pigeon-01*", "pigeons/pigeon-02*", "pigeons/pigeon-030",
+    "pigeons/pigeon-00*", "pigeons/pigeon-01*", "pigeons/pigeon-021", "pigeons/pigeon-022",
+    "pigeons/pigeon-023", "pigeons/pigeon-024", "pigeons/pigeon-025", "pigeons/pigeon-026",
+    "pigeons/pigeon-027", "pigeons/pigeon-028", "pigeons/pigeon-029", "pigeons/pigeon-030",
     "pigeons/pigeon-031", "pigeons/pigeon-032", "pigeons/pigeon-033", "pigeons/pigeon-034",
     "pigeons/pigeon-048", "pigeons/pigeon-094", "pigeons/pigeon-095", "pigeons/pigeon-098",
     "pigeons/pigeon-10*", "pigeons/pigeon-11*", "pigeons/pigeon-12*", "pigeons/pigeon-130",
     "pigeons/pigeon-131", "pigeons/pigeon-142", "pigeons/pigeon-196", "pigeons/pigeon-197",
     "pigeons/pigeon-198", "pigeons/pigeon-199",
 ]
+reward = "An Annihilator helicopter on a roof in Star Junction for all 200"
+
+[[available]]
+items = ["pigeons/pigeon-020"]
+reward = "An Annihilator helicopter on a roof in Star Junction for all 200"
+risk = "It is on the airfield, where police hunt you with four stars"
 
 [[available]]
 items = [
@@ -794,16 +1436,27 @@ items = [
     "pigeons/pigeon-043", "pigeons/pigeon-044", "pigeons/pigeon-045", "pigeons/pigeon-046",
     "pigeons/pigeon-047", "pigeons/pigeon-049", "pigeons/pigeon-05*", "pigeons/pigeon-060",
     "pigeons/pigeon-061", "pigeons/pigeon-062", "pigeons/pigeon-063", "pigeons/pigeon-069",
-    "pigeons/pigeon-093", "pigeons/pigeon-096", "pigeons/pigeon-097", "pigeons/pigeon-099",
-    "pigeons/pigeon-132", "pigeons/pigeon-133", "pigeons/pigeon-134", "pigeons/pigeon-135",
-    "pigeons/pigeon-136", "pigeons/pigeon-137", "pigeons/pigeon-138", "pigeons/pigeon-139",
-    "pigeons/pigeon-140", "pigeons/pigeon-141", "pigeons/pigeon-143", "pigeons/pigeon-144",
-    "pigeons/pigeon-145", "pigeons/pigeon-146", "pigeons/pigeon-147", "pigeons/pigeon-148",
-    "pigeons/pigeon-149", "pigeons/pigeon-15*", "pigeons/pigeon-160", "pigeons/pigeon-161",
-    "pigeons/pigeon-162", "pigeons/pigeon-163", "pigeons/pigeon-164", "pigeons/pigeon-165",
-    "pigeons/pigeon-166", "pigeons/pigeon-167", "pigeons/pigeon-194",
+    "pigeons/pigeon-093", "pigeons/pigeon-096", "pigeons/pigeon-099", "pigeons/pigeon-132",
+    "pigeons/pigeon-133", "pigeons/pigeon-134", "pigeons/pigeon-135", "pigeons/pigeon-136",
+    "pigeons/pigeon-137", "pigeons/pigeon-138", "pigeons/pigeon-139", "pigeons/pigeon-140",
+    "pigeons/pigeon-141", "pigeons/pigeon-143", "pigeons/pigeon-144", "pigeons/pigeon-145",
+    "pigeons/pigeon-146", "pigeons/pigeon-147", "pigeons/pigeon-148", "pigeons/pigeon-149",
+    "pigeons/pigeon-15*", "pigeons/pigeon-160", "pigeons/pigeon-161", "pigeons/pigeon-162",
+    "pigeons/pigeon-194",
 ]
 after = ["story_missions/mission-33"]
+reward = "An Annihilator helicopter on a roof in Star Junction for all 200"
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-33" }
+
+[[available]]
+items = [
+    "pigeons/pigeon-097", "pigeons/pigeon-163", "pigeons/pigeon-164", "pigeons/pigeon-165",
+    "pigeons/pigeon-166", "pigeons/pigeon-167",
+]
+after = ["story_missions/mission-33"]
+needs = ["A boat or a helicopter to Happiness Island"]
+reward = "An Annihilator helicopter on a roof in Star Junction for all 200"
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-33" }
 
 [[available]]
 items = [
@@ -814,6 +1467,8 @@ items = [
     "pigeons/pigeon-192", "pigeons/pigeon-193", "pigeons/pigeon-195",
 ]
 after = ["story_missions/mission-60"]
+reward = "An Annihilator helicopter on a roof in Star Junction for all 200"
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-60" }
 
 [[available]]
 items = [
@@ -829,11 +1484,22 @@ items = [
 items = [
     "unique_stunt_jumps/stunt_jump-01", "unique_stunt_jumps/stunt_jump-04", "unique_stunt_jumps/stunt_jump-15",
     "unique_stunt_jumps/stunt_jump-18", "unique_stunt_jumps/stunt_jump-21", "unique_stunt_jumps/stunt_jump-25",
-    "unique_stunt_jumps/stunt_jump-30", "unique_stunt_jumps/stunt_jump-32", "unique_stunt_jumps/stunt_jump-33",
-    "unique_stunt_jumps/stunt_jump-35", "unique_stunt_jumps/stunt_jump-37", "unique_stunt_jumps/stunt_jump-38",
-    "unique_stunt_jumps/stunt_jump-40", "unique_stunt_jumps/stunt_jump-43", "unique_stunt_jumps/stunt_jump-47",
+    "unique_stunt_jumps/stunt_jump-30", "unique_stunt_jumps/stunt_jump-33", "unique_stunt_jumps/stunt_jump-35",
+    "unique_stunt_jumps/stunt_jump-37", "unique_stunt_jumps/stunt_jump-38", "unique_stunt_jumps/stunt_jump-40",
 ]
 after = ["story_missions/mission-33"]
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-33" }
+
+[[available]]
+items = ["unique_stunt_jumps/stunt_jump-32", "unique_stunt_jumps/stunt_jump-43"]
+after = ["story_missions/mission-33"]
+needs = ["A boat"]
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-33" }
+
+[[available]]
+items = ["unique_stunt_jumps/stunt_jump-47"]
+after = ["story_missions/mission-33"]
+risk = "It is in the grounds of the Civilization Committee, where police hunt you with four stars"
 
 [[available]]
 items = [
@@ -845,6 +1511,7 @@ items = [
     "unique_stunt_jumps/stunt_jump-41", "unique_stunt_jumps/stunt_jump-44", "unique_stunt_jumps/stunt_jump-46",
 ]
 after = ["story_missions/mission-60"]
+risk = { text = "Police hunt you here with six stars", until = "story_missions/mission-60" }
 
 # -------------------
 # The Lost and Damned
@@ -898,7 +1565,8 @@ after = ["tlad_story_missions/tlad-mission-106"]
 [[available]]
 items = ["tlad_story_missions/tlad-mission-108"]
 after = ["tlad_story_missions/tlad-mission-107"]
-note = "Let Brian go at the end if you want to meet him again. He is not part of the checklist."
+reward = "Brian's house in Tudor as a second safehouse"
+risk = "Let Brian go at the end if you want to meet him again. He is not part of the checklist"
 
 [[available]]
 items = [
@@ -922,18 +1590,19 @@ after = [
 ]
 
 [[available]]
-items = [
-    "tlad_story_missions/tlad-mission-119",
-    "tlad_story_missions/tlad-mission-120",
-    "tlad_story_missions/tlad-mission-112",
-]
+items = ["tlad_story_missions/tlad-mission-119", "tlad_story_missions/tlad-mission-120"]
 after = ["tlad_story_missions/tlad-mission-118", "tlad_story_missions/tlad-mission-114"]
 in_order = true
 
 [[available]]
+items = ["tlad_story_missions/tlad-mission-112"]
+after = ["tlad_story_missions/tlad-mission-120"]
+risk = "The clubhouse is gone afterwards. Brian's house stays as a safehouse"
+
+[[available]]
 items = ["tlad_friend_activities/*"]
 after = ["tlad_story_missions/tlad-mission-97"]
-note = "Call Terry or Clay and choose Activity."
+call = "Ring Terry or Clay and choose Activity"
 
 [[available]]
 items = ["tlad_friend_abilities/*"]
@@ -942,21 +1611,27 @@ after = ["tlad_story_missions/tlad-mission-106"]
 [[available]]
 items = ["tlad_bike_races/*"]
 after = ["tlad_story_missions/tlad-mission-103"]
+needs = ["A bike"]
+reward = "A Hakuchou bike at your safehouses for all twelve"
 
 [[available]]
 items = ["tlad_gang_wars/*"]
 after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
-note = "Start one at a gang war mark on the map."
+place = "At a gang war mark on the map"
+needs = ["A bike"]
+reward = "A new weapon at your safehouses after 10, 20, 30, 40 and 50 wins"
+note = "25 wins are enough for 100%."
 
 [[available]]
 items = ["tlad_bike_thefts/*"]
 after = ["tlad_story_missions/tlad-mission-104", "tlad_story_missions/tlad-mission-109"]
-note = "Call Angus for the next bike."
+call = "Ring Angus and choose Job"
+reward = "A Bati 800 bike at your safehouses for all ten"
 
 [[available]]
 items = ["tlad_dirty_laundry/*"]
 after = ["tlad_story_missions/tlad-mission-110"]
-note = "Call Stubbs and choose Job."
+call = "Ring Stubbs and choose Job"
 
 [[available]]
 items = ["tlad_random_characters/tlad-character-dave"]
@@ -965,10 +1640,15 @@ after = ["tlad_story_missions/tlad-mission-102"]
 [[available]]
 items = ["tlad_random_characters/tlad-character-malc"]
 after = ["tlad_story_missions/tlad-mission-117"]
-note = "Carry some cash. He comes back a second time with a race."
+needs = ["Some cash"]
+note = "He comes back a second time with a race."
 
 [[available]]
-items = ["tlad_minigames/*", "tlad_seagulls/*", "tlad_unique_stunt_jumps/*"]
+items = ["tlad_minigames/*", "tlad_unique_stunt_jumps/*"]
+
+[[available]]
+items = ["tlad_seagulls/*"]
+reward = "An Innovation bike at your safehouse for all 50"
 
 # ----------------------
 # The Ballad of Gay Tony
@@ -1078,7 +1758,7 @@ after = [
     "tbogt_story_missions/tbogt-mission-130", "tbogt_story_missions/tbogt-mission-135",
     "tbogt_story_missions/tbogt-mission-146",
 ]
-note = "Both clubs close after this mission until the story has ended: dance, drink and manage before it or after the end."
+risk = "Both clubs close afterwards until the story has ended: dance, drink and manage before it or after the end"
 
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-147"]
@@ -1090,6 +1770,7 @@ after = [
 [[available]]
 items = ["tbogt_story_missions/tbogt-mission-132"]
 after = ["tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-mission-147"]
+reward = "A Buzzard helicopter at the helipad on the West River, and every mission can be played again"
 
 # The two clubs are closed from Ladies Half Price until the story has ended.
 
@@ -1097,22 +1778,42 @@ after = ["tbogt_story_missions/tbogt-mission-131", "tbogt_story_missions/tbogt-m
 items = ["tbogt_club_management/*"]
 after = ["tbogt_story_missions/tbogt-mission-122", "tbogt_story_missions/tbogt-mission-123"]
 until = ["tbogt_story_missions/tbogt-mission-131"]
-note = "Go to Maisonette 9 between 21:00 and 5:00, watch the guests and do the errand that follows."
+when = "From 21:00 to 5:00"
+place = "Maisonette 9"
+note = "Watch the guests and do the errand that follows."
 
 [[available]]
 items = ["tbogt_club_management/*"]
 after = ["tbogt_story_missions/tbogt-mission-132"]
-note = "Go to Maisonette 9 between 21:00 and 5:00, watch the guests and do the errand that follows."
+when = "From 21:00 to 5:00"
+place = "Maisonette 9"
+note = "Watch the guests and do the errand that follows."
 
 [[available]]
-items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
+items = ["tbogt_minigames/tbogt-champagne"]
 until = ["tbogt_story_missions/tbogt-mission-131"]
-note = "In the two clubs, at night."
+when = "At night"
+place = "The clubs Maisonette 9 and Hercules"
 
 [[available]]
-items = ["tbogt_minigames/tbogt-champagne", "tbogt_minigames/tbogt-dancing"]
+items = ["tbogt_minigames/tbogt-dancing"]
+until = ["tbogt_story_missions/tbogt-mission-131"]
+when = "At night"
+place = "The clubs Maisonette 9 and Hercules"
+note = "Dance well once in each of the two."
+
+[[available]]
+items = ["tbogt_minigames/tbogt-champagne"]
 after = ["tbogt_story_missions/tbogt-mission-132"]
-note = "In the two clubs, at night."
+when = "At night"
+place = "The clubs Maisonette 9 and Hercules"
+
+[[available]]
+items = ["tbogt_minigames/tbogt-dancing"]
+after = ["tbogt_story_missions/tbogt-mission-132"]
+when = "At night"
+place = "The clubs Maisonette 9 and Hercules"
+note = "Dance well once in each of the two."
 
 [[available]]
 items = ["tbogt_minigames/tbogt-pool", "tbogt_minigames/tbogt-darts", "tbogt_minigames/tbogt-air_hockey"]
@@ -1124,6 +1825,7 @@ after = ["tbogt_story_missions/tbogt-mission-123"]
 [[available]]
 items = ["tbogt_minigames/tbogt-cage_fighting"]
 after = ["tbogt_story_missions/tbogt-mission-143"]
+note = "Win all six rounds in a row, three fighters in each."
 
 [[available]]
 items = [
@@ -1135,12 +1837,12 @@ items = [
     "tbogt_friend_activities/tbogt-armando_and_henrique-strip_club",
 ]
 after = ["tbogt_story_missions/tbogt-mission-121"]
-note = "Call Armando or Henrique and choose Activity."
+call = "Ring Armando or Henrique and choose Activity"
 
 [[available]]
 items = ["tbogt_friend_activities/tbogt-armando_and_henrique-golf"]
 after = ["tbogt_story_missions/tbogt-mission-123"]
-note = "Call Armando or Henrique and choose Activity."
+call = "Ring Armando or Henrique and choose Activity"
 
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-arnaud"]
@@ -1153,21 +1855,32 @@ after = ["tbogt_story_missions/tbogt-mission-127"]
 [[available]]
 items = ["tbogt_random_characters/tbogt-character-daisie"]
 after = ["tbogt_story_missions/tbogt-mission-142"]
+when = "At night"
+place = "Maisonette 9, by the bar"
+note = "She does not turn up every night."
 
 [[available]]
 items = ["tbogt_drug_wars/*"]
 after = ["tbogt_story_missions/tbogt-mission-141"]
+place = "At a pill mark on the map"
+reward = "A new weapon in your flat after 10, 20, 30, 40 and 50 wins"
+note = "25 wins are enough for 100%."
 
 [[available]]
 items = ["tbogt_base_jumps/*"]
 after = ["tbogt_story_missions/tbogt-mission-138"]
+reward = "A parachute in your flat for all fifteen"
 
 [[available]]
 items = ["tbogt_triathlons/*"]
 after = ["tbogt_story_missions/tbogt-mission-134"]
 
 [[available]]
-items = ["tbogt_seagulls/*", "tbogt_unique_stunt_jumps/*"]
+items = ["tbogt_seagulls/*"]
+reward = "An APC at Yusuf's building site for all 50, once For the Man Who Has Everything is done"
+
+[[available]]
+items = ["tbogt_unique_stunt_jumps/*"]
 
 # A mission can be finished with the full score when it is played, and again from the phone when the story has
 # ended. In between it cannot be repeated.

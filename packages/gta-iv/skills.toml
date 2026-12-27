@@ -1,0 +1,73 @@
+# How Niko raises his friendships, for the tasks under the checklist.
+#
+# A friendship is the number behind "like" in the statistics, 0 to 100, and begins at 50. At 75 a friend of Niko
+# offers his special help; the friend's own record in the save holds that 75, the same for all five.
+#
+# What an outing brings is written down for two friends only, by players who watched the statistics: 20 points
+# for three stops with Little Jacob, and for Roman 8 for a strip club, 7 for Burger Shot, 5 for a bar and 4 for
+# darts. The other ways have no time, because nobody has published their numbers. An outing of 12 to 13 minutes is an
+# estimate. The sources are in docs/formats/gta-iv-save.md.
+#
+# Left out on purpose:
+# - respect: it is a number of its own that opens nothing;
+# - the points for a race of Brucie, which only one source has;
+# - the friends of the two episodes: no level of theirs brings anything.
+
+[[skill]]
+item = "friendships/friendship-roman"
+group = "Niko's friends"
+good_for = "free rides in his taxis"
+
+[[skill.way]]
+do = "Take him out, with three stops before you drive him home"
+place = "a strip club, a Burger Shot and a bar, which he likes best"
+note = "Ring him at any hour. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+gain = 20
+each = "outing with three stops"
+a_minute = 0.08
+
+[[skill]]
+item = "friendships/friendship-jacob"
+group = "Niko's friends"
+good_for = "guns sold from his car, cheaper than in a shop"
+wanted = [{ level = 75, item = "friend_abilities/ability-jacob" }]
+
+[[skill.way]]
+do = "Take him out, with three stops before you drive him home"
+place = "a Cluckin' Bell, a bar and a strip club, or darts and pool"
+note = "Ring him from 13:00 to 4:00. Each of his ten drug deliveries brings a point as well. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+gain = 20
+each = "outing with three stops"
+a_minute = 0.08
+
+[[skill]]
+item = "friendships/friendship-brucie"
+group = "Niko's friends"
+good_for = "rides in his helicopter"
+wanted = [{ level = 75, item = "friend_abilities/ability-brucie" }]
+
+[[skill.way]]
+do = "Take him out, with three stops before you drive him home"
+place = "bowling, an expensive bar and the Superstar Cafe, or his boat and helicopter trips"
+note = "Ring him from 7:00 to 1:00. Boats and helicopters are open after Blow Your Cover. He does not like fast food. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+
+[[skill]]
+item = "friendships/friendship-dwayne"
+group = "Niko's friends"
+good_for = "two armed men who come to help you"
+
+[[skill.way]]
+do = "Take him out, with three stops before you drive him home"
+place = "a Cluckin' Bell, a bar, bowling or a strip club"
+note = "Ring him from 11:00 to 3:00. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."
+
+[[skill]]
+item = "friendships/friendship-packie"
+group = "Niko's friends"
+good_for = "a bomb for a car, set off with the phone"
+wanted = [{ level = 75, item = "friend_abilities/ability-packie" }]
+
+[[skill.way]]
+do = "Take him out, with three stops before you drive him home"
+place = "a bar, bowling, darts and pool"
+note = "Ring him from 15:00 to 6:00. He never goes out to eat. Coming late costs 5 points, leaving him behind 10. To get out of a plan of his, say yes, then ring back at once and cancel."

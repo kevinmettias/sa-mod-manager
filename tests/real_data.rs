@@ -195,12 +195,16 @@ impl Checked<'_>
     #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
     fn assert_skills_hold(&self)
     {
-        for skill in self.progress["skills"].as_array().into_iter().flatten()
+        let skills: Vec<&Value> = self.progress["skills"].as_array().into_iter().flatten().collect();
+        // A friend who is not there yet has no level.
+        let has_level = skills.iter().any(|skill| return skill["level"].is_number());
+        assert!(skills.is_empty() || has_level, "{}: {skills:?}", self.save.display());
+        for skill in skills
         {
             let (level, max) = (skill["level"].as_f64(), skill["max"].as_f64());
             let is_done = level.zip(max).map(|(level, max)| return level >= max);
             let goes_on = !skill["now"].is_null() || !skill["later"].is_null();
-            assert!(is_done.is_some_and(|is_done| return is_done || goes_on), "{}: {skill}", self.save.display());
+            assert!(is_done == Some(true) || goes_on, "{}: {skill}", self.save.display());
         }
     }
 
