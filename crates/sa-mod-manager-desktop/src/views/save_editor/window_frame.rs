@@ -2,13 +2,14 @@
 //! what the user has to know before going on.
 
 use eframe::egui::{self, Align, Layout, Margin, Sense, Stroke, vec2};
-use super::super::super::window::{SaveEditorState, SaveEditorTab};
+use super::super::super::window::{SaveEditorState, SaveEditorTab, SaveTitle};
 use super::super::chips::choice;
 use super::super::icons::{ICON_SIDE, Icon, Weight, labeled_button};
 use super::super::page_parts::{notice, notice_with, text_field, titled_card, told};
 use super::super::sheet::{Mark, SHEET_MARGIN, Sheet, sheet_strip};
 use super::super::local_datetime;
 use super::compare_tab::save_editor_compare_tab;
+use super::named_values::save_editor_named_values;
 use super::save_bar::{changes, save_editor_save_bar, save_editor_warnings};
 use super::{
     SaveEditorAction, save_editor_controls, save_editor_new_address, save_editor_preset, save_editor_raw_tab, save_editor_rows,
@@ -30,11 +31,16 @@ pub(super) fn window_id() -> egui::Id
 pub(in crate::views) fn save_editor_draw_window(
     ctx: &egui::Context,
     editor: &mut SaveEditorState,
+    title: Option<&SaveTitle>,
     open_window: &mut bool,
     action: &mut Option<SaveEditorAction>,
 )
 {
-    let place = editor.loaded.as_ref().map_or_else(|| return "No save is open".to_string(), |loaded| return loaded.place.describe());
+    let place = editor.loaded.as_ref().map_or_else(|| return "No save is open".to_string(), |loaded| {
+        let known = title.map(|title| return [title.line(), title.played.clone()]).unwrap_or_default();
+        let parts: Vec<String> = known.into_iter().flatten().chain([loaded.place.describe()]).collect();
+        return parts.join("  ·  ");
+    });
     let sheet = Sheet {
         id: window_id(),
         mark: Mark::Icon(Icon::Edit),
@@ -68,6 +74,11 @@ pub(in crate::views) fn save_editor_draw_window(
         {
             SaveEditorTab::Raw => save_editor_raw_tab(&mut page, editor),
             SaveEditorTab::Compare => save_editor_compare_tab(&mut page, editor, action),
+            SaveEditorTab::Named =>
+            {
+                save_editor_preset(&mut page, editor, action);
+                save_editor_named_values(&mut page, editor);
+            }
             SaveEditorTab::Fields =>
             {
                 save_editor_preset(&mut page, editor, action);
@@ -124,10 +135,15 @@ fn nothing_open(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
 fn strip(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Option<SaveEditorAction>)
 {
     let fields = editor.loaded.as_ref().map(|loaded| return loaded.rows.len());
+    let is_named = editor.loaded.as_ref().is_some_and(|loaded| return !loaded.sheet.groups.is_empty());
     sheet_strip(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            choice(ui, &mut editor.tab, SaveEditorTab::Fields, "Fields", fields);
+            if is_named
+            {
+                choice(ui, &mut editor.tab, SaveEditorTab::Named, "Main", None).on_hover_text("What most people look for in a save");
+            }
+            choice(ui, &mut editor.tab, SaveEditorTab::Fields, "All fields", fields);
             choice(ui, &mut editor.tab, SaveEditorTab::Compare, "Compare", None);
             choice(ui, &mut editor.tab, SaveEditorTab::Raw, "Bytes", None);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| save_editor_save_bar(ui, editor, action));
@@ -210,7 +226,7 @@ fn waiting_save(ui: &mut egui::Ui, editor: &mut SaveEditorState, action: &mut Op
         return;
     };
     // With all of them taken back it still asks: they can be done again.
-    let count = editor.edits.len();
+    let count = editor.review.count;
     let place = waiting.place.describe();
     let (question, answer) = match count
     {

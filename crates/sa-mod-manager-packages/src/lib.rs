@@ -14,6 +14,7 @@ pub mod published_names;
 pub mod raw_view;
 pub mod save_layout;
 pub mod save_matching;
+pub mod save_sheet;
 pub mod strategies;
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support;

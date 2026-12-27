@@ -15,17 +15,31 @@ pub(super) fn review_edits(review: &mut EditReview, loaded: &SaveEditorLoaded, e
     {
         return;
     }
-    *review = EditReview { revision: Some(edits.revision()), ..EditReview::default() };
+    *review = EditReview {
+        revision: Some(edits.revision()),
+        count: loaded.count(edits.iter().map(|(address, _)| return address)),
+        ..EditReview::default()
+    };
     for (address, value) in edits.iter()
     {
         if let Some(problem) = value_problem(loaded, address, value)
         {
             review.problems.insert(address.to_string(), problem);
+            add_once(&mut review.refused, loaded.called(address));
         }
         if loaded.row(address).is_some_and(|row| return row.is_unproven)
         {
-            review.unproven.push(address.to_string());
+            add_once(&mut review.unproven, loaded.called(address));
         }
+    }
+}
+
+/// Fields that go along with each other have one name.
+fn add_once(names: &mut Vec<String>, name: String)
+{
+    if !names.contains(&name)
+    {
+        names.push(name);
     }
 }
 

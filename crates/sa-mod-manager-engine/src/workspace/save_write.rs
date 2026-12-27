@@ -2,7 +2,7 @@
 //! edit in place replaces only the bytes that were read, after a verified backup.
 
 use crate::prelude::{AppError, Path, fs, sha256_file, write_bytes_atomic};
-use crate::reporting::containing_directory;
+use crate::capabilities::save_sheet::sheet_of_package;
 use super::content_identity::sha256_bytes;
 use super::save_editing::running_session::running_session_error;
 use super::save_session::is_in_play;
@@ -161,12 +161,23 @@ impl<'a> OpenedSave<'a>
 /// How many addresses the reason of an edit names.
 const NAMED_EDITS: usize = 4;
 
-/// Why a save set has a revision that an edit made: the values it set.
-pub(crate) fn edit_reason<'e>(addresses: impl Iterator<Item = &'e str>) -> String
+/// Why a save set has a revision that an edit made: the values it set, by the
+/// names the save's `package` has for them.
+pub(crate) fn edit_reason<'e>(package: Option<&str>, addresses: impl Iterator<Item = &'e str>) -> String
 {
-    let addresses: Vec<&str> = addresses.collect();
-    let named = addresses.iter().take(NAMED_EDITS).copied().collect::<Vec<_>>().join(", ");
-    let more = addresses.len().saturating_sub(NAMED_EDITS);
+    // Without the names the addresses tell it, too.
+    let sheet = package.and_then(|package| return sheet_of_package(package).ok().flatten()).unwrap_or_default();
+    let mut names: Vec<String> = Vec::new();
+    for address in addresses
+    {
+        let name = sheet.called(address).unwrap_or_else(|| return address.to_string());
+        if !names.contains(&name)
+        {
+            names.push(name);
+        }
+    }
+    let named = names.iter().take(NAMED_EDITS).map(String::as_str).collect::<Vec<_>>().join(", ");
+    let more = names.len().saturating_sub(NAMED_EDITS);
     return if more == 0 { format!("edited: {named}") } else { format!("edited: {named} and {more} more") };
 }
 
@@ -232,8 +243,8 @@ mod tests
     #[test]
     fn the_reason_of_an_edit_names_a_few_values()
     {
-        assert_eq!(edit_reason(["player.cash"].into_iter()), "edited: player.cash");
-        assert_eq!(edit_reason(["a", "b", "c", "d", "e", "f"].into_iter()), "edited: a, b, c, d and 2 more");
+        assert_eq!(edit_reason(None, ["player.cash"].into_iter()), "edited: player.cash");
+        assert_eq!(edit_reason(None, ["a", "b", "c", "d", "e", "f"].into_iter()), "edited: a, b, c, d and 2 more");
     }
 
     #[test]

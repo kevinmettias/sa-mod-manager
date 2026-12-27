@@ -205,6 +205,20 @@ impl Checked<'_>
         }
     }
 
+    /// The values a player looks for are there, and what stands for a name in
+    /// the save has one.
+    #[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+    fn assert_values_have_names(&self)
+    {
+        let (save, game) = (self.save.display().to_string(), self.game_root.display().to_string());
+        let read = self.scratch.command(self.game_root, &["saves", "values", &save, "--game", &game]);
+        let values = read["groups"].as_array().expect("groups").iter().flat_map(|group| return group["values"].as_array().expect("values"));
+        let fields: Vec<&Value> = values.flat_map(|value| return value["fields"].as_array().expect("fields")).collect();
+        assert!(fields.len() > 10, "{save}: only {} values", fields.len());
+        let unnamed: Vec<&&Value> = fields.iter().filter(|field| return field["names"].is_array() && field["called"].is_null()).collect();
+        assert!(unnamed.is_empty(), "{save}: {unnamed:?}");
+    }
+
     /// The done items of a category are as many as the game itself counted.
     fn assert_done_equals(&self, category: &str, counter: &str)
     {
@@ -432,6 +446,7 @@ fn check_saves(game: &str, is_save: impl Fn(&str) -> bool, check: impl Fn(&Check
             read.assert_figures_add_up();
             read.assert_story_holds();
             read.assert_skills_hold();
+            read.assert_values_have_names();
             check(&read);
             // Up to a hundred runs of the program, so one save stands for all with its checklist.
             if marked.insert(read.category_ids())

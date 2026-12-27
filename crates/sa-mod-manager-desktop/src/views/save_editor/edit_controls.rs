@@ -2,7 +2,7 @@
 //! one's own, and what to list.
 
 use eframe::egui::{self, Align, Layout};
-use super::super::super::window::{SaveEditorRow, SaveEditorState, StagedEdits};
+use super::super::super::window::{SaveEditorState, SaveEditorTab};
 use super::super::icons::{Icon, Weight, icon_toggle, labeled_button};
 use super::super::page_parts::{picker, text_field};
 use super::super::search_field::search_field;
@@ -37,7 +37,7 @@ pub(in crate::views) fn save_editor_controls(ui: &mut egui::Ui, editor: &mut Sav
             switch_line(ui, &mut editor.only_editable, "Only what can be changed");
             ui.add_space(4.0);
         }
-        let changed = match editor.edits.len()
+        let changed = match editor.review.count
         {
             0 => "Only my changes".to_string(),
             count => format!("Only my changes ({count})"),
@@ -125,13 +125,22 @@ pub(in crate::views) fn save_editor_preset(
         return;
     };
     let has_addresses = loaded.package.is_none();
+    let (tab, named_search) = (editor.tab, &mut editor.named_search);
+    let mut line_end = |ui: &mut egui::Ui| match tab
+    {
+        SaveEditorTab::Fields if has_addresses => address_toggle(ui),
+        SaveEditorTab::Named =>
+        {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                return search_field(ui, named_search, SEARCH_WIDTH, ["Search this page", "Part of a name, such as a weapon. Escape empties it"]);
+            });
+        }
+        _ => {}
+    };
     let presets = &loaded.presets;
     if presets.is_empty()
     {
-        if has_addresses
-        {
-            ui.horizontal(address_toggle);
-        }
+        ui.horizontal(line_end);
         return;
     }
     let edits = &editor.edits;
@@ -170,10 +179,7 @@ pub(in crate::views) fn save_editor_preset(
         {
             *action = chosen.map(|(index, _)| return SaveEditorAction::StagePreset(index));
         }
-        if has_addresses
-        {
-            address_toggle(ui);
-        }
+        line_end(ui);
     });
     let Some((_, preset)) = chosen else
     {
@@ -188,9 +194,4 @@ pub(in crate::views) fn save_editor_preset(
         let color = colors(ui).warning;
         ui.add(egui::Label::new(egui::RichText::new(notice).size(theme::SMALL_SIZE).color(color)).wrap()).on_hover_text(unproven.join("\n"));
     }
-}
-
-pub(in crate::views) fn save_editor_stage_value(edits: &mut StagedEdits, row: &SaveEditorRow, value: &str)
-{
-    edits.change(&row.address, (value != row.value).then(|| return value.to_string()));
 }

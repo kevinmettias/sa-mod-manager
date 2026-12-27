@@ -1,5 +1,6 @@
 //! The edits staged in the Save Editor, and the steps that can be undone.
 
+use super::SaveEditorRow;
 use std::collections::BTreeMap;
 
 /// How many steps can be undone.
@@ -53,6 +54,7 @@ impl StagedEdits
         return self.values.contains_key(address);
     }
 
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize
     {
         return self.values.len();
@@ -89,31 +91,57 @@ impl StagedEdits
         return self.open.as_ref().is_some_and(|open| return open.address == address);
     }
 
-    /// Stage a value for one field, or its own value again with `None`. Until
-    /// [`Self::close_step`], further changes of the same field join this step.
+    /// [`Self::change_with`] for a field that changes alone.
+    #[cfg(test)]
     pub(crate) fn change(&mut self, address: &str, value: Option<String>)
     {
-        let before = self.values.get(address).cloned();
-        if before == value
+        self.change_with(address, value, Vec::new());
+    }
+
+    /// Have a field hold `value`, and those that go `along` with it.
+    pub(crate) fn hold(&mut self, row: &SaveEditorRow, along: &[&SaveEditorRow], value: &str)
+    {
+        let along = along.iter().map(|other| return (other.address.clone(), other.staged(value))).collect();
+        self.change_with(&row.address, row.staged(value), along);
+    }
+
+    /// Give a field back the value the save has, and those that go `along` with
+    /// it, as a step of its own.
+    pub(crate) fn take_back(&mut self, row: &SaveEditorRow, along: &[&SaveEditorRow])
+    {
+        self.close_step();
+        self.change_with(&row.address, None, along.iter().map(|other| return (other.address.clone(), None)).collect());
+        self.close_step();
+    }
+
+    /// Stage a value for one field, or its own value again with `None`, and for
+    /// those that change `along`. Until [`Self::close_step`], further changes of
+    /// the same field join this step.
+    pub(crate) fn change_with(&mut self, address: &str, value: Option<String>, along: Vec<(String, Option<String>)>)
+    {
+        if self.values.get(address) == value.as_ref()
         {
             return;
         }
         let joins = self.open.as_ref().is_some_and(|open| return open.has_step && open.address == address);
-        self.put(address, value.clone());
         self.undone.clear();
-        let before = match self.done.pop_if(|_| return joins)
+        let joined = self.done.pop_if(|_| return joins).map(|step| return step.changes).unwrap_or_default();
+        let mut changes = Vec::new();
+        for (address, after) in std::iter::once((address.to_string(), value)).chain(along)
         {
-            Some(step) => step.changes.into_iter().next().and_then(|change| return change.before),
-            None => before,
-        };
-        let has_step = before != value;
+            let now = self.values.get(&address).cloned();
+            let before = joined.iter().find(|change| return change.address == address).map_or(now, |change| return change.before.clone());
+            self.put(&address, after.clone());
+            if before != after
+            {
+                changes.push(StagedChange { address, before, after });
+            }
+        }
+        let has_step = !changes.is_empty();
         self.open = Some(OpenField { address: address.to_string(), has_step });
         if has_step
         {
-            self.keep(StagedStep {
-                label: address.to_string(),
-                changes: vec![StagedChange { address: address.to_string(), before, after: value }],
-            });
+            self.keep(StagedStep { label: address.to_string(), changes });
         }
     }
 
@@ -247,6 +275,25 @@ mod tests
     fn some(value: &str) -> Option<String>
     {
         return Some(value.to_string());
+    }
+
+    #[test]
+    fn fields_that_change_together_are_one_step()
+    {
+        let mut edits = StagedEdits::default();
+        for typed in ["1", "12"]
+        {
+            edits.change_with("money", some(typed), vec![("shown_money".to_string(), some(typed))]);
+        }
+        assert_eq!(staged(&edits), [("money", "12"), ("shown_money", "12")]);
+        assert_eq!(edits.undo().as_deref(), Some("money"));
+        assert!(edits.is_empty());
+        edits.redo();
+        assert_eq!(edits.len(), 2);
+        edits.change_with("money", None, vec![("shown_money".to_string(), None)]);
+        assert!(edits.is_empty(), "both have the save's own value again");
+        edits.undo();
+        assert_eq!(edits.len(), 2);
     }
 
     #[test]

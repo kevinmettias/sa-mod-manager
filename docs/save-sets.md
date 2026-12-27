@@ -456,6 +456,8 @@ fields until the next write.
 
 - `saves dump <file> [--block N] [--hex] [--json]` — complete typed state and block table.
 - `saves get <file> <address> [--json]` — read one field.
+- `saves values [file] [--json]` — what a player looks for, by name and with the address of each. Without a
+  file: the save the active profile goes on from.
 - `saves patch <file> --set address=value ...` — default writes **in place after
   a verified backup** under the manager's `save-editor-backups` directory;
   `--output <new>` writes a derived file and leaves the source untouched. The
@@ -485,7 +487,8 @@ damage as good), the file changed after it was read (the game saved meanwhile),
 or the output file already exists.
 
 The Saves tab's **Save editor** window (or **Edit** on a slot row) loads a save
-into a searchable, block-filtered field tree with typed widgets, stages edits
+on a page with the values most people look for, by name, and into a searchable, block-filtered field tree
+with typed widgets. It stages edits
 that can be undone and redone, takes a written edit back with **Put the save back**, stages presets, compares with another save and takes
 its values over, and writes either in place (backup) or to a copy. Writes always re-parse and verify the checksum and every edited value
 before reporting success.

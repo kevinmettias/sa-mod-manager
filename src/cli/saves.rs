@@ -21,6 +21,7 @@ mod layout;
 mod mark;
 mod undo;
 mod raw;
+mod values;
 #[cfg(test)]
 mod layout_tests;
 
@@ -70,6 +71,10 @@ pub(super) fn handle_saves_command(arguments: Vec<String>) -> Result<(), AppErro
         if first == "get"
         {
             return handle_save_get_command(arguments.into_iter().skip(1).collect());
+        }
+        if first == "values"
+        {
+            return self::values::handle_save_values_command(arguments.into_iter().skip(1).collect());
         }
         if first == "patch"
         {

@@ -378,7 +378,7 @@ fn the_save_of_a_set_is_edited_and_marked_as_revisions_that_can_be_gone_back_to(
     let (edited, active) = set.revisions();
     assert_eq!((edited.len(), edited.last()), (2, Some(&active)), "the edit is a revision the set goes on from");
     let answer = set.json(&["saves", "undo", "--json"]);
-    assert_eq!(answer["taken_back"], "edited: player.cash");
+    assert_eq!(answer["taken_back"], "edited: Cash");
     assert_eq!(set.revisions().0.len(), 3, "nothing is lost by it");
     let nothing_left = run_failing_with_env(&set.game, &["saves", "undo"], &set.environment());
     assert!(String::from_utf8_lossy(&nothing_left.stderr).contains("nothing to take back"));
@@ -566,6 +566,43 @@ fn skills_are_set_as_tasks_with_a_way_to_train_and_a_time()
     assert!(told.contains(&format!("train next 1: {name}")) && told.contains(what), "{told}");
     let refused = run_failing_with_env(&root, &["progress", &save, "--skills", "--now"], &env);
     assert!(String::from_utf8_lossy(&refused.stderr).contains("--skills goes with --json alone"));
+    fs::remove_dir_all(&root).expect("remove the fixture");
+}
+
+/// The fields of the groups `saves values --json` prints.
+#[allow(clippy::indexing_slicing)]
+fn named_fields(read: &serde_json::Value) -> Vec<&serde_json::Value>
+{
+    let values = read["groups"].as_array().expect("the groups").iter().flat_map(|group| return group["values"].as_array().expect("values"));
+    return values.flat_map(|value| return value["fields"].as_array().expect("fields")).collect();
+}
+
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn what_a_player_looks_for_is_told_by_name_with_the_address_to_change_it()
+{
+    let root = temp_root("values-by-name");
+    let save = root.join("progress_fixture.b");
+    fs::copy(repo_fixture(&["packages", "gta-sa", "fixtures", "progress_fixture.b"]), &save).expect("copy the sample save");
+    let (save, packages) = (save.display().to_string(), repo_packages().display().to_string());
+    let changed = root.join("changed.bbsave").display().to_string();
+    let config = root.join("manager-config.json").display().to_string();
+    let env = [("SA_MOD_MANAGER_PACKAGE_ROOTS", packages.as_str()), ("SA_MOD_MANAGER_CONFIG", config.as_str())];
+    let run = |arguments: &[&str]| return String::from_utf8_lossy(&run_with_env(&root, arguments, &env).stdout).into_owned();
+
+    // The reader of this game cannot list this sample, so its layout tells what it can.
+    let read: serde_json::Value = serde_json::from_str(&run(&["saves", "values", &save, "--json"])).expect("the command prints JSON");
+    let hour = named_fields(&read).into_iter().find(|field| return field["address"] == "header.hour").expect("the hour").clone();
+    assert_eq!((hour["value"].as_str(), hour["limits"][1].as_f64()), (Some("0"), Some(23.0)));
+
+    let sample = repo_fixture(&["packages", "saints-row-2", "fixtures", "sample.bbsave"]).display().to_string();
+    let read: serde_json::Value = serde_json::from_str(&run(&["saves", "values", &sample, "--json"])).expect("the command prints JSON");
+    let first = named_fields(&read).into_iter().next().expect("the first value").clone();
+    let address = first["address"].as_str().expect("its address");
+    run(&["saves", "patch", &sample, "--set", &format!("{address}=5120.00"), "--output", &changed]);
+    let told = run(&["saves", "values", &changed]);
+    let line = told.lines().find(|line| return line.ends_with(address)).unwrap_or_else(|| panic!("no cash in {told}"));
+    assert!(line.trim_start().starts_with("Cash") && line.contains("5120.00 $"), "{line}");
     fs::remove_dir_all(&root).expect("remove the fixture");
 }
 

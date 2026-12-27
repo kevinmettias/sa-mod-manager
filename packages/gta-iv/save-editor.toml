@@ -1,0 +1,291 @@
+# What a player looks for in a save of GTA IV and its two episodes, by the names of the game.
+#
+# Sources of the names:
+# - weapons: `save-layout.toml`, which names each number; the words are those of the
+#   "Kills with ..." statistics and weapon names in american.gxt of the game and of each
+#   episode, and slot and most rounds agree with their WeaponInfo.xml;
+# - friends: `save-layout.toml`; "like" and "respect" are the statistics "Roman like" and
+#   "Roman respect" in american.gxt.
+#
+# Three facts read from GTAIV.exe (the one the manager runs, 2026-12-27):
+# - The save's shown money is the counter on the screen. Each frame it moves toward the
+#   money (0x8D2AC7), so the money is the one that counts. Writing both only saves the
+#   counting; a save made while it counts has two numbers.
+# - The health bar is what is above 100, out of the highest health minus 100 (0x5C94DD).
+# - The highest health is set to 200 again in the same function (0x8D2BA3), so it has no
+#   entry here: a change would not last. The highest armour is kept (0x9E5EA2).
+#
+# Weapons and friends that a save does not have leave the page by themselves.
+
+[[group]]
+name = "Player"
+
+[[group.value]]
+name = "Money"
+unit = "$"
+field = "player.money"
+also = ["player.display_money"]
+
+[[group.value]]
+name = "Health"
+note = "The bar is full at 200 and empty at 100."
+field = "player.health"
+min = 101
+max = 200
+
+[[group.value]]
+name = "Armour"
+note = "100 is a full bar."
+field = "player.armor"
+
+[[group.value]]
+name = "Highest armour"
+note = "The most that body armour can give; 100 is normal."
+field = "player.max_armor"
+
+# The most rounds are `ammomax` in WeaponInfo.xml.
+[[group]]
+name = "Ammo"
+note = "For the weapons you carry. 65,535 rounds never run out, the reward for 100%."
+
+[[group.value]]
+name = "Pistol"
+field = "player.ammo.pistol"
+min = 1
+max = 1500
+
+[[group.value]]
+name = "Combat pistol"
+field = "player.ammo.combat_pistol"
+min = 1
+max = 1500
+
+[[group.value]]
+name = "Automatic 9mm"
+field = "player.ammo.automatic_9mm"
+min = 1
+max = 1200
+
+[[group.value]]
+name = "Pistol .44"
+field = "player.ammo.pistol_44"
+min = 1
+max = 1500
+
+[[group.value]]
+name = "Pump shotgun"
+field = "player.ammo.pump_shotgun"
+min = 1
+max = 80
+
+[[group.value]]
+name = "Combat shotgun"
+field = "player.ammo.combat_shotgun"
+min = 1
+max = 80
+
+[[group.value]]
+name = "Sawn-off shotgun"
+field = "player.ammo.sawn_off_shotgun"
+min = 1
+max = 160
+
+[[group.value]]
+name = "Assault shotgun"
+field = "player.ammo.assault_shotgun"
+min = 1
+max = 250
+
+[[group.value]]
+name = "Automatic shotgun"
+field = "player.ammo.automatic_shotgun"
+min = 1
+max = 250
+
+[[group.value]]
+name = "Explosive shotgun"
+field = "player.ammo.explosive_shotgun"
+min = 1
+max = 600
+
+[[group.value]]
+name = "Micro SMG"
+field = "player.ammo.micro_smg"
+min = 1
+max = 1200
+
+[[group.value]]
+name = "SMG"
+field = "player.ammo.smg"
+min = 1
+max = 1200
+
+[[group.value]]
+name = "Assault SMG"
+field = "player.ammo.assault_smg"
+min = 1
+max = 1200
+
+[[group.value]]
+name = "Gold SMG"
+field = "player.ammo.gold_smg"
+min = 1
+max = 1200
+
+[[group.value]]
+name = "Assault rifle"
+field = "player.ammo.assault_rifle"
+min = 1
+max = 600
+
+[[group.value]]
+name = "Carbine rifle"
+field = "player.ammo.carbine_rifle"
+min = 1
+max = 600
+
+[[group.value]]
+name = "Advanced MG"
+field = "player.ammo.advanced_mg"
+min = 1
+max = 600
+
+[[group.value]]
+name = "Combat sniper"
+field = "player.ammo.combat_sniper"
+min = 1
+max = 50
+
+[[group.value]]
+name = "Sniper rifle"
+field = "player.ammo.sniper_rifle"
+min = 1
+max = 50
+
+[[group.value]]
+name = "Advanced sniper"
+field = "player.ammo.advanced_sniper"
+min = 1
+max = 50
+
+[[group.value]]
+name = "RPG"
+field = "player.ammo.rocket_launcher"
+min = 1
+max = 8
+
+[[group.value]]
+name = "Grenade launcher"
+field = "player.ammo.grenade_launcher"
+min = 1
+max = 20
+
+[[group.value]]
+name = "Grenades"
+field = "player.ammo.grenades"
+min = 1
+max = 25
+
+[[group.value]]
+name = "Molotovs"
+field = "player.ammo.molotovs"
+min = 1
+max = 25
+
+[[group.value]]
+name = "Pipe bombs"
+field = "player.ammo.pipe_bombs"
+min = 1
+max = 25
+
+[[group.value]]
+name = "Sticky bombs"
+field = "player.ammo.sticky_bombs"
+min = 1
+max = 25
+
+[[group]]
+name = "Friends"
+note = "From 0 to 100. A friend is listed once you can call him."
+columns = ["Likes you", "Respects you"]
+
+[[group.value]]
+name = "Roman"
+fields = ["friends.roman.liking", "friends.roman.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Little Jacob"
+fields = ["friends.jacob.liking", "friends.jacob.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Brucie"
+fields = ["friends.brucie.liking", "friends.brucie.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Packie"
+fields = ["friends.packie.liking", "friends.packie.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Dwayne"
+fields = ["friends.dwayne.liking", "friends.dwayne.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Terry"
+fields = ["friends.terry.liking", "friends.terry.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Clay"
+fields = ["friends.clay.liking", "friends.clay.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Jim"
+fields = ["friends.jim.liking", "friends.jim.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Armando"
+fields = ["friends.armando.liking", "friends.armando.respect"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Henrique"
+fields = ["friends.henrique.liking", "friends.henrique.respect"]
+min = 0
+max = 100
+
+# The minute and the wanted level can only be read; the layout says why.
+[[group]]
+name = "Time and police"
+
+[[group.value]]
+name = "Hour"
+note = "The hour of the day the game goes on at."
+field = "simple_vars.hour"
+min = 0
+max = 23
+
+[[group.value]]
+name = "Minute"
+field = "simple_vars.minute"
+
+[[group.value]]
+name = "Highest wanted level"
+note = "The most stars the police give you now."
+unit = "stars"
+field = "player.max_wanted_level"

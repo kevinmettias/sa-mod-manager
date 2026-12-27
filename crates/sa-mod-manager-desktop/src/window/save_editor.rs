@@ -1,9 +1,11 @@
 //! The Save Editor window's state: the save loaded for browsing, the rows shown after filtering, and the edits staged until the owner applies them.
 
+use std::collections::BTreeSet;
 use super::{BTreeMap, PathBuf, PluginSave, SavePlace, FieldKind};
 use crate::workspace::save_editing::taking_back::WrittenEdit;
 use crate::capabilities::progress::FieldItem;
 use crate::capabilities::raw_view::RawView;
+use crate::capabilities::save_sheet::{SaveSheet, SheetValue};
 use crate::capabilities::save_layout::{FittedPreset, Transfer};
 
 mod comparison;
@@ -12,12 +14,13 @@ mod staged_edits;
 pub(crate) use self::comparison::{ComparedSave, FieldDifference, SaveCandidate, SaveComparison};
 pub(crate) use self::staged_edits::StagedEdits;
 
-/// The Save Editor's views: typed fields to edit, the differences from another
-/// save, and raw bytes to read.
+/// The Save Editor's views: what a player looks for by name, every field, the
+/// differences from another save, and raw bytes to read.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum SaveEditorTab
 {
     #[default]
+    Named,
     Fields,
     Compare,
     Raw,
@@ -40,6 +43,8 @@ pub(crate) struct SaveEditorState
     pub(crate) raw_selected_field: Option<usize>,
     pub(crate) raw_selected_byte: Option<usize>,
     pub(crate) raw_sought: RawSought,
+    /// What is looked for on the page with the names.
+    pub(crate) named_search: String,
     pub(crate) search: String,
     pub(crate) only_editable: bool,
     pub(crate) only_changed: bool,
@@ -116,9 +121,14 @@ pub(crate) struct EditReview
 {
     /// The revision of the edits this is about.
     pub(crate) revision: Option<u64>,
+    /// How many changes they are.
+    pub(crate) count: usize,
     /// Why a field does not take its staged value, by address.
     pub(crate) problems: BTreeMap<String, String>,
-    /// The edited fields whose meaning is documented, and not verified.
+    /// What these fields are called.
+    pub(crate) refused: Vec<String>,
+    /// The edited fields whose meaning is documented, and not verified, by what
+    /// they are called.
     pub(crate) unproven: Vec<String>,
 }
 
@@ -138,6 +148,13 @@ pub(crate) struct SaveEditorLoaded
     pub(crate) presets: Vec<FittedPreset>,
     pub(crate) package: Option<SaveEditorPackage>,
     pub(crate) rows: Vec<SaveEditorRow>,
+    /// The package that reads it, whichever reader lists its fields.
+    pub(crate) package_id: String,
+    /// What the package calls the fields a player looks for, as far as the save
+    /// has them.
+    pub(crate) sheet: SaveSheet,
+    /// When it was read.
+    pub(crate) read_unix: u64,
     /// Where each address is in `rows`.
     pub(crate) positions: BTreeMap<String, usize>,
     /// The save's blocks, or a package layout's field categories, by the number
@@ -159,6 +176,27 @@ impl SaveEditorLoaded
     pub(crate) fn row(&self, address: &str) -> Option<&SaveEditorRow>
     {
         return self.positions.get(address).and_then(|index| return self.rows.get(*index));
+    }
+
+    /// What a field is called: its address, when nobody gave it a name.
+    pub(crate) fn called(&self, address: &str) -> String
+    {
+        return self.sheet.called(address).unwrap_or_else(|| return address.to_string());
+    }
+
+    /// How many changes these are to the user: fields that go along with each
+    /// other are one.
+    pub(crate) fn count<'e>(&self, addresses: impl Iterator<Item = &'e str>) -> usize
+    {
+        return addresses.map(|address| return self.called(address)).collect::<BTreeSet<_>>().len();
+    }
+
+    /// The fields the game keeps the same as the one at `address`.
+    pub(crate) fn along(&self, address: &str) -> Vec<&SaveEditorRow>
+    {
+        let fields = self.sheet.groups.iter().flat_map(|group| return &group.values).flat_map(SheetValue::present);
+        let same = fields.filter(|field| return field.address == address).flat_map(|field| return &field.also);
+        return same.filter_map(|address| return self.row(address)).collect();
     }
 
     pub(crate) fn add_row(&mut self, row: SaveEditorRow)
@@ -202,6 +240,8 @@ pub(crate) struct SaveEditorRow
     /// The meaning of an editable field is documented, and not verified.
     pub(crate) is_unproven: bool,
     pub(crate) text_input: bool,
+    /// A number without decimals.
+    pub(crate) is_whole: bool,
     /// The user typed the address in; the reader does not list it.
     pub(crate) is_added: bool,
     /// When the value means the same in another save.
@@ -213,6 +253,12 @@ pub(crate) struct SaveEditorRow
 
 impl SaveEditorRow
 {
+    /// What is staged to have it hold `value`: nothing when the save has that.
+    pub(crate) fn staged(&self, value: &str) -> Option<String>
+    {
+        return (value != self.value).then(|| return value.to_string());
+    }
+
     /// A field of the built-in reader, of which nothing more is said.
     pub(crate) fn plain(address: String, value: String, block: usize, kind: FieldKind) -> Self
     {
@@ -227,6 +273,7 @@ impl SaveEditorRow
             editable: true,
             is_unproven: false,
             text_input: false,
+            is_whole: !matches!(kind, FieldKind::F32 | FieldKind::Text | FieldKind::Bool),
             is_added: false,
             transfer: Transfer::Free,
             is_out_of_bounds: false,

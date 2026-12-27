@@ -2,6 +2,7 @@
 
 use super::super::super::window::{ManagerWindow, SaveEditorLoaded, SavePlace};
 use super::edit_save;
+use super::save_bar::changes;
 use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use crate::workspace::save_editing::running_session::refuse_running_save;
 use crate::workspace::save_editing::taking_back::last_edit;
@@ -199,7 +200,7 @@ fn written(
             options: LayoutPatchOptions { output: output.cloned(), backup_dir: None },
         })?;
         return Ok(Written {
-            summary: summary(report.changes.len(), &report.output, report.backup.as_deref(), report.checksum_ok),
+            summary: summary(loaded.count(report.changes.iter().map(|change| return change.address.as_str())), &report.output, report.backup.as_deref(), report.checksum_ok),
             notes: report.notes,
             place: written_place(report.in_set, &report.output),
             is_copy: output.is_some(),
@@ -214,17 +215,18 @@ fn written(
     // What the reader said of the save before the edit is no news of the edit.
     report.notes.retain(|note| return !save.notes.contains(note));
     return Ok(Written {
-        summary: summary(report.changes.len(), &report.output, report.backup.as_deref(), report.checksum_ok),
+        summary: summary(loaded.count(report.changes.iter().map(|change| return change.address.as_str())), &report.output, report.backup.as_deref(), report.checksum_ok),
         notes: report.notes,
         place: written_place(report.in_set, &report.output),
         is_copy: output.is_some(),
     });
 }
 
-fn summary(changes: usize, output: &str, backup: Option<&str>, checksum_ok: bool) -> String
+fn summary(count: usize, output: &str, backup: Option<&str>, checksum_ok: bool) -> String
 {
     return format!(
-        "wrote {changes} change(s) to {output}; backup {}; checksum {}",
+        "wrote {} to {output}; backup {}; checksum {}",
+        changes(count),
         backup.unwrap_or("(none)"),
         if checksum_ok { "ok" } else { "mismatch" }
     );
@@ -259,7 +261,7 @@ mod tests
 
         ui.save_editor_handle_action(Some(SaveEditorAction::Open(second.clone())));
         assert_eq!(place(&ui), Some(SavePlace::File(first.clone())));
-        assert_eq!(ui.save_editor.edits.len(), 1);
+        assert_eq!(ui.save_editor.edits.len(), 2);
 
         // Taking the last edit back answers nothing: it can be done again.
         ui.save_editor_handle_action(Some(SaveEditorAction::Undo));
@@ -287,7 +289,7 @@ mod tests
         ui.save_editor_handle_action(Some(SaveEditorAction::Open(second.clone())));
         ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
         assert_eq!(place(&ui), Some(SavePlace::File(second)), "{:?}", ui.save_editor.error);
-        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change(s)"));
+        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change to"));
 
         // One that cannot be read leaves the written save open, and says why.
         ui.save_editor_handle_action(Some(SaveEditorAction::Open(first.clone())));
@@ -311,11 +313,11 @@ mod tests
         assert!(ui.save_editor.last_edit.is_none(), "the game wrote it");
         ui.save_editor_stage_address("player_info.money", "7");
         ui.save_editor_handle_action(Some(SaveEditorAction::Apply));
-        assert_eq!(ui.save_editor.last_edit.as_ref().map(|edit| return edit.what()), Some("player_info.money"));
+        assert_eq!(ui.save_editor.last_edit.as_ref().map(|edit| return edit.what()), Some("Money"));
 
         ui.save_editor_stage_address("player_info.money", "8");
         ui.save_editor_handle_action(Some(SaveEditorAction::TakeBack));
-        assert_eq!(ui.save_editor.edits.len(), 1, "a staged edit is not lost by it");
+        assert_eq!(ui.save_editor.edits.len(), 2, "a staged edit is not lost by it");
         ui.save_editor_handle_action(Some(SaveEditorAction::Undo));
         ui.save_editor_handle_action(Some(SaveEditorAction::TakeBack));
         assert!(ui.save_editor.message.clone().unwrap_or_default().contains("taken back"), "{:?}", ui.save_editor.error);
@@ -409,7 +411,7 @@ mod tests
         assert_eq!(place(&ui), Some(SavePlace::File(save.clone())));
         assert!(ui.save_editor.edits.is_empty(), "they are in the copy already");
         assert_eq!(ui.save_editor.error, None, "one message says it all");
-        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change(s)"));
+        assert!(ui.save_editor.message.clone().unwrap_or_default().contains("wrote 1 change to"));
         let told = notes(&ui).join("\n");
         assert!(told.contains("the copy has the edits, and it cannot be opened here") && told.contains("is still open"), "{told}");
         assert_eq!(ui.save_editor.path_input, save.display().to_string());
@@ -458,7 +460,7 @@ mod tests
             assert!(error.contains("a session is running on") && error.contains("end it before editing its save"), "{error}");
         }
         assert_eq!(std::fs::read(&path).expect("read the save again"), before);
-        assert_eq!(ui.save_editor.edits.len(), 1, "the edits stay");
+        assert_eq!(ui.save_editor.edits.len(), 2, "the edits stay");
 
         ui.save_editor_apply(Some(&root.join("copy.b")));
         assert!(root.join("copy.b").is_file(), "{:?}", ui.save_editor.error);

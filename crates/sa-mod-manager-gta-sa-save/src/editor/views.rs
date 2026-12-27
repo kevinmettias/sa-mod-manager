@@ -24,7 +24,8 @@ pub struct HeaderView
     pub has_ever_cheated: bool,
     pub riot_mode: bool,
     pub max_wanted_level: u32,
-    pub money_drop_enabled: bool,
+    /// Whether the edition shows blood; not in the German one.
+    pub gore: bool,
 }
 
 impl HeaderView
@@ -55,7 +56,7 @@ impl HeaderView
             has_ever_cheated: payload.get(0x90).copied().unwrap_or_default() != 0,
             riot_mode: payload.get(0xE0).copied().unwrap_or_default() != 0,
             max_wanted_level: read_u32(payload, 0xE4).unwrap_or_default(),
-            money_drop_enabled: payload.get(0xEE).copied().unwrap_or_default() != 0,
+            gore: payload.get(0xEE).copied().unwrap_or_default() != 0,
         });
     }
 }

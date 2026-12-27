@@ -62,7 +62,7 @@ pub(super) fn save_editor_save_bar(ui: &mut egui::Ui, editor: &mut SaveEditorSta
     {
         return;
     };
-    let count = editor.edits.len();
+    let count = editor.review.count;
     let can_save = count > 0 && editor.review.problems.is_empty();
     let save = ui.add_enabled_ui(can_save, |ui| return labeled_button(ui, Icon::Saves, &save_label(count), Weight::Main)).inner;
     if save.on_hover_text(save_meaning(&loaded.place)).on_disabled_hover_text(why_not(count)).clicked()
@@ -122,9 +122,8 @@ pub(super) fn save_editor_warnings(ui: &mut egui::Ui, review: &EditReview)
 {
     if !review.problems.is_empty()
     {
-        let fields: Vec<String> = review.problems.keys().cloned().collect();
         let reasons: Vec<&str> = review.problems.values().map(String::as_str).collect();
-        let text = format!("Values that do not fit, so nothing can be saved yet: {}", field_names(&fields));
+        let text = format!("Values that do not fit, so nothing can be saved yet: {}", field_names(&review.refused));
         let color = colors(ui).danger;
         notice(ui, Icon::Warning, color, &text).on_hover_text(reasons.join("\n"));
     }

@@ -6,11 +6,12 @@ use super::super::window::{
     ComparedSave, FieldDifference, RawTreeLine, SaveEditorLoaded, SaveEditorRow, SaveEditorTab, SavePlace, WaitingSave,
 };
 use super::{BTreeMap, FieldKind, PathBuf, edit_save, resolve, preset_edits, AppError, enumerate};
-use crate::prelude::{PluginSave, SaveCodec};
+use crate::prelude::{PluginSave, SaveCodec, unix_now};
 use crate::capabilities::raw_view::{RawFieldNode, RawView};
 use std::path::Path;
 use crate::workspace::save_editing::taking_back::last_edit;
 use crate::capabilities::save_layout::{Transfer, UNPROVEN};
+use crate::capabilities::save_sheet::SaveSheet;
 use crate::capabilities::save_layout::annotated::{AnnotatedField, Confidence, FieldType};
 
 mod window_frame;
@@ -19,6 +20,7 @@ mod edit_controls;
 mod field_rows;
 mod compare_tab;
 mod item_rows;
+mod named_values;
 mod raw_tab;
 mod staging;
 mod value_check;
@@ -29,7 +31,6 @@ pub(super) use self::raw_tab::save_editor_raw_tab;
 pub(super) use self::edit_controls::save_editor_controls;
 pub(super) use self::edit_controls::save_editor_new_address;
 pub(super) use self::edit_controls::save_editor_preset;
-pub(super) use self::edit_controls::save_editor_stage_value;
 pub(super) use self::field_rows::save_editor_rows;
 pub(super) use self::item_rows::WantedItem;
 
@@ -114,7 +115,9 @@ impl ManagerWindow
                 editor.comparison.follow(ctx, loaded, self.save_source.request(&self.game_root()), read_compared);
             }
         }
-        save_editor_draw_window(ctx, &mut editor, &mut open_window, &mut action);
+        let title = editor.loaded.as_ref().and_then(|loaded| return self.save_titles.of(&loaded.place, loaded.read_unix));
+        save_editor_draw_window(ctx, &mut editor, title, &mut open_window, &mut action);
+        self.save_titles.read_wanted(ctx, &self.game_root());
         editor.open = open_window;
         self.save_editor = editor;
         self.save_editor_handle_action(action);
@@ -170,6 +173,10 @@ impl ManagerWindow
                     crate::logging::log_warn!("the edits of {} are not known: {error}", loaded.place.describe());
                     return None;
                 });
+                if loaded.sheet.groups.is_empty() && self.save_editor.tab == SaveEditorTab::Named
+                {
+                    self.save_editor.tab = SaveEditorTab::Fields;
+                }
                 self.save_editor.loaded = Some(loaded);
                 self.save_editor.edits.reset();
                 self.save_editor.waiting = None;
@@ -206,6 +213,14 @@ fn read_compared(place: SavePlace, shown: PathBuf, game_root: &Path) -> Result<C
 
 pub(super) fn load_save_editor(place: SavePlace, path_buf: PathBuf, game_root: &Path) -> Result<SaveEditorLoaded, AppError>
 {
+    let mut loaded = load_listed_save(place, path_buf, game_root)?;
+    self::item_rows::name_fields(&mut loaded);
+    return Ok(loaded);
+}
+
+/// The save with all its fields, under the names their reader has for them.
+fn load_listed_save(place: SavePlace, path_buf: PathBuf, game_root: &Path) -> Result<SaveEditorLoaded, AppError>
+{
     let bytes = place.read()?;
     let opened = SaveToOpen { place, path: path_buf.clone(), bytes: bytes.clone() };
     // A save of the open game is read with that game's files. Any other file
@@ -232,6 +247,7 @@ pub(super) fn load_save_editor(place: SavePlace, path_buf: PathBuf, game_root: &
             {
                 Ok(mut loaded) =>
                 {
+                    loaded.package_id.clone_from(&route.package.id);
                     if let Err(err) = self::item_rows::describe_rows(&mut loaded, &route, &bytes)
                     {
                         loaded.notes.push(format!("the fields are not described: {err}"));
@@ -315,6 +331,7 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         editable: field.is_editable(),
         is_unproven: field.confidence == Confidence::Documented,
         text_input: !is_flag(field),
+        is_whole: !is_flag(field) && field.kind.is_whole(),
         is_added: false,
         transfer: Transfer::Free,
         is_out_of_bounds: !field.is_within_bounds(),
@@ -405,6 +422,7 @@ fn load_package_save_editor(
         return Vec::new();
     });
     let reader = format!("{} ({})", route.package.id, route.save_format_id());
+    let package_id = route.package.id.clone();
     let raw = RawView::build(view_bytes, annotated.clone());
     let raw_tree = raw_tree_lines(&raw);
     return Ok(SaveEditorLoaded {
@@ -418,6 +436,9 @@ fn load_package_save_editor(
             annotated,
             original: bytes,
         }),
+        package_id,
+        sheet: SaveSheet::default(),
+        read_unix: unix_now(),
         positions: positions_of(&rows),
         rows,
         groups,
@@ -472,6 +493,9 @@ fn load_builtin_save_editor(opened: &SaveToOpen, game: Option<&Path>) -> Result<
         reader: "the built-in editor".to_string(),
         presets,
         package: None,
+        package_id: String::new(),
+        sheet: SaveSheet::default(),
+        read_unix: unix_now(),
         positions: positions_of(&rows),
         rows,
         groups,
@@ -835,6 +859,11 @@ mod tests
             .expect("GTA SA built-in save editor loads");
         assert!(loaded.save.is_some(), "GTA SA keeps the built-in editor");
         assert!(loaded.package.is_none());
+        let whole = crate::capabilities::save_sheet::sheet_of_package(&loaded.package_id).expect("the names").expect("a file with names");
+        let named = |sheet: &SaveSheet| return sheet.field_names().map(|(address, _)| return address.to_string()).collect::<Vec<_>>();
+        assert_eq!(named(&loaded.sheet), named(&whole), "a save of San Andreas has every named field");
+        let shown = |address: &str| return loaded.along(address).iter().map(|row| return row.address.clone()).collect::<Vec<_>>();
+        assert_eq!(shown("player_info.money"), ["player_info.money_on_screen"]);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
@@ -849,6 +878,7 @@ mod tests
         ui.open_save_editor_for(&SavePlace::File(path.clone()), &path);
         assert!(ui.save_editor.loaded.is_some(), "{:?}", ui.save_editor.error);
         ui.save_editor_stage_address("player_info.money", "7");
+        assert_eq!(ui.save_editor.edits.len(), 2, "the money on the screen goes along");
         std::fs::write(&path, b"the game saved").expect("the game saves");
 
         ui.save_editor_apply(None);

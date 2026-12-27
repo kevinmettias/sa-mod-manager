@@ -33,6 +33,16 @@ pub enum FieldType
 
 impl FieldType
 {
+    /// Whether it holds a number without decimals.
+    #[must_use]
+    pub fn is_whole(self) -> bool
+    {
+        return matches!(
+            self,
+            FieldType::U8 | FieldType::U16 | FieldType::U32 | FieldType::I8 | FieldType::I16 | FieldType::I32 | FieldType::Bits
+        );
+    }
+
     /// The width of a fixed-size type, or `None` for a variable-size type.
     pub(crate) fn fixed_width(self) -> Option<usize>
     {

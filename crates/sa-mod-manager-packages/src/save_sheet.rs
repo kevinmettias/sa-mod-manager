@@ -1,0 +1,223 @@
+//! `save-editor.toml`: what a player looks for in a save, by the names a player
+//! uses. A layout says where every field is; this says which few of them matter,
+//! puts them in groups, and names the values that are only numbers in the file.
+
+mod schema;
+#[cfg(test)]
+mod tests;
+
+use crate::package_store::platform_packages;
+use crate::prelude::*;
+use std::sync::Arc;
+
+pub(crate) use self::schema::parse_save_sheet;
+
+const SHEET_FILE: &str = "save-editor.toml";
+
+/// The named values of one game's saves.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SaveSheet
+{
+    pub groups: Vec<SheetGroup>,
+}
+
+/// Values that belong together, such as those of one character.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetGroup
+{
+    pub name: String,
+    pub note: String,
+    /// What the fields of a value stand for, when it has several beside each other.
+    pub columns: Vec<String>,
+    pub values: Vec<SheetValue>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetValue
+{
+    pub name: String,
+    /// What the save itself calls the record, when its place tells nothing.
+    pub called_by: Option<RecordName>,
+    pub note: String,
+    pub unit: String,
+    /// One for each column of the group; nothing where a column has no such value.
+    pub fields: Vec<Option<SheetField>>,
+}
+
+/// The field that tells which thing a record is about.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecordName
+{
+    pub address: String,
+    pub names: Arc<ValueNames>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetField
+{
+    pub address: String,
+    /// Fields that the game keeps the same as this one.
+    pub also: Vec<String>,
+    /// From the least to the most that makes sense in the game.
+    pub limits: Option<[f64; 2]>,
+    pub names: Option<Arc<ValueNames>>,
+    /// Yes or no, whatever the save writes for them.
+    pub is_switch: bool,
+}
+
+impl SheetField
+{
+    /// What a value of this field is called; nothing for a plain number.
+    #[must_use]
+    pub fn called(&self, value: &str) -> Option<String>
+    {
+        if self.is_switch
+        {
+            return Some(if is_on(value) { "Yes" } else { "No" }.to_string());
+        }
+        return self.names.as_ref()?.name_of(value).map(str::to_string);
+    }
+}
+
+/// Whether a field that is yes or no says yes.
+#[must_use]
+pub fn is_on(value: &str) -> bool
+{
+    return matches!(value, "true" | "1");
+}
+
+/// What each value of a field is called, in the order it is offered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ValueNames
+{
+    named: Vec<(String, String)>,
+}
+
+impl ValueNames
+{
+    #[must_use]
+    pub fn name_of(&self, value: &str) -> Option<&str>
+    {
+        return self.iter().find(|(named, _)| return *named == value).map(|(_, name)| return name);
+    }
+
+    /// Every value with its name.
+    pub fn iter(&self) -> impl Iterator<Item = (&str, &str)>
+    {
+        return self.named.iter().map(|(value, name)| return (value.as_str(), name.as_str()));
+    }
+}
+
+impl SheetValue
+{
+    /// What a player calls it, in a save that holds these values.
+    pub fn title<'v>(&'v self, held: impl Fn(&str) -> Option<&'v str>) -> &'v str
+    {
+        let called = self.called_by.as_ref().and_then(|record| return record.names.name_of(held(&record.address)?));
+        return called.unwrap_or(&self.name);
+    }
+
+    /// The fields it has, without the empty places.
+    pub fn present(&self) -> impl Iterator<Item = &SheetField>
+    {
+        return self.fields.iter().flatten();
+    }
+}
+
+impl SaveSheet
+{
+    /// What of it a save has. A field that is not in the save leaves an empty
+    /// place; a value or a group without any field goes.
+    #[must_use]
+    pub fn of_save(mut self, has_field: impl Fn(&str) -> bool) -> Self
+    {
+        for group in &mut self.groups
+        {
+            for value in &mut group.values
+            {
+                for field in &mut value.fields
+                {
+                    *field = field.take().filter(|field| return has_field(&field.address));
+                    if let Some(field) = field
+                    {
+                        field.also.retain(|address| return has_field(address));
+                    }
+                }
+            }
+            group.values.retain(|value| return value.present().next().is_some());
+        }
+        self.groups.retain(|group| return !group.values.is_empty());
+        return self;
+    }
+
+    /// The values with `words` in the name of theirs or of their group.
+    #[must_use]
+    pub fn matching<'v>(&'v self, words: &str, held: impl Fn(&str) -> Option<&'v str>) -> Self
+    {
+        let words = words.trim().to_lowercase();
+        let has_them = |name: &str| return name.to_lowercase().contains(&words);
+        let mut found = self.clone();
+        for (group, whole) in found.groups.iter_mut().zip(&self.groups)
+        {
+            if !has_them(&whole.name)
+            {
+                group.values = whole.values.iter().filter(|value| return has_them(value.title(&held))).cloned().collect();
+            }
+        }
+        found.groups.retain(|group| return !group.values.is_empty());
+        return found;
+    }
+
+    /// What a field is called in a sentence: its value, and its column behind
+    /// it. A field that goes along with another one is called as that is.
+    #[must_use]
+    pub fn called(&self, address: &str) -> Option<String>
+    {
+        for group in &self.groups
+        {
+            for value in &group.values
+            {
+                let place = value.fields.iter().position(|field| {
+                    return field.as_ref().is_some_and(|field| return field.address == address || field.also.iter().any(|also| return also == address));
+                });
+                if let Some(place) = place
+                {
+                    let column = group.columns.get(place).map(|column| return format!(" ({column})")).unwrap_or_default();
+                    return Some(format!("{}{column}", value.name));
+                }
+            }
+        }
+        return None;
+    }
+
+    /// Each field with its group, its value and its column in words.
+    pub fn field_names(&self) -> impl Iterator<Item = (&str, String)>
+    {
+        return self.groups.iter().flat_map(|group| {
+            return group.values.iter().flat_map(move |value| {
+                return value.fields.iter().enumerate().filter_map(move |(place, field)| {
+                    let column = group.columns.get(place).map(|column| return format!(", {column}")).unwrap_or_default();
+                    return Some((field.as_ref()?.address.as_str(), format!("{}: {}{column}", group.name, value.name)));
+                });
+            });
+        });
+    }
+}
+
+/// The named values of the package `id`; nothing when it names none.
+pub fn sheet_of_package(id: &str) -> Result<Option<SaveSheet>, AppError>
+{
+    let packages = platform_packages()
+        .ok_or_else(|| return AppError::Usage("the package folders cannot be read".to_string()))?;
+    let Some(record) = packages.records().iter().find(|record| return record.id == id) else
+    {
+        return Ok(None);
+    };
+    let path = record.directory.join(SHEET_FILE);
+    if !path.is_file()
+    {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path).map_err(|err| return AppError::Usage(format!("read {}: {err}", path.display())))?;
+    return parse_save_sheet(&text).map(Some).map_err(|err| return AppError::Usage(format!("package `{id}`: {err}")));
+}

@@ -1,0 +1,86 @@
+# What a player looks for in a save of GTA V, by the names of the game.
+#
+# These are all the values that can be written and are not on the checklist.
+# Limits and names: `save-layout.toml` and docs/formats/gta-v-save.md, which also
+# says why health, weapons, ammunition, the weather and the places of the three
+# cannot be changed. The points behind a skill are written with it by the codec.
+
+[[group]]
+name = "Michael, Franklin and Trevor"
+columns = ["Michael", "Franklin", "Trevor"]
+
+[[group.value]]
+name = "Cash"
+unit = "$"
+fields = ["michael.cash", "franklin.cash", "trevor.cash"]
+
+[[group.value]]
+name = "Special ability"
+note = "How long the bar is; 100 is the longest."
+fields = ["michael.special_ability", "franklin.special_ability", "trevor.special_ability"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Stamina"
+fields = ["michael.stamina", "franklin.stamina", "trevor.stamina"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Shooting"
+fields = ["michael.shooting", "franklin.shooting", "trevor.shooting"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Strength"
+fields = ["michael.strength", "franklin.strength", "trevor.strength"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Stealth"
+fields = ["michael.stealth", "franklin.stealth", "trevor.stealth"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Flying"
+fields = ["michael.flying", "franklin.flying", "trevor.flying"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Driving"
+fields = ["michael.driving", "franklin.driving", "trevor.driving"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Lung capacity"
+fields = ["michael.lung_capacity", "franklin.lung_capacity", "trevor.lung_capacity"]
+min = 0
+max = 100
+
+[[group.value]]
+name = "Armour"
+note = "100 is a full vest."
+fields = ["michael.armour", "franklin.armour", "trevor.armour"]
+min = 0
+max = 100
+
+[[group]]
+name = "Time of day"
+
+[[group.value]]
+name = "Hour"
+field = "clock.hour"
+min = 0
+max = 23
+
+[[group.value]]
+name = "Minute"
+field = "clock.minute"
+min = 0
+max = 59

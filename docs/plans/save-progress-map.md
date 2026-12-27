@@ -269,6 +269,16 @@ that stands for something else, such as "not recorded" or "without end". A field
 **Transfer rules** (`[[format.transfer]]`) say which values mean the same in another save, for "Compare".
 [Writing a package](../package-authors.md#values-of-another-save) has them in full.
 
+### Values by name (`save-editor.toml`)
+
+A save has hundreds of fields, in San Andreas tens of thousands, and a player looks for a few dozen of them. The
+file names these: money, health, skills, weapons with their ammunition, friends, the clock. The save editor opens
+on them as "Main", in groups, with a slider where the game has limits, a list where a number stands for a weapon
+or a weather, and the three characters of GTA V beside each other. Fields the game keeps equal, such as the money
+and the money on the screen, are written together. "All fields" is the list there was before, and a right click on
+a name leads to its field there. `saves values` prints the same with the address of each, for `saves patch --set`.
+[Writing a package](../package-authors.md#save-editortoml) has every field.
+
 ### Checklists (`progress.toml`)
 
 ```toml

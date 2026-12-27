@@ -63,9 +63,13 @@ impl ManagerWindow
             editor.block_filter = None;
             editor.only_changed = false;
         }
-        let has_it = loaded.row(address).is_some_and(|row| return row.value == value);
+        let Some(row) = loaded.row(address) else
+        {
+            return;
+        };
+        let has_it = row.value == value;
         editor.edits.close_step();
-        editor.edits.change(address, (!has_it).then(|| return value.to_string()));
+        editor.edits.hold(row, &loaded.along(address), value);
         editor.edits.close_step();
         editor.error = None;
         editor.message =
@@ -285,7 +289,7 @@ mod tests
             assert_eq!(ui.save_editor.edits.get(name), Some(value), "{typed}: {:?}", ui.save_editor.error);
             assert_eq!(ui.save_editor.search, name, "the list shows it");
         }
-        assert_eq!(ui.save_editor.edits.len(), 2);
+        assert_eq!(ui.save_editor.edits.len(), 3, "the money on the screen goes along");
         assert_eq!(rows(&ui), listed);
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }

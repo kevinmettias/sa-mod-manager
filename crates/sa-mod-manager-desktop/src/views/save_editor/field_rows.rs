@@ -6,7 +6,7 @@ use super::super::cards::card_frame;
 use super::super::icons::{Icon, Weight, labeled_button};
 use super::super::page_parts::thousands;
 use super::super::switch::switch;
-use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, save_editor_stage_value, SAVE_EDITOR_VALUE_WIDTH};
+use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT, SAVE_EDITOR_ADDRESS_WIDTH, FieldKind, SAVE_EDITOR_VALUE_WIDTH};
 use crate::theme::{self, colors};
 
 /// A control is this much lower than its line.
@@ -53,13 +53,16 @@ pub(in crate::views) fn save_editor_rows(ui: &mut egui::Ui, editor: &mut SaveEdi
             {
                 continue;
             };
-            let row = editor.loaded.as_ref().and_then(|loaded| return loaded.rows.get(index)).cloned();
-            if let Some(row) = row
+            let Some(loaded) = &editor.loaded else
+            {
+                continue;
+            };
+            if let Some(row) = loaded.rows.get(index)
             {
                 let problem = editor.review.problems.get(&row.address).map(String::as_str);
-                if save_editor_row(ui, &row, &mut editor.edits, problem)
+                if save_editor_row(ui, row, &loaded.along(&row.address), &mut editor.edits, problem)
                 {
-                    sought = Some(row.address);
+                    sought = Some(row.address.clone());
                 }
             }
         }
@@ -199,6 +202,7 @@ fn address_menu(address: &egui::Response, row: &SaveEditorRow) -> bool
 pub(in crate::views) fn save_editor_row(
     ui: &mut egui::Ui,
     row: &SaveEditorRow,
+    along: &[&SaveEditorRow],
     edits: &mut StagedEdits,
     problem: Option<&str>,
 ) -> bool
@@ -221,18 +225,16 @@ pub(in crate::views) fn save_editor_row(
             save_editor_note(ui, row);
             return;
         }
-        let response = save_editor_value(&mut value_area(ui, &row.address), row, edits, effective, problem.is_some());
-        if response.lost_focus() || response.drag_stopped()
-        {
-            edits.close_step();
-        }
+        let control = save_editor_value(&mut value_area(ui, &row.address, SAVE_EDITOR_VALUE_WIDTH), row, effective, problem.is_some());
+        control.stage(row, along, edits);
+        let response = control.response;
         if let Some(problem) = problem
         {
             response.on_hover_text(problem);
             let color = colors(ui).danger;
             Icon::Warning.show(ui, 15.0, color).on_hover_text(problem);
         }
-        save_editor_reset(ui, row, edits);
+        save_editor_reset(ui, row, along, edits);
         save_editor_note(ui, row);
     });
     return is_asked;
@@ -241,9 +243,9 @@ pub(in crate::views) fn save_editor_row(
 /// The place of a field's control, with ids of its own. egui numbers controls
 /// from the top of the list, and what is half typed or dragged would go to
 /// whichever field takes a row's place when the list changes.
-fn value_area(ui: &mut egui::Ui, address: &str) -> egui::Ui
+pub(super) fn value_area(ui: &mut egui::Ui, address: &str, width: f32) -> egui::Ui
 {
-    let (place, _) = ui.allocate_exact_size(egui::vec2(SAVE_EDITOR_VALUE_WIDTH, SAVE_EDITOR_ROW_HEIGHT), egui::Sense::hover());
+    let (place, _) = ui.allocate_exact_size(egui::vec2(width, SAVE_EDITOR_ROW_HEIGHT), egui::Sense::hover());
     let builder = egui::UiBuilder::new()
         .layer_id(ui.layer_id())
         .max_rect(place)
@@ -254,19 +256,45 @@ fn value_area(ui: &mut egui::Ui, address: &str) -> egui::Ui
     return area;
 }
 
+/// A control for a value, as it was drawn in this frame.
+pub(super) struct ValueControl
+{
+    pub(super) response: egui::Response,
+    /// What it was set to in this frame.
+    pub(super) typed: Option<String>,
+    /// Each change is a step of its own, as with a switch. Otherwise it goes on
+    /// until the control is left.
+    pub(super) is_step: bool,
+}
+
+impl ValueControl
+{
+    /// Stage what was typed for its field, and for those that go `along` with it.
+    pub(super) fn stage(&self, row: &SaveEditorRow, along: &[&SaveEditorRow], edits: &mut StagedEdits)
+    {
+        if let Some(value) = &self.typed
+        {
+            if self.is_step
+            {
+                edits.close_step();
+            }
+            edits.hold(row, along, value);
+        }
+        let is_left = self.response.lost_focus() || self.response.drag_stopped();
+        if is_left || (self.is_step && self.typed.is_some())
+        {
+            edits.close_step();
+        }
+    }
+}
+
 /// The control that changes a field, by what the field holds.
-fn save_editor_value(
-    ui: &mut egui::Ui,
-    row: &SaveEditorRow,
-    edits: &mut StagedEdits,
-    effective: String,
-    is_refused: bool,
-) -> egui::Response
+pub(super) fn save_editor_value(ui: &mut egui::Ui, row: &SaveEditorRow, effective: String, is_refused: bool) -> ValueControl
 {
     let numbers = match row.kind
     {
         _ if row.text_input => None,
-        FieldKind::Bool => return save_editor_flag(ui, row, edits, &effective),
+        FieldKind::Bool => return save_editor_flag(ui, row, &effective),
         FieldKind::U8 => Some(0..=i64::from(u8::MAX)),
         FieldKind::U16 => Some(0..=i64::from(u16::MAX)),
         FieldKind::U32 => Some(0..=i64::from(u32::MAX)),
@@ -276,11 +304,8 @@ fn save_editor_value(
     if let Some((range, mut number)) = numbers.zip(effective.parse::<i64>().ok())
     {
         let response = number_field(ui, egui::DragValue::new(&mut number).range(range).speed(1.0));
-        if response.changed()
-        {
-            save_editor_stage_value(edits, row, &number.to_string());
-        }
-        return response;
+        let typed = response.changed().then(|| return number.to_string());
+        return ValueControl { response, typed, is_step: false };
     }
     let mut text = effective;
     let mut field = egui::TextEdit::singleline(&mut text)
@@ -293,36 +318,27 @@ fn save_editor_value(
         field = field.text_color(ui.visuals().error_fg_color);
     }
     let response = ui.add(field);
-    if response.changed()
-    {
-        save_editor_stage_value(edits, row, &text);
-    }
-    return response;
+    let typed = response.changed().then_some(text);
+    return ValueControl { response, typed, is_step: false };
 }
 
 /// A switch. Every turn of it is a step of its own.
-fn save_editor_flag(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut StagedEdits, effective: &str) -> egui::Response
+pub(super) fn save_editor_flag(ui: &mut egui::Ui, row: &SaveEditorRow, effective: &str) -> ValueControl
 {
     let was_on = effective == "true" || effective == "1";
     let (area, _) = ui.allocate_exact_size(vec2(36.0, SAVE_EDITOR_ROW_HEIGHT), Sense::hover());
     let id = egui::Id::new(("save_editor_flag", &row.address));
     let response = switch(ui, area, id, was_on, &row.address);
-    if response.clicked()
+    // In the words of the save, so that going back leaves no edit behind.
+    let turned = match (row.value.as_str(), !was_on)
     {
-        let flag = !was_on;
-        // In the words of the save, so that going back leaves no edit behind.
-        let value = match (row.value.as_str(), flag)
-        {
-            ("0" | "1", true) => "1",
-            ("0" | "1", false) => "0",
-            (_, true) => "true",
-            (_, false) => "false",
-        };
-        edits.close_step();
-        save_editor_stage_value(edits, row, value);
-        edits.close_step();
-    }
-    return response;
+        ("0" | "1", true) => "1",
+        ("0" | "1", false) => "0",
+        (_, true) => "true",
+        (_, false) => "false",
+    };
+    let typed = response.clicked().then(|| return turned.to_string());
+    return ValueControl { response, typed, is_step: true };
 }
 
 /// Text in a column of its own width, cut short with dots when it is longer.
@@ -346,7 +362,7 @@ fn save_editor_note(ui: &mut egui::Ui, row: &SaveEditorRow)
 }
 
 /// The way back to the value the save has, which the button names.
-fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut StagedEdits)
+fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, along: &[&SaveEditorRow], edits: &mut StagedEdits)
 {
     if !edits.contains(&row.address)
     {
@@ -355,14 +371,12 @@ fn save_editor_reset(ui: &mut egui::Ui, row: &SaveEditorRow, edits: &mut StagedE
     let label = format!("Back to {}", shown_value(&row.value));
     if labeled_button(ui, Icon::Undo, &label, Weight::Plain).on_hover_text(format!("The save has: {}", row.value)).clicked()
     {
-        edits.close_step();
-        edits.change(&row.address, None);
-        edits.close_step();
+        edits.take_back(row, along);
     }
 }
 
 /// A value short enough for a button.
-fn shown_value(value: &str) -> String
+pub(super) fn shown_value(value: &str) -> String
 {
     if value.is_empty()
     {

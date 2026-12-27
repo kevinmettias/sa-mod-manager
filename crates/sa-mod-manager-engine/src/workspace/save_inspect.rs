@@ -317,7 +317,7 @@ impl SaveDocument
             let _ = fs::remove_file(output);
             return Err(err);
         }
-        let reason = edit_reason(changes.iter().map(|change| return change.split(':').next().unwrap_or(change)));
+        let reason = edit_reason(None, changes.iter().map(|change| return change.split(':').next().unwrap_or(change)));
         note_copy(&self.source, self.original_sha256.clone(), output, &self.bytes, &reason);
         return Ok(DerivedSaveReport {
             source: self.source.display().to_string(),

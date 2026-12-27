@@ -76,7 +76,8 @@ categories and items of the checklist, its cities and districts, the mods, the p
 line: an item or a place on the map, a mod with its details. `Shift+Enter` shows an item or a place in the
 checklist instead. Without a word typed, the search offers what you opened with it last.
 
-- **Saves:** every known field of a save by name, with the ones that can be changed. An
+- **Saves:** the save editor opens on what most people look for, by name: money, health, skills, weapons and
+  ammunition, friends, the clock. "All fields" has every known field of the save. An
   edit keeps a verified backup of the file first; an edit of a save inside a save set becomes a
   new revision, and the one before can be played again. Presets such as "Full ammunition" change many fields
   at once, edits can be undone before they are saved and taken back after it, and "Compare" takes single values over from another save.
@@ -151,6 +152,7 @@ cargo run -- map --install <game> --route --by air        # in straight lines; a
 cargo run -- map --install <game> --route --order by-kind # all of one category before the next, and how much longer that is
 cargo run -- map --install <game> --regions               # how much of each category is done in each city or region
 cargo run -- saves layout <save> --game <game>            # every field, with the item it belongs to
+cargo run -- saves values --game <game>                   # money, skills, weapons and more by name, with their addresses
 cargo run -- saves patch <save> --set player.cash=5000 --output <new-save>
 cargo run -- saves preset --list <save>                   # edits with a name, such as "Full ammunition"
 cargo run -- saves patch <save> --preset ammunition       # one of them, written after a backup

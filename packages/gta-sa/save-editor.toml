@@ -1,0 +1,617 @@
+# What a player looks for in a save of San Andreas, by the names of the game.
+#
+# Where the numbers and names are from:
+# - weapons: slot and stats in `data/weapon.dat` and `data/default.ide`; the
+#   numbers of the types from https://open.mp/docs/scripting/resources/weaponids,
+#   the same as `eWeaponType.h` of gta-reversed and as the weapons in two saves
+# - weather: the blocks of `data/timecyc.dat`, in order, and `eWeatherType.h`
+# - fighting styles: the script of the three gyms gives 5, 6 and 7; a new game
+#   has 15 (docs/formats/gta-sa-progress.md)
+# - names of the statistics: `STAT000` to `STAT337` in `text/american.gxt`
+# - the limit of 1000: the statistics that the program caps (0x559630)
+# - what loading does with a field: gta_sa.exe 1.0, and gta-reversed
+#
+# Left out, because the game works them out from other fields as soon as it runs:
+# - `player.0.wanted_level`, from `player.0.chaos`
+# - `player_info.max_health`, from statistic 24
+# - total respect and sex appeal (statistics 64 and 25)
+# Also left out: the skill with rifles (statistic 79), which nothing reads.
+
+# --- Names of values ---------------------------------------------------------
+
+# The program looks up `DAY_%d` in text/american.gxt, which begins with Sunday.
+[[names]]
+id = "days"
+values = [[1, "Sunday"], [2, "Monday"], [3, "Tuesday"], [4, "Wednesday"], [5, "Thursday"], [6, "Friday"], [7, "Saturday"]]
+
+# What the game itself sets the chaos to for so many stars (0x562470).
+[[names]]
+id = "wanted-level"
+values = [
+    [0, "None"],
+    [70, "1 star"],
+    [200, "2 stars"],
+    [570, "3 stars"],
+    [1220, "4 stars"],
+    [2420, "5 stars"],
+    [4620, "6 stars"],
+]
+
+[[names]]
+id = "fighting-style"
+values = [
+    [15, "Street, as at the start"],
+    [5, "Boxing, from the gym in Los Santos"],
+    [6, "Kung fu, from the gym in San Fierro"],
+    [7, "Kickboxing, from the gym in Las Venturas"],
+]
+
+[[names]]
+id = "weather"
+values = [
+    [1, "Sunny (Los Santos)"],
+    [0, "Very sunny (Los Santos)"],
+    [3, "Sunny with smog (Los Santos)"],
+    [2, "Very sunny with smog (Los Santos)"],
+    [4, "Cloudy (Los Santos)"],
+    [5, "Sunny (San Fierro)"],
+    [6, "Very sunny (San Fierro)"],
+    [7, "Cloudy (San Fierro)"],
+    [8, "Rain (San Fierro)"],
+    [9, "Fog (San Fierro)"],
+    [10, "Sunny (Las Venturas)"],
+    [11, "Very sunny (Las Venturas)"],
+    [12, "Cloudy (Las Venturas)"],
+    [14, "Sunny (countryside)"],
+    [13, "Very sunny (countryside)"],
+    [15, "Cloudy (countryside)"],
+    [16, "Rain (countryside)"],
+    [18, "Sunny (desert)"],
+    [17, "Very sunny (desert)"],
+    [19, "Sandstorm (desert)"],
+]
+
+# The same, and -1 for none.
+[[names]]
+id = "lasting-weather"
+values = [
+    [65535, "None: the weather changes"],
+    [1, "Sunny (Los Santos)"],
+    [0, "Very sunny (Los Santos)"],
+    [3, "Sunny with smog (Los Santos)"],
+    [2, "Very sunny with smog (Los Santos)"],
+    [4, "Cloudy (Los Santos)"],
+    [5, "Sunny (San Fierro)"],
+    [6, "Very sunny (San Fierro)"],
+    [7, "Cloudy (San Fierro)"],
+    [8, "Rain (San Fierro)"],
+    [9, "Fog (San Fierro)"],
+    [10, "Sunny (Las Venturas)"],
+    [11, "Very sunny (Las Venturas)"],
+    [12, "Cloudy (Las Venturas)"],
+    [14, "Sunny (countryside)"],
+    [13, "Very sunny (countryside)"],
+    [15, "Cloudy (countryside)"],
+    [16, "Rain (countryside)"],
+    [18, "Sunny (desert)"],
+    [17, "Very sunny (desert)"],
+    [19, "Sandstorm (desert)"],
+]
+
+# The weapons, one list for each slot: the program finds a weapon by the slot of
+# its kind, so one in another slot is lost.
+[[names]]
+id = "fists"
+values = [[0, "Bare fists"], [1, "Brass knuckles"]]
+
+[[names]]
+id = "melee"
+values = [
+    [0, "Nothing"],
+    [2, "Golf club"],
+    [3, "Nightstick"],
+    [4, "Knife"],
+    [5, "Baseball bat"],
+    [6, "Shovel"],
+    [7, "Pool cue"],
+    [8, "Katana"],
+    [9, "Chainsaw"],
+]
+
+[[names]]
+id = "pistols"
+values = [[0, "Nothing"], [22, "Pistol"], [23, "Silenced pistol"], [24, "Desert Eagle"]]
+
+[[names]]
+id = "shotguns"
+values = [[0, "Nothing"], [25, "Shotgun"], [26, "Sawn-off shotgun"], [27, "Combat shotgun"]]
+
+[[names]]
+id = "submachine-guns"
+values = [[0, "Nothing"], [28, "Micro SMG"], [32, "Tec-9"], [29, "SMG"]]
+
+[[names]]
+id = "assault-rifles"
+values = [[0, "Nothing"], [30, "AK-47"], [31, "M4"]]
+
+[[names]]
+id = "rifles"
+values = [[0, "Nothing"], [33, "Rifle"], [34, "Sniper rifle"]]
+
+[[names]]
+id = "heavy-weapons"
+values = [
+    [0, "Nothing"],
+    [35, "Rocket launcher"],
+    [36, "Heat-seeking rocket launcher"],
+    [37, "Flamethrower"],
+    [38, "Minigun"],
+]
+
+[[names]]
+id = "thrown-weapons"
+values = [
+    [0, "Nothing"],
+    [16, "Grenades"],
+    [17, "Tear gas"],
+    [18, "Molotov cocktails"],
+    [39, "Satchel charges"],
+]
+
+[[names]]
+id = "tools"
+values = [[0, "Nothing"], [41, "Spray can"], [42, "Fire extinguisher"], [43, "Camera"]]
+
+# The colours of the first two and the last two: their textures in `gta3.img`.
+[[names]]
+id = "gifts"
+values = [
+    [0, "Nothing"],
+    [14, "Flowers"],
+    [15, "Cane"],
+    [10, "Purple dildo"],
+    [11, "Dildo"],
+    [12, "Vibrator"],
+    [13, "Silver vibrator"],
+]
+
+[[names]]
+id = "gear"
+values = [
+    [0, "Nothing"],
+    [46, "Parachute"],
+    [44, "Night vision goggles"],
+    [45, "Thermal goggles"],
+]
+
+[[names]]
+id = "detonator"
+values = [[0, "Nothing"], [40, "Detonator"]]
+
+# --- The player --------------------------------------------------------------
+
+[[group]]
+name = "Player"
+
+[[group.value]]
+name = "Money"
+unit = "$"
+field = "player_info.money"
+also = ["player_info.money_on_screen"]
+
+[[group.value]]
+name = "Health"
+note = "100 is a full bar at the start of the game, 176 the longest one."
+field = "player.0.health"
+min = 1
+max = 176
+
+# Hunger takes 10 at a time, and only from more than 400.
+[[group.value]]
+name = "Maximum health"
+note = "A new game has 569, which stands for 100 health; 1000 stands for 176."
+field = "stats.float.24"
+min = 390
+max = 1000
+
+[[group.value]]
+name = "Armour"
+note = "100 is a full vest, 150 with the reward of the vigilante missions."
+field = "player.0.armor"
+min = 0
+max = 150
+
+[[group.value]]
+name = "Maximum armour"
+note = "100 in a new game; level 12 of the vigilante missions makes it 150."
+field = "player_info.max_armor"
+min = 100
+max = 150
+
+# The stars follow from the chaos once a second.
+[[group.value]]
+name = "Wanted level"
+note = "The game lowers it to the most stars that it allows now, 4 at the start."
+field = "player.0.chaos"
+names = "wanted-level"
+
+[[group.value]]
+name = "Fighting style"
+field = "player.0.fighting_style"
+names = "fighting-style"
+
+[[group]]
+name = "Body and respect"
+
+[[group.value]]
+name = "Muscle"
+field = "stats.float.23"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Fat"
+note = "Without any fat, exercise takes muscle instead."
+field = "stats.float.21"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Stamina"
+field = "stats.float.22"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Lung capacity"
+field = "stats.int.105"
+min = 0
+max = 1000
+
+# Total respect: 40% this, 36% missions, 5% each for tags, territory and money,
+# 3% each for muscle, clothes and girlfriends (0x55bc50). No cap in the program.
+[[group.value]]
+name = "Respect"
+note = "Fills 40% of the bar with 1000; the rest follows from missions, tags, territory, money, muscle and clothes."
+field = "stats.float.68"
+
+[[group.value]]
+name = "Appearance"
+note = "Half of the sex appeal; the last car gives the other half while it is near. New clothes change it."
+field = "stats.float.80"
+min = 0
+max = 1000
+
+# --- Skills ------------------------------------------------------------------
+
+[[group]]
+name = "Vehicle skills"
+
+[[group.value]]
+name = "Driving"
+field = "stats.int.40"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Motorbike"
+field = "stats.int.109"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Cycling"
+field = "stats.int.110"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Flying"
+note = "At 180 the gates of the airports open."
+field = "stats.int.103"
+min = 0
+max = 1000
+
+[[group]]
+name = "Weapon skills"
+note = "Every weapon is at Hitman level from 999."
+
+[[group.value]]
+name = "Pistol"
+note = "Gangster level from 40."
+field = "stats.float.69"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Silenced pistol"
+note = "Gangster level from 500."
+field = "stats.float.70"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Desert Eagle"
+note = "Gangster level from 200."
+field = "stats.float.71"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Shotgun"
+note = "Gangster level from 200."
+field = "stats.float.72"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Sawn-off shotgun"
+note = "Gangster level from 200."
+field = "stats.float.73"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Combat shotgun"
+note = "Gangster level from 200."
+field = "stats.float.74"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "Micro SMG and Tec-9"
+note = "Gangster level from 50."
+field = "stats.float.75"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "SMG"
+note = "Gangster level from 250."
+field = "stats.float.76"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "AK-47"
+note = "Gangster level from 200."
+field = "stats.float.77"
+min = 0
+max = 1000
+
+[[group.value]]
+name = "M4"
+note = "Gangster level from 200."
+field = "stats.float.78"
+min = 0
+max = 1000
+
+# --- Weapons -----------------------------------------------------------------
+
+# A shovel, a pool cue, a cane, goggles and the detonator can only be chosen with
+# ammunition (0x73b2a0), so their slots have a number, too.
+[[group]]
+name = "Weapons"
+note = "Ammo counts the rounds in the magazine, too. The game keeps 99,999 at most."
+columns = ["Weapon", "Ammo"]
+
+[[group.value]]
+name = "Hands"
+fields = ["player.0.weapon.0.type", ""]
+names = ["fists", ""]
+
+[[group.value]]
+name = "Melee"
+note = "Ammo means nothing here, but a shovel or a pool cue needs at least 1."
+fields = ["player.0.weapon.1.type", "player.0.weapon.1.ammo"]
+names = ["melee", ""]
+
+[[group.value]]
+name = "Pistols"
+fields = ["player.0.weapon.2.type", "player.0.weapon.2.ammo"]
+names = ["pistols", ""]
+
+[[group.value]]
+name = "Shotguns"
+fields = ["player.0.weapon.3.type", "player.0.weapon.3.ammo"]
+names = ["shotguns", ""]
+
+[[group.value]]
+name = "Submachine guns"
+fields = ["player.0.weapon.4.type", "player.0.weapon.4.ammo"]
+names = ["submachine-guns", ""]
+
+[[group.value]]
+name = "Assault rifles"
+fields = ["player.0.weapon.5.type", "player.0.weapon.5.ammo"]
+names = ["assault-rifles", ""]
+
+[[group.value]]
+name = "Rifles"
+fields = ["player.0.weapon.6.type", "player.0.weapon.6.ammo"]
+names = ["rifles", ""]
+
+[[group.value]]
+name = "Heavy weapons"
+fields = ["player.0.weapon.7.type", "player.0.weapon.7.ammo"]
+names = ["heavy-weapons", ""]
+
+[[group.value]]
+name = "Thrown weapons"
+fields = ["player.0.weapon.8.type", "player.0.weapon.8.ammo"]
+names = ["thrown-weapons", ""]
+
+[[group.value]]
+name = "Tools"
+fields = ["player.0.weapon.9.type", "player.0.weapon.9.ammo"]
+names = ["tools", ""]
+
+[[group.value]]
+name = "Gifts"
+note = "Ammo means nothing here, but a cane needs at least 1."
+fields = ["player.0.weapon.10.type", "player.0.weapon.10.ammo"]
+names = ["gifts", ""]
+
+[[group.value]]
+name = "Parachute and goggles"
+note = "Goggles need at least 1 as ammo."
+fields = ["player.0.weapon.11.type", "player.0.weapon.11.ammo"]
+names = ["gear", ""]
+
+[[group.value]]
+name = "Detonator"
+note = "Needs 1 as ammo; the game hands it out itself with the first satchel charge thrown."
+fields = ["player.0.weapon.12.type", "player.0.weapon.12.ammo"]
+names = ["detonator", ""]
+
+# --- The world ---------------------------------------------------------------
+
+[[group]]
+name = "Time and weather"
+
+[[group.value]]
+name = "Hour"
+field = "header.hour"
+min = 0
+max = 23
+
+[[group.value]]
+name = "Minute"
+field = "header.minute"
+min = 0
+max = 59
+
+[[group.value]]
+name = "Day of the week"
+field = "header.day_of_week"
+names = "days"
+
+[[group.value]]
+name = "Weather"
+note = "Takes over bit by bit until the next full hour; then the game goes on to another."
+field = "header.weather"
+names = "weather"
+
+[[group.value]]
+name = "Weather before it"
+note = "What the weather changes from. Give both the same to have it at once."
+field = "header.previous_weather"
+names = "weather"
+
+[[group.value]]
+name = "Lasting weather"
+note = "Starts at the next full hour and stays until a mission sets its own."
+field = "header.forced_weather"
+names = "lasting-weather"
+
+[[group]]
+name = "Rewards and extras"
+
+[[group.value]]
+name = "Never gets tired"
+note = "The reward for burglaries."
+field = "player_info.infinite_run"
+
+[[group.value]]
+name = "Cannot be set on fire"
+note = "The reward of the firefighter missions."
+field = "player_info.fireproof"
+
+[[group.value]]
+name = "Reloads four times as fast"
+note = "The game has this, but no mission gives it."
+field = "player_info.fast_reload"
+
+[[group.value]]
+name = "Taxis have nitro"
+note = "The reward of the taxi missions."
+field = "header.taxis_have_nitro"
+
+[[group.value]]
+name = "Prostitutes pay CJ"
+note = "The reward of the pimping missions."
+field = "header.prostitutes_pay"
+
+[[group.value]]
+name = "Free resprays"
+note = "The spray shops take no money."
+field = "garage.free_resprays"
+names = "yes-no"
+
+[[group.value]]
+name = "Next arrest is free"
+note = "CJ keeps his weapons and money once; then the game takes this back."
+field = "player_info.free_busted"
+
+[[group.value]]
+name = "Next hospital visit is free"
+note = "CJ keeps his weapons and money once; then the game takes this back."
+field = "player_info.free_wasted"
+
+[[group.value]]
+name = "Riots in Los Santos"
+note = "The story starts them near its end, and the last mission ends them."
+field = "header.riot_mode"
+
+# --- The save itself ---------------------------------------------------------
+
+[[group]]
+name = "This save"
+
+[[group.value]]
+name = "Name in the load menu"
+note = "The menu shows 24 letters. The next save in the game has the name of the last mission again."
+field = "header.name"
+
+[[group.value]]
+name = "Times cheated"
+note = "Each takes 10 points off the criminal rating."
+field = "stats.int.17"
+
+[[group.value]]
+name = "Marked as cheated"
+note = "The game warns before it saves while this is on."
+field = "header.has_cheated"
+
+[[group]]
+name = "Statistics"
+
+[[group.value]]
+name = "Days passed in game"
+field = "stats.int.14"
+
+[[group.value]]
+name = "Times busted"
+field = "stats.int.13"
+
+[[group.value]]
+name = "Hospital visits"
+field = "stats.int.15"
+
+[[group.value]]
+name = "Safehouse visits"
+field = "stats.int.16"
+
+[[group.value]]
+name = "People wasted"
+field = "stats.int.1"
+
+[[group.value]]
+name = "Headshots"
+field = "stats.int.10"
+
+[[group.value]]
+name = "Bullets fired"
+field = "stats.int.6"
+
+[[group.value]]
+name = "Bullets that hit"
+field = "stats.int.8"
+
+[[group.value]]
+name = "Wanted stars attained"
+field = "stats.int.11"
+
+[[group.value]]
+name = "Wanted stars evaded"
+field = "stats.int.12"

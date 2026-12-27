@@ -37,7 +37,7 @@ full path of the program if it is not on your `PATH`.
    - Installing mods: [`placement.toml`](#placementtoml), [`components.toml`](#componentstoml), [`compatibility.toml`](#compatibilitytoml), [`readme.toml`](#readmetoml), [`context-rules.toml`](#context-rulestoml), [`shapes.toml`](#shapestoml), [`categories.toml`](#categoriestoml)
    - Policies: [`deployment.toml`](#deploymenttoml), [`conflicts.toml`](#conflictstoml), [`load-order.toml`](#load-ordertoml), [`strategies.toml`](#strategiestoml)
    - Checks: [`dependencies.toml`](#dependenciestoml), [`infrastructure.toml`](#infrastructuretoml), [`bootstrap.toml`](#bootstraptoml), [`diagnostics.toml`](#diagnosticstoml), [`hazards.toml`](#hazardstoml), [`compatibility-rules.json`](#compatibility-rulesjson), [`adopt.toml`](#adopttoml)
-   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`world-map.toml`](#world-maptoml)
+   - Saves: [`saves.toml`](#savestoml), [`save-layout.toml`](#save-layouttoml), [`save-editor.toml`](#save-editortoml), [`progress.toml`](#progresstoml), [`story.toml`](#storytoml), [`skills.toml`](#skillstoml), [`world-map.toml`](#world-maptoml)
    - Modules: [`codecs.toml`](#codecstoml), [`plugins.toml`](#pluginstoml)
 5. [Modules](#5-modules)
    - [What a module exports](#what-a-module-exports)
@@ -172,7 +172,7 @@ The names are these. Two of them do not follow from the file name.
 | `package-shapes` | `shapes.toml` |
 | `content-categories` | `categories.toml` |
 | `compatibility-rules` | `compatibility-rules.json` |
-| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `progress`, `story`, `skills`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
+| `game`, `discovery`, `variants`, `launch`, `special-k`, `graphics-overlays`, `tool-package`, `placement`, `components`, `compatibility`, `readme`, `context-rules`, `deployment`, `conflicts`, `load-order`, `strategies`, `dependencies`, `infrastructure`, `bootstrap`, `diagnostics`, `hazards`, `adopt`, `saves`, `save-layout`, `save-editor`, `progress`, `story`, `skills`, `world-map`, `codecs`, `plugins` | the name with `.toml` |
 
 A capability with any other id is an **extension**. It needs a file `<id>.toml` or `<id>.json`, not both,
 which has to be valid TOML or JSON. The host does nothing else with it. So a misspelt capability name,
@@ -558,7 +558,7 @@ start a program or use the network. It answers; the host acts.
   required field, or a field of the wrong type makes the loader refuse the whole package.
 - **An unknown field makes the loader refuse the package**, with the name of the field it is nearest to. The
   exceptions are listed with the file: tables whose keys you choose yourself, such as `[destinations]`.
-- `save-layout.toml`, `progress.toml`, `story.toml`, `skills.toml` and `world-map.toml` are not read when the package is loaded. A
+- `save-layout.toml`, `save-editor.toml`, `progress.toml`, `story.toml`, `skills.toml` and `world-map.toml` are not read when the package is loaded. A
   mistake in them shows when a save or the map is opened.
 
 Words in the *Type* column:
@@ -1677,6 +1677,58 @@ length = 32
 
 A save that fits formats of two packages is an error; `--game <folder>` settles it. A save that fits two
 formats of one package is not read at all.
+
+### `save-editor.toml`
+
+Capability `save-editor`. The first page of the save editor: the few dozen values a player looks for, by the
+names a player uses, in groups. `saves values <save file>` prints them. It needs the fields of
+`save-layout.toml` or of a [`save_codec`](#save_codec) plugin, and can only offer to change what those let a
+user change. The list of all fields shows the names too, where the layout says nothing about a field.
+
+A field that a save does not have is left out, and so is a group without any field, so one file serves the
+base game and its episodes. An unknown field of the file itself, a list of names that is not there and an
+address given twice are errors.
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `[[names]] id` | string | **required** in the table | Names this list of names, for `names` below. `yes-no` is taken: it stands for a switch. |
+| `[[names]] values` | list of `[value, name]` | **required** in the table | What each value of a field is called, in the order they are offered. A value without a name shows as its number. |
+| `[[group]] name` | string | **required** in the table | The heading. Groups stand on the page in their order. |
+| `[[group]] note` | string | empty | One sentence under the heading. |
+| `[[group]] columns` | list of strings | none | What the fields beside each other stand for, such as three characters. |
+| `[[group.value]] name` | string | **required** in the table | What a player calls it. |
+| `[[group.value]] field` | address | – | The field, in a group without columns. |
+| `[[group.value]] fields` | list of addresses | – | One for each column. `""` leaves a place empty. |
+| `[[group.value]] also` | list of addresses | none | Fields the game keeps the same as `field`. They are written with it, and undone with it. |
+| `[[group.value]] unit` | string | empty | Shown beside the name, such as `$`. |
+| `[[group.value]] note` | string | empty | One short sentence under the value. |
+| `[[group.value]] min`, `max` | numbers | none | The least and the most that make sense in the game: both or neither. They give a slider. |
+| `[[group.value]] names` | string, or a list of strings | none | The list of names of the values, or one for each column with `""` for none. `yes-no` needs no list: the field is yes or no, whether the save writes 0 and 1 or false and true. |
+| `[[group.value]] called_by` | table | none | `{ field = "weapons[0].kind", names = "weapons" }`: the value is called by what this field holds, for records in no fixed order. `name` stands where the list has no name for it. |
+
+```toml
+[[names]]
+id = "pistols"
+values = [[0, "Nothing"], [22, "Pistol"], [24, "Desert Eagle"]]
+
+[[group]]
+name = "Money and health"
+
+[[group.value]]
+name = "Money"
+unit = "$"
+field = "player.money"
+also = ["player.money_on_screen"]
+
+[[group]]
+name = "Weapons"
+columns = ["Weapon", "Ammo"]
+
+[[group.value]]
+name = "Pistol"
+fields = ["player.weapon.2.type", "player.weapon.2.ammo"]
+names = ["pistols", ""]
+```
 
 ### `progress.toml`
 

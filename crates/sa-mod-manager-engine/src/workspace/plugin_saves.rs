@@ -504,7 +504,9 @@ pub fn edit_save(
     }));
     notes.extend(codec.verify(&edited)?);
     let destination = output.unwrap_or(source);
-    let reason = edit_reason(edits.iter().map(|(address, _)| return address.as_str()));
+    let route = load_route(source, opened.bytes, codec.game.as_deref()).ok().flatten();
+    let package = route.as_ref().map(|route| return route.package.id.as_str());
+    let reason = edit_reason(package, edits.iter().map(|(address, _)| return address.as_str()));
     let written = if output.is_some()
     {
         opened.write_derived(destination, &edited, &reason)?

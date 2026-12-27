@@ -1,0 +1,461 @@
+//! The first page of the Save Editor: what a player looks for in a save, by the
+//! names its package gives them.
+
+use eframe::egui::{self, vec2};
+use super::super::super::window::{EditReview, SaveEditorLoaded, SaveEditorRow, SaveEditorState, SaveEditorTab, StagedEdits};
+use super::super::cards::{CARD_GAP, card};
+use super::super::icons::{ICON_BUTTON_SIDE, Icon, Weight, icon_button, labeled_button};
+use super::super::page_parts::{picker, told};
+use super::field_rows::{ValueControl, save_editor_cell, save_editor_flag, save_editor_value, shown_value, value_area};
+use super::{SAVE_EDITOR_LIST_HEIGHT, SAVE_EDITOR_ROW_HEIGHT};
+use crate::capabilities::save_sheet::{SheetField, SheetGroup, SheetValue, ValueNames};
+use crate::theme::{self, colors};
+
+/// A group with more fields beside each other takes the whole width.
+const NARROW_COLUMNS: usize = 2;
+
+/// The room for a field: alone in its line, beside others, and in a group that
+/// has the whole width.
+const ONE_FIELD: f32 = 210.0;
+const SEVERAL_FIELDS: f32 = 134.0;
+
+/// How much of it a field of figures gives to one with a list of names.
+const NAMES_GAIN: f32 = 26.0;
+const FIELD_OF_WHOLE: f32 = 232.0;
+
+/// A name does not stand further than this from its fields.
+const LONGEST_NAME: f32 = 300.0;
+
+/// A line that is longer than this is one of a group with the whole width.
+const WHOLE_WIDTH: f32 = 700.0;
+
+/// The number at the end of a slider.
+const NUMBER_WIDTH: f32 = 70.0;
+
+/// Between a field and the way back to what the save has.
+const FIELD_GAP: f32 = 2.0;
+
+const NAMES_HEIGHT: f32 = 420.0;
+
+/// How much of a line a note under it takes.
+const NOTE_SHARE: f32 = 0.6;
+
+/// The lines that the title of a group and the room around it take.
+const TITLE_LINES: f32 = 2.0;
+
+/// What stands from top to bottom on the page.
+enum Part<'s>
+{
+    Whole(&'s SheetGroup),
+    Beside([Vec<&'s SheetGroup>; 2]),
+}
+
+pub(super) fn save_editor_named_values(ui: &mut egui::Ui, editor: &mut SaveEditorState)
+{
+    let Some(loaded) = &editor.loaded else
+    {
+        return;
+    };
+    let words = editor.named_search.trim();
+    let found = (!words.is_empty()).then(|| return loaded.sheet.matching(words, |address| return held(loaded, address)));
+    let sheet = found.as_ref().unwrap_or(&loaded.sheet);
+    if sheet.groups.is_empty()
+    {
+        told(ui, "Nothing on this page is called that.");
+        if labeled_button(ui, Icon::Search, "Search all fields for it", Weight::Plain).clicked()
+        {
+            let words = words.to_string();
+            editor.show_in_list(&words);
+        }
+        return;
+    }
+    let mut page = NamedPage { loaded, review: &editor.review, edits: &mut editor.edits, sought: None };
+    let height = ui.available_height().max(SAVE_EDITOR_LIST_HEIGHT);
+    egui::ScrollArea::vertical().id_salt("save_editor_named_values").max_height(height).auto_shrink([false, false]).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        for part in parts(&sheet.groups)
+        {
+            match part
+            {
+                Part::Whole(group) => page.group(ui, group),
+                Part::Beside([left, right]) if right.is_empty() => left.into_iter().for_each(|group| page.group(ui, group)),
+                Part::Beside(sides) => ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = CARD_GAP;
+                    ui.columns_const(|columns: &mut [egui::Ui; 2]| {
+                        for (side, groups) in columns.iter_mut().zip(sides)
+                        {
+                            side.spacing_mut().item_spacing.x = 8.0;
+                            // The columns stretch what stands in them, words too.
+                            side.with_layout(egui::Layout::top_down(egui::Align::Min), |side| {
+                                groups.into_iter().for_each(|group| page.group(side, group));
+                            });
+                        }
+                    });
+                }).inner,
+            }
+        }
+    });
+    if let Some(address) = page.sought
+    {
+        editor.show_in_list(&address);
+    }
+}
+
+/// What the save holds at an address.
+fn held<'l>(loaded: &'l SaveEditorLoaded, address: &str) -> Option<&'l str>
+{
+    return loaded.row(address).map(|row| return row.value.as_str());
+}
+
+/// Put the groups on the page in their order: narrow ones beside each other,
+/// each on the side that is shorter so far.
+fn parts(groups: &[SheetGroup]) -> Vec<Part<'_>>
+{
+    let mut parts = Vec::new();
+    let mut heights = [0.0_f32; 2];
+    for group in groups
+    {
+        if group.columns.len() > NARROW_COLUMNS
+        {
+            parts.push(Part::Whole(group));
+            continue;
+        }
+        if !matches!(parts.last(), Some(Part::Beside(_)))
+        {
+            parts.push(Part::Beside([Vec::new(), Vec::new()]));
+            heights = [0.0; 2];
+        }
+        if let Some(Part::Beside([left, right])) = parts.last_mut()
+        {
+            let [left_height, right_height] = &mut heights;
+            let (side, height) = if *right_height < *left_height { (right, right_height) } else { (left, left_height) };
+            side.push(group);
+            *height += lines_of(group);
+        }
+    }
+    return parts;
+}
+
+/// About how many lines a group takes.
+fn lines_of(group: &SheetGroup) -> f32
+{
+    let notes = group.values.iter().map(|value| return &value.note).chain([&group.note]).filter(|note| return !note.is_empty()).count();
+    let heads = if group.columns.is_empty() { TITLE_LINES } else { TITLE_LINES + 1.0 };
+    // cast: allow a package names a few dozen values
+    return heads + group.values.len() as f32 + notes as f32 * NOTE_SHARE;
+}
+
+impl SaveEditorState
+{
+    /// List what has these words in its address or its meaning, among all the
+    /// fields of the save.
+    fn show_in_list(&mut self, words: &str)
+    {
+        self.tab = SaveEditorTab::Fields;
+        self.search = words.to_string();
+        self.block_filter = None;
+        self.only_editable = false;
+        self.only_changed = false;
+    }
+}
+
+struct NamedPage<'e>
+{
+    loaded: &'e SaveEditorLoaded,
+    review: &'e EditReview,
+    edits: &'e mut StagedEdits,
+    /// The field somebody wants to see among all the others.
+    sought: Option<String>,
+}
+
+impl NamedPage<'_>
+{
+    fn group(&mut self, ui: &mut egui::Ui, group: &SheetGroup)
+    {
+        card(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 2.0;
+            ui.label(theme::strong(ui, &group.name, theme::SUBTITLE_SIZE));
+            if !group.note.is_empty()
+            {
+                told(ui, &group.note);
+            }
+            if !group.columns.is_empty()
+            {
+                heads(ui, group);
+            }
+            for value in &group.values
+            {
+                self.value(ui, group, value);
+            }
+        });
+    }
+
+    fn value(&mut self, ui: &mut egui::Ui, group: &SheetGroup, value: &SheetValue)
+    {
+        let (name_width, widths) = widths(ui, group);
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = FIELD_GAP;
+            self.name(ui, group, value, name_width);
+            for (field, width) in value.fields.iter().zip(widths)
+            {
+                match field.as_ref().and_then(|field| return Some((field, self.loaded.row(&field.address)?)))
+                {
+                    Some((field, row)) => self.field(ui, field, row, width),
+                    None =>
+                    {
+                        ui.allocate_space(vec2(width + FIELD_GAP + ICON_BUTTON_SIDE, SAVE_EDITOR_ROW_HEIGHT));
+                    }
+                }
+            }
+        });
+        let problem = value.present().find_map(|field| return self.problem(field));
+        if let Some(problem) = problem
+        {
+            let color = colors(ui).danger;
+            ui.add(egui::Label::new(egui::RichText::new(problem).size(theme::SMALL_SIZE).color(color)).wrap());
+        }
+        else if !value.note.is_empty()
+        {
+            told(ui, &value.note);
+        }
+    }
+
+    /// What the value is called, with its unit. A right click leads to its fields.
+    fn name(&mut self, ui: &mut egui::Ui, group: &SheetGroup, value: &SheetValue, width: f32)
+    {
+        let is_changed = value.present().any(|field| return self.edits.contains(&field.address));
+        let colors = colors(ui);
+        let mut words = egui::text::LayoutJob::default();
+        let format = |size: f32, color: egui::Color32| return egui::TextFormat::simple(egui::FontId::proportional(size), color);
+        words.append(value.title(|address| return held(self.loaded, address)), 0.0, format(theme::BODY_SIZE, if is_changed { colors.accent } else { colors.text }));
+        if !value.unit.is_empty()
+        {
+            words.append(&value.unit, 6.0, format(theme::SMALL_SIZE, colors.faint));
+        }
+        let (place, _) = ui.allocate_exact_size(vec2(width, SAVE_EDITOR_ROW_HEIGHT), egui::Sense::hover());
+        let layout = egui::Layout::left_to_right(egui::Align::Center);
+        let mut name = ui.new_child(egui::UiBuilder::new().max_rect(place).layout(layout));
+        let name = name.add(egui::Label::new(words).truncate().sense(egui::Sense::click()));
+        name.context_menu(|ui| {
+            for (place, field) in value.fields.iter().enumerate()
+            {
+                let Some(field) = field else
+                {
+                    continue;
+                };
+                let column = group.columns.get(place).map(|column| return format!(" ({column})")).unwrap_or_default();
+                if ui.button(format!("Show it among all fields{column}")).clicked()
+                {
+                    self.sought = Some(field.address.clone());
+                    ui.close_menu();
+                }
+            }
+        });
+    }
+
+    fn field(&mut self, ui: &mut egui::Ui, field: &SheetField, row: &SaveEditorRow, width: f32)
+    {
+        let effective = self.edits.get(&row.address).unwrap_or(&row.value).to_string();
+        if !row.editable
+        {
+            let words = theme::muted(ui, called(field, &effective));
+            save_editor_cell(ui, width + FIELD_GAP + ICON_BUTTON_SIDE, words).on_hover_text("This can only be looked at");
+            return;
+        }
+        let mut area = value_area(ui, &row.address, width);
+        let limits = field.limits.zip(effective.parse::<f64>().ok());
+        let control = match (field.names.as_deref(), limits)
+        {
+            _ if field.is_switch => save_editor_flag(&mut area, row, &effective),
+            (Some(names), _) => name_choice(&mut area, row, (names, called(field, &effective)), &effective),
+            (None, Some((limits, number))) => limited_number(&mut area, row, limits, number),
+            (None, None) => save_editor_value(&mut area, row, effective, self.problem(field).is_some()),
+        };
+        let along = self.loaded.along(&row.address);
+        control.stage(row, &along, self.edits);
+        self.way_back(ui, field, row, &along);
+    }
+
+    /// The button that brings back what the save has. Its place is kept, so that
+    /// nothing moves when it shows.
+    fn way_back(&mut self, ui: &mut egui::Ui, field: &SheetField, row: &SaveEditorRow, along: &[&SaveEditorRow])
+    {
+        if !self.edits.contains(&row.address)
+        {
+            ui.allocate_space(vec2(ICON_BUTTON_SIDE, ICON_BUTTON_SIDE));
+            return;
+        }
+        if icon_button(ui, Icon::Undo, &format!("Back to {}", shown_value(&called(field, &row.value)))).clicked()
+        {
+            self.edits.take_back(row, along);
+        }
+    }
+
+    /// Why the save does not take what was typed, for the field or one that goes
+    /// with it.
+    fn problem(&self, field: &SheetField) -> Option<&str>
+    {
+        return std::iter::once(&field.address).chain(&field.also).find_map(|address| {
+            return self.review.problems.get(address).map(|problem| return problem.trim_start_matches(address.as_str()).trim_start());
+        });
+    }
+}
+
+/// The room for a name and for each of the fields after it.
+fn widths(ui: &egui::Ui, group: &SheetGroup) -> (f32, Vec<f32>)
+{
+    let line = ui.available_width();
+    let count = group.columns.len().max(1);
+    let fields = match count
+    {
+        _ if line > WHOLE_WIDTH => vec![FIELD_OF_WHOLE; count],
+        1 => vec![ONE_FIELD],
+        _ => fields_beside_each_other(group, count),
+    };
+    let taken: f32 = fields.iter().map(|field| return field + 2.0 * FIELD_GAP + ICON_BUTTON_SIDE).sum();
+    return ((line - taken).clamp(0.0, LONGEST_NAME), fields);
+}
+
+/// A name needs more room than a figure, so the one gives some to the other.
+fn fields_beside_each_other(group: &SheetGroup, count: usize) -> Vec<f32>
+{
+    let has_names = |place: usize| return group.values.iter().any(|value| {
+        return value.fields.get(place).is_some_and(|field| return field.as_ref().is_some_and(|field| return field.names.is_some()));
+    });
+    let named: Vec<bool> = (0..count).map(has_names).collect();
+    let names = named.iter().filter(|is_named| return **is_named).count();
+    let figures = count.saturating_sub(names);
+    if names == 0 || figures == 0
+    {
+        return vec![SEVERAL_FIELDS; count];
+    }
+    // cast: allow a group has a handful of columns
+    let given = NAMES_GAIN * names as f32 / figures as f32;
+    return named.into_iter().map(|is_named| return if is_named { SEVERAL_FIELDS + NAMES_GAIN } else { SEVERAL_FIELDS - given }).collect();
+}
+
+/// What the fields beside each other stand for.
+fn heads(ui: &mut egui::Ui, group: &SheetGroup)
+{
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = FIELD_GAP;
+        let (name_width, widths) = widths(ui, group);
+        ui.add_space(name_width + FIELD_GAP);
+        for (column, width) in group.columns.iter().zip(widths)
+        {
+            let words = theme::muted(ui, column);
+            save_editor_cell(ui, width + ICON_BUTTON_SIDE + FIELD_GAP, words);
+        }
+    });
+}
+
+/// A value by its name. A number that nobody named among those that are is
+/// told as such.
+fn called(field: &SheetField, value: &str) -> String
+{
+    return field.called(value).unwrap_or_else(|| {
+        return if field.names.is_some() { format!("Number {value}") } else { value.to_string() };
+    });
+}
+
+fn name_choice(ui: &mut egui::Ui, row: &SaveEditorRow, (names, shown): (&ValueNames, String), effective: &str) -> ValueControl
+{
+    let mut chosen = effective.to_string();
+    let response = picker(("save_editor_names", &row.address))
+        .width(ui.available_width())
+        .height(NAMES_HEIGHT)
+        .truncate()
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for (value, name) in names.iter()
+            {
+                ui.selectable_value(&mut chosen, value.to_string(), name);
+            }
+        })
+        .response;
+    let typed = (chosen != effective).then_some(chosen);
+    return ValueControl { response, typed, is_step: true };
+}
+
+/// How many decimals a number between these limits needs to be told from its
+/// neighbours.
+fn decimals(is_whole: bool, [least, most]: [f64; 2]) -> usize
+{
+    return match most - least
+    {
+        _ if is_whole => 0,
+        range if range >= 100.0 => 0,
+        range if range >= 10.0 => 1,
+        _ => 2,
+    };
+}
+
+/// A slider from the least to the most. A save that has more or less keeps it
+/// until somebody moves the slider.
+fn limited_number(ui: &mut egui::Ui, row: &SaveEditorRow, limits: [f64; 2], mut number: f64) -> ValueControl
+{
+    let [least, most] = limits;
+    let decimals = decimals(row.is_whole, limits);
+    ui.spacing_mut().slider_width = (ui.available_width() - NUMBER_WIDTH - ui.spacing().item_spacing.x).max(40.0);
+    ui.spacing_mut().interact_size.x = NUMBER_WIDTH;
+    let slider = egui::Slider::new(&mut number, least..=most).max_decimals(decimals).clamping(egui::SliderClamping::Edits);
+    let response = ui.add(slider);
+    let typed = response.changed().then(|| return rounded(number, decimals));
+    return ValueControl { response, typed, is_step: false };
+}
+
+/// A number with no more than these decimals, and without zeros at its end.
+fn rounded(number: f64, decimals: usize) -> String
+{
+    let text = format!("{number:.decimals$}");
+    if decimals == 0
+    {
+        return text;
+    }
+    return text.trim_end_matches('0').trim_end_matches('.').to_string();
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn group(name: &str, columns: usize, values: usize) -> SheetGroup
+    {
+        let value =
+            SheetValue { name: "Money".to_string(), called_by: None, note: String::new(), unit: String::new(), fields: Vec::new() };
+        return SheetGroup {
+            name: name.to_string(),
+            note: String::new(),
+            columns: vec!["Column".to_string(); columns],
+            values: vec![value; values],
+        };
+    }
+
+    #[test]
+    fn narrow_groups_fill_the_shorter_side_and_wide_ones_stand_alone()
+    {
+        let groups = [group("a", 0, 9), group("b", 0, 3), group("c", 2, 2), group("wide", 3, 5), group("d", 0, 1)];
+        let told: Vec<String> = parts(&groups)
+            .iter()
+            .map(|part| {
+                let names = |groups: &[&SheetGroup]| return groups.iter().map(|group| return group.name.as_str()).collect::<Vec<_>>().join(" ");
+                return match part
+                {
+                    Part::Whole(group) => group.name.clone(),
+                    Part::Beside([left, right]) => format!("{} | {}", names(left), names(right)),
+                };
+            })
+            .collect();
+        assert_eq!(told, ["a | b c", "wide", "d | "]);
+    }
+
+    #[test]
+    fn a_number_keeps_the_decimals_its_limits_need()
+    {
+        assert_eq!(rounded(523.4, decimals(false, [0.0, 1000.0])), "523");
+        assert_eq!(rounded(0.151, decimals(false, [0.0, 1.0])), "0.15");
+        assert_eq!(rounded(1.0, decimals(false, [0.0, 1.0])), "1");
+        assert_eq!(rounded(3.0, decimals(true, [0.0, 5.0])), "3");
+    }
+}

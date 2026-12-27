@@ -242,7 +242,12 @@ fn apply_view(
             ("newest", Err(message)) => return Err(AppError::Usage(message)),
             _ => ui.open_save_editor_for(&PathBuf::from(value).into(), Path::new(value)),
         },
-        "editor-search" => ui.save_editor.search = value.to_string(),
+        "editor-names" => ui.save_editor.named_search = value.to_string(),
+        "editor-search" =>
+        {
+            ui.save_editor.tab = SaveEditorTab::Fields;
+            ui.save_editor.search = value.to_string();
+        }
         "editor-item" =>
         {
             let (category, item) = category_and_item(key, value)?;

@@ -338,7 +338,7 @@ fn apply_layout_edits(request: &LayoutPatchRequest<'_>) -> Result<AppliedLayout,
         notes,
         reason: match marks
         {
-            [] => edit_reason(edits.iter().map(|(address, _)| return address.as_str())),
+            [] => edit_reason(Some(&route.package.id), edits.iter().map(|(address, _)| return address.as_str())),
             marks => marks_reason(marks),
         },
     });

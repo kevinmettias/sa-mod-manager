@@ -1,0 +1,122 @@
+use super::*;
+
+const SHEET: &str = r#"
+[[names]]
+id = "weather"
+values = [[0, "Sunny"], [8, "Rain"]]
+
+[[names]]
+id = "pistols"
+values = [[0, "Nothing"], [22, "Pistol"]]
+
+[[group]]
+name = "Player"
+
+[[group.value]]
+name = "Money"
+unit = "$"
+field = "player.money"
+also = ["player.shown_money"]
+
+[[group.value]]
+name = "Weather"
+field = "header.weather"
+names = "weather"
+
+[[group]]
+name = "Weapons"
+columns = ["Weapon", "Ammo"]
+
+[[group.value]]
+name = "Pistols"
+fields = ["weapon.2.type", "weapon.2.ammo"]
+names = ["pistols", ""]
+
+[[group.value]]
+name = "Fists"
+fields = ["weapon.0.type", ""]
+"#;
+
+#[test]
+fn a_sheet_names_fields_and_their_values()
+{
+    let sheet = parse_save_sheet(SHEET).expect("the sheet");
+    let names: BTreeMap<&str, String> = sheet.field_names().collect();
+    assert_eq!(names.get("weapon.2.ammo").map(String::as_str), Some("Weapons: Pistols, Ammo"));
+    assert_eq!(names.get("player.money").map(String::as_str), Some("Player: Money"));
+    assert_eq!(names.get("player.shown_money"), None, "it goes with another field");
+    let called = ["player.money", "player.shown_money", "weapon.2.ammo", "weather"].map(|address| return sheet.called(address));
+    assert_eq!(called, [Some("Money".to_string()), Some("Money".to_string()), Some("Pistols (Ammo)".to_string()), None]);
+    let weather = sheet.groups.first().and_then(|group| return group.values.get(1)).and_then(|value| return value.present().next());
+    let names = weather.and_then(|field| return field.names.clone()).expect("names of the weather");
+    assert_eq!((names.name_of("8"), names.name_of("9")), (Some("Rain"), None));
+}
+
+#[test]
+fn a_record_is_called_by_what_it_holds_and_found_by_that_name()
+{
+    let text = SHEET.replace("name = \"Pistols\"", "name = \"Weapon 1\"\ncalled_by = { field = \"weapon.2.type\", names = \"pistols\" }");
+    let sheet = parse_save_sheet(&text).expect("the sheet");
+    let holding = |number: &'static str| return move |address: &str| return (address == "weapon.2.type").then_some(number);
+    let weapon = sheet.groups.last().and_then(|group| return group.values.first()).expect("the weapon");
+    assert_eq!((weapon.title(holding("22")), weapon.title(holding("99"))), ("Pistol", "Weapon 1"));
+    let names = |sheet: &SaveSheet| -> Vec<String> {
+        return sheet.groups.iter().flat_map(|group| return &group.values).map(|value| return value.name.clone()).collect();
+    };
+    assert_eq!(names(&sheet.matching("pist", holding("22"))), ["Weapon 1"]);
+    assert_eq!(names(&sheet.matching(" weapons ", holding("22"))), ["Weapon 1", "Fists"], "the name of a group stands for all of it");
+    assert_eq!(sheet.matching("nothing of it", holding("22")), SaveSheet::default());
+}
+
+#[test]
+fn a_number_that_is_yes_or_no_is_told_in_these_words()
+{
+    let sheet = parse_save_sheet("[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\nfield = \"a\"\nnames = \"yes-no\"\n").expect("the sheet");
+    let field = sheet.groups.first().and_then(|group| return group.values.first()?.present().next()).expect("the field");
+    let told = ["1", "true", "0", "false"].map(|value| return field.called(value).unwrap_or_default());
+    assert_eq!(told, ["Yes", "Yes", "No", "No"]);
+}
+
+#[test]
+fn only_what_a_save_has_is_left()
+{
+    let sheet = parse_save_sheet(SHEET).expect("the sheet");
+    let save = ["player.money", "weapon.2.ammo"];
+    let left = sheet.clone().of_save(|address| return save.contains(&address));
+    let told: Vec<(&str, Vec<&str>)> = left
+        .groups
+        .iter()
+        .map(|group| return (group.name.as_str(), group.values.iter().map(|value| return value.name.as_str()).collect()))
+        .collect();
+    assert_eq!(told, [("Player", vec!["Money"]), ("Weapons", vec!["Pistols"])]);
+    let money = left.groups.first().and_then(|group| return group.values.first()).and_then(|value| return value.present().next());
+    assert!(money.is_some_and(|field| return field.also.is_empty()), "the save has no second field for it");
+    let pistols = left.groups.last().and_then(|group| return group.values.first()).expect("the pistols");
+    assert_eq!(pistols.fields.iter().map(Option::is_some).collect::<Vec<_>>(), [false, true], "the columns stay where they are");
+    assert_eq!(sheet.of_save(|_| return false), SaveSheet::default());
+}
+
+#[test]
+fn what_cannot_be_meant_is_refused_with_its_place()
+{
+    let group = |values: &str| return format!("[[group]]\nname = \"G\"\n[[group.value]]\nname = \"V\"\n{values}\n");
+    let cases = [
+        (group("fields = [\"a\", \"b\"]"), "has 2 field(s), and the group has 1 column(s)"),
+        (group(""), "needs either `field` or `fields`"),
+        (group("field = \"\""), "names no field"),
+        (group("field = \"a\"\nmin = 1"), "needs both `min` and `max`"),
+        (group("field = \"a\"\nmin = 2\nmax = 1"), "`min` that is not below its `max`"),
+        (group("field = \"a\"\nnames = \"none\""), "asks for the names `none`"),
+        (group("field = \"a\"\ncalled_by = { field = \"b\", names = \"none\" }"), "asks for the names `none`"),
+        ("[[names]]\nid = \"yes-no\"\nvalues = []\n".to_string(), "stand for a switch"),
+        (group("field = \"a\"\nalso = [\"a\"]"), "has the field `a`, which another value has already"),
+        (group("field = \"a\"\nsize = 1"), "unknown field `size`"),
+        ("[[group]]\nname = \"G\"\n".to_string(), "the group `G` has no value"),
+        ("[[names]]\nid = \"n\"\nvalues = [[1, \"A\"], [1, \"B\"]]\n".to_string(), "call the value 1 by two names"),
+    ];
+    for (text, reason) in cases
+    {
+        let error = parse_save_sheet(&text).expect_err(reason).to_string();
+        assert!(error.contains(reason), "{error}\nshould say: {reason}");
+    }
+}

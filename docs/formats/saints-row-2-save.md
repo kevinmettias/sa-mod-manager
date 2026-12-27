@@ -168,9 +168,9 @@ Written by `0x692300`, put back by `human_inventory_restore` (`0x91DD40`).
 | +0x19 | u8 | **1 for unlimited ammunition** (`weapon_has_unlimited_ammo`, `0xB72CE0`) |
 
 Two weapons that share one ammunition share its reserve, and the later record
-wins. Two item hashes of the saves, `0x23B1421E` and `0x32C08D00`, belong to no
-name found. No save has the unlimited byte set; its meaning rests on the two
-functions named.
+wins. The hash is that of the name as it is written, with its capitals: two hashes
+of the saves, `0x23B1421E` and `0x32C08D00`, are `SKR-9` and `AR50_launcher`. No save
+has the unlimited byte set; its meaning rests on the two functions named.
 
 ### Abilities won as rewards
 
@@ -260,7 +260,7 @@ records are read only.
 - **Melee styles.** *Verified* for the first two: the bit of the Ronin style appears
   with `RNArc4`, that of the Samedi style with `SSArc4`.
 - **Discounts.** `0x694CC5` reads them in table order. *Verified:* 0.15 stands exactly
-  on the eight clothing and jewellery kinds of the unlock `Crowd_2_whole`. The game
+  on the eight clothing kinds of the unlock `Crowd_2_whole`. The game
   clamps to 0–1 when it gives one (`0x7B0560`).
 - **Crib cash.** Loading cuts it to `Max_Stash` for the number of cribs owned
   (`gameplay_constants.xtbl`: at most $1,000,000, with GOTR $2,500,000; `0x548F00`).

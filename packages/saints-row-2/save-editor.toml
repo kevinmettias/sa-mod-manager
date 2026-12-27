@@ -1,0 +1,971 @@
+# What a player looks for in a save of Saints Row 2, by the names of the game.
+#
+# Sources of the names, all from the installed game (common.vpp_pc and patch.vpp_pc) and
+# from Gentlemen of the Row (its patch.vpp_pc), read 2026-12-27:
+# - weapons: `DisplayName` of items_inventory.xtbl in static_US.le_strings, kinds from
+#   `Inv_Slot` of weapons.xtbl;
+# - homies: `Display_Name` of homies.xtbl;
+# - stores: `Localized_Name` of shop_names.xtbl, and what they sell from
+#   customization_stores.xtbl and the discount unlocks of unlockables.xtbl;
+# - cribs: cribs.xtbl, the same names as in `progress.toml`;
+# - abilities and rewards: unlockables.xtbl and docs/formats/saints-row-2-save.md.
+#
+# The records of weapons and homies have no fixed order: a save of the stock game and one
+# of Gentlemen of the Row have other homies at the same place. So each
+# record is called by the hash it holds, and by its number when that is not known.
+#
+# Cribs that are owned, hoods, tags, races and the like are on the checklist. The stores
+# owned are left out: there are 98, and the preset "All stores owned" sets them.
+
+# The order of cribs.xtbl.
+[[names]]
+id = "cribs"
+values = [
+    [0, "Penthouse Loft"],
+    [1, "Downtown Loft"],
+    [2, "Prison Lighthouse"],
+    [3, "Saints Row Mega Condo"],
+    [4, "Red Light Loft"],
+    [5, "University Loft"],
+    [6, "Hotel Penthouse"],
+    [7, "Saints Hideout"],
+    [8, "University Dock"],
+    [9, "Suburbs Dock"],
+    [10, "Airport Hangar"],
+    [11, "Aisha's House (Gentlemen of the Row)"],
+    [12, "Ultor Yacht (Gentlemen of the Row)"],
+    [13, "Phillips Building (Gentlemen of the Row)"],
+]
+
+[[names]]
+id = "melee_styles"
+values = [[0, "Normal"], [1, "Ronin"], [2, "Samedi"], [3, "Brotherhood"]]
+
+# 2 and more is a homie who is called, follows or is away; the editor writes 0 and 1.
+[[names]]
+id = "homie_states"
+values = [[0, "Not yet"], [1, "Can be called"]]
+
+# CRC-32 (0xEDB88320, from 0, no final xor) of the name in homies.xtbl as it is written.
+[[names]]
+id = "homies"
+values = [
+    [3654079052, "Johnny Gat"],
+    [2040521019, "Shaundi"],
+    [2955479927, "Pierce"],
+    [3801853720, "Aisha"],
+    [2248944514, "Carlos"],
+    [2602066229, "Luz"],
+    [4022214458, "Tobias"],
+    [3634797115, "Troy"],
+    [543116118, "Jane Valderama"],
+    [2369174459, "Legal Lee"],
+    [3180314276, "Zombie"],
+    [921568580, "Vehicle delivery"],
+]
+
+# CRC-32 of the name in items_inventory.xtbl as it is written, capitals included: the
+# saves hold SKR-9 (0x23B1421E) and AR50_launcher (0x32C08D00) in that way. Three names
+# are written otherwise in weapons.xtbl, and both hashes are here. Gentlemen of the Row
+# calls ar50 "AR-50 Fireworks" and pipe_bomb "Fireworks Pipe Bomb".
+[[names]]
+id = "weapons"
+values = [
+    [3924056587, "VICE 9"],                   # beretta
+    [2615407644, "GDHC .50"],                 # desert eagle
+    [2379870031, "NR4"],                      # glock
+    [2513173439, ".44 Shepherd"],             # magnum
+    [2780513294, "Kobra"],                    # Holt_55
+    [3080414306, "Silenced Pistol"],          # silenced pistol, Gentlemen of the Row
+    [1593545252, "Gold Plated GDHC .50"],     # gold desert eagle, Gentlemen of the Row
+    [3147075180, "T3K Urban"],                # tec9
+    [598819358, "SKR-9 Threat"],              # SKR-9
+    [3988757406, "GAL 43"],                   # gal43
+    [746501274, "GAL 43"],                    # Gal43
+    [2414181685, "MAC-10"],                   # MAC-10, Gentlemen of the Row
+    [3569850100, "Tombstone"],                # pump_action_shotgun
+    [290403628, "CKH Riot Special"],          # bean_bag_gun
+    [3732142143, "12 Gauge"],                 # twelve_gauge
+    [2864405686, "AS14 Hammer"],              # AS14
+    [2294201547, "XS-2 Ultimax"],             # XS-2
+    [1508265705, "Pimp Cane"],                # pimpcane
+    [859597284, "The Orbital Launcher"],      # orbital_launcher, Gentlemen of the Row
+    [2948829181, "AS12 Riot"],                # spas12, Gentlemen of the Row
+    [3297763935, "K6 Krukov"],                # ak47
+    [1239992920, "AR-40 Xtnd"],               # m16
+    [1342692930, "AR-50 XMAC"],               # ar50
+    [3363321756, "AR-50 XMAC"],               # AR50
+    [851479808, "AR-50 w/Grenade Launcher"],  # AR50_launcher
+    [3138650443, "AR200 SAW"],                # ar200
+    [3672605041, "AR200 SAW"],                # AR200
+    [275521115, "Mini-Gun"],                  # minigun
+    [3057464906, "RPG Launcher"],             # rpg_launcher
+    [1002941520, "Annihilator RPG"],          # rpg_annihilator
+    [2955178475, "McManus 2010"],             # mcmanus2010
+    [2102113959, "Flamethrower"],             # flamethrower
+    [3068517571, "Fire Extinguisher"],        # fireext
+    [574146056, "Chainsaw Launcher"],         # chainsaw_launcher, Gentlemen of the Row
+    [266589559, "Nukamingo 9001"],            # NUKAMINGO_9001, Gentlemen of the Row
+    [630562731, "Handheld Septic Gun"],       # septicgun, Gentlemen of the Row
+    [4153162959, "Hand Grenade"],             # grenade
+    [616533598, "Molotov Cocktail"],          # molotov
+    [2422130838, "Pipe Bomb"],                # pipe_bomb
+    [564338850, "Satchel Charge"],            # satchel
+    [1369072933, "Flashbang"],                # flashbang
+    [4021751568, "Fireworks"],                # pyroBox
+    [837884828, "Baseball Bat"],              # baseball_bat
+    [2086825781, "Knife"],                    # knife
+    [1152596484, "Nightstick"],               # nightstick
+    [2723287352, "Crowbar"],                  # tire_iron
+    [1637954728, "Stun Gun"],                 # stun_gun
+    [1405921554, "Sledgehammer"],             # sledgehammer
+    [1889736279, "Pimp Slap"],                # pimp_slap
+    [1514006313, "Butterfly Knife"],          # butterfly_knife
+    [828244805, "Machete"],                   # machete
+    [3389013503, "Pepper Spray"],             # pepper_spray
+    [1120693694, "Samurai Sword"],            # samurai_sword
+    [3544548565, "Dual Samurai Swords"],      # dual_swords
+    [3855685903, "Shock Paddles"],            # shock_paddles
+    [2390656089, "Chainsaw"],                 # chainsaw
+    [3216084848, "Geiger Counter"],           # giegerCounter
+    [1762312120, "Bling Fu"],                 # Bling_Fu, Gentlemen of the Row
+    [1937212269, "Lazarus"],                  # lazarus, Gentlemen of the Row
+    [1854249149, "Pirate Hook Hand"],         # pirate_hook, Gentlemen of the Row
+]
+
+[[group]]
+name = "Money and respect"
+
+[[group.value]]
+name = "Cash"
+unit = "$"
+field = "player.cash"
+
+[[group.value]]
+name = "Cash waiting in the crib"
+note = "When it loads, the game cuts it to what the cribs you own can hold."
+unit = "$"
+field = "cribs.cash"
+
+[[group.value]]
+name = "Respect to spend"
+note = "A mission costs 8,000. Keep it at or below the respect earned."
+field = "player.respect_available"
+min = 0
+max = 792000
+
+[[group.value]]
+name = "Respect earned"
+note = "All you ever earned. At 792,000 missions cost nothing any more."
+field = "player.respect_earned"
+min = 0
+max = 792000
+
+[[group.value]]
+name = "Style points"
+note = "They make your style level; the last one starts at 50,000."
+field = "player.style_points"
+min = 0
+max = 50000
+
+[[group]]
+name = "Weapons you carry"
+note = "When it loads, the game cuts spare ammo to the most that a weapon can have."
+columns = ["Spare ammo", "Never runs out"]
+
+[[group.value]]
+name = "Weapon 1"
+called_by = { field = "weapons.carried[0].item_hash", names = "weapons" }
+fields = ["weapons.carried[0].reserve_ammo", "weapons.carried[0].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 2"
+called_by = { field = "weapons.carried[1].item_hash", names = "weapons" }
+fields = ["weapons.carried[1].reserve_ammo", "weapons.carried[1].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 3"
+called_by = { field = "weapons.carried[2].item_hash", names = "weapons" }
+fields = ["weapons.carried[2].reserve_ammo", "weapons.carried[2].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 4"
+called_by = { field = "weapons.carried[3].item_hash", names = "weapons" }
+fields = ["weapons.carried[3].reserve_ammo", "weapons.carried[3].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 5"
+called_by = { field = "weapons.carried[4].item_hash", names = "weapons" }
+fields = ["weapons.carried[4].reserve_ammo", "weapons.carried[4].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 6"
+called_by = { field = "weapons.carried[5].item_hash", names = "weapons" }
+fields = ["weapons.carried[5].reserve_ammo", "weapons.carried[5].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 7"
+called_by = { field = "weapons.carried[6].item_hash", names = "weapons" }
+fields = ["weapons.carried[6].reserve_ammo", "weapons.carried[6].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 8"
+called_by = { field = "weapons.carried[7].item_hash", names = "weapons" }
+fields = ["weapons.carried[7].reserve_ammo", "weapons.carried[7].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group.value]]
+name = "Weapon 9"
+called_by = { field = "weapons.carried[8].item_hash", names = "weapons" }
+fields = ["weapons.carried[8].reserve_ammo", "weapons.carried[8].unlimited_ammo"]
+names = ["", "yes-no"]
+
+[[group]]
+name = "Damage you take"
+note = "1 is all of the damage, 0.5 is half of it, 0 is none."
+
+[[group.value]]
+name = "From bullets"
+field = "player.damage_from_bullets"
+min = 0
+max = 1
+
+[[group.value]]
+name = "From explosions"
+field = "player.damage_from_explosions"
+min = 0
+max = 1
+
+[[group.value]]
+name = "From vehicles"
+field = "player.damage_from_vehicles"
+min = 0
+max = 1
+
+[[group.value]]
+name = "From fire"
+field = "player.damage_from_fire"
+min = 0
+max = 1
+
+[[group.value]]
+name = "From falls"
+field = "player.damage_from_falls"
+min = 0
+max = 1
+
+[[group]]
+name = "Abilities"
+
+[[group.value]]
+name = "Sprint without limit"
+field = "player.unlimited_sprint"
+names = "yes-no"
+
+[[group.value]]
+name = "Longer sprint"
+note = "0 is normal, 1 is twice as long, 2 is three times as long."
+field = "player.sprint_bonus"
+min = 0
+max = 2
+
+[[group.value]]
+name = "Health returns sooner"
+note = "How much earlier it starts after damage: 0 is normal, 2,000 the most the game gives."
+unit = "ms"
+field = "player.health_returns_sooner"
+min = 0
+max = 2000
+
+[[group.value]]
+name = "Melee damage"
+note = "1 is normal, 1.3 the most the game gives."
+field = "player.melee_damage"
+min = 1
+max = 1.3
+
+[[group.value]]
+name = "Bullet spread"
+note = "1 is normal; at 0 every shot goes straight."
+field = "player.firearm_spread"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Melee style in use"
+note = "Learn a style before you choose it."
+field = "player.melee_style"
+names = "melee_styles"
+
+[[group.value]]
+name = "Ronin style learned"
+field = "unlocks.melee_styles[0].ronin"
+names = "yes-no"
+
+[[group.value]]
+name = "Samedi style learned"
+field = "unlocks.melee_styles[0].samedi"
+names = "yes-no"
+
+[[group.value]]
+name = "Brotherhood style learned"
+field = "unlocks.melee_styles[0].brotherhood"
+names = "yes-no"
+
+[[group]]
+name = "How fast notoriety falls"
+note = "1 is normal, 1.15 is 15% faster, the most the game gives."
+
+[[group.value]]
+name = "Police"
+field = "player.notoriety_falls.police"
+min = 1
+max = 1.15
+
+[[group.value]]
+name = "Brotherhood"
+field = "player.notoriety_falls.brotherhood"
+min = 1
+max = 1.15
+
+[[group.value]]
+name = "Ronin"
+field = "player.notoriety_falls.ronin"
+min = 1
+max = 1.15
+
+[[group.value]]
+name = "Sons of Samedi"
+field = "player.notoriety_falls.samedi"
+min = 1
+max = 1.15
+
+[[group]]
+name = "Time and place"
+
+[[group.value]]
+name = "Hour"
+field = "clock.hour"
+min = 0
+max = 23
+
+[[group.value]]
+name = "Minute"
+field = "clock.minute"
+min = 0
+max = 59
+
+[[group.value]]
+name = "Where the game goes on"
+note = "Choose a crib you own."
+field = "player.nearest_crib"
+names = "cribs"
+
+[[group]]
+name = "Homies"
+note = "Who answers when you call from the phone."
+
+[[group.value]]
+name = "Homie 1"
+called_by = { field = "homies.records[0].name_hash", names = "homies" }
+field = "homies.records[0].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 2"
+called_by = { field = "homies.records[1].name_hash", names = "homies" }
+field = "homies.records[1].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 3"
+called_by = { field = "homies.records[2].name_hash", names = "homies" }
+field = "homies.records[2].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 4"
+called_by = { field = "homies.records[3].name_hash", names = "homies" }
+field = "homies.records[3].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 5"
+called_by = { field = "homies.records[4].name_hash", names = "homies" }
+field = "homies.records[4].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 6"
+called_by = { field = "homies.records[5].name_hash", names = "homies" }
+field = "homies.records[5].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 7"
+called_by = { field = "homies.records[6].name_hash", names = "homies" }
+field = "homies.records[6].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 8"
+called_by = { field = "homies.records[7].name_hash", names = "homies" }
+field = "homies.records[7].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 9"
+called_by = { field = "homies.records[8].name_hash", names = "homies" }
+field = "homies.records[8].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 10"
+called_by = { field = "homies.records[9].name_hash", names = "homies" }
+field = "homies.records[9].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 11"
+called_by = { field = "homies.records[10].name_hash", names = "homies" }
+field = "homies.records[10].state"
+names = "homie_states"
+
+[[group.value]]
+name = "Homie 12"
+called_by = { field = "homies.records[11].name_hash", names = "homies" }
+field = "homies.records[11].state"
+names = "homie_states"
+
+[[group]]
+name = "Your gang"
+note = "What the Saints can do and wear. Vehicles and clothes are chosen in the Saints Hideout."
+
+[[group.value]]
+name = "One homie can follow"
+field = "unlocks.rewards[0].first_homie"
+names = "yes-no"
+
+[[group.value]]
+name = "A second homie can follow"
+field = "unlocks.rewards[0].second_homie"
+names = "yes-no"
+
+[[group.value]]
+name = "A third homie can follow"
+field = "unlocks.rewards[0].third_homie"
+names = "yes-no"
+
+[[group.value]]
+name = "Free vehicle delivery"
+field = "unlocks.rewards[0].free_driveup_homie"
+names = "yes-no"
+
+[[group.value]]
+name = "Gang vehicles, first set"
+field = "unlocks.rewards[0].gang_vehicles_1"
+names = "yes-no"
+
+[[group.value]]
+name = "Gang vehicles, second set"
+field = "unlocks.rewards[0].gang_vehicles_2"
+names = "yes-no"
+
+[[group.value]]
+name = "Gang vehicles, last set"
+field = "unlocks.rewards[0].gang_vehicles_3"
+names = "yes-no"
+
+[[group.value]]
+name = "Gang dressed as bodyguards"
+field = "unlocks.rewards[0].gang_bodyguards"
+names = "yes-no"
+
+[[group.value]]
+name = "Gang dressed as ninjas"
+field = "unlocks.rewards[0].gang_ninja"
+names = "yes-no"
+
+[[group.value]]
+name = "Ronin taunts"
+field = "unlocks.rewards[0].ronin_taunts"
+names = "yes-no"
+
+[[group.value]]
+name = "Samedi taunts"
+field = "unlocks.rewards[0].samedi_taunts"
+names = "yes-no"
+
+[[group.value]]
+name = "Brotherhood taunts"
+field = "unlocks.rewards[0].brotherhood_taunts"
+names = "yes-no"
+
+[[group]]
+name = "Weapon cache: unlimited ammo"
+note = "For weapons you take from the weapon cache in a crib."
+
+[[group.value]]
+name = "Pistols"
+field = "unlocks.rewards[0].unlimited_crib_ammo_pistols"
+names = "yes-no"
+
+[[group.value]]
+name = "SMGs"
+field = "unlocks.rewards[0].unlimited_crib_ammo_smgs"
+names = "yes-no"
+
+[[group.value]]
+name = "Shotguns"
+field = "unlocks.rewards[0].unlimited_crib_ammo_shotguns"
+names = "yes-no"
+
+[[group.value]]
+name = "Rifles"
+field = "unlocks.rewards[0].unlimited_crib_ammo_rifles"
+names = "yes-no"
+
+[[group]]
+name = "Weapon cache: pistols and SMGs"
+note = "What you can take from the weapon cache in a crib."
+
+[[group.value]]
+name = "NR4"
+field = "unlocks.crib_weapons[0].glock"
+names = "yes-no"
+
+[[group.value]]
+name = "VICE 9"
+field = "unlocks.crib_weapons[0].beretta"
+names = "yes-no"
+
+[[group.value]]
+name = ".44 Shepherd"
+field = "unlocks.crib_weapons[0].magnum"
+names = "yes-no"
+
+[[group.value]]
+name = "GDHC .50"
+field = "unlocks.crib_weapons[0].desert_eagle"
+names = "yes-no"
+
+[[group.value]]
+name = "Kobra"
+field = "unlocks.crib_weapons[0].holt_55"
+names = "yes-no"
+
+[[group.value]]
+name = "T3K Urban"
+field = "unlocks.crib_weapons[0].tec9"
+names = "yes-no"
+
+[[group.value]]
+name = "SKR-9 Threat"
+field = "unlocks.crib_weapons[0].skr_9"
+names = "yes-no"
+
+[[group.value]]
+name = "GAL 43"
+field = "unlocks.crib_weapons[0].gal43"
+names = "yes-no"
+
+[[group]]
+name = "Weapon cache: shotguns and rifles"
+
+[[group.value]]
+name = "12 Gauge"
+field = "unlocks.crib_weapons[0].twelve_gauge"
+names = "yes-no"
+
+[[group.value]]
+name = "Tombstone"
+field = "unlocks.crib_weapons[0].pump_action_shotgun"
+names = "yes-no"
+
+[[group.value]]
+name = "AS14 Hammer"
+field = "unlocks.crib_weapons[0].as14"
+names = "yes-no"
+
+[[group.value]]
+name = "XS-2 Ultimax"
+field = "unlocks.crib_weapons[0].xs_2"
+names = "yes-no"
+
+[[group.value]]
+name = "Pimp Cane"
+field = "unlocks.crib_weapons[0].pimpcane"
+names = "yes-no"
+
+[[group.value]]
+name = "K6 Krukov"
+field = "unlocks.crib_weapons[0].ak47"
+names = "yes-no"
+
+[[group.value]]
+name = "AR-40 Xtnd"
+field = "unlocks.crib_weapons[0].m16"
+names = "yes-no"
+
+[[group.value]]
+name = "AR-50 XMAC"
+field = "unlocks.crib_weapons[0].ar50"
+names = "yes-no"
+
+[[group.value]]
+name = "AR-50 w/Grenade Launcher"
+field = "unlocks.crib_weapons[0].ar50_launcher"
+names = "yes-no"
+
+[[group.value]]
+name = "AR200 SAW"
+field = "unlocks.crib_weapons[0].ar200"
+names = "yes-no"
+
+[[group.value]]
+name = "Mini-Gun"
+field = "unlocks.crib_weapons[0].minigun"
+names = "yes-no"
+
+[[group]]
+name = "Weapon cache: launchers and explosives"
+
+[[group.value]]
+name = "RPG Launcher"
+field = "unlocks.crib_weapons[0].rpg_launcher"
+names = "yes-no"
+
+[[group.value]]
+name = "Annihilator RPG"
+field = "unlocks.crib_weapons[0].rpg_annihilator"
+names = "yes-no"
+
+[[group.value]]
+name = "McManus 2010"
+field = "unlocks.crib_weapons[0].mcmanus2010"
+names = "yes-no"
+
+[[group.value]]
+name = "Flamethrower"
+field = "unlocks.crib_weapons[0].flamethrower"
+names = "yes-no"
+
+[[group.value]]
+name = "Satchel Charge"
+field = "unlocks.crib_weapons[0].satchel"
+names = "yes-no"
+
+[[group.value]]
+name = "Hand Grenade"
+field = "unlocks.crib_weapons[0].grenade"
+names = "yes-no"
+
+[[group.value]]
+name = "Molotov Cocktail"
+field = "unlocks.crib_weapons[0].molotov"
+names = "yes-no"
+
+[[group.value]]
+name = "Pipe Bomb"
+field = "unlocks.crib_weapons[0].pipe_bomb"
+names = "yes-no"
+
+[[group.value]]
+name = "Flashbang"
+field = "unlocks.crib_weapons[0].flashbang"
+names = "yes-no"
+
+[[group]]
+name = "Weapon cache: melee weapons"
+
+[[group.value]]
+name = "Samurai Sword"
+field = "unlocks.crib_weapons[0].samurai_sword"
+names = "yes-no"
+
+[[group.value]]
+name = "Dual Samurai Swords"
+field = "unlocks.crib_weapons[0].dual_swords"
+names = "yes-no"
+
+[[group.value]]
+name = "Chainsaw"
+field = "unlocks.crib_weapons[0].chainsaw"
+names = "yes-no"
+
+[[group.value]]
+name = "Shock Paddles"
+field = "unlocks.crib_weapons[0].shock_paddles"
+names = "yes-no"
+
+[[group.value]]
+name = "Stun Gun"
+field = "unlocks.crib_weapons[0].stun_gun"
+names = "yes-no"
+
+[[group.value]]
+name = "Pepper Spray"
+field = "unlocks.crib_weapons[0].pepper_spray"
+names = "yes-no"
+
+[[group.value]]
+name = "Sledgehammer"
+field = "unlocks.crib_weapons[0].sledgehammer"
+names = "yes-no"
+
+[[group.value]]
+name = "Machete"
+field = "unlocks.crib_weapons[0].machete"
+names = "yes-no"
+
+[[group.value]]
+name = "Baseball Bat"
+field = "unlocks.crib_weapons[0].baseball_bat"
+names = "yes-no"
+
+[[group.value]]
+name = "Crowbar"
+field = "unlocks.crib_weapons[0].tire_iron"
+names = "yes-no"
+
+[[group.value]]
+name = "Nightstick"
+field = "unlocks.crib_weapons[0].nightstick"
+names = "yes-no"
+
+[[group.value]]
+name = "Knife"
+field = "unlocks.crib_weapons[0].knife"
+names = "yes-no"
+
+[[group.value]]
+name = "Butterfly Knife"
+field = "unlocks.crib_weapons[0].butterfly_knife"
+names = "yes-no"
+
+# Two kinds have the name "Let's Pretend" in the game. The other one, Fangs_Memories,
+# has no store in the city and is left out.
+[[group]]
+name = "Discounts: clothes and jewellery"
+note = "0 is the full price, 0.15 is 15% off, 1 is free."
+
+[[group.value]]
+name = "Sloppy Seconds"
+field = "stores.discounts[0].sloppy_seconds"
+min = 0
+max = 1
+
+[[group.value]]
+name = "On the Rag"
+field = "stores.discounts[0].on_the_rag"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Branded"
+field = "stores.discounts[0].branded"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Impressions"
+field = "stores.discounts[0].impressions"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Leather & Lace"
+field = "stores.discounts[0].leather_lace"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Let's Pretend"
+field = "stores.discounts[0].lets_pretend"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Nobody Loves Me"
+field = "stores.discounts[0].nobody_loves_me"
+min = 0
+max = 1
+
+[[group.value]]
+name = "On Thin Ice"
+note = "Jewellery."
+field = "stores.discounts[0].on_thin_ice"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Bling Bling"
+note = "Jewellery."
+field = "stores.discounts[0].blingbling"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Buy Jove"
+note = "The gift shop of the museum."
+field = "stores.discounts[0].buy_jove"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Spelunker's"
+note = "The gift shop of the caverns."
+field = "stores.discounts[0].spelunkers"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Stilwater U. Gift Shoppe"
+field = "stores.discounts[0].stilwater_u_gifts"
+min = 0
+max = 1
+
+[[group]]
+name = "Discounts: food and drink"
+note = "0 is the full price, 0.15 is 15% off, 1 is free."
+
+[[group.value]]
+name = "Freckle Bitch's"
+field = "stores.discounts[0].freckle_bitchs"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Charred Hard Burgers"
+field = "stores.discounts[0].charred_hard_burgers"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Company of Gyros"
+field = "stores.discounts[0].company_gyros"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Phuc Mi Phuc Yue"
+field = "stores.discounts[0].phuc_mi_phuc_yu"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Apollo's"
+field = "stores.discounts[0].hot_coffee"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Brown Baggers"
+field = "stores.discounts[0].brown_baggers"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Gas stations"
+field = "stores.discounts[0].gas_station"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Night clubs"
+field = "stores.discounts[0].night_club"
+min = 0
+max = 1
+
+[[group]]
+name = "Discounts: vehicles, weapons and the rest"
+note = "0 is the full price, 0.15 is 15% off, 1 is free."
+
+[[group.value]]
+name = "Vehicle repairs"
+field = "player.repair_discount"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Rim Jobs"
+note = "Mechanic."
+field = "stores.discounts[0].rim_jobs"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Semi Broken"
+note = "Mechanic."
+field = "stores.discounts[0].semi_broken"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Foreign Power"
+note = "Cars."
+field = "stores.discounts[0].foreign_power"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Cycles"
+note = "Motorbikes."
+field = "stores.discounts[0].bike_dealer"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Ship It"
+note = "Boats and jet skis."
+field = "stores.discounts[0].boat_dealer"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Friendly Fire"
+note = "Weapons."
+field = "stores.discounts[0].friendly_fire"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Brass Knuckles"
+note = "Weapons."
+field = "stores.discounts[0].brass_knuckles"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Image as Designed"
+note = "Plastic surgeon."
+field = "stores.discounts[0].image_as_designed"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Rusty's Needle"
+note = "Tattoos."
+field = "stores.discounts[0].rustys_needle"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Scratch That"
+note = "Music."
+field = "stores.discounts[0].scratch_that"
+min = 0
+max = 1
+
+[[group.value]]
+name = "Cheaper crib customization"
+note = "5% off, or 15% with Gentlemen of the Row."
+field = "unlocks.rewards[0].crib_customisation_discount"
+names = "yes-no"

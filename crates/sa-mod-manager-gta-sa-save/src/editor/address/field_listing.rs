@@ -39,15 +39,15 @@ pub fn list_fields(save: &SaSaveFile) -> Vec<ResolvedField>
 {
     let mut out = Vec::new();
     for name in [
-        "version", "name", "hour", "minute", "month", "day", "weather", "previous_weather",
+        "version", "name", "hour", "minute", "month", "day", "day_of_week", "weather", "previous_weather",
         "forced_weather", "weather_interpolation", "weather_type", "rain", "vehicle_camera",
         "onfoot_camera", "interior", "extra_color", "extra_color_toggle",
         "extra_color_interpolation", "extra_color_weather", "water_configuration",
-        "is_french", "is_german", "censor_flag", "system_year", "system_month",
+        "is_french", "is_german", "gore", "system_year", "system_month",
         "system_day_of_week", "system_day", "system_hour", "system_minute", "system_second",
         "system_millisecond", "target_marker_handle", "vehicle_steal_help_shown",
         "taxis_have_nitro", "prostitutes_pay", "game_speed", "max_wanted_level", "riot_mode",
-        "has_cheated", "money_drop", "in_game_minute_ms", "weather_timer", "global_timer",
+        "has_cheated", "in_game_minute_ms", "last_clock_tick", "global_timer",
         "frames",
     ]
     {

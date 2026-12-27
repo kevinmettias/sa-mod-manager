@@ -6,6 +6,7 @@ use super::{AppError, BTreeMap, package_details, resolve};
 use crate::capabilities::progress::{FieldItem, ItemFields, items_label, record_of};
 use crate::capabilities::save_layout::Transfer;
 use crate::capabilities::save_layout::annotated::AnnotatedField;
+use crate::capabilities::save_sheet::sheet_of_package;
 use crate::workspace::save_editing::route::SaveRoute;
 use std::path::Path;
 
@@ -69,6 +70,30 @@ pub(super) fn describe_rows(loaded: &mut SaveEditorLoaded, route: &SaveRoute, by
         *row = described.holding(&items);
     }
     return Ok(());
+}
+
+/// Take the names the package gives the fields a player looks for. A field that
+/// nothing else is said of has its name for a note.
+pub(super) fn name_fields(loaded: &mut SaveEditorLoaded)
+{
+    let sheet = match sheet_of_package(&loaded.package_id)
+    {
+        Ok(sheet) => sheet.unwrap_or_default().of_save(|address| return loaded.row(address).is_some()),
+        Err(error) =>
+        {
+            loaded.notes.push(format!("the values have no names: {error}"));
+            return;
+        }
+    };
+    for (address, name) in sheet.field_names()
+    {
+        let row = loaded.positions.get(address).and_then(|index| return loaded.rows.get_mut(*index));
+        if let Some(row) = row.filter(|row| return row.note.is_empty())
+        {
+            row.note = name;
+        }
+    }
+    loaded.sheet = sheet;
 }
 
 /// The items of an interpreted save's fields. A checklist that cannot be read

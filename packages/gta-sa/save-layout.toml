@@ -54,6 +54,11 @@ type = "u8"
 edit = { min = 1, max = 31 }
 
 [[format.field]]
+path = "header.day_of_week"
+at = { anchor = "block", index = 0, plus = 0x88 }
+type = "u8"
+
+[[format.field]]
 path = "header.weather"
 at = { anchor = "block", index = 0, plus = 0xaa }
 type = "u16"
@@ -72,7 +77,7 @@ type = "u16"
 [[format.field]]
 path = "header.weather_interpolation"
 at = { anchor = "block", index = 0, plus = 0xb0 }
-type = "u32"
+type = "f32"
 
 [[format.field]]
 path = "header.weather_type"
@@ -135,9 +140,9 @@ at = { anchor = "block", index = 0, plus = 0xed }
 type = "bool8"
 
 [[format.field]]
-path = "header.censor_flag"
+path = "header.gore"
 at = { anchor = "block", index = 0, plus = 0xee }
-type = "u8"
+type = "bool8"
 
 [[format.field]]
 path = "header.system_year"
@@ -221,17 +226,12 @@ at = { anchor = "block", index = 0, plus = 0x90 }
 type = "bool8"
 
 [[format.field]]
-path = "header.money_drop"
-at = { anchor = "block", index = 0, plus = 0xee }
-type = "bool8"
-
-[[format.field]]
 path = "header.in_game_minute_ms"
 at = { anchor = "block", index = 0, plus = 0x7c }
 type = "u32"
 
 [[format.field]]
-path = "header.weather_timer"
+path = "header.last_clock_tick"
 at = { anchor = "block", index = 0, plus = 0x80 }
 type = "u32"
 

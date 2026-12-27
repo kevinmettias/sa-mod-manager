@@ -312,6 +312,9 @@ fn read_capability(capability: &str, directory: &Path, path: &Path) -> Result<()
         "save-layout" => crate::save_layout::parse_save_layout(&read_text(path)?)
             .map(drop)
             .map_err(|err| return err.to_string()),
+        "save-editor" => crate::save_sheet::parse_save_sheet(&read_text(path)?)
+            .map(drop)
+            .map_err(|err| return err.to_string()),
         "world-map" => read_world_map(directory, path),
         // Its item lists can come from a codec that needs the game folder.
         "progress" => super::parse_toml_table(path).map(drop),

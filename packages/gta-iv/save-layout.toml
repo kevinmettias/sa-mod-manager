@@ -240,8 +240,8 @@ at = { anchor = "block", index = 1, plus = 0x38 }
 type = "u16"
 category = "player"
 confidence = "documented"
-edit = { min = 1, max = 1000 }
-source = "GTAMods Saves (GTA 4)"
+description = "The game sets it to 200 again while it runs, so a change of it does not last"
+source = "GTAMods Saves (GTA 4); GTAIV.exe 1.2.0.59, 0x8D2BA3"
 
 [[format.field]]
 path = "player.max_armor"
