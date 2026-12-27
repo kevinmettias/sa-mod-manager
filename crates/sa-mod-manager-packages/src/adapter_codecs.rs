@@ -174,5 +174,12 @@ impl CodecSet
     }
 }
 
+/// The reason a codec gave, without the names of the parts it came through.
+pub fn own_words(error: &AppError) -> String
+{
+    let text = error.to_string();
+    return text.rsplit_once("execution failed: ").map_or(text.clone(), |(_, reason)| return reason.to_string());
+}
+
 #[cfg(test)]
 mod tests;

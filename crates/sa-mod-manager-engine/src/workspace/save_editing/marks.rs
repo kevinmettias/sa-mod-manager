@@ -1,5 +1,6 @@
 //! Marking items of a checklist in a save.
 
+use crate::adapter_codecs::own_words;
 use crate::capabilities::progress::ItemMark;
 
 
@@ -136,13 +137,6 @@ impl<'s> MarksThatFit<'s>
             })
             .collect();
     }
-}
-
-/// The reason a codec gave, without the names of the parts it came through.
-fn own_words(error: &AppError) -> String
-{
-    let text = error.to_string();
-    return text.rsplit_once("execution failed: ").map_or(text.clone(), |(_, reason)| return reason.to_string());
 }
 
 pub fn route_of(opened: &OpenedSave<'_>, game: Option<&Path>) -> Result<SaveRoute, AppError>

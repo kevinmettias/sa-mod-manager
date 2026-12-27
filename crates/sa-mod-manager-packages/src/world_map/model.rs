@@ -1,6 +1,6 @@
 //! Markers for the world map: progress item state joined with codec positions.
 
-use crate::adapter_codecs::CodecSet;
+use crate::adapter_codecs::{CodecSet, own_words};
 use crate::package_store::platform_packages;
 use crate::progress::{
     CategoryProgress, ItemFields, ItemStanding, ManualMarks, ProgressLayout, ProgressReport, evaluate_progress, load_progress_for_save, unmarkable_items,
@@ -332,7 +332,7 @@ pub fn load_world_map_model(
     };
     let Ground { markers, mut landmarks, mut notes } = read_ground(&context);
     landmarks.roads = read_roads(&context).unwrap_or_else(|reason| {
-        notes.push(format!("No ways over the roads: {reason}"));
+        notes.push(format!("No ways over the roads: {}", own_words(&reason)));
         return None;
     });
     let ground = Grounded { markers: &markers, landmarks: &landmarks };
@@ -346,7 +346,7 @@ pub fn load_world_map_model(
     else
     {
         load_picture(&context).unwrap_or_else(|reason| {
-            notes.push(format!("No map picture: {reason}"));
+            notes.push(format!("No map picture: {}", own_words(&reason)));
             return (None, None);
         })
     };
@@ -478,7 +478,7 @@ fn build_markers(context: &MarkerContext<'_>, notes: &mut Vec<String>) -> Vec<Ma
         let places = match read_positions(context, &layer.positions)
         {
             Ok(positions) => place_items(&ids, &names, &positions, layer.is_shared),
-            Err(reason) => ItemPlaces::unknown(reason.to_string()),
+            Err(reason) => ItemPlaces::unknown(own_words(&reason)),
         };
         if let Some(reason) = places.gap
         {
@@ -550,7 +550,7 @@ fn read_ground(context: &MarkerContext<'_>) -> Ground
     let mut notes = Vec::new();
     let mut markers = build_markers(context, &mut notes);
     let districts = read_districts(context).unwrap_or_else(|reason| {
-        notes.push(format!("No names of districts: {reason}"));
+        notes.push(format!("No names of districts: {}", own_words(&reason)));
         return Districts::default();
     });
     for marker in &mut markers
