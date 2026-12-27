@@ -185,6 +185,13 @@ impl SaveSheet
         return values.find(|value| return value.fields.iter().flatten().any(|field| return field.address == address));
     }
 
+    /// The fields the game keeps the same as the one that `is_it` finds.
+    pub fn along<'s>(&'s self, is_it: impl Fn(&str) -> bool + 's) -> impl Iterator<Item = &'s str> + 's
+    {
+        let fields = self.groups.iter().flat_map(|group| return &group.values).flat_map(SheetValue::present);
+        return fields.filter(move |field| return !field.also.is_empty() && is_it(&field.address)).flat_map(|field| return field.also.iter().map(String::as_str));
+    }
+
     /// What a field is called in a sentence: its value, and its column behind
     /// it. A field that goes along with another one is called as that is.
     #[must_use]

@@ -335,6 +335,7 @@ fn package_row(field: &AnnotatedField, group: usize) -> SaveEditorRow
         is_added: false,
         transfer: Transfer::Free,
         is_out_of_bounds: !field.is_within_bounds(),
+        limited: None,
     };
 }
 

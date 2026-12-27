@@ -5,7 +5,8 @@ use super::{BTreeMap, PathBuf, PluginSave, SavePlace, FieldKind};
 use crate::workspace::save_editing::taking_back::WrittenEdit;
 use crate::capabilities::progress::FieldItem;
 use crate::capabilities::raw_view::RawView;
-use crate::capabilities::save_sheet::{SaveSheet, SheetValue};
+use crate::capabilities::save_sheet::SaveSheet;
+use crate::capabilities::save_layout::annotated::AnnotatedField;
 use crate::capabilities::save_layout::{FittedPreset, Transfer};
 
 mod comparison;
@@ -194,9 +195,7 @@ impl SaveEditorLoaded
     /// The fields the game keeps the same as the one at `address`.
     pub(crate) fn along(&self, address: &str) -> Vec<&SaveEditorRow>
     {
-        let fields = self.sheet.groups.iter().flat_map(|group| return &group.values).flat_map(SheetValue::present);
-        let same = fields.filter(|field| return field.address == address).flat_map(|field| return &field.also);
-        return same.filter_map(|address| return self.row(address)).collect();
+        return self.sheet.along(|known| return known == address).filter_map(|address| return self.row(address)).collect();
     }
 
     pub(crate) fn add_row(&mut self, row: SaveEditorRow)
@@ -249,6 +248,9 @@ pub(crate) struct SaveEditorRow
     /// The save holds a number that no edit may write: it stands for something
     /// else, such as "not recorded".
     pub(crate) is_out_of_bounds: bool,
+    /// What the package's layout says of a field that a built-in reader lists,
+    /// where it limits the value: the reader itself knows only the type.
+    pub(crate) limited: Option<Box<AnnotatedField>>,
 }
 
 impl SaveEditorRow
@@ -277,6 +279,7 @@ impl SaveEditorRow
             is_added: false,
             transfer: Transfer::Free,
             is_out_of_bounds: false,
+            limited: None,
         };
     }
 }

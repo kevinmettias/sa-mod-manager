@@ -219,11 +219,17 @@ impl SaveDocument
         });
         if let Some(object) = request.as_object_mut()
         {
-            object.insert(name.to_string(), value);
+            object.insert(name.to_string(), value.clone());
         }
         let response = self.codec.invoke(request)?;
+        let fields = answered_fields(&response);
+        // A codec leaves out a value it cannot read, such as text for a number.
+        if fields.get(name) != Some(&value) && fields.get(name) == self.fields.get(name)
+        {
+            return Err(AppError::Usage(format!("`{}` is no value for `{name}`; nothing was written", shown(&value))));
+        }
         self.bytes = answer_bytes(&response)?;
-        self.fields = answered_fields(&response);
+        self.fields = fields;
         return Ok(());
     }
 

@@ -58,10 +58,18 @@ pub(super) fn value_problem(loaded: &SaveEditorLoaded, address: &str, value: &st
         let encoded = encode_field_value(field, edit, package.annotated.endian, value, &field.raw_bytes);
         return encoded.err().map(|error| return error.to_string());
     }
-    return builtin_problem(loaded, row, value);
+    return builtin_problem(loaded, row, value).or_else(|| return limit_problem(loaded, row, value));
 }
 
-/// The built-in reader's fields are bounded by their type alone.
+/// Why the package's layout does not take a value that fits the field's type.
+fn limit_problem(loaded: &SaveEditorLoaded, row: &SaveEditorRow, value: &str) -> Option<String>
+{
+    let field = row.limited.as_ref()?;
+    let encoded = encode_field_value(field, field.edit.as_ref()?, loaded.raw.annotated.endian, value, &field.raw_bytes);
+    return encoded.err().map(|error| return error.to_string());
+}
+
+/// The built-in reader's own fields are bounded by their type alone.
 fn builtin_problem(loaded: &SaveEditorLoaded, row: &SaveEditorRow, value: &str) -> Option<String>
 {
     let needs = |what: &str| return Some(format!("{} takes {what}", row.address));

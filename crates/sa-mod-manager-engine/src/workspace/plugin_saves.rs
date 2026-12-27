@@ -58,6 +58,18 @@ impl FieldKind
             _ => return None,
         });
     }
+
+    /// How many bytes a value takes; none for a text, whose field has a length.
+    pub fn size(self) -> Option<usize>
+    {
+        return match self
+        {
+            Self::U8 | Self::Bool => Some(1),
+            Self::U16 => Some(2),
+            Self::U32 | Self::I32 | Self::F32 => Some(4),
+            Self::Text => None,
+        };
+    }
 }
 
 #[derive(Clone, Debug, Serialize, serde::Deserialize)]
@@ -673,6 +685,9 @@ mod tests
         let mut document = open_save_document(&source, None).expect("open document");
         let name = document.typed_value("name", "2");
         assert_eq!(name, serde_json::json!("2"), "a text field keeps a typed number as text");
+        // The codec leaves out what is no number, and that is told.
+        let refused = document.set("money", serde_json::json!("1,000")).expect_err("this is no sum of money").to_string();
+        assert!(refused.contains("`1,000` is no value for `money`"), "{refused}");
         document.set("name", serde_json::json!("Edited Name")).expect("set the name");
         let money = document.typed_value("money", "4242");
         document.set("money", money).expect("set the money");

@@ -135,6 +135,16 @@ fn preset_steps(
     {
         steps.push((listed_address(loaded, change.address)?, change.value.map(str::to_string)));
     }
+    // What the game keeps twice changes twice, unless the preset says otherwise.
+    let mut along = Vec::new();
+    for (address, value) in &steps
+    {
+        for row in loaded.along(address).into_iter().filter(|row| return steps.iter().all(|(set, _)| return *set != row.address))
+        {
+            along.push((row.address.clone(), value.as_deref().and_then(|value| return row.staged(value))));
+        }
+    }
+    steps.extend(along);
     return Ok(steps);
 }
 
@@ -294,6 +304,20 @@ mod tests
         std::fs::remove_dir_all(&root).expect("remove fixture");
     }
 
+    /// The reader of the game knows the type of a field, and its package the limits.
+    #[test]
+    fn a_value_above_the_limit_of_the_package_is_told_before_saving()
+    {
+        let root = fixture_root("editor-limits");
+        let (ui, _) = editor_on_sample(&root);
+        let loaded = ui.save_editor.loaded.as_ref().expect("the save is open");
+        let problem = |value: &str| return value_problem(loaded, "player.0.wanted_level", value);
+        assert_eq!(problem("6"), None);
+        assert!(problem("7").is_some_and(|told| return told.contains("maximum 6")), "{:?}", problem("7"));
+        assert!(problem("many").is_some());
+        std::fs::remove_dir_all(&root).expect("remove fixture");
+    }
+
     #[test]
     fn a_preset_is_staged_on_top_of_what_was_typed()
     {
@@ -306,6 +330,7 @@ mod tests
         ui.save_editor_stage_address("player_info.money", "5");
         ui.stage_preset_in_editor("money-rich").expect("the reader has the preset");
         assert_eq!(money(&ui).as_deref(), Some("999999999"));
+        assert_eq!(ui.save_editor.edits.get("player_info.money_on_screen"), Some("999999999"), "what the game keeps twice changes twice");
 
         // Once the save itself is rich, the preset takes back what makes it poorer.
         ui.save_editor_apply(None);

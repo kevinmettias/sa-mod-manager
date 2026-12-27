@@ -57,6 +57,7 @@ edit = { min = 1, max = 31 }
 path = "header.day_of_week"
 at = { anchor = "block", index = 0, plus = 0x88 }
 type = "u8"
+edit = { min = 1, max = 7 }
 
 [[format.field]]
 path = "header.weather"
@@ -309,7 +310,7 @@ path = "player"
 at = { anchor = "block", index = 2, plus = 0x4 }
 count = { field = "player.count" }
 stride = 548
-element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "y", at = 0x14, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "z", at = 0x18, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "health", at = 0x1c, type = "f32", edit = { min = 0, max = 10000 } }, { path = "armor", at = 0x20, type = "f32", edit = { min = 0, max = 10000 } }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "fighting_style", at = 0x198, type = "u8" }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8", edit = { min = 0, max = 6 } } ] }
+element = { fields = [ { path = "handle", at = 0x0, type = "u32" }, { path = "model", at = 0x4, type = "u32" }, { path = "ped_type", at = 0x8, type = "u32" }, { path = "x", at = 0x10, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "y", at = 0x14, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "z", at = 0x18, type = "f32", edit = { min = -10000, max = 10000 } }, { path = "health", at = 0x1c, type = "f32", edit = { min = 1, max = 10000 } }, { path = "armor", at = 0x20, type = "f32", edit = { min = 0, max = 10000 } }, { path = "ped_ref", at = 0x190, type = "u8" }, { path = "current_weapon_slot", at = 0x191, type = "u8" }, { path = "fighting_style", at = 0x198, type = "u8", edit = { min = 4, max = 16 } }, { path = "chaos", at = 0x1a0, type = "u32" }, { path = "wanted_level", at = 0x1a4, type = "u8", edit = { min = 0, max = 6 } } ] }
 
 [[format.array]]
 path = "player.weapon.0"

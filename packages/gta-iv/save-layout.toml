@@ -310,7 +310,8 @@ at = { anchor = "block", index = 1, plus = 0x64 }
 type = "f32"
 category = "player"
 confidence = "documented"
-edit = { min = 0, max = 1000 }
+# The bar is empty at 100.
+edit = { min = 101, max = 1000 }
 source = "GTAMods Saves (GTA 4)"
 
 [[format.field]]

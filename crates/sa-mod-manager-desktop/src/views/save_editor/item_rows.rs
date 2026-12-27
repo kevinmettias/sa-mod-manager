@@ -62,7 +62,10 @@ pub(super) fn describe_rows(loaded: &mut SaveEditorLoaded, route: &SaveRoute, by
                 items.push(item.clone());
             }
         }
+        let is_that_value = |field: &AnnotatedField| return field.edit.is_some() && field.bits.is_none() && Some(field.raw_bytes.len()) == row.kind.size();
+        let limited = fields.into_iter().flatten().find(|(field, _)| return is_that_value(field));
         let described = SaveEditorRow {
+            limited: limited.map(|(field, _)| return Box::new((*field).clone())),
             note: first.description.trim().to_string(),
             details: package_details(first),
             transfer: transfer.clone(),

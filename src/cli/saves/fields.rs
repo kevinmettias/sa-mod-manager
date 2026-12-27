@@ -1,7 +1,8 @@
 //! `saves get`, `saves patch` and `saves diff`: read, edit and compare the fields of saves by address.
 
-use crate::prelude::{AppError, Serialize, SaveCodec, edit_save, fs, PathBuf, read_save, resolve};
-use crate::workspace::save_editing::route::{SaveCommandRoute, resolve_save_command_route};
+use crate::capabilities::save_sheet::{SaveSheet, sheet_of_package};
+use crate::prelude::{AppError, BTreeSet, PluginSave, Serialize, SaveCodec, edit_save, enumerate, fs, PathBuf, read_save, resolve};
+use crate::workspace::save_editing::route::{SaveCommandRoute, load_route, resolve_save_command_route};
 use crate::workspace::save_editing::display::display_field;
 use crate::workspace::save_editing::edit::{LayoutPatchOptions, LayoutPatchRequest, edit_layout_save};
 use super::presets::{edits_of_builtin_presets, edits_of_presets};
@@ -193,7 +194,10 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
                 [] => Vec::new(),
                 names => edits_of_presets(&route, &route.interpret(&bytes)?, names)?,
             };
-            let edits = last_of_each(of_presets, edits)?;
+            let annotated = route.interpret(&bytes)?;
+            let has_field = |address: &str| return annotated.fields.iter().any(|field| return field.path == address);
+            let sheet = sheet_of_package(&route.package.id)?.unwrap_or_default().of_save(has_field);
+            let edits = last_of_each(&sheet, str::to_string, of_presets, edits)?;
             let request = LayoutPatchRequest {
                 opened,
                 route: &route,
@@ -208,7 +212,19 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
         {}
     }
     let codec = SaveCodec::for_save(&path, game.as_deref())?;
-    let edits = last_of_each(edits_of_builtin_presets(&codec, &bytes, &presets)?, edits)?;
+    let save = PluginSave::parse(codec.clone(), bytes.clone())?;
+    // Once listed, the fields are found without asking the reader for each.
+    let _ = enumerate(&save)?;
+    // The reader knows more than one name for a field: its place tells which it is.
+    let place = |address: &str| {
+        return resolve(&save, address).map_or_else(|_| return address.to_string(), |field| return format!("{:?} at {:#x}", field.kind, field.offset));
+    };
+    let sheet = match load_route(&path, &bytes, game.as_deref())?
+    {
+        Some(route) => sheet_of_package(&route.package.id)?.unwrap_or_default(),
+        None => SaveSheet::default(),
+    };
+    let edits = last_of_each(&sheet, place, edits_of_builtin_presets(&codec, &bytes, &presets)?, edits)?;
     let report = edit_save(&codec, opened, output.as_deref(), backup_dir.as_deref(), &edits)?;
     return Ok(PatchSummary {
         source: report.source,
@@ -231,20 +247,40 @@ pub(super) fn patch_save(wanted: PatchWanted) -> Result<PatchSummary, AppError>
     });
 }
 
-/// The edits of the presets and then the others, with one value for each
-/// address: the last.
+/// The edits of the presets and then the others, with one value for each field:
+/// the last. `field` tells which one an address names. What the game keeps twice
+/// is written twice, unless the same edits give the second field its own value.
 fn last_of_each(
+    sheet: &SaveSheet,
+    field: impl Fn(&str) -> String,
     of_presets: Vec<(String, String)>,
     others: Vec<(String, String)>,
 ) -> Result<Vec<(String, String)>, AppError>
 {
+    let mut fields: Vec<String> = Vec::new();
     let mut edits: Vec<(String, String)> = Vec::new();
-    for (address, value) in of_presets.into_iter().chain(others)
+    for given in [of_presets, others]
     {
-        match edits.iter_mut().find(|(known, _)| return *known == address)
+        let named: BTreeSet<String> = given.iter().map(|(address, _)| return field(address)).collect();
+        let mut along = Vec::new();
+        for (address, value) in &given
         {
-            Some((_, known)) => *known = value,
-            None => edits.push((address, value)),
+            let place = field(address);
+            let same = sheet.along(|known| return known == address || field(known) == place);
+            along.extend(same.filter(|other| return !named.contains(&field(other))).map(|other| return (other.to_string(), value.clone())));
+        }
+        for (address, value) in given.into_iter().chain(along)
+        {
+            let place = field(&address);
+            match fields.iter().position(|known| return *known == place).and_then(|index| return edits.get_mut(index))
+            {
+                Some((_, known)) => *known = value,
+                None =>
+                {
+                    fields.push(place);
+                    edits.push((address, value));
+                }
+            }
         }
     }
     if edits.is_empty()
@@ -354,4 +390,32 @@ pub(super) fn print_patch_summary(summary: &PatchSummary, json: bool) -> Result<
     }
     println!("checksum: {}", if summary.checksum_ok { "ok" } else { "mismatch" });
     return Ok(());
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    fn edits(given: &[(&str, &str)]) -> Vec<(String, String)>
+    {
+        return given.iter().map(|(address, value)| return ((*address).to_string(), (*value).to_string())).collect();
+    }
+
+    #[test]
+    fn what_the_game_keeps_twice_is_written_twice_and_the_last_value_counts()
+    {
+        let sheet = sheet_of_package("gta-sa").expect("the package is read").expect("it names values");
+        let written = |presets: &[(&str, &str)], others: &[(&str, &str)]| {
+            // The reader takes both spellings for the same field.
+            let field = |address: &str| return address.replace('[', ".").replace(']', "");
+            return last_of_each(&sheet, field, edits(presets), edits(others)).expect("there is something to write");
+        };
+        let (money, screen) = ("player_info.money", "player_info.money_on_screen");
+        assert_eq!(written(&[], &[(money, "5")]), edits(&[(money, "5"), (screen, "5")]));
+        assert_eq!(written(&[(money, "9")], &[(money, "5")]), edits(&[(money, "5"), (screen, "5")]), "an edit counts over a preset");
+        assert_eq!(written(&[], &[(money, "5"), (screen, "7")]), edits(&[(money, "5"), (screen, "7")]), "its own value stays");
+        assert_eq!(written(&[], &[("tags.0", "0"), ("tags[0]", "255")]), edits(&[("tags.0", "255")]));
+        assert!(last_of_each(&sheet, str::to_string, Vec::new(), Vec::new()).is_err());
+    }
 }
