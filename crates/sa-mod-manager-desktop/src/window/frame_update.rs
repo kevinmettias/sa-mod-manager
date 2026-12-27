@@ -125,6 +125,7 @@ impl eframe::App for ManagerWindow
         self.tick_pending_run_watcher();
         self.tick_save_watcher();
         self.follow_open_game();
+        self.watch_content(context);
         context.request_repaint_after(Duration::from_millis(250));
         context.request_repaint_after(crate::settings::pending_run_watch_interval());
         let colors = crate::theme::Colors::of(&context.style().visuals);

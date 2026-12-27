@@ -304,6 +304,7 @@ impl ManagerWindow
     {
         let is_busy = self.task.is_some()
             || self.health_check.is_running()
+            || self.content.scan.is_running()
             || self.completion.is_loading()
             || self.completion.is_placing()
             || self.completion.history.is_loading()

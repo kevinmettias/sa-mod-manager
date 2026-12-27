@@ -78,7 +78,6 @@ impl ManagerWindow
         {
             self.record_error(err);
         }
-        self.rescan_content();
         self.refresh_update_status();
 
     }
@@ -115,7 +114,6 @@ impl ManagerWindow
         {
             self.record_error(err);
         }
-        self.rescan_content();
         self.refresh_update_status();
         self.status = status;
 

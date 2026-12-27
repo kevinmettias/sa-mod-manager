@@ -1,42 +1,93 @@
 //! The table every viewer lists files in: the columns its section asks for,
-//! capped at a row limit.
+//! as wide as the page and capped at a row limit.
 
-use super::{CONTENT_GRID_MIN_COL_WIDTH, ROW_CAP};
+use super::super::super::theme::{self, colors};
+use super::ROW_CAP;
 use crate::model::{ViewerColumn, ViewerColumnKind};
 use crate::planning::ViewerRow;
-use eframe::egui;
+use eframe::egui::{self, Color32, Label, Rect, UiBuilder, pos2, vec2};
+use std::collections::BTreeMap;
 
 const NOTHING: &str = "—";
 
-/// Show `rows` under the headings of `columns`. `id` must be unique per
-/// instance so nested tables do not collide.
-pub(in crate::views) fn viewer_table(
-    ui: &mut egui::Ui,
-    id: &str,
-    columns: &[ViewerColumn],
-    rows: &[ViewerRow<'_>],
-    conflict_color: egui::Color32,
-)
+const ROW_HEIGHT: f32 = 26.0;
+const ROW_CORNER: f32 = 5.0;
+const CELL_GAP: f32 = 12.0;
+/// What stays free at both ends of a row.
+const ROW_MARGIN: f32 = 8.0;
+
+/// The words of a kind are short and few, so its column does not grow.
+const KIND_WIDTH: f32 = 88.0;
+
+/// The path takes so many times the room of a column with names.
+const PATH_SHARE: f32 = 1.6;
+
+/// How the tables of the page show what is not in the files themselves.
+#[derive(Clone, Copy)]
+pub(in crate::views) struct TableLook<'a>
 {
-    egui::Grid::new(id.to_string())
-        .striped(true)
-        .num_columns(columns.len())
-        .min_col_width(CONTENT_GRID_MIN_COL_WIDTH)
-        .show(ui, |ui| {
-            for column in columns
+    /// Of a mod that wins a file others bring too.
+    pub(in crate::views) conflict_color: Color32,
+    /// The names of the mods by their ids.
+    pub(in crate::views) names: &'a BTreeMap<String, String>,
+}
+
+impl<'a> TableLook<'a>
+{
+    /// The name of a mod, or its id where it has no name.
+    fn name<'text>(&self, id: &'text str) -> &'text str
+    where
+        'a: 'text,
+    {
+        return self.names.get(id).map_or(id, String::as_str);
+    }
+}
+
+/// Show `rows` under the headings of `columns`.
+pub(in crate::views) fn viewer_table(ui: &mut egui::Ui, columns: &[ViewerColumn], rows: &[ViewerRow<'_>], look: TableLook<'_>)
+{
+    // A column that is empty in every row only takes room from the paths.
+    let has_shared = rows.iter().any(|row| return row.entry.is_conflict());
+    let columns: Vec<&ViewerColumn> =
+        columns.iter().filter(|column| return has_shared || column.kind != ViewerColumnKind::Overwrites).collect();
+    let widths = column_widths(&columns, ui.available_width());
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let (head, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::hover());
+        for (column, cell) in columns.iter().zip(cells_of(head, &widths))
+        {
+            let mut ui = cell_ui(ui, cell);
+            let label = Label::new(theme::muted(&ui, column.label.as_str())).truncate().selectable(false);
+            hinted(ui.add(label), &column.hint);
+        }
+        ui.painter().hline(head.x_range(), head.bottom(), egui::Stroke::new(1.0_f32, colors(ui).line));
+        for (index, row) in rows.iter().take(ROW_CAP).enumerate()
+        {
+            let (place, response) = ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), egui::Sense::click());
+            if !ui.is_rect_visible(place)
             {
-                ui.strong(&column.label);
+                continue;
             }
-            ui.end_row();
-            for row in rows.iter().take(ROW_CAP)
+            let fill = match (response.hovered(), index % 2 == 1)
             {
-                for column in columns
+                (true, _) => colors(ui).hovered,
+                (false, true) => ui.visuals().faint_bg_color,
+                (false, false) => Color32::TRANSPARENT,
+            };
+            ui.painter().rect_filled(place, ROW_CORNER, fill);
+            for (column, cell) in columns.iter().zip(cells_of(place, &widths))
+            {
+                table_cell(&mut cell_ui(ui, cell), column, row, look);
+            }
+            response.context_menu(|ui| {
+                if ui.button("Copy the path").clicked()
                 {
-                    table_cell(ui, column, row, conflict_color);
+                    ui.ctx().copy_text(row.entry.target.clone());
+                    ui.close_menu();
                 }
-                ui.end_row();
-            }
-        });
+            });
+        }
+    });
     let hidden = rows.len().saturating_sub(ROW_CAP);
     if hidden > 0
     {
@@ -44,43 +95,108 @@ pub(in crate::views) fn viewer_table(
     }
 }
 
-fn table_cell(
-    ui: &mut egui::Ui,
-    column: &ViewerColumn,
-    row: &ViewerRow<'_>,
-    conflict_color: egui::Color32,
-)
+/// How wide each column is, so that together they fill `room`.
+fn column_widths(columns: &[&ViewerColumn], room: f32) -> Vec<f32>
+{
+    let share_of = |column: &ViewerColumn| {
+        return match column.kind
+        {
+            ViewerColumnKind::Category => 0.0,
+            ViewerColumnKind::Target => PATH_SHARE,
+            ViewerColumnKind::Winner | ViewerColumnKind::Companions | ViewerColumnKind::Overwrites => 1.0,
+        };
+    };
+    let shares: f32 = columns.iter().map(|column| return share_of(column)).sum();
+    let fixed: f32 = columns.iter().map(|column| return CELL_GAP + if share_of(column) > 0.0 { 0.0 } else { KIND_WIDTH }).sum();
+    let left = (room - 2.0 * ROW_MARGIN + CELL_GAP - fixed).max(0.0);
+    return columns
+        .iter()
+        .map(|column| {
+            let share = share_of(column);
+            return if share > 0.0 { left * share / shares } else { KIND_WIDTH };
+        })
+        .collect();
+}
+
+fn cells_of(row: Rect, widths: &[f32]) -> impl Iterator<Item = Rect>
+{
+    let mut left = row.left() + ROW_MARGIN;
+    return widths.iter().map(move |width| {
+        let cell = Rect::from_min_size(pos2(left, row.top()), vec2(*width, row.height()));
+        left += width + CELL_GAP;
+        return cell;
+    });
+}
+
+fn cell_ui(ui: &mut egui::Ui, cell: Rect) -> egui::Ui
+{
+    return ui.new_child(UiBuilder::new().max_rect(cell).layout(egui::Layout::left_to_right(egui::Align::Center)));
+}
+
+fn table_cell(ui: &mut egui::Ui, column: &ViewerColumn, row: &ViewerRow<'_>, look: TableLook<'_>)
 {
     let entry = row.entry;
     match column.kind
     {
-        ViewerColumnKind::Category => hinted(ui.label(entry.category.label()), &column.hint),
-        ViewerColumnKind::Target => hinted(ui.monospace(&entry.target), &column.hint),
-        ViewerColumnKind::Winner if entry.is_conflict() =>
+        ViewerColumnKind::Category =>
         {
-            hinted(ui.colored_label(conflict_color, entry.winner()), &column.hint);
+            let kind = theme::muted(ui, entry.category.label());
+            hinted(ui.add(Label::new(kind).truncate().selectable(false)), &column.hint);
+        }
+        ViewerColumnKind::Target =>
+        {
+            let path = path_in(ui, &entry.target, ui.available_width());
+            ui.add(Label::new(path).truncate().selectable(false)).on_hover_text(&entry.target);
         }
         ViewerColumnKind::Winner =>
         {
-            ui.label(entry.winner());
+            let winner = entry.winner();
+            let color = if entry.is_conflict() { look.conflict_color } else { colors(ui).text };
+            let name = egui::RichText::new(look.name(winner)).color(color);
+            let shown = ui.add(Label::new(name).truncate().selectable(false));
+            if entry.is_conflict() { hinted(shown, &column.hint) } else { hinted(shown, winner) }
         }
         ViewerColumnKind::Companions =>
         {
-            let names: Vec<&str> =
-                row.companions.iter().map(|companion| return base_name(&companion.target)).collect();
-            let paths: Vec<&str> =
-                row.companions.iter().map(|companion| return companion.target.as_str()).collect();
+            let names: Vec<&str> = row.companions.iter().map(|companion| return base_name(&companion.target)).collect();
+            let paths: Vec<&str> = row.companions.iter().map(|companion| return companion.target.as_str()).collect();
             listed(ui, &names, &paths.join("\n"));
         }
         ViewerColumnKind::Overwrites =>
         {
-            let overwritten: Vec<&str> = entry
-                .providers
-                .split_last()
-                .map(|(_, earlier)| return earlier.iter().map(String::as_str).collect())
-                .unwrap_or_default();
-            listed(ui, &overwritten, &column.hint);
+            let winner = entry.winner();
+            let covered = entry.providers.iter().filter(|id| return entry.is_conflict() && id.as_str() != winner);
+            let names: Vec<&str> = covered.map(|id| return look.name(id)).collect();
+            listed(ui, &names, &names.join("\n"));
         }
+    }
+}
+
+/// The path with its folders behind its name in weight. Where it does not fit,
+/// folders go from its front: the end tells what the file is.
+fn path_in(ui: &egui::Ui, target: &str, room: f32) -> egui::text::LayoutJob
+{
+    let (mut folders, file) = target.rsplit_once('/').unwrap_or(("", target));
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let (quiet, text) = (colors(ui).muted, colors(ui).text);
+    let mut start = "";
+    loop
+    {
+        let mut path = egui::text::LayoutJob::default();
+        let format = |color: Color32| return egui::TextFormat { font_id: font.clone(), color, ..Default::default() };
+        if !folders.is_empty() || !start.is_empty()
+        {
+            let end = if folders.is_empty() { "" } else { "/" };
+            path.append(&format!("{start}{folders}{end}"), 0.0, format(quiet));
+        }
+        path.append(file, 0.0, format(text));
+        let is_fitting = ui.fonts(|fonts| return fonts.layout_job(path.clone())).size().x <= room;
+        if is_fitting || folders.is_empty()
+        {
+            return path;
+        }
+        folders = folders.split_once('/').map_or("", |(_, rest)| return rest);
+        start = "…/";
     }
 }
 
@@ -92,7 +208,7 @@ fn listed(ui: &mut egui::Ui, names: &[&str], hint: &str)
         ui.weak(NOTHING);
         return;
     }
-    hinted(ui.label(names.join(", ")), hint);
+    hinted(ui.add(Label::new(names.join(", ")).truncate().selectable(false)), hint);
 }
 
 fn hinted(response: egui::Response, hint: &str)
@@ -107,4 +223,43 @@ fn hinted(response: egui::Response, hint: &str)
 fn base_name(target: &str) -> &str
 {
     return target.rsplit('/').next().unwrap_or(target);
+}
+
+#[cfg(test)]
+mod tests
+{
+    use super::*;
+
+    #[test]
+    fn the_columns_fill_the_page_and_never_more()
+    {
+        let columns = ViewerColumn::defaults();
+        let columns: Vec<&ViewerColumn> = columns.iter().collect();
+        for room in [300.0, 560.0, 1400.0]
+        {
+            let widths = column_widths(&columns, room);
+            let row = Rect::from_min_size(pos2(0.0, 0.0), vec2(room, ROW_HEIGHT));
+            let last = cells_of(row, &widths).last().expect("a column");
+            assert!((last.right() - (room - ROW_MARGIN)).abs() < 0.01, "{room}: {last:?}");
+        }
+    }
+
+    #[test]
+    fn a_long_path_loses_its_first_folders_and_keeps_its_name()
+    {
+        let shown = |room: f32| {
+            let mut text = String::new();
+            // With the fonts of a window: without them every path has no width.
+            let _ = egui::Context::default().run(egui::RawInput::default(), |context| {
+                egui::CentralPanel::default().show(context, |ui| {
+                    text = path_in(ui, "modloader/some_long_folder/data/handling.cfg", room).text;
+                });
+            });
+            return text;
+        };
+        assert_eq!(shown(2000.0), "modloader/some_long_folder/data/handling.cfg");
+        assert_eq!(shown(1.0), "…/handling.cfg");
+        let between = shown(160.0);
+        assert!(between.starts_with("…/") && between.ends_with("data/handling.cfg"), "{between}");
+    }
 }

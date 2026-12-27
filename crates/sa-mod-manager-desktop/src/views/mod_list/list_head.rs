@@ -72,12 +72,6 @@ impl ManagerWindow
             {
                 self.check_updates_now(ui.ctx());
             }
-            if labeled_button(ui, Icon::Health, "Analyze", Weight::Plain)
-                .on_hover_text("Read the files of the mods that are on: what kinds they are, and which mods replace files of others")
-                .clicked()
-            {
-                self.rescan_content();
-            }
         });
     }
 
@@ -94,7 +88,7 @@ impl ManagerWindow
                 }
                 return is_clicked;
             };
-            if offer(ui, !is_empty, "Analyze the files", "Find the kinds of content and the conflicts")
+            if offer(ui, !is_empty, "Read the files again", "After you changed files of a mod yourself")
             {
                 self.rescan_content();
             }
@@ -149,7 +143,7 @@ impl ManagerWindow
         }
         toggle(ui, &mut self.filters.mod_conflicts, Icon::Warning, "Conflicts")
             .on_hover_text("Only mods that replace files of others, or whose files are replaced")
-            .on_disabled_hover_text("Analyze the files first: that finds which mods replace files of others");
+            .on_disabled_hover_text("The files of the mods are still being read");
         // A list box does not go to the next line by itself.
         if ui.available_size_before_wrap().x < KIND_WIDTH + 24.0
         {

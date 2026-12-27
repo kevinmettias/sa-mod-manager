@@ -129,7 +129,7 @@ impl LoaderFolders
     }
 
     /// The folder right below the loader's that a file lies in, reserved or not.
-    fn folder_of_file<'path>(&self, path: &'path str) -> Option<&'path str>
+    pub fn folder_of_file<'path>(&self, path: &'path str) -> Option<&'path str>
     {
         let (folder, file) = self.below(path)?.split_once(['/', '\\'])?;
         return (!folder.is_empty() && !without_empty_segments(file).is_empty()).then_some(folder);

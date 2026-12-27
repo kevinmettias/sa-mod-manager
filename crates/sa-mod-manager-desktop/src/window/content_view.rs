@@ -1,10 +1,25 @@
 //! The cached content/conflict index for the selected profile, with its overwrite, compatibility and update badges.
 
 use super::{ContentIndex, BTreeMap, ModOverwriteState, GameCompatEvaluation, ContentCategory};
+use super::panel_load::PanelLoad;
+use crate::actions::ContentScan;
+use crate::prelude::ModContentFlags;
 
+#[derive(Default)]
 pub(crate) struct UiContentView
 {
+    /// The files of the mods that are on. The last ones stay while they are
+    /// read again, and go when another game or profile is opened.
     pub(crate) index: Option<ContentIndex>,
+    /// What the index says of each mod, for the lists that are drawn from it.
+    pub(crate) flags: Option<BTreeMap<String, ModContentFlags>>,
+    /// The names of the mods whose files these are, by their ids.
+    pub(crate) names: BTreeMap<String, String>,
+    /// The game folder and the profile that all of this is about.
+    pub(crate) subject: Option<[String; 2]>,
+    pub(crate) scan: PanelLoad<ContentScan>,
+    /// Why the files could not be read.
+    pub(crate) failure: Option<String>,
     /// Effective overwrite state per mod (profile winners applied); absent until
     /// the content scan runs.
     pub(crate) overwrite: Option<BTreeMap<String, ModOverwriteState>>,

@@ -82,7 +82,7 @@ impl ManagerWindow
         let loader_name = categories.loader_folders().label().to_string();
         let loader = match &self.loader_log
         {
-            None => Finding::quiet(format!("{loader_name}: not read yet, run Analyze")),
+            None => Finding::quiet(format!("{loader_name}: not read yet")),
             Some(log) if log.is_clean() => Finding::quiet(format!("{loader_name}: its last run was clean")),
             Some(log) => Finding {
                 is_quiet: false,
@@ -100,7 +100,7 @@ impl ManagerWindow
         let script_name = script_category.as_ref().map_or_else(|| return "Scripts".to_string(), |category| return category.label());
         let scripts = match &self.script_diagnostics
         {
-            None => Finding::quiet(format!("{script_name}: not read yet, run Analyze")),
+            None => Finding::quiet(format!("{script_name}: not read yet")),
             Some(found) if found.is_empty() => Finding::quiet(format!("{script_name}: nothing is wrong")),
             Some(found) =>
             {

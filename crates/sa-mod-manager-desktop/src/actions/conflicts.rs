@@ -9,4 +9,4 @@ mod preset_mix;
 mod step_providers;
 mod load_order;
 
-pub(crate) use self::content_index::ContentFocus;
+pub(crate) use self::content_index::{ContentFocus, ContentScan};

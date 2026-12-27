@@ -3,11 +3,12 @@
 use eframe::egui;
 use super::cards::CARD_GAP;
 use super::chips::{choice, toggle};
+use super::compact_text::as_sentence;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{Figure, figure_tiles, page_head, titled_card, told};
 use super::search_field::search_field;
 use super::super::window::ManagerWindow;
-use crate::theme::colors;
+use crate::theme::{self, colors};
 use super::{ContentEntry, CONTENT_GRID_COLUMNS, FolderLoaderPriorities, FolderLoaderLogSummary, ScriptDiagnostics, ContentCategory, UI_SMALL_GAP, loader_conflicts, group_entries, CARD_VERTICAL_GAP, ContentIndex};
 
 use crate::planning::ContentCategories;
@@ -22,8 +23,8 @@ mod script_health;
 /// The search of the page beside its toggle.
 const SEARCH_WIDTH: f32 = 260.0;
 
-use self::file_table::{CONTENT_GRID_MIN_COL_WIDTH, ROW_CAP, content_table};
-use self::viewer_table::viewer_table;
+use self::file_table::{ROW_CAP, content_table};
+use self::viewer_table::{TableLook, viewer_table};
 use self::viewer_routing::{ContentViewContext, content_group_view};
 use self::declared_viewer::{ViewerStyle, declared_viewer};
 use self::loader_folders::loader_folder_panels;
@@ -47,31 +48,45 @@ impl ManagerWindow
     pub(crate) fn content_panel(&mut self, ui: &mut egui::Ui)
     {
         ui.spacing_mut().item_spacing.y = CARD_GAP;
-        let is_scanned = self.content.index.is_some();
-        let mut is_scan_asked = false;
-        page_head(ui, "Content", "Every file this profile brings, and the mod that wins it", |ui| {
-            let weight = if is_scanned { Weight::Plain } else { Weight::Main };
-            is_scan_asked = labeled_button(ui, Icon::Reload, if is_scanned { "Scan again" } else { "Scan" }, weight)
-                .on_hover_text("Read every enabled mod's files and rebuild the conflict index")
-                .clicked();
-        });
-        if is_scan_asked
-        {
-            self.rescan_content();
-        }
+        page_head(ui, "Content", "Every file this profile brings, and the mod that wins it", |ui| self.read_again_button(ui));
 
         // Take the cached index out so the filter controls can mutate `self`
         // freely while the (borrowed) index is rendered; it is restored after.
         let Some(index) = self.content.index.take() else
         {
-            titled_card(ui, Icon::Content, "Not scanned yet", |ui| {
-                told(ui, "A scan reads the files of every enabled mod. It then shows what each mod brings, and which mod wins where two bring the same file.");
-                told(ui, "A mod further down in the list covers the ones above it, unless a winner was chosen for a file on the Play page.");
-            });
+            self.not_read_card(ui);
             return;
         };
         self.content_body(ui, &index);
         self.content.index = Some(index);
+    }
+
+    /// Reads the files of the mods again; while they are read it says so.
+    pub(super) fn read_again_button(&mut self, ui: &mut egui::Ui)
+    {
+        if self.content.scan.is_running()
+        {
+            ui.label(theme::muted(ui, "Reading the files…"));
+            ui.spinner();
+            return;
+        }
+        let button = labeled_button(ui, Icon::Reload, "Read again", Weight::Plain);
+        if button.on_hover_text("Read the files of the mods again, after you changed some of them yourself").clicked()
+        {
+            self.rescan_content();
+        }
+    }
+
+    /// What stands in place of what the files of the mods would tell.
+    pub(super) fn not_read_card(&self, ui: &mut egui::Ui)
+    {
+        match &self.content.failure
+        {
+            Some(reason) => titled_card(ui, Icon::Warning, "The files could not be compared", |ui| told(ui, &as_sentence(reason))),
+            None => titled_card(ui, Icon::Content, "Reading the files", |ui| {
+                told(ui, "The files of every mod that is on are read, to see what each mod brings and which one wins where two bring the same file.");
+            }),
+        }
     }
 
     pub(super) fn content_body(&mut self, ui: &mut egui::Ui, index: &ContentIndex)
@@ -114,10 +129,10 @@ impl ManagerWindow
             .filter(|entry| {
                 needle.is_empty()
                     || entry.target.to_ascii_lowercase().contains(&needle)
-                    || entry
-                        .providers
-                        .iter()
-                        .any(|id| id.to_ascii_lowercase().contains(&needle))
+                    || entry.providers.iter().any(|id| {
+                        let name = self.content.names.get(id);
+                        return id.to_ascii_lowercase().contains(&needle) || name.is_some_and(|name| return name.to_lowercase().contains(&needle));
+                    })
             })
             .collect();
 
@@ -149,6 +164,7 @@ impl ManagerWindow
                     &rows,
                     ContentViewContext {
                         conflict_color,
+                        names: &self.content.names,
                         priorities: priorities.as_ref(),
                         loader_log: loader_log.as_ref(),
                         script_diagnostics: script_diagnostics.as_ref(),
@@ -156,7 +172,7 @@ impl ManagerWindow
                     },
                 ),
                 // "All" stays a single flat table across every category.
-                None => content_table(ui, "content_grid_all", &rows, conflict_color),
+                None => content_table(ui, &rows, TableLook { conflict_color, names: &self.content.names }),
             });
     }
 }

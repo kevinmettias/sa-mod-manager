@@ -3,7 +3,7 @@
 use super::super::super::window::{
     ModStatusFilter, ManagerWindow,
 };
-use super::{ProfileModEntry, per_mod_flags};
+use super::ProfileModEntry;
 
 impl ManagerWindow
 {
@@ -30,7 +30,7 @@ impl ManagerWindow
         {
             return None;
         }
-        let flags = self.content.index.as_ref().map(per_mod_flags);
+        let flags = self.content.flags.as_ref();
         let set = entries
             .iter()
             .filter(|entry| {

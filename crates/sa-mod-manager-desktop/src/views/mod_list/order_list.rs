@@ -7,7 +7,7 @@ use super::drag_reorder::{CarriedMod, draw_carried, landing_on, move_in_list, pl
 use super::flags::FlagSources;
 use super::row::{ModRow, ROW_GAP, RowAsk};
 use super::separators::{Divider, DividerAsk, folded_places, group_of};
-use super::{BTreeMap, BTreeSet, ProfileModActivation, ProfileModEntry, meta_color, per_mod_flags};
+use super::{BTreeMap, BTreeSet, ProfileModActivation, ProfileModEntry, meta_color};
 use crate::actions::ContentFocus;
 use crate::theme;
 
@@ -49,10 +49,9 @@ impl ManagerWindow
         }
         // The pictures need all of `self`, the scans below only a look at it.
         let presentations = self.mod_row_presentations(ui.ctx(), entries);
-        let content = self.content.index.as_ref().map(per_mod_flags);
         let flags = FlagSources {
             overwrite: self.content.overwrite.as_ref(),
-            content: content.as_ref(),
+            content: self.content.flags.as_ref(),
             compatibility: self.content.game_compat.as_ref(),
             updates: self.content.updates.as_ref(),
         };

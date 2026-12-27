@@ -10,7 +10,7 @@ use super::icons::{Icon, Weight, labeled_button};
 use super::{
     ANALYSIS_NOTES_MAX_HEIGHT, BTreeMap, BTreeSet, EffectiveDisplay, GameCompatEvaluation, GameCompatStatus, GameInstall,
     ModContentFlags, ModInstallRootJson, ModOverwriteState, PathBuf, ProfileModActivation, ProfileModEntry, ProfileRootOverride,
-    RuntimeCapability, Separator, meta_color, per_mod_flags,
+    RuntimeCapability, Separator, meta_color,
 };
 
 mod conflict_pairs;

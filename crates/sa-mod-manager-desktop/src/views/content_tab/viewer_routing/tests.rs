@@ -94,8 +94,8 @@ fn scanned(game_root: PathBuf) -> ManagerWindow
         &["hooks/speed.hook", "hooks/speed.ini", "hooks/readme.txt", "other/turn.hook"],
     );
     let mut ui = ManagerWindow::new(game_root, UiPreferences::default());
-    ui.rescan_content();
-    assert!(ui.content.index.is_some(), "the profile is scanned: {}", ui.status);
+    ui.scan_content_now();
+    assert!(ui.content.index.is_some(), "the profile is scanned: {:?}", ui.content.failure);
     return ui;
 }
 

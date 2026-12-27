@@ -2,9 +2,10 @@
 //! capabilities bring, then the viewer its package describes.
 
 use eframe::egui;
+use std::collections::BTreeMap;
 use super::{
     ScriptDiagnostics, ContentCategories, ContentCategory, ContentEntry, FolderLoaderLogSummary,
-    FolderLoaderPriorities, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
+    FolderLoaderPriorities, TableLook, ViewerStyle, declared_viewer, loader_folder_panels, script_health_panel,
 };
 use crate::model::RuntimeCapability;
 
@@ -12,6 +13,8 @@ use crate::model::RuntimeCapability;
 pub(in crate::views) struct ContentViewContext<'a>
 {
     pub(in crate::views) conflict_color: egui::Color32,
+    /// The names of the mods by their ids.
+    pub(in crate::views) names: &'a BTreeMap<String, String>,
     pub(in crate::views) priorities: Option<&'a FolderLoaderPriorities>,
     pub(in crate::views) loader_log: Option<&'a FolderLoaderLogSummary>,
     pub(in crate::views) script_diagnostics: Option<&'a ScriptDiagnostics>,
@@ -42,7 +45,7 @@ pub(in crate::views) fn content_group_view(
     }
     let style = ViewerStyle {
         key: &category.short_label(),
-        conflict_color: context.conflict_color,
+        look: TableLook { conflict_color: context.conflict_color, names: context.names },
         priorities: context.priorities,
         loader_folders: context.categories.loader_folders(),
     };

@@ -54,15 +54,7 @@ impl ManagerWindow
     {
         let Some(index) = &self.content.index else
         {
-            let mut is_wanted = false;
-            titled_card(ui, Icon::Content, "Not compared yet", |ui| {
-                told(ui, "The files of every mod that is on are read once, to see which mods bring the same file.");
-                is_wanted = labeled_button(ui, Icon::Reload, "Compare them", Weight::Main).clicked();
-            });
-            if is_wanted
-            {
-                self.rescan_content();
-            }
+            self.not_read_card(ui);
             return;
         };
         // The winner of each is the one a run copies: a choice of the user or a

@@ -34,7 +34,7 @@ impl<T: Send + 'static> PanelLoad<T>
         work: impl FnOnce() -> Result<T, String> + Send + 'static,
     )
     {
-        if self.receiver.is_some() || self.answered == Some(revision)
+        if !self.is_behind(revision)
         {
             return;
         }
@@ -68,6 +68,12 @@ impl<T: Send + 'static> PanelLoad<T>
                 Some(Err("The save reader stopped unexpectedly; the log has the details.".to_string()))
             }
         };
+    }
+
+    /// Whether a read for `revision` would start now.
+    pub(crate) fn is_behind(&self, revision: u64) -> bool
+    {
+        return self.receiver.is_none() && self.answered != Some(revision);
     }
 
     pub(crate) fn is_running(&self) -> bool

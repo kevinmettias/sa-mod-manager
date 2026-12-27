@@ -1,12 +1,13 @@
 //! The tab of a game's priority loader: per-profile folder priorities and enable flags.
 
 use eframe::egui::{self, vec2};
+use std::collections::BTreeMap;
 use super::cards::CARD_GAP;
 use super::icons::{Icon, Weight, labeled_button};
 use super::page_parts::{list_lines, page_head, titled_card, told};
 use super::super::window::ManagerWindow;
 use super::switch::switch;
-use crate::theme::colors;
+use crate::theme::{self, colors};
 
 /// The priority that turns a folder off while its files stay installed.
 const PRIORITY_OFF: i32 = 0;
@@ -19,7 +20,7 @@ const NUMBER_ROOM: f32 = 64.0;
 
 /// One mod folder with its switch and its priority. Gives the priority it was
 /// changed to: off is a priority of its own.
-fn priority_line(ui: &mut egui::Ui, folder: &str, priority: i32, [usual, most]: [i32; 2]) -> Option<i32>
+fn priority_line(ui: &mut egui::Ui, [folder, name]: [&str; 2], priority: i32, [usual, most]: [i32; 2]) -> Option<i32>
 {
     let mut changed = None;
     let is_on = priority > PRIORITY_OFF;
@@ -44,7 +45,14 @@ fn priority_line(ui: &mut egui::Ui, folder: &str, priority: i32, [usual, most]: 
         });
         ui.add_space(4.0);
         let color = if is_on { colors(ui).text } else { colors(ui).faint };
-        ui.add(egui::Label::new(egui::RichText::new(folder).color(color)).truncate());
+        let mut words = egui::text::LayoutJob::default();
+        let font = |size: f32| return egui::FontId::proportional(size);
+        words.append(name, 0.0, egui::TextFormat { font_id: font(theme::BODY_SIZE), color, ..Default::default() });
+        if name != folder
+        {
+            words.append(folder, 8.0, egui::TextFormat { font_id: font(theme::SMALL_SIZE), color: colors(ui).faint, ..Default::default() });
+        }
+        ui.add(egui::Label::new(words).truncate().selectable(false)).on_hover_text(folder);
     });
     return changed;
 }
@@ -54,8 +62,8 @@ impl ManagerWindow
 
     /// View, compare and edit the priority of every mod folder the loader reads
     /// for this profile, and turn folders on and off (priority 0). Edits persist
-    /// per profile and Apply writes them to the loader's config. Requires a
-    /// content scan to know which mods have such a folder.
+    /// per profile and Apply writes them to the loader's config. The files of the
+    /// mods tell which of them have such a folder.
     pub(crate) fn folder_loader_panel(&mut self, ui: &mut egui::Ui)
     {
         let categories = self.content_categories();
@@ -77,13 +85,7 @@ impl ManagerWindow
         ));
         if !is_scanned
         {
-            titled_card(ui, Icon::Loader, "Not scanned yet", |ui| {
-                told(ui, &format!("A scan reads the files of every enabled mod to find the ones {loader_label} loads."));
-                if labeled_button(ui, Icon::Search, "Scan", Weight::Main).clicked()
-                {
-                    self.rescan_content();
-                }
-            });
+            self.not_read_card(ui);
         }
         let Some(index) = &self.content.index else
         {
@@ -111,8 +113,19 @@ impl ManagerWindow
                 (folder.clone(), priority)
             })
             .collect();
+        // The folder is what the loader knows; the mod it came with is what people do.
+        let mut names: BTreeMap<&str, &str> = BTreeMap::new();
+        for entry in &index.entries
+        {
+            if let Some(folder) = loader_folders.folder_of_file(&entry.target)
+                && let Some(name) = self.content.names.get(entry.winner())
+            {
+                names.entry(folder).or_insert(name);
+            }
+        }
         // Highest priority (runtime winner) first, then by name.
-        rows.sort_by(|left, right| right.1.cmp(&left.1).then_with(|| left.0.cmp(&right.0)));
+        let name_of = |folder: &str| return names.get(folder).copied().unwrap_or(folder).to_lowercase();
+        rows.sort_by(|left, right| return right.1.cmp(&left.1).then_with(|| return name_of(&left.0).cmp(&name_of(&right.0))));
 
         let mut set_priority: Option<(String, i32)> = None;
         let overrides = self.priority_overrides.len();
@@ -124,7 +137,8 @@ impl ManagerWindow
             list_lines(ui, |ui| {
                 for (folder, priority) in &rows
                 {
-                    if let Some(changed) = priority_line(ui, folder, *priority, [scale.default, scale.limit])
+                    let name = names.get(folder.as_str()).copied().unwrap_or(folder);
+                    if let Some(changed) = priority_line(ui, [folder, name], *priority, [scale.default, scale.limit])
                     {
                         set_priority = Some((folder.clone(), changed));
                     }

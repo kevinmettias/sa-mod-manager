@@ -3,7 +3,7 @@
 
 use super::{
     CARD_VERTICAL_GAP, ContentEntry, FolderLoaderPriorities, group_entries,
-    viewer_table,
+    TableLook, viewer_table,
 };
 use crate::model::{ContentViewer, ViewerBadge, ViewerColumn, ViewerGrouping};
 use crate::planning::{LoaderFolders, SectionRows, viewer_sections};
@@ -23,7 +23,7 @@ pub(in crate::views) struct ViewerStyle<'a>
 {
     /// Keeps the widgets of two categories apart.
     pub(in crate::views) key: &'a str,
-    pub(in crate::views) conflict_color: egui::Color32,
+    pub(in crate::views) look: TableLook<'a>,
     /// What the viewer's priority source says, when it could be read.
     pub(in crate::views) priorities: Option<&'a FolderLoaderPriorities>,
     /// Where files grouped by the runtime's folders have them.
@@ -48,7 +48,7 @@ pub(in crate::views) fn declared_viewer(
 {
     if viewer.group_by == ViewerGrouping::None
     {
-        section_tables(ui, &format!("content_grid_{}", style.key), viewer, rows, style);
+        section_tables(ui, viewer, rows, style);
         return;
     }
     let groups = ordered_groups(viewer, rows, style);
@@ -60,7 +60,7 @@ pub(in crate::views) fn declared_viewer(
             .id_salt(format!("content_group_{id}"))
             .default_open(default_open)
             .show(ui, |ui| {
-                section_tables(ui, &format!("content_grid_{id}"), viewer, &group.rows, style);
+                section_tables(ui, viewer, &group.rows, style);
             });
     }
 }
@@ -110,7 +110,6 @@ fn group_header(viewer: &ContentViewer, group: &ViewerGroup<'_>) -> String
 /// The viewer's sections, one titled table each.
 fn section_tables(
     ui: &mut egui::Ui,
-    id: &str,
     viewer: &ContentViewer,
     rows: &[&ContentEntry],
     style: ViewerStyle<'_>,
@@ -120,12 +119,12 @@ fn section_tables(
     {
         for all in viewer_sections(viewer, rows)
         {
-            viewer_table(ui, id, &ViewerColumn::defaults(), &all.rows, style.conflict_color);
+            viewer_table(ui, &ViewerColumn::defaults(), &all.rows, style.look);
         }
         return;
     }
     let mut shown = 0usize;
-    for (index, section) in viewer_sections(viewer, rows).into_iter().enumerate()
+    for section in viewer_sections(viewer, rows)
     {
         let show_empty = section.section.is_some_and(|declared| return declared.show_empty);
         if section.rows.is_empty() && !show_empty
@@ -137,22 +136,17 @@ fn section_tables(
             ui.add_space(CARD_VERTICAL_GAP);
         }
         shown = shown.saturating_add(1);
-        section_table(ui, &format!("{id}_{index}"), &section, style.conflict_color);
+        section_table(ui, &section, style.look);
     }
 }
 
-fn section_table(
-    ui: &mut egui::Ui,
-    id: &str,
-    section: &SectionRows<'_>,
-    conflict_color: egui::Color32,
-)
+fn section_table(ui: &mut egui::Ui, section: &SectionRows<'_>, look: TableLook<'_>)
 {
     let title = section.section.map_or(UNDESCRIBED_TITLE, |declared| return declared.title.as_str());
     ui.strong(format!("{} {title}", section.rows.len()));
     let Some(declared) = section.section else
     {
-        viewer_table(ui, id, &ViewerColumn::defaults(), &section.rows, conflict_color);
+        viewer_table(ui, &ViewerColumn::defaults(), &section.rows, look);
         return;
     };
     if let Some(empty) = declared.empty_text.as_ref().filter(|_| return section.rows.is_empty())
@@ -164,5 +158,5 @@ fn section_table(
     {
         ui.weak(note);
     }
-    viewer_table(ui, id, &declared.columns, &section.rows, conflict_color);
+    viewer_table(ui, &declared.columns, &section.rows, look);
 }

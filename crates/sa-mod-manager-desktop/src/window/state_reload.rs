@@ -103,17 +103,11 @@ impl ManagerWindow
         self.telemetry =
             load_telemetry_summary(&self.game_root(), self.pending_runs.len()).unwrap_or_default();
         // Any edit that reloads state (toggle, reorder, import, profile switch)
-        // can change what materializes, so drop the cached content index; the
-        // viewer re-scans on demand.
-        self.content.index = None;
-        self.content.updates = None;
+        // can change what materializes, so the files are read again.
+        self.outdate_content();
         // Overwrite/compat badges come from the per-profile revision cache (or a
         // cheap recompute), so they never wait for a manual content scan.
         self.refresh_badge_caches();
-        self.folder_priorities = None;
-        self.overwrite_files = Vec::new();
-        self.loader_log = None;
-        self.script_diagnostics = None;
         // The environment's staleness depends on the profile; re-read it on the
         // next Play-tab visit rather than trusting a pre-edit status.
         self.environment = None;

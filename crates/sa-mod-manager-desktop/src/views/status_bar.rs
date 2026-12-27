@@ -105,10 +105,12 @@ impl ManagerWindow
                     let label = self
                         .content_categories()
                         .for_capability(RuntimeCapability::FolderPriorities)
-                        .map(|category| return category.short_label())
+                        .map(|category| return category.label())
                         .unwrap_or_else(|| return "Loader".to_string());
-                    ui.colored_label(warn, format!("{label} {} err", log.errors.len()))
-                        .on_hover_text("The loader reported errors last run — see its viewer");
+                    let count = log.errors.len();
+                    let errors = if count == 1 { "1 error".to_string() } else { format!("{count} errors") };
+                    ui.colored_label(warn, format!("{label}: {errors}"))
+                        .on_hover_text(format!("{label} wrote this down when the game last ran. The Content page shows it"));
                 }
             }
             if let Some(diag) = &self.script_diagnostics
@@ -123,16 +125,12 @@ impl ManagerWindow
                     ui.separator();
                     let warn = ui.visuals().warn_fg_color;
                     let category = self.content_categories().for_capability(RuntimeCapability::ScriptInventory);
-                    let label = category
-                        .as_ref()
-                        .map(|category| return category.short_label())
-                        .unwrap_or_else(|| return "Scripts".to_string());
                     let viewer = category
                         .as_ref()
                         .map(|category| return category.label())
                         .unwrap_or_else(|| return "Scripts".to_string());
-                    ui.colored_label(warn, format!("{label} {issues}"))
-                        .on_hover_text(format!("{viewer} health issues — see its viewer"));
+                    ui.colored_label(warn, format!("{viewer}: {issues} to look at"))
+                        .on_hover_text(format!("Something is wrong with {viewer}. The Content page shows what"));
                 }
             }
 

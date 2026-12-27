@@ -2,7 +2,7 @@
 
 use eframe::egui;
 use super::super::super::window::ManagerWindow;
-use super::super::icons::{Icon, Weight, labeled_button};
+use super::super::icons::Icon;
 use super::super::page_parts::{fold_card, told};
 
 pub(in crate::views) const OVERWRITE_PANEL_MAX_HEIGHT: f32 = 200.0;
@@ -19,7 +19,7 @@ impl ManagerWindow
     {
         let state = match (self.content.index.is_some(), self.overwrite_files.len())
         {
-            (false, _) => "Not looked for yet".to_string(),
+            (false, _) => "Not known yet".to_string(),
             (true, 0) => "None".to_string(),
             (true, 1) => "1 file that no enabled mod provides".to_string(),
             (true, count) => format!("{count} files that no enabled mod provides"),
@@ -31,11 +31,7 @@ impl ManagerWindow
     {
         if self.content.index.is_none()
         {
-            told(ui, "Files that were put into the folders of mods by hand or by a tool. Finding them reads the files of every enabled mod.");
-            if labeled_button(ui, Icon::Search, "Look for them", Weight::Plain).clicked()
-            {
-                self.rescan_content();
-            }
+            self.not_read_card(ui);
             return;
         }
         let categories = self.content_categories();
