@@ -184,6 +184,8 @@ fn the_character_that_is_played_comes_first()
         let specs = players("played = { field = \"delivered\", equals = 1 }").expect("the players parse");
         let places = player_places(&specs, &annotated, &progress, &ground);
         assert_eq!(places.len(), 2);
+        assert!(places.iter().skip(1).all(|place| return !place.is_played), "only one is played");
+        assert_eq!(places.first().map(|place| return place.is_played), Some(delivered != 0));
         return places.first().and_then(|place| return place.name.clone());
     };
     assert_eq!(first(1).as_deref(), Some("Ann"));

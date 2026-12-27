@@ -740,7 +740,7 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
     use crate::world_map::{Grounded, Landmarks, NamedArea, PlayerPlace, player_places};
 
     let layout = with_table(
-        "[[player]]\nname = \"Ann\"\nposition = [\"ann.x\", \"ann.y\"]\n\
+        "[[player]]\nname = \"Ann\"\nposition = [\"ann.x\", \"ann.y\"]\nplayed = { field = \"who\", equals = 1 }\n\
          [[player]]\nname = \"Ben\"\nposition = [\"ben.x\", \"ben.y\"]\n\
          [[player]]\nname = \"Cat\"\nposition = [\"cat.x\", \"cat.y\"]",
     )
@@ -783,6 +783,7 @@ fn world_map_shows_the_player_where_the_save_says_and_in_its_district()
             world: [12.5, -3.0],
             area: Some("Harbour".to_string()),
             is_start: false,
+            is_played: false,
         }]
     );
 }

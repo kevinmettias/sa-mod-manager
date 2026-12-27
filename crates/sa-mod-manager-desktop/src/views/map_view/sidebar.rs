@@ -243,6 +243,11 @@ fn travel_line(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> 
             action = closed_choice(ui, panel).or(action.take());
         }
     });
+    let unplaced = map.model.unplaced_players();
+    if !unplaced.is_empty()
+    {
+        ui.label(theme::muted(ui, format!("The save has no place for {}", unplaced.join(" and "))));
+    }
     return action;
 }
 

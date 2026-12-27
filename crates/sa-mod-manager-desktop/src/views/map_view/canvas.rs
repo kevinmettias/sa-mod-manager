@@ -330,7 +330,8 @@ fn draw_tiles(painter: &egui::Painter, panel: &mut MapPanelState, picture: &Arc<
 fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: Option<Pos2>) -> Option<(Pos2, String)>
 {
     let mut hinted = None;
-    for player in &map.model.players
+    // The one who is played comes first in the list, and is drawn over the others.
+    for player in map.model.players.iter().rev()
     {
         let Some(point) = map.place_of(player.world).map(|point| return placed.lerp_inside(point.to_vec2())) else
         {
@@ -343,7 +344,8 @@ fn draw_players(painter: &egui::Painter, map: &ShownMap, placed: Rect, pointer: 
             painter.circle_filled(point, PLAYER_MARK * (1.0 + part * 3.2), PLAYER_COLOR.gamma_multiply(0.45 * (1.0 - part)));
         }
         painter.circle_filled(pos2(point.x, point.y + 1.0), PLAYER_MARK + 2.0, Color32::from_black_alpha(110));
-        painter.circle(point, PLAYER_MARK, PLAYER_COLOR, Stroke::new(3.0_f32, Color32::WHITE));
+        let (fill, ring) = if player.is_played { (PLAYER_COLOR, Color32::WHITE) } else { (Color32::WHITE, PLAYER_COLOR) };
+        painter.circle(point, PLAYER_MARK, fill, Stroke::new(3.0_f32, ring));
         if pointer.is_some_and(|pointer| return pointer.distance(point) <= PLAYER_MARK + PLAYER_REACH)
         {
             hinted = Some((point, player_text(player)));
@@ -361,6 +363,10 @@ pub(super) fn player_text(player: &PlayerPlace) -> String
         return format!("The game goes on from here{area}");
     }
     let who = player.name.as_deref().unwrap_or("You");
+    if !player.is_played
+    {
+        return format!("{who} was last here{area}");
+    }
     return format!("{who} saved here{area}");
 }
 

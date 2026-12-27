@@ -134,6 +134,8 @@ pub struct PlayerPlace
     pub area: Option<String>,
     /// The save names a place the game goes on from, not where the player was.
     pub is_start: bool,
+    /// The one the game was saved with. The others are where they were last.
+    pub is_played: bool,
 }
 
 /// The whole map model for one save and package.
@@ -241,6 +243,18 @@ impl WorldMapModel
     pub fn notes(&self) -> &[String]
     {
         return &self.layout.notes;
+    }
+
+    /// The characters that the save has no place for.
+    pub fn unplaced_players(&self) -> Vec<&str>
+    {
+        return self
+            .layout
+            .players
+            .iter()
+            .filter_map(|player| return player.name.as_deref())
+            .filter(|name| return self.players.iter().all(|placed| return placed.name.as_deref() != Some(*name)))
+            .collect();
     }
 
     /// The name of a checklist category as people read it.
@@ -743,7 +757,8 @@ pub fn player_places(
             let world = door(player).or_else(|| return place(player))?;
             let area = ground.landmarks.districts.name_at(world).map(str::to_string);
             let is_start = matches!(player.at, PlayerAt::Item { .. });
-            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start });
+            let is_played = player.played.is_none() || is_played(player);
+            return Some(PlayerPlace { name: player.name.clone(), world, area, is_start, is_played });
         })
         .filter(|place| return place.world.iter().any(|number| return number.abs() > f64::EPSILON))
         .collect();

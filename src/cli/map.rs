@@ -192,9 +192,18 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         println!(
             "{} {} [{x:.1}, {y:.1}]{}",
             player.name.as_deref().unwrap_or("player:"),
-            if player.is_start { "goes on from" } else { "saved at" },
+            match (player.is_start, player.is_played)
+            {
+                (true, _) => "goes on from",
+                (false, true) => "saved at",
+                (false, false) => "was last at",
+            },
             in_area(player.area.as_deref())
         );
+    }
+    for name in model.unplaced_players()
+    {
+        println!("{name}: the save has no place for this character");
     }
     if let Some(territories) = &model.territories
     {
