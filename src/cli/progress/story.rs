@@ -2,10 +2,10 @@
 //! story, what ends soon, and what comes later.
 
 use crate::capabilities::progress::{
-    Availability, ItemStanding, ManualMarks, PartState, ProgressReport, StoryItem, StoryStanding,
+    Availability, ItemStanding, ManualMarks, PartState, ProgressReport, StoryItem, StoryStanding, Waiting,
 };
 use crate::cli::print_json_report;
-use crate::prelude::AppError;
+use crate::prelude::{AppError, BTreeSet};
 use super::OpenedChecklist;
 
 /// The story of the report, or why there is none to print.
@@ -88,7 +88,7 @@ pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), Ap
         let why = story.of(&item.category_id, &item.id).map(ItemStanding::in_words).unwrap_or_default();
         println!("  {} — {why}", in_line(item));
     }
-    print_later(story);
+    print_later(&report, story);
     if !story.done_too_early.is_empty()
     {
         println!("done before the story opens them, as this package tells it:");
@@ -100,16 +100,19 @@ pub(super) fn print_story(opened: &OpenedChecklist, json: bool) -> Result<(), Ap
     return Ok(());
 }
 
+/// So many lines about things that wait for no mission are read; more of them,
+/// such as the levels of every activity, are counted.
+const LINES_BESIDE_THE_STORY: usize = 6;
+
 /// What comes later, by what it waits for, the nearest first.
-fn print_later(story: &StoryStanding)
+fn print_later(report: &ProgressReport, story: &StoryStanding)
 {
     let mut waits: Vec<(usize, String, usize)> = Vec::new();
-    for (_, item) in story.items()
+    let later: Vec<&Waiting> = story.items().filter_map(|(_, item)| return waiting_of(item)).collect();
+    let beside: BTreeSet<String> = later.iter().filter(|waiting| return waiting.missions == 0).map(|waiting| return waiting.in_words()).collect();
+    let is_counted = beside.len() > LINES_BESIDE_THE_STORY;
+    for waiting in later.into_iter().filter(|waiting| return !is_counted || waiting.missions > 0)
     {
-        let Availability::Later(waiting) = &item.availability else
-        {
-            continue;
-        };
         let words = waiting.in_words();
         match waits.iter_mut().find(|(_, known, _)| return *known == words)
         {
@@ -118,14 +121,32 @@ fn print_later(story: &StoryStanding)
         }
     }
     waits.sort();
-    if !waits.is_empty()
+    if !waits.is_empty() || is_counted
     {
         println!("comes later:");
+    }
+    if is_counted
+    {
+        let counts = report.categories.iter().map(|category| {
+            let standings = category.missing_items.iter().filter_map(|item| return story.of(&category.id, &item.id)).filter_map(waiting_of);
+            return (category.name.as_str(), standings.filter(|waiting| return waiting.missions == 0).count());
+        });
+        let counts: Vec<String> = counts.filter(|(_, count)| return *count > 0).map(|(name, count)| return format!("{name} {count}")).collect();
+        println!("  one after the other, without a mission: {}", counts.join(", "));
     }
     for (_, words, count) in waits
     {
         println!("  {count} after {words}");
     }
+}
+
+fn waiting_of(item: &ItemStanding) -> Option<&Waiting>
+{
+    return match &item.availability
+    {
+        Availability::Later(waiting) => Some(waiting),
+        _ => None,
+    };
 }
 
 fn in_line(item: &StoryItem) -> String
