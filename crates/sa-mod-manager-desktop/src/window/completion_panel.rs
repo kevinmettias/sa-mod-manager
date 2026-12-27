@@ -280,7 +280,7 @@ impl CompletionPanelState
         }
         self.follow_places(context, install_root);
         let request = source.request(install_root);
-        self.since.follow(context, self.checklist.as_ref(), &request);
+        self.since.follow(context, self.checklist.as_ref(), &request, source.revision());
         // The chart is about the save on screen: a read of it that runs comes first.
         let checklist = self.checklist.as_ref().filter(|_| return !self.load.is_running());
         self.history.follow(context, checklist, &request, source.revision());

@@ -152,6 +152,7 @@ impl ManagerWindow
             pending_vault_choice: None,
             save_panel: SavePanelState {
                 launch: LaunchSaveSet::default(),
+                history: None,
                 sessions: Vec::new(),
                 sets: Vec::new(),
                 detail: None,

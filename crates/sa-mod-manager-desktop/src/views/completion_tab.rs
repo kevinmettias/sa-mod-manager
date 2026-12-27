@@ -2,7 +2,6 @@
 //! the left, and beside it the checklist, a card for each group of items.
 
 use eframe::egui::{self, Margin, UiBuilder, vec2};
-use std::path::Path;
 use self::controls::{ControlClick, Offered, ViewSettings, controls};
 use self::group_cards::{GroupSign, card_columns, columns_in, group_card};
 use self::item_cell::{ItemCell, Marking, items_to_mark};
@@ -19,7 +18,7 @@ use super::save_editor::WantedItem;
 use super::save_picker::PickerStatus;
 use super::state_marks::CategoryLook;
 use crate::capabilities::world_map::MarkerState;
-use crate::workspace::SetHistory;
+use crate::workspace::SaveHistory;
 
 mod controls;
 mod export;
@@ -101,11 +100,7 @@ impl ManagerWindow
         {
             return;
         };
-        let history = match &self.save_panel.set
-        {
-            Some(Ok(history)) => history.as_ref(),
-            Some(Err(_)) | None => None,
-        };
+        let history = self.save_panel.history.as_ref();
         let (tallies, placeless) = region_tallies(checklist, self.completion.counted_only && checklist.data.progress.tells_needed());
         let regions = tallies.regions().into_iter().map(|region| return (region, tallies.region(region))).collect();
         let offered = Offered::by(checklist, regions, self.completion.is_placing());
@@ -134,7 +129,7 @@ impl ManagerWindow
             let side = egui::SidePanel::left("completion_figures").frame(frame).resizable(false).show_separator_line(false);
             side.exact_width(FIGURES_WIDTH).show_inside(ui, |ui| {
                 egui::ScrollArea::vertical().id_salt("completion_figures_scroll").auto_shrink([false, false]).show(ui, |ui| {
-                    action = figures(ui, checklist, (history, &install_root), (&mut since, &mut chart));
+                    action = figures(ui, checklist, history, (&mut since, &mut chart));
                 });
             });
         }
@@ -154,7 +149,7 @@ impl ManagerWindow
                 // What is searched for comes first.
                 if !is_beside && search.is_empty()
                 {
-                    action = figures(ui, checklist, (history, &install_root), (&mut since, &mut chart));
+                    action = figures(ui, checklist, history, (&mut since, &mut chart));
                     ui.add_space(CARD_GAP);
                 }
                 match &listed
@@ -456,7 +451,7 @@ fn section_head(ui: &mut egui::Ui, head: &SectionHead, count: usize)
 fn figures(
     ui: &mut egui::Ui,
     checklist: &Checklist,
-    (history, game_root): (Option<&SetHistory>, &Path),
+    history: Option<&SaveHistory>,
     (since, chart): (&mut SincePanelState, &mut HistoryPanelState),
 ) -> Option<ChecklistAction>
 {
@@ -464,7 +459,7 @@ fn figures(
     let counted = self::summary::summary(ui, checklist).map(ChecklistAction::ListRegion);
     let action = self::story_card::story_card(ui, checklist).or(counted);
     self::skills_card::skills_card(ui, checklist);
-    let action = self::since::since_card(ui, checklist, since, history, game_root).or(action);
+    let action = self::since::since_card(ui, checklist, since, history).or(action);
     self::history_chart::progress_over_saves(ui, chart, since, checklist, history);
     return action;
 }

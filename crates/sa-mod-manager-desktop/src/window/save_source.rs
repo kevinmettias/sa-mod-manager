@@ -1,80 +1,13 @@
 //! The one choice of save the Completion and Map panels read: the newest save
 //! of the open game and profile, or one the user picked.
 
-use super::{Path, PathBuf, fs};
-use crate::workspace::save_editing::beside::read_beside_file;
+use super::{Path, PathBuf};
 use crate::prelude::{AppError, SaveRootLookup};
+pub(crate) use crate::workspace::SavePlace;
 use crate::workspace::{
     DefaultSave, DefaultSaveOrigin, SavePolicyOverrides, SetSave, read_active_profile, resolve_profile_default_save,
     resolve_save_policy,
 };
-
-/// Where a save is read from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum SavePlace
-{
-    File(PathBuf),
-    /// A save set's own copy.
-    InSet(SetSave),
-}
-
-impl From<PathBuf> for SavePlace
-{
-    fn from(path: PathBuf) -> Self
-    {
-        return Self::File(path);
-    }
-}
-
-impl From<SetSave> for SavePlace
-{
-    fn from(save: SetSave) -> Self
-    {
-        return Self::InSet(save);
-    }
-}
-
-impl SavePlace
-{
-    /// Where it is, in words.
-    pub(crate) fn describe(&self) -> String
-    {
-        return match self
-        {
-            Self::File(path) => path.display().to_string(),
-            Self::InSet(save) => save.place(),
-        };
-    }
-
-    /// The path that names the save: its file, or what its set calls it.
-    pub(crate) fn path(&self) -> PathBuf
-    {
-        return match self
-        {
-            Self::File(path) => path.clone(),
-            Self::InSet(save) => PathBuf::from(save.file_name()),
-        };
-    }
-
-    pub(crate) fn read(&self) -> Result<Vec<u8>, AppError>
-    {
-        return match self
-        {
-            Self::File(path) => fs::read(path)
-                .map_err(|err| return AppError::Usage(format!("The save {} cannot be read: {err}", path.display()))),
-            Self::InSet(save) => save.read(),
-        };
-    }
-
-    fn read_beside(&self, name: &str) -> Result<Option<Vec<u8>>, AppError>
-    {
-        return match self
-        {
-            Self::File(path) => read_beside_file(path, name),
-            Self::InSet(save) => save.read_beside(name),
-        };
-    }
-}
 
 /// Which save the panels show. `revision` grows whenever a panel that already
 /// read the save has to read it again.

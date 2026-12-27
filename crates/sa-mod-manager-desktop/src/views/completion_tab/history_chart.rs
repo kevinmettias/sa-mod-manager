@@ -3,10 +3,10 @@
 
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Rect, Shape, Stroke, pos2, vec2};
 use super::super::cards::{card, heading};
-use super::super::human_datetime;
+use super::super::local_datetime;
 use super::super::icons::{Icon, icon_button};
 use super::super::super::window::{Checklist, HistoryPanelState, SavePlace, SincePanelState};
-use crate::workspace::{ProgressAtSave, SetHistory, SetProgress, SetSave};
+use crate::workspace::{HistoryProgress, ProgressAtSave, SaveHistory};
 
 const CHART_HEIGHT: f32 = 170.0;
 const LARGEST_WIDTH: f32 = 1100.0;
@@ -88,11 +88,11 @@ struct Marked
 
 impl Marked
 {
-    fn of(progress: &SetProgress, history: &SetHistory, shown: Option<&SetSave>, compared: Option<&SetSave>) -> Self
+    fn of(progress: &HistoryProgress, history: &SaveHistory, shown: Option<&SavePlace>, compared: Option<&SavePlace>) -> Self
     {
-        let position = |save: Option<&SetSave>| {
+        let position = |save: Option<&SavePlace>| {
             let content = history.content_of(save?)?;
-            return progress.saves.iter().position(|at| return at.kept.listed.content == content);
+            return progress.saves.iter().position(|at| return at.kept.content == content);
         };
         return Self { shown: position(shown), compared: position(compared) };
     }
@@ -105,7 +105,7 @@ pub(super) fn progress_over_saves(
     state: &mut HistoryPanelState,
     since: &mut SincePanelState,
     checklist: &Checklist,
-    history: Option<&SetHistory>,
+    history: Option<&SaveHistory>,
 )
 {
     let Some(history) = history else
@@ -120,7 +120,7 @@ fn chart_rows(
     state: &mut HistoryPanelState,
     since: &mut SincePanelState,
     checklist: &Checklist,
-    history: &SetHistory,
+    history: &SaveHistory,
 )
 {
     ui.horizontal(|ui| {
@@ -137,7 +137,7 @@ fn chart_rows(
         if state.is_open && state.is_loading()
         {
             ui.spinner();
-            ui.weak("Reading the saves of the save set...");
+            ui.weak("Reading the saves...");
         }
     });
     if !state.is_open
@@ -152,33 +152,29 @@ fn chart_rows(
     {
         return;
     };
-    let shown = match &checklist.save.place
-    {
-        SavePlace::InSet(save) => Some(save),
-        SavePlace::File(_) => None,
-    };
+    // Only a save of the history has saves before it to be compared with.
+    let shown = Some(&checklist.save.place).filter(|place| return history.content_of(place).is_some());
     if progress.saves.len() > 1
     {
         let marked = Marked::of(progress, history, shown, since.shown.as_ref().map(|since| return &since.save));
         legend(ui, progress, marked.shown, checklist.has_own_marks);
-        // Only a save of the set has saves before it to be compared with.
         if let Some(clicked) = chart(ui, progress, &marked, shown.is_some())
         {
-            let save = progress.saves.get(clicked).map(|save| return save.kept.listed.save.clone());
+            let save = progress.saves.get(clicked).map(|save| return save.kept.place.clone());
             since.choose(save.filter(|_| return marked.shown != Some(clicked)));
         }
     }
     else
     {
-        let one = || return format!("The save set `{}` holds one save of this playthrough so far. The chart starts with the second.", history.set);
-        ui.weak(progress.why_empty(&history.set).unwrap_or_else(one));
+        let one = || return format!("There is one save of this playthrough so far, in {}. The chart starts with the second.", history.source.in_words());
+        ui.weak(progress.why_empty(&history.source).unwrap_or_else(one));
     }
     left_out(ui, progress);
 }
 
 /// The names of the lines, with where they stand in the newest save. The
 /// figures above are those of the save at `shown`.
-fn legend(ui: &mut egui::Ui, progress: &SetProgress, shown: Option<usize>, has_own_marks: bool)
+fn legend(ui: &mut egui::Ui, progress: &HistoryProgress, shown: Option<usize>, has_own_marks: bool)
 {
     let Some(newest) = progress.saves.last() else
     {
@@ -253,7 +249,7 @@ struct Plot
 
 impl Plot
 {
-    fn new(area: Rect, progress: &SetProgress) -> Self
+    fn new(area: Rect, progress: &HistoryProgress) -> Self
     {
         let values = progress.saves.iter().flat_map(|save| {
             return [Line::Game, Line::Checklist].into_iter().filter_map(|line| return line.value(save));
@@ -314,7 +310,7 @@ fn diamond(center: Pos2, reach: f32, fill: Color32, stroke: Stroke) -> Shape
 }
 
 /// Draw the lines. Returns the save whose point was clicked.
-fn chart(ui: &mut egui::Ui, progress: &SetProgress, marked: &Marked, can_compare: bool) -> Option<usize>
+fn chart(ui: &mut egui::Ui, progress: &HistoryProgress, marked: &Marked, can_compare: bool) -> Option<usize>
 {
     let width = ui.available_width().min(LARGEST_WIDTH);
     let sense = if can_compare { egui::Sense::click() } else { egui::Sense::hover() };
@@ -349,7 +345,7 @@ fn chart(ui: &mut egui::Ui, progress: &SetProgress, marked: &Marked, can_compare
 }
 
 /// The percentages at the left with a faint line each, and the days below.
-fn axes(ui: &egui::Ui, painter: &egui::Painter, plot: &Plot, progress: &SetProgress)
+fn axes(ui: &egui::Ui, painter: &egui::Painter, plot: &Plot, progress: &HistoryProgress)
 {
     let font = FontId::proportional(AXIS_FONT);
     let color = ui.visuals().weak_text_color();
@@ -368,7 +364,7 @@ fn axes(ui: &egui::Ui, painter: &egui::Painter, plot: &Plot, progress: &SetProgr
     let mut day_before = String::new();
     for (index, save) in progress.saves.iter().enumerate()
     {
-        let day = day_of(save.kept.listed.written_unix);
+        let day = day_of(save.kept.written_unix);
         if day == day_before
         {
             continue;
@@ -401,7 +397,7 @@ fn draw_line(
     ui: &egui::Ui,
     painter: &egui::Painter,
     plot: &Plot,
-    progress: &SetProgress,
+    progress: &HistoryProgress,
     line: Line,
     marked: &Marked,
     hovered: Option<usize>,
@@ -445,8 +441,8 @@ fn draw_line(
 /// compared from here.
 fn point_hint(ui: &mut egui::Ui, save: &ProgressAtSave, is_shown: Option<bool>)
 {
-    ui.strong(human_datetime(save.kept.listed.written_unix));
-    ui.weak(save.kept.listed.save.file_name());
+    ui.strong(local_datetime(save.kept.written_unix));
+    ui.weak(save.kept.place.file_name());
     if let Some((_, percent)) = &save.game_percent
     {
         ui.label(format!("The game says {percent}%"));
@@ -499,7 +495,7 @@ fn changed_lines(save: &ProgressAtSave) -> Vec<String>
 }
 
 /// The saves that are not in the chart, and why.
-fn left_out(ui: &mut egui::Ui, progress: &SetProgress)
+fn left_out(ui: &mut egui::Ui, progress: &HistoryProgress)
 {
     if progress.left_out.is_empty()
     {
@@ -525,8 +521,8 @@ fn left_out(ui: &mut egui::Ui, progress: &SetProgress)
             ui.strong(format!("{count}: {reason}"));
             for save in progress.left_out.iter().filter(|save| return save.reason == reason).take(NAMED_ITEMS)
             {
-                let listed = &save.kept.listed;
-                ui.weak(format!("{}   {}", human_datetime(listed.written_unix), listed.save.file_name()));
+                let kept = &save.kept;
+                ui.weak(format!("{}   {}", local_datetime(kept.written_unix), kept.place.file_name()));
             }
             if count > NAMED_ITEMS
             {
@@ -538,16 +534,16 @@ fn left_out(ui: &mut egui::Ui, progress: &SetProgress)
 
 fn day_of(unix: u64) -> String
 {
-    return human_datetime(unix).split(' ').next().unwrap_or_default().to_string();
+    return local_datetime(unix).split(',').next().unwrap_or_default().to_string();
 }
 
 /// The chart in words, for who does not see it.
-fn spoken(progress: &SetProgress) -> String
+fn spoken(progress: &HistoryProgress) -> String
 {
     let end = |save: Option<&ProgressAtSave>| {
         return save.map_or_else(String::new, |save| {
             let percent = save.game_percent.as_ref().map(|(_, text)| return format!("{text}%, ")).unwrap_or_default();
-            return format!("{percent}{} of {} items on {}", save.done, save.total, day_of(save.kept.listed.written_unix));
+            return format!("{percent}{} of {} items on {}", save.done, save.total, day_of(save.kept.written_unix));
         });
     };
     return format!(

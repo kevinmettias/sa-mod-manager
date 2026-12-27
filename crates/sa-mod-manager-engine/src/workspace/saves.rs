@@ -10,7 +10,9 @@ mod run_snapshot;
 mod journal_observation;
 mod plugin;
 mod set_history;
-mod set_progress;
+mod save_place;
+mod save_history;
+mod history_progress;
 mod default_save;
 
 pub use self::policy::{SavePolicyOverrides, resolve_save_policy, set_profile_save_policy};
@@ -31,7 +33,9 @@ pub use self::run_snapshot::RunSnapshot;
 use self::snapshot_retention::{prune_snapshots, snapshot_recency};
 pub use self::journal_observation::observe_saves_for_journal;
 pub use self::set_history::{SetHistory, SetRevisionSaves, profile_set_history};
-pub use self::set_progress::{LeftOutSave, ProgressAtSave, SaveReading, SetProgress, ShownSave, save_before};
+pub use self::history_progress::{HistoryProgress, LeftOutSave, ProgressAtSave, SaveReading, ShownSave, save_before};
+pub use self::save_history::{HistorySource, KeptSave, SaveHistory, play_history, play_history_with};
+pub use self::save_place::SavePlace;
 pub use self::default_save::{DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save};
 pub use self::default_save::resolve_profile_default_save;
 

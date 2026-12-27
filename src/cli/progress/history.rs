@@ -1,11 +1,11 @@
-//! `progress --history`: how far the player was in each save of the save set.
+//! `progress --history`: how far the player was in each save the profile had.
 
 use crate::capabilities::progress::{ChangedItem, ManualMarks, NeededPart};
 use crate::cli::print_json_report;
 use crate::prelude::{AppError, Path};
-use crate::reporting::human_datetime;
+use crate::reporting::local_datetime;
 use crate::workspace::{
-    LeftOutSave, ProgressAtSave, SaveReading, SetProgress, ShownSave, profile_set_history, read_active_profile,
+    HistoryProgress, HistorySource, LeftOutSave, ProgressAtSave, SavePlace, SaveReading, ShownSave, play_history, read_active_profile,
 };
 use super::OpenedChecklist;
 use std::sync::Arc;
@@ -14,7 +14,12 @@ use std::sync::Arc;
 #[derive(serde::Serialize)]
 struct PrintedHistory<'p>
 {
-    save_set: &'p str,
+    /// The save set that keeps the saves, …
+    #[serde(skip_serializing_if = "Option::is_none")]
+    save_set: Option<&'p str>,
+    /// … or how many backups of the save folder do.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backups: Option<usize>,
     saves: Vec<PrintedSave<'p>>,
     left_out: Vec<PrintedLeftOut<'p>>,
 }
@@ -22,8 +27,13 @@ struct PrintedHistory<'p>
 #[derive(serde::Serialize)]
 struct PrintedSave<'p>
 {
-    file: &'p str,
-    revision: &'p str,
+    file: String,
+    /// The revision of the save set that has it, …
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<&'p str>,
+    /// … or the file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<&'p Path>,
     written_unix: u64,
     /// An edit in the manager made this save, and not the game.
     edited: bool,
@@ -39,8 +49,13 @@ struct PrintedSave<'p>
 #[derive(serde::Serialize)]
 struct PrintedLeftOut<'p>
 {
-    file: &'p str,
-    revision: &'p str,
+    file: String,
+    /// The revision of the save set that has it, …
+    #[serde(skip_serializing_if = "Option::is_none")]
+    revision: Option<&'p str>,
+    /// … or the file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<&'p Path>,
     written_unix: u64,
     reason: &'p str,
 }
@@ -53,27 +68,34 @@ pub(super) fn print_history(
 ) -> Result<(), AppError>
 {
     let profile = read_active_profile(install_root);
-    let Some(history) = profile_set_history(install_root, &profile)? else
+    let Some(history) = play_history(install_root, &profile)? else
     {
-        return Err(AppError::Usage(format!(
-            "profile `{profile}` has no save set, which is what keeps every save; give it one with `saves set create` and `saves set bind`"
-        )));
+        return Err(AppError::Usage(format!("profile `{profile}` has no save yet")));
     };
     let reading = SaveReading::of_shown(&opened.checklist, &opened.checklist.report(&ManualMarks::default()));
-    let shown = ShownSave { in_set: opened.in_set.as_ref(), reading: &reading };
-    let progress = SetProgress::follow(&history, install_root, shown, |kept| {
-        return SaveReading::of(&kept.listed.save, codec_root).map(Arc::new).map_err(|error| return error.to_string());
+    let shown = ShownSave { place: Some(&opened.origin), reading: &reading };
+    let progress = HistoryProgress::follow(&history, shown, |kept| {
+        return SaveReading::of(&kept.place, codec_root).map(Arc::new).map_err(|error| return error.to_string());
     });
     if json
     {
         return print_json_report(&PrintedHistory {
-            save_set: &history.set,
+            save_set: match &history.source
+            {
+                HistorySource::Set(set) => Some(set),
+                HistorySource::Folder { .. } => None,
+            },
+            backups: match &history.source
+            {
+                HistorySource::Set(_) => None,
+                HistorySource::Folder { backups } => Some(*backups),
+            },
             saves: progress.saves.iter().map(printed_save).collect(),
             left_out: progress.left_out.iter().map(printed_left_out).collect(),
         });
     }
-    println!("save set: {}", history.set);
-    if let Some(reason) = progress.why_empty(&history.set)
+    println!("from: {}", history.source.in_words());
+    if let Some(reason) = progress.why_empty(&history.source)
     {
         println!("{reason}");
     }
@@ -92,8 +114,8 @@ pub(super) fn print_history(
     {
         println!(
             "left out: {}  {}: {}",
-            human_datetime(left_out.kept.listed.written_unix),
-            left_out.kept.listed.save.file_name(),
+            local_datetime(left_out.kept.written_unix),
+            left_out.kept.place.file_name(),
             left_out.reason
         );
     }
@@ -102,11 +124,12 @@ pub(super) fn print_history(
 
 fn printed_save(save: &ProgressAtSave) -> PrintedSave<'_>
 {
-    let listed = &save.kept.listed;
+    let kept = &save.kept;
     return PrintedSave {
-        file: listed.save.file_name(),
-        revision: &listed.save.revision,
-        written_unix: listed.written_unix,
+        file: kept.place.file_name(),
+        revision: revision_of(&kept.place),
+        path: kept.place.as_file(),
+        written_unix: kept.written_unix,
         edited: save.kept.is_edited,
         game_percent: save.game_percent.as_ref().map(|(percent, _)| return *percent),
         done: save.done,
@@ -118,12 +141,22 @@ fn printed_save(save: &ProgressAtSave) -> PrintedSave<'_>
 
 fn printed_left_out(left_out: &LeftOutSave) -> PrintedLeftOut<'_>
 {
-    let listed = &left_out.kept.listed;
+    let kept = &left_out.kept;
     return PrintedLeftOut {
-        file: listed.save.file_name(),
-        revision: &listed.save.revision,
-        written_unix: listed.written_unix,
+        file: kept.place.file_name(),
+        revision: revision_of(&kept.place),
+        path: kept.place.as_file(),
+        written_unix: kept.written_unix,
         reason: &left_out.reason,
+    };
+}
+
+fn revision_of(place: &SavePlace) -> Option<&str>
+{
+    return match place
+    {
+        SavePlace::InSet(save) => Some(&save.revision),
+        SavePlace::File(_) => None,
     };
 }
 
@@ -150,8 +183,8 @@ fn line(save: &ProgressAtSave) -> String
     let done = save.changed.iter().filter(|item| return item.is_done).count();
     let undone = save.changed.len().saturating_sub(done);
     let mut line = format!(
-        "{}  {percent:>6}  {:>4} of {} items",
-        human_datetime(save.kept.listed.written_unix),
+        "{:>18}  {percent:>6}  {:>4} of {} items",
+        local_datetime(save.kept.written_unix),
         save.done,
         save.total
     );
@@ -162,7 +195,7 @@ fn line(save: &ProgressAtSave) -> String
             line.push_str(&format!("  {sign}{count}"));
         }
     }
-    line.push_str(&format!("  {}", save.kept.listed.save.file_name()));
+    line.push_str(&format!("  {}", save.kept.place.file_name()));
     if save.kept.is_edited
     {
         line.push_str("  (edited in the manager)");

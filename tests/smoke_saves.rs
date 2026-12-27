@@ -275,6 +275,16 @@ impl PlayedSet
 {
     fn new(name: &str) -> Self
     {
+        let played = Self::without_set(name);
+        let folder = played.live.display().to_string();
+        played.run(&["saves", "set", "create", "main", "--save-root", &folder, "--from-live"]);
+        played.run(&["saves", "set", "bind", "played", "main"]);
+        return played;
+    }
+
+    /// The same game with the saves in the save folder alone.
+    fn without_set(name: &str) -> Self
+    {
         let root = temp_root(name);
         let game = root.join("game");
         let live = root.join("saves");
@@ -289,20 +299,17 @@ impl PlayedSet
             "name": "played",
             "game_root": game.display().to_string(),
             "mods": [],
+            "save_policy": { "save_root": live.display().to_string() },
         });
         fs::write(profiles.join("played.json"), profile.to_string()).expect("write the profile");
         fs::write(game.join(".sa-mod-manager").join("active-profile"), "played").expect("choose the profile");
-        let played = Self {
+        return Self {
             packages: repo_packages().display().to_string(),
             config: root.join("manager-config.json").display().to_string(),
             root,
             game,
             live,
         };
-        let folder = played.live.display().to_string();
-        played.run(&["saves", "set", "create", "main", "--save-root", &folder, "--from-live"]);
-        played.run(&["saves", "set", "bind", "played", "main"]);
-        return played;
     }
 
     fn environment(&self) -> [(&str, &str); 2]
@@ -423,6 +430,38 @@ fn the_checklist_is_followed_over_the_saves_of_a_set_and_written_to_files()
     assert!(String::from_utf8_lossy(&refused.stderr).contains(".md, .csv or .html"));
     assert!(!PathBuf::from(&wrong).exists());
     fs::remove_dir_all(&set.root).expect("remove the fixture");
+}
+
+#[test]
+#[allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+fn without_a_save_set_the_backups_tell_how_far_the_player_was()
+{
+    let played = PlayedSet::without_set("progress-of-a-folder");
+    let refused = PlayedSet::without_set("progress-without-a-save");
+    fs::remove_file(refused.live.join(PLAYED_SAVE)).expect("start without a save");
+    let output = run_failing_with_env(&refused.game, &["progress", "--history"], &refused.environment());
+    let told = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(told.contains("no save of this game was found in") && told.contains("saves"), "{told}");
+
+    let found = played.json(&["progress", "--json"]);
+    let tags = found["categories"].as_array().expect("categories").iter().find(|entry| return entry["id"] == "tags");
+    let open = tags.expect("the tags")["missing_items"][0].clone();
+    played.run(&["saves", "snapshot"]);
+    let live = played.live.join(PLAYED_SAVE).display().to_string();
+    played.run(&["saves", "mark", &live, "--done", &format!("tags:{}", open["id"].as_str().expect("an id"))]);
+
+    let history = played.json(&["progress", "--history", "--json"]);
+    assert_eq!((&history["backups"], &history["save_set"]), (&1.into(), &serde_json::Value::Null));
+    let saves = history["saves"].as_array().expect("the saves");
+    assert_eq!(saves.len(), 2, "{history}");
+    assert_eq!(saves[1]["changed"][0]["id"], open["id"]);
+    assert!(saves[0]["path"].as_str().is_some_and(|path| return path.contains("save-backups")), "{history}");
+    let told = played.run(&["progress", "--history"]);
+    assert!(told.contains("the save folder and its backup"), "{told}");
+    for game in [played, refused]
+    {
+        fs::remove_dir_all(&game.root).expect("remove the fixture");
+    }
 }
 
 #[test]

@@ -2,28 +2,26 @@
 
 use eframe::egui;
 use crate::views::page_parts::picker;
-use std::path::Path;
 use super::ChecklistAction;
 use super::story_card::item_link;
 use super::super::cards::{card, fold, heading};
-use super::super::human_datetime;
+use super::super::local_datetime;
 use super::super::icons::Icon;
 use super::super::super::window::{Checklist, SincePanelState};
 use crate::capabilities::progress::ChangedItem;
-use crate::workspace::{SetHistory, SetSave};
+use crate::workspace::{SaveHistory, SavePlace};
 
 /// How many saves can be chosen here.
 const LISTED_SAVES: usize = 40;
 
 const PICKER_WIDTH: f32 = 190.0;
 
-/// What was done between the shown save and another one of its save set.
+/// What was done between the shown save and another one the player had.
 pub(super) fn since_card(
     ui: &mut egui::Ui,
     checklist: &Checklist,
     state: &mut SincePanelState,
-    history: Option<&SetHistory>,
-    game_root: &Path,
+    history: Option<&SaveHistory>,
 ) -> Option<ChecklistAction>
 {
     if state.shown.is_none() && state.error.is_none()
@@ -33,14 +31,14 @@ pub(super) fn since_card(
     return card(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         ui.horizontal(|ui| heading(ui, Icon::Clock, "What changed"));
-        since_line(ui, state, history, game_root);
+        since_line(ui, state, history);
         return what_changed(ui, checklist, state);
     });
 }
 
 /// The line that says how much lies between the shown save and another one,
 /// with the choice of that other one.
-fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SetHistory>, game_root: &Path)
+fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&SaveHistory>)
 {
     if let Some(error) = &state.error
     {
@@ -56,11 +54,11 @@ fn since_line(ui: &mut egui::Ui, state: &mut SincePanelState, history: Option<&S
         ui.label(if shown.is_later { "Until the save of" } else { "Since the save of" });
         if let Some(history) = history
         {
-            other_saves(ui, state, (history, game_root), shown.written_unix);
+            other_saves(ui, state, history, shown.written_unix);
         }
         else
         {
-            ui.strong(human_datetime(shown.written_unix));
+            ui.strong(local_datetime(shown.written_unix));
         }
         ui.strong(change_in_words(done, undone));
         if let Some((then, now)) = shown.game_percent.as_ref().filter(|(then, now)| return then != now)
@@ -109,24 +107,24 @@ fn what_changed(ui: &mut egui::Ui, checklist: &Checklist, state: &SincePanelStat
 }
 
 /// The other save to compare with.
-fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, (history, game_root): (&SetHistory, &Path), shown_unix: u64)
+fn other_saves(ui: &mut egui::Ui, state: &mut SincePanelState, history: &SaveHistory, shown_unix: u64)
 {
-    let mut choice: Option<Option<SetSave>> = None;
+    let mut choice: Option<Option<SavePlace>> = None;
     picker("since_save")
         .width(PICKER_WIDTH)
-        .selected_text(human_datetime(shown_unix))
+        .selected_text(local_datetime(shown_unix))
         .show_ui(ui, |ui| {
             if ui.selectable_label(state.chosen().is_none(), "The save before").clicked()
             {
                 choice = Some(None);
             }
             // A save that several revisions hold is one save.
-            for save in history.timeline(game_root).into_iter().rev().take(LISTED_SAVES).map(|kept| return kept.listed)
+            for save in history.saves().iter().rev().take(LISTED_SAVES)
             {
-                let text = format!("{}   {}", human_datetime(save.written_unix), save.save.file_name());
-                if ui.selectable_label(state.chosen() == Some(&save.save), text).clicked()
+                let text = format!("{}   {}", local_datetime(save.written_unix), save.place.file_name());
+                if ui.selectable_label(state.chosen() == Some(&save.place), text).clicked()
                 {
-                    choice = Some(Some(save.save.clone()));
+                    choice = Some(Some(save.place.clone()));
                 }
             }
         });

@@ -1,13 +1,13 @@
-//! How far the player was in each save of a save set: the game's percentage and
+//! How far the player was in each save of a history: the game's percentage and
 //! the checklist, save by save, with what was done between two of them.
 
 use crate::capabilities::progress::{
     ChangedItem, ChecklistKind, Evaluated, ManualMarks, NeededPart, ProgressLayout, ProgressReport, SaveChecklist,
     SaveToCheck, StoryStanding, can_lead_to, changed_items, done_on_the_way, load_checklist,
 };
-use crate::prelude::{AppError, BTreeSet, Path, PathBuf};
-use crate::workspace::save_sets::{ListedSetSave, SetSave};
-use super::set_history::{KeptSave, SetHistory};
+use crate::prelude::{AppError, BTreeSet, Path};
+use super::save_history::{HistorySource, KeptSave, SaveHistory};
+use super::save_place::SavePlace;
 use std::sync::Arc;
 
 /// The checklist of one save, kept so that no save is read twice.
@@ -34,12 +34,12 @@ impl SaveReading
         return self.kind == other.kind;
     }
 
-    /// Read a save of a save set with the file the game keeps beside it, as
-    /// both were at the time.
-    pub fn of(save: &SetSave, codec_root: &Path) -> Result<Self, AppError>
+    /// Read a save with the file the game keeps beside it, as both were at
+    /// the time.
+    pub fn of(save: &SavePlace, codec_root: &Path) -> Result<Self, AppError>
     {
         let bytes = save.read()?;
-        let path = PathBuf::from(save.file_name());
+        let path = save.path();
         let beside = |name: &str| return save.read_beside(name);
         let checklist = load_checklist(&SaveToCheck { path: &path, bytes: &bytes, beside: &beside }, codec_root)?
             .ok_or_else(|| return AppError::Usage("no loaded game package can read it".to_string()))?;
@@ -102,7 +102,7 @@ impl<'a> Step<'a>
     fn is_edit_of(&self, other: &Self) -> bool
     {
         return self.kept.zip(other.kept).is_some_and(|(this, other)| {
-            return (this.is_edited || other.is_edited) && this.listed.save.file == other.listed.save.file;
+            return (this.is_edited || other.is_edited) && this.place.slot() == other.place.slot();
         });
     }
 
@@ -170,25 +170,24 @@ fn in_one_playthrough(steps: &[Step<'_>], shown: usize) -> Vec<bool>
 /// episodes holds the saves of all of them.
 const LOOKED_AT: usize = 16;
 
-/// The save the player had before the shown one of the set, with its
+/// The save the player had before the shown one of the history, with its
 /// checklist. Those of another game or playthrough and those that cannot be
 /// read are passed over.
 pub fn save_before(
-    history: &SetHistory,
-    game_root: &Path,
+    history: &SaveHistory,
     shown: ShownSave<'_>,
-    read: impl Fn(&SetSave) -> Result<Arc<SaveReading>, String>,
-) -> Option<(ListedSetSave, Arc<SaveReading>)>
+    read: impl Fn(&SavePlace) -> Result<Arc<SaveReading>, String>,
+) -> Option<(KeptSave, Arc<SaveReading>)>
 {
-    let content = history.content_of(shown.in_set?)?;
-    let timeline = history.timeline(game_root);
-    let at = timeline.iter().position(|kept| return kept.listed.content == content)?;
+    let content = history.content_of(shown.place?)?;
+    let timeline = history.saves();
+    let at = timeline.iter().position(|kept| return kept.content == content)?;
     let own = Step::new(shown.reading, timeline.get(at));
     // The newest first. Once one is surely the save before, none older counts.
     let mut older: Vec<ReadSave> = Vec::new();
     for kept in timeline.iter().take(at).rev().take(LOOKED_AT)
     {
-        let Ok(reading) = read(&kept.listed.save) else
+        let Ok(reading) = read(&kept.place) else
         {
             continue;
         };
@@ -205,7 +204,7 @@ pub fn save_before(
     }
     let steps: Vec<Step<'_>> = older.iter().map(ReadSave::step).collect();
     let found = steps.iter().position(|step| return step.goes_on_to(&own, &steps))?;
-    return older.into_iter().nth(found).map(|save| return (save.kept.listed, save.reading));
+    return older.into_iter().nth(found).map(|save| return (save.kept, save.reading));
 }
 
 impl ReadSave
@@ -240,7 +239,7 @@ pub struct LeftOutSave
 
 /// The saves of one game, the oldest first.
 #[derive(Clone, Debug, Default)]
-pub struct SetProgress
+pub struct HistoryProgress
 {
     pub saves: Vec<ProgressAtSave>,
     pub left_out: Vec<LeftOutSave>,
@@ -254,27 +253,26 @@ const OTHER_PLAYTHROUGH: &str = "of another playthrough";
 #[derive(Clone, Copy, Debug)]
 pub struct ShownSave<'a>
 {
-    /// Its place in the set. For a save from elsewhere the newest one of the
-    /// set that leads up to it stands in.
-    pub in_set: Option<&'a SetSave>,
+    /// Where it is. For a save that the history does not have the newest one
+    /// of the history that leads up to it stands in.
+    pub place: Option<&'a SavePlace>,
     pub reading: &'a SaveReading,
 }
 
-impl SetProgress
+impl HistoryProgress
 {
     /// Follow the saves of `history` that have the same checklist as `shown`
     /// and belong to its playthrough. `read` gives each save's checklist, or
     /// why there is none.
     pub fn follow(
-        history: &SetHistory,
-        game_root: &Path,
+        history: &SaveHistory,
         shown: ShownSave<'_>,
         mut read: impl FnMut(&KeptSave) -> Result<Arc<SaveReading>, String>,
     ) -> Self
     {
         let mut progress = Self::default();
         let mut saves: Vec<ReadSave> = Vec::new();
-        for kept in history.timeline(game_root)
+        for kept in history.saves().iter().cloned()
         {
             match read(&kept)
             {
@@ -283,8 +281,8 @@ impl SetProgress
                 Err(reason) => progress.left_out.push(LeftOutSave { kept, reason }),
             }
         }
-        let content = shown.in_set.and_then(|save| return history.content_of(save));
-        let at = saves.iter().position(|save| return Some(save.kept.listed.content.as_path()) == content);
+        let content = shown.place.and_then(|save| return history.content_of(save));
+        let at = saves.iter().position(|save| return Some(save.kept.content.as_path()) == content);
         let steps: Vec<Step<'_>> = saves.iter().map(ReadSave::step).collect();
         let at = at.or_else(|| {
             let own = Step::new(shown.reading, None);
@@ -318,25 +316,27 @@ impl SetProgress
             });
             before = Some(reading);
         }
-        progress.left_out.sort_by_key(|save| return save.kept.listed.written_unix);
+        progress.left_out.sort_by_key(|save| return save.kept.written_unix);
         return progress;
     }
 
     /// Why no save is part of it; `None` when some are.
-    pub fn why_empty(&self, set: &str) -> Option<String>
+    pub fn why_empty(&self, source: &HistorySource) -> Option<String>
     {
         if !self.saves.is_empty()
         {
             return None;
         }
         let has_others = self.left_out.iter().any(|save| return save.reason == OTHER_PLAYTHROUGH);
-        return Some(if has_others
+        return Some(match (source, has_others)
         {
-            format!("The shown save is not from the save set `{set}`, and no save there leads up to it.")
-        }
-        else
-        {
-            format!("The save set `{set}` holds no save of this game.")
+            (HistorySource::Set(set), true) => format!("The shown save is not from the save set `{set}`, and no save there leads up to it."),
+            (HistorySource::Set(set), false) => format!("The save set `{set}` holds no save of this game."),
+            (HistorySource::Folder { .. }, true) =>
+            {
+                "The shown save is neither in the save folder nor in a backup of it, and no save there leads up to it.".to_string()
+            }
+            (HistorySource::Folder { .. }, false) => "Neither the save folder nor a backup of it holds a save of this game.".to_string(),
         });
     }
 }

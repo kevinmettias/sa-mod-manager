@@ -46,8 +46,8 @@ category, by part of the story, by district, or from where the player saved outw
 shows what changed since the save before, and what has opened since. A card at the top says
 where the save stands in the story, which missions come next and what should be done before
 the story moves on ([the story](#the-story-storytoml)). "Only what the game counts" leaves out the extra content.
-"Progress over the saves" draws the game's percentage and the checklist over the saves of
-the save set; a click on a point compares the shown save with that one. "Export…" writes
+"Progress over the saves" draws the game's percentage and the checklist over the saves the
+profile had; a click on a point compares the shown save with that one. "Export…" writes
 the list as it is shown; its web page keeps ticks of its own for each game until "Clear my
 ticks" is clicked. A tick on an item, or "Mark done in the save" on a marker's card,
 is collected in a bar at the top; "Write to the save" writes all of them at once. Without
@@ -82,7 +82,7 @@ On the command line:
 | `progress [<save>] --now` | only what is left and can be done at this point of the story |
 | `progress [<save>] --story [--json]` | the part of the story the save is in, the missions that come next, what ends with which mission or choice and how far off that is, what is missed, and what comes later |
 | `progress --games [--roots <a;b>] [--json]` | every installed game, the one played last first: its save, how much is done, the missions that come next, how much can be done now and what ends next. Games are looked for beside the known ones and in Steam's libraries |
-| `progress --history [--json]` | the game's percentage and the checklist in every save of the save set, and what was done between them |
+| `progress --history [--json]` | the game's percentage and the checklist in every save the profile had, and what was done between them |
 | `progress [<save>] --export <file.md, .csv or .html> [--counted] [--now]` | the checklist as a file; the page has boxes to tick on a phone, which it keeps itself |
 | `map [<save>] [--category <id>]… [--region <name>] [--now] [--marker <package>:<category>:<item>] [--open]` | markers and their states; `--open` shows the save and the marker in the app |
 | `map [<save>] --regions [--json]` | how much of each category is done in each region of the map |
@@ -376,6 +376,8 @@ reach 100% together. What the four games need, and how it is known:
 | GTA V | missions, hobbies, strangers, the miscellaneous list, friends, letter scraps and spaceship parts; any 14 random events, 25 stunt jumps, 25 flights under a bridge and 8 knife flights | the counted groups on the [format page](../formats/gta-v-save.md) |
 
 **Progress over the saves.** A save set keeps every save, so its history is the player's.
+For a profile without one the history is read from the save folder and the backups of it,
+which hold the saves the game wrote over; it goes back as far as the backups that are kept.
 Each save counts once, the oldest first; saves of the same second are in the game's own
 order. A save made by an edit in the manager is marked as edited. Left out, and listed
 with the reason, are saves of another game or episode, saves that cannot be read, and
@@ -385,7 +387,7 @@ game needs, only that counts, because districts and other extra content can be l
 game that was just begun could lead to nearly every later save. It is passed over when
 another save is further on, leads to the same later one and does not lead to the new game.
 One case stays open: an early save shown right before a finished save of somebody else's.
-A shown save that is not from the save set gets the story of the newest save of the set
+A shown save that is in none of these places gets the story of the newest save of the history
 that leads up to it, and a sentence that says so when there is none.
 
 Where the weights are the game's own (GTA IV), such a category weighs 0: the

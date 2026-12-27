@@ -13,8 +13,10 @@ pub(super) use self::story::story_of;
 
 use crate::capabilities::package_store::platform_packages;
 use crate::capabilities::progress::{SaveChecklist, SaveToCheck, load_checklist};
-use crate::prelude::{AppError, Path, PathBuf, fs};
-use crate::workspace::{DefaultSave, DefaultSaveOrigin, SetSave};
+use crate::prelude::{AppError, Path, PathBuf, SaveRootLookup, fs};
+use crate::workspace::{
+    DefaultSave, DefaultSaveOrigin, SavePlace, SavePolicyOverrides, read_active_profile, resolve_save_policy,
+};
 use crate::workspace::save_editing::beside::{read_beside_default_save, read_beside_file};
 use super::{default_game_root_path, usage_error};
 
@@ -59,7 +61,7 @@ struct OpenedChecklist
     place: String,
     checklist: SaveChecklist,
     /// Where the profile's save set has it, when it is from there.
-    in_set: Option<SetSave>,
+    origin: SavePlace,
 }
 
 pub(super) fn handle_progress_command(arguments: Vec<String>) -> Result<(), AppError>
@@ -201,22 +203,28 @@ fn open_checklist(save: Option<&Path>, install_root: &Path, codec_root: &Path) -
         return Err(crate::workspace::save_editing::route::unread_save_error(&path, bytes.len()));
     };
     let place = origin.as_ref().map_or_else(|| return path.display().to_string(), DefaultSave::place);
-    let in_set = origin.and_then(|save| match save.origin
+    let origin = match origin.map(|save| return save.origin)
     {
-        DefaultSaveOrigin::Vault(save) => Some(save),
-        DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot => None,
-    });
-    return Ok(OpenedChecklist { path, place: checklist.annotated.place_in_words(place), checklist, in_set });
+        Some(DefaultSaveOrigin::Vault(save)) => SavePlace::InSet(save),
+        Some(DefaultSaveOrigin::LiveSession { .. } | DefaultSaveOrigin::LiveRoot) | None => SavePlace::File(path.clone()),
+    };
+    return Ok(OpenedChecklist { path, place: checklist.annotated.place_in_words(place), checklist, origin });
 }
 
 /// The save that the active profile goes on from.
 pub(super) fn default_save(game_root: &Path) -> Result<DefaultSave, AppError>
 {
     return crate::workspace::resolve_default_save(game_root)?.ok_or_else(|| {
-        return AppError::Usage(
-            "no default save was found; pass a save file or check the save set and save root"
-                .to_string(),
-        );
+        let policy = resolve_save_policy(game_root, &read_active_profile(game_root), &SavePolicyOverrides::default());
+        return AppError::Usage(match policy.save_root
+        {
+            SaveRootLookup::Failed(reason) => reason,
+            SaveRootLookup::Found(root) => format!(
+                "no save of this game was found in {}; save in the game first, or name a save file",
+                root.display()
+            ),
+            SaveRootLookup::Missing => "this game's save folder was not found; name a save file".to_string(),
+        });
     });
 }
 

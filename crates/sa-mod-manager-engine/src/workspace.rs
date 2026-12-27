@@ -413,7 +413,8 @@ pub(crate) use saves::DocumentsAt;
 pub use saves::{
     SavePolicyOverrides, observe_saves_for_journal, prune_save_snapshots, resolve_save_policy,
     DefaultSave, DefaultSaveOrigin, is_in_running_session, resolve_default_save, scan_saves_for_rules, set_profile_save_policy,
-    LeftOutSave, ProgressAtSave, SaveReading, SetProgress, ShownSave, save_before,
+    HistoryProgress, HistorySource, KeptSave, LeftOutSave, ProgressAtSave, SaveHistory, SavePlace, SaveReading, ShownSave,
+    play_history, play_history_with, save_before,
     snapshot_saves,
 };
 pub use saves::{

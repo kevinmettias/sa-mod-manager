@@ -1,7 +1,7 @@
 //! The Saves panel state, the per-launch save-set choice and the first-use vault decision.
 
 use super::{PathBuf, SaveLabel, SaveSession, SaveSetSummary, SaveSetIndex, SaveSetDiff, ResolvedSavePolicy, SaveFile, SaveSnapshotSummary, Instant};
-use crate::workspace::SetHistory;
+use crate::workspace::{SaveHistory, SetHistory};
 
 /// Which save set the next environment or VFS launch uses. This is a per-run
 /// choice; it never rewrites the profile binding.
@@ -62,6 +62,9 @@ pub(crate) struct SavePanelState
     /// The saves of the selected profile's save set; `None` inside when it
     /// plays the ones in the game's folder.
     pub(crate) set: Option<Result<Option<SetHistory>, String>>,
+    /// Every save the selected profile had, from its set or from the folder and
+    /// its backups.
+    pub(crate) history: Option<SaveHistory>,
     pub(crate) snapshots: Vec<SaveSnapshotSummary>,
     /// Allow `saves restore` to replace a save newer than the snapshot.
     pub(crate) force_restore: bool,

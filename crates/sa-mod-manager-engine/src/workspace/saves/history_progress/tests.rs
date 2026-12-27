@@ -2,9 +2,9 @@
 
 use super::*;
 use crate::capabilities::progress::{CategoryProgress, parse_progress};
-use crate::prelude::{BTreeSet, fs};
-use crate::workspace::save_sets::ListedSetSave;
-use super::super::set_history::SetRevisionSaves;
+use crate::prelude::{BTreeSet, PathBuf, fs};
+use crate::workspace::save_sets::{ListedSetSave, SetSave};
+use super::super::set_history::{SetHistory, SetRevisionSaves};
 use std::ops::Range;
 
 /// The checklist of a package's sample save.
@@ -50,8 +50,13 @@ fn listed(name: &str, written_unix: u64) -> ListedSetSave
     };
 }
 
+fn place(name: &str) -> SavePlace
+{
+    return SavePlace::InSet(listed(name, 0).save);
+}
+
 /// A set that holds each of these saves in a revision of its own.
-fn history_of(saves: &[(&str, u64)], edited: &str) -> SetHistory
+fn history_of(saves: &[(&str, u64)], edited: &str) -> SaveHistory
 {
     let revisions = saves.iter().rev().map(|(name, written_unix)| {
         return SetRevisionSaves {
@@ -62,11 +67,12 @@ fn history_of(saves: &[(&str, u64)], edited: &str) -> SetHistory
             saves: vec![listed(name, *written_unix)],
         };
     });
-    return SetHistory {
+    let set = SetHistory {
         set: "main".to_string(),
         revisions: revisions.collect(),
         edited: BTreeSet::from([PathBuf::from(edited)]),
     };
+    return SaveHistory::of_set(&set, Path::new("X:/no-such-game"));
 }
 
 #[test]
@@ -77,7 +83,7 @@ fn each_save_says_what_was_done_since_the_one_before()
     let latest = with_done(sample("gta-sa", "progress_fixture.b"), "tags", 50);
     let read = |kept: &KeptSave| {
         let sample = || return sample("gta-sa", "progress_fixture.b");
-        return match kept.listed.save.file_name()
+        return match kept.place.file_name().as_str()
         {
             "episode" => Ok(Arc::new(self::sample("saints-row-2", "progress_fixture.bbsave"))),
             "broken" => Err("the save is too short".to_string()),
@@ -85,10 +91,10 @@ fn each_save_says_what_was_done_since_the_one_before()
             _ => Ok(Arc::new(with_done(sample(), "tags", 50))),
         };
     };
-    let shown = ShownSave { in_set: None, reading: &latest };
-    let progress = SetProgress::follow(&history, Path::new("X:/no-such-game"), shown, read);
+    let shown = ShownSave { place: None, reading: &latest };
+    let progress = HistoryProgress::follow(&history, shown, read);
 
-    let names = |at: &ProgressAtSave| return at.kept.listed.save.file_name().to_string();
+    let names = |at: &ProgressAtSave| return at.kept.place.file_name();
     assert_eq!(progress.saves.iter().map(names).collect::<Vec<String>>(), ["first", "second", "third"]);
     let edited: Vec<bool> = progress.saves.iter().map(|at| return at.kept.is_edited).collect();
     assert_eq!(edited, [false, true, false]);
@@ -102,12 +108,12 @@ fn each_save_says_what_was_done_since_the_one_before()
     assert_eq!((third.done, third.total), (second.done, first.total));
     assert!(first.game_percent.is_some());
 
-    let reasons: Vec<(&str, &str)> = progress
+    let reasons: Vec<(String, &str)> = progress
         .left_out
         .iter()
-        .map(|left| return (left.kept.listed.save.file_name(), left.reason.as_str()))
+        .map(|left| return (left.kept.place.file_name(), left.reason.as_str()))
         .collect();
-    assert_eq!(reasons, [("episode", OTHER_GAME), ("broken", "the save is too short")]);
+    assert_eq!(reasons, [("episode".to_string(), OTHER_GAME), ("broken".to_string(), "the save is too short")]);
 }
 
 #[test]
@@ -115,8 +121,8 @@ fn a_set_with_one_save_has_one_point()
 {
     let reading = sample("gta-sa", "progress_fixture.b");
     let read = |_: &KeptSave| return Ok(Arc::new(sample("gta-sa", "progress_fixture.b")));
-    let shown = ShownSave { in_set: None, reading: &reading };
-    let progress = SetProgress::follow(&history_of(&[("only", 10)], ""), Path::new("X:/no-such-game"), shown, read);
+    let shown = ShownSave { place: None, reading: &reading };
+    let progress = HistoryProgress::follow(&history_of(&[("only", 10)], ""), shown, read);
     assert_eq!((progress.saves.len(), progress.left_out.len()), (1, 0));
 }
 
@@ -139,14 +145,14 @@ fn the_story_is_that_of_the_shown_save_and_not_of_another_playthrough()
     let saves = [("new", 10), ("theirs", 20), ("new too", 30), ("theirs later", 40), ("undone", 50)];
     let read = |kept: &KeptSave| {
         let sample = sample("gta-sa", "progress_fixture.b");
-        let is_new = !kept.listed.save.file_name().starts_with("theirs");
+        let is_new = !kept.place.file_name().starts_with("theirs");
         return Ok(Arc::new(if is_new { from_the_start(sample) } else { sample }));
     };
-    let told = |history: &SetHistory, name: &str| {
-        let shown = listed(name, 0).save;
-        let shown = ShownSave { in_set: Some(&shown), reading: &reading };
-        let progress = SetProgress::follow(history, Path::new("X:/no-such-game"), shown, read);
-        let names = progress.saves.iter().map(|at| return at.kept.listed.save.file_name().to_string());
+    let told = |history: &SaveHistory, name: &str| {
+        let shown = place(name);
+        let shown = ShownSave { place: Some(&shown), reading: &reading };
+        let progress = HistoryProgress::follow(history, shown, read);
+        let names = progress.saves.iter().map(|at| return at.kept.place.file_name());
         assert!(progress.left_out.iter().all(|left| return left.reason == OTHER_PLAYTHROUGH));
         return names.collect::<Vec<String>>();
     };
@@ -223,11 +229,11 @@ fn played(name: &str) -> SaveReading
 }
 
 /// The saves of the set that tell the story of the shown one.
-fn story_of(history: &SetHistory, shown: ShownSave<'_>) -> (Vec<String>, SetProgress)
+fn story_of(history: &SaveHistory, shown: ShownSave<'_>) -> (Vec<String>, HistoryProgress)
 {
-    let read = |kept: &KeptSave| return Ok(Arc::new(played(kept.listed.save.file_name())));
-    let progress = SetProgress::follow(history, Path::new("X:/no-such-game"), shown, read);
-    let names = progress.saves.iter().map(|at| return at.kept.listed.save.file_name().to_string()).collect();
+    let read = |kept: &KeptSave| return Ok(Arc::new(played(&kept.place.file_name())));
+    let progress = HistoryProgress::follow(history, shown, read);
+    let names = progress.saves.iter().map(|at| return at.kept.place.file_name()).collect();
     return (names, progress);
 }
 
@@ -236,8 +242,8 @@ fn a_short_new_game_does_not_cut_into_a_playthrough()
 {
     let history = history_of(&[("a60", 10), ("a100", 20), ("b3", 30), ("a102", 40), ("b9", 50)], "");
     let told = |name: &str| {
-        let shown = listed(name, 0).save;
-        return story_of(&history, ShownSave { in_set: Some(&shown), reading: &played(name) }).0;
+        let shown = place(name);
+        return story_of(&history, ShownSave { place: Some(&shown), reading: &played(name) }).0;
     };
     for shown in ["a60", "a100", "a102"]
     {
@@ -249,11 +255,11 @@ fn a_short_new_game_does_not_cut_into_a_playthrough()
     }
 
     let before = |name: &str| {
-        let shown = listed(name, 0).save;
-        let shown = ShownSave { in_set: Some(&shown), reading: &played(name) };
-        let read = |save: &SetSave| return Ok(Arc::new(played(save.file_name())));
-        let found = save_before(&history, Path::new("X:/no-such-game"), shown, read);
-        return found.map(|(save, _)| return save.save.file_name().to_string());
+        let shown = place(name);
+        let shown = ShownSave { place: Some(&shown), reading: &played(name) };
+        let read = |save: &SavePlace| return Ok(Arc::new(played(&save.file_name())));
+        let found = save_before(&history, shown, read);
+        return found.map(|(save, _)| return save.place.file_name());
     };
     assert_eq!(before("a102").as_deref(), Some("a100"), "not the new game between them");
     assert_eq!(before("b9").as_deref(), Some("b3"));
@@ -264,16 +270,17 @@ fn a_short_new_game_does_not_cut_into_a_playthrough()
 fn a_save_from_elsewhere_has_the_story_that_leads_up_to_it()
 {
     let history = history_of(&[("a60", 10), ("a100", 20), ("b3", 30)], "");
-    let (names, progress) = story_of(&history, ShownSave { in_set: None, reading: &played("a110") });
+    let main = HistorySource::Set("main".to_string());
+    let (names, progress) = story_of(&history, ShownSave { place: None, reading: &played("a110") });
     assert_eq!(names, ["a60", "a100"], "the newest save of the set is another player's");
-    assert_eq!(progress.why_empty("main"), None);
+    assert_eq!(progress.why_empty(&main), None);
 
     let only_theirs = history_of(&[("a60", 10), ("a100", 20)], "");
-    let (names, progress) = story_of(&only_theirs, ShownSave { in_set: None, reading: &played("b9") });
+    let (names, progress) = story_of(&only_theirs, ShownSave { place: None, reading: &played("b9") });
     assert!(names.is_empty(), "{names:?}");
-    assert!(progress.why_empty("main").is_some_and(|reason| return reason.contains("is not from the save set `main`")));
-    let nothing = SetProgress::default();
-    assert!(nothing.why_empty("main").is_some_and(|reason| return reason.contains("holds no save of this game")));
+    assert!(progress.why_empty(&main).is_some_and(|reason| return reason.contains("is not from the save set `main`")));
+    let nothing = HistoryProgress::default();
+    assert!(nothing.why_empty(&main).is_some_and(|reason| return reason.contains("holds no save of this game")));
 }
 
 #[test]

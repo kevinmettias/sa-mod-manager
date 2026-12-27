@@ -4,8 +4,8 @@ use super::super::super::window::{
     ConfirmAction, PendingConfirm, ManagerWindow,
 };
 use super::{resolve_save_policy, SavePolicyOverrides, list_save_snapshots, save_history, SaveBackupMode, PathBuf, set_profile_save_policy, acquire_run_lock, restore_save_snapshot, ForceMode, snapshot_saves};
-use crate::prelude::{SnapshotOrigin, scan_saves_for_rules};
-use crate::workspace::profile_set_history;
+use crate::prelude::{SnapshotOrigin, log_warn, scan_saves_for_rules};
+use crate::workspace::{play_history_with, profile_set_history};
 
 impl ManagerWindow
 {
@@ -57,8 +57,17 @@ impl ManagerWindow
         self.save_panel.snapshots =
             list_save_snapshots(&policy.backup_dir, policy.save_root.as_ref().map(PathBuf::as_path));
         self.save_panel.files = saves;
-        self.save_panel.set =
-            Some(profile_set_history(&game_root, &self.selected_profile).map_err(|error| return error.to_string()));
+        let set = profile_set_history(&game_root, &self.selected_profile);
+        self.save_panel.history = match &set
+        {
+            // The error stands where the set is listed.
+            Err(_) => None,
+            Ok(set) => play_history_with(set.as_ref(), &game_root, &self.selected_profile).unwrap_or_else(|error| {
+                log_warn!("the saves the profile had cannot be listed: {error}");
+                return None;
+            }),
+        };
+        self.save_panel.set = Some(set.map_err(|error| return error.to_string()));
         self.save_panel.files_error = failure.as_ref().map(ToString::to_string);
         self.save_panel.provenance = save_history(&game_root);
         self.save_panel.newest = Some(self.save_source.newest(&game_root).read().map(|save| return save.label));

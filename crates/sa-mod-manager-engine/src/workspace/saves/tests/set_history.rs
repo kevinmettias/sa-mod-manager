@@ -1,4 +1,4 @@
-//! The history of a profile's save set: which saves it lists, how it dates the
+//! The saves a profile's save set lists, and the history they make: how it dates the
 //! ones without a file time, and which save came before another.
 
 use crate::prelude::{FixtureValue, state_directory};
@@ -6,6 +6,7 @@ use crate::workspace::save_sets::{
     CaptureOptions, CaptureRequest, NewSaveSetSource, SaveRootSource, capture_save_set, create_save_set,
     read_save_set_index, write_save_set_index,
 };
+use super::super::save_history::{HistorySource, SaveHistory, play_history};
 use super::super::set_history::{SetHistory, profile_set_history};
 use super::*;
 
@@ -94,24 +95,32 @@ fn the_order_is_known_where_no_file_times_were_recorded()
 {
     let root = played_game("set-history-before");
     forget_times(&root);
-    let history = history(&root);
-    let timeline = history.timeline(&root);
-    let dated: Vec<(&str, u64)> =
-        timeline.iter().map(|kept| return (kept.listed.save.file_name(), kept.listed.written_unix)).collect();
-    assert_eq!(dated, [(FIRST, 60), (SECOND, 120), (THIRD, 240)], "each by the first revision that has it");
-    let shown = history.active().and_then(|revision| return revision.saves.first()).fixture("the save to play");
-    let first = &timeline.first().fixture("the first save").listed;
-    assert!(history.comes_after(&root, &shown.save, &first.save));
-    assert!(!history.comes_after(&root, &first.save, &shown.save));
-    assert!(!history.comes_after(&root, &shown.save, &shown.save));
+    let history = timeline(&root);
+    let dated: Vec<(String, u64)> =
+        history.saves().iter().map(|kept| return (kept.place.file_name(), kept.written_unix)).collect();
+    let expected = [(FIRST, 60), (SECOND, 120), (THIRD, 240)].map(|(name, unix)| return (name.to_string(), unix));
+    assert_eq!(dated, expected, "each by the first revision that has it");
+    let set = self::history(&root);
+    let shown = set.active().and_then(|revision| return revision.saves.first()).fixture("the save to play");
+    let shown = SavePlace::InSet(shown.save.clone());
+    let first = &history.saves().first().fixture("the first save").place;
+    assert!(history.comes_after(&shown, first));
+    assert!(!history.comes_after(first, &shown));
+    assert!(!history.comes_after(&shown, &shown));
     fs::remove_dir_all(&root).fixture("remove the fixture");
 }
 
-/// The names in the set's timeline, and which of them an edit made.
-fn timeline(root: &Path) -> Vec<(String, bool)>
+fn timeline(root: &Path) -> SaveHistory
 {
-    let saves = history(root).timeline(root);
-    return saves.iter().map(|kept| return (kept.listed.save.file_name().to_string(), kept.is_edited)).collect();
+    let history = play_history(root, "played").fixture("read the history").fixture("the profile has saves");
+    assert_eq!(history.source, HistorySource::Set("main".to_string()));
+    return history;
+}
+
+/// The names in the set's timeline, and which of them an edit made.
+fn names(root: &Path) -> Vec<(String, bool)>
+{
+    return timeline(root).saves().iter().map(|kept| return (kept.place.file_name(), kept.is_edited)).collect();
 }
 
 #[test]
@@ -120,7 +129,7 @@ fn the_timeline_has_every_save_once_and_marks_the_edited_one()
     let root = played_game("set-history-timeline");
     forget_times(&root);
     let played = [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false));
-    assert_eq!(timeline(&root), played, "the oldest first, though later revisions hold the earlier saves too");
+    assert_eq!(names(&root), played, "the oldest first, though later revisions hold the earlier saves too");
 
     let live = root.join("live");
     fs::write(live.join(THIRD), b"edited in the manager").fixture("edit the save");
@@ -137,7 +146,7 @@ fn the_timeline_has_every_save_once_and_marks_the_edited_one()
     .fixture("capture the edit");
     let mut expected = played.to_vec();
     expected.push((THIRD.to_string(), true));
-    assert_eq!(timeline(&root), expected);
+    assert_eq!(names(&root), expected);
     fs::remove_dir_all(&root).fixture("remove the fixture");
 }
 
@@ -152,6 +161,6 @@ fn saves_with_one_time_come_in_the_games_own_order()
         revision.captured_unix = 60;
     }
     write_save_set_index(&root, &index).fixture("write the index");
-    assert_eq!(timeline(&root), [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false)));
+    assert_eq!(names(&root), [FIRST, SECOND, THIRD].map(|name| return (name.to_string(), false)));
     fs::remove_dir_all(&root).fixture("remove the fixture");
 }

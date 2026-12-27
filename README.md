@@ -83,7 +83,8 @@ Third has a small checklist and a picture of its map.
    "Region" is a table of what is done in each city and county, category by category; the box beside the
    search lists and counts one region alone, so you see when Los Santos has no tag left. Tick an item
   to have it done, or not done, in the save itself. "Only what the game counts" hides what its own
-  100% does not need, a chart shows how far you were in each save of the save set, and "Export…"
+  100% does not need, a chart shows how far you were in each save you had (from the save
+  set, or from the save folder and its backups), and "Export…"
   writes the list to a page you can tick on your phone, a table or Markdown.
   In San Andreas and GTA V "Skills to train" says which skill to train next, the best way at this point of
   the story, and about how long it takes to the maximum.
@@ -125,7 +126,7 @@ cargo run -- progress --install <game> --story            # what comes next, wha
 cargo run -- progress --install <game> --now              # only what can be done at this point of the story
 cargo run -- progress --games                             # where you are in every installed game, the last played first
 cargo run -- progress --install <game> --skills           # what to train, the best way now, and how long it takes
-cargo run -- progress --install <game> --history          # how it grew over the saves of the save set
+cargo run -- progress --install <game> --history          # how it grew over the saves of the set, or the backups
 cargo run -- progress --install <game> --export list.html # a page with boxes to tick, or .csv or .md
 cargo run -- map --install <game> --open                  # the map in the app
 cargo run -- map --install <game> --route                 # a way through what is missing, from where you saved

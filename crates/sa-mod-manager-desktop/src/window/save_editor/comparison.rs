@@ -6,7 +6,7 @@ use super::super::save_source::{SavePlace, SaveRequest};
 use super::{SaveEditorLoaded, StagedEdits};
 use crate::capabilities::save_layout::Transfer;
 use crate::prelude::scan_saves_for_rules;
-use crate::workspace::{SavePolicyOverrides, profile_set_history, resolve_save_policy};
+use crate::workspace::{KeptSave, SavePolicyOverrides, play_history, resolve_save_policy};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
@@ -275,30 +275,35 @@ impl SaveComparison
     }
 }
 
-/// The saves of the profile's save set, the newest first, and the ones beside
-/// an opened file.
+/// The other saves the player of the profile had, the newest first, and the ones
+/// beside an opened file.
 fn candidates(request: &SaveRequest, opened: &SavePlace, shown: &Path) -> Result<Vec<SaveCandidate>, String>
 {
     let root = &request.install_root;
     let profile = request.profile().unwrap_or_default();
+    let beside = saves_beside(root, profile, opened)?;
     let mut found = Vec::new();
-    if let Some(history) = profile_set_history(root, profile).map_err(|error| return error.to_string())?
+    if let Some(history) = play_history(root, profile).map_err(|error| return error.to_string())?
     {
-        let own = match opened
-        {
-            SavePlace::InSet(save) => history.content_of(save).map(Path::to_path_buf),
-            SavePlace::File(_) => None,
-        };
-        let kept = history.timeline(root).into_iter().rev().filter(|kept| return Some(&kept.listed.content) != own.as_ref());
-        found.extend(kept.map(|kept| {
+        let listed = || return std::iter::once(opened).chain(beside.iter().map(|save| return &save.place));
+        let is_listed = |kept: &&KeptSave| return listed().any(|place| return history.content_of(place) == Some(&kept.content));
+        found.extend(history.saves().iter().rev().filter(|kept| return !is_listed(kept)).map(|kept| {
             return SaveCandidate {
-                shown: shown.with_file_name(kept.listed.save.file_name()),
-                written_unix: kept.listed.written_unix,
+                shown: shown.with_file_name(kept.place.file_name()),
+                written_unix: kept.written_unix,
                 is_edited: kept.is_edited,
-                place: kept.listed.save.into(),
+                place: kept.place.clone(),
             };
         }));
     }
+    found.extend(beside);
+    return Ok(found);
+}
+
+/// The other saves in the folder of an opened file, the newest first.
+fn saves_beside(root: &Path, profile: &str, opened: &SavePlace) -> Result<Vec<SaveCandidate>, String>
+{
+    let mut found = Vec::new();
     if let SavePlace::File(path) = opened
         && let Some(folder) = path.parent()
     {
