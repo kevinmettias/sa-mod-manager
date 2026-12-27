@@ -1,8 +1,9 @@
 //! `map --route`: a way through the missing markers, over the roads or by air.
 
 use super::{MapArguments, in_area};
+use crate::capabilities::world_map::measures::{distance_in_words, travel_time_in_words};
 use crate::capabilities::world_map::roads::{Aim, Leg};
-use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, open_stops};
+use crate::capabilities::world_map::route::{Itinerary, OrderFigures, Stop, StopOrder, Travel, open_stops, worth_the_way};
 use crate::capabilities::world_map::{Danger, MapMarker, WorldMapModel};
 use crate::prelude::AppError;
 use super::super::{print_json_report, usage_error};
@@ -51,10 +52,9 @@ pub(super) fn print_route(
         None if !model.has_roads() => Travel::Air,
         asked => asked.unwrap_or_default(),
     };
-    let can_be_done = |marker: &&&MapMarker| return marker.is_open() && !marker.is_shut();
-    let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = shown
-        .iter()
-        .filter(can_be_done)
+    let (wanted, beyond) = worth_the_way(shown.iter().copied());
+    let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = wanted
+        .into_iter()
         .partition(|marker| return !arguments.through_closed && is_in_closed_area(model, marker));
     let ways = model.ways(travel);
     let unordered = open_stops(open.iter().copied());
@@ -97,6 +97,7 @@ pub(super) fn print_route(
             "length": length,
             "seconds": seconds,
             "in_closed_areas": closed.len(),
+            "beyond_reach": beyond,
             "stops": rows,
         }));
     }
@@ -110,6 +111,10 @@ pub(super) fn print_route(
     {
         println!("{} more lie where the police hunts you now; --through-closed takes them in", closed.len());
     }
+    if beyond > 0
+    {
+        println!("without {beyond} that need more money or skill than this save has");
+    }
     if stops.is_empty()
     {
         println!("nothing with a position is missing and can be done now");
@@ -121,7 +126,11 @@ pub(super) fn print_route(
         Travel::Road(Aim::Shortest) => "over the roads, the shortest way",
         Travel::Air => "from one to the next in straight lines",
     };
-    println!("{} stop(s), {} {how}{}", stops.len(), length_in_words(length, seconds), time_in_words(seconds));
+    // Where nobody says what the numbers of the world count, they stand alone.
+    let length_in_words = |length: f64| {
+        return distance_in_words(length, model.layout.routes.is_in_metres).unwrap_or_else(|| return format!("{length:.0}"));
+    };
+    println!("{} stop(s), {} {how}{}", stops.len(), length_in_words(length), time_in_words(seconds));
     // The other order is only worth a word where there is more than one kind.
     if let Some(other) = StopOrder::ALL.into_iter().find(|other| return *other != order)
         && figures.changes > 0
@@ -136,7 +145,7 @@ pub(super) fn print_route(
             "this order has {}; {what} (--order {}) it is {}{}, with {}",
             figures.changes_in_words(),
             other.id(),
-            length_in_words(others.length, others.seconds),
+            length_in_words(others.length),
             time_in_words(others.seconds),
             others.changes_in_words(),
         );
@@ -151,9 +160,9 @@ pub(super) fn print_route(
             .collect();
         let area = stop.markers.first().and_then(|marker| return marker.area.as_deref());
         println!(
-            "{:>4}. {:>6.0}  [{x:.1}, {y:.1}]{}  {}",
+            "{:>4}. {:>7}  [{x:.1}, {y:.1}]{}  {}",
             index.saturating_add(1),
-            leg.length,
+            length_in_words(leg.length),
             in_area(area),
             names.join(", ")
         );
@@ -161,17 +170,10 @@ pub(super) fn print_route(
     return Ok(());
 }
 
-/// `47.7 km` where a time is known and so the world is measured in metres; else
-/// only the number.
-fn length_in_words(length: f64, seconds: Option<f64>) -> String
-{
-    return if seconds.is_some() { format!("{:.1} km", length / 1000.0) } else { format!("{length:.0}") };
-}
-
-/// `, about 12 minutes of travel`; nothing when no speed is known.
+/// `, about 12 min of travel`; nothing when no speed is known.
 fn time_in_words(seconds: Option<f64>) -> String
 {
-    return seconds.map_or_else(String::new, |seconds| return format!(", about {:.0} minute(s) of travel", (seconds / 60.0).ceil()));
+    return seconds.map_or_else(String::new, |seconds| return format!(", about {} of travel", travel_time_in_words(seconds)));
 }
 
 #[cfg(test)]
@@ -189,7 +191,7 @@ mod tests
         assert!(travel_from("boat").is_err());
         assert_eq!(order_from("by-kind").expect("a known order"), StopOrder::KindByKind);
         assert!(order_from("random").is_err());
-        assert_eq!(time_in_words(Some(61.0)), ", about 2 minute(s) of travel");
+        assert_eq!(time_in_words(Some(61.0)), ", about 1 min of travel");
         assert_eq!(time_in_words(None), "");
     }
 }

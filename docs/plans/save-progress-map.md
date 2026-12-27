@@ -703,7 +703,8 @@ On the command line `map --route` starts where the player saved, with several ch
 at the one that is played, or at `--from X,Y`. `--category` can be repeated, and `--search`
 works too. `--by` says how to travel, `--order by-kind` finishes one category before the next, and `--through-closed` goes into closed areas as well.
 It also says how many missing items have no place on the map or lie in a closed area. `--json` prints
-`package`, `save`, `start`, `by`, `length`, `seconds`, `in_closed_areas` and `stops`. A stop has its place in
+`package`, `save`, `start`, `by`, `length`, `seconds`, `in_closed_areas`, `beyond_reach` (how many
+it leaves out because they need more money or skill than the save has) and `stops`. A stop has its place in
 `world`, the `distance` from the stop before it, and its missing items in `markers`,
 written as `map --json` writes them.
 

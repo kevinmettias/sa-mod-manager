@@ -8,6 +8,7 @@ use super::mark_motion::drawn_part;
 use super::super::cards::floating_frame;
 use super::super::chips::{Chip, choice};
 use super::super::compact_text::distance_in_words;
+pub(super) use crate::capabilities::world_map::measures::travel_time_in_words as time_in_words;
 use super::super::icons::{Icon, Weight, icon_button, icon_toggle, labeled_button};
 use super::super::super::theme;
 use super::super::super::window::{MapPanelState, MapRoute, RouteStop, ShownMap};
@@ -441,19 +442,6 @@ pub(super) fn way_to(map: &ShownMap, marker: &MapMarker) -> Option<String>
     return map.distance(marker).and_then(|distance| return length_in_words(map, distance));
 }
 
-/// `45 s`, `12 min` or `1 h 5 min`.
-pub(super) fn time_in_words(seconds: f64) -> String
-{
-    if seconds < 59.5
-    {
-        return format!("{seconds:.0} s");
-    }
-    let minutes = (seconds / 60.0).round();
-    let hours = (minutes / 60.0).floor();
-    let rest = minutes - hours * 60.0;
-    return if hours < 1.0 { format!("{minutes:.0} min") } else { format!("{hours:.0} h {rest:.0} min") };
-}
-
 fn step_button(ui: &mut egui::Ui, can_step: bool, icon: Icon, hint: &str) -> bool
 {
     return ui.add_enabled_ui(can_step, |ui| return icon_button(ui, icon, hint).clicked()).inner;
@@ -485,12 +473,6 @@ mod tests
         assert_eq!(first_part(&line, 0.0), [pos2(0.0, 0.0), pos2(0.0, 0.0)]);
         assert!(strength_of(1) > strength_of(5) && strength_of(5) > strength_of(10));
         assert_eq!(strength_of(10).to_bits(), strength_of(58).to_bits());
-    }
-
-    #[test]
-    fn times_are_told_as_people_say_them()
-    {
-        assert_eq!([12.0, 59.6, 754.0, 3900.0].map(time_in_words), ["12 s", "1 min", "13 min", "1 h 5 min"]);
     }
 
     #[test]

@@ -5,6 +5,7 @@ mod order;
 
 use self::order::{Costs, cheapest_order, order_kind_by_kind};
 use super::MapMarker;
+use crate::progress::ItemStanding;
 use super::roads::{Aim, Leg, RoadWays};
 
 /// How the way is travelled.
@@ -133,6 +134,21 @@ impl StopOrder
     {
         return Self::ALL.into_iter().find(|order| return order.id() == id);
     }
+}
+
+/// What a route leads to: what is missing and can be done at this point of the
+/// story, and how many others need more money or skill than the save has. Where
+/// there are only such, the route leads to them.
+pub fn worth_the_way<'m>(markers: impl Iterator<Item = &'m MapMarker>) -> (Vec<&'m MapMarker>, usize)
+{
+    let is_within_reach = |marker: &&MapMarker| return marker.standing.as_ref().is_none_or(ItemStanding::is_within_reach);
+    let (within, beyond): (Vec<&MapMarker>, Vec<&MapMarker>) =
+        markers.filter(|marker| return marker.is_open() && !marker.is_shut()).partition(is_within_reach);
+    if within.is_empty()
+    {
+        return (beyond, 0);
+    }
+    return (within, beyond.len());
 }
 
 /// The places of `markers` where something is missing that can be done at this

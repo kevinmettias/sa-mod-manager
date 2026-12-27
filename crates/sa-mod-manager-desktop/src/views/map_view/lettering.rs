@@ -194,14 +194,19 @@ pub(super) fn draw_district_names(
     }
 }
 
+/// How much of the map's width a note may take, and what its plate has around the
+/// words.
+const MOST_OF_WIDTH: f32 = 0.6;
+const NOTE_EDGES: egui::Vec2 = vec2(20.0, 11.0);
+
 fn note_galley(painter: &egui::Painter, text: &str) -> std::sync::Arc<egui::Galley>
 {
-    return painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, painter.clip_rect().width() * 0.6);
+    return painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, painter.clip_rect().width() * MOST_OF_WIDTH - NOTE_EDGES.x);
 }
 
 fn plate_of(galley: &egui::Galley) -> egui::Vec2
 {
-    return vec2(galley.size().x + 20.0, galley.size().y + 11.0);
+    return vec2(galley.size().x + NOTE_EDGES.x, galley.size().y + NOTE_EDGES.y);
 }
 
 /// The room that [`note`] takes for this text.
@@ -213,7 +218,13 @@ pub(super) fn note_size(painter: &egui::Painter, text: &str) -> egui::Vec2
 /// Text on a dark plate.
 pub(super) fn note(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str) -> Rect
 {
-    let galley = note_galley(painter, text);
+    return note_within(painter, position, anchor, text, painter.clip_rect().width() * MOST_OF_WIDTH);
+}
+
+/// The same, in lines that are no longer than `widest` with the plate around them.
+pub(super) fn note_within(painter: &egui::Painter, position: Pos2, anchor: Align2, text: &str, widest: f32) -> Rect
+{
+    let galley = painter.layout(text.to_string(), FontId::proportional(13.0), PLATE_TEXT, widest - NOTE_EDGES.x);
     let area = anchor.anchor_size(position, plate_of(&galley));
     painter.rect(area, 7.0, PLATE, Stroke::new(1.0_f32, PLATE_EDGE), egui::StrokeKind::Inside);
     painter.galley(pos2(area.left() + 10.0, area.top() + 5.5), galley, PLATE_TEXT);

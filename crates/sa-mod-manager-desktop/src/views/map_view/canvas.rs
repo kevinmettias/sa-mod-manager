@@ -8,7 +8,7 @@ use super::floating_windows::WindowsOverMap;
 use super::ground_overlays::{draw_turf, draw_unseen, draw_turf_legend, is_turf_in_view, turf_legend, turf_note};
 use super::hover_card::{bubble_hint, marker_hint};
 use super::keys::map_keys;
-use super::lettering::{Obstacles, draw_district_names, note};
+use super::lettering::{Obstacles, draw_district_names, note, note_within};
 use super::mark_motion::beat;
 use super::markers::{Hit, Marks};
 use super::open_sea::draw_open_sea;
@@ -172,7 +172,7 @@ pub(super) fn map_canvas(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &Sho
     {
         note(&painter, pos2(point.x, point.y - PLAYER_MARK * 2.0), Align2::CENTER_BOTTOM, &text);
     }
-    top_note(&painter, panel, map, canvas);
+    top_note(&painter, panel, map, (canvas, &windows));
     if let Some(legend) = legend
     {
         let mut faded = painter.clone();
@@ -396,12 +396,14 @@ fn picture_point(placed: Rect, screen: Pos2) -> Pos2
 
 /// What the map has to say: the answer to the last action, the calibration
 /// step, or that a category has no positions.
-fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canvas: Rect)
+fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, (canvas, windows): (Rect, &WindowsOverMap))
 {
     let corner = pos2(canvas.left() + OVERLAY_MARGIN + PLATE_SIDE + 8.0, canvas.top() + OVERLAY_MARGIN);
+    let (corner, room) = windows.place_beside_card(corner, canvas);
+    let widest = room.min(canvas.width() * 0.6);
     if let Some(text) = &panel.notice
     {
-        note(painter, corner, Align2::LEFT_TOP, text);
+        note_within(painter, corner, Align2::LEFT_TOP, text, widest);
         return;
     }
     if panel.calibrating
@@ -410,7 +412,7 @@ fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canv
             || return "Pick a marker in the list first.".to_string(),
             |marker| return format!("Click where \"{}\" belongs.", marker.item_name),
         );
-        note(painter, corner, Align2::LEFT_TOP, &text);
+        note_within(painter, corner, Align2::LEFT_TOP, &text, widest);
         return;
     }
     // Without any marker the sidebar gives the package's own reason.
@@ -418,7 +420,7 @@ fn top_note(painter: &egui::Painter, panel: &MapPanelState, map: &ShownMap, canv
     if has_markers && !map.model.markers.iter().any(|marker| return marker.world.is_some())
     {
         let text = "Nothing gives positions for these markers, so they are only listed. The notes on the left say more.";
-        note(painter, corner, Align2::LEFT_TOP, text);
+        note_within(painter, corner, Align2::LEFT_TOP, text, widest);
     }
 }
 

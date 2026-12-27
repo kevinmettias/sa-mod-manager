@@ -8,6 +8,7 @@ mod areas;
 mod at_once;
 mod closed;
 mod explored;
+pub mod measures;
 pub mod model;
 pub mod own_files;
 pub mod pins;

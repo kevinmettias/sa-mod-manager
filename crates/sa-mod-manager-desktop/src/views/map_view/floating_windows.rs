@@ -1,7 +1,7 @@
 //! The windows that lie over the map: the bar of the route and the card of a
 //! place. What the map writes goes around them.
 
-use eframe::egui::{self, Rect};
+use eframe::egui::{self, Pos2, Rect};
 use super::super::super::window::{MapPanelState, ShownMap};
 
 pub(super) const ROUTE_BAR: &str = "map_route_bar";
@@ -31,6 +31,10 @@ pub(super) fn card_over_map(context: &egui::Context, panel: &MapPanelState, map:
 /// narrow map it has several lines.
 const MOST_OF_HEIGHT: f32 = 0.12;
 
+/// What stays free between a note and the card, and the least room worth writing in.
+const BESIDE_CARD: f32 = 8.0;
+const LEAST_ROOM: f32 = 150.0;
+
 /// Where those that are open lie. They are drawn after the map and are as large
 /// as their words, so this is where they were a moment ago.
 pub(super) struct WindowsOverMap
@@ -52,6 +56,20 @@ impl WindowsOverMap
         return [self.route_bar, self.card].into_iter().flatten();
     }
 
+    /// Where a note that belongs at `corner` starts and how wide it can be. The
+    /// card is drawn over it, so it ends before that, and stands below the card
+    /// where that leaves too little room.
+    pub(super) fn place_beside_card(&self, corner: Pos2, canvas: Rect) -> (Pos2, f32)
+    {
+        let all = canvas.right() - corner.x - BESIDE_CARD;
+        let Some(card) = self.card.filter(|card| return card.bottom() > corner.y && card.right() > corner.x) else
+        {
+            return (corner, all);
+        };
+        let room = card.left() - corner.x - BESIDE_CARD;
+        return if room >= LEAST_ROOM { (corner, room) } else { (Pos2::new(corner.x, card.bottom() + BESIDE_CARD), all) };
+    }
+
     /// The line that what lies at the foot of the map stands on: the lower edge,
     /// or the bar of the route. None where the bar takes the room for it.
     pub(super) fn floor(&self, canvas: Rect) -> Option<f32>
@@ -68,6 +86,21 @@ impl WindowsOverMap
 mod tests
 {
     use super::*;
+
+    #[test]
+    fn a_note_ends_before_the_card_or_stands_below_it()
+    {
+        let corner = Pos2::new(60.0, 10.0);
+        let with_card = |left: f32| {
+            let card = Rect::from_min_max(Pos2::new(left, 10.0), Pos2::new(left + 340.0, 400.0));
+            return WindowsOverMap { route_bar: None, card: Some(card) };
+        };
+        let canvas = |width: f32| return Rect::from_min_max(Pos2::ZERO, Pos2::new(width, 600.0));
+        assert_eq!(with_card(500.0).place_beside_card(corner, canvas(850.0)), (corner, 432.0));
+        assert_eq!(with_card(100.0).place_beside_card(corner, canvas(450.0)), (Pos2::new(60.0, 408.0), 382.0));
+        let without = WindowsOverMap { route_bar: None, card: None };
+        assert_eq!(without.place_beside_card(corner, canvas(850.0)), (corner, 782.0));
+    }
     use eframe::egui::{pos2, vec2};
     use super::super::super::super::window::sample_map;
 

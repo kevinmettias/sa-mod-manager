@@ -12,6 +12,12 @@ world_min = [-4140.0, -5100.0]
 world_max = [4860.0, 8400.0]
 image_y_down = true
 
+# The game measures in metres: its scripts (main.c of the public decompiled ones)
+# divide the way that was driven by 1609.344 to get miles. How fast Los Santos is
+# crossed is not known, so routes have a length and no time.
+[routes]
+unit = "metre"
+
 # The place the game last noted for each of the three. The one who is played
 # goes on there after loading.
 [[player]]

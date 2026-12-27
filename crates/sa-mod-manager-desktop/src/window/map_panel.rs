@@ -20,7 +20,7 @@ use crate::capabilities::world_map::{
     Danger, Grounded, MapMarker, WorldMapModel, calibration, load_world_map_model, player_places,
 };
 use crate::capabilities::world_map::pins::Hiding;
-use crate::capabilities::world_map::route::{StopOrder, Travel};
+use crate::capabilities::world_map::route::{StopOrder, Travel, worth_the_way};
 use std::sync::Arc;
 
 /// How close a marker opened from a link or the list is shown.
@@ -594,10 +594,9 @@ impl MapPanelState
     pub(crate) fn plan_route(&mut self, map: &ShownMap, start: [f64; 2])
     {
         let is_closed = |marker: &&MapMarker| return !self.through_closed && self.is_in_closed_area(map, marker);
-        let shown = map.model.markers.iter().filter(|marker| {
-            return self.shows(map, marker) && self.pins.hiding(marker).is_none() && marker.is_open() && !marker.is_shut();
-        });
-        let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = shown.partition(is_closed);
+        let shown = map.model.markers.iter().filter(|marker| return self.shows(map, marker) && self.pins.hiding(marker).is_none());
+        let (wanted, beyond) = worth_the_way(shown);
+        let (closed, open): (Vec<&MapMarker>, Vec<&MapMarker>) = wanted.into_iter().partition(is_closed);
         let left = closed.len();
         let route = MapRoute::plan(&map.model, (self.travel, self.order), start, open.into_iter());
         self.route = route.map(|route| return route.around(closed.into_iter()));
@@ -605,7 +604,12 @@ impl MapPanelState
         self.look_at_stop(map);
         self.notice = match (&self.route, left)
         {
-            (Some(_), _) => self.closed_notice(),
+            (Some(_), _) =>
+            {
+                let beyond = (beyond > 0).then(|| return format!("Planned without {beyond} that need more money or skill than you have."));
+                let notices: Vec<String> = self.closed_notice().into_iter().chain(beyond).collect();
+                (!notices.is_empty()).then(|| return notices.join(" "))
+            }
             (None, 0) => Some("None of the shown markers is missing and can be done now.".to_string()),
             (None, left) => Some(format!("All {left} that are missing lie where the police hunts you now.")),
         };

@@ -1,9 +1,9 @@
 //! What the markers take over from the checklist of a save.
 
-use crate::progress::{ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
+use crate::progress::{Availability, Facts, ItemStanding, LowSkill, ProgressLayout, ProgressReport, evaluate_progress, parse_progress};
 use crate::save_layout::{AnnotatedLayout, UsedPackage};
 use crate::world_map::model::{Grounded, Landmarks, MapMarker, MarkerState, WorldMapModel, player_places};
-use crate::world_map::route::{StopOrder, Ways, stops_through};
+use crate::world_map::route::{StopOrder, Ways, stops_through, worth_the_way};
 use crate::world_map::closed::closed_in;
 use crate::world_map::schema::parse_world_map;
 use crate::world_map::tally::Tally;
@@ -132,6 +132,30 @@ fn what_a_save_only_counts_stays_open_until_all_of_it_is_done()
 
     let (_, progress, report) = read(&[3, 1, 1, 1]);
     assert!(open_ids(&markers(&progress, &report)).is_empty());
+}
+
+/// What needs a skill first is no stop, unless there is nothing else to go to.
+#[test]
+fn a_route_leads_to_what_needs_no_money_or_skill_first()
+{
+    let (_, progress, report) = read(&[0, 1, 0, 0]);
+    let mut all = markers(&progress, &report);
+    let low = LowSkill { name: "Driving".to_string(), from: 1, to: 2, seconds: None };
+    let standing = ItemStanding {
+        availability: Availability::Now { ends: None },
+        facts: Facts { training: vec![low], ..Default::default() },
+        name: "Home 2".to_string(),
+        category: "Homes".to_string(),
+    };
+    for home in all.iter_mut().filter(|marker| return marker.item_id == "home-1")
+    {
+        home.standing = Some(standing.clone());
+    }
+    let ids = |found: &[&MapMarker]| return found.iter().map(|marker| return marker.item_id.clone()).collect::<Vec<_>>();
+    let (wanted, beyond) = worth_the_way(all.iter());
+    assert_eq!((ids(&wanted), beyond), (["car-0", "car-1", "car-2", "home-2"].map(str::to_string).to_vec(), 1));
+    let (wanted, beyond) = worth_the_way(all.iter().filter(|marker| return marker.item_id == "home-1"));
+    assert_eq!((ids(&wanted), beyond), (vec!["home-1".to_string()], 0));
 }
 
 /// The figures of the whole map, of a region and of a place are the same wherever
