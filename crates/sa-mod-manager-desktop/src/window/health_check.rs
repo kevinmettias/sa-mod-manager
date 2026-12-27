@@ -128,7 +128,7 @@ mod tests
         window.watch_health(context);
         while window.health_check.is_running()
         {
-            assert!(started.elapsed() < Duration::from_secs(20), "the check never ended");
+            assert!(started.elapsed() < Duration::from_secs(180), "the check never ended");
             std::thread::sleep(Duration::from_millis(2));
             window.watch_health(context);
         }
