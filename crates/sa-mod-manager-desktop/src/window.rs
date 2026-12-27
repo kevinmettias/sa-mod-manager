@@ -21,6 +21,7 @@ mod panel_load;
 mod health_check;
 mod completion_panel;
 mod area_part;
+mod game_icons;
 mod graphics_memory;
 mod map_closed;
 mod map_overlays;
@@ -72,6 +73,9 @@ pub(super) use self::save_since::SincePanelState;
 pub(super) use self::finder_panel::FinderState;
 pub(super) use self::save_titles::{SaveTitle, SaveTitles};
 pub(super) use self::frame_update::TAB_KEYS;
+pub(super) use self::game_icons::GameIcon;
+#[cfg(test)]
+pub(super) use self::game_icons::context_with_icons;
 pub(super) use self::area_part::AreaPart;
 pub(super) use self::outlined_area::OutlinedArea;
 pub(super) use self::map_closed::ClosedShape;

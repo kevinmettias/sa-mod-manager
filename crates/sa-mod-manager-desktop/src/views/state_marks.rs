@@ -3,6 +3,7 @@
 
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Shape, Stroke, Vec2, pos2, vec2};
 use super::super::theme::{self, colors};
+use super::super::window::GameIcon;
 use super::icons::Icon;
 use super::progress_marks::{INK, paint_sign, paint_tile};
 use crate::capabilities::progress::{Availability, Urgency};
@@ -311,13 +312,23 @@ const DARK_GROUND: Color32 = Color32::from_rgb(28, 34, 43);
 /// The height of a symbol against the radius of its badge.
 const SYMBOL_SHARE: f32 = 1.3;
 
-/// What a category looks like everywhere: its colour, and the symbol that the
-/// package gives it or a shape of its own.
+/// The longer side of a game's icon against the radius of the badge that it stands
+/// for: without a ground of its own it needs to be larger.
+const ICON_SHARE: f32 = 2.5;
+
+/// The longer side of a game's icon against the height of its tile.
+const TILE_ICON_SHARE: f32 = 0.84;
+
+/// What a category looks like everywhere: its colour, and the icon of the game, the
+/// symbol that the package gives it or a shape of its own.
 #[derive(Clone, Copy)]
 pub(super) struct CategoryLook<'a>
 {
     pub(super) color: Color32,
     symbol: Option<&'a str>,
+    /// The name of the game's own icon. It is painted when the game has it and the
+    /// user wants to see it.
+    icon: Option<&'a str>,
     mark: CategoryMark,
 }
 
@@ -326,12 +337,29 @@ impl<'a> CategoryLook<'a>
     /// The look of the category at `index` in the checklist.
     pub(super) fn new(index: usize, symbol: Option<&'a str>) -> Self
     {
-        return Self { color: category_color(index), symbol, mark: CategoryMark::of_category(index) };
+        return Self { color: category_color(index), symbol, icon: None, mark: CategoryMark::of_category(index) };
+    }
+
+    /// The same with the icon that the game itself draws there.
+    pub(super) fn with_icon(self, icon: Option<&'a str>) -> Self
+    {
+        return Self { icon, ..self };
+    }
+
+    fn game_icon(self, painter: &egui::Painter) -> Option<GameIcon>
+    {
+        return self.icon.and_then(|name| return GameIcon::named(painter.ctx(), name));
     }
 
     /// The tile that stands before the category's name.
     pub(super) fn paint_tile(self, painter: &egui::Painter, area: Rect)
     {
+        if let Some(icon) = self.game_icon(painter)
+        {
+            paint_tile(painter, area, theme::mixed(DARK_GROUND, self.color, 0.4));
+            icon.paint(painter, area.center(), area.height() * TILE_ICON_SHARE, false);
+            return;
+        }
         paint_tile(painter, area, self.color);
         self.paint_sign(painter, area.center(), area.height() * 0.48, [INK, self.color]);
     }
@@ -344,17 +372,25 @@ impl<'a> CategoryLook<'a>
         let ink = theme::mixed(self.color, colors.muted, 0.6);
         paint_tile(painter, area, theme::mixed(colors.surface, ink, 0.45));
         paint_tile(painter, area.shrink((area.height() * 0.045).max(1.0)), colors.surface);
-        self.paint_sign(painter, area.center(), area.height() * 0.48, [ink, colors.surface]);
+        match self.game_icon(painter)
+        {
+            Some(icon) => icon.paint(painter, area.center(), area.height() * TILE_ICON_SHARE, true),
+            None => self.paint_sign(painter, area.center(), area.height() * 0.48, [ink, colors.surface]),
+        }
     }
 
-    /// The tile of a category that is complete: its own sign in green, so that
+    /// The tile of a category that is complete: its own sign on green ground, so that
     /// complete ones are still told apart.
     pub(super) fn paint_done_tile(self, ui: &egui::Ui, area: Rect)
     {
         let (painter, colors) = (ui.painter(), theme::colors(ui));
         let ground = theme::mixed(colors.surface, colors.done, 0.22);
         paint_tile(painter, area, ground);
-        self.paint_sign(painter, area.center(), area.height() * 0.48, [colors.done, ground]);
+        match self.game_icon(painter)
+        {
+            Some(icon) => icon.paint(painter, area.center(), area.height() * TILE_ICON_SHARE, false),
+            None => self.paint_sign(painter, area.center(), area.height() * 0.48, [colors.done, ground]),
+        }
     }
 
     /// The tile in a line of text.
@@ -377,7 +413,8 @@ impl<'a> CategoryLook<'a>
     /// A marker on the map. What can be done now is a bright badge with a white
     /// edge, what comes later a smaller one that is hollow, what was missed is
     /// struck through, and what is done is a small green spot that gets a tick
-    /// once there is room.
+    /// once there is room. The game's own icon stands without a badge, as it does on
+    /// the game's map.
     pub(super) fn paint_marker(self, painter: &egui::Painter, center: Pos2, radius: f32, standing: Standing)
     {
         if standing == Standing::Done
@@ -397,12 +434,20 @@ impl<'a> CategoryLook<'a>
             Standing::Missed => (radius * 0.9, theme::mixed(self.color, Color32::from_rgb(92, 70, 76), 0.75), MISSED, INK),
             Standing::Open | Standing::Unknown | Standing::Done => (radius, self.color, Color32::WHITE, INK),
         };
-        painter.circle_filled(pos2(center.x, center.y + 1.0), radius + 2.0, Color32::from_black_alpha(95));
-        painter.circle(center, radius, fill, Stroke::new((radius * 0.15).clamp(1.0, 2.0), edge));
-        // The spot from afar grows into a badge with a sign.
-        if radius >= SIGN_RADIUS * 0.84
+        // The spot from afar grows into a badge with a sign, or into the game's icon.
+        let has_room = radius >= SIGN_RADIUS * 0.84;
+        if let Some(icon) = has_room.then(|| return self.game_icon(painter)).flatten()
         {
-            self.paint_sign(painter, center, radius, [ink, fill]);
+            icon.paint(painter, center, radius * ICON_SHARE, matches!(standing, Standing::Later | Standing::Missed));
+        }
+        else
+        {
+            painter.circle_filled(pos2(center.x, center.y + 1.0), radius + 2.0, Color32::from_black_alpha(95));
+            painter.circle(center, radius, fill, Stroke::new((radius * 0.15).clamp(1.0, 2.0), edge));
+            if has_room
+            {
+                self.paint_sign(painter, center, radius, [ink, fill]);
+            }
         }
         if standing == Standing::Missed
         {
@@ -474,6 +519,46 @@ pub(super) fn checklist_box(ui: &mut egui::Ui, state: MarkerState, can_click: bo
 mod tests
 {
     use super::*;
+    use super::super::super::window::context_with_icons;
+
+    /// How many pictures are painted, beside plain shapes and letters.
+    fn pictures(context: &egui::Context, mut paint: impl FnMut(&egui::Ui)) -> usize
+    {
+        let output = context.run(egui::RawInput::default(), |context| {
+            egui::CentralPanel::default().show(context, |ui| paint(ui));
+        });
+        return output.shapes.iter().filter(|clipped| return clipped.shape.texture_id() != egui::TextureId::default()).count();
+    }
+
+    #[test]
+    fn the_game_s_icon_stands_where_there_is_room_and_something_is_left_to_do()
+    {
+        let context = context_with_icons(&["a_shop"]);
+        let look = CategoryLook::new(3, Some("S")).with_icon(Some("a_shop"));
+        let marker = |radius: f32, standing: Standing| {
+            return pictures(&context, |ui| look.paint_marker(ui.painter(), pos2(50.0, 50.0), radius, standing));
+        };
+        for standing in [Standing::Open, Standing::Later, Standing::Missed, Standing::Unknown]
+        {
+            assert_eq!(marker(11.0, standing), 1, "{standing:?}");
+            assert_eq!(marker(4.0, standing), 0, "from afar {standing:?} is a spot");
+        }
+        assert_eq!(marker(11.0, Standing::Done), 0, "what is done stays a small green spot");
+        let tile = Rect::from_min_size(pos2(10.0, 10.0), Vec2::splat(30.0));
+        assert_eq!(pictures(&context, |ui| look.paint_tile(ui.painter(), tile)), 1);
+        assert_eq!(pictures(&context, |ui| look.paint_later_tile(ui, tile)), 1);
+        assert_eq!(pictures(&context, |ui| look.paint_done_tile(ui, tile)), 1);
+    }
+
+    #[test]
+    fn an_icon_that_the_game_does_not_have_leaves_the_symbol()
+    {
+        let context = context_with_icons(&["a_shop"]);
+        for look in [CategoryLook::new(3, Some("S")), CategoryLook::new(3, Some("S")).with_icon(Some("unheard_of"))]
+        {
+            assert_eq!(pictures(&context, |ui| look.paint_marker(ui.painter(), pos2(50.0, 50.0), 11.0, Standing::Open)), 0);
+        }
+    }
 
     #[test]
     fn no_two_categories_of_a_game_look_the_same()
