@@ -1,5 +1,5 @@
 //! The buttons over the map: folding the list, zooming, going to where the
-//! player saved, and what is drawn on the map.
+//! player saved, what is drawn on the map, and saving it as a picture.
 
 use eframe::egui::{self, CornerRadius, Rect, Stroke, UiBuilder, Vec2, pos2, vec2};
 use crate::views::switch::switch_line;
@@ -23,6 +23,9 @@ const PLATE_PADDING: f32 = 4.0;
 pub(super) const ZOOM_STEP: f32 = 1.6;
 
 const OPTIONS_WIDTH: f32 = 250.0;
+
+/// The usual sizes of large pictures, by their longer side.
+const PICTURE_SIZES: [(&str, usize); 3] = [("4K", 4096), ("8K", 8192), ("16K", 16_384)];
 
 /// The side of a plate with one button.
 pub(super) const PLATE_SIDE: f32 = ICON_BUTTON_SIDE + 2.0 * PLATE_PADDING;
@@ -117,7 +120,7 @@ pub(super) fn corner_buttons(
         {
             panel.go_home();
         }
-        draw_options(ui, panel, map);
+        action = draw_options(ui, panel, map).or(action.take());
     });
     return action;
 }
@@ -170,8 +173,9 @@ fn overlay_switches(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap
 }
 
 /// The button that opens what is drawn on the map, and what the marks mean.
-fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
+fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap) -> Option<MapAction>
 {
+    let mut action = None;
     let id = ui.id().with("map_draw_options");
     let is_open = ui.memory(|memory| return memory.is_popup_open(id));
     let button = icon_toggle(ui, Icon::Eye, "What is drawn on the map", is_open);
@@ -187,7 +191,7 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
     let corner = pos2(button.rect.left() - PLATE_PADDING - 8.0, button.rect.bottom() + PLATE_PADDING);
     if !is_open
     {
-        return;
+        return None;
     }
     // A low window scrolls it.
     let room = corner.y - ui.clip_rect().top() - 4.0 * OVERLAY_MARGIN;
@@ -212,17 +216,42 @@ fn draw_options(ui: &mut egui::Ui, panel: &mut MapPanelState, map: &ShownMap)
                 switch_line(ui, &mut panel.dimmed, "Dim the picture").on_hover_text("Duller colours, so markers and names stand out");
                 ui.add_space(6.0);
                 overline(ui, "Markers");
-                for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
-                {
-                    legend_entry(ui, standing.color(), standing.word());
-                }
+                ui.horizontal_wrapped(|ui| {
+                    for standing in [Standing::Open, Standing::Done, Standing::Later, Standing::Missed, Standing::Unknown]
+                    {
+                        legend_entry(ui, standing.color(), standing.word());
+                    }
+                });
                 ui.add(egui::Label::new(theme::muted(ui, "A yellow ring around a marker says that its time ends.")).wrap());
+                ui.add_space(6.0);
+                action = picture_sizes(ui, map);
             });
         });
     });
     let is_outside = shown.response.clicked_elsewhere() && !button.clicked();
-    if is_outside || ui.input(|input| return input.key_pressed(egui::Key::Escape))
+    if is_outside || action.is_some() || ui.input(|input| return input.key_pressed(egui::Key::Escape))
     {
         ui.memory_mut(|memory| memory.close_popup());
     }
+    return action;
+}
+
+/// The sizes in which the map can be saved as a picture.
+fn picture_sizes(ui: &mut egui::Ui, map: &ShownMap) -> Option<MapAction>
+{
+    let picture = map.picture.as_ref()?;
+    let mut chosen = None;
+    overline(ui, "Save the map as a picture");
+    ui.horizontal(|ui| {
+        for (name, longest) in PICTURE_SIZES.into_iter().filter(|(_, longest)| return *longest <= picture.longest_side())
+        {
+            let [width, height] = picture.size_with(longest);
+            let hint = format!("{width} x {height} pixels, as a PNG. The map as the game draws it, without markers");
+            if ui.button(name).on_hover_text(hint).clicked()
+            {
+                chosen = Some(MapAction::SavePicture(longest));
+            }
+        }
+    });
+    return chosen;
 }

@@ -7,15 +7,26 @@ use eframe::egui::{Color32, ColorImage};
 use super::map_enlarged::{Patch, PixelArea};
 use crate::capabilities::world_map::MapImage;
 
-/// The side of one square tile, in picture pixels.
-pub(crate) const TILE_SIDE: usize = 512;
+mod whole_picture;
 
-/// The levels before the picture's own size: four times and twice as large. They
-/// are painted tile by tile when somebody looks that closely.
-pub(crate) const ENLARGED_LEVELS: usize = 2;
+/// The side of one square tile, in picture pixels. With its border it is 512, which
+/// fills a block of graphics memory; two more would take a block of twice the size.
+pub(crate) const TILE_SIDE: usize = 510;
+
+/// The levels before the picture's own size: eight times, four times and twice as
+/// large. They are painted tile by tile when somebody looks that closely.
+pub(crate) const ENLARGED_LEVELS: usize = 3;
+
+/// A picture is a drawing when this share of its pixels looks like those beside
+/// and below them. An aerial view has a texture everywhere.
+const DRAWN_SHARE: f32 = 0.75;
+/// What differs by no more than this does.
+const DRAWN_ALIKE: u8 = 8;
+/// Every so many pixels one is looked at for that.
+const DRAWN_STRIDE: usize = 7;
 
 /// Halving stops once the longer side is this short.
-const SMALLEST_SIDE: usize = 512;
+const SMALLEST_SIDE: usize = TILE_SIDE;
 
 /// In how many parts the rim is told along each side.
 const RIM_PARTS: usize = 32;
@@ -47,6 +58,8 @@ pub(crate) struct MapPicture
     edge: Option<Color32>,
     /// How the sides look where they are not quite of that colour.
     rim: Option<Rim>,
+    /// It is made of flat colours, whose edges can be drawn steep at every size.
+    is_drawing: bool,
 }
 
 impl MapPicture
@@ -66,7 +79,7 @@ impl MapPicture
             .chunks_exact(PIXEL_BYTES)
             .map(|pixel| match *pixel
             {
-                [red, green, blue, alpha] => Color32::from_rgba_unmultiplied(red, green, blue, alpha),
+                [red, green, blue, alpha] => solid_part([red, green, blue], alpha),
                 _ => Color32::TRANSPARENT,
             })
             .collect();
@@ -79,7 +92,8 @@ impl MapPicture
         }
         let edge = levels.last().and_then(edge_color);
         let rim = levels.last().zip(edge).and_then(|(level, edge)| return rim_of(level, edge));
-        return Some(Self { levels, edge, rim });
+        let is_drawing = levels.first().is_some_and(|picture| return drawn_share(picture) >= DRAWN_SHARE);
+        return Some(Self { levels, edge, rim, is_drawing });
     }
 
     /// The colour that goes on around the picture.
@@ -188,19 +202,44 @@ impl MapPicture
     /// A part of a level that is larger than the picture itself.
     fn enlarged(&self, level: usize, area: PixelArea) -> Option<ColorImage>
     {
-        // From the part that is wanted back to what it is painted from.
-        let mut areas = vec![area];
-        for _ in level..ENLARGED_LEVELS
-        {
-            areas.push(areas.last()?.looked_at());
-        }
-        let mut patch = Patch::cut(self.levels.first()?, areas.pop()?);
-        while let Some(area) = areas.pop()
-        {
-            patch = patch.doubled(area);
-        }
-        return Some(patch.image());
+        let times = u32::try_from(ENLARGED_LEVELS.checked_sub(level)?).ok()?;
+        return Some(Patch::enlarged(self.levels.first()?, area, times, self.is_drawing).image());
     }
+}
+
+/// A pixel as it is reckoned with: a see-through colour counts by the part that is
+/// solid, so mixing it with its neighbours leaves no dark seam.
+fn solid_part(color: [u8; 3], alpha: u8) -> Color32
+{
+    let part = |channel: u8| return u8::try_from(u16::from(channel).saturating_mul(u16::from(alpha)).saturating_add(127).div_euclid(255)).unwrap_or(u8::MAX);
+    let [red, green, blue] = color.map(part);
+    return Color32::from_rgba_premultiplied(red, green, blue, alpha);
+}
+
+/// The other way round: the colour and how solid it is.
+fn color_and_alpha(pixel: Color32) -> [u8; PIXEL_BYTES]
+{
+    let [red, green, blue, alpha] = pixel.to_array();
+    let solid = u16::from(alpha).max(1);
+    let whole = |channel: u8| return u8::try_from(u16::from(channel).saturating_mul(255).saturating_add(solid.div_euclid(2)).div_euclid(solid)).unwrap_or(u8::MAX);
+    return [whole(red), whole(green), whole(blue), alpha];
+}
+
+/// How much of a picture is ground of one colour: 1 for a sheet of paper.
+fn drawn_share(picture: &ColorImage) -> f32
+{
+    let width = picture.width().max(1);
+    let beside = |at: usize| return picture.pixels.get(at.saturating_add(1)).zip(picture.pixels.get(at.saturating_add(width)));
+    let (mut alike, mut seen) = (0.0_f32, 0.0_f32);
+    for (at, pixel) in picture.pixels.iter().enumerate().step_by(DRAWN_STRIDE)
+    {
+        if let Some((right, below)) = beside(at)
+        {
+            alike += if distance(*pixel, *right).max(distance(*pixel, *below)) <= DRAWN_ALIKE { 1.0 } else { 0.0 };
+            seen += 1.0;
+        }
+    }
+    return if seen > 0.0 { alike / seen } else { 0.0 };
 }
 
 /// Colours that differ by less than this count as one along the edge.
@@ -349,15 +388,16 @@ mod tests
     {
         let picture = MapPicture::build(&two_halves(2048, 1024)).expect("a picture");
         assert_eq!(picture.size(), [2048, 1024]);
-        assert_eq!(picture.levels.len(), 3);
-        assert_eq!(picture.level_size(0), [8192, 4096]);
-        assert_eq!(picture.level_size(1), [4096, 2048]);
-        assert_eq!(picture.level_size(2), [2048, 1024]);
-        assert_eq!(picture.level_size(picture.coarsest()), [512, 256]);
+        assert_eq!(picture.levels.len(), 4);
+        assert_eq!(picture.level_size(0), [16384, 8192]);
+        assert_eq!(picture.level_size(1), [8192, 4096]);
+        assert_eq!(picture.level_size(2), [4096, 2048]);
+        assert_eq!(picture.level_size(3), [2048, 1024]);
+        assert_eq!(picture.level_size(picture.coarsest()), [256, 128]);
         let smallest = picture.levels.last().expect("a level");
         assert_eq!(smallest.pixels.first().copied(), Some(Color32::BLACK));
-        assert_eq!(smallest.pixels.get(511).copied(), Some(Color32::WHITE));
-        assert_eq!(smallest.pixels.len(), 512 * 256);
+        assert_eq!(smallest.pixels.get(255).copied(), Some(Color32::WHITE));
+        assert_eq!(smallest.pixels.len(), 256 * 128);
     }
 
     #[test]
@@ -404,12 +444,13 @@ mod tests
     {
         let picture = MapPicture::build(&two_halves(2048, 1024)).expect("a picture");
         assert_eq!(picture.level_for(9.0), 0, "never above the largest");
-        assert_eq!(picture.level_for(2.5), 0);
-        assert_eq!(picture.level_for(1.2), 1, "magnified: twice the size");
+        assert_eq!(picture.level_for(4.5), 0);
+        assert_eq!(picture.level_for(2.5), 1);
+        assert_eq!(picture.level_for(1.2), 2, "magnified: twice the size");
         assert_eq!(picture.level_for(1.0), ENLARGED_LEVELS, "the picture as it is");
         assert_eq!(picture.level_for(0.6), ENLARGED_LEVELS, "a halved picture would be stretched");
-        assert_eq!(picture.level_for(0.5), 3);
-        assert_eq!(picture.level_for(0.01), 4, "never below the smallest");
+        assert_eq!(picture.level_for(0.5), 4);
+        assert_eq!(picture.level_for(0.01), 6, "never below the smallest");
     }
 
     #[test]
@@ -417,12 +458,12 @@ mod tests
     {
         let picture = MapPicture::build(&two_halves(1100, 700)).expect("a picture");
         let (size, tile) = picture.tile(ENLARGED_LEVELS, 1, 0).expect("the second tile");
-        assert_eq!(size, [512, 512]);
-        assert_eq!(tile.size, [514, 514]);
+        assert_eq!(size, [510, 510]);
+        assert_eq!(tile.size, [512, 512]);
         // The border column at the left belongs to the first tile's last column.
         assert_eq!(tile.pixels.first().copied(), Some(Color32::BLACK));
         let (size, _) = picture.tile(ENLARGED_LEVELS, 2, 1).expect("the last tile");
-        assert_eq!(size, [1100 - 1024, 700 - 512]);
+        assert_eq!(size, [1100 - 1020, 700 - 510]);
         assert!(picture.tile(ENLARGED_LEVELS, 3, 0).is_none());
         assert!(picture.tile(9, 0, 0).is_none());
     }
@@ -431,17 +472,17 @@ mod tests
     fn an_enlarged_tile_shows_the_same_place_as_the_picture()
     {
         let picture = MapPicture::build(&two_halves(1100, 700)).expect("a picture");
-        // The halves meet at 550, which is 2200 on the largest level: in its fifth tile.
-        let (size, tile) = picture.tile(0, 4, 2).expect("a tile");
-        assert_eq!((size, tile.size), ([512, 512], [514, 514]));
-        let row: Vec<Color32> = tile.pixels.iter().skip(514 * 100).take(514).copied().collect();
-        let meeting = 1 + 2200 - 4 * 512;
+        // The halves meet at 550, which is 4400 on the largest level: in its ninth tile.
+        let (size, tile) = picture.tile(0, 8, 2).expect("a tile");
+        assert_eq!((size, tile.size), ([510, 510], [512, 512]));
+        let row: Vec<Color32> = tile.pixels.iter().skip(512 * 100).take(512).copied().collect();
+        let meeting = 1 + 4400 - 8 * 510;
         assert_eq!(row.get(meeting - 6).copied(), Some(Color32::BLACK));
         assert_eq!(row.get(meeting + 6).copied(), Some(Color32::WHITE));
-        let (size, _) = picture.tile(0, 8, 5).expect("the last tile");
-        assert_eq!(size, [4400 - 8 * 512, 2800 - 5 * 512]);
-        assert!(picture.tile(0, 9, 0).is_none());
-        assert_eq!(picture.tile(1, 0, 0).map(|(size, _)| return size), Some([512, 512]));
+        let (size, _) = picture.tile(0, 17, 10).expect("the last tile");
+        assert_eq!(size, [8800 - 17 * 510, 5600 - 10 * 510]);
+        assert!(picture.tile(0, 18, 0).is_none());
+        assert_eq!(picture.tile(1, 0, 0).map(|(size, _)| return size), Some([510, 510]));
     }
 
     #[test]

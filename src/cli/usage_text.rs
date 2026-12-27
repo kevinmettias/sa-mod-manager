@@ -195,6 +195,7 @@ pub(super) const COMMAND_USAGE_LINES: &[&str] = &[
     "  progress --games [--roots <a;b>] [--json]   Where you are in every installed game, the one played last first: the save that is played on, how much is done, the next missions, what can be done now and what ends next",
     "  progress [<save-file>] --export <file.md|file.csv|file.html> [--counted] [--now]   Write the checklist to a file; the HTML page works on a phone and has boxes to tick, which it keeps itself",
     "  map [<save-file>] [--marker <package>:<category>:<item>] [--category ID]... [--region NAME] [--search TEXT] [--only-missing] [--now] [--save FILE] [--open] [--json]   World-map markers with progress state, counts and deep links",
+    "  map --picture <file.png> [--side 4k|8k|16k|PIXELS] [--save FILE] [--json]   Write the game's map to a picture file, drawn sharp at every size (8k unless --side says otherwise)",
     "  map [<save-file>] --regions [--save FILE] [--json]   How much of each category is done in each city or region of the map",
     "  map [<save-file>] --route [--by fastest|shortest|air] [--order mixed|by-kind] [--from X,Y] [--through-closed] [--category ID]... [--region NAME] [--search TEXT] [--save FILE] [--json]   A way through the missing markers, over the roads or straight through the air, from where the player saved or from a place",
     "  storefront browse <dir> [--query TEXT] [--json]   Discover packages in a local source directory using import analysis; shows installable, needs-review and refused entries without installing",

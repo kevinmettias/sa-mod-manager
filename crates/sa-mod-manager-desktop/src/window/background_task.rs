@@ -25,6 +25,8 @@ pub(crate) enum TaskResult
     DisplayRefreshed(Result<DisplayRefreshReport, AppError>),
     NamesRead(Result<DisplayBackfillReport, AppError>),
     VortexImported(Result<VortexImportReport, AppError>),
+    /// Where the map was written, and how large it got.
+    MapWritten(Result<(std::path::PathBuf, [u32; 2]), AppError>),
 }
 
 impl ManagerWindow
@@ -133,6 +135,11 @@ impl ManagerWindow
                 Ok(report) => self.status = format!("names and descriptions of {} mods read again", report.updated),
                 // Nobody asked for it, and the old names are still there.
                 Err(err) => log_warn!("the names of the mods could not be read again: {err}"),
+            },
+            TaskResult::MapWritten(result) => match result
+            {
+                Ok((file, [width, height])) => self.status = format!("saved the map as a picture ({width} x {height}): {}", file.display()),
+                Err(err) => self.record_error(err),
             },
             TaskResult::VortexImported(result) => match result
             {

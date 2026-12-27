@@ -1,12 +1,17 @@
 //! A picture at twice its size, for a map that is looked at from closer than it
 //! was painted for. Stretching a picture evenly shows its pixels as blocks and
 //! turns a slanted road into stairs, so new pixels are taken along the edges they
-//! lie on, and never beyond the colours around them.
+//! lie on, and never beyond the colours around them. A picture that is a drawing
+//! gets even ground, smooth outlines and steep edges as well.
 //!
 //! The way of weighing the neighbours is that of the upscaling pass of AMD's
 //! `FidelityFX` Super Resolution 1.0, written anew for the processor.
 
 use eframe::egui::{Color32, ColorImage};
+
+mod even_ground;
+mod smooth_outlines;
+mod steep_edges;
 
 const CHANNELS: usize = 4;
 
@@ -36,12 +41,19 @@ pub(super) struct PixelArea
 impl PixelArea
 {
     /// What of a picture is looked at to paint this part of its double.
-    pub(super) fn looked_at(self) -> Self
+    fn looked_at(self) -> Self
     {
         // Half the way back, two neighbours on every side and one for their slope.
         let first = |at: i32| return at.div_euclid(2).saturating_sub(4);
         let sides = |from: i32, length: i32| return from.saturating_add(length).div_euclid(2).saturating_add(4).saturating_sub(first(from));
         return Self { left: first(self.left), top: first(self.top), width: sides(self.left, self.width), height: sides(self.top, self.height) };
+    }
+
+    /// The same with `by` more pixels on every side.
+    fn grown(self, by: i32) -> Self
+    {
+        let side = |length: i32| return length.saturating_add(by.saturating_mul(2));
+        return Self { left: self.left.saturating_sub(by), top: self.top.saturating_sub(by), width: side(self.width), height: side(self.height) };
     }
 }
 
@@ -66,7 +78,7 @@ pub(super) struct Patch
 impl Patch
 {
     /// Cut a part out of a picture. What lies over its sides is painted as they are.
-    pub(super) fn cut(picture: &ColorImage, area: PixelArea) -> Self
+    fn cut(picture: &ColorImage, area: PixelArea) -> Self
     {
         let whole = picture.size.map(|side| return i32::try_from(side).unwrap_or(i32::MAX));
         let inside = |at: i32, side: i32| return usize::try_from(at.clamp(0, side.saturating_sub(1).max(0))).unwrap_or(0);
@@ -83,9 +95,72 @@ impl Patch
         return Self { area, whole, colors };
     }
 
+    /// A part of a picture that is doubled so many times. Both the part and the
+    /// result are in pixels of the enlarged picture.
+    pub(super) fn enlarged(picture: &ColorImage, area: PixelArea, times: u32, is_drawing: bool) -> Self
+    {
+        if is_drawing && times > 0
+        {
+            return Self::redrawn(picture, area, times);
+        }
+        // From the part that is wanted back to what it is painted from.
+        let mut areas = vec![area];
+        for _ in 0..times
+        {
+            areas.extend(areas.last().map(|area| return area.looked_at()));
+        }
+        let mut patch = Self::cut(picture, areas.pop().unwrap_or(area));
+        while let Some(area) = areas.pop()
+        {
+            patch = patch.doubled(area);
+        }
+        return patch;
+    }
+
+    /// The same for a drawing. Its outlines are made smooth at twice its size, where
+    /// there is room between its pixels, and drawn steep at the last.
+    fn redrawn(picture: &ColorImage, area: PixelArea, times: u32) -> Self
+    {
+        let scale = 2_i32.saturating_pow(times);
+        let mut areas = vec![area.grown(steep_edges::margin(scale))];
+        for _ in 1..times
+        {
+            areas.extend(areas.last().map(|area| return area.looked_at()));
+        }
+        let outlined = areas.pop().unwrap_or(area);
+        let twice = outlined.grown(smooth_outlines::MARGIN);
+        let own = Self::cut(picture, twice.looked_at().grown(even_ground::MARGIN)).calmed();
+        let (mut patch, clearness) = own.doubled(twice).smoothed(outlined);
+        while let Some(area) = areas.pop()
+        {
+            patch = patch.doubled(area);
+        }
+        return patch.steepened(area, scale, &clearness);
+    }
+
+    /// The colour of a pixel; beyond the patch its sides go on.
+    fn color(&self, column: i32, row: i32) -> [f32; CHANNELS]
+    {
+        return self.colors.get(self.place(column, row)).copied().unwrap_or_default();
+    }
+
+    /// One channel at a place between the pixels.
+    fn value_at(&self, [across, down]: [f32; 2], channel: usize) -> f32
+    {
+        let (left, top) = (across.floor(), down.floor());
+        let (beside, below) = (across - left, down - top);
+        // cast: allow a place lies on a picture, whose sides an i32 holds
+        let (column, row) = (left as i32, top as i32);
+        let value = |column: i32, row: i32| return self.color(column, row).get(channel).copied().unwrap_or(0.0);
+        let (next, under) = (column.saturating_add(1), row.saturating_add(1));
+        let upper = value(column, row) * (1.0 - beside) + value(next, row) * beside;
+        let lower = value(column, under) * (1.0 - beside) + value(next, under) * beside;
+        return upper * (1.0 - below) + lower * below;
+    }
+
     /// The same picture at twice its size, in one part. The patch has to hold what
     /// `PixelArea::looked_at` names for it; beyond that its sides go on.
-    pub(super) fn doubled(&self, area: PixelArea) -> Self
+    fn doubled(&self, area: PixelArea) -> Self
     {
         let slopes = self.slopes();
         let whole = self.whole.map(|side| return side.saturating_mul(2));
@@ -307,13 +382,17 @@ mod tests
             let shade = u8::try_from((column * 37 + row * 91 + column * row * 5) % 256).unwrap_or(0);
             return Color32::from_rgb(shade, shade / 2, 255 - shade);
         });
-        let whole = doubled(&picture, PixelArea { left: 0, top: 0, width: 48, height: 48 });
-        let part = PixelArea { left: 17, top: 9, width: 12, height: 20 };
-        let cut = doubled(&picture, part);
-        for (index, pixel) in cut.pixels.iter().enumerate()
+        for (times, is_drawing) in [(1, false), (2, false), (1, true), (2, true), (3, true)]
         {
-            let (column, row) = (17 + index % 12, 9 + index / 12);
-            assert_eq!(whole.pixels.get(row * 48 + column), Some(pixel), "{column} {row}");
+            let side = 24 * 2_usize.pow(times);
+            let all = i32::try_from(side).expect("a size");
+            let whole = Patch::enlarged(&picture, PixelArea { left: 0, top: 0, width: all, height: all }, times, is_drawing).image();
+            let cut = Patch::enlarged(&picture, PixelArea { left: 17, top: 9, width: 12, height: 20 }, times, is_drawing).image();
+            for (index, pixel) in cut.pixels.iter().enumerate()
+            {
+                let (column, row) = (17 + index % 12, 9 + index / 12);
+                assert_eq!(whole.pixels.get(row * side + column), Some(pixel), "{times} {is_drawing}: {column} {row}");
+            }
         }
     }
 

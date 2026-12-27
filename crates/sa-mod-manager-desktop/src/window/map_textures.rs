@@ -10,6 +10,7 @@ use super::map_picture::{MapPicture, TILE_SIDE};
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
 
 /// How many tiles stay uploaded; a canvas of 4K size needs about forty.
 const MOST_TILES: usize = 160;
@@ -17,6 +18,10 @@ const MOST_TILES: usize = 160;
 /// How many tiles one frame colours and uploads. Until its turn comes, a tile is
 /// drawn from a coarser one.
 const TILES_A_FRAME: usize = 4;
+
+/// How long the tiles are kept when the map is not drawn: looking up something on
+/// another page and coming back should not paint them again.
+const KEPT_UNUSED: Duration = Duration::from_secs(30);
 
 /// How many tiles are painted at the same time, each on a thread of its own.
 const PAINTED_AT_ONCE: usize = 6;
@@ -100,6 +105,8 @@ pub(crate) struct MapTextures
     uploaded: usize,
     /// A tile in sight has to wait for the next frame.
     is_waiting: bool,
+    /// When the map was drawn last.
+    drawn_at: Option<Instant>,
 }
 
 impl MapTextures
@@ -118,6 +125,17 @@ impl MapTextures
         self.frame = self.frame.wrapping_add(1);
         self.uploaded = 0;
         self.is_waiting = false;
+        self.drawn_at = Some(Instant::now());
+    }
+
+    /// Give the memory of the tiles back when the map was not drawn for a while: the
+    /// user is on another page. When they come back, it takes a few frames.
+    pub(crate) fn let_go_unused(&mut self)
+    {
+        if self.drawn_at.is_some_and(|drawn| return drawn.elapsed() > KEPT_UNUSED)
+        {
+            *self = Self::default();
+        }
     }
 
     /// Upload the tiles that have been painted by now.
@@ -254,7 +272,7 @@ mod tests
         let mut textures = MapTextures::default();
         textures.begin(&first, MapLook::Original);
         let (id, size) = textures.tile(&context, &first, (ENLARGED_LEVELS, 1, 0)).expect("a tile");
-        assert_eq!(size, [600 - 512, 40]);
+        assert_eq!(size, [600 - 510, 40]);
         assert!(!textures.finish());
         textures.begin(&first, MapLook::Original);
         assert_eq!(textures.tile(&context, &first, (ENLARGED_LEVELS, 1, 0)).map(|(again, _)| return again), Some(id));
@@ -266,6 +284,21 @@ mod tests
         textures.tile(&context, &second, (ENLARGED_LEVELS, 0, 0)).expect("a tile");
         textures.begin(&second, MapLook::CalmDark);
         assert!(textures.tiles.is_empty(), "every tile is coloured anew");
+    }
+
+    #[test]
+    fn tiles_of_a_map_nobody_looks_at_are_let_go()
+    {
+        let context = egui::Context::default();
+        let picture = picture();
+        let mut textures = MapTextures::default();
+        textures.begin(&picture, MapLook::Original);
+        textures.tile(&context, &picture, (ENLARGED_LEVELS, 0, 0)).expect("a tile");
+        textures.let_go_unused();
+        assert_eq!(textures.tiles.len(), 1, "it was drawn just now");
+        textures.drawn_at = Instant::now().checked_sub(KEPT_UNUSED.saturating_mul(2));
+        textures.let_go_unused();
+        assert!(textures.tiles.is_empty());
     }
 
     #[test]
@@ -283,10 +316,12 @@ mod tests
         let (parts, is_waiting) = draw(&mut textures);
         assert_eq!(parts.len(), 8, "nothing is left empty");
         assert!(is_waiting);
-        // The last one: the right eighth and the lower half of the picture, on a tile of 512 by 128.
+        // The last one: the eighth and second tile of the picture, on one of 256 by 64 that
+        // shows a sixteenth of its size.
         let last = parts.last().expect("a part");
-        assert!((last.min.x - (1.0 + 448.0) / 514.0).abs() < 0.001 && (last.max.x - 513.0 / 514.0).abs() < 0.001);
-        assert!((last.min.y - (1.0 + 64.0) / 130.0).abs() < 0.001 && (last.max.y - 129.0 / 130.0).abs() < 0.001);
+        let place = |pixel: f32, side: f32| return (1.0 + pixel / 16.0) / (side + 2.0);
+        assert!((last.min.x - place(7.0 * 510.0, 256.0)).abs() < 0.001 && (last.max.x - place(8.0 * 510.0, 256.0)).abs() < 0.001);
+        assert!((last.min.y - place(510.0, 64.0)).abs() < 0.001 && (last.max.y - place(2.0 * 510.0, 64.0)).abs() < 0.001);
         let (parts, is_waiting) = draw(&mut textures);
         assert!(!is_waiting);
         assert!(parts.iter().all(|part| return part.min.x < 0.01), "all eight are there");

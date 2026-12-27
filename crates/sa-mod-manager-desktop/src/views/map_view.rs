@@ -97,6 +97,8 @@ enum MapAction
     TravelBy(Travel, StopOrder),
     /// Hide these items in this way, or show them again.
     Hide(Vec<MarkerKey>, Option<Hiding>),
+    /// Write the map to a picture file with a longer side of so many pixels.
+    SavePicture(usize),
     /// Go to the item with this name.
     GoToName(String),
     CopyText(String),
@@ -295,6 +297,7 @@ impl ManagerWindow
                 }
             }
             MapAction::CopyText(text) => context.copy_text(text),
+            MapAction::SavePicture(longest) => self.save_map_picture(map, longest, context),
             MapAction::GoToPlayer(player) => self.map_panel.look_at_player(map, player),
             MapAction::WantSelected(done) =>
             {

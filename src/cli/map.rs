@@ -10,6 +10,7 @@ use crate::workspace::other_installs_with;
 use super::progress::{default_save, story_of};
 use super::{default_game_root_path, print_json_report, usage_error};
 
+mod picture;
 mod regions;
 mod route;
 
@@ -40,6 +41,8 @@ struct MapArguments
     order: Option<StopOrder>,
     /// Go through the closed areas as well.
     through_closed: bool,
+    /// Write the map to a picture file.
+    picture: Option<self::picture::PictureRequest>,
 }
 
 impl MapArguments
@@ -99,6 +102,10 @@ pub(super) fn handle_map_command(arguments: Vec<String>) -> Result<(), AppError>
         {
             return print_marker_link(&model, spec, arguments.json);
         }
+    }
+    if let Some(picture) = &arguments.picture
+    {
+        return self::picture::write_picture(&model, picture, arguments.json);
     }
     if arguments.open
     {
@@ -290,6 +297,8 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     let mut travel = None;
     let mut order = None;
     let mut through_closed = false;
+    let mut picture = None;
+    let mut side = None;
     let mut iter = arguments.into_iter();
     while let Some(argument) = iter.next()
     {
@@ -338,6 +347,18 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
                     return Err(usage_error("--from requires a place as X,Y"));
                 };
                 from = Some(place_from(&value)?);
+            }
+            "--picture" =>
+            {
+                picture = Some(PathBuf::from(iter.next().ok_or_else(|| return usage_error("--picture requires a new .png file"))?));
+            }
+            "--side" =>
+            {
+                let Some(value) = iter.next() else
+                {
+                    return Err(usage_error("--side requires a number of pixels, 4k, 8k or 16k"));
+                };
+                side = Some(self::picture::side_from(&value)?);
             }
             "--category" =>
             {
@@ -398,6 +419,14 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
     {
         return Err(usage_error("--regions counts every marker of the save; it goes with --json alone"));
     }
+    if side.is_some() && picture.is_none()
+    {
+        return Err(usage_error("--side belongs to --picture"));
+    }
+    if picture.is_some() && (is_filtered || regions || route || open || marker.is_some())
+    {
+        return Err(usage_error("--picture writes the map as the game has it, without markers; it goes with --side, --save and --json alone"));
+    }
     if route && (open || marker.is_some())
     {
         return Err(usage_error("--route lists the way here; it goes with neither --open nor --marker"));
@@ -418,6 +447,7 @@ fn parse_map_arguments(arguments: Vec<String>) -> Result<MapArguments, AppError>
         travel,
         order,
         through_closed,
+        picture: picture.map(|output| return self::picture::PictureRequest::new(output, side)),
     });
 }
 
